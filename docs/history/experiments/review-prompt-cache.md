@@ -1,7 +1,7 @@
 # Why a review read none of its own prefix, and what was changed
 
 Work item: yoyodyne-ifd.205, from the structural finding
-[yoyodyne-ifd.84](yoyodyne-ifd-84-prompt-prefix-stability.md) left behind.
+[yoyodyne-ifd.84](prompt-prefix-stability.md) left behind.
 
 **Status: the cause is established from the provider's own prompt assembly, the
 change is landed, and the before window is below. The after window was taken by
@@ -9,7 +9,7 @@ yoyodyne-ifd.424 on 2026-09-20, over the 638 review invocations recorded since
 this change merged: the review phase's cache-read share rose from 0.50% to
 27.45%, every review reads its shared prefix back, and what it goes on writing
 for nobody is the patch it is judging.
-[`docs/history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](../history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
+[`docs/history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](../diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
 is the measurement, the cost of that write, and the lifetime change made on it.**
 
 ## What was wrong

@@ -444,6 +444,6 @@ under the item that prompted it, and it is indistinguishable in the status total
 from a review that decided whether a change landed.
 
 The first use of this is recorded in
-[the shadow review experiment note](../../experiments/yoyodyne-ifd-92-shadow-review.md): what the
+[the shadow review experiment note](../../history/experiments/shadow-review.md): what the
 instrument is, which recorded verdicts are the benchmark, and what has not been
 measured yet.

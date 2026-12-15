@@ -35,8 +35,13 @@ repository: collaborators each run their own harness without losing work,
 splitting the tracker, or weakening any safety invariant."
 
 The cross-machine work this document left open is designed in
-[working alongside other contributors](../../designs/working-alongside-other-contributors.md),
-which replaces the earlier draft in `docs/team-mode-coordination.md`.
+[working alongside other contributors](../../designs/working-alongside-other-contributors.md).
+That design covers claiming work across machines, merges by other
+contributors, the team pause, what travels between machines, and each item's
+budgets. It replaces an early draft of how several machines would share one
+repository, which was never adopted and is no longer filed; its text is still
+in the repository's history for anyone who needs to see what it said. Where
+anything still repeats the old draft, the design is the one that applies.
 
 ## How much of it is built
 

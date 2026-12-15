@@ -107,7 +107,7 @@ var Guides = []string{"README.md", "docs"}
 // words used then, and rewording one to follow the register falsifies it. The
 // history folder holds the accounts of past failures and everything else that
 // was true at a time, and is never edited at all.
-var NotGuides = []string{"docs/diagnoses", "docs/experiments", "docs/history", "docs/releases"}
+var NotGuides = []string{"docs/diagnoses", "docs/history", "docs/history/experiments", "docs/releases"}
 
 // Sources are the Go packages whose string literals this check reads: the
 // command line, the conversation, the notifier and the Slack sink, the read

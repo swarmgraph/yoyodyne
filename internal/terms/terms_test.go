@@ -456,15 +456,15 @@ func TestGuideFilesWalksTheGuidesAndNotTheHomesOrTheRecords(t *testing.T) {
 	t.Parallel()
 
 	directory := root(t, register(), map[string]string{
-		"README.md":                   "# Readme\n",
-		"docs/operations.md":          "# Operations\n",
-		"docs/configuration/runs.md":  "# Runs\n",
-		"docs/designs/one.md":         "# One\n",
-		"docs/diagnoses/a.md":         "# A\n",
-		"docs/history/diagnoses/b.md": "# B\n",
-		"docs/releases/v1.md":         "# V1\n",
-		"docs/experiments/e/notes.md": "# E\n",
-		"docs/slack/notes.txt":        "not markdown\n",
+		"README.md":                       "# Readme\n",
+		"docs/operations.md":              "# Operations\n",
+		"docs/configuration/runs.md":      "# Runs\n",
+		"docs/designs/one.md":             "# One\n",
+		"docs/diagnoses/a.md":             "# A\n",
+		"docs/history/diagnoses/b.md":     "# B\n",
+		"docs/releases/v1.md":             "# V1\n",
+		"docs/history/experiments/e/n.md": "# E\n",
+		"docs/slack/notes.txt":            "not markdown\n",
 	})
 	guides, err := GuideFiles(directory)
 	if err != nil {

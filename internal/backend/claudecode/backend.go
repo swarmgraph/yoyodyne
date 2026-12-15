@@ -559,7 +559,7 @@ var reviewerEnvironment = [][2]string{
 // What it is worth is measured rather than assumed: before this, the reviewer's
 // invocations reported a cache read of exactly nothing across every recorded
 // run, while writing their whole prompt into the cache at the write rate. See
-// docs/experiments/yoyodyne-ifd-205-review-prompt-cache.md.
+// docs/history/experiments/review-prompt-cache.md.
 const stableSystemPromptFlag = "--exclude-dynamic-system-prompt-sections"
 
 // gitSnapshotVariable, set, keeps Claude Code from taking a snapshot of the
