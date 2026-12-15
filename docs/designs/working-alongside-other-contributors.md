@@ -42,38 +42,38 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: 1d59b149eb5f63a86a580611990e13b8ea8e123f
+checked_at: eaa72673f0c05a0d077f8e3539000cb34e07ee3c
 built: partly built
 parent: merge-queue
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T13:45:19.266635Z
-    reason: 'yoyodyne-okuj: places this design under the merge queue''s part description, beside the team-mode scope guide, with its built state, and carries out the approved proposal amendment-d43acb54 by pointing the team-mode scope link at docs/guides/team-mode/team-mode-scope.md. Adds a short section saying what is built, checked against main at 1d59b149: build items 1 to 13 have code, item 15 (publishing the tracker''s export through its own reference) does not. This is the recheck the reviewer asked for in report-f8d2fdb2. The last two lines of Documents this amends now say those changes were made. Every other line is copied unchanged from main 1d59b149.'
+    at: 2026-12-15T07:21:30.385244Z
+    reason: 'report-58243f5d, from the reviewer of yoyodyne-lssw.2: once that change removes the short note that replaced the earlier team-mode draft and folds it into the team-mode scope guide, four lines here would name a file that no longer exists. The opening, the ''How much of it is built'' paragraph, build item 13 and the last line of ''Documents this amends'' now say the note was folded into the scope guide and removed. Every other line is copied unchanged from main dfd8f84f.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-07T13:45:19.266635Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5408, for document-5408.1 under the automatic approval policy
+    at: 2026-12-15T07:21:30.385244Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6039, for document-6039.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
 Serves the team goal: a team can run Yoyodyne against one shared repository, with collaborators each running their own harness without losing work, splitting the tracker, or weakening any safety invariant. It answers the design item for working alongside other contributors (yoyodyne-7o2), from Mason's direction of October 9, and keeps the promises of [the team-mode scope](../guides/team-mode/team-mode-scope.md), which the operator approved on August 19: one tracker, so that every machine sees the same backlog, attributions and reports, and findings and control travel.
 
 The factory is one contributor among others. The others may be people, or another copy of this factory on a different machine. The design has to work the same way in both cases. So everything one contributor learns about another comes through the forge and Git, and never through shared local state. Every machine keeps its own home, as [the machine home](machine-home.md) rules. What a team shares is the repository, its remote, and the forge.
 
-This design replaces the earlier draft, docs/team-mode-coordination.md, which was never adopted. Where the two disagree, this design is the one that applies.
+This design replaces an earlier draft of how machines would coordinate in team mode, which was never adopted. A short note replaced that draft first; the note has since been folded into the team-mode scope guide and removed, and the old text is in the repository's history. Where anything still repeats the old draft, this design is the one that applies.
 
 The standing goals apply throughout. Every state below is shown in ordinary words where the operator reads it. Every decision named here belongs to a role, and none is put to the operator for approval.
 
 ## How much of it is built
 
-Checked against main at 1d59b149 on December 7, 2026. Build items 1 to 13 below have code: waiting for a person's merge, feedback on the pull request, fetching before each run, bringing waiting pull requests up to date, the limit on waiting pull requests, team mode and claims, the factory identity, the team pause, merging the tracker item by item with holds, the forge check on its own schedule, the records reference, each item's budgets across machines, and the short note that replaced the earlier draft.
+Checked against main at 1d59b149 on December 7, 2026. Build items 1 to 13 below have code: waiting for a person's merge, feedback on the pull request, fetching before each run, bringing waiting pull requests up to date, the limit on waiting pull requests, team mode and claims, the factory identity, the team pause, merging the tracker item by item with holds, the forge check on its own schedule, the records reference, each item's budgets across machines, and the short note that replaced the earlier draft, which has since been folded into the team-mode scope guide.
 
 One part is not built: build item 15, publishing the tracker's export through `refs/yoyodyne/tracker`. Nothing writes that reference yet, and the merge, which goes item by item, reads the export from the target branch instead, as build item 9 says. Until item 15 is built, the tracker is not yet one tracker across machines, and the part of section 7 on how the export reaches the other machines describes the design rather than the code. Whether the two-factory validation of build item 14 has been run is not recorded here.
 
@@ -318,7 +318,7 @@ The scope records that an item's budgets are counted on the machine that counted
 10. Checking the forge on a schedule of its own, apart from the maintenance pass, with conditional requests, acting again at the next check on a change whose tracker write did not go through; the claim, records, tracker and pause references are covered only with team mode on.
 11. The records reference: writing records through Git objects with a lease, fetching and copying them into the machine's stores, the count of records not yet shared, and Slack directives named by message id.
 12. Each item's budgets counted across factories through spend records, spent only by the claim holder, acted on only after the push, and the one-time push of earlier spends on joining.
-13. The earlier draft docs/team-mode-coordination.md replaced by a short note naming this design as its replacement. The file is outside the architect's folders, so a developer run changes it.
+13. The earlier draft replaced by a short note naming this design as its replacement. The file was outside the architect's folders, so a developer run changed it. That note has since been folded into the team-mode scope guide and removed, by the change moving the experiments into the history folder (yoyodyne-lssw.2).
 14. A two-factory validation: two homes on one machine against one remote, covering every check under What a reviewer can check.
 15. Publishing the tracker's export through `refs/yoyodyne/tracker`: building and pushing the commit with a lease at each check, moving the merge's reading from the target branch to this reference, keeping each machine's record of its own published versions in its own state, and carrying the reference's version of any held item.
 
@@ -330,4 +330,4 @@ No build that lets a second factory run can start before claims (6), because two
 - [One promotion per target branch](../decisions/invariants/one-promotion-per-target-branch.md) gained the remote compare and swap as the guarantee across machines on November 5, 2026. The lock stays per machine and covers only the guarded change.
 - The v1 harness design's text on fetching only during reconcile is replaced by section 3. This waits on the fix that lets roles read and revise long files (yoyodyne-t2j).
 - [The team-mode scope](../guides/team-mode/team-mode-scope.md), the Lead Product Manager's document, now says that working alongside other contributors is designed, names this design, and links its team pause and its section on each item's budgets across machines.
-- The earlier draft docs/team-mode-coordination.md was replaced by a short note naming this design, through build item 13, on November 1, 2026.
+- The earlier draft was replaced by a short note naming this design, through build item 13, on November 1, 2026. That note was later folded into the team-mode scope guide and removed (yoyodyne-lssw.2).
