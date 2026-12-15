@@ -4,29 +4,21 @@ kind: design
 title: 'Epic mode, first part: naming an epic, one decision asked before anything starts, and what status says'
 supports:
     - v1-goals
-covers:
-    - internal/epicscope
-    - internal/maystart
-    - internal/cli/epic.go
-checked_at: f406a69842f92c46f36649519332c43a106e4f2a
-parent: epic-mode
-status: active
-revision: 3
+status: retired
+revision: 4
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-03T14:44:41.960897Z
-    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the record of named epics, the one decision about what may start, and the operator''s epic commands, all confirmed present on main at b9e0675fdbb8. The section is resent word for word; nothing the design says changes.'
+    at: 2026-12-15T14:07:18.442746Z
+    reason: Merged into the one epic-mode design (epic-mode-design), under the documents pass's ruling of one design per subject (yoyodyne-lssw.3). Nothing outside the history folder links to it and no document names it as parent; the documents pass names it only as plain text in its list of designs to merge.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-08T04:38:35.407557Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5575, for document-5575.1 under the automatic approval policy
+    at: 2026-12-15T14:07:18.442746Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6080, for document-6080.1 under the automatic approval policy
 ---
 # Epic mode, first part
-
-Part of: epic-mode
 
 The operator directed on November 23, 2026 that the factory can work only on the epics the operator names and start nothing else (Epic mode, yoyodyne-9k1y). This document covers how an epic is named, the one decision asked before anything starts, and what status says. [The second part](epic-mode-second-part.md) covers how an epic ends, what may join it, how an item is taken out, review comments, cost, and when each role runs. [The epic mode rulings](naming-an-epic-again.md) settle questions raised while this part was built, and hold the detail of each path they rule on.
 
