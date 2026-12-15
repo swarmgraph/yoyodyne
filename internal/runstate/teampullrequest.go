@@ -19,10 +19,11 @@ type TeamPullRequest struct {
 	// commit was among its commits, rather than the tool naming it.
 	Found     bool      `json:"found,omitempty"`
 	TrackedAt time.Time `json:"tracked_at"`
-	// Feedback is how far the forge checks have read the reviews and comments
-	// on the request, and the approvals people gave there, kept as information.
-	// Every run the request carries keeps its own copy, moved together by the
-	// check that acted on what it read (TeamPullRequestFeedbackRead).
+	// Feedback is each review and comment on the request the forge checks have
+	// acted on, by the forge's identifier for it, and the approvals people gave
+	// there, kept as information. Every run the request carries keeps its own
+	// copy, written together by the check that acted on what it read
+	// (TeamPullRequestFeedbackRead).
 	Feedback *PullRequestFeedback `json:"feedback,omitempty"`
 }
 
@@ -128,9 +129,10 @@ func (u TeamPullRequestClosed) apply(state *State) (bool, error) {
 	return true, nil
 }
 
-// TeamPullRequestFeedbackRead moves a waiting change's copy of the feedback
-// cursor of the pull request that carries it past what a forge check acted on,
-// and keeps the approvals among it as information. Nothing it records starts or
+// TeamPullRequestFeedbackRead records on a waiting change's copy of the record
+// of the pull request that carries it each piece of feedback a forge check
+// acted on, by the forge's identifier for it, and keeps the approvals among it
+// as information. Nothing it records starts or
 // stops anything: what was asked for went on the development manager's list
 // before this was written.
 type TeamPullRequestFeedbackRead struct {
@@ -165,9 +167,12 @@ func (u TeamPullRequestFeedbackRead) apply(state *State) (bool, error) {
 			feedback.RecordApproval(item)
 		}
 	}
-	feedback.Advance(u.Read)
+	feedback.Act(u.Read)
 	feedback.ReadAt = u.At
 	feedback.ReadError = ""
+	if err := feedback.Validate(); err != nil {
+		return false, fmt.Errorf("run %s cannot record what was read of pull request #%d: %w", state.RunID, u.Number, err)
+	}
 	request.Feedback = &feedback
 	wait := *state.TeamMerge
 	wait.PullRequest = &request

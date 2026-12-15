@@ -26,8 +26,11 @@ package runstate_test
 // internal/orchestrator/orderofevents_zerobudget_unix_test.go, a developer
 // slot that pins an account budgeted at zero after an eligible one was chosen,
 // written inside that package because the routed run fixtures it drives are
-// not exported. In this package, orderofevents_accounts_test.go is one run's
-// cost charged to each of the two accounts it ran on.
+// not exported; and
+// internal/orchestrator/publicationtests/forgefeedbackorder_test.go, a change
+// request on a pull request found after a newer comment. In this package,
+// orderofevents_accounts_test.go is one run's cost charged to each of the two
+// accounts it ran on.
 
 import (
 	"context"
