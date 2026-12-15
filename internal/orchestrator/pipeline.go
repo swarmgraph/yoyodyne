@@ -1544,6 +1544,11 @@ func (p Pipeline) Run(ctx context.Context, workItemID string) (Outcome, error) {
 		// Which shapes of run are taken up again is decided in one place
 		// (resumable.go); anything else is reported as already existing.
 		if !resumable(inFlight) {
+			// Taking it up took its developer slot where it held none; that slot
+			// is given back, saying why (runstate's adoption.go).
+			if err := lease.Abandon("its record is not one a run is taken up again from, so it is left as it was"); err != nil {
+				return Outcome{}, errors.Join(ExistingRunError{State: inFlight}, err)
+			}
 			return Outcome{}, ExistingRunError{State: inFlight}
 		}
 		if err := p.waitForEpic(ctx, inFlight, item); err != nil {

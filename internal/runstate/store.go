@@ -138,6 +138,10 @@ type Lease struct {
 	// write is asked to present: a merge queue's worker lease names its queue,
 	// so a worker for one queue cannot write another's generations.
 	scope string
+	// adoption is the developer slot a run lease taken by AdoptWithin gives back
+	// if it is let go before the run goes on (adoption.go), and nil on every
+	// other lease.
+	adoption *pendingAdoption
 }
 
 // releaseStateFile drops a lock and closes the file it was taken on, in that
@@ -165,9 +169,16 @@ func releaseStateFile(file *os.File) error {
 // sees a holder for a lease the next process may already own. A stamp that
 // could not be removed is reported: what it leaves behind is this process
 // described as still holding something it let go of.
+//
+// A lease AdoptWithin handed over for a run that held no developer slot before
+// it was taken up, let go before this process wrote anything to the run, gives
+// the slot back first, while the lease is still held (Lease.Abandon).
 func (l *Lease) Release() error {
 	if l == nil || l.file == nil {
 		return nil
+	}
+	if l.adoption != nil {
+		return l.Abandon(adoptionLetGo)
 	}
 	file := l.file
 	l.file = nil
@@ -652,6 +663,13 @@ func (s *Store) Adopt(ctx context.Context, workItemID string) (State, *Lease, er
 // recorded slot another run now holds is taken up in a free slot within it
 // rather than waiting for its own (takeUpSlot). Adopt, which is told none,
 // leaves such a run waiting for its own slot.
+//
+// A run that holds a developer slot by its record is refused with a
+// CapacityError where every slot within capacity is held by another run, and
+// otherwise takes its slot before the reservation lock is let go: the attempt
+// taking it is written to its record there, so no reservation in this process
+// or another can take the slot in between. The lease handed back gives the slot
+// back if it is let go before the run goes on (adoption.go).
 func (s *Store) AdoptWithin(ctx context.Context, workItemID string, capacity int) (State, *Lease, error) {
 	if strings.TrimSpace(workItemID) == "" {
 		return State{}, nil, errors.New("work item id is required")
@@ -688,17 +706,36 @@ func (s *Store) AdoptWithin(ctx context.Context, workItemID string, capacity int
 		if err != nil {
 			return State{}, nil, errors.Join(err, lease.Release())
 		}
-		// A run taken up again holds a slot number again: its own where that is
+		if !state.HoldsDeveloperSlot() {
+			state, err = s.beginAttempt(lease, state)
+			if err != nil {
+				return State{}, nil, err
+			}
+			return state, lease, nil
+		}
+		// A run taken up again holding a developer slot takes it here, under
+		// this lock, as a reservation does: counted against the capacity where
+		// the caller knows it, with a slot number again — its own where that is
 		// free, and otherwise another free one, unless it keeps its slot's
-		// endpoint pair (takeUpSlot).
-		if state.HoldsDeveloperSlot() {
-			if state, err = s.takeUpSlot(ctx, active, state, capacity, time.Now()); err != nil {
+		// endpoint pair (takeUpSlot) — and with the attempt taking it written to
+		// its record before the lock is let go, so every other reservation
+		// counts it from now on (adoption.go).
+		now := time.Now()
+		heldBefore := s.HoldsDeveloperSlotNow(state, now)
+		if capacity >= 1 {
+			if err := s.developerSlotsFull(active, state.RunID, capacity, now); err != nil {
 				return State{}, nil, errors.Join(err, lease.Release())
 			}
+		}
+		if state, err = s.takeUpSlot(ctx, active, state, capacity, now); err != nil {
+			return State{}, nil, errors.Join(err, lease.Release())
 		}
 		state, err = s.beginAttempt(lease, state)
 		if err != nil {
 			return State{}, nil, err
+		}
+		if state, err = s.recordAdoption(lease, state, heldBefore); err != nil {
+			return State{}, nil, errors.Join(err, lease.Release())
 		}
 		return state, lease, nil
 	}
@@ -928,7 +965,11 @@ func (s *Store) save(state State, reserved bool) error {
 	// The stops are the store's to write too (runstop.go): the stored ones are
 	// kept, and a record that stops the run afresh adds one.
 	state = state.withStopRecorded(head.stops)
-	return s.writeState(state)
+	if err := s.writeState(state); err != nil {
+		return err
+	}
+	s.adoptionWentOn(state.RunID)
+	return nil
 }
 
 // writeState durably replaces a run record that exists. Its callers hold the

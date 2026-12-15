@@ -79,6 +79,7 @@ func (s *Store) Update(ctx context.Context, runID string, update RunUpdate) (Sta
 	if err := s.writeState(next); err != nil {
 		return State{}, err
 	}
+	s.adoptionWentOn(runID)
 	return next, nil
 }
 
