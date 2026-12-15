@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 5202690e6a3023262f297b73597e617966fcf778
+checked_at: 73bf8a6a43c12e46447e1b522989d549ffb912b1
 built: partly built
 parent: epic-mode
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T14:23:15.296311Z
-    reason: 'yoyodyne-lssw.3: a reviewer found that this section points readers to ''step 3 under piece 13'' for what follows an unknown paid call. The rule it means is step 2 of section 9 (''When each role runs''), and the sentence now names it. Nothing else in the section changes.'
+    at: 2026-12-15T14:37:10.487973Z
+    reason: 'yoyodyne-lssw.3: a reviewer found that the second unbuilt item pointed to ''point 8 under piece 13''; the rule it means is step 3 of section 9, when each role runs. Only that reference changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-15T14:23:15.296311Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6084, for document-6084.1 under the automatic approval policy
+    at: 2026-12-15T14:37:10.487973Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6085, for document-6085.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -51,7 +51,7 @@ Built: pieces 1 to 14; taking an item out and keeping one out; the five rules fo
 Not built:
 
 1. **A build piece a member's design names joining without the operator** (the fifth act under piece 9). Nothing in `internal/epicjoin` or `internal/epicprogress` takes it yet.
-2. **The report that moves an epic's step to the operator** (point 8 under piece 13). Status still recognises `yoyo epic add` or `yoyo epic remove` from the wording of a role's reply, in `internal/readmodel/epicaskedofoperator.go`.
+2. **The report that moves an epic's step to the operator** (step 3 under section 9, when each role runs). Status still recognises `yoyo epic add` or `yoyo epic remove` from the wording of a role's reply, in `internal/readmodel/epicaskedofoperator.go`.
 3. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
 4. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
 
