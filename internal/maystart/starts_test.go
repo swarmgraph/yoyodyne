@@ -100,6 +100,7 @@ var starts = map[string]launch{
 	"internal/chat/chat.go Session.speakUntil Send":                                                     because(operatorTalks),
 	"internal/chat/chat.go Session.takeTurn RunRequest{}":                                               because(insideASession),
 	"internal/chat/chat.go Session.takeTurn Serve":                                                      because(insideASession),
+	"internal/chat/hold.go PauseChecked.Run provider.Run":                                               because(insideASession),
 	"internal/chat/repair.go Session.carryOutRepair Judge":                                              because("judges a repair of the backlog from records, with no session"),
 	"internal/chat/repositoryask.go usageLimitNoting.Run provider.Run":                                  because(insideASession),
 	"internal/chat/requestsize.go requestBounded.Run provider.Run (2)":                                  because(insideASession),

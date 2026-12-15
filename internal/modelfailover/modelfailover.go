@@ -361,6 +361,11 @@ func Serve(ctx context.Context, provider Invoker, request backend.RunRequest, po
 	advanceSequence(&request, result)
 	request.Model = family
 	substituted, servedByFamily, substitutedErr := serveWithCapacity(ctx, provider, request, policy, fellBack)
+	// A fallback the caller would not let start asked nothing, so nothing is
+	// recorded and the turn ends on the pinned attempt and the reason it stopped.
+	if errors.Is(substitutedErr, ErrNotStarted) {
+		return result, served, substitutedErr
+	}
 	// The fallback is written down only where the turn was served, for the reason a
 	// capacity substitution is: a turn nothing could take is the failure the caller
 	// already handles, and an entry claiming the work carried on would be the log
@@ -442,6 +447,9 @@ func serveWithCapacity(ctx context.Context, provider Invoker, request backend.Ru
 	} else if closed {
 		moved.Why = why
 		result, err := policy.runAlternate(ctx, provider, request, alternate)
+		if errors.Is(err, ErrNotStarted) {
+			return result, stood, err
+		}
 		if err != nil && errors.Is(err, errRebuildFailed) {
 			// The context could not be assembled, so there is nothing to send the
 			// second provider. The turn is put back on the endpoint it was already
@@ -469,6 +477,13 @@ func serveWithCapacity(ctx context.Context, provider Invoker, request backend.Ru
 	// numbering no longer says what order anything happened in.
 	advanceSequence(&request, result)
 	substituted, substitutedErr := policy.runAlternate(ctx, provider, request, alternate)
+	// A fallback the caller would not let start — the operator paused everything
+	// between the refusal and the move — asked nothing of the alternate. The turn
+	// ends on the refusal it met and the reason the fallback did not start, and no
+	// substitution is recorded, because none happened.
+	if errors.Is(substitutedErr, ErrNotStarted) {
+		return result, stood, substitutedErr
+	}
 	if substitutedErr != nil && errors.Is(substitutedErr, errRebuildFailed) {
 		// Nothing was asked of the alternate, so the turn ends on the refusal it
 		// already met rather than on the rebuild's failure, which is reported beside
@@ -500,6 +515,9 @@ func serveWithCapacity(ctx context.Context, provider Invoker, request backend.Ru
 // rather than one; and nothing is recorded, because no work carried on.
 func serveForExecutable(ctx context.Context, provider Invoker, request backend.RunRequest, policy Policy, result backend.RunResult, err error, stood, moved Served) (backend.RunResult, Served, error) {
 	substituted, substitutedErr := policy.runAlternate(ctx, provider, request, moved.Model)
+	if errors.Is(substitutedErr, ErrNotStarted) {
+		return result, stood, errors.Join(err, substitutedErr)
+	}
 	if substitutedErr != nil && errors.Is(substitutedErr, errRebuildFailed) {
 		policy.report(substitutedErr)
 		return result, stood, err
@@ -515,6 +533,13 @@ func serveForExecutable(ctx context.Context, provider Invoker, request backend.R
 	}
 	return substituted, moved, nil
 }
+
+// ErrNotStarted marks an attempt an Invoker refused to start, such as one the
+// operator's pause stopped immediately before the provider process would have
+// been started. An error that matches it says nothing was asked of the provider
+// and nothing was charged, so Serve records no substitution for it and returns
+// it as it stands, beside the refusal the turn had already met.
+var ErrNotStarted = errors.New("the provider attempt was not started")
 
 // errRebuildFailed marks a crossing that never reached the second provider
 // because the context could not be assembled from the durable record. It is a

@@ -127,7 +127,8 @@ is allowed; a stop is recorded by `recordMessageStopped` as `message.stopped`
 and on `Reply.Stopped`.
 
 ### What does one provider turn do?
-`takeTurn`: checks `heldByOperator` (`hold.go`); builds the system prompt
+`takeTurn`: asks `attemptPermitted` (`hold.go`), which reads the operator's
+pause and asks `budget.Permission.Attempt`; builds the system prompt
 with `SystemPrompt` + `WithRemit` (`role.go`) and the user prompt with
 `renderMemories`; records the operator's message; checks `compactionDue`
 and, if due, `saveBeforeCompaction` then `compact` (`compact.go`); records
@@ -140,7 +141,13 @@ endpoint's actual prompt, shortens replayed history to leave a margin below its
 input limit, then fits the briefing (`fitBriefing`, over
 `contextbundle.FitProductContext`, whose `GiveWayOrder` is the order sections
 give way), refuses with `TurnTooLarge` where what never gives way is too large,
-and retries a size refusal once, including the memory-save turn.
+and retries a size refusal once, including the memory-save turn. It asks
+`attemptPermitted` again immediately before each provider invocation, so the
+first attempt, a fallback, a reissue after a wait and the size retry each stop
+on a pause placed after the turn began; failover returns an attempt refused
+that way (`modelfailover.ErrNotStarted`) without recording a substitution. The
+reading helper's call asks the same way (`usageLimitNoting`,
+`repositoryask.go`).
 Capacity waits retain the effective prompt and spent size retry; an intervening
 turn rebuilds from the latest record with the reduced history allowance.
 A failed reconstruction returns its error and keeps the event position after

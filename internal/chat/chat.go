@@ -1081,6 +1081,10 @@ type Session struct {
 	// invocation rather than per message: the round that carried an answer back
 	// belongs to the exchange, and the rest of the message does not.
 	lastInvocationCostUSD float64
+	// attemptPermit is the permission the turn in progress was taken on. Every
+	// provider attempt that turn makes asks it again immediately before it starts
+	// (attemptPermitted), so a pause placed between two attempts stops the second.
+	attemptPermit budget.Permission
 	// usageLimitWaited is what this message has already spent waiting out a
 	// provider that refused it. It is per message rather than per invocation for
 	// the reason a run's budget is per run: a bound checked against each wait on
@@ -2749,13 +2753,13 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// The operator's pause is read before every turn, including the further rounds
 	// one message takes: each of them is its own invocation, and a pause placed
 	// while the product manager was working on tracker results has to reach the
-	// round after it rather than only the next message.
-	if hold, held, err := s.heldByOperator(); err != nil || held {
-		if err != nil {
-			return "", err
-		}
-		return "", &OperatorHoldError{Hold: hold}
+	// round after it rather than only the next message. Asked here, before
+	// anything is recorded, a held turn leaves no trace; every attempt the turn
+	// then makes asks again as it starts (requestBounded).
+	if err := s.attemptPermitted(permit); err != nil {
+		return "", err
 	}
+	s.attemptPermit = permit
 	instructions := WithRemit(s.systemPrompt(), s.state.Role, s.options.Remit)
 	turnPrompt := prompt
 	lead := s.renderMemories(retryMessage)
@@ -3049,6 +3053,15 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 			lastSequence = result.LastEvent
 		}
 		request.LastSequence = lastSequence
+		// An attempt the budget would not let start — the operator paused
+		// everything after an earlier attempt of this turn was refused, or while
+		// a request refused for its size was being shortened — ends the turn
+		// unasked. A refusal met before it is still recorded, because it happened.
+		if errors.Is(err, modelfailover.ErrNotStarted) {
+			refusal = errors.Join(refusal, s.noteUsageLimit(result, nil, served.Model, s.servingEndpoint(served).AccountAlias))
+			notReissued = err
+			break
+		}
 		// A session the provider will no longer continue — too long to send, and
 		// not compacted in time — is set aside once, and the turn is asked again in a
 		// fresh session with the context rebuilt from the record, under the same
@@ -3247,13 +3260,8 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// enough for the operator to pause everything while it is happening, and a
 		// wait that then asked the provider anyway would be a pause they could
 		// watch themselves spend through.
-		hold, held, holdErr := s.heldByOperator()
-		if holdErr != nil {
+		if holdErr := s.attemptPermitted(permit); holdErr != nil {
 			notReissued = holdErr
-			break
-		}
-		if held {
-			notReissued = &OperatorHoldError{Hold: hold}
 			break
 		}
 		// Whatever prose the refused attempt managed to show is not the start of

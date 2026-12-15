@@ -14,10 +14,15 @@ package chat
 // refused.
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/modelfailover"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -38,6 +43,71 @@ type OperatorHoldError struct {
 func (e *OperatorHoldError) Error() string {
 	return fmt.Sprintf("all harness activity is paused, since %s, so this turn was not sent to the provider; `yoyo resume` lifts it and saying this again takes the turn",
 		e.Hold.HeldAt.Format(time.RFC3339))
+}
+
+// Is lets the failover tell an attempt the pause refused from one a provider
+// answered: nothing was asked, so no substitution happened and none is recorded.
+func (e *OperatorHoldError) Is(target error) bool { return target == modelfailover.ErrNotStarted }
+
+// attemptPermitted asks the message budget, immediately before a provider
+// process is started, whether this attempt may start: the turn's first, a move
+// to the fallback, a retry after a refusal, a retry for size, or the reading
+// helper's call. The pause is read at that moment and the decision is
+// budget.Decide's, through the turn's own permission. An attempt already
+// running is never asked again, so a pause placed while it runs lets it finish.
+func (s *Session) attemptPermitted(permit budget.Permission) error {
+	return permitAttempt(s.heldByOperator, permit)
+}
+
+// permitAttempt reads the pause and asks the permission whether one attempt may
+// start now. A pause that cannot be read refuses the attempt rather than being
+// spent through.
+func permitAttempt(read func() (runstate.OperatorHold, bool, error), permit budget.Permission) error {
+	hold, held, err := read()
+	if err != nil {
+		return err
+	}
+	decision := permit.Attempt(budget.Pause{Held: held, Since: hold.HeldAt})
+	if decision.Stop == "" {
+		return nil
+	}
+	if held {
+		return &OperatorHoldError{Hold: hold}
+	}
+	return errors.New(decision.Stop)
+}
+
+// PauseChecked is a provider that asks the budget, with the operator's pause
+// read at that moment, immediately before each attempt it is handed starts. It
+// is for the turns a role takes outside a conversation's own message — a side
+// thread's turn, and the answer to a question another role asked — which reach
+// the provider through modelfailover.Serve, so the first attempt, the fallback,
+// and a crossing onto another provider are each asked as they start. Each such
+// turn is permitted by its own caller's caps, so the decision here is the
+// pause's alone. A refusal matches modelfailover.ErrNotStarted, so the failover
+// records no switch for an attempt that never started. Holds may be nil, for a
+// harness wired with no pause to read; an attempt already running is never
+// asked again.
+type PauseChecked struct {
+	Provider modelfailover.Invoker
+	Holds    OperatorHolds
+}
+
+func (p PauseChecked) Run(ctx context.Context, request backend.RunRequest) (backend.RunResult, error) {
+	read := func() (runstate.OperatorHold, bool, error) {
+		if p.Holds == nil {
+			return runstate.OperatorHold{}, false, nil
+		}
+		hold, held, err := p.Holds.Held()
+		if err != nil {
+			return runstate.OperatorHold{}, false, fmt.Errorf("read whether the operator has paused harness activity: %w", err)
+		}
+		return hold, held, nil
+	}
+	if err := permitAttempt(read, budget.Decide(budget.Spent{}, budget.Limits{}).Permission); err != nil {
+		return backend.RunResult{LastEvent: request.LastSequence}, err
+	}
+	return p.Provider.Run(ctx, request)
 }
 
 // heldByOperator reports the hold a turn must not be taken through. A

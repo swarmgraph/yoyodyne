@@ -73,3 +73,35 @@ func TestTheClosingTurnStaysInsideTheMessageLimits(t *testing.T) {
 		t.Fatalf("decision = %+v", decision)
 	}
 }
+
+// The operator's pause stops a turn before any limit is weighed, and says when
+// it was placed and what lifts it.
+func TestAPauseStopsTheTurn(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	decision := Decide(Spent{}, Limits{Pause: Pause{Held: true, Since: since}})
+	if decision.Permission.Granted() || !strings.Contains(decision.Stop, "paused") ||
+		!strings.Contains(decision.Stop, since.Format(time.RFC3339)) || !strings.Contains(decision.Stop, "yoyo resume") {
+		t.Fatalf("decision = %+v, want the pause to stop the turn and say why", decision)
+	}
+}
+
+// Each attempt a permitted turn makes asks the same decision again with the
+// pause as it reads then: a pause placed after the turn was permitted stops
+// the next attempt, and lifting it lets one start again.
+func TestAnAttemptAsksAgainWithThePauseReadNow(t *testing.T) {
+	t.Parallel()
+	permit := Decide(Spent{Turns: 3}, Limits{Turns: 4}).Permission
+	if !permit.Granted() {
+		t.Fatal("the turn was not permitted")
+	}
+	if decision := permit.Attempt(Pause{}); decision.Stop != "" || !decision.Permission.Granted() {
+		t.Fatalf("Attempt() with no pause = %+v, want the attempt permitted", decision)
+	}
+	if decision := permit.Attempt(Pause{Held: true}); decision.Stop == "" || decision.Permission.Granted() {
+		t.Fatalf("Attempt() under a pause = %+v, want it stopped", decision)
+	}
+	if decision := (Permission{}).Attempt(Pause{}); decision.Stop == "" {
+		t.Fatalf("Attempt() on a permission nobody decided = %+v, want it stopped", decision)
+	}
+}

@@ -106,7 +106,7 @@ func (s *Session) performRepositoryAskWithoutToolAudit(ctx context.Context, requ
 		Recorded: s.countSpend,
 	}
 	answer := s.options.RepositoryAsk.Ask(ctx, request, repositoryask.Session{
-		Provider:     usageLimitNoting{session: s, provider: provider},
+		Provider:     usageLimitNoting{session: s, provider: provider, permit: permit},
 		Role:         s.state.Role,
 		RunID:        s.state.ConversationID,
 		Model:        s.options.RepositoryAskModel,
@@ -124,12 +124,20 @@ func (s *Session) performRepositoryAskWithoutToolAudit(ctx context.Context, requ
 // recorded is hours of nothing that nobody is told about. The ask itself ends
 // with the refusal on its answer; it is not waited out, because the role can
 // carry on by reading what it needs instead.
+//
+// It also asks the message budget, with the pause read at that moment, before
+// the helper's provider call starts (attemptPermitted), as a turn's own attempts
+// do: the helper may be asked minutes after the turn that wanted it began.
 type usageLimitNoting struct {
 	session  *Session
 	provider repositoryask.Provider
+	permit   budget.Permission
 }
 
 func (u usageLimitNoting) Run(ctx context.Context, request backendapi.RunRequest) (backendapi.RunResult, error) {
+	if err := u.session.attemptPermitted(u.permit); err != nil {
+		return backendapi.RunResult{}, err
+	}
 	result, err := u.provider.Run(ctx, request)
 	if noteErr := u.session.noteUsageLimit(result, err, request.Model, request.AccountAlias); noteErr != nil {
 		err = errors.Join(err, noteErr)
