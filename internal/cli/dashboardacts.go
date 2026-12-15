@@ -11,7 +11,9 @@ package cli
 // that agent's conversation by the message `yoyo agent chat <agent> --message`
 // carries — "approve document-4.1", "decline 3.1 <reason>" — read by the same
 // session methods, which record the operator's approval exactly as they do for
-// a message typed at a terminal. Unlike that command, a message here that
+// a message typed at a terminal. A document is decided only as the page showed
+// it: in the conversation it was shown from, and only while the text waiting
+// under its number is the text shown (chat.Session.DecideShownWrite). Unlike that command, a message here that
 // turns out to decide nothing is refused rather than said to the agent, so a
 // decision made elsewhere in the meantime never becomes a provider turn.
 //
@@ -28,7 +30,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 	"sync"
 
@@ -54,9 +55,9 @@ type dashboardActor struct {
 	// converse is the conversation one message is sent through; it is converse
 	// itself everywhere but a test.
 	converse func(ctx context.Context, role domain.AgentRole, request conversationRequest, stdin io.Reader, stdout, stderr io.Writer) int
-	// decideInConversation carries out one decision message in an agent's
+	// decideInConversation carries out one decision in an agent's
 	// conversation; it is decideInConversation everywhere but a test.
-	decideInConversation func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, message string, stderr io.Writer) (string, error)
+	decideInConversation func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error)
 }
 
 var _ dashboard.Actor = (*dashboardActor)(nil)
@@ -65,16 +66,16 @@ func newDashboardActor(lifetime context.Context, configPath string, stderr io.Wr
 	return &dashboardActor{
 		configPath: configPath, lifetime: lifetime, stderr: stderr, asking: map[string]bool{},
 		converse: converse,
-		decideInConversation: func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, message string, stderr io.Writer) (string, error) {
-			return decideInConversation(ctx, lifetime, configPath, decision, message, stderr)
+		decideInConversation: func(ctx context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error) {
+			return decideInConversation(ctx, lifetime, configPath, decision, approve, reason, stderr)
 		},
 	}
 }
 
 // Find reads the decision fresh, from the same derivation the page's list
 // came from.
-func (a *dashboardActor) Find(_ context.Context, kind readmodel.DecisionKind, agent, id string) (readmodel.OperatorDecision, error) {
-	found, ok, problem := readmodel.FindOperatorDecision(standingSources(a.configPath), kind, agent, id)
+func (a *dashboardActor) Find(_ context.Context, kind readmodel.DecisionKind, agent, conversation, id string) (readmodel.OperatorDecision, error) {
+	found, ok, problem := readmodel.FindOperatorDecision(standingSources(a.configPath), kind, agent, conversation, id)
 	if ok {
 		return found, nil
 	}
@@ -90,15 +91,22 @@ func (a *dashboardActor) Decide(ctx context.Context, decision readmodel.Operator
 	if decision.Kind == readmodel.DecisionAmendment {
 		return a.decideAmendment(decision, approve, reason)
 	}
+	return a.decideInConversation(ctx, a.configPath, decision, approve, reason, a.stderr)
+}
+
+// decisionMessage is the message the conversation's own verb reads for a
+// decision other than a document's: "approve 3.1", or "decline 3.1" with the
+// reason after it.
+func decisionMessage(decision readmodel.OperatorDecision, approve bool, reason string) string {
 	verb := "decline"
 	if approve {
 		verb = "approve"
 	}
 	message := verb + " " + decision.ID
-	if !approve && reason != "" {
+	if reason = strings.TrimSpace(reason); !approve && reason != "" {
 		message += " " + reason
 	}
-	return a.decideInConversation(ctx, a.configPath, decision, message, a.stderr)
+	return message
 }
 
 func (a *dashboardActor) decideAmendment(decision readmodel.OperatorDecision, approve bool, reason string) (string, error) {
@@ -139,7 +147,7 @@ func (a *dashboardActor) decideAmendment(decision readmodel.OperatorDecision, ap
 // The run takes as long as its checks and review do, so it is started in the
 // background under the dashboard's own lifetime, still holding the
 // conversation, and the page is answered at once with what was started.
-func decideInConversation(ctx, lifetime context.Context, configPath string, decision readmodel.OperatorDecision, message string, stderr io.Writer) (string, error) {
+func decideInConversation(ctx, lifetime context.Context, configPath string, decision readmodel.OperatorDecision, approve bool, reason string, stderr io.Writer) (string, error) {
 	prepared, err := prepareChat(ctx, decision.Role, decision.Agent, configPath, stderr)
 	if err != nil {
 		return "", err
@@ -161,7 +169,7 @@ func decideInConversation(ctx, lifetime context.Context, configPath string, deci
 	if err != nil {
 		return "", err
 	}
-	said, publish, err := decideInSession(ctx, session, decision, message)
+	said, publish, err := decideInSession(ctx, session, decision, approve, reason)
 	if err != nil || !publish {
 		return said, err
 	}
@@ -173,29 +181,32 @@ func decideInConversation(ctx, lifetime context.Context, configPath string, deci
 	return said + " " + publishingStarted(decision), nil
 }
 
-// decideInSession carries out one decision message in an open conversation,
-// and says whether a document it approved waits on its reviewed run, which
-// whoever took the decision starts straight after (publishFromDashboard). A
-// document is decided by DecideWrites, which saves the conversation's record
-// as it decides, so a declined document leaves the record and with it the
-// attention line and the page.
-func decideInSession(ctx context.Context, session *chat.Session, decision readmodel.OperatorDecision, message string) (string, bool, error) {
+// decideInSession carries out one decision in an open conversation, and says
+// whether a document it approved waits on its reviewed run, which whoever took
+// the decision starts straight after (publishFromDashboard). A document is
+// decided by DecideShownWrite, against the conversation and the digest of the
+// text the page showed, and refused with nothing written where either differs
+// from what waits; it saves the conversation's record as it decides, so a
+// declined document leaves the record and with it the attention line and the
+// page.
+func decideInSession(ctx context.Context, session *chat.Session, decision readmodel.OperatorDecision, approve bool, reason string) (string, bool, error) {
 	if decision.Kind == readmodel.DecisionDocument {
-		outcomes, decided, err := session.DecideWrites(message)
+		outcome, decided, err := session.DecideShownWrite(chat.ShownWrite{
+			ConversationID: decision.ConversationID, WriteID: decision.ID, Digest: decision.Digest,
+		}, approve, reason)
 		if !decided {
 			return "", false, dashboard.ErrNotWaiting
 		}
-		var rendered strings.Builder
-		for _, outcome := range outcomes {
-			rendered.WriteString(outcome.Render())
+		if errors.Is(err, chat.ErrShownWriteChanged) {
+			return "", false, err
 		}
+		rendered := outcome.Render()
 		if err != nil {
-			return "", false, fmt.Errorf("%w%s", err, prefixed(rendered.String()))
+			return "", false, fmt.Errorf("%w%s", err, prefixed(rendered))
 		}
-		publish := slices.ContainsFunc(outcomes, func(outcome chat.WriteOutcome) bool { return outcome.Publishing != "" })
-		return strings.TrimSpace(rendered.String()), publish, nil
+		return strings.TrimSpace(rendered), outcome.Publishing != "", nil
 	}
-	decided, settled, err := session.Decide(ctx, message)
+	decided, settled, err := session.Decide(ctx, decisionMessage(decision, approve, reason))
 	if !settled {
 		return "", false, dashboard.ErrNotWaiting
 	}

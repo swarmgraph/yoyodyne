@@ -33,7 +33,7 @@ var (
 	readerToken  = strings.Repeat("b2", tokenBytes)
 	architectDoc = readmodel.OperatorDecision{Kind: readmodel.DecisionAmendment, ID: "amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c", Label: "proposed document change", Role: domain.RoleDeveloper, Owner: domain.RoleArchitect, AskRole: domain.RoleDeveloper, AskAgent: "developer"}
 	goalsChange  = readmodel.OperatorDecision{Kind: readmodel.DecisionAmendment, ID: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", Label: "proposed document change", Role: domain.RoleArchitect, Owner: domain.RoleProductManager}
-	document     = readmodel.OperatorDecision{Kind: readmodel.DecisionDocument, ID: "document-41.1", Label: "document to approve", Role: domain.RoleProductManager, Agent: "product-manager"}
+	document     = readmodel.OperatorDecision{Kind: readmodel.DecisionDocument, ID: "document-41.1", Label: "document to approve", Role: domain.RoleProductManager, Agent: "product-manager", ConversationID: "chat-41", Digest: "sha256:41"}
 )
 
 // recordingActor is an Actor that holds what it was asked to do.
@@ -44,9 +44,9 @@ type recordingActor struct {
 	asked   []string
 }
 
-func (a *recordingActor) Find(_ context.Context, kind readmodel.DecisionKind, agent, id string) (readmodel.OperatorDecision, error) {
+func (a *recordingActor) Find(_ context.Context, kind readmodel.DecisionKind, agent, conversation, id string) (readmodel.OperatorDecision, error) {
 	for _, decision := range a.waiting {
-		if decision.Kind == kind && decision.Agent == agent && decision.ID == id {
+		if decision.Kind == kind && decision.Agent == agent && decision.ID == id && (conversation == "" || decision.ConversationID == conversation) {
 			return decision, nil
 		}
 	}
@@ -111,7 +111,11 @@ func (w *world) act(path, body string, shapes ...func(*http.Request)) (*http.Res
 }
 
 func approveOf(decision readmodel.OperatorDecision) string {
-	return `{"kind":"` + string(decision.Kind) + `","agent":"` + decision.Agent + `","id":"` + decision.ID + `","verdict":"approve"}`
+	shown := ""
+	if decision.Kind == readmodel.DecisionDocument {
+		shown = `"conversation_id":"` + decision.ConversationID + `","digest":"` + decision.Digest + `",`
+	}
+	return `{"kind":"` + string(decision.Kind) + `","agent":"` + decision.Agent + `","id":"` + decision.ID + `",` + shown + `"verdict":"approve"}`
 }
 
 func answerOf(t *testing.T, body string) actAnswer {
@@ -135,7 +139,7 @@ func TestAPersonApprovesDeclinesAndAsksFromThePage(t *testing.T) {
 		t.Fatalf("approve answered %+v", answer)
 	}
 
-	decline := `{"kind":"document","agent":"product-manager","id":"document-41.1","verdict":"decline","reason":"not yet"}`
+	decline := `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","digest":"sha256:41","verdict":"decline","reason":"not yet"}`
 	if response, body := w.act(decidePath, decline, bearer(ownerToken)); response.StatusCode != http.StatusOK {
 		t.Fatalf("decline: %d %s", response.StatusCode, body)
 	}
@@ -375,3 +379,30 @@ func ioNopCloser(body string) *nopCloser { return &nopCloser{Reader: strings.New
 type nopCloser struct{ *strings.Reader }
 
 func (nopCloser) Close() error { return nil }
+
+// An approve or decline of a document carries the conversation the page
+// showed it from and the digest of the text shown. One that leaves either
+// out, names a conversation where nothing waits under that number, or carries
+// a digest the waiting document no longer has is refused, and nothing is done.
+func TestADocumentIsDecidedOnlyAsThePageShowedIt(t *testing.T) {
+	t.Parallel()
+	w, actor := acting(t)
+	for _, each := range []struct {
+		name, body, says string
+		status           int
+	}{
+		{"no conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","digest":"sha256:41","verdict":"approve"}`, "names the conversation it was shown from", http.StatusBadRequest},
+		{"no digest", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","verdict":"decline"}`, "digest of the text shown", http.StatusBadRequest},
+		{"a replaced conversation", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-40","digest":"sha256:41","verdict":"approve"}`, "conversation was replaced", http.StatusConflict},
+		{"changed text", `{"kind":"document","agent":"product-manager","id":"document-41.1","conversation_id":"chat-41","digest":"sha256:40","verdict":"approve"}`, "reads differently", http.StatusConflict},
+	} {
+		response, body := w.act(decidePath, each.body, bearer(ownerToken))
+		if response.StatusCode != each.status || !strings.Contains(body, each.says) {
+			t.Fatalf("%s: %d %s, want %d saying %q", each.name, response.StatusCode, body, each.status, each.says)
+		}
+	}
+	actor.nothingDone(t)
+	if response, body := w.act(decidePath, approveOf(document), bearer(ownerToken)); response.StatusCode != http.StatusOK {
+		t.Fatalf("the document as shown: %d %s", response.StatusCode, body)
+	}
+}

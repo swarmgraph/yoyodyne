@@ -60,10 +60,10 @@ func TestTheDashboardDecidesAProposedChangeAsTheCommandLineDoes(t *testing.T) {
 	}
 	actor := newDashboardActor(context.Background(), configPath, io.Discard)
 
-	if _, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", ordinary.ID); !errors.Is(err, dashboard.ErrNotWaiting) {
+	if _, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", "", ordinary.ID); !errors.Is(err, dashboard.ErrNotWaiting) {
 		t.Fatalf("Find() on an ordinary proposal = %v, want ErrNotWaiting: it is the architect's to move, argued or not", err)
 	}
-	found, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", proposal.ID)
+	found, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", "", proposal.ID)
 	if err != nil {
 		t.Fatalf("Find() error = %v", err)
 	}
@@ -90,7 +90,7 @@ func TestTheDashboardDecidesAProposedChangeAsTheCommandLineDoes(t *testing.T) {
 	if !decided || decision.Verdict != amendment.VerdictApproved || decision.Decider != amendment.DeciderOperator || decision.Authority != domain.RoleProductManager {
 		t.Fatalf("the recorded decision = %+v (decided %v)", decision, decided)
 	}
-	if _, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", proposal.ID); !errors.Is(err, dashboard.ErrNotWaiting) {
+	if _, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", "", proposal.ID); !errors.Is(err, dashboard.ErrNotWaiting) {
 		t.Fatalf("Find() after deciding = %v, want ErrNotWaiting", err)
 	}
 	// The command line agrees it is decided, and still lists the ordinary one.
@@ -99,14 +99,15 @@ func TestTheDashboardDecidesAProposedChangeAsTheCommandLineDoes(t *testing.T) {
 	}
 }
 
-// A document or proposed work is decided by the message the conversation's
-// own verb reads, naming it, with a decline's reason after it.
+// A document or proposed work is decided in its conversation, carrying the
+// verdict and a decline's reason; proposed work is decided by the message the
+// conversation's own verb reads, naming it, with a decline's reason after it.
 func TestTheDashboardDecidesInTheConversationByTheMessageItsVerbReads(t *testing.T) {
 	t.Parallel()
 	actor := newDashboardActor(context.Background(), "unused", io.Discard)
 	var sent []string
-	actor.decideInConversation = func(_ context.Context, _ string, decision readmodel.OperatorDecision, message string, _ io.Writer) (string, error) {
-		sent = append(sent, decision.Agent+": "+message)
+	actor.decideInConversation = func(_ context.Context, _ string, decision readmodel.OperatorDecision, approve bool, reason string, _ io.Writer) (string, error) {
+		sent = append(sent, decision.Agent+": "+decisionMessage(decision, approve, reason))
 		return "decided", nil
 	}
 	document := readmodel.OperatorDecision{Kind: readmodel.DecisionDocument, ID: "document-4.1", Role: domain.RoleProductManager, Agent: "product-manager"}
@@ -150,7 +151,7 @@ func TestADocumentDeclinedFromThePageLeavesTheListAndTheSavedRecord(t *testing.T
 		t.Fatal(err)
 	}
 	sources := readmodel.Sources{Conversations: store}
-	found, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "document-1.1")
+	found, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "", "document-1.1")
 	if !ok {
 		t.Fatal("the written goals document is not on the operator's list before it is decided")
 	}
@@ -158,7 +159,7 @@ func TestADocumentDeclinedFromThePageLeavesTheListAndTheSavedRecord(t *testing.T
 	// A second process holding nothing but the record, as the dashboard is.
 	deciding := &recordingChatBackend{}
 	session := openTestDocumentSession(t, root, repository, deciding, tracker)
-	said, _, err := decideInSession(context.Background(), session, found, "decline document-1.1 not what we agreed")
+	said, _, err := decideInSession(context.Background(), session, found, false, "not what we agreed")
 	if err != nil {
 		t.Fatalf("decideInSession() error = %v", err)
 	}
@@ -169,7 +170,7 @@ func TestADocumentDeclinedFromThePageLeavesTheListAndTheSavedRecord(t *testing.T
 		t.Fatalf("the decline was said to the Lead Product Manager %d time(s)", deciding.turns)
 	}
 
-	if _, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "document-1.1"); ok {
+	if _, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "", "document-1.1"); ok {
 		t.Fatal("the declined document is still on the operator's list")
 	}
 	recorded, err := store.Load(runstate.ConversationIdentity{Agent: "product-manager", Role: domain.RoleProductManager})
@@ -186,7 +187,7 @@ func TestADocumentDeclinedFromThePageLeavesTheListAndTheSavedRecord(t *testing.T
 	}
 
 	again := openTestDocumentSession(t, root, repository, &recordingChatBackend{}, tracker)
-	if _, _, err := decideInSession(context.Background(), again, found, "decline document-1.1 twice"); err == nil {
+	if _, _, err := decideInSession(context.Background(), again, found, false, "twice"); err == nil {
 		t.Fatal("a second decline of the same document was not refused")
 	}
 }
@@ -217,13 +218,13 @@ func TestADocumentApprovedFromThePageStartsItsReviewedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	sources := readmodel.Sources{Conversations: store}
-	found, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "document-1.1")
+	found, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "", "document-1.1")
 	if !ok {
 		t.Fatal("the written goals document is not on the operator's list before it is decided")
 	}
 
 	session := openTestPublishingSession(t, root, repository, &recordingChatBackend{}, tracker, publisher)
-	said, publish, err := decideInSession(context.Background(), session, found, "approve document-1.1")
+	said, publish, err := decideInSession(context.Background(), session, found, true, "")
 	if err != nil {
 		t.Fatalf("decideInSession() error = %v", err)
 	}
@@ -241,7 +242,7 @@ func TestADocumentApprovedFromThePageStartsItsReviewedRun(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(repository, "docs", "product", "v2-goals.md")); !os.IsNotExist(err) {
 		t.Fatalf("the approved document was written into the checkout instead of handed to a run: %v", err)
 	}
-	if _, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "document-1.1"); ok {
+	if _, ok, _ := readmodel.FindOperatorDecision(sources, readmodel.DecisionDocument, "product-manager", "", "document-1.1"); ok {
 		t.Fatal("the approved document is still on the operator's list")
 	}
 	if !strings.Contains(publishingStarted(found), "yoyo status") {
@@ -306,7 +307,7 @@ func TestAskingFirstReachesTheRoleThatRaisedItAndDecidesNothing(t *testing.T) {
 		asked <- string(role) + "|" + request.agentName + "|" + request.message
 		return 0
 	}
-	actor.decideInConversation = func(context.Context, string, readmodel.OperatorDecision, string, io.Writer) (string, error) {
+	actor.decideInConversation = func(context.Context, string, readmodel.OperatorDecision, bool, string, io.Writer) (string, error) {
 		t.Fatal("asking decided something")
 		return "", nil
 	}

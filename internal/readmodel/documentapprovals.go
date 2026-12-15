@@ -63,6 +63,11 @@ type DocumentApproval struct {
 	// decision, only on the harness reaching it.
 	HarnessConfirms bool `json:"harness_confirms,omitempty"`
 	Turn            int  `json:"turn"`
+	// Digest is the digest of the text the operator is shown
+	// (runstate.PendingWrite.ShownDigest), which an approval or decline from a
+	// surface carries back so the conversation refuses it where a different
+	// document now waits under the same write number.
+	Digest string `json:"digest,omitempty"`
 	// WrittenAt is when the role wrote it, absent on a record kept before the
 	// moment was.
 	WrittenAt time.Time `json:"written_at,omitzero"`
@@ -366,7 +371,7 @@ func readDocumentApprovals(sources Sources) ([]Attention, string) {
 				Serves: servedItems(write), Body: write.Body, ProductIntent: productIntent(conversation.Role, write),
 				DocumentKind:    documentKind(write),
 				HarnessConfirms: harness,
-				Turn:            write.Turn, WrittenAt: write.WrittenAt,
+				Turn:            write.Turn, WrittenAt: write.WrittenAt, Digest: write.ShownDigest(),
 				Placement: write.AwaitsPlacement, Waited: waited, Answers: write.Answers, Room: taken,
 			}
 			if document.Action != string(artifact.WriteCreate) && strings.TrimSpace(write.Body) != "" {

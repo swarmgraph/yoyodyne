@@ -80,10 +80,14 @@ func (p Person) Holds(grant config.Grant) bool {
 type Actor interface {
 	// Find reads one waiting decision fresh from the durable records, by its
 	// kind, the agent whose conversation holds it (empty for a proposed change),
-	// and its id. One no longer waiting is ErrNotWaiting.
-	Find(ctx context.Context, kind readmodel.DecisionKind, agent, id string) (readmodel.OperatorDecision, error)
+	// the conversation the page showed it from (empty where the page named
+	// none), and its id. One no longer waiting there is ErrNotWaiting.
+	Find(ctx context.Context, kind readmodel.DecisionKind, agent, conversation, id string) (readmodel.OperatorDecision, error)
 	// Decide approves or declines it, recording the decision exactly as the
-	// verb a person types does, and says what came of it.
+	// verb a person types does, and says what came of it. A document is
+	// decided only where its conversation and the digest of its text, as the
+	// decision passed names them, still match what waits; it is refused
+	// otherwise, with nothing written.
 	Decide(ctx context.Context, decision readmodel.OperatorDecision, approve bool, reason string) (string, error)
 	// Ask puts the person's question about it to the conversation of the role
 	// that raised it, or the Lead Product Manager's where that role cannot be
@@ -210,12 +214,18 @@ func (s *Server) presenter(request *http.Request) (*Person, bool) {
 
 // actRequest is one act as the page sends it.
 type actRequest struct {
-	Kind     readmodel.DecisionKind `json:"kind"`
-	Agent    string                 `json:"agent"`
-	ID       string                 `json:"id"`
-	Verdict  string                 `json:"verdict,omitempty"`
-	Reason   string                 `json:"reason,omitempty"`
-	Question string                 `json:"question,omitempty"`
+	Kind  readmodel.DecisionKind `json:"kind"`
+	Agent string                 `json:"agent"`
+	ID    string                 `json:"id"`
+	// Conversation and Digest are the conversation the page showed a document
+	// from and the digest of the text it showed, which an approve or decline of
+	// a document has to carry: its id is counted per conversation, so the id
+	// alone can name a document the person never saw.
+	Conversation string `json:"conversation_id,omitempty"`
+	Digest       string `json:"digest,omitempty"`
+	Verdict      string `json:"verdict,omitempty"`
+	Reason       string `json:"reason,omitempty"`
+	Question     string `json:"question,omitempty"`
 }
 
 // actAnswer is what an act that was carried out returns.
@@ -284,7 +294,11 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		refuse(writer, request, http.StatusBadRequest, problem)
 		return
 	}
-	decision, err := s.actor.Find(request.Context(), act.Kind, act.Agent, act.ID)
+	decision, err := s.actor.Find(request.Context(), act.Kind, act.Agent, act.Conversation, act.ID)
+	if errors.Is(err, ErrNotWaiting) && act.Conversation != "" {
+		refuse(writer, request, http.StatusConflict, "that is no longer waiting in the conversation this page showed it from: it was decided since, or the conversation was replaced. Nothing was done; look at what is waiting again")
+		return
+	}
 	if errors.Is(err, ErrNotWaiting) {
 		refuse(writer, request, http.StatusConflict, "that is no longer waiting on a decision: it was decided since this page last read, or it was never raised. Nothing was done")
 		return
@@ -305,6 +319,16 @@ func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, per
 		}
 		writeJSON(writer, request, http.StatusOK, actAnswer{Done: done, Person: person.Name, Decision: decision.Key()})
 		return
+	}
+	if decision.Kind == readmodel.DecisionDocument {
+		// Checked here so a stale page is answered at once; the conversation
+		// checks it again while it holds the record, which is the check that
+		// decides (chat.Session.DecideShownWrite).
+		if decision.Digest != act.Digest {
+			refuse(writer, request, http.StatusConflict, "the document waiting under that number now reads differently from the text this page showed. Nothing was done; look at it again before deciding")
+			return
+		}
+		decision.ConversationID, decision.Digest = act.Conversation, act.Digest
 	}
 	done, err := s.actor.Decide(request.Context(), decision, act.Verdict == "approve", act.Reason)
 	if err != nil {
@@ -340,6 +364,9 @@ func (a actRequest) problem(path string) string {
 	}
 	if a.Kind.Answered() {
 		return fmt.Sprintf("a %s is answered in the conversation that raised it, not approved or declined; the pop-up gives the command that answers it", a.Kind.Label())
+	}
+	if a.Kind == readmodel.DecisionDocument && (strings.TrimSpace(a.Conversation) == "" || strings.TrimSpace(a.Digest) == "") {
+		return "an approve or decline of a document names the conversation it was shown from and the digest of the text shown, so only that document is decided; reload the page and decide again"
 	}
 	if a.Verdict != "approve" && a.Verdict != "decline" {
 		return fmt.Sprintf("verdict %q is not one the dashboard takes; it takes \"approve\" and \"decline\"", a.Verdict)

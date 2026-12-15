@@ -2243,6 +2243,27 @@
       "decide": "ready"
     }
   },
+  "decide-document-replaced": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "ready"
+    }
+  },
   "decide-document-ask": {
     "page": "ready",
     "sections": {

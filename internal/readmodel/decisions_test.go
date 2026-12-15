@@ -103,10 +103,10 @@ func TestTheOperatorsDecisionsAreOnlyWhatTheLineNamesAsHis(t *testing.T) {
 		t.Fatalf("the listed change = %+v", listed)
 	}
 
-	if _, ok, _ := FindOperatorDecision(sources, DecisionAmendment, "", argued.ID); !ok {
+	if _, ok, _ := FindOperatorDecision(sources, DecisionAmendment, "", "", argued.ID); !ok {
 		t.Fatal("FindOperatorDecision() did not find the proposal the line names as the operator's")
 	}
-	if _, ok, _ := FindOperatorDecision(sources, DecisionDocument, "product-manager", "document-4.1"); !ok {
+	if _, ok, _ := FindOperatorDecision(sources, DecisionDocument, "product-manager", "", "document-4.1"); !ok {
 		t.Fatal("FindOperatorDecision() did not find the product-home document")
 	}
 	for _, missing := range []struct {
@@ -122,7 +122,7 @@ func TestTheOperatorsDecisionsAreOnlyWhatTheLineNamesAsHis(t *testing.T) {
 		{DecisionDocument, "architect", "document-4.1"},
 		{DecisionProposal, "product-manager", "6.1"},
 	} {
-		if _, ok, _ := FindOperatorDecision(sources, missing.kind, missing.agent, missing.id); ok {
+		if _, ok, _ := FindOperatorDecision(sources, missing.kind, missing.agent, "", missing.id); ok {
 			t.Fatalf("FindOperatorDecision(%+v) found something the line does not name as the operator's", missing)
 		}
 	}

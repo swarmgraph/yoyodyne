@@ -3198,8 +3198,13 @@ var standingWarningAgeSeconds = 5 * 60;
   // command-line verb's own code, so the page says what came back and nothing
   // of its own. Who the session is comes from /api/session when the pop-up is
   // opened. A poll redraws the decision only when the one shown has gone from
-  // the list, so a reason or a question being typed is not wiped by the page
-  // asking again.
+  // the list, or when what stands behind it has changed: a document's number
+  // is counted per conversation, so the same number can come back from a new
+  // conversation with other text, and the view is then redrawn rather than
+  // left showing the old text. Otherwise a reason or a question being typed is
+  // not wiped by the page asking again. An approve or decline of a document
+  // carries the conversation and the digest of the text drawn, and the
+  // dashboard refuses it where either no longer matches what waits.
 
   var decidePopup = document.getElementById("decide");
   var openDecide = false;
@@ -3211,6 +3216,9 @@ var standingWarningAgeSeconds = 5 * 60;
   // grant — which a different token can answer, so the pop-up offers one.
   var decideShown = "";
   var decideDrawn = "";
+  // decideDrawnDecision is the decision as last drawn, whose conversation and
+  // digest an act sends, so what is decided is what the person read.
+  var decideDrawnDecision = null;
   var decideForm = "";
   var decideBusy = false;
   var decideOutcome = "";
@@ -3226,17 +3234,34 @@ var standingWarningAgeSeconds = 5 * 60;
     return decision.kind + ":" + (decision.agent || "") + ":" + decision.id;
   }
 
+  // decisionVersion is the decision's key with the conversation and the
+  // digest of the text behind it, which change when another document comes to
+  // wait under the same key.
+  function decisionVersion(decision) {
+    return decisionKey(decision) + "|" + (decision.conversation_id || "") + "|" + (decision.digest || "");
+  }
+
+  // shownAs is what an approve or decline carries of the decision drawn: for
+  // a document, the conversation it was shown from and the digest of its text.
+  function shownAs(decision, body) {
+    if (decision.kind === "document") {
+      body.conversation_id = decision.conversation_id || "";
+      body.digest = decision.digest || "";
+    }
+    return body;
+  }
+
   function waitingDecisions() {
     var standing = model.standing;
     var listed = (standing && standing.operator_decisions) || [];
     var keys = {};
-    listed.forEach(function (decision) { keys[decisionKey(decision)] = true; });
+    listed.forEach(function (decision) { keys[decisionVersion(decision)] = true; });
     Object.keys(decidedHere).forEach(function (key) {
       if (!keys[key]) {
         delete decidedHere[key];
       }
     });
-    return listed.filter(function (decision) { return !decidedHere[decisionKey(decision)]; });
+    return listed.filter(function (decision) { return !decidedHere[decisionVersion(decision)]; });
   }
 
   function actButton(act, text, quiet) {
@@ -3395,6 +3420,7 @@ var standingWarningAgeSeconds = 5 * 60;
       heading.textContent = "Your decisions";
       note.textContent = "";
       decideDrawn = "";
+      decideDrawnDecision = null;
       section("decide", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
       return;
     }
@@ -3403,6 +3429,7 @@ var standingWarningAgeSeconds = 5 * 60;
       heading.textContent = "Your decisions";
       note.textContent = "read " + moment(standing.observed_at);
       decideDrawn = "";
+      decideDrawnDecision = null;
       if (standing.operator_decisions_problem) {
         section("decide", "error", standing.operator_decisions_problem, whatToDoAboutTheStanding());
         return;
@@ -3418,15 +3445,17 @@ var standingWarningAgeSeconds = 5 * 60;
     });
     var decision = waiting[index];
     var key = decisionKey(decision);
+    var version = decisionVersion(decision);
     note.textContent = (index + 1) + " of " + waiting.length + " · read " + moment(standing.observed_at);
-    if (!force && key === decideDrawn) {
+    if (!force && version === decideDrawn) {
       return;
     }
-    if (key !== decideShown) {
+    if (key !== decideShown || (decideDrawnDecision && decisionKey(decideDrawnDecision) === key && decisionVersion(decideDrawnDecision) !== version)) {
       decideForm = "";
     }
     decideShown = key;
-    decideDrawn = key;
+    decideDrawn = version;
+    decideDrawnDecision = decision;
     heading.textContent = decision.label;
     decisionFields(decision);
     decisionActions(decision, index, waiting.length);
@@ -3449,6 +3478,12 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     var decision = shown.decision;
+    // An act decides what was drawn. Where the list has moved on since, the
+    // drawn decision is sent, and the dashboard refuses it if it no longer
+    // waits as drawn.
+    if (decideDrawnDecision && decisionKey(decideDrawnDecision) === decisionKey(decision)) {
+      decision = decideDrawnDecision;
+    }
     switch (act) {
       case "previous":
       case "next":
@@ -3469,10 +3504,10 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         return;
       case "approve":
-        send("/api/acts/decide", { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "approve" }, decision);
+        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "approve" }), decision);
         return;
       case "decline-confirm":
-        send("/api/acts/decide", { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "decline", reason: document.getElementById("decide-reason").value.trim() }, decision);
+        send("/api/acts/decide", shownAs(decision, { kind: decision.kind, agent: decision.agent || "", id: decision.id, verdict: "decline", reason: document.getElementById("decide-reason").value.trim() }), decision);
         return;
       case "ask-send":
         send("/api/acts/ask", { kind: decision.kind, agent: decision.agent || "", id: decision.id, question: document.getElementById("decide-question").value.trim() }, null);
@@ -3500,7 +3535,7 @@ var standingWarningAgeSeconds = 5 * 60;
       if (!refusedAct) {
         decideForm = "";
         if (decided) {
-          decidedHere[decisionKey(decided)] = true;
+          decidedHere[decisionVersion(decided)] = true;
         }
       }
       render();
@@ -3542,6 +3577,7 @@ var standingWarningAgeSeconds = 5 * 60;
     decideOutcome = "";
     decideByToken = false;
     decideDrawn = "";
+    decideDrawnDecision = null;
     session = null;
     renderDecide(true);
     open(decidePopup);
@@ -3559,6 +3595,7 @@ var standingWarningAgeSeconds = 5 * 60;
     openDecide = false;
     decideShown = "";
     decideDrawn = "";
+    decideDrawnDecision = null;
     close(decidePopup, "decide");
   }
 
@@ -3821,6 +3858,7 @@ var standingWarningAgeSeconds = 5 * 60;
     openDecide = false;
     decideShown = "";
     decideDrawn = "";
+    decideDrawnDecision = null;
     decideBusy = false;
     decideOutcome = "";
     decideRefused = false;
