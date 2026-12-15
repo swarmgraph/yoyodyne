@@ -226,7 +226,8 @@ func teamFeedbackItems(runs []runstate.State) []string {
 
 // newTeamFeedback is the feedback on a tracked request that no check has acted
 // on: what was said after the request was first tracked, leaving out what a
-// factory of this product wrote and what any carried run's cursor has passed.
+// factory of this product wrote and each piece whose forge identifier any
+// carried run's record names as acted on (runstate.PullRequestFeedback.Handled).
 // Feedback older than the tracking was said before the harness was told the
 // request carries anything of its own.
 func newTeamFeedback(runs []runstate.State, reading publish.FeedbackReading) []runstate.ForgeFeedbackItem {
