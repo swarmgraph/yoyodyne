@@ -156,7 +156,10 @@ one repository path at a recorded commit](the-other-agents.md#reading-the-reposi
 and [research](#bringing-it-an-idea-rather-than-a-work-item) where you have
 configured a source. The first is the work tracker,
 through a fixed set of named operations the harness carries
-out for it — read an item in full, survey the open queue, create, attribute to a
+out for it — read an item in full, survey the open queue (a page at a time, or
+narrowed to the open and recently closed items whose title or description
+contains given words, which is how it checks for an existing item before
+admitting one), create, attribute to a
 goal, update, label and unlabel, reparent, reprioritize, park and unpark, place
 an item first among its priority and take that back, link and unlink a dependency, repair state the records have made stale, close, and
 retire. Three further operations are about none of that: `handle` records

@@ -322,11 +322,20 @@ not be paired with its concern instead.
 `inherited.go` adds the block the item is under through a waiting parent, and
 `itemruns.go` the runs made for the item.
 
+### How does a survey of a long queue reach every item?
+`survey.go`: `Session.survey` lists the open queue from `"offset"` a page at a
+time (`renderOpenQueuePage`, `renderSurveyPage`), ending each page that stops
+early with the survey action that reads on. With `"text"` it searches the open
+queue and the work closed in the last 30 days for items whose title or
+description contains every word (`surveySearch`, `renderSurveySearch`). What
+every role is told about both is `surveyClause`, carried in `itemReadClause`.
+
 ## Sibling files
 
 | File | What it holds |
 |---|---|
 | `tracker.go` | `TrackerAction`, `extractTrackerActions`, `performTrackerActions`, `applyTrackerAction`, `carryOutTrackerAction`, `TrackerOutcome`, `renderTrackerResults`, refused-block hand-back (`recordRefusedTrackerBlock`) |
+| `survey.go` | the survey action: paging by `"offset"`, searching by `"text"`, `surveyClause` |
 | `role.go` | role authority, `SystemPrompt`, `WithRemit` |
 | `document.go`, `documentpublication.go`, `documentlanded.go` | document writes, policy confirmation, durable publication and returns to the owner; documents found landed by another route, `/landed`, `/drop` |
 | `documentreturns.go` | a revision held after three returned runs, and the development manager's `held_document` action that releases or declines it |

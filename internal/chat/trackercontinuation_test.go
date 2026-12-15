@@ -136,7 +136,7 @@ func TestItemReadRefusesOffsetsThatCannotContinueItsText(t *testing.T) {
 	t.Parallel()
 	for _, action := range []string{
 		`{"action":"read","id":"yoyodyne-task","offset":-1}`,
-		`{"action":"survey","offset":0}`,
+		`{"action":"park","id":"yoyodyne-task","offset":0,"reason":"parking"}`,
 		`{"action":"read","report":"report-0123456789abcdef0123456789abcdef","offset":0}`,
 		`{"action":"read","id":"yoyodyne-task","offset":"1"}`,
 		`{"action":"read","id":"yoyodyne-task","offset":1.5}`,
