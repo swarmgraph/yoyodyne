@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: one-owner-for-each-guarantee
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-15T17:42:04.490495Z
-    reason: The guarantee design's December 15 revision was refused for being 64,452 bytes against its level's 61,440. The migration order and the items it rules move into this child, unchanged except that item 14 records the seven reproductions from the December 15 failures decision (yoyodyne-06qzw), so the parent's revision can fit.
+    at: 2026-12-15T19:55:58.490507Z
+    reason: The order-of-events tests (yoyodyne-ifd.428.126.9) landed on main; item 14's status is read from internal/runstate/orderofevents_test.go at 037c0fe and now says partly built, naming what the suite covers and what it cannot cover yet.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-15T17:42:04.490495Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6130, for document-6130.1 under the automatic approval policy
+    at: 2026-12-15T19:55:58.490507Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6151, for document-6151.1 under the automatic approval policy
 ---
 # Moving onto one owner for each guarantee: the order of migration and the items it rules
 
@@ -34,7 +34,7 @@ Each step is an ordinary work item that leaves the factory running and moves one
 
 The items keep the numbers they were first given, so work already citing an item stays right. The checks group was added later and is numbered 15 to 21, but it comes second.
 
-What is built of each item was read from the code at main 697f81f62 on November 22, 2026, in the architect's review of every design against the code, and is said after each item. Items 2, 3 and 13 were looked at again at main 4e6572cd9 on November 23, 2026. Where an item says its status was not checked, nothing here claims it either way, and its build item reads the code first as before.
+What is built of each item was read from the code at main 697f81f62 on November 22, 2026, in the architect's review of every design against the code, and is said after each item. Items 2, 3 and 13 were looked at again at main 4e6572cd9 on November 23, 2026, and item 14 at main 037c0fe47 on December 15, 2026. Where an item says its status was not checked, nothing here claims it either way, and its build item reads the code first as before.
 
 **Storage**
 
@@ -95,7 +95,8 @@ What is built of each item was read from the code at main 697f81f62 on November 
 **Tests across component boundaries**
 
 14. A suite drives a completion, an admission, a reconciliation, a recovery start and a reservation race against one run in fixed orders, through the components' ways in only. It shows no field lost, no slot or permit taken twice, no check launched outside the runner, and no budget passed.
-   Started by the December 15 failures (yoyodyne-06qzw): each of the seven fixes [the decision on those failures](../decisions/guarantees-checked-where-the-act-happens.md) names adds its reproduction, with controlled callbacks and two stores over one temporary folder, counting outside acts and repeated after a restart. Those seven are the first tests of this suite, not a suite beside it. The orders named above are still to be added, and whether any of the seven has landed is read by the build item.
+   Started by the December 15 failures (yoyodyne-06qzw): each of the seven fixes [the decision on those failures](../decisions/guarantees-checked-where-the-act-happens.md) names adds its reproduction, with controlled callbacks and two stores over one temporary folder, counting outside acts and repeated after a restart. Those seven are the first tests of this suite, not a suite beside it.
+   Partly built: `internal/runstate/orderofevents_test.go` (yoyodyne-ifd.428.126.9) plays the five orders named above against one run, through the run store's exported ways in only, with two stores over one state folder, each outside act counted rather than taken, and the same acts played again from two fresh stores as after a restart. It shows that the run store refuses an act whose evidence changed after the caller read it, that no field is lost, that no slot is taken twice, and that no outside act is counted twice. It does not yet show that no permit is taken twice, because permits for heavy checks are not yet in the same reservation (item 6). It does not show that no check is launched outside the runner, because there is no runner yet (item 15), or that no budget is passed. Those are added as the items they depend on land. Its opening comment says where the seven reproductions go: beside these five, each in a file of its own in this package, or in a test file of the tested component's own package that follows the same pattern. Whether each of the seven has landed is read by its fix's build item.
 
 Guarantee 6 moves by the build pieces of [follow-ups](follow-ups.md) and [fewer lifecycle states](fewer-lifecycle-states.md), in their order.
 
