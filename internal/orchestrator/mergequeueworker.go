@@ -1756,6 +1756,19 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 			return generation, false, err
 		}
 		request.LaunchGate, request.Reask = gate, reask
+		// The budget is asked before each asking, for the account the review's
+		// route chose, so a candidate is never reviewed on an account budgeted
+		// at zero: a refused review is not asked for at all, and the adapter
+		// asks again as the process starts.
+		request.AskBudget = p.Config.AskBudget()
+		if refused := p.spendPermission(account.Alias).For(account.Alias); refused != "" {
+			if gate != nil && gate.Hold != nil {
+				_ = gate.Hold.Close()
+			}
+			result, reviewErr = review.Result{RequestedModel: reviewModel}, runstate.StopError{Class: runstate.StopReviewAccount,
+				Cause: fmt.Errorf("the reviewer was not started on account %q: %w: %s", account.Alias, execution.ErrSpendNotPermitted, refused)}
+			break
+		}
 		result, reviewErr = reviewer.Review(ctx, request)
 		if gate != nil && gate.Hold != nil {
 			// The gate closes its copy once the provider has started; one the

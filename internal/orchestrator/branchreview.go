@@ -347,6 +347,8 @@ func (b BranchReviewer) conduct(ctx context.Context, in conducted) (BranchReview
 		// another is exactly the disagreement the alias exists to prevent.
 		AccountAlias:     account.Alias,
 		AccountConfigDir: account.Directory,
+		// And only on the budget's leave for that account, asked last.
+		AskBudget: b.Config.AskBudget(),
 	})
 	outcome.SessionID = result.SessionID
 	outcome.Model = result.RequestedModel

@@ -77,6 +77,11 @@ type Event struct {
 // Payload is the part of a terminal's payload a price is read from.
 type Payload struct {
 	Role string `json:"role"`
+	// Account is the alias of the provider account the invocation was charged
+	// to, where the adapter recorded one. A terminal written before it was
+	// recorded names none, and its cost belongs to the account its run
+	// recorded.
+	Account string `json:"account"`
 	// SessionID is the provider session the invocation ran in, and it is what
 	// says whether TotalCostUSD beside it is this invocation's cost or the
 	// session's running total: a provider asked to resume reports the latter.

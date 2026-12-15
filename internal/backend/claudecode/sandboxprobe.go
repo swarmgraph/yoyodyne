@@ -182,6 +182,8 @@ func (b Backend) probeSandbox(ctx context.Context, environment []string, directo
 		// The probe is over once the CLI has reported the end of its turn; what it
 		// goes on doing after that is waited for as the settings questions' process
 		// is, and then ended.
+		// It is answered by the local stand-in, not the provider, so it costs nothing and is started without the budget.
+		LaunchCheck:       true,
 		Replied:           func() bool { return ended },
 		AfterReplyTimeout: settingsCheckAfterAnswers,
 	}, func(output execution.Output) {

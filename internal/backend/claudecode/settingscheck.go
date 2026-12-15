@@ -298,6 +298,8 @@ func (b Backend) checkLaunchSettingsOnce(ctx context.Context, directory string) 
 		// holds its output open — is waited for settingsCheckAfterAnswers and then
 		// ended, rather than spending the whole limit and throwing the answers
 		// away as a timeout.
+		// It sends no prompt and calls no model, so it costs nothing and is started without the budget.
+		LaunchCheck:       true,
 		Replied:           func() bool { return len(answered) == len(settingsQuestionIDs) },
 		AfterReplyTimeout: settingsCheckAfterAnswers,
 	}, func(output execution.Output) {

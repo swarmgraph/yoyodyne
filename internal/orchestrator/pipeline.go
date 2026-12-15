@@ -18,6 +18,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -821,6 +822,27 @@ func (p Pipeline) accountFor(alias string) config.AccountEndpoint {
 		return endpoint
 	}
 	return config.AccountEndpoint{Alias: alias, Directory: config.AccountConfigDirectory(p.StateRoot, alias)}
+}
+
+// spendPermission asks the budget whether a provider call may be charged to an
+// account (budget.Decide). It is asked immediately before each developer or
+// reviewer invocation, with the account routing, slot pinning, and any switch
+// to an alternate finally left on the run, because any of those can replace an
+// account the pool found eligible with one the operator stood down. The
+// process runner compares the permission with the account the call is made on
+// before it starts anything (execution.Command.Permission).
+func (p Pipeline) spendPermission(alias string) budget.Permission {
+	return p.Config.AskBudget()(alias)
+}
+
+// refuseLaunch gives back the hold a prepared launch gate was handed, for an
+// invocation refused before it was started: a hold nobody closes keeps its lock
+// taken until the garbage collector reaches it, and reads until then as a
+// process still running (execution.LaunchGate).
+func refuseLaunch(gate *execution.LaunchGate) {
+	if gate != nil && gate.Hold != nil {
+		_ = gate.Hold.Close()
+	}
 }
 
 // Preservation is what the harness actually found of a failing run's own branch
@@ -5475,6 +5497,18 @@ func (a *activeRun) develop(ctx context.Context, prompt, sessionID string) error
 			a.observeDevelopEnded(ctx, ended)
 			return ended
 		}
+		// An attempt the budget did not permit on the account it would have been
+		// charged to was never started, and waiting or reissuing it would only be
+		// refused again: the run stops on the account, for the development
+		// manager, with the reason the budget gave.
+		if errors.Is(err, execution.ErrSpendNotPermitted) {
+			ended := err
+			if _, classified := recordedStopIn(err); !classified {
+				ended = stoppedBy(runstate.StopDeveloperAccount, err)
+			}
+			a.observeDevelopEnded(ctx, ended)
+			return ended
+		}
 		// A provider nobody is logged into or nobody can reach is answered before
 		// anything is counted, because what it asks for is the one wait that spends
 		// nothing: no relaunch, no repair attempt, no blocker. The refused attempt
@@ -5978,6 +6012,15 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 		Clock:       p.Clock,
 		ToolUse:     p.ToolUse,
 	}
+	// The budget is asked last, with the account the attempt is made on: a slot
+	// pinned, or a switch to an alternate, after the pool chose an eligible one
+	// can have put the run on an account budgeted at zero, and nothing is
+	// started on it.
+	permission := p.spendPermission(account.Alias)
+	if refused := permission.For(account.Alias); refused != "" {
+		refuseLaunch(a.launchGate)
+		return backend.RunResult{}, stoppedBy(runstate.StopDeveloperAccount, fmt.Errorf("the developer was not started on account %q: %w: %s", account.Alias, execution.ErrSpendNotPermitted, refused))
+	}
 	result, err := provider.Run(ctx, backend.RunRequest{
 		RunID: a.state.RunID,
 		Role:  domain.RoleDeveloper,
@@ -6005,6 +6048,9 @@ func (a *activeRun) attemptDevelopment(ctx context.Context, prompt, sessionID st
 		AfterReplyWaiting: a.recordAfterReplyWaiting,
 		AccountAlias:      account.Alias,
 		AccountConfigDir:  account.Directory,
+		// The adapter asks the budget again as the process starts, with the
+		// account the request then carries.
+		AskBudget: p.Config.AskBudget(),
 		// A routed attempt is started behind its launch gate, so its process is
 		// on the run's record before the provider can begin work; nil for an
 		// invocation nothing reserved (developerrouting.go).
@@ -11037,6 +11083,9 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 		AccountAlias:     account.Alias,
 		AccountConfigDir: account.Directory,
 		LaunchGate:       launchGate,
+		// Asked last, with the account the reviewer's route finally chose: a
+		// route onto an account budgeted at zero starts no review.
+		AskBudget: p.Config.AskBudget(),
 	}
 	result, reviewErr := reviewer.Review(ctx, request)
 	if result.LastSequence > a.state.LastSequence {

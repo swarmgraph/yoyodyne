@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/usage"
 )
@@ -93,6 +94,21 @@ func (a Account) Budgeted() (float64, bool) {
 		return 0, false
 	}
 	return *a.WeeklyBudgetUSD, true
+}
+
+// AccountBudget is the account a provider call will be charged to, in the
+// terms the budget decides a call by (budget.Decide): its alias and the weekly
+// budget this configuration puts on it. An alias the configuration does not
+// name has no budget stated.
+func (c Config) AccountBudget(alias string) budget.Account {
+	weekly, budgeted := c.Accounts[alias].Budgeted()
+	return budget.Account{Alias: alias, Budgeted: budgeted, WeeklyUSD: weekly}
+}
+
+// AskBudget is how every provider call this configuration serves asks the
+// budget whether it may be charged to an account (budget.Ask).
+func (c Config) AskBudget() budget.Ask {
+	return budget.AskFor(c.AccountBudget)
 }
 
 // AccountPool is which half of the pool an account is in.
