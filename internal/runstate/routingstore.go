@@ -59,6 +59,7 @@ func (s *Store) UpdateRouting(ctx context.Context, held State, change func(*RunR
 	if err := s.writeState(next); err != nil {
 		return State{}, err
 	}
+	s.adoptionWentOn(held.RunID)
 	return next, nil
 }
 

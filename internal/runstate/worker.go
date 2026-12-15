@@ -161,7 +161,11 @@ func nextAttempt(state State) int {
 // once and reaches the record with the worker's first write of it (Save), not
 // before: taking a run and deciding to do nothing must leave its record as it
 // was. Until that write a reader sees a stamp newer than the record and reports
-// the worker uncertain rather than live. The state handed back carries the new
+// the worker uncertain rather than live. The one exception is a run taken up
+// again holding a developer slot, whose attempt AdoptWithin writes at once,
+// under the reservation lock, so the slot is counted as taken; a take-up that
+// then goes no further gives the slot back in a write that says why
+// (adoption.go). The state handed back carries the new
 // attempt, so the caller's copy is what its first write records. A lease whose
 // attempt cannot be stamped is let go rather than kept, for the reason
 // takeLease gives about the stamp.

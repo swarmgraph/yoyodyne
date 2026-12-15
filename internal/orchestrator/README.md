@@ -366,7 +366,13 @@ one as it is taken up (`recordTakenUpSlot`, called from `Pipeline.reclaimSlot`).
 A run taken up again while another run holds the slot it records is moved to a free
 slot and records it (runstate's `takeUpSlot`, reached through `AdoptWithin`,
 `ReclaimSlot` and `ReserveLive`), unless it is pinned to that slot's pair, in
-which case it waits for the slot; a moved run settles its sub-agent setting
+which case it waits for the slot. `AdoptWithin` counts the slot against the
+capacity and writes the attempt taking it to the run's record before it lets go
+of the reservation lock, so no reservation in another process takes the slot
+before the run's first save; the lease it hands back gives the slot back, in a
+write saying why, if it is let go before this process writes to the run
+(runstate's `adoption.go`; `Pipeline.Run` says why with `Lease.Abandon` for a
+run it cannot take up from its record). A moved run settles its sub-agent setting
 afresh from the new slot (`settleSubagents`), and the move, with its reason, is
 written once into its event log when it is next taken up (`recordSlotMove`).
 A run that started before its project configured pairs is given the slot it
