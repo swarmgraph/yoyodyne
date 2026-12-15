@@ -52,7 +52,7 @@ const (
 // surveyClause is what every role that may survey is told about paging and
 // narrowing. It is carried inside itemReadClause, which every role with tracker
 // read authority is given.
-const surveyClause = `A survey is bounded at 16 KiB too. It lists whole items from "offset", a position in the listing counting from 0, and where items remain it ends by naming the next survey action, such as {"action":"survey","offset":60}; follow those offsets until nothing remains before concluding an item is not in the queue. To check whether an item already exists before admitting one, survey with "text": a few words, every one of which must appear in an item's title or description, ignoring case. A survey with "text" lists the matching open items in backlog order and then the matching items closed in the last 30 days, newest first, and pages with "offset" the same way. "text" takes at most 8 words in 200 bytes.`
+const surveyClause = `A survey is bounded at 16 KiB too. It lists whole items from "offset", a position in the listing counting from 0, and where items remain it ends by naming the next survey action, such as {"action":"survey","offset":60}; follow those offsets until nothing remains before concluding an item is not in the queue. To check whether an item already exists before admitting one, survey with "text": a few words, every one of which must appear in an item's title or description, ignoring case. A survey with "text" lists the matching unfinished items — open, in progress, or blocked, each with its status — in backlog order and then the matching items closed in the last 30 days, newest first, and pages with "offset" the same way. "text" takes at most 8 words in 200 bytes.`
 
 // surveyWords is the lowercased words a survey's "text" names.
 func surveyWords(text string) []string {
@@ -97,18 +97,20 @@ func surveyOffset(action TrackerAction) int {
 	return *action.Offset
 }
 
-// checkSurveyOffset refuses a position past the end of what the survey lists,
+// checkSurveyOffset refuses a position at or past the end of what the survey
+// lists,
 // so a role following an offset from a queue that has since shrunk is told so
 // rather than shown an empty page that reads as an empty queue.
 func checkSurveyOffset(offset, total int) error {
-	if offset > total && offset > 0 {
-		return fmt.Errorf("offset %d is past the end of the %d item(s) this survey lists now; survey again from offset 0", offset, total)
+	if offset > 0 && offset >= total {
+		return fmt.Errorf("offset %d is at or past the end of the %d item(s) this survey lists now; survey again from offset 0", offset, total)
 	}
 	return nil
 }
 
-// survey carries out one survey: the open queue from an offset, or the open and
-// recently closed items whose title or description contains the words given.
+// survey carries out one survey: the open queue from an offset, or the
+// unfinished (open, in progress, or blocked) and recently closed items whose
+// title or description contains the words given.
 func (s *Session) survey(ctx context.Context, action TrackerAction, outcome *TrackerOutcome) {
 	items, err := s.options.Tracker.List(ctx, openWorkItemStatus)
 	if err != nil {
@@ -135,23 +137,35 @@ func (s *Session) survey(ctx context.Context, action TrackerAction, outcome *Tra
 		outcome.applied("surveyed the queue: %d open item(s) as the tracker holds it now", len(items))
 		return
 	}
+	// Work a run has claimed or that is blocked has not closed either, and is
+	// among the likeliest duplicates of what a role is about to admit, so the
+	// search reads it beside the open queue.
+	unfinished := append([]beads.WorkItem(nil), items...)
+	for _, status := range []string{claimedWorkItemStatus, blockedWorkItemStatus} {
+		listed, err := s.options.Tracker.List(ctx, status)
+		if err != nil {
+			outcome.fail(fmt.Errorf("list the %s work items to search them: %w", status, err))
+			return
+		}
+		unfinished = append(unfinished, listed...)
+	}
 	closed, err := s.options.Tracker.List(ctx, closedWorkItemStatus)
 	if err != nil {
 		outcome.fail(fmt.Errorf("list the closed work items to search them: %w", err))
 		return
 	}
-	open, recent := surveySearch(items, closed, surveyWords(text), s.options.clock().Now())
+	open, recent := surveySearch(unfinished, closed, surveyWords(text), s.options.clock().Now())
 	if err := checkSurveyOffset(offset, len(open)+len(recent)); err != nil {
 		outcome.fail(err)
 		return
 	}
 	outcome.Detail = renderSurveySearch(open, recent, text, offset)
-	outcome.applied("searched the tracker for %q: %d open and %d recently closed item(s) match", text, len(open), len(recent))
+	outcome.applied("searched the tracker for %q: %d unfinished and %d recently closed item(s) match", text, len(open), len(recent))
 }
 
-// surveySearch is the open items, in backlog order, and the items closed within
-// surveyClosedWindow of now, newest first, whose title or description contains
-// every word.
+// surveySearch is the unfinished items, in backlog order, and the items closed
+// within surveyClosedWindow of now, newest first, whose title or description
+// contains every word.
 func surveySearch(open, closed []beads.WorkItem, words []string, now time.Time) ([]beads.WorkItem, []beads.WorkItem) {
 	var matchedOpen []beads.WorkItem
 	for _, item := range open {
@@ -237,7 +251,7 @@ func renderOpenQueuePage(items []beads.WorkItem, goals goal.Set, offset int) str
 func renderSurveySearch(open, closed []beads.WorkItem, text string, offset int) string {
 	words := surveyWords(text)
 	var header strings.Builder
-	fmt.Fprintf(&header, "Items whose title or description contains every word of %q: %d open, in backlog order, then %d closed in the last %d days, newest first. Closed work older than that is not searched.\n\n", text, len(open), len(closed), surveyClosedDays)
+	fmt.Fprintf(&header, "Items whose title or description contains every word of %q: %d unfinished (open, in progress, or blocked), in backlog order, then %d closed in the last %d days, newest first. Closed work older than that is not searched.\n\n", text, len(open), len(closed), surveyClosedDays)
 	if len(open)+len(closed) == 0 {
 		header.WriteString("Nothing matches. That is an answer about the tracker, not a tracker that could not be read; try fewer or different words before concluding the work is not there.\n")
 		return header.String()

@@ -56,11 +56,21 @@ func TestASurveyNarrowedByWordsFindsAnItemPastTheFirstPage(t *testing.T) {
 	options := testOptions(t, provider)
 	// The window is measured from the conversation's own clock.
 	now := options.clock().Now()
-	tracker := &fakeTracker{open: queue, closedItems: []beads.WorkItem{
-		{ID: "yoyodyne-recent", Title: "Hollerith index read once", Description: "Closed this week.", Status: "closed", IssueType: "bug", ClosedAt: now.Add(-48 * time.Hour)},
-		{ID: "yoyodyne-older", Title: "Stop reading the hollerith INDEX", Description: "Closed long ago.", Status: "closed", IssueType: "bug", ClosedAt: now.Add(-60 * 24 * time.Hour)},
-		{ID: "yoyodyne-other", Title: "Unrelated closed work", Status: "closed", IssueType: "task", ClosedAt: now.Add(-time.Hour)},
-	}}
+	tracker := &fakeTracker{open: queue,
+		// Work a run has claimed, and work that is blocked, has not closed and is
+		// searched beside the open queue.
+		claimedItems: []beads.WorkItem{
+			{ID: "yoyodyne-running", Title: "Cache the Hollerith index", Status: "in_progress", Priority: 1, IssueType: "task"},
+			{ID: "yoyodyne-busy", Title: "Unrelated running work", Status: "in_progress", Priority: 1, IssueType: "task"},
+		},
+		blockedItems: []beads.WorkItem{
+			{ID: "yoyodyne-stuck", Title: "Waiting on the index", Description: "Rebuild the HOLLERITH index nightly.", Status: "blocked", Priority: 2, IssueType: "task"},
+		},
+		closedItems: []beads.WorkItem{
+			{ID: "yoyodyne-recent", Title: "Hollerith index read once", Description: "Closed this week.", Status: "closed", IssueType: "bug", ClosedAt: now.Add(-48 * time.Hour)},
+			{ID: "yoyodyne-older", Title: "Stop reading the hollerith INDEX", Description: "Closed long ago.", Status: "closed", IssueType: "bug", ClosedAt: now.Add(-60 * 24 * time.Hour)},
+			{ID: "yoyodyne-other", Title: "Unrelated closed work", Status: "closed", IssueType: "task", ClosedAt: now.Add(-time.Hour)},
+		}}
 	options.Tracker = tracker
 	reply, err := openTestSession(t, options).Send(context.Background(), "Does the Hollerith index work already exist?")
 	if err != nil {
@@ -91,18 +101,20 @@ func TestASurveyNarrowedByWordsFindsAnItemPastTheFirstPage(t *testing.T) {
 		"- yoyodyne-late [open, p4, bug] Tidy the reviewer's opening",
 		"description: …The reviewer reads the Hollerith index twice",
 		"- yoyodyne-recent [closed " + now.Add(-48*time.Hour).Format("2006-01-02") + ", bug] Hollerith index read once",
-		"1 open, in backlog order, then 1 closed in the last 30 days",
+		"- yoyodyne-running [in_progress, p1, task] Cache the Hollerith index",
+		"- yoyodyne-stuck [blocked, p2, task] Waiting on the index",
+		"3 unfinished (open, in progress, or blocked), in backlog order, then 1 closed in the last 30 days",
 	} {
 		if !strings.Contains(found, want) {
 			t.Fatalf("search = %q, want it to contain %q", found, want)
 		}
 	}
-	for _, unwanted := range []string{"yoyodyne-older", "yoyodyne-other", "yoyodyne-q1 "} {
+	for _, unwanted := range []string{"yoyodyne-older", "yoyodyne-other", "yoyodyne-busy", "yoyodyne-q1 "} {
 		if strings.Contains(found, unwanted) {
 			t.Fatalf("search = %q, want it not to list %q", found, unwanted)
 		}
 	}
-	if !strings.Contains(reply.Actions[1].Summary, "1 open and 1 recently closed item(s) match") {
+	if !strings.Contains(reply.Actions[1].Summary, "3 unfinished and 1 recently closed item(s) match") {
 		t.Fatalf("search summary = %q", reply.Actions[1].Summary)
 	}
 }
@@ -175,21 +187,27 @@ func TestSurveyArgumentsAreChecked(t *testing.T) {
 		}
 	}
 
-	// An offset past the end of the queue is refused rather than shown as an
-	// empty page, which would read as an empty queue.
-	tracker := &fakeTracker{open: longOpenQueue(3)}
-	provider := &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: trackerReply("Reading on.", `{"action":"survey","offset":40}`)},
-		{SessionID: "session-1", FinalText: "The queue shrank."},
-	}}
-	options := testOptions(t, provider)
-	options.Tracker = tracker
-	reply, err := openTestSession(t, options).Send(context.Background(), "Read on.")
-	if err != nil {
-		t.Fatalf("Send() error = %v", err)
+	// An offset at or past the end of the queue is refused rather than shown as
+	// an empty page, which would read as an empty queue.
+	for _, offset := range []int{3, 40} {
+		tracker := &fakeTracker{open: longOpenQueue(3)}
+		provider := &fakeBackend{results: []backendapi.RunResult{
+			{SessionID: "session-1", FinalText: trackerReply("Reading on.", fmt.Sprintf(`{"action":"survey","offset":%d}`, offset))},
+			{SessionID: "session-1", FinalText: "The queue shrank."},
+		}}
+		options := testOptions(t, provider)
+		options.Tracker = tracker
+		reply, err := openTestSession(t, options).Send(context.Background(), "Read on.")
+		if err != nil {
+			t.Fatalf("Send() error = %v", err)
+		}
+		if len(reply.Actions) != 1 || reply.Actions[0].Applied || !strings.Contains(reply.Actions[0].Failure, "past the end of the 3 item(s)") {
+			t.Fatalf("offset %d: actions = %#v", offset, reply.Actions)
+		}
 	}
-	if len(reply.Actions) != 1 || reply.Actions[0].Applied || !strings.Contains(reply.Actions[0].Failure, "past the end of the 3 item(s)") {
-		t.Fatalf("actions = %#v", reply.Actions)
+	// Offset 0 of an empty queue is the ordinary answer that nothing is open.
+	if err := checkSurveyOffset(0, 0); err != nil {
+		t.Fatalf("offset 0 of an empty listing refused: %v", err)
 	}
 }
 

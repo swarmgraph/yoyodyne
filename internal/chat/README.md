@@ -325,8 +325,8 @@ not be paired with its concern instead.
 ### How does a survey of a long queue reach every item?
 `survey.go`: `Session.survey` lists the open queue from `"offset"` a page at a
 time (`renderOpenQueuePage`, `renderSurveyPage`), ending each page that stops
-early with the survey action that reads on. With `"text"` it searches the open
-queue and the work closed in the last 30 days for items whose title or
+early with the survey action that reads on. With `"text"` it searches the open,
+in-progress and blocked work and the work closed in the last 30 days for items whose title or
 description contains every word (`surveySearch`, `renderSurveySearch`). What
 every role is told about both is `surveyClause`, carried in `itemReadClause`.
 
