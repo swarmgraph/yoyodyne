@@ -59,18 +59,23 @@ func TestAWorkerRecordsItsIdentityAndAReplacementIsANewAttempt(t *testing.T) {
 	if adopted.Worker == nil || adopted.Worker.Attempt != 2 || adopted.Worker.PID != os.Getpid() {
 		t.Fatalf("adopted worker = %+v, want attempt 2", adopted.Worker)
 	}
-	// Taking the run wrote nothing to its record: the new attempt is in the
-	// stamp, and until the worker writes the record the two disagree, so the
-	// worker is uncertain rather than live.
-	untouched, err := store.Load(state.RunID)
+	// The run holds a developer slot by its record, so taking it up wrote the
+	// new attempt to the record at once, where every reservation counts it
+	// (adoption.go): the stamp and the record agree and the worker is live.
+	taken, err := store.Load(state.RunID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if untouched.Worker == nil || untouched.Worker.Attempt != 1 {
-		t.Fatalf("record after Adopt names worker %+v, want attempt 1 still", untouched.Worker)
+	if taken.Worker == nil || taken.Worker.Attempt != 2 {
+		t.Fatalf("record after Adopt names worker %+v, want attempt 2", taken.Worker)
 	}
-	if reading := store.Worker(untouched, time.Now()); reading.Liveness != WorkerUncertain || !strings.Contains(reading.Says, "new attempt") {
-		t.Fatalf("Worker() between taking the run and writing it = %+v, want uncertain", reading)
+	if reading := store.Worker(taken, time.Now()); reading.Liveness != WorkerLive {
+		t.Fatalf("Worker() once the run was taken up again = %+v, want live", reading)
+	}
+	// The stamp of a new attempt that has not reached the record is uncertain
+	// rather than live.
+	if reading := store.Worker(reserved, time.Now()); reading.Liveness != WorkerUncertain || !strings.Contains(reading.Says, "new attempt") {
+		t.Fatalf("Worker() for a record naming the earlier attempt = %+v, want uncertain", reading)
 	}
 	if err := store.Save(stale); err != nil {
 		t.Fatalf("Save(stale) error = %v", err)
