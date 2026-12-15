@@ -12,21 +12,21 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 1db504d0321e0b83589a44b4c9ef1fce2239fe09
+checked_at: 2a9a1ea948e525eabd4b239be43fdfcf76621722
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T13:17:22.098493Z
-    reason: Carries out the approved proposal (amendment 30a7) to link the epic mode part down to its child guide, which-epics-the-factory-works-on, which names this part as its parent but was not linked from it. Written from main at 1db504d0; only the guides line in this section changes, and the list of code is restated unchanged.
+    at: 2026-12-15T09:57:30.233129Z
+    reason: 'yoyodyne-lssw.3: the seven epic mode designs are merged into one design, epic-mode-design, now on main. This points the part''s link down at the merged design instead of the six older designs, so they can be retired. Written from main at 155758e6; only the last line of this section changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T13:17:22.098493Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5901, for document-5901.1 under the automatic approval policy
+    at: 2026-12-15T09:57:30.233129Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6062, for document-6062.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -74,7 +74,7 @@ It is seven folders:
 - For the check of the whole epic, the declared checks, the environment results and the path checks, as [checking a whole epic](checking-a-whole-epic.md) lists them.
 - The operator's commands: `yoyo epic` with start, end, add, remove, budget, send-back and off.
 
-The part below it: [checking a whole epic](checking-a-whole-epic.md). The designs below it: [the first part](../designs/epic-mode-first-part.md) (naming, the decision, status), [the second part](../designs/epic-mode-second-part.md) (progress, cost, pacing), [joining](../designs/epic-mode-joining.md), [the check of the whole epic](../designs/epic-mode-whole-check.md), [naming again](../designs/naming-an-epic-again.md) and [managing work as epics](../designs/managing-work-as-epics.md). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [which epics the factory works on](../guides/epic-mode/which-epics-the-factory-works-on.md) (what the factory does while epic mode is on, and where each named epic stands), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
+The part below it: [checking a whole epic](checking-a-whole-epic.md). The design below it: [epic mode](../designs/epic-mode-design.md) (naming epics, the one decision on what starts, what joins, checking the whole epic, cost, when roles run, and managing work as epics). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [which epics the factory works on](../guides/epic-mode/which-epics-the-factory-works-on.md) (what the factory does while epic mode is on, and where each named epic stands), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
 
 ## Where its code is
 
