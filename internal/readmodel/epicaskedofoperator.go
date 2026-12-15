@@ -19,7 +19,9 @@ package readmodel
 // operator: the wait is his, quotes the command and says when it was asked.
 // Once it is his, the step is no event of any role's, so no further pass is
 // started for it. A step the role has not answered that way stays with the
-// role, as it always did.
+// role, as it always did, and so does one answered by asking for an add or
+// remove the epic already shows made: an add of an item already inside it, or
+// a remove of one already taken out, leaves the operator nothing to run.
 
 import (
 	"encoding/json"
@@ -95,7 +97,7 @@ func (s *epicStandings) askedOfOperator(epic epicscope.Epic, wait EpicWait) (Epi
 				continue
 			}
 			command := epicCommandFor(reply.text, epic.WorkItemID, wait.WorkItemID)
-			if command == "" || asked != nil && !reply.at.After(asked.AskedAt) {
+			if command == "" || s.alreadyDone(epic, command, wait.WorkItemID) || asked != nil && !reply.at.After(asked.AskedAt) {
 				continue
 			}
 			asked = &EpicAskedOfOperator{Role: role, Command: command, AskedAt: reply.at, Conversation: reply.conversation}
@@ -114,6 +116,22 @@ func (s *epicStandings) askedOfOperator(epic epicscope.Epic, wait EpicWait) (Epi
 		WorkItemID: wait.WorkItemID, Owner: owner, step: wait.step,
 		Says: asked.Says(s.name(wait.WorkItemID, "")), AskedOfOperator: asked,
 	}, true
+}
+
+// alreadyDone reports an asked command whose effect the epic already shows: an
+// add naming a member already inside it, or a remove naming one already taken
+// out. Whether the operator ran it after it was asked, or the item was inside
+// before the role asked at all, nothing is left for him to do, so the ask hands
+// him nothing and the step stays with the role that owes it, saying what the
+// item waits on.
+func (s *epicStandings) alreadyDone(epic epicscope.Epic, command, member string) bool {
+	switch strings.Fields(command)[2] {
+	case "add":
+		return slices.Contains(s.view.Items(epic), member)
+	case "remove":
+		return epic.TakenOut(member)
+	}
+	return false
 }
 
 // repliesOf is every reply recorded in the role's conversations, read once for
