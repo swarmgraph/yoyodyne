@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 29128eb84b6af669272bc2dbc32ce72d44f22161
+checked_at: 4b5acd6adfc0311088129a3564a3a63b122c554d
 parent: status-and-factory-health
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T21:49:47.947808Z
-    reason: 'Merging the stopped-run designs (yoyodyne-lssw.3): this section repeated the three results now stated in section 7 of the stopped-runs design. It now points there, keeping only the two details the health half relies on.'
+    at: 2026-12-15T22:02:41.240348Z
+    reason: 'yoyodyne-lssw.3: merging the stopped-run designs into one. The rule for recording a request and answering a repeat is in section 7 of the stopped-runs design; this section now points there and keeps only the detail that design does not state.'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-15T21:49:47.947808Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6158, for document-6158.1 under the automatic approval policy
+    at: 2026-12-15T22:02:41.240348Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6159, for document-6159.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -225,7 +225,9 @@ Two alternatives were rejected. Releasing the earlier program's leases when a pr
 
 ## Request identity and repeats
 
-The harness records a `run.recover` request on the run record, under the lease, before it acts, and records the result after. A repeat with the same identifier and the same content returns the recorded result without acting again. A repeat with the same identifier and different content is refused. If the first result was unknown, a repeat does not act again: it reads the run first, as the next section says.
+How a `run.recover` request is recorded, and what a repeat of it does, is stated in section 7, step 4, of [stopped runs](stopped-runs-design.md), under "Repeats". That design merged the recovery half of this one and decides where the two differ.
+
+One detail stays here because the health half relies on it. If the first result was unknown, a repeat does not act again: it reads the run first, as the next section says.
 
 ## Applied, refused and unknown
 
