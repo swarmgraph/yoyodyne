@@ -1125,9 +1125,27 @@
     {
       "key": "yours",
       "name": "Waiting on you",
-      "count": 1,
+      "count": 2,
       "counted": true,
       "entries": [
+        {
+          "identity": "blocked:document-approval:chat-a06587022b9caf04cbbb20d8f6fe8c13/document-412.1:",
+          "step": {
+            "question": "Approve or decline a revision of ownership-and-the-operator?",
+            "answers": [
+              {
+                "answer": "approve",
+                "command": "yoyo agent chat architect --message \"approve document-412.1\"",
+                "causes": "it is published through a reviewed run, as a code change lands, and the architect is told"
+              },
+              {
+                "answer": "decline",
+                "command": "yoyo agent chat architect --message \"decline document-412.1 \u003creason\u003e\"",
+                "causes": "nothing reaches the repository, and the architect is told your reason"
+              }
+            ]
+          }
+        },
         {
           "identity": "blocked:human-gate:signing-key:yoyodyne-ifd.436.1",
           "step": {
@@ -1154,7 +1172,7 @@
     {
       "key": "architect",
       "name": "Waiting on the architect",
-      "count": 3,
+      "count": 2,
       "counted": true,
       "entries": [
         {
@@ -1162,9 +1180,6 @@
         },
         {
           "identity": "blocked:amendment:amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d:yoyodyne-ifd.432.5"
-        },
-        {
-          "identity": "blocked:document-approval:chat-a06587022b9caf04cbbb20d8f6fe8c13/document-412.1:"
         }
       ]
     },

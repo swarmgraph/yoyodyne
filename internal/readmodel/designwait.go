@@ -108,11 +108,12 @@ func (h HeldWork) designWaitSays(item string) string {
 		named, localMoment(*h.Since), spanSaid(h.Waited), domain.NeedsDesignLabel)
 }
 
-// withoutFinishedDesigns is the design waits less every item a finished
-// document answers that waits only for a person to put it in the repository it
-// is kept in. That item is not waiting on the architect: the document entry
-// names it with the step that is left, and the item comes back here, as hers,
-// only if its label is still on once the document is in place.
+// withoutFinishedDesigns is the design waits less every item a written
+// document answers that waits only on a person: for his approval, or for him
+// to put it in the repository it is kept in. That item is not waiting on the
+// architect: the document entry names it with the step that is left, and the
+// item comes back here, as hers, only if its label is still on once the
+// document is decided or in place.
 func withoutFinishedDesigns(waits, documents []Attention) []Attention {
 	finished := finishedDesigns(documents)
 	if len(finished) == 0 {
@@ -127,12 +128,12 @@ func withoutFinishedDesigns(waits, documents []Attention) []Attention {
 	return kept
 }
 
-// finishedDesigns is every item a finished document answers that waits only
-// for a person to put it in the repository it is kept in.
+// finishedDesigns is every item a written document answers that waits only on
+// a person (DocumentApproval.WaitsOnAPerson).
 func finishedDesigns(documents []Attention) map[string]bool {
 	finished := map[string]bool{}
 	for _, entry := range documents {
-		if d := entry.DocumentApproval; d != nil && d.Placement != nil {
+		if d := entry.DocumentApproval; d != nil && d.WaitsOnAPerson() {
 			for _, item := range d.Answers {
 				if item = strings.TrimSpace(item); item != "" {
 					finished[item] = true
@@ -144,8 +145,8 @@ func finishedDesigns(documents []Attention) map[string]bool {
 }
 
 // withoutFinishedDesignHolds is the not-startable refusals and groups less the
-// hold for design on every item whose finished design waits only to be put in
-// place, for the reason withoutFinishedDesigns gives: the not-startable line
+// hold for design on every item whose written design waits only on a person,
+// for the reason withoutFinishedDesigns gives: the not-startable line
 // and the summary's groups would otherwise still say it waits on the
 // architect. A group left empty goes, and one left with a single item says so
 // in the singular.
