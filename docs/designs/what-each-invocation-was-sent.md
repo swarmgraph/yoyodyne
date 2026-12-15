@@ -10,26 +10,26 @@ covers:
     - internal/backend/invocation.go
     - internal/runstate/invocations.go
     - internal/cli/invocations.go
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
 built: built
 parent: developer-runs
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T12:02:15.767994Z
-    reason: 'Placing existing documents in the document tree (yoyodyne-okuj): places this design under the developer-runs part and marks it built. Checked at main 1bc80bed: the recorder handed with each request, the run store that keeps each part once by digest, and the command that reads a run''s invocations back all exist. Adds the store and the command to its code list. The Invariant section is resent word for word; nothing the design says changes.'
+    at: 2026-12-15T15:41:27.226353Z
+    reason: 'Merging the stopped run designs (yoyodyne-lssw.3): the last bullet linked to the old recoverable and terminal failures design, which is to be retired and never named how it handles a failed record write. It now links to section 4 of the merged stopped runs design, which says the harness''s own steps around the work failing charge no repair attempt. The bullet keeps that no repair attempt is spent and stops calling the cause outside the work, which the merged design does not say for this case. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-07T12:02:15.767994Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5359, for document-5359.1 under the automatic approval policy
+    at: 2026-12-15T15:41:27.226353Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6093, for document-6093.1 under the automatic approval policy
 ---
 # What each invocation was sent
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 ## What this is for
 
@@ -97,7 +97,7 @@ Owner: the run store in `internal/runstate`, under guarantee 1 of the guarantees
 - The adapter puts the final text together, as it does today. Before it starts the provider, it hands the recorder the parts in order, the joined text and the settings. The recorder writes every part and the entry, and returns.
 - The adapter starts the provider only after the recorder returns without an error. It sends exactly the bytes it handed the recorder, never text put together a second time afterwards.
 - In the live wiring every request carries a recorder. A test fails if the live wiring of any adapter lacks one.
-- If the entry or a part cannot be written, the invocation is not started. The run stops, with that reason in ordinary words. The cause is outside the work, so no repair attempt is spent, and the stop is handled as [recoverable and terminal failures](recoverable-and-terminal-failures.md) handles a state write that fails.
+- If the entry or a part cannot be written, the invocation is not started. The run stops, with that reason in ordinary words. It is the harness's own step around the work failing, so no repair attempt is spent, as section 4 of [stopped runs](stopped-runs-design.md#4-step-1-the-run-stops) says.
 
 ## Reading it back
 
