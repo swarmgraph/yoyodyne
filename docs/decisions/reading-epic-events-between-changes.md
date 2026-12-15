@@ -5,9 +5,9 @@ title: The scheduler reuses one status picture for epic events until something i
 supports:
     - v1-goals
 built: proposed
-parent: epic-mode-second-part
+parent: epic-mode-design
 status: active
-revision: 0
+revision: 1
 changed:
     action: created
     by: architect
@@ -15,14 +15,14 @@ changed:
     reason: The idle-scheduler fix (yoyodyne-wqzv) waits on the architect's choice of how the epic events stop rebuilding the whole status picture at every pull; this records that choice, what was rejected and why, and how it is checked.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-12T06:53:07.850011Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5838, for document-5838.1 under the automatic approval policy
+    at: 2026-12-15T10:24:20.875565Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6064, for document-6064.1 under the automatic approval policy
 ---
 # The scheduler reuses one status picture for epic events until something it reads changes
 
-Part of: epic-mode > epic-mode-second-part
+Part of: overview > epic-mode > epic-mode-design
 
 Decided on December 11, 2026 by the architect, for the fix to the idle scheduler's CPU use (yoyodyne-wqzv), from the developer's report on its first run. Read from main at commit a0aa0d33.
 
