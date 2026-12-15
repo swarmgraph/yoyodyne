@@ -9,26 +9,26 @@ covers:
     - internal/developerslot
     - internal/execution
     - internal/backend
-checked_at: be3a44b283cc100c914173623223d37aa4cc9e91
+checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
 built: built
 parent: configuration
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T03:05:53.262296Z
-    reason: Places the runs configuration guide under the configuration part description, following the December 7 ruling recorded on the runs configuration guide split (yoyodyne-nsx2) that every guide in docs/guides/configuration sits under that part. The section's only change is rewording 'whose move ends it' to 'who has to act to end it', which the word check refused as an unregistered term; the full list of covered code is given again so none is lost.
+    at: 2026-12-15T15:32:43.0495Z
+    reason: 'yoyodyne-lssw.3: the old recoverable and terminal failures design is being retired into the merged stopped runs design; this repoints the guide''s one link to it at the same rule''s section there. No other wording changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T03:05:53.262296Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5553, for document-5553.1 under the automatic approval policy
+    at: 2026-12-15T15:32:43.0495Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6092, for document-6092.1 under the automatic approval policy
 ---
 # Configuring the checks a change has to pass
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, what every change has to pass. It answers which checks
@@ -940,7 +940,7 @@ one that does not read it runs whole again. This repository's `make test`,
 The run on the base commit after a second failure, and the dashboard's count of
 tests that failed and then passed, are later work (see [the design for failures
 in tests a change does not
-touch](../../designs/recoverable-and-terminal-failures.md#a-check-that-fails-only-in-tests-the-change-does-not-touch)).
+touch](../../designs/stopped-runs-design.md#3-a-check-that-fails-only-in-tests-the-change-does-not-touch)).
 A reading by itself only describes a failure: a check no reading names, or one
 whose failing tests could not be named, fails or passes exactly as before.
 
