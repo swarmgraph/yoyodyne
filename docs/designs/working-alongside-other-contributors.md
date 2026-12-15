@@ -42,22 +42,22 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: eaa72673f0c05a0d077f8e3539000cb34e07ee3c
+checked_at: c7ba22ce8d017a1e7a4221bb5c2c93832f50b9e5
 built: partly built
 parent: merge-queue
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T07:21:30.385244Z
-    reason: 'report-58243f5d, from the reviewer of yoyodyne-lssw.2: once that change removes the short note that replaced the earlier team-mode draft and folds it into the team-mode scope guide, four lines here would name a file that no longer exists. The opening, the ''How much of it is built'' paragraph, build item 13 and the last line of ''Documents this amends'' now say the note was folded into the scope guide and removed. Every other line is copied unchanged from main dfd8f84f.'
+    at: 2026-12-15T23:10:21.449315Z
+    reason: 'yoyodyne-lssw.3: the stopped-run designs are merged into one; this section''s link to the fresh factory health design, whose recovery list is now only a pointer, moves to section 5 of the stopped runs design. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-15T07:21:30.385244Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6039, for document-6039.1 under the automatic approval policy
+    at: 2026-12-15T23:10:21.449315Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6164, for document-6164.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
@@ -112,7 +112,7 @@ Where the harness publishes under the owner's own account, GitHub does not let t
 
 A project may instead publish under an account of its own. That changes only what the forge lets the owner do: the owner can then approve and request changes on the forge, and readers of the pull request see the owner's words under the owner's name. It does not change what the harness ignores, which is still only what is marked or on the list, so a person signed in as the publishing account is still read. A separate account is never required. Where a project wants one, the account and its credential are the operator's to supply, and nothing in the harness asks for one.
 
-When the run's repair budget is spent, the run stops in the ordinary way and goes to the development manager, as [stopped-run recovery](fresh-factory-health-and-preserved-run-recovery.md) rules.
+When the run's repair budget is spent, the run stops in the ordinary way and goes to the development manager, as [the stopped runs design](stopped-runs-design.md#5-step-2-the-development-managers-list) rules.
 
 A run that has ended, or whose checkout has been cleared, cannot take a repair round. Feedback on a pull request carried by such a run is put on the development manager's list, and her decision to repair the item is recorded and run as [deciding a repair of an item whose run has ended](integrating-to-a-local-branch.md#deciding-a-repair-of-an-item-whose-run-has-ended) rules: a decision bound to the list entry it answers, refused once the item has closed, starting a new run from the head of the pull request's kept branch, updating the same pull request rather than opening another, and spending one of the item's attempts.
 
