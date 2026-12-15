@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 1369272248b2a7e3981ce25b43c5e74a4e5deccb
+checked_at: d3d7b6791f7fe5b73810b8beed61f59764179e0b
 parent: checks
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T17:07:32.131375Z
-    reason: The December 15 review (yoyodyne-06qzw) found paid calls made after spending was paused and fallbacks charged to an unchecked account. The ruling widens this guarantee from conversation turns and recovery steps to every attempt to call a provider, asked just before the call with the account actually charged and the pause as it stands then. The same revision points the boundary windows at section 2 of the merged stopped runs design, so the old recoverable and terminal failures design can be retired under the design merge (yoyodyne-lssw.3).
+    at: 2026-12-15T18:23:24.988422Z
+    reason: 'The whole revision refused for size (document-6129.1) sent again unchanged except that the order of migration and the items waiting on design are left out, because they moved into their own design on the same day (document-6130.1, pull request #4854), and a short section names that design. It carries what the decision on the December 15 failures (yoyodyne-06qzw) owes this design: the owner checks its evidence at the moment it acts, the recovery slot written before the lock is released, account choice over unreadable records, results counting only for their own commit, rows 3 and 4 of the checks table, the reviewer''s wording on paid calls and the note on revising the invariant. It also points the last link to the recoverable and terminal failures design at the boundaries in the merged stopped runs design, for the design merge (yoyodyne-lssw.3). Taken from the refused revision''s run branch, checked against main at e50ee0d5.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-15T17:07:32.131375Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6122, for document-6122.1 under the automatic approval policy
+    at: 2026-12-15T18:23:24.988422Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6136, for document-6136.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -47,9 +47,9 @@ The product leadership review of October 14 and the outside code review of Octob
 Each copy was right where it was written and wrong as a whole, because nothing said which code owns the guarantee. This design names, for each guarantee:
 
 - the one component that owns it and the one way in;
-- the check run by `make test` that refuses code going around it;
-- the order the execution paths move onto it;
-- for each item waiting on design, how it is built.
+- the check run by `make test` that refuses code going around it.
+
+The order the execution paths move onto each guarantee, and how each item that was waiting on design is built, are in the design on the order of migration named below.
 
 ## What it rests on, and what was not read
 
@@ -79,6 +79,8 @@ Code read on November 22, 2026, in the architect's review of every design agains
 
 Read whole at commit caed7e958, on November 22, 2026: this design, and the invariant recorded from it, [each guarantee has one owner](../decisions/invariants/each-guarantee-has-one-owner.md).
 
+Read whole at commit 71b71176, on December 15, 2026: this design, the invariant, and [the decision on the December 15 failures](../decisions/guarantees-checked-where-the-act-happens.md), which was itself read against the code at main ed16704d.
+
 Not read:
 
 - the code behind the migration items whose status says it was not checked: items 4, 8, 10, 12, 14 and 20, and whether the shared listings of item 13 have moved into `internal/beads`;
@@ -95,10 +97,13 @@ A guarantee here is a rule that has to hold whichever path is running: a fresh r
 1. One component owns it, and the rule is written once, there.
 2. Code outside the component reaches it only through its way in. Where a type can make going around it impossible, the way in is a type. Otherwise it is a function, and a check in `make test` refuses calls that go around it.
 3. A change that needs the guarantee to behave differently changes the component, never a copy beside it.
+4. The owner checks the evidence it acts on at the moment it acts, under the same lock or in the same record write that carries out the act. A check the caller made earlier is advice, not permission: a conversation, a worker, an account or a commit can change between the two. When the evidence has changed, the owner refuses the act, says what changed, and says how to get a fresh decision. A caller does not check again before calling the owner, because that would be a copy of the rule beside its component.
+
+Point 4 is how every way in below is read, and it adds no owner. It was ruled on December 15, 2026, in [the decision on the December 15 failures](../decisions/guarantees-checked-where-the-act-happens.md) (yoyodyne-06qzw), which found that each of the six failures it judged came from an owner acting on a check made earlier.
 
 No new package collects the guarantees. Each lives with the records it protects, in the packages [how internal/orchestrator is split](orchestrator-boundaries.md) already names, so a guarantee is never kept apart from its data.
 
-The guarantees are numbered in the order they were written down. The numbers name them and do not set the order of migration, which is its own section below.
+The guarantees are numbered in the order they were written down. The numbers name them and do not set the order of migration, which the design on the order of migration sets.
 
 ## The guarantees
 
@@ -131,6 +136,7 @@ Way in: one reservation, taken under the shared reservation lock, that checks a 
 - Making a run live takes the reservation as an argument, so a start without one does not compile.
 - A start refused after reserving gives the reservation back in the same act.
 - Fresh dispatch, every continuation, the carrying out of every decision, integration resumption and the limited reclaim all go through it. None of them reads the free slots and acts later.
+- A recovery takes its slot the same way. The slot a recovered run takes is written to that run's record, where every other reservation reads it, before the reservation lock is released. A recovery abandoned before the run is live gives the slot back through the run store, in the same write that records why it was abandoned. The December 15 review found a recovery that held a slot nothing else could see (yoyodyne-msvzi); that is this rule not yet built on that path.
 
 `internal/developerslot` keeps describing the slots and their tags. If it already counts what is free, the first build item moves that count into the reservation and says so.
 
@@ -229,6 +235,8 @@ Way in:
 - **Spend for completed event streams is added up once,** when a stream completes, and kept. The spend query reads only what its date window needs.
 - **A dashboard reading builds one index of records,** and every section reads it.
 
+Account choice is a routine reader too. It reads which runs are live from the index and spend from the kept totals. A record the index shows as live but that cannot be read is treated as live, and its account stays held, because ownership that is uncertain is treated conservatively. A record the index shows as finished but that cannot be read is skipped for liveness; its spend is unknown, so the total is marked incomplete and names the run, and status shows it. An incomplete total does not by itself stop account choice; an account whose known spend already reaches its limit is refused as before. The December 15 review found account choice and the throughput reading still reading every record (yoyodyne-rin3i); both are on the list of routine readers still going around the index, and each comes off it when it moves.
+
 Decided: this index does not also serve the tracker side (yoyodyne-ifd.432.46). The two read different records written by different writers, and one index over both would need two writers, which [fewer lifecycle states](fewer-lifecycle-states.md) refuses. They follow the same rule: each is kept up to date by the one writer of what it indexes, and neither is rebuilt on every read.
 
 All history is kept. Where ownership of a run is uncertain, the harness stays conservative, as [fresh factory health](fresh-factory-health-and-preserved-run-recovery.md) says.
@@ -245,6 +253,7 @@ Way in: two things, and nothing else launches a configured check or decides abou
 What a result proves:
 
 - A result is evidence only as the checks component records it, through a narrow update under guarantee 5. It names the commit, the check's definition and the digest of what declares it, the toolchain, the platform and the relevant settings, which are the five things [repeated checks](repeated-checks.md) requires for two runs to be the same run. A result read from the forge is recorded the same way, for the exact commit.
+- A result is evidence only about its own commit, whatever it says. This holds for failures and cancellations as much as for passes. The merge queue runs a check again, withdraws a candidate, or hands it back only on a result recorded for the candidate's own commit; a result for any other commit is not evidence about the candidate, and the queue notes that it ignored it. The December 15 review found the queue acting on a failure for an older commit (yoyodyne-nad6x). Until migration item 16 moves the reading of forge results onto this component, the merge queue applies this rule where it reads them.
 - A revision none of whose configured checks ran is not integrated. A check that could not run counts only beside at least one that ran and passed. This takes in the rule from yoyodyne-44j and the ruling on checks that could not run (yoyodyne-1m3).
 - A check whose finish record failed to save is reported, and counts as not finished until its record is written. It is never dropped (yoyodyne-ifd.429.77).
 
@@ -327,99 +336,17 @@ Where `internal/runstate` already has an audit test of the same kind, the check 
 | --- | --- |
 | 1. Run record | No package outside `internal/runstate` saves a whole run record except through the versioned save of the lease holder, and no caller discards the error a save returns. |
 | 2. State changes | No code outside `internal/runstate` assigns a run's saved status or step. |
-| 3. Capacity | Making a run live requires a reservation, by its type, and so does launching a heavy check once item 6 lands. A test races two starts, one fresh and one recovery, for the last slot, and exactly one gets it. |
-| 4. Budget | A provider turn in a conversation requires the decision's permission, by its type. A test drives a model that never stops asking after every limit and shows the message ends within its budget, with the stop recorded in ordinary words. |
+| 3. Capacity | Making a run live requires a reservation, by its type, and so does launching a heavy check once item 6 lands. A test races two starts, one fresh and one recovery, for the last slot, and exactly one gets it. A second test, with capacity one, pauses a recovering worker after it takes the slot and before its first save: a fresh start asked during the pause is refused, and once the recovery is abandoned the fresh start gets the slot. It runs twice, once with a second store opened over the same folder, as a second process would. |
+| 4. Budget | Every attempt to call a provider requires the decision's permission, by its type. A test drives a model that never stops asking after every limit and shows the message ends within its budget, with the stop recorded in ordinary words. A test replaces a chosen eligible account with one budgeted at zero before launch, and the launch is refused with its reason and no provider process starts. A pause placed between a failed first attempt and its fallback stops the fallback, and an attempt already running when the pause arrives finishes. |
 | 5. Evidence and cost | No package outside `internal/cost` decodes a cost event. Each adapter, fed a priced ending followed by malformed output, keeps the cost. |
 | 6. Waits and holds | The tests [follow-ups](follow-ups.md) and [fewer lifecycle states](fewer-lifecycle-states.md) already name. |
 | 7. Tracker | No package outside `internal/beads` runs the tracker's command. |
 | 8. Bounded reads | No routine reader calls the reading of every run record or every event stream. Only rebuilding an index and maintenance may, and the check names them. |
 | 9. Checks | No package outside `internal/checks` launches a configured check command, decides which checks run or are narrowed, or decides that a result is kept. A check result counts as evidence only when the checks component recorded it. |
 
-## The order of migration
+## The order of migration, and the items waiting on design
 
-Each step is an ordinary work item that leaves the factory running and moves one execution path or adds one component. The groups run in this order: storage and admission first, then checks, then one invocation policy, then bounded reads, then tests across component boundaries. Turning these into work items, and their order inside each group, is the development manager's. The Lead Product Manager sets the pull order.
-
-The items keep the numbers they were first given, so work already citing an item stays right. The checks group was added later and is numbered 15 to 21, but it comes second.
-
-What is built of each item was read from the code at main 697f81f62 on November 22, 2026, in the architect's review of every design against the code, and is said after each item. Items 2, 3 and 13 were looked at again at main 4e6572cd9 on November 23, 2026. Where an item says its status was not checked, nothing here claims it either way, and its build item reads the code first as before.
-
-**Storage**
-
-1. The run store refuses a stale whole save, and the four paths the review traced move onto narrow updates: merge queue retirement, transfer (which stops discarding the save's error), admission, and reconciliation's cleanup progress. This is yoyodyne-ifd.428.116 as written.
-   Built.
-2. Each other whole save outside the run store moves onto narrow updates, one execution path an item, shrinking the check's list. The paths are the pipeline's completion, each continuation path as it moves into `internal/continuation`, the carrying out of decisions, and triage.
-   Partly built: the check is in place, in `internal/runstate/runrecordwriters_audit_test.go`, and fails both on a place that is not listed and on a listed place that no longer saves. Its list, which also holds item 3's places and the places that throw away a save's error, still had more than 150 entries on November 23. Nearly all are in `internal/orchestrator`; the rest are in `internal/runrecover` and in the test stores of `internal/orchestrator/testharness`.
-   The check counts every whole save outside the run store. It does not tell whether the code saving holds the run's lease, which guarantee 1 allows. Decided: a listed save made while holding the run's lease is not a defect by being listed. The item that moves a path decides entry by entry, and moves the entry wherever a narrow update can replace it. If the only entries left are saves made while holding the lease and the test stores that stand in for the run store, the list is not deleted: it stays as the account of those saves, each with its reason, and a new entry is still refused.
-3. Run state changes go through one function, with its check. It is built with the function that chooses where a run resumes (yoyodyne-ifd.428.99.6, and yoyodyne-0rm, which asks for the same).
-   Partly built: the check is in place, as part of the same check and list as item 2, and refuses a new place outside `internal/runstate` that assigns a run's saved status or step. The one function is not built.
-4. The merge queue records, the list of stopped runs and triage decisions each refuse a stale whole save, one store an item.
-   Status not checked in the review.
-
-**Admission**
-
-5. One reservation for every start, and making a run live requires it. This is yoyodyne-ifd.428.117 as written, covering every path in one item, because a path left outside it can still overrun the slots, and that is the defect.
-   Built: making a run live goes through one reservation in the run store, and a save that would make a stopped run live without it is refused.
-6. Permits for heavy checks are taken through the same reservation, under the same lock, as developer slots, kept as a separate count. This is the capacity part of checks.
-   Not built: permits for heavy checks are still kept in their own record for the whole machine, under a lock of their own, in `internal/runstate`, as guarantee 3 allows until this item lands.
-
-**Checks**
-
-15. The runner in `internal/checks` becomes the only way a configured check is launched, with guarantee 9's check and its list of places still going around it. The check stages, with their continuation and recovery, move onto it first.
-   Not built.
-16. Each other path that runs checks moves onto the runner, one an item, shrinking the list: heavy checks, kept checks, landing checks, path checks, queued checks on the forge, the harness's check of its own build, and the repair of a forge check.
-   Not built.
-17. One plan decides which checks run, whether each is whole or narrowed, and whether it runs here or on the forge, with the reason for each. The selection policy of choosing checks by change and the switch of checks on CI are both read there. This repository's race check points 1 and 3 are built on it: its declaration of what counts as Go code changing, the narrowed race before review, and the four cases for what verifies the merge candidate, with what each case has to show and the local run where it is not shown.
-   Not built as one plan. What runs today is described in choosing checks by change.
-18. What a result proves: the result record with the five things that make two runs the same run, written through one narrow update. It includes the rule that a revision none of whose checks ran is not integrated, and the report for a finish record that failed to save (yoyodyne-ifd.429.77).
-   Not built.
-19. When a result is kept or a check runs again: kept results, the single rerun of failures in untouched tests (the pieces of yoyodyne-ifd.429.87), reruns of a check stopped by its time limit, and keeping a result across commits by the analyser's answer, in shadow first. This repository's race check point 2 is built on it.
-   Partly built. Keeping a result across commits by the analyser's answer is not built, and the build items read which of the rest is.
-20. Time limits in one place: from launch, scaled for load, the stage limit as a numeric limit, and the stage limit back to 60 minutes once item 17's narrowed race check has landed (yoyodyne-g9g). The measured limits for heavy checks then apply on every path (yoyodyne-ifd.429.48).
-   Status not checked in the review.
-21. The recurring run on main, with its single rerun of the failing tests on the same commit and its warning or critical report, as this repository's race check point 4 says, run as a plan of the same runner.
-   Built, in `internal/maincheck`, and run by the supervisor itself rather than as a plan of the runner, which does not exist yet. The narrowing of point 4 is half built: the `make race-macos` target exists (yoyodyne-ifd.429.256), but at commit 233d0496 `main_checks` in `.yoyodyne/config.yaml` still names `make race`, so the whole `make race` runs.
-
-**One invocation policy**
-
-7. `internal/budget` and the budget for each message, with the conversation loop and every tool on it. This is yoyodyne-ifd.428.118 as written.
-   Partly built. The build item reads which tools still keep a limit of their own.
-8. The recovery budget's decisions move onto `internal/budget`, with a grant and an attempt counted in one unit. This takes in yoyodyne-ifd.428.86.
-   Status not checked in the review.
-9. The rule for cost evidence: adapters return the best result they have with any error, and `internal/cost` alone parses cost events and decides completeness. This is yoyodyne-ifd.428.121 as written.
-   Built for cost: `internal/cost` parses cost events and decides whether a total is complete.
-10. Retries in place, one boundary an item, decided by `internal/budget` inside each boundary's window.
-   Status not checked in the review.
-
-**Bounded reads**
-
-11. The index of run records, written with every narrow update and read by the scheduler, the reservation, the read model and the health observation. This is the first half of yoyodyne-ifd.428.119, and it depends on item 1.
-   Built.
-12. Spend added up once for each completed stream, the spend query reading only its window, and one index for each dashboard reading. This is the second half of yoyodyne-ifd.428.119. Whether that item is built as one change or two is the development manager's.
-   Status not checked in the review.
-13. The tracker client: shared listings move from the scheduler into `internal/beads`, the status reading uses them once yoyodyne-ifd.432.46 has landed, and the check that nothing else runs the tracker's command goes in.
-   The check is not built. The review looked in the scripts directory, the run store, the conformance and separation packages, and the tests in `internal/beads`. The two guards there refuse, in the text of a command an agent is about to run, a status change with no note saying why and a wholesale replacement of an item's notes. Two more tests name what held the store when a call ran out of time, and count calls. None of them refuses code that runs the tracker's command outside the client. On November 23 `internal/beads` held `sharedlistings.go` and `listingshare.go`, known by name only; whether the scheduler and the status reading both use them was not read, and the build item reads it first.
-
-**Tests across component boundaries**
-
-14. A suite drives a completion, an admission, a reconciliation, a recovery start and a reservation race against one run in fixed orders, through the components' ways in only. It shows no field lost, no slot or permit taken twice, no check launched outside the runner, and no budget passed.
-   Status not checked in the review.
-
-Guarantee 6 moves by the build pieces of follow-ups and fewer lifecycle states, in their order.
-
-This order differs from the outside review's in three places. Item 3 goes with the function that chooses where a run resumes rather than first, because slice 5 of stopped run recovery rewrites the same code. Checks come second, at the operator's direction, because they are the largest lever on throughput and machine load. Item 18 writes results through guarantee 5's one update before item 9 settles cost evidence, because the step half of guarantee 5 needs only guarantee 1, which storage has already built.
-
-## The items waiting on design
-
-| Item | Built as |
-| --- | --- |
-| A run's record never overwritten by an older copy (yoyodyne-ifd.428.116) | the first item of guarantee 1, migration item 1, as written |
-| One atomic reservation for every start (yoyodyne-ifd.428.117) | the first item of guarantee 3, migration item 5, as written |
-| One budget for each paid message (yoyodyne-ifd.428.118) | the first item of guarantee 4, migration item 7, as written; its one central decision is `internal/budget` |
-| Durable indexes for routine reads (yoyodyne-ifd.428.119) | the first items of guarantee 8, migration items 11 and 12; depends on yoyodyne-ifd.428.116; not one index with the tracker |
-| A priced ending kept when later output is malformed (yoyodyne-ifd.428.121) | the first item of the cost half of guarantee 5, migration item 9, as written |
-| The race check policy (yoyodyne-ifd.428.126.6.1.1) | ruled under guarantee 9; built in migration items 17, 19 and 21, measured by yoyodyne-ifd.428.126.6.2 |
-
-Each of the first five is ruled by this design, and its label saying it waits on design is to be lifted. The architect cannot change a label from her conversation until writing an item's design field from there (yoyodyne-2kr.6) is built, so the development manager lifts them.
+On December 15, 2026 these two sections moved into a design of their own, Moving onto one owner for each guarantee: the order of migration and the items it rules, filed under this one, because together with them this design had grown past the size a design may have. Nothing in them changed in the move, except that migration item 14 now says the seven reproductions of the December 15 failures start its suite. The migration items keep their numbers there, so every mention of a migration item by number in this design means that design's item. A link to it is added here once it has landed.
 
 ## The invariant this warrants
 
@@ -431,12 +358,14 @@ The invariant also names, as things no code outside the owner adds, the same way
 
 The design and the invariant say the same thing and are kept that way. A change to a guarantee's owner, its way in, or the list of what no code outside it adds is a revision of this design and of the invariant together, made by the architect. Where the two are found to differ before that, the invariant's wording holds.
 
+On December 15, 2026 guarantee 4 was widened from paid turns to every attempt to call a provider. The invariant's words 'a paid turn without permission from internal/budget' are revised to match: no code outside its owner adds a paid provider call made without permission from `internal/budget`, asked just before the call with the account that will be charged. That revision of the invariant follows this one, and until it lands this design's wording decides for paid calls.
+
 ## Designs this changes
 
 - **[How internal/orchestrator is split](orchestrator-boundaries.md):** operation 4 reserves a slot rather than reading one. That revision follows this one.
 - **[Provider adapters and endpoints](provider-adapters-and-endpoints.md):** the adapter contract returns the best result it has together with any error.
 - **[Configurable workflows](configurable-workflows.md):** the graph binds to the function of guarantee 2, as its ruling for yoyodyne-ifd.428.123 now says.
-- **[Recoverable and terminal failures](recoverable-and-terminal-failures.md):** a retry in place is decided by `internal/budget`; the windows are unchanged.
+- **[The boundaries in stopped runs](stopped-runs-design.md#the-boundaries):** a retry in place is decided by `internal/budget`; the windows are unchanged. The boundaries were written in the recoverable and terminal failures design until it was merged into [stopped runs](stopped-runs-design.md) (yoyodyne-lssw.3).
 - **[Choosing checks by change](choosing-checks-by-change.md):** its statement that the checks before promotion always run whole changes. They may be met by the forge's required checks on the change combined with the current target branch, under the two conditions of guarantee 9. The selection policy is read by guarantee 9's plan.
 - **[Repeated checks](repeated-checks.md):** a result may also be kept across commits by the analyser's answer, in shadow first, under guarantee 9.
 - **[Capacity for heavy checks](heavy-check-capacity.md):** permits are taken through guarantee 3's reservation. Nothing else in it changes.
@@ -458,12 +387,16 @@ Until each named design is revised, this design decides where they differ.
 - **Renumbering the migration items to put checks second.** Items already admitted cite the numbers, and the order is stated by the groups.
 - **Keeping the local full race on every merge candidate.** It is about three of the 4.2 full race runs each item costs here, and the forge's required check already runs the same suite on the combined change. It stays only where those two conditions are not shown to hold.
 - **Recording only that a merge candidate's conditions failed, without running locally.** A combined race would then be caught at best four hours later, after it landed.
+- **Callers checking again before calling the owner.** That is a copy of the rule beside its component, which the invariant forbids. Point 4 of the rule puts the check in the owner instead.
+- **New guarantees for operator approval of a waiting document and for handling a pull request's reviews.** Each has one component that acts, so each is a rule inside that component, as the decision on the December 15 failures says, and a guarantee for the whole system would add an owner where no copy exists.
 
 ## What a reviewer can check
 
 - Each guarantee's way in exists once, and no copy of its rule is left on a path that has moved.
+- The owner checks the evidence it acts on at the moment it acts, under the lock or in the write that carries out the act, and refuses with what changed when the evidence has moved. No caller checks again beforehand.
 - The list of places still going around a component only shrinks.
-- No new code adds a whole save of a run record outside the lease holder's versioned save, a slot read followed by a later start, a paid turn without the budget's permission, a cost event parsed outside `internal/cost`, a tracker command run outside `internal/beads`, a configured check launched outside `internal/checks`, or a routine read of all history.
+- No new code adds a whole save of a run record outside the lease holder's versioned save, a slot read followed by a later start, a paid provider call without the budget's permission asked just before the call for the account charged, a cost event parsed outside `internal/cost`, a tracker command run outside `internal/beads`, a configured check launched outside `internal/checks`, or a routine read of all history.
+- The merge queue acts on a failure or cancellation only when it is recorded for the candidate's own commit.
 - With the race check rules on, a change with no Go code changed runs no race check before review; a path the analyser cannot place runs the whole race check; and the local full race on the merge candidate is skipped only with both conditions recorded.
 - The run on main happens only when main moved since the last clean run. A failure reruns only its failing tests, once, on the same commit. A test that then passes files a warning report with both results. A test that fails again, failing tests that cannot be named, a second run that cannot run, or the same test failing and then passing twice in seven days files one critical report naming the commits between. A run that passed only on the second try does not move the last clean commit.
 - A fix admitted to one of these areas names the parent item (yoyodyne-ifd.428.126) and is written against the component, as the Lead Product Manager's rule says.
