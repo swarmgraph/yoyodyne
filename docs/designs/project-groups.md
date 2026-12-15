@@ -7,22 +7,22 @@ supports:
 built: proposed
 parent: configuration
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T04:11:32.711127Z
-    reason: 'yoyodyne-ihd7.8: this design covers no code yet. None of its build pieces has been built, so it names no code; the piece that first builds part of it adds the paths it creates. The text is unchanged from main at 8d433c083e36.'
+    at: 2026-12-15T22:56:58.440803Z
+    reason: 'yoyodyne-lssw.3: merging the stopped-run designs into one. The one link in this section pointed at the fresh factory health design, whose list of recovery actions is being replaced by a pointer. It now points to section 5 of the merged stopped runs design, which says how a stopped run reaches the development manager. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-08T04:43:21.153164Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5577, for document-5577.1 under the automatic approval policy
+    at: 2026-12-15T22:56:58.440803Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6163, for document-6163.1 under the automatic approval policy
 ---
 # Project groups
 
-Part of: configuration
+Part of: overview > configuration
 
 Serves the project groups goal in [the project groups goals](../product/project-groups-goals.md): a group of projects, each bound to its own repository, shares one statement of intent and one set of management roles, and delivers work that spans them in an order that keeps every deployed combination of the projects working. It answers the design item for project groups (yoyodyne-ob8d).
 
@@ -91,7 +91,7 @@ The architect's design for such work says which project's change comes first and
 
 An item does not start until every item it depends on has landed on its own project's target branch. That is how dependencies already work: an item closes when its change lands, and a dependent item is not ready until then. So the order is held by the tracker and needs no new mechanism.
 
-If a later step fails and stops, nothing already landed is undone. Each landed step was chosen to leave every combination working, so a stopped step leaves the group working and goes to the development manager in the ordinary way, as [stopped-run recovery](fresh-factory-health-and-preserved-run-recovery.md) rules.
+If a later step fails and stops, nothing already landed is undone. Each landed step was chosen to leave every combination working, so a stopped step leaves the group working and goes to the development manager in the ordinary way, as [the stopped runs design](stopped-runs-design.md#5-step-2-the-development-managers-list) rules.
 
 ## 5. The group checks
 
