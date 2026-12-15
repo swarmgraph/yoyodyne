@@ -51,7 +51,11 @@ const sideTurnTimeout = config.DefaultSideThreadTurnTimeLimit
 // addressed. A role nobody configured is not an empty answer: it is refused, and
 // the turn records that there was nobody to ask.
 type sideVoice struct {
-	config     config.Config
+	config config.Config
+	// holds is the operator's pause, read immediately before each attempt this
+	// turn makes (chat.PauseChecked): the first, and the fallback the failover
+	// moves it to. Nil reads as never paused, for a harness wired with none.
+	holds      chat.OperatorHolds
 	provider   chat.Backend // injected by tests that do not exercise adapter construction
 	runner     execution.ProcessRunner
 	repository string
@@ -166,7 +170,7 @@ func (v sideVoice) Answer(ctx context.Context, question sidestream.Question) (si
 	// still speak on its main thread and not beside it would be the same stall
 	// moved one seam along. The failover sits outside the meter so each attempt is
 	// priced against the model that attempt asked for.
-	result, served, err := modelfailover.Serve(ctx, provider, backend.RunRequest{
+	result, served, err := modelfailover.Serve(ctx, chat.PauseChecked{Provider: provider, Holds: v.holds}, backend.RunRequest{
 		// The side stream is the record this invocation belongs to, so it is what
 		// the provider is told the invocation is. Its events are named for it and
 		// land in its own log, which is what keeps the two transcripts apart.
@@ -323,6 +327,7 @@ func (p preparedChat) sideThreads() (sidestream.Runner, error) {
 		Leases: streams,
 		Voice: sideVoice{
 			config:       cfg,
+			holds:        operatorHolds(p.parts),
 			provider:     p.provider,
 			runner:       p.runner,
 			repository:   p.parts.repository,

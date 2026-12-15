@@ -16,6 +16,11 @@ import (
 // requestBounded sits immediately outside an endpoint's meter, after failover
 // has selected it and rebuilt any context. Each actual attempt is still metered
 // separately. No size check is made against a different endpoint's bound.
+//
+// It is also where every attempt asks the message budget whether it may start
+// (attemptPermitted), immediately before the provider is invoked: the first
+// attempt, a fallback the failover moves the turn to, a reissue after a wait,
+// and the retry below for size all pass through here, on whichever endpoint.
 type requestBounded struct {
 	session      *Session
 	adapter      Backend
@@ -33,6 +38,9 @@ func (b requestBounded) Run(ctx context.Context, request backend.RunRequest) (re
 		return backend.RunResult{LastEvent: s.state.LastSequence}, err
 	}
 	request = s.withPassMessageCache(prepared)
+	if err := s.attemptPermitted(s.attemptPermit); err != nil {
+		return backend.RunResult{LastEvent: s.state.LastSequence}, err
+	}
 	s.sentRequest = &request
 	result, err = b.provider.Run(ctx, request)
 	if !requestRejectedForSize(result, err) || s.requestSizeRetried {
@@ -75,11 +83,8 @@ func (b requestBounded) Run(ctx context.Context, request backend.RunRequest) (re
 		return backend.RunResult{LastEvent: s.state.LastSequence}, fitErr
 	}
 	request = s.withPassMessageCache(request)
-	if hold, held, holdErr := s.heldByOperator(); holdErr != nil || held {
-		if holdErr != nil {
-			return backend.RunResult{LastEvent: s.state.LastSequence}, holdErr
-		}
-		return backend.RunResult{LastEvent: s.state.LastSequence}, &OperatorHoldError{Hold: hold}
+	if err := s.attemptPermitted(s.attemptPermit); err != nil {
+		return backend.RunResult{LastEvent: s.state.LastSequence}, err
 	}
 	s.stream.interrupted()
 	s.requestSizeRetried = true

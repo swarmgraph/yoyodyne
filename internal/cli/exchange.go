@@ -155,7 +155,11 @@ func exchangeStore(configPath string) (*runstate.ExchangeStore, string, error) {
 // not an empty answer: it is refused, and the round records that there was
 // nobody to ask.
 type exchangeVoice struct {
-	config     config.Config
+	config config.Config
+	// holds is the operator's pause, read immediately before each attempt this
+	// turn makes (chat.PauseChecked): the first, and the fallback the failover
+	// moves it to. Nil reads as never paused, for a harness wired with none.
+	holds      chat.OperatorHolds
 	provider   chat.Backend // injected by tests that do not exercise adapter construction
 	runner     execution.ProcessRunner
 	repository string
@@ -283,7 +287,7 @@ func (v exchangeVoice) Answer(ctx context.Context, question exchange.Question) (
 	// conversation and not when another role asks it something would be the same
 	// stall moved one seam along. The failover sits outside the meter so each
 	// attempt is priced against the model that attempt asked for.
-	result, served, err := modelfailover.Serve(ctx, provider, backend.RunRequest{
+	result, served, err := modelfailover.Serve(ctx, chat.PauseChecked{Provider: provider, Holds: v.holds}, backend.RunRequest{
 		// The exchange is the record this invocation belongs to, so it is what the
 		// provider is told the invocation is: an answering round has no run and no
 		// conversation of its own.
@@ -444,7 +448,7 @@ func (v exchangeVoice) failoverPolicy(question exchange.Question, name string, e
 	if crosses {
 		policy.AlternateEndpoint = crossing.Endpoint
 		policy.AlternateAccountConfigDir = crossing.Account.Directory
-		policy.AlternateProvider = spend.Metered{
+		policy.AlternateProvider = chat.PauseChecked{Holds: v.holds, Provider: spend.Metered{
 			Provider: providerBackendIn(v.config, v.stateRoot, crossing.Endpoint.Provider, v.runner, crossing.Account.Directory),
 			Log:      v.spend,
 			ToolUse:  v.toolUse,
@@ -459,7 +463,7 @@ func (v exchangeVoice) failoverPolicy(question exchange.Question, name string, e
 				Within:         exchangeWithin(question),
 				Billing:        v.config.AccountBilling(crossing.Account.Alias),
 			},
-		}
+		}}
 		policy.Rebuild = func(request backend.RunRequest) (backend.RunRequest, error) { return request, nil }
 		if effort := strings.TrimSpace(v.config.InvocationEffort(v.config.Agents[name], v.config.Agents[name].Model)); effort != "" {
 			if descriptor, known := providers.Lookup(crossing.Endpoint.Provider); known && !descriptor.AcceptsEffort(effort) {
@@ -552,6 +556,7 @@ func conversationExchanges(parts components, authority chat.Authority, provider 
 		Leases: store,
 		Voice: exchangeVoice{
 			config:       parts.config,
+			holds:        operatorHolds(parts),
 			provider:     provider,
 			runner:       runner,
 			repository:   parts.repository,
@@ -598,4 +603,15 @@ took.
 An exchange that reaches its round limit closes as unresolved and is reported to
 you, because two roles deferring to each other for ever is the one way this can
 fail and a silent limit would hide it.`)
+}
+
+// operatorHolds is the operator's pause as a turn outside a conversation's own
+// message reads it, or nothing where this harness was wired with no pause store.
+// A nil store is returned as no reader at all rather than as a reader that
+// would fail on its first read.
+func operatorHolds(parts components) chat.OperatorHolds {
+	if parts.holds == nil {
+		return nil
+	}
+	return parts.holds
 }

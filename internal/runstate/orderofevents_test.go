@@ -21,6 +21,8 @@ package runstate_test
 // component they test cannot be imported from here, in an external test file
 // of that component's package that uses orderWorld's pattern: two stores over
 // one folder, counted outside acts, and the same acts again after a restart.
+// Kept beside their component so far: internal/chat/orderofevents_test.go, a
+// fallback started after the operator's pause.
 
 import (
 	"context"
