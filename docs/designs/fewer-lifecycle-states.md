@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: 58ff2c7c3ed8d0aa88d06f77af41fbd618fa15ce
+checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
 built: proposed
 parent: stopped-runs
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T04:46:28.008779Z
-    reason: 'Reviewer''s report on the scheduler-stall fix (yoyodyne-yrcv): this section still called the pull time for readers outside the scheduler unbuilt, and wrongly named the Slack sink as one of those readers. It now says the fix built it for yoyo reconcile, and that the Slack sink reads the stall record and needs nothing. Held until the fix lands on main.'
+    at: 2026-12-15T15:44:46.160174Z
+    reason: 'Merging the stopped run designs (yoyodyne-lssw.3) retires stopped run recovery and recoverable and terminal failures. This section''s two links to them now point at the merged stopped runs design: the revision it asked of stopped run recovery has landed there in sections 5 and 6, and the brake''s count and trial spacing are in section 4. Nothing anyone builds changes.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-14T04:46:28.008779Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5987, for document-5987.1 under the automatic approval policy
+    at: 2026-12-15T15:44:46.160174Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6094, for document-6094.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
@@ -354,7 +354,7 @@ It is recorded once build piece 8 has listed every existing hold and wait, so th
 
 ## Designs this changes
 
-- **[Stopped run recovery](stopped-run-recovery.md):** step 3's list of decisions loses the unresolved hold, and the wait gains the choice of keeping the stop listed. Step 2 says a wait that keeps the stop listed takes nothing off the list, whoever recorded it. That revision follows this one.
+- **[Stopped runs](stopped-runs-design.md), which merged stopped run recovery:** step 3's list of decisions loses the unresolved hold, and the wait gains the choice of keeping the stop listed. Step 2 says a wait that keeps the stop listed takes nothing off the list, whoever recorded it. That revision has landed: [section 6](stopped-runs-design.md#6-step-3-the-decision) says such a wait replaces the unresolved hold, and [section 5](stopped-runs-design.md#5-step-2-the-development-managers-list) says it never takes the stop off the list.
 - **[Fresh factory health and preserved run recovery](fresh-factory-health-and-preserved-run-recovery.md):**
   - the `run.recover` list loses the unresolved hold;
   - the hold on an unknown result is that wait;
@@ -364,7 +364,7 @@ It is recorded once build piece 8 has listed every existing hold and wait, so th
   - the follow-up record gains whether it keeps a stop listed;
   - the paced probe for an exhausted endpoint is named as how the check that a provider can be used again runs where there is no reset;
   - the closed list of checks gains, for the reading guard hold, that a reading session on the provider has started with the guard active.
-- **[Recoverable and terminal failures](recoverable-and-terminal-failures.md):** unchanged; the brake's count and trial spacing stay there.
+- **[Stopped runs](stopped-runs-design.md), which merged recoverable and terminal failures:** unchanged; the brake's count and trial spacing stay in [section 4](stopped-runs-design.md#4-step-1-the-run-stops), which calls the brake the hold on new work.
 - **[Forward progress](forward-progress.md):** unchanged; this design applies its states and its pull reasons.
 
 ## What is enforced in code
