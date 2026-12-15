@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 )
 
 func TestProcessResultRecordsOutputClosureOnlyWhenObserved(t *testing.T) {
@@ -768,6 +770,9 @@ func helperCommand(mode, secret string) Command {
 		Args:     []string{"-test.run=TestProcessHelper", "--", mode, secret},
 		Env:      append(os.Environ(), "GO_WANT_PROCESS_HELPER=1"),
 		Redactor: NewRedactor(secret),
+		// A helper standing in for a provider call carries the budget's
+		// permission, as every provider call has to.
+		Permission: budget.AskFor(nil)(""),
 	}
 }
 

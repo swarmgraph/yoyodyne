@@ -159,6 +159,9 @@ func (a documentAsker) Ask(ctx context.Context, permit budget.Permission, reques
 		RedactValues:     parts.redactValues,
 		AccountAlias:     a.account.Alias,
 		AccountConfigDir: a.account.Directory,
+		// The adapter asks the budget, with the account the request carries as
+		// its process starts, whether this call may be charged to it.
+		AskBudget: cfg.AskBudget(),
 		// What the check found is kept in the record of document checks, and
 		// what it cost in the cost log; its events are nobody's log.
 		EventSink: func(execution.Event) error { return nil },

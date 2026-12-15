@@ -111,6 +111,7 @@ func (s *Session) performRepositoryAskWithoutToolAudit(ctx context.Context, requ
 		RunID:        s.state.ConversationID,
 		Model:        s.options.RepositoryAskModel,
 		AccountAlias: s.options.AccountAlias,
+		AskBudget:    budget.AskFor(s.options.AccountBudget),
 	})
 	if err := s.emit(execution.EventRepositoryRead, repositoryAskPayload(answer)); err != nil {
 		answer.Problem = singleLine(fmt.Sprintf("the reading helper answered and its answer could not be recorded on the conversation, so nothing was handed back: %v", err), maxTrackerFailureBytes)

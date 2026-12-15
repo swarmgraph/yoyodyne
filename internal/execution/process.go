@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 )
 
 const defaultMaxOutputBytes = 8 << 20
@@ -51,6 +53,13 @@ const (
 // and nothing answered, so what the invocation would have produced is not
 // evidence about the work but about the machine.
 var ErrProcessNotStarted = errors.New("the process was never started")
+
+// ErrSpendNotPermitted is a provider call refused because the budget's
+// permission does not allow it to be charged to the account it would run on
+// (Command.Permission). Nothing was started. It is kept apart from
+// ErrProcessNotStarted because it is a decision about spending, not a machine
+// that could not start a process, and waiting would not change it.
+var ErrSpendNotPermitted = errors.New("the budget does not permit this provider call")
 
 type Stream string
 
@@ -119,6 +128,26 @@ type Command struct {
 	// see launchgate.go. A platform that cannot gate a launch refuses it with
 	// ErrGateUnsupported rather than running it ungated.
 	Gate *LaunchGate
+	// Permission is the budget's leave for a provider call (budget.Decide),
+	// asked immediately before the call with the account it will be charged
+	// to, and Account is that account's alias. A provider call is a command
+	// that watches for its reply (Replied) and is not a launch check. One whose
+	// permission was never asked, was refused, or was asked for another
+	// account starts nothing: Run returns ErrSpendNotPermitted with the reason.
+	// Any other command that carries a permission is held to it the same way.
+	Permission budget.Permission
+	Account    string
+	// LaunchCheck marks a provider launch that sends no prompt and calls no
+	// model, such as an adapter asking the installed CLI over its control
+	// channel what it will load, or a sandbox check answered by a local fake.
+	// It costs nothing, so it is started without the budget's permission.
+	LaunchCheck bool
+}
+
+// providerCall says the command is a call to a provider's model, which may
+// only start on the budget's permission (Command.Permission).
+func (c Command) providerCall() bool {
+	return c.Replied != nil && !c.LaunchCheck
 }
 
 type Output struct {
@@ -249,6 +278,14 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 	}
 	if strings.TrimSpace(command.Name) == "" {
 		return ProcessResult{}, errors.New("command name is required")
+	}
+	// The budget's permission is read here, the last moment before anything is
+	// started, so a call whose account was replaced after it asked is refused
+	// rather than charged to an account nobody checked.
+	if command.Permission.Asked() || command.providerCall() {
+		if why := command.Permission.For(command.Account); why != "" {
+			return ProcessResult{ExitCode: -1}, fmt.Errorf("%w: %s", ErrSpendNotPermitted, why)
+		}
 	}
 	clock := r.Clock
 	if clock == nil {

@@ -165,6 +165,9 @@ func (e epicJoins) judge(ctx context.Context, request epicjoin.Request, spent fu
 		EventSink:        request.Sink,
 		AccountAlias:     account.Alias,
 		AccountConfigDir: account.Directory,
+		// The adapter asks the budget, with the account the request carries as
+		// its process starts, whether this call may be charged to it.
+		AskBudget: cfg.AskBudget(),
 	})
 	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) && parts.usageLimits != nil {
 		refusal := runstate.UsageLimitExhaustion{

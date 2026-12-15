@@ -188,7 +188,20 @@ accounts:
   what it reads as — nothing may be spent on this account — so it is how an
   account is stood down while it stays in the mapping and keeps its login. A
   negative budget is refused, because it says nothing the zero does not say more
-  plainly.
+  plainly. The pool never chooses such an account, and nothing else can put work
+  on it either: every call to a provider asks the budget about the account it
+  would be charged to, as its process is about to start, after a developer
+  slot's pair, a switch to the slot's alternate, or any fallback has had its
+  say. That covers a run's developer and reviewer, the merge queue's and a
+  branch's review, conversation turns, questions between roles, side threads,
+  the document and epic checks, and the helper that reads the repository for a
+  conversation; a call
+  that never asked is not started either. A call on an account budgeted at zero
+  is not started and says why: `account "spare" is budgeted at $0 a week, which
+  stands it down, so nothing new may be charged to it`. A run stops on the
+  development manager's list of stopped runs (class `developer-account` for
+  the developer, `review-account` for the reviewer), the merge queue stops on
+  the candidate with the same reason, and a conversation's turn fails with it.
 - **`billing`** is how the account is paid for: `api_key` (per token at the
   provider's API prices), `subscription`, or `credits` (purchased credits), and
   `not_recorded` where it is left out. It is the one place the harness learns
@@ -223,9 +236,13 @@ existed.
 **A run is affined to the account it started on.** The account is chosen once,
 before the work item is claimed, and recorded on the run. Every invocation that
 run goes on to make — each repair attempt, the review of the change, and anything
-a later process resumes — reads the alias back off the record. A run that moved
-between accounts mid-flight would leave half its spend on one subscription and
-half on another with nothing saying so.
+a later process resumes — reads the alias back off the record. The exceptions
+are the ones a project configures: a developer slot whose pair names its own
+accounts, a switch to that pair's alternate after a usage limit, and a
+reviewer's fallback. Where a run is served on more than one account that way,
+each invocation's cost line in the run's event log names the account it was
+charged to, and what each account has spent counts only its own invocations,
+never the whole run against the last account the run recorded.
 
 **Conversations sit still while runs rotate.** A conversation belongs to its
 agent and lasts for weeks, so it is held under the account that agent's entry

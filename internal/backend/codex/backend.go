@@ -668,6 +668,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	// when it fails, so its output is also redacted by shape.
 	redactor := execution.NewRedactor(request.RedactValues...).WithSecretShapes()
 	parser := newStreamParser(request.RunID, request.Role, request.LastSequence, clock, redactor, request.EventSink, request.ReplySink, b.dialect())
+	parser.account = request.AccountAlias
 	parser.executable = backend.ResolvedExecutable(b.Runner)
 	parser.loaded = loaded
 	var parseErrors []error
@@ -767,7 +768,12 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 		// The invocation's own terminal is the end of its turn, so the stall
 		// bound stops applying at it and a process still alive after it is
 		// waited out as background work instead.
-		Replied:           parser.SawTerminal,
+		Replied: parser.SawTerminal,
+		// The budget is asked here, as the process is about to start and with
+		// the account the request carries now, and the runner compares its
+		// answer with that account before it starts anything.
+		Permission:        invocation.BudgetPermission(),
+		Account:           invocation.AccountAlias,
 		AfterReplyTimeout: afterReplyTimeout,
 		AfterReplyWaiting: func(account execution.AfterReply) {
 			if recordErr := parser.RecordAfterReply(account); recordErr != nil {

@@ -780,6 +780,13 @@ type Options struct {
 	// comparison. It is the configuration's own answer handed in, and nil is
 	// every account's billing not recorded.
 	AccountBilling func(alias string) usage.BillingMode
+	// AccountBudget says what the configuration budgets an account at, by
+	// alias. Every provider call this conversation makes, a fallback's
+	// included, asks the budget about the account it is made on immediately
+	// before its process starts (budget.Ask), so an account budgeted at zero
+	// is never charged. It is the configuration's own answer handed in, and
+	// nil budgets no account.
+	AccountBudget func(alias string) budget.Account
 	// Build is the repository revision the harness binary holding this
 	// conversation was built from, recorded on the conversation with the pair
 	// above. It is supplied for the reason they are — the conversation is handed
@@ -2954,6 +2961,9 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// conversation is opened against one account and stays there, so the
 		// provider home was settled before the first turn.
 		AccountAlias: s.options.AccountAlias,
+		// Asked by the adapter as the process starts, with the account the
+		// request then carries, which a fallback may have changed.
+		AskBudget: budget.AskFor(s.options.AccountBudget),
 		// The reply is shown as the provider writes it where somebody is
 		// watching. It is the same text this turn is built from, redacted and
 		// recorded before it arrives here, so nothing about what is recorded

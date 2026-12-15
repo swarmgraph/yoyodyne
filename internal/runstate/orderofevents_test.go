@@ -22,7 +22,12 @@ package runstate_test
 // of that component's package that uses orderWorld's pattern: two stores over
 // one folder, counted outside acts, and the same acts again after a restart.
 // Kept beside their component so far: internal/chat/orderofevents_test.go, a
-// fallback started after the operator's pause.
+// fallback started after the operator's pause; and
+// internal/orchestrator/orderofevents_zerobudget_unix_test.go, a developer
+// slot that pins an account budgeted at zero after an eligible one was chosen,
+// written inside that package because the routed run fixtures it drives are
+// not exported. In this package, orderofevents_accounts_test.go is one run's
+// cost charged to each of the two accounts it ran on.
 
 import (
 	"context"

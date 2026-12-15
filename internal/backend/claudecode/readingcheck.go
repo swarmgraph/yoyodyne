@@ -151,12 +151,14 @@ func (b Backend) askReadingGuard(ctx context.Context, directory string, environm
 	limit := b.settingsCheckLimitNow()
 	answered := map[string]bool{}
 	result, err := b.Runner.Run(ctx, execution.Command{
-		Name:              b.binary(),
-		Args:              readingCheckArgs(launch),
-		Dir:               directory,
-		Env:               execution.WithGoBuildCache(environment, directory),
-		Stdin:             strings.NewReader(readingCheckQuestions),
-		Timeout:           limit.Limit,
+		Name:    b.binary(),
+		Args:    readingCheckArgs(launch),
+		Dir:     directory,
+		Env:     execution.WithGoBuildCache(environment, directory),
+		Stdin:   strings.NewReader(readingCheckQuestions),
+		Timeout: limit.Limit,
+		// It sends no prompt and calls no model, so it costs nothing and is started without the budget.
+		LaunchCheck:       true,
 		Replied:           func() bool { return len(answered) == len(readingCheckAnswered) },
 		AfterReplyTimeout: settingsCheckAfterAnswers,
 	}, func(output execution.Output) {
