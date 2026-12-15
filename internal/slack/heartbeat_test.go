@@ -1296,6 +1296,43 @@ func TestTheHeartbeatSaysTheStateTheReadModelDerived(t *testing.T) {
 	}
 }
 
+// The channel asks the watch lock which session is running, as `yoyo status`
+// does. A session that never recorded stopping while no process holds the
+// watch is said as no session running, naming it; the same session holding the
+// watch is said as itself, idle.
+func TestTheHeartbeatReadsASessionWhoseProcessIsGoneAsStopped(t *testing.T) {
+	t.Parallel()
+
+	const session = "watch-0123456789abcdef0123456789abcdef"
+	for _, holding := range []bool{false, true} {
+		harness := newTestHarness(t, time.Time{})
+		harness.ready(3)
+		idle := harness.now
+		harness.watched(t, runstate.WatchIdle, "nothing it could start", idle)
+		harness.feed.WatchHolding = harness.watch
+		if holding {
+			lease, held, err := harness.watch.Lease(session)
+			if err != nil || !held {
+				t.Fatalf("Lease() = %v, %v, want the session to hold the watch", held, err)
+			}
+			t.Cleanup(func() { lease.Release() })
+		}
+
+		cursors := harness.poll(t, harness.start())
+		harness.now = idle.Add(2 * time.Hour)
+		said := harness.say(t, cursors, notify.KindLineWaiting)
+		want := []string{"no watch session is running, so nothing pulls the queue", "the last one, " + session, "never recorded stopping"}
+		if holding {
+			want = []string{"the watch session " + session + " has found nothing it can start"}
+		}
+		for _, line := range want {
+			if !strings.Contains(said.Body, line) {
+				t.Fatalf("holding %v: body %q does not say %q", holding, said.Body, line)
+			}
+		}
+	}
+}
+
 // A live session whose last poll could not read the store is not one that found
 // nothing to start. The waiting line said it as idle for the whole of a store
 // outage, closing on somebody else's move; it now says the read is failing and

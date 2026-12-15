@@ -608,7 +608,7 @@ func whichSession(sessions []runstate.WatchTransition, now time.Time) Stall {
 		}
 		return Stall{
 			Reason: ReasonSessionIdle,
-			Says:   "the watch session has found nothing it can start",
+			Says:   "the watch session " + live[0].SessionID + " has found nothing it can start",
 			Since:  live[0].At,
 		}
 	}
@@ -630,9 +630,16 @@ func whichSession(sessions []runstate.WatchTransition, now time.Time) Stall {
 			Since:  stopped.At,
 		}
 	}
+	says := "no watch session is running, so nothing pulls the queue"
+	if stopped.ProcessGone {
+		// A session that died without recording its stop is named, so the reader
+		// is not left wondering about the one the log last heard from.
+		says += fmt.Sprintf("; the last one, %s, last wrote at %s and never recorded stopping, and no process holds the product's watch now",
+			stopped.SessionID, localMoment(stopped.At))
+	}
 	return Stall{
 		Reason: ReasonNoWatchSession,
-		Says:   "no watch session is running, so nothing pulls the queue",
+		Says:   says,
 		Clears: "`yoyo work --watch` starts one",
 		Since:  stopped.At,
 	}

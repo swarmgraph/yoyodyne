@@ -387,6 +387,10 @@ func LastWord(sessions []runstate.WatchTransition) string {
 	if stopped.At.IsZero() {
 		return "no watch session is running"
 	}
+	if stopped.ProcessGone {
+		return fmt.Sprintf("no watch session is running; the last one, %s, last wrote at %s and never recorded stopping",
+			stopped.SessionID, localMoment(stopped.At))
+	}
 	return "no watch session is running; the last one stopped at " +
 		localMoment(stopped.At)
 }

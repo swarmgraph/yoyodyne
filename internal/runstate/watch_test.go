@@ -125,6 +125,42 @@ func TestOneProductHasOneWatchingSession(t *testing.T) {
 	}
 }
 
+// Holding names the session holding the watch while a process holds it, and
+// says nobody does once it is let go, even where a killed holder left its stamp
+// behind: the lock, not the stamp, says whether a process is there.
+func TestHoldingSaysWhichSessionHoldsTheWatchNow(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store := newTestWatchStore(t, root)
+	if session, held, err := store.Holding(); err != nil || held || session != "" {
+		t.Fatalf("Holding() before any session = %q, %v, %v, want nobody", session, held, err)
+	}
+	lease, held, err := store.Lease(testWatchSessionID)
+	if err != nil || !held {
+		t.Fatalf("Lease() = %t, %v, want the session admitted", held, err)
+	}
+	asked := newTestWatchStore(t, root)
+	if session, held, err := asked.Holding(); err != nil || !held || session != testWatchSessionID {
+		t.Fatalf("Holding() while watching = %q, %v, %v, want %q", session, held, err, testWatchSessionID)
+	}
+	// A stamp left behind by a process that died is not a session holding the
+	// watch. Keep a copy of it, let the lock go, and put the copy back.
+	stamp, err := os.ReadFile(filepath.Join(store.Root(), watchHolderFile))
+	if err != nil {
+		t.Fatalf("read stamp: %v", err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release() error = %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(store.Root(), watchHolderFile), stamp, 0o600); err != nil {
+		t.Fatalf("restore stamp: %v", err)
+	}
+	if session, held, err := asked.Holding(); err != nil || held || session != "" {
+		t.Fatalf("Holding() after the holder went = %q, %v, %v, want nobody", session, held, err)
+	}
+}
+
 // A watch is held for a session, so a lease asked for under a name nothing
 // generated is refused rather than taken under a name no surface can match.
 func TestAWatchIsHeldForASessionThatCanBeNamed(t *testing.T) {

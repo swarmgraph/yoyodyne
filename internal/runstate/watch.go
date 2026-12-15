@@ -466,6 +466,13 @@ type WatchTransition struct {
 	// which is exactly what is running while a redeploy is happening — ignores an
 	// unknown field and refuses an unknown state, permanently.
 	Draining *WatchDrain `json:"draining,omitempty"`
+
+	// ProcessGone marks a stop no session wrote: the read model's own reading of
+	// a session that never recorded stopping, set where the product's watch is
+	// held by another session or by none, so the session's process is gone
+	// (readmodel.SessionsAsTheyStand). It is never written to the log, which
+	// holds only what sessions said about themselves.
+	ProcessGone bool `json:"-"`
 }
 
 // RetryingRead reports a poll that chose nothing because the harness's store
@@ -1107,6 +1114,28 @@ func (s *WatchStore) Held() (bool, error) {
 		return false, err
 	}
 	return false, nil
+}
+
+// Holding is which session holds this product's watch at the moment of asking:
+// held is false where no process holds it, and sessionID names the holder
+// where one does and its stamp names it. A watch held by a process whose stamp
+// cannot be read is held with no session named, which is a session nobody can
+// tell apart from the others rather than none.
+//
+// It is what tells a session that is still running from one whose process died
+// without writing its stop: the log alone cannot, because a session that never
+// wrote a stop reads there as alive for ever. The lock is dropped by the
+// operating system when its holder dies, so the answer is about a process.
+func (s *WatchStore) Holding() (sessionID string, held bool, err error) {
+	held, err = s.Held()
+	if err != nil || !held {
+		return "", false, err
+	}
+	holder, found, err := s.Holder()
+	if err != nil || !found {
+		return "", true, nil
+	}
+	return holder.SessionID, true, nil
 }
 
 // WatchHolder is the session holding this product's watch, as it stamped itself

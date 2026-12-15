@@ -666,12 +666,15 @@ func TestStatusReportsWhereTheSessionChoosingWorkGotTo(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Record() error = %v", err)
 	}
+	// A session that is running holds the product's watch, which is what says
+	// it is running rather than only the last thing it wrote.
+	lease := holdWatch(t, watch, sessionID)
 
 	stdout, stderr, code = runCLI(t, "status", "--config", configPath)
 	if code != 0 {
 		t.Fatalf("status code = %d, stderr = %q", code, stderr)
 	}
-	for _, want := range []string{"the session choosing work is idle", "the backlog is empty"} {
+	for _, want := range []string{"the session choosing work, " + sessionID + ", is idle", "the backlog is empty"} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("status stdout = %q, want it to say %q", stdout, want)
 		}
@@ -690,6 +693,36 @@ func TestStatusReportsWhereTheSessionChoosingWorkGotTo(t *testing.T) {
 	if output.Watch == nil || output.Watch.State != runstate.WatchIdle {
 		t.Fatalf("watch = %#v, want the session's state carried machine-readably too", output.Watch)
 	}
+
+	// The same session with its process gone, having never recorded stopping,
+	// is no session running: status says so plainly and names the last one.
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release() error = %v", err)
+	}
+	stdout, stderr, code = runCLI(t, "status", "--config", configPath)
+	if code != 0 {
+		t.Fatalf("status code = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{"no watch session is running; the last one, " + sessionID + ", stopped as of", "it never recorded stopping, and no process holds the product's watch"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("status stdout = %q, want it to say %q", stdout, want)
+		}
+	}
+	if strings.Contains(stdout, "the session choosing work,") {
+		t.Fatalf("status stdout = %q, want no session reported as choosing work", stdout)
+	}
+}
+
+// holdWatch takes the product's watch for a session, as a running watch session
+// does, and lets it go when the test ends.
+func holdWatch(t *testing.T, watch *runstate.WatchStore, sessionID string) *runstate.Lease {
+	t.Helper()
+	lease, held, err := watch.Lease(sessionID)
+	if err != nil || !held {
+		t.Fatalf("Lease() = %v, %v, want the session to hold the watch", held, err)
+	}
+	t.Cleanup(func() { lease.Release() })
+	return lease
 }
 
 // `yoyo status` says the one stop that is not an ending as itself. Both of the
@@ -747,7 +780,7 @@ func TestStatusSaysAStopThatIsARestartIsNotAnEnding(t *testing.T) {
 	if strings.Contains(stdout, "stopped to restart") {
 		t.Fatalf("status stdout = %q, want an ending said as an ending", stdout)
 	}
-	if !strings.Contains(stdout, "the session choosing work is stopped") {
+	if !strings.Contains(stdout, "no watch session is running; the last one, "+sessionID+", stopped as of") {
 		t.Fatalf("status stdout = %q, want the session reported as stopped", stdout)
 	}
 }
@@ -786,11 +819,12 @@ func TestStatusSaysAFailedReadBeingRetriedRatherThanIdle(t *testing.T) {
 	}
 
 	record(true, "the harness could not be read and is being read again", at)
+	holdWatch(t, watch, sessionID)
 	stdout, stderr, code := runCLI(t, "status", "--config", configPath)
 	if code != 0 {
 		t.Fatalf("status code = %d, stderr = %q", code, stderr)
 	}
-	if !strings.Contains(stdout, "the session choosing work is retrying a failed read of the harness's store") {
+	if !strings.Contains(stdout, "the session choosing work, "+sessionID+", is retrying a failed read of the harness's store") {
 		t.Fatalf("status stdout = %q, want the failing read said as one being retried", stdout)
 	}
 
@@ -799,7 +833,7 @@ func TestStatusSaysAFailedReadBeingRetriedRatherThanIdle(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("status code = %d, stderr = %q", code, stderr)
 	}
-	if !strings.Contains(stdout, "the session choosing work is idle") {
+	if !strings.Contains(stdout, "the session choosing work, "+sessionID+", is idle") {
 		t.Fatalf("status stdout = %q, want a read that succeeded and found nothing said as idle", stdout)
 	}
 }
@@ -834,13 +868,14 @@ func TestStatusNamesTheDrainAndItsBoundWhileASessionDrains(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Record() error = %v", err)
 	}
+	holdWatch(t, watch, sessionID)
 
 	stdout, stderr, code := runCLI(t, "status", "--config", configPath)
 	if code != 0 {
 		t.Fatalf("status code = %d, stderr = %q", code, stderr)
 	}
 	for _, want := range []string{
-		"the session choosing work is idle",
+		"the session choosing work, " + sessionID + ", is idle",
 		"draining to restart into the build deployed over it since " + runstate.LocalStamp(since),
 		"bounded at 15m0s",
 		"until " + runstate.LocalStamp(since.Add(15*time.Minute)),

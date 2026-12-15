@@ -354,6 +354,12 @@ type Sources struct {
 	OperatorHolds OperatorHolds
 	IntakeHolds   IntakeHolds
 	Sessions      Sessions
+	// WatchHolding says which session holds the product's watch now, so a
+	// session in the log whose process is gone is read as stopped rather than
+	// as one still choosing work (SessionsAsTheyStand). It is the same store as
+	// Sessions for a product's own reading. A reading without one reads the
+	// log alone.
+	WatchHolding WatchHolding
 	// Gates is the human acts a person has recorded, which is what separates an
 	// item waiting on a person's reserved step from one nothing is holding. It is
 	// optional, and a reading without one holds every declared gate rather than
@@ -3487,7 +3493,7 @@ func (s Sources) oneRunReading() Sources {
 	// drain bound and the availability alike, so the reading lists it once and
 	// all four read the same moment, as they read one listing of the runs.
 	if s.Sessions != nil {
-		s.Sessions = &sessionsOnce{Sessions: s.Sessions}
+		s.Sessions = &sessionsOnce{Sessions: s.Sessions, holding: s.WatchHolding}
 	}
 	return s
 }
@@ -3495,14 +3501,25 @@ func (s Sources) oneRunReading() Sources {
 // sessionsOnce is the watch log listed once for one reading.
 type sessionsOnce struct {
 	Sessions
+	holding     WatchHolding
 	once        sync.Once
 	transitions []runstate.WatchTransition
 	err         error
 }
 
 // List is the reading's one listing, as a copy each caller may reorder.
+//
+// A session whose process is gone is read as stopped here, once for the whole
+// reading, where the sources say which session holds the watch
+// (Sources.WatchHolding, SessionsAsTheyStand), so every part of the reading
+// agrees on which sessions are running.
 func (s *sessionsOnce) List() ([]runstate.WatchTransition, error) {
-	s.once.Do(func() { s.transitions, s.err = s.Sessions.List() })
+	s.once.Do(func() {
+		s.transitions, s.err = s.Sessions.List()
+		if s.err == nil {
+			s.transitions = SessionsAsTheyStand(s.transitions, s.holding)
+		}
+	})
 	if s.err != nil {
 		return nil, s.err
 	}

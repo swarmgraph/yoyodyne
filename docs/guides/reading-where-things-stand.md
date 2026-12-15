@@ -407,6 +407,20 @@ has the rule.
   long as the read goes on failing. An idle session, a restarting one, and no
   session are named apart on purpose — telling you to start a session you are
   already running, or one that is on its way back, sends you to the wrong place.
+  Which sessions are running is read from the product's watch lock, not from
+  the watch log alone: a session that died without writing its stop, killed
+  with the machine for instance, would otherwise read as running for ever. Only
+  the session holding the lock is running; any other session that never
+  recorded stopping is read as stopped at its last line. So a session that died
+  winding down for a move onto a new build is never reported as stuck past its
+  limit once its process is gone, and is never reported over the session that
+  replaced it, while a session still running past that limit is reported,
+  named. With no session holding the lock the reason is no watch session
+  running, naming the last one and saying it never recorded stopping. The
+  session line above the runs reads the same way: it names the running
+  session, `the session choosing work, watch-…, is idle as of …`, or says
+  `no watch session is running; the last one, watch-…, stopped as of …` when
+  none is. An idle session is named in the reason too.
   A provider window is named apart from all of them for the same reason and says
   `Paused on the provider's usage limit until 2026-09-05 06:43 PDT`: nobody has a move, the
   window lifts on the provider's clock, and
