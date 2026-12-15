@@ -471,9 +471,9 @@ func TestASurveySaysWhichAdmittedWorkNamesNoGoal(t *testing.T) {
 		}
 	}
 
-	// A survey of a long queue is cut at its end, so what the queue is for has to
-	// survive the cut: an account of its traceability that was cut off would read
-	// as a queue with nothing to say about it.
+	// A survey of a long queue is paged, so what the queue is for has to be on
+	// the first page: an account of its traceability that only a later page
+	// carried would read as a queue with nothing to say about it.
 	long := make([]beads.WorkItem, 0, maxTrackerSurveyItems)
 	for index := range maxTrackerSurveyItems {
 		long = append(long, beads.WorkItem{
@@ -483,8 +483,8 @@ func TestASurveySaysWhichAdmittedWorkNamesNoGoal(t *testing.T) {
 		})
 	}
 	cut := renderOpenQueueEvidence(long, goals)
-	if !strings.Contains(cut, "cut at") {
-		t.Fatalf("a survey of %d long items was not cut", len(long))
+	if !strings.Contains(cut, `{"action":"survey","offset":`) {
+		t.Fatalf("a survey of %d long items was not paged", len(long))
 	}
 	if !strings.Contains(cut, "0 of 200 name a goal the goals state") {
 		t.Fatalf("the cut survey lost what the queue is for: %q", cut)

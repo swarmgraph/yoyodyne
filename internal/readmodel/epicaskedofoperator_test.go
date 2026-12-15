@@ -129,6 +129,91 @@ func TestAStepNotAnsweredWithAnEpicCommandStaysWithItsRole(t *testing.T) {
 	}
 }
 
+// A member whose role asked the operator to add it to an epic it is already in
+// does not wait on him: the add is made, so the wait stays with the role and
+// says what the member waits on. That holds whether the member was in the epic
+// before the role asked, or was put back in by the operator after it asked.
+func TestAnEpicAddAlreadyMadeDoesNotWaitOnTheOperator(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		addedAfter bool
+	}{
+		{name: "member before the ask"},
+		{name: "added after the ask", addedAfter: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root, sources := epicFixture(t)
+			before := ReadStanding(context.Background(), sources)
+			_, owed := waitOn(t, before, askedMember)
+			passed := raiseEveryStep(t, root, stepEvents(before))
+
+			command := "yoyo epic add " + askedEpic + " " + askedMember
+			asked := passed.Add(time.Minute)
+			sources.Conversations = replying(t, map[time.Time]string{
+				asked: "To the operator: please run `" + command + "`.",
+			})
+			if tc.addedAfter {
+				operator := operatorOf(t, root)
+				if _, err := operator.Remove(askedEpic, askedMember, "taken out to be put back", passed); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := operator.Add(askedEpic, askedMember, asked.Add(time.Minute)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			standing := ReadStanding(context.Background(), sources)
+
+			_, wait := waitOn(t, standing, askedMember)
+			if wait.Owner != MoverProductManager || wait.AskedOfOperator != nil {
+				t.Fatalf("wait = %+v, want it still the Lead Product Manager's and not asked of the operator", wait)
+			}
+			if wait.step != owed.step {
+				t.Fatalf("wait step = %q, want the step the member owed before the ask, %q", wait.step, owed.step)
+			}
+			rendered := standing.RenderEpics()
+			if strings.Contains(rendered, "`"+command+"`") {
+				t.Fatalf("Render() still asks the operator for the add already made:\n%s", rendered)
+			}
+			if !strings.Contains(rendered, "Waiting on the "+domain.RoleProductManager.Title()+": Keep the record") {
+				t.Fatalf("Render() does not say what the member waits on:\n%s", rendered)
+			}
+		})
+	}
+}
+
+// A remove of a member the operator has already taken out leaves him nothing
+// to run either.
+func TestAlreadyDoneKnowsAnEpicRemoveAlreadyMade(t *testing.T) {
+	t.Parallel()
+	root, sources := epicFixture(t)
+	if _, err := operatorOf(t, root).Remove(askedEpic, askedMember, "done with", moment); err != nil {
+		t.Fatal(err)
+	}
+	standing := ReadStanding(context.Background(), sources)
+	epics := &epicStandings{epicFacts: epicFacts{view: standing.Epics.view}}
+	for _, epic := range standing.Epics.record.Epics {
+		if epic.WorkItemID != askedEpic {
+			continue
+		}
+		if !epics.alreadyDone(epic, "yoyo epic remove "+askedEpic+" "+askedMember+` --words "x"`, askedMember) {
+			t.Fatal("a remove of a member already taken out is not known as made")
+		}
+		if epics.alreadyDone(epic, "yoyo epic remove "+askedEpic+" yoyodyne-ep.2", "yoyodyne-ep.2") {
+			t.Fatal("a remove of a member still inside is known as made")
+		}
+		if !epics.alreadyDone(epic, "yoyo epic add "+askedEpic+" yoyodyne-ep.2", "yoyodyne-ep.2") {
+			t.Fatal("an add of a member already inside is not known as made")
+		}
+		if epics.alreadyDone(epic, "yoyo epic add "+askedEpic+" "+askedMember, askedMember) {
+			t.Fatal("an add of a member taken out is known as made")
+		}
+		return
+	}
+	t.Fatalf("no epic %s in the record", askedEpic)
+}
+
 // The free-slots line the dashboard shows says the wait in the read model's
 // words, under the operator.
 func TestTheFreeSlotsLineSaysAStepAskedOfTheOperator(t *testing.T) {

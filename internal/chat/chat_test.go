@@ -1498,6 +1498,9 @@ type fakeTracker struct {
 	// which is what makes "an escalation lands on the item" an assertion rather
 	// than a claim about prose.
 	blocked [][2]string
+	// closedItems is what a listing of the closed status answers with, which a
+	// survey narrowed by words searches beside the open queue.
+	closedItems []beads.WorkItem
 	// blockedItems is what a listing of the blocked status answers with, which
 	// is the half of the admitted work a listing of the open queue never carries
 	// — and the half a status left over from a stoppage that ended is in.
@@ -1559,6 +1562,8 @@ func (f *fakeTracker) List(_ context.Context, status string) ([]beads.WorkItem, 
 		return f.blockedItems, nil
 	case "in_progress":
 		return f.claimedItems, nil
+	case "closed":
+		return f.closedItems, nil
 	default:
 		return f.open, nil
 	}
