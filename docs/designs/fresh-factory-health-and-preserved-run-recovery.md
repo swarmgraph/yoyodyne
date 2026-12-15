@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 8d43e583b41ee027b56961907ff2d4f0b506f826
+checked_at: e151f7160563acfb546497bd2c16fb67f2e1eafe
 parent: status-and-factory-health
 status: active
-revision: 18
+revision: 19
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T22:15:25.471508Z
-    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): this section repeated the request binding, budget and same-failure rules now held in section 7 and step 3 of the stopped-runs design. It is cut to a pointer, keeping the rule that safety checks happen when the harness acts and that a release is checked against what the run holds then.'
+    at: 2026-12-15T22:29:02.611501Z
+    reason: 'yoyodyne-lssw.3, merging the stopped-run designs into one: this section repeated what point 4 of the forward progress design states about when and how the harness acts on its own. It now points there and keeps only what is about the recovery tool: who a request names as acting, the refusal that names the bound, and that a hold release is not a recovery-tool call.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 19
     by: harness
-    at: 2026-12-15T22:15:25.471508Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6160, for document-6160.1 under the automatic approval policy
+    at: 2026-12-15T22:29:02.611501Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6161, for document-6161.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -184,18 +184,9 @@ Dispositions are recorded where they are recorded now, on the pass record, and m
 
 ## Who acts
 
-A `run.recover` request names who is acting: the development manager, or the harness. The harness acts only while the development manager is unavailable, by the test in point 4 of [forward progress](forward-progress.md), and only for these:
+A `run.recover` request names who is acting: the development manager, or the harness. When the harness may act on its own, the acts it may take and nothing else, the bounds on them, and how they are handed back to her are stated in point 4 of [forward progress](forward-progress.md), under "What the harness does on its own, and nothing else", "The bounds" and "Handing back". That design decides where the two differ. Every act of the harness's own goes through `run.recover`, as the one carrier above says, and the harness never repairs, reruns, gives an item back or asks the Lead Product Manager through this tool.
 
-- continue the same run, where the stop is outside the work and its cause has demonstrably cleared, for exactly the causes point 4 of forward progress lists;
-- finish the merge, for a run recorded as merged or whose merge is uncertain, by step 8 of stopped-run-recovery; where the commit is not on the target branch it records a wait for her instead;
-- release what a finished run with no worker still holds;
-- wait, owned by the development manager, keeping the stop listed, with the check that the stop has left the list.
-
-Releasing a hold whose follow-up check has passed, the other act forward progress lets the harness take, is not a `run.recover` call: the follow-up check runner closes that follow-up as [follow-ups](follow-ups.md) says.
-
-A request from the harness for any other action, or with a reason other than the development manager's unavailability, is refused as not allowed for the one acting. So is one past the bounds of point 4 of forward progress: a second act of the harness's own on the same stop; a second automatic continue after the same failure; more automatic continues in an hour than `execution.harness_recovery_per_hour`; or any act on a stop whose failure is shown as the same failure across items. The refusal names the bound. Every act of the harness's own is recorded before and after with the harness as the one who acted and the time since which the development manager has been unavailable, is checked with `run.verify` like hers, and is listed at the start of her next completed pass.
-
-The harness never repairs, reruns, gives an item back or asks the Lead Product Manager through this tool. Those are judgments, and they wait for her.
+Two details stay here because they are about the tool itself. A request from the harness for an act outside that list, with a reason other than the development manager's unavailability, or past one of those bounds is refused as not allowed for the one acting, and the refusal names the bound. Releasing a hold whose follow-up check has passed, which forward progress also lets the harness do, is not a `run.recover` call: the follow-up check runner closes that follow-up as [follow-ups](follow-ups.md) says.
 
 ## What binds a request
 
