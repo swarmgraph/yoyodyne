@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 59ff85620a8df9b8e0614fb244b9cf172b13e153
+checked_at: 1369272248b2a7e3981ce25b43c5e74a4e5deccb
 parent: checks
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T16:21:28.732897Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. The link now points to rule 2 of section 1 of the merged stopped runs design, which states the same one function for deciding whether a stopped run can resume; the old design's slice number is dropped because only that design used it. Nothing else in the section changes.
+    at: 2026-12-15T17:07:32.131375Z
+    reason: The December 15 review (yoyodyne-06qzw) found paid calls made after spending was paused and fallbacks charged to an unchecked account. The ruling widens this guarantee from conversation turns and recovery steps to every attempt to call a provider, asked just before the call with the account actually charged and the pause as it stands then. The same revision points the boundary windows at section 2 of the merged stopped runs design, so the old recoverable and terminal failures design can be retired under the design merge (yoyodyne-lssw.3).
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-15T16:21:28.732897Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6108, for document-6108.1 under the automatic approval policy
+    at: 2026-12-15T17:07:32.131375Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6122, for document-6122.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -144,18 +144,23 @@ Owner: a new package, `internal/budget`, created by the first item that uses it.
 
 Way in: one decision. It takes what has been spent and the limits that apply, and says whether one more may be taken, with the reason in ordinary words when it may not. It keeps no store of its own: what has been spent stays on the records that hold it today.
 
-It decides three kinds of thing:
+It decides four kinds of thing:
 
+- **Every attempt to call a provider.** This covers every call that can cost money, not only a conversation turn: a developer or reviewer invocation, a recovery step, a fallback to another model or account, and each reissue after a dropped connection.
+  - The decision is asked just before the call starts, never earlier. It is asked with the account that will actually be charged, after any fallback or account choice has been made, and it reads the pause on spending as it stands at that moment.
+  - A decision taken earlier, for another account, or before a pause began does not carry over. A caller that chose the account, then waited, then changed it asks again.
+  - The provider adapters start a call only with a permission the decision returns, so a call started without asking does not compile.
+  - The December 15 review found calls that spent money after spending was paused, and fallbacks charged to an account that was never checked (yoyodyne-rnjew, yoyodyne-2ulus). Both are this rule not yet built on those paths.
 - **A paid conversation turn.**
   - Each message has one budget: provider turns and elapsed time, and spend where the provider reports it.
   - After any tool's limit is spent, the message ends with one closing turn and no more. That is what the log, run and health tools already do. The repository read, research and recovery tools, and every tool added later, go through the same decision.
   - The limits are numeric limits the development manager sets under section 6 of [portable agent configuration](portable-agent-configuration.md).
-  - The conversation loop takes a provider turn only with a permission the decision returns, so a turn taken without asking does not compile.
+  - Each turn is also a call to a provider, so the rule above applies to it as well.
 - **A repair, a rerun, a merge armed again, and the harness's own continues.**
   - The item's recovery budget stays on the run record.
   - The decision whether one more may be spent moves here, with a grant and an attempt counted in one unit (yoyodyne-ifd.428.86).
   - The rule in [forward progress](forward-progress.md) that the same act is not taken a third time on the same failure is one of its limits, and so is the limit on the harness's own continues each hour.
-- **A retry in place at a boundary.** Each boundary's window stays as [recoverable and terminal failures](recoverable-and-terminal-failures.md) sets it. The decision to retry inside it moves here, one boundary at a time, last.
+- **A retry in place at a boundary.** Each boundary's window stays as [the boundaries in stopped runs](stopped-runs-design.md#the-boundaries) sets it. The decision to retry inside a window moves here, one boundary at a time, last. Whether money may be spent on that retry at all is already the first rule above, from now on, because a retry is another attempt to call a provider.
 
 A rerun of a check is not a recovery act and is not decided here. When a check is run again is guarantee 9's.
 
