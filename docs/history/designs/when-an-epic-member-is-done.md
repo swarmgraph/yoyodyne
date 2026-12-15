@@ -4,30 +4,22 @@ kind: design
 title: 'When an epic member is done: the ways a closed member counts as delivered'
 supports:
     - v1-goals
-covers:
-    - internal/epicprogress
-    - internal/readmodel/epicstate.go
-    - internal/readmodel/epicdocuments.go
-checked_at: 0d4284a5716d8de8b8125ecb22de64d5340c0006
 built: partly built
-parent: epic-mode-second-part
-status: active
-revision: 0
+status: retired
+revision: 1
 changed:
-    action: created
+    action: retired
     by: architect
-    at: 2026-12-14T12:21:33.91825Z
-    reason: 'yoyodyne-j14nj: moves the section on when an epic member is done out of epic-mode-second-part, which is over its size limit with the December 14 ruling added, into a design of its own under it. Carries the ruling for members whose work landed under another item (the delivered_by tie the harness checks) and its build piece. Sent again because the first version covered internal/chat/tracker.go, outside its parent''s code; its code list now stays inside the parent''s, and the build piece now writes the tie through a store function called from the conversation through an interface, as findings are, because the progress files'' writer test forbids the conversation package writing them.'
+    at: 2026-12-15T09:44:17.904363Z
+    reason: 'yoyodyne-lssw.3: merged into the epic mode design (docs/designs/epic-mode-design.md), which now states when a member of an epic counts as done, including members whose work landed under another item. Nothing outside the history folder links to this design.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-14T12:21:33.91825Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6020, for document-6020.1 under the automatic approval policy
+    at: 2026-12-15T09:44:17.904363Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6059, for document-6059.1 under the automatic approval policy
 ---
 # When an epic member is done
-
-Part of: overview > epic-mode > epic-mode-second-part
 
 This design says when a member of an epic counts as done. It was the section of the same name in [Epic mode, second part](epic-mode-second-part.md), and was moved here on December 14, 2026, when that design grew past its size limit while taking the ruling for members whose work landed under another item (yoyodyne-j14nj). The rule is unchanged by the move. That design keeps a short pointer here in place of the section.
 
