@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 478796c9562f0b58b09353d6c820b04b669fea81
+checked_at: 0e33555103399a77c52c1a541e82c7d741906159
 built: partly built
 parent: epic-mode
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-15T09:26:00.814089Z
-    reason: 'yoyodyne-lssw.3: merges the seven epic mode designs (the first and second parts, joining, the check of the whole epic, the rulings on naming again, when a member is done, and managing work as epics; about 226 KB together) into one design under the epic mode part, under 60 KB. It states the decisions that still apply and what is built at main cdef496c, carries the owed rules on keeping an item out and what removal refuses, and lists the four unbuilt pieces. The older designs are retired one per write once links to them are repointed.'
+    at: 2026-12-15T10:37:40.774542Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): the decision record on reading epic events between changes now sits under this design, so this section links down to it. The rest of the section is unchanged from main at 0e335551.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-15T09:26:00.814089Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6050, for document-6050.1 under the automatic approval policy
+    at: 2026-12-15T10:37:40.774542Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6065, for document-6065.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -278,6 +278,10 @@ Outside those events, while any epic is open: a critical report waiting on one o
 **Pacing.** Events gather for ten minutes so several cost one pass. A pass that does not settle its event is followed after an hour; after two such passes the event goes to the next role up, and from the Lead Product Manager to status as a problem, where nothing more starts for it. A pass that ends having recorded a document for its events is followed about ten minutes after it ended and does not count toward those two. Sending work back needs a reason of at most 1000 bytes and starts the count again. When every open epic waits on the operator or outside, nobody runs unless a critical report or an automatic hold says so. With no open epic nothing is started. The harness's own detection of stops and unhealthy services uses no model and runs as always.
 
 **What a woken role is sent (piece 14).** An event's pass starts in a session of its own with the role's instructions and memory, its previous pass's account, the product intent whole, the epic's description, the event, the members it concerns and the reports that are the event. The rest of the queue and the shipped documentation are read by name.
+
+**Documents under this section:**
+
+- [The scheduler reuses one status picture for epic events until something it reads changes](../decisions/reading-epic-events-between-changes.md): how the scheduler works out these events at each pull without rebuilding the whole status picture every time.
 
 ## 10. Managing work as epics
 
