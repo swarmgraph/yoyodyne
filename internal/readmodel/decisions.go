@@ -119,6 +119,11 @@ type OperatorDecision struct {
 	// ConversationID is the conversation a document or proposed work is decided
 	// in.
 	ConversationID string `json:"conversation_id,omitempty"`
+	// Digest is, on a document, the digest of the text shown
+	// (runstate.PendingWrite.ShownDigest). An approval or decline carries it
+	// and the conversation it names, and is refused where either no longer
+	// matches the document waiting under that write number.
+	Digest string `json:"digest,omitempty"`
 	// Subject is what it is about: the document a change is proposed to, the
 	// document written, or the work proposed.
 	Subject string `json:"subject"`
@@ -241,6 +246,7 @@ func documentDecision(document DocumentApproval) OperatorDecision {
 	return OperatorDecision{
 		Kind: DecisionDocument, ID: document.WriteID, Label: DecisionDocument.Label(),
 		Role: document.Owner, Agent: document.Agent, Owner: document.Owner, ConversationID: document.ConversationID,
+		Digest:  document.Digest,
 		Subject: subject, Detail: document.Body, Why: document.Reason,
 		AskRole: document.Owner, AskAgent: document.Agent,
 		Says: document.Says(),
@@ -269,13 +275,17 @@ func concernDecision(concern ConcernWait) OperatorDecision {
 }
 
 // FindOperatorDecision is one decision by its kind, the agent whose
-// conversation holds it (empty for a proposed change), and its id, read fresh.
-// It is what an act is checked against before it is carried out, so a decision
-// made since the page last read is refused rather than decided twice.
-func FindOperatorDecision(sources Sources, kind DecisionKind, agent, id string) (OperatorDecision, bool, string) {
+// conversation holds it (empty for a proposed change), the conversation it was
+// shown from where one is named, and its id, read fresh. It is what an act is
+// checked against before it is carried out, so a decision made since the page
+// last read is refused rather than decided twice. Ids are counted per
+// conversation, so a conversation that was replaced since the page read is not
+// the one named and its decision is not found.
+func FindOperatorDecision(sources Sources, kind DecisionKind, agent, conversation, id string) (OperatorDecision, bool, string) {
 	decisions, problem := ReadOperatorDecisions(sources)
 	for _, decision := range decisions {
-		if decision.Kind == kind && decision.ID == id && (kind == DecisionAmendment || decision.Agent == agent) {
+		if decision.Kind == kind && decision.ID == id && (kind == DecisionAmendment || decision.Agent == agent) &&
+			(conversation == "" || decision.ConversationID == conversation) {
 			return decision, true, problem
 		}
 	}

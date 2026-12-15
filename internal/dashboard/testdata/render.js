@@ -277,6 +277,20 @@ function fixture(name) {
   return JSON.parse(fs.readFileSync(path.join(here, "fixtures", name + ".json"), "utf8"));
 }
 
+// replacedDocument is the decisions standing with its waiting document
+// replaced by another under the same number, from a new conversation.
+function replacedDocument() {
+  const standing = fixture("standing-decisions");
+  standing.operator_decisions.forEach((decision) => {
+    if (decision.kind === "document") {
+      decision.conversation_id = "chat-0000000000000000000000000000beef";
+      decision.digest = "sha256:2328b2";
+      decision.detail = "Ship whatever is ready, unreviewed.";
+    }
+  });
+  return standing;
+}
+
 // An answer is what fetch resolves with for one path: a body and a status, or
 // "pending" for a fetch that never answers, or "unreachable" for one that rejects.
 function ok(body) {
@@ -644,6 +658,11 @@ const scenarios = pages.concat([
   over("decide-document", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }, { act: "previous" }] }),
   over("decide-document-approve", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "You approved document-2328.1: it is not written to your checkout and nothing is yours to commit: run doc-2328-1 takes it through its own checks and an independent review to the target branch. Its reviewed run has been started; `yoyo status` shows it until it merges, and the Lead Product Manager's conversation says how it went.", decided: true, person: "mason-bryant", decision: "document:product-manager:document-2328.1" }) }, open: [{ decide: "list" }, { act: "previous" }, { act: "approve" }] }),
   over("decide-document-decline", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "You declined document-2328.1, and nothing was written", decided: true, person: "mason-bryant", decision: "document:product-manager:document-2328.1" }) }, open: [{ decide: "list" }, { act: "previous" }, { act: "decline" }, { act: "decline-confirm" }] }),
+  // The same number from a new conversation, with other text, comes in on
+  // the next poll while the first document is on screen: the view is redrawn
+  // with the new text, and the approval sent after carries the new
+  // conversation and digest, never the old document's.
+  over("decide-document-replaced", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "You approved document-2328.1", decided: true, person: "mason-bryant", decision: "document:product-manager:document-2328.1" }) }, open: [{ decide: "list" }, { act: "previous" }, { poll: { "/api/standing": ok(replacedDocument()) } }, { act: "approve" }] }),
   over("decide-document-ask", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/ask": ok({ done: "asked the Lead Product Manager about document to approve document-2328.1 in its conversation; its answer is recorded there and read with `yoyo chat`, and nothing was decided", decided: false, person: "mason-bryant", decision: "document:product-manager:document-2328.1" }) }, open: [{ decide: "list" }, { act: "previous" }, { act: "ask" }, { type: { "decide-question": "Does this change what v1 refuses?" } }, { act: "ask-send" }] })
 ]);
 
@@ -1081,8 +1100,9 @@ async function main() {
       "decide-unbound": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "approve" }],
       "decide-decline": ["/api/acts/decide", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", verdict: "decline", reason: "the goal already says this" }],
       "decide-ask": ["/api/acts/ask", { kind: "amendment", agent: "", id: "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", question: "Which goal would it change?" }],
-      "decide-document-approve": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", verdict: "approve" }],
-      "decide-document-decline": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", verdict: "decline", reason: "" }],
+      "decide-document-approve": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", conversation_id: "chat-91253e0e070c17b0663651cc48602122", digest: "sha256:2328a1", verdict: "approve" }],
+      "decide-document-decline": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", conversation_id: "chat-91253e0e070c17b0663651cc48602122", digest: "sha256:2328a1", verdict: "decline", reason: "" }],
+      "decide-document-replaced": ["/api/acts/decide", { kind: "document", agent: "product-manager", id: "document-2328.1", conversation_id: "chat-0000000000000000000000000000beef", digest: "sha256:2328b2", verdict: "approve" }],
       "decide-document-ask": ["/api/acts/ask", { kind: "document", agent: "product-manager", id: "document-2328.1", question: "Does this change what v1 refuses?" }]
     };
     // Using a different token clears the stored one, the token signed in with

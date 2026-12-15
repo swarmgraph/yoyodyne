@@ -932,6 +932,49 @@ func (s *Session) DecideWrites(answer string) ([]WriteOutcome, bool, error) {
 	return []WriteOutcome{outcome}, true, saved
 }
 
+// ShownWrite is a waiting document as a surface showed it to the operator: the
+// conversation it was written in, its write number, and the digest of the text
+// shown (runstate.PendingWrite.ShownDigest). Write numbers are counted per
+// conversation, so the number alone can name a different document once the
+// conversation has been replaced.
+type ShownWrite struct {
+	ConversationID string
+	WriteID        string
+	Digest         string
+}
+
+// ErrShownWriteChanged is a decision refused because the document waiting
+// under the write number it names is not the one the operator was shown.
+var ErrShownWriteChanged = errors.New("the document waiting now is not the one you were shown")
+
+// DecideShownWrite approves or declines the document the operator was shown,
+// and only that one. The caller holds the conversation, so the write checked
+// here is the write decided. It refuses, writing nothing and sending nothing
+// for publication, where this conversation is not the one the document was
+// shown from, or the document waiting under that number differs from the text
+// shown. It reports false where no document waits under that number at all.
+func (s *Session) DecideShownWrite(shown ShownWrite, approve bool, reason string) (WriteOutcome, bool, error) {
+	look := "Nothing was decided and nothing was written; look at the waiting document again before deciding it"
+	if conversation := strings.TrimSpace(shown.ConversationID); conversation != s.state.ConversationID {
+		return WriteOutcome{WriteID: shown.WriteID}, true, fmt.Errorf("%w: it was written in conversation %s, and the %s's conversation is now %s. %s",
+			ErrShownWriteChanged, conversation, RoleTitle(s.state.Role), s.state.ConversationID, look)
+	}
+	record, err := s.awaitingWriteDecision(shown.WriteID)
+	if err != nil {
+		return WriteOutcome{WriteID: shown.WriteID}, false, err
+	}
+	if digest := record.pending.recorded().ShownDigest(); digest != strings.TrimSpace(shown.Digest) {
+		return WriteOutcome{WriteID: record.pending.ID, Artifact: strings.TrimSpace(record.pending.Write.ID)}, true,
+			fmt.Errorf("%w: document %s in this conversation now reads differently from the text you were shown. %s", ErrShownWriteChanged, record.pending.ID, look)
+	}
+	outcome, err := s.decideWrite(decision{proposalID: record.pending.ID, approve: approve, reason: reason})
+	saved := s.record()
+	if err != nil {
+		return outcome, true, errors.Join(err, saved)
+	}
+	return outcome, true, saved
+}
+
 // namesAWrite reports the pending write an answer names, if it names one. The
 // identifier is the whole of the rule: a card number would be a position in a
 // listing that is no longer on the screen, and "no" on its own is somebody
