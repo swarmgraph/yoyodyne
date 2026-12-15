@@ -367,7 +367,7 @@ It reads the guides for a few terms only, since yoyodyne-ifd.360: the README
 and every Markdown file under `docs/` outside the homes above, this document,
 [the vocabulary inventory](vocabulary-inventory.md) — which names every coined
 term, the retired ones included, because deciding about each is its purpose —
-and the records under `docs/diagnoses`, `docs/experiments`, `docs/history`
+and the records under `docs/diagnoses`, `docs/history`, `docs/history/experiments`
 and `docs/releases`. A guide is held to the register only for a term the check
 marks as used in the guides — today `re-arm`, and the three retired by the item
 retiring them (yoyodyne-ifd.437.17), `environmental stop`, `idle bound`, and
@@ -393,7 +393,7 @@ It also reads for terms nobody has listed yet, in one shape: a compound, letters
 joined by hyphens. It reads every string literal holding a space in the Go
 source under `cmd` and `internal`, the personas under `internal/config/builtin`
 and `.yoyodyne/personas`, the guides (not the records under `docs/diagnoses`,
-`docs/experiments`, `docs/history` and `docs/releases`, this register, or the vocabulary
+`docs/history`, `docs/history/experiments` and `docs/releases`, this register, or the vocabulary
 inventory), and the governed documents, and refuses a
 compound nothing accounts for, naming the file and the line. A compound is
 accounted for by a row in either table above, by a term in the vocabulary

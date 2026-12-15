@@ -191,7 +191,7 @@ understood.
 That was understood by yoyodyne-ifd.205, and the cause was one line of Claude
 Code's own system prompt: it states the working directory, a review runs in the
 developer's worktree, and everything identical across reviews sat behind it.
-[`yoyodyne-ifd-205-review-prompt-cache.md`](yoyodyne-ifd-205-review-prompt-cache.md)
+[`yoyodyne-ifd-205-review-prompt-cache.md`](review-prompt-cache.md)
 is that finding, the change, and the per-phase measure `yoyo cost` now reports —
 which is the instrument this experiment concluded it should have had.
 

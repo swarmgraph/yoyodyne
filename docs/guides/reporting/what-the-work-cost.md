@@ -333,7 +333,7 @@ worked example of it not being able to: most of the cache-read in any window is 
 developer session re-reading its own conversation, so a lever worth a few
 thousand tokens of shared prefix does not move an aggregate built from tens of
 millions. See
-[the prompt prefix experiment](../../experiments/yoyodyne-ifd-84-prompt-prefix-stability.md)
+[the prompt prefix experiment](../../history/experiments/prompt-prefix-stability.md)
 for the numbers and what they did and did not establish.
 
 The line under it is that experiment's lesson made into an instrument. It says
@@ -354,7 +354,7 @@ what the harness costs altogether. Each phase carries the count of invocations
 behind its share for the reason every other line does, and a phase nothing
 measured is a dash rather than a nought; a window where nothing measured anything
 has no line at all, because the one above it already says so.
-[The review prompt cache experiment](../../experiments/yoyodyne-ifd-205-review-prompt-cache.md)
+[The review prompt cache experiment](../../history/experiments/review-prompt-cache.md)
 is the finding it was built for.
 
 Naming an item says the same thing per run, under each attempt:
