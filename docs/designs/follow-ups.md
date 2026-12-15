@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: fac8b6b063580923b42308d9e7f37e036d53e402
+checked_at: 1369272248b2a7e3981ce25b43c5e74a4e5deccb
 built: partly built
 parent: stopped-runs
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T16:29:33.130685Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. The rule on a wait decided on a stopped run now points to step 3 of the merged stopped runs design, which states the same rule. Nothing else in the section changes; checked against main fac8b6b06358.
+    at: 2026-12-15T17:09:48.211287Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. This section records what was read at a past commit, so the old design is named in plain text as since merged into the stopped runs design, which is linked instead. Nothing else in the section changes; checked against main 13692722.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-15T16:29:33.130685Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6110, for document-6110.1 under the automatic approval policy
+    at: 2026-12-15T17:09:48.211287Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6123, for document-6123.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -41,7 +41,7 @@ The operator asked on October 24 for follow-ups that work mechanically (yoyodyne
 
 ## What it rests on, and what was not read
 
-Read at commit 1eb444f4: [who owns what](ownership-and-the-operator.md), [stopped run recovery](stopped-run-recovery.md) and the management-loop protocol, and the items for the one registry of waiting entries (yoyodyne-ifd.432.25), re-checking a hold whose cause a command can confirm (yoyodyne-ifd.432.25.19), a step only a person can take reaching the operator on Slack (yoyodyne-ifd.432.25.18), and the hold on new work being decided again on every development manager pass (yoyodyne-ifd.432.25.8, closed and landed).
+Read at commit 1eb444f4: [who owns what](ownership-and-the-operator.md), the stopped run recovery design (since merged into [stopped runs](stopped-runs-design.md)) and the management-loop protocol, and the items for the one registry of waiting entries (yoyodyne-ifd.432.25), re-checking a hold whose cause a command can confirm (yoyodyne-ifd.432.25.19), a step only a person can take reaching the operator on Slack (yoyodyne-ifd.432.25.18), and the hold on new work being decided again on every development manager pass (yoyodyne-ifd.432.25.8, closed and landed).
 
 Read at commit e1e232af for this revision: [fewer lifecycle states](fewer-lifecycle-states.md) and [forward progress](forward-progress.md), whose target makes every wait and every hold a follow-up.
 
