@@ -28,20 +28,26 @@ covers:
     - internal/runstate/configreaders.go
     - internal/runstate/tolerantread.go
     - internal/runstate/refusedrecord.go
-checked_at: d561c21933173489bd011c37270fc1a16a802eaf
+checked_at: d71bcbd4395fa9214a5753fc5345a49739afc1c7
 built: built
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-14T01:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the opening of the section 'Watching from a browser: the dashboard', through the paragraph on the /api/backlog answer, is moved as it was, with only its relative links fixed for the new folder, and this opening paragraph added."
+    at: 2026-12-16T14:48:55.295591Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the link to the old observability-and-dashboard design, which is being retired, now points at the ''How it runs'' section of the single dashboard design, which states the same rules for the dashboard under the supervisor and for the generated token. ''The Slack sink'' is reworded ''The Slack service'', since ''sink'' is a coined term. Nothing else in the section changes.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-16T14:48:55.295591Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6292, for document-6292.1 under the automatic approval policy
 ---
 # Running the dashboard: starting it, its token, and what it serves
 
-Part of: dashboard
+Part of: overview > dashboard
 
 This guide is for an operator who wants to watch the harness from a browser on this machine, or read its answers from a script. It answers how to start `yoyo dashboard` by hand or let the product start it, where its token comes from and whether it outlives a restart, what each JSON answer at `/api/standing`, `/api/summary`, `/api/throughput`, `/api/spend`, `/api/accomplishment`, `/api/delivery`, `/api/items/<work-item-id>`, `/api/program-managers/<agent>`, and `/api/backlog` carries, and how old a served reading may be and why, and then what [the backlog page](#the-backlog-page), [the delivery page](#the-delivery-page), and [the Design Documents page](#the-design-documents-page) draw from them. Then it says how [the dashboard runs under the product](#the-dashboard-under-the-product): how the supervisor starts it and moves it onto each new build, where its token is kept, what it applies while it runs, and what `yoyo status` says of it. The main page it draws is described in [reading the dashboard page](reading-the-dashboard-page.md#what-the-page-presents).
 
@@ -530,7 +536,7 @@ With `services.dashboard.enabled` set, the dashboard is one of the parts the
 moves onto each new build, and stops with the product. Nobody starts or
 restarts it by hand. This follows the design's rules for the dashboard under
 the supervisor and for the generated token
-([observability and dashboard](../designs/observability-and-dashboard.md#under-the-supervisor)).
+([the dashboard design](../designs/dashboard-design.md#how-it-runs)).
 
 **It is started, and counted as started, only once it is confirmed.** The
 supervisor runs `yoyo dashboard --port <services.dashboard.port> --start-id
@@ -559,7 +565,7 @@ falls back to writing the token anywhere else. `yoyo dashboard token` prints
 it, for you; it is refused from a process the harness started for a role.
 `yoyo status` names the file and that command and never the value, and so do
 the dashboard's log, its records, and the supervisor's. A token from
-`services.dashboard.token: keychain` or `file` is never written there; the
+`services.dashboard.token: [REDACTED] or `file` is never written there; the
 supervisor reads it from its store to make the readiness request, and the
 dashboard serves under it as before.
 
@@ -670,7 +676,7 @@ dashboard somebody started by hand, which the supervisor leaves running, with
 the process to stop — or that the change cannot be applied and why, which
 `yoyo doctor` gives as a warning naming the configuration to edit. A dashboard
 started by hand serves on the port it was given and binds loopback, so only
-its token source is compared. The Slack sink and the scheduler
+its token source is compared. The Slack service and the scheduler
 record no such settings yet, so a change to a setting either of them holds
 from its start is not compared with anything.
 
