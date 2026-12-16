@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -274,5 +275,196 @@ func TestOrderAChangeRequestOlderThanAnEarlierBuildsTimeMarkIsActedOnOnce(t *tes
 	}
 	if acts.rounds != 1 || acts.listed != 0 || len(reports.reports) != 0 {
 		t.Fatalf("acts = %+v with %d report(s), want one round and the comment the earlier build acted on not listed again", *acts, len(reports.reports))
+	}
+}
+
+// The reproduction of the change request left while a repair round worked
+// (yoyodyne-oa9od), a member of the same suite. A person asks for a change and
+// a round starts; while it works, a second person asks for another change, so
+// the request is dated before the round pushes its head. The check after the
+// round, made after a restart, starts the next round for that request alone,
+// and the same reading replayed acts on nothing. Reading from the latest push
+// lost it.
+func TestOrderAChangeRequestLeftDuringARepairRoundStartsTheNextRound(t *testing.T) {
+	t.Parallel()
+	fixture := newFeedbackFixture(t)
+	first := publish.FeedbackReview{ID: 501, Author: "ada", State: publish.ReviewChangesRequested, Body: "Please rename the flag.", At: fixture.after(-2)}
+	reports := &collectedReports{}
+	acts := &feedbackActs{}
+	if settled := fixture.checkAs(t, fixture.store, publish.FeedbackReading{Reviews: []publish.FeedbackReview{first}}, reports, acts); !settled.RepairStarted {
+		t.Fatalf("first check = %#v, want a round started", settled)
+	}
+	repaired := fixture.hostRound(t, restartedStore(t, fixture.store))
+	during := publish.FeedbackComment{ID: 502, Author: "grace", Body: "And close the file.", Path: "feature.txt", Line: 1,
+		At: repaired.PullRequest.PushedAt.Add(-time.Second).UTC().Truncate(time.Second)}
+	if !during.At.After(first.At) || !during.At.Before(*repaired.PullRequest.PushedAt) {
+		t.Fatalf("the request at %s is not dated during the round, which pushed at %s", during.At, repaired.PullRequest.PushedAt)
+	}
+	reading := publish.FeedbackReading{Reviews: []publish.FeedbackReview{first}, LineComments: []publish.FeedbackComment{during}}
+	second := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts)
+	if !second.RepairStarted || second.New != 1 {
+		t.Fatalf("check after the round = %#v, want the next round started for the request left during it", second)
+	}
+	live := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	if len(live.ForgeFeedback.Items) != 1 || live.ForgeFeedback.Items[0].ID != runstate.FeedbackID("line-comment", during.ID) {
+		t.Fatalf("round input = %#v, want the request left during the round alone", live.ForgeFeedback.Items)
+	}
+	fixture.hostRound(t, restartedStore(t, fixture.store))
+	developer := fixture.developerRequests()
+	if prompt := developer[len(developer)-1].Prompt; !strings.Contains(prompt, "The head the pull request carries was pushed at ") {
+		t.Fatalf("the developer was not told when the head it answers against was pushed:\n%s", prompt)
+	}
+	if again := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts); again.New != 0 {
+		t.Fatalf("replayed check = %#v, want nothing new", again)
+	}
+	if acts.rounds != 2 || acts.listed != 0 {
+		t.Fatalf("acts = %+v, want two rounds and nothing listed", *acts)
+	}
+}
+
+// A change request written while the harness brought the pull request up to
+// date is dated before the push that update makes. Bringing the request up to
+// date carries the feedback record over and moves the time its head was pushed
+// (pullrequestupdate.go); the check after it, made after a restart, starts a
+// round for the request, and the replayed reading acts on nothing.
+func TestOrderAChangeRequestLeftWhileThePullRequestIsBroughtUpToDateStartsARound(t *testing.T) {
+	t.Parallel()
+	fixture := newFeedbackFixture(t)
+	reports := &collectedReports{}
+	acts := &feedbackActs{}
+	comment := publish.FeedbackComment{ID: 601, Author: "linus", Body: "Why a flag?", At: fixture.after(1)}
+	if settled := fixture.checkAs(t, fixture.store, publish.FeedbackReading{Comments: []publish.FeedbackComment{comment}}, reports, acts); settled.Listed != 1 {
+		t.Fatalf("first check = %#v, want the comment listed", settled)
+	}
+	during := publish.FeedbackReview{ID: 602, Author: "ada", State: publish.ReviewChangesRequested, Body: "Please rename the flag.", At: fixture.after(2)}
+	recorded := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	published := *recorded.PullRequest
+	updated := fixture.after(3)
+	published.PushedAt = &updated
+	recorded.PullRequest = &published
+	if err := fixture.store.Save(recorded); err != nil {
+		t.Fatal(err)
+	}
+	reading := publish.FeedbackReading{Reviews: []publish.FeedbackReview{during}, Comments: []publish.FeedbackComment{comment}}
+	settled := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts)
+	if !settled.RepairStarted || settled.New != 1 {
+		t.Fatalf("check after the update = %#v, want a round started for the request left during it", settled)
+	}
+	fixture.hostRound(t, restartedStore(t, fixture.store))
+	if again := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts); again.New != 0 {
+		t.Fatalf("replayed check = %#v, want nothing new", again)
+	}
+	if acts.rounds != 1 || acts.listed != 1 || len(reports.reports) != 1 {
+		t.Fatalf("acts = %+v with %d report(s), want one round and the comment listed once", *acts, len(reports.reports))
+	}
+}
+
+// The forge's clock is not the harness's. Whether the forge dates what people
+// write an hour before or an hour after the harness's own time of its push,
+// each piece is acted on once: nothing is hidden for looking older than the
+// push, and nothing is shown twice for looking newer than the check.
+func TestOrderADifferenceBetweenTheForgesClockAndTheHarnesssNeitherHidesNorRepeatsFeedback(t *testing.T) {
+	t.Parallel()
+	for _, skew := range []time.Duration{-time.Hour, time.Hour} {
+		t.Run(skew.String(), func(t *testing.T) {
+			t.Parallel()
+			fixture := newFeedbackFixture(t)
+			at := fixture.after(0).Add(skew)
+			comment := publish.FeedbackComment{ID: 701, Author: "linus", Body: "Why a flag?", At: at}
+			request := publish.FeedbackReview{ID: 702, Author: "ada", State: publish.ReviewChangesRequested, Body: "Please rename the flag.", At: at.Add(time.Second)}
+			reports := &collectedReports{}
+			acts := &feedbackActs{}
+			fixture.checkAs(t, fixture.store, publish.FeedbackReading{Comments: []publish.FeedbackComment{comment}}, reports, acts)
+			both := publish.FeedbackReading{Reviews: []publish.FeedbackReview{request}, Comments: []publish.FeedbackComment{comment}}
+			fixture.checkAs(t, restartedStore(t, fixture.store), both, reports, acts)
+			fixture.hostRound(t, restartedStore(t, fixture.store))
+			if again := fixture.checkAs(t, restartedStore(t, fixture.store), both, reports, acts); again.New != 0 {
+				t.Fatalf("replayed check = %#v, want nothing new", again)
+			}
+			if acts.rounds != 1 || acts.listed != 1 {
+				t.Fatalf("acts = %+v, want one round and one comment listed", *acts)
+			}
+		})
+	}
+}
+
+// Two pieces the forge dates to the same second are each read once, whichever
+// check finds which: the reading point names every piece acted on at its time,
+// so the second, found by a later check, is read, and neither is read again.
+func TestOrderPiecesAtTheSameForgeTimeAreReadOnce(t *testing.T) {
+	t.Parallel()
+	fixture := newFeedbackFixture(t)
+	at := fixture.after(4)
+	comment := publish.FeedbackComment{ID: 801, Author: "linus", Body: "Why a flag?", At: at}
+	other := publish.FeedbackComment{ID: 802, Author: "grace", Body: "Is this tested?", At: at}
+	reports := &collectedReports{}
+	acts := &feedbackActs{}
+	fixture.checkAs(t, fixture.store, publish.FeedbackReading{Comments: []publish.FeedbackComment{comment}}, reports, acts)
+	live := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	if point := live.PullRequest.Feedback; point.ReadThrough == nil || !point.ReadThrough.Equal(at) || len(point.ReadThroughIDs) != 1 {
+		t.Fatalf("record = %#v, want it read through the comment's forge time, naming the comment", point)
+	}
+	both := publish.FeedbackReading{Comments: []publish.FeedbackComment{comment, other}}
+	if settled := fixture.checkAs(t, restartedStore(t, fixture.store), both, reports, acts); settled.New != 1 || settled.Listed != 1 {
+		t.Fatalf("second check = %#v, want the other comment at the same time listed alone", settled)
+	}
+	live = testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	if point := live.PullRequest.Feedback; len(point.ReadThroughIDs) != 2 {
+		t.Fatalf("record = %#v, want both comments named at the reading point", point)
+	}
+	if again := fixture.checkAs(t, restartedStore(t, fixture.store), both, reports, acts); again.New != 0 {
+		t.Fatalf("replayed check = %#v, want nothing new", again)
+	}
+	if acts.listed != 2 || len(reports.reports) != 2 {
+		t.Fatalf("acts = %+v with %d report(s), want each comment listed once", *acts, len(reports.reports))
+	}
+}
+
+// A record an earlier build wrote shows feedback acted on and keeps no reading
+// point, and that build forgot what it acted on before its head was pushed. It
+// starts from the time its head was last pushed, so a request older than that
+// is not read; the first check that writes it keeps that start, so a request
+// left after it is read even once a later push has moved past it.
+func TestOrderAnEarlierBuildsRecordStartsFromItsLatestPush(t *testing.T) {
+	t.Parallel()
+	fixture := newFeedbackFixture(t)
+	recorded := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	published := *recorded.PullRequest
+	pushed := *published.PushedAt
+	acted := fixture.after(1)
+	published.Feedback = &runstate.PullRequestFeedback{ReadAt: acted, Acted: []runstate.FeedbackSeen{{ID: runstate.FeedbackID("comment", 901), At: acted}}}
+	recorded.PullRequest = &published
+	if err := fixture.store.Save(recorded); err != nil {
+		t.Fatal(err)
+	}
+	old := publish.FeedbackReview{ID: 902, Author: "ada", State: publish.ReviewChangesRequested, Body: "about the old head", At: fixture.after(-10)}
+	listed := publish.FeedbackComment{ID: 901, Author: "linus", Body: "Why a flag?", At: acted}
+	approval := publish.FeedbackReview{ID: 903, Author: "margaret", State: publish.ReviewApproved, At: fixture.after(2)}
+	reports := &collectedReports{}
+	acts := &feedbackActs{}
+	reading := publish.FeedbackReading{Reviews: []publish.FeedbackReview{old, approval}, Comments: []publish.FeedbackComment{listed}}
+	if settled := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts); settled.New != 1 || settled.Approvals != 1 || settled.RepairStarted {
+		t.Fatalf("check = %#v, want the approval alone read and the request older than the push left", settled)
+	}
+	live := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	if from := live.PullRequest.Feedback.ReadFrom; from == nil || !from.Equal(pushed) || live.PullRequest.Feedback.ReadThrough == nil {
+		t.Fatalf("record = %#v, want it to keep reading from the push at %s and gain a reading point", live.PullRequest.Feedback, pushed)
+	}
+	// A later push moves the head on; a request left between the kept start
+	// and that push is still read.
+	published = *live.PullRequest
+	later := fixture.after(10)
+	published.PushedAt = &later
+	live.PullRequest = &published
+	if err := fixture.store.Save(live); err != nil {
+		t.Fatal(err)
+	}
+	between := publish.FeedbackReview{ID: 904, Author: "grace", State: publish.ReviewChangesRequested, Body: "Close the file.", At: fixture.after(5)}
+	reading.Reviews = append(reading.Reviews, between)
+	if settled := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts); !settled.RepairStarted || settled.New != 1 {
+		t.Fatalf("check after a later push = %#v, want a round for the request left before it", settled)
+	}
+	if acts.rounds != 1 || acts.listed != 0 {
+		t.Fatalf("acts = %+v, want one round and the comment the earlier build acted on not listed again", *acts)
 	}
 }

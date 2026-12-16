@@ -391,12 +391,23 @@ the next section says how.
 ### Reviews and comments on a pull request waiting for you
 
 While a pull request waits for a person to merge it, under
-`approvals.integration: human`, each check of the forge reads the reviews and
-comments left on it since the harness last pushed its head, and nothing is
-acted on twice. The run's record keeps the forge's number for each review and
-comment the harness acted on, and that is all it goes by: GitHub lists reviews,
-comments on lines and other comments separately, so a review can reach the
-harness after a comment written later than it, and it is still acted on. What a person wrote is read, whichever forge account they wrote
+`approvals.integration: human`, each check of the forge reads every review and
+comment a person left on it that no check has acted on yet, whatever the
+harness pushed in between, and nothing is acted on twice. A change request you
+leave while a repair round is working, or while the harness brings the pull
+request up to date, is dated before that round's push, and it still starts the
+next round; the developer is told when the head it answers against was pushed,
+so it can see whether that head already answers you. The run's record keeps how
+far the checks have read the request, as the forge's own time of the newest
+piece acted on and the forge's number for every piece at exactly that time, and
+the forge's number for each review and comment the harness acted on, and that
+is all it goes by. The harness's clock is never compared with the forge's, so a
+difference between them neither hides anything nor shows it twice. GitHub lists
+reviews, comments on lines and other comments separately, so a review can reach
+the harness after a comment written later than it, and it is still acted on.
+A record written by a build from before this was kept, which shows feedback
+acted on but not how far it was read, is read from the time its head was last
+pushed. What a person wrote is read, whichever forge account they wrote
 it under, so your own review is read even where the harness publishes under
 your account.
 

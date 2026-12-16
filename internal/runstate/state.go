@@ -1816,9 +1816,10 @@ type PullRequest struct {
 	// checks failed on the target rather than on the change, and the items it
 	// waits on. It is cleared when the merge is armed again.
 	TargetRed *TargetRed `json:"target_red,omitempty"`
-	// PushedAt is when the harness last pushed this request's head. Feedback
-	// left before it is about a change that is no longer there (forgefeedback.go).
-	// A record written before it existed is measured from the run's end.
+	// PushedAt is when the harness last pushed this request's head. Reading
+	// feedback starts from it only on a record an earlier build wrote
+	// (PullRequestFeedback.ReadsFrom), and the developer answering feedback is
+	// told it. A record written before it existed is measured from the run's end.
 	PushedAt *time.Time `json:"pushed_at,omitempty"`
 	// Feedback is what the checks of the forge have read of the reviews and
 	// comments on this request (forgefeedback.go). Absent until one has read it.
