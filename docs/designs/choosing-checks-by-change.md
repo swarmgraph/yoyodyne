@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/checks/narrow.go
     - internal/checks/paths.go
-checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
+checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
 built: partly built
 parent: checks
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:07:31.445494Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3). This section linked to two of the four designs being retired, integration through a merge queue and the merge queue''s pace. Read at main 662a02c4: the merged merge queue design''s section on which checks a candidate runs now states the declared list, the narrowed race check and why the full race check left the queue''s run on every candidate, and the kept GitHub landing design states the conditions for GitHub''s required checks. Only those two lines change; the two links under ''What is never narrowed'' are revised separately.'
+    at: 2026-12-16T04:01:39.75453Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the last two links in this design to retiring merge queue designs now point at the GitHub landing design, which states the four conditions for GitHub''s required checks, and at the merged merge queue design, whose section on which checks a candidate runs gives the reasons the weaker race check is accepted. The rule on asking a missing GitHub check to run once more is now attributed to the GitHub landing design, where it is stated. Read at main 662a02c4.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-16T03:07:31.445494Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6209, for document-6209.1 under the automatic approval policy
+    at: 2026-12-16T04:01:39.75453Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6210, for document-6210.1 under the automatic approval policy
 ---
 # Choosing checks by what a change touches, through one shared policy
 
@@ -122,7 +122,7 @@ The merge candidate is the change combined with the current target branch, as it
    - integration through the harness's own merge queue is on;
    - the candidate's full check is shown in one of these two ways:
      - the queue ran the project's declared list of queue checks, `merge_queue_checks`, whole over the candidate, and every check in it passed;
-     - checks on CI are switched on and GitHub's required checks stood as the queue's full check, under the four conditions [the merge queue design](integration-through-a-merge-queue.md) sets in its section on GitHub's required checks: the harness read the results for the exact candidate commit, every check the target requires passed, the digest of each workflow file they ran from is recorded, and the target stayed at the candidate's recorded base from the push until the merge; and the quick local checks the queue still runs on the candidate passed;
+     - checks on CI are switched on and GitHub's required checks stood as the queue's full check, under the four conditions [merge queue: landing through GitHub](merge-queue-landing-through-github.md) sets in its section on GitHub's required checks: the harness read the results for the exact candidate commit, every check the target requires passed, the digest of each workflow file they ran from is recorded, and the target stayed at the candidate's recorded base from the push until the merge; and the quick local checks the queue still runs on the candidate passed;
    - one of these three race results is shown:
      - the target requires a race check of its own on GitHub, and it passed on the exact candidate commit as one of those required checks;
      - the approved head of the change has a passing result of the full race check;
@@ -133,7 +133,7 @@ The merge candidate is the change combined with the current target branch, as it
 
    Where the race result is GitHub's own required race check, the full race check did run on the combined change, on GitHub, and nothing is accepted below a full race check. This repository requires `race` on GitHub and has checks on CI switched on, so that is the result case 2 relies on here.
 
-   Where the race result is the approved head's or the narrowed one, this case accepts less than a full race check on the combined change, and the cost is stated so it can be weighed. A race that appears only when the change meets what landed on main after its head was checked is not caught before landing. The scheduled full race check on main catches it after landing, within four hours of main moving. That is accepted because the queue could otherwise land only about one change an hour, as [the merge queue's pace design](merge-queue-pace.md) records.
+   Where the race result is the approved head's or the narrowed one, this case accepts less than a full race check on the combined change, and the cost is stated so it can be weighed. A race that appears only when the change meets what landed on main after its head was checked is not caught before landing. The scheduled full race check on main catches it after landing, within four hours of main moving. That is accepted for the reasons [the merge queue design](merge-queue-design.md) gives in its section on which checks a candidate runs: the race check cost more than half of each code candidate's time, the race failures counted in November looked like timing under load, and the race detector cannot see the sharing between processes where the harness's real trouble has been.
 3. **The forge's merge queue verifies the candidate.** This applies to a project that integrates through the forge's merge queue rather than the harness's own. The local full race check on the merge candidate does not run when both conditions of guarantee 9's race check ruling hold:
    - the forge's required check runs the full suite under the race detector;
    - it runs on the change combined with current main, through the forge's merge queue.
@@ -149,7 +149,7 @@ The merge candidate is the change combined with the current target branch, as it
    - a GitHub result was read for the pull request's head or any commit other than the candidate, or a required check is missing, pending, failed or neutral;
    - the queue checked a commit other than the one that lands.
 
-   The local full race check runs on the merge candidate, as in case 1. The harness records which condition it could not confirm, and why. Where a required GitHub check never started, was cancelled or was skipped and still has not passed after being asked for once more, the merge queue design has the full local checks run on the candidate instead; those include the full race check, so this case is met by that run.
+   The local full race check runs on the merge candidate, as in case 1. The harness records which condition it could not confirm, and why. Where a required GitHub check never started, was cancelled or was skipped and still has not passed after being asked for once more, [merge queue: landing through GitHub](merge-queue-landing-through-github.md) has the full local checks run on the candidate instead; those include the full race check, so this case is met by that run.
 
 The local full race check is dropped only in cases 2 and 3. That is the Lead Product Manager's decision of October 25: the drop takes effect only once integration through a merge queue is switched on. In this repository that happened on November 8 with the harness's own queue. This repository took the forge's merge queue rule off main for it, so case 3 does not apply here.
 
