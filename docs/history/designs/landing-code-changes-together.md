@@ -5,30 +5,21 @@ title: Landing several approved code changes in one checked merge queue candidat
 supports:
     - v1-goals
     - milestone-goals
-covers:
-    - internal/orchestrator/mergequeueshare.go
-    - internal/orchestrator/mergequeuesplit.go
-    - internal/orchestrator/mergequeuelandedwith.go
-    - internal/orchestrator/mergequeuecodebatch_test.go
-checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
-parent: merge-queue
-status: active
-revision: 4
+status: retired
+revision: 5
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-16T04:04:42.436182Z
-    reason: 'yoyodyne-lssw.3: the old merge queue designs can be retired only once nothing links to them. This revision, read at main 53666ccf, repoints this design''s two remaining links to the merged merge queue design: the link in ''What this changes'' to its section 5, and the link to the pace design in ''What a person sees'' to its section 10. It also drops the sentence saying the merge queue design''s next revision would take on this rule, because the merged design now states it in its sections 5 and 6. Sent whole so it carries both changes: it replaces the waiting section revision document-6218.1, which made the first change only. No rule changes.'
+    at: 2026-12-16T05:31:14.968344Z
+    reason: 'Merging the merge queue designs into one per subject (yoyodyne-lssw.3): what this design ruled, how many code changes share a candidate and how a failing shared candidate is split to find the change at fault, is now stated in section 5 of the merged merge queue design (merge-queue-design). The configuration guide''s one link to it already points there, and on main d6d42abf nothing outside the history folder links to it.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-16T04:04:42.436182Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6219, for document-6219.1 under the automatic approval policy
+    at: 2026-12-16T05:31:14.968344Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6231, for document-6231.1 under the automatic approval policy
 ---
 # Purpose
-
-Part of: overview > merge-queue
 
 This design answers the item for landing several approved changes in one checked candidate (yoyodyne-ifd.429.317). It serves the milestone goal of a week on this repository in which no hour passes with ready work waiting and a developer slot idle ([milestone goals](../product/milestone-goals.md)), and the goal to integrate successful work automatically. On November 27, 2026 developer runs had about 33 changes approved between 08:32 and 14:41 PST while the merge queue landed 17. By evening 25 changes had landed that day, a median of 18 minutes apart, while 18 approved changes waited and all four developer slots stood empty. The queue checks and lands one code candidate at a time, so landing, not development, is now the limit.
 
