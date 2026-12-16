@@ -394,10 +394,21 @@ func (c Config) Endpoint(stateRoot, alias string) (AccountEndpoint, error) {
 // spentUSD is what each alias has cost over the window the budgets are stated
 // in. An alias absent from it has spent nothing that anything recorded.
 func (c Config) ChooseAccount(stateRoot, lastServed string, spentUSD map[string]float64) (AccountEndpoint, error) {
+	return c.ChooseAccountHolding(stateRoot, lastServed, spentUSD, nil)
+}
+
+// ChooseAccountHolding is ChooseAccount passing over every account held names:
+// an account a run may still be spending whose record cannot be read, keyed by
+// alias to those runs. Nobody can say such a run is not still going, so its
+// account is not handed to a new one.
+func (c Config) ChooseAccountHolding(stateRoot, lastServed string, spentUSD map[string]float64, held map[string][]string) (AccountEndpoint, error) {
 	// The order is built once and then read twice — for the choice and for the
 	// refusal that names why there was none — so what a refusal describes is the
 	// order the choice was actually made over.
-	order := c.rotatedAliases(lastServed)
+	order, err := freeOf(c.rotatedAliases(lastServed), held)
+	if err != nil {
+		return AccountEndpoint{}, err
+	}
 	for _, alias := range order {
 		if c.withinBudget(alias, spentUSD) {
 			return c.Endpoint(stateRoot, alias)
@@ -414,6 +425,29 @@ func (c Config) ChooseAccount(stateRoot, lastServed string, spentUSD map[string]
 func (c Config) rotatedAliases(lastServed string) []string {
 	order := append([]string(nil), c.rotate(c.ActiveAccountAliases(), lastServed)...)
 	return append(order, c.ReservedAccountAliases()...)
+}
+
+// freeOf is order without the accounts held names, in the same order. Where
+// that leaves nothing of an order that held something, the refusal names each
+// held account and the runs holding it.
+func freeOf(order []string, held map[string][]string) ([]string, error) {
+	if len(held) == 0 {
+		return order, nil
+	}
+	free := make([]string, 0, len(order))
+	var holding []string
+	for _, alias := range order {
+		runs, isHeld := held[alias]
+		if !isHeld {
+			free = append(free, alias)
+			continue
+		}
+		holding = append(holding, fmt.Sprintf("%s (by %s)", alias, strings.Join(runs, ", ")))
+	}
+	if len(free) == 0 && len(holding) > 0 {
+		return nil, fmt.Errorf("every account that could serve is held by a run whose record cannot be read and does not say the run ended, so it may still be going: %s; the account is handed out again once the record reads, is put right, or is moved out of the run state folder", strings.Join(holding, "; "))
+	}
+	return free, nil
 }
 
 // noAccountLeft says why nothing in the pool could serve, over the same order

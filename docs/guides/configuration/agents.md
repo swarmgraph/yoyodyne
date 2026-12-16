@@ -274,6 +274,20 @@ refused in the same place and reads as the different fact it is: nothing is
 exhausted, and no amount of waiting makes one of those accounts able to sign this
 agent in.
 
+**A run record that cannot be read does not stop the choice.** The rotation
+reads which account was served last from the run index, and a weekly budget
+reads only the runs the index says started in the last seven days, so the
+choice does not read every past run. A record that cannot be read, such as
+one a newer build wrote, is treated by what can still be read of it. If it
+says the run ended, its spend is unknown: that account's weekly total is
+marked incomplete and names the run, and the account is still chosen unless
+the spend that can be read already reaches its budget. If it does not say the
+run ended, the run may still be going, so its account is not given to a new
+run until the record can be read again. If the account cannot be read from
+it either, no account is chosen. Starting a run is refused in that case
+anyway, for the same reason. `yoyo status` names every record it could not
+read.
+
 **Setting the second account up** is [the multi-account quick
 start](several-claude-accounts.md), and `bin/yoyo-account`
 asks the questions and runs the login. `yoyo doctor` then reports each configured

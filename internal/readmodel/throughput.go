@@ -42,11 +42,20 @@ type ThroughputSources struct {
 	// and says RunsProblem where the caller carries the reason it could not open
 	// the store: "permission denied" is what somebody acts on, and "nothing was
 	// wired" is not it.
-	Runs        Runs
+	Runs        ThroughputRuns
 	RunsProblem string
 	// Now stamps the reading and anchors the windows. It defaults to the wall
 	// clock and is injected so a test can pin a day.
 	Now func() time.Time
+}
+
+// ThroughputRuns is what a throughput reading asks of the run records: the
+// runs that started or ended since a moment, with each record that would not
+// read named beside them rather than refusing the reading. It is satisfied by
+// *runstate.Store, which chooses those runs by its index rather than reading
+// every record (runstate.Store.RunsEndedOrStartedSince).
+type ThroughputRuns interface {
+	RunsEndedOrStartedSince(since time.Time) ([]runstate.State, []runstate.Unreadable, error)
 }
 
 func (s ThroughputSources) now() time.Time {
@@ -147,6 +156,11 @@ type Throughput struct {
 	// RunsProblem is set where the run records could not be read; the endings
 	// in every window are then nothing rather than zero, and this says why.
 	RunsProblem string `json:"runs_problem,omitempty"`
+	// UnreadableRuns is each run record the reading skipped because it would
+	// not read. Such a run is counted in no window, so while this is not empty
+	// the counts may be short by these runs; the rest are counted as ever
+	// rather than the whole reading going blank.
+	UnreadableRuns []UnreadableRun `json:"unreadable_runs,omitempty"`
 	// WorkItemNames is each landed item in the operator's form, as
 	// WorkItemTitles.Name names it from the tracker when the reading is made,
 	// and absent where the caller named none (NameWorkItems).
@@ -183,12 +197,20 @@ func ReadThroughput(ctx context.Context, sources ThroughputSources) Throughput {
 	case sources.Runs == nil:
 		reading.RunsProblem = absent("the recorded runs", sources.RunsProblem)
 	default:
-		Step(ctx, "reading every run record for what landed and what stopped")
-		states, err := sources.Runs.Recorded()
+		Step(ctx, "reading the run records of the windows for what landed and what stopped")
+		// The widest window's first instant bounds which records are read.
+		since := now
+		for _, window := range reading.Windows {
+			if start := startOfLocalDay(now, window.Days); start.Before(since) {
+				since = start
+			}
+		}
+		states, unreadable, err := sources.Runs.RunsEndedOrStartedSince(since)
 		if err != nil {
 			reading.RunsProblem = fmt.Sprintf("the recorded runs could not be read: %v", err)
 		} else {
 			recorded = states
+			reading.UnreadableRuns = unreadableRunsOf(unreadable)
 		}
 	}
 

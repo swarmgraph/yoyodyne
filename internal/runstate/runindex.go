@@ -65,8 +65,9 @@ const (
 	// flag, format 9 the LeftProcesses flag, format 10 the DesignPieces
 	// flag, format 11 the items each document run answers, and format 12 the
 	// item an approval a document run recorded names among them
-	// (ApprovalAnswers).
-	runIndexVersion = 12
+	// (ApprovalAnswers), and format 13 when each finished run ended (EndedAt),
+	// with the account and start of a record that will not read.
+	runIndexVersion = 13
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -132,6 +133,12 @@ type runIndexEntry struct {
 	// landed before it are found once the index is rebuilt in this format, and
 	// format 11 left out the item an approval the run recorded names.
 	Answers []string `json:"answers,omitempty"`
+	// EndedAt is when the run recorded it ended (State.CompletedAt), zero
+	// while it has not or where it recorded no moment. A reading of what ended
+	// in a window reads a run whose EndedAt is zero whatever the window, so a
+	// zero never leaves a run out (RunsEndedOrStartedSince). Format 12 did not
+	// hold it.
+	EndedAt time.Time `json:"ended_at,omitzero"`
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
@@ -153,7 +160,15 @@ func runIndexEntryOf(state State) runIndexEntry {
 		LeftProcesses: len(state.LeftProcesses) > 0,
 		DesignPieces:  state.DesignPiecesWaiting(),
 		Answers:       answersOf(state),
+		EndedAt:       endedAtOf(state),
 	}
+}
+
+func endedAtOf(state State) time.Time {
+	if state.CompletedAt == nil || state.CompletedAt.IsZero() {
+		return time.Time{}
+	}
+	return state.CompletedAt.UTC()
 }
 
 func answersOf(state State) []string {
@@ -186,6 +201,7 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		e.StartedAt.Equal(next.StartedAt) &&
 		e.AccountAlias == next.AccountAlias &&
 		e.Document == next.Document &&
+		(e.EndedAt.IsZero() || e.EndedAt.Equal(next.EndedAt)) &&
 		(e.InFlight || !next.InFlight) &&
 		(e.Outstanding || !next.Outstanding) &&
 		(e.PersonMerge || !next.PersonMerge) &&
@@ -224,6 +240,10 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	if next.SlotAskedAt.Before(e.SlotAskedAt) {
 		next.SlotAskedAt = e.SlotAskedAt
 	}
+	// No end moment is the widest: it is read for every window.
+	if !e.EndedAt.Equal(next.EndedAt) {
+		next.EndedAt = time.Time{}
+	}
 	return next
 }
 
@@ -244,6 +264,13 @@ type unreadableRun struct {
 	Reason     string `json:"reason"`
 	WorkItemID string `json:"item,omitempty"`
 	Status     Status `json:"status,omitempty"`
+	// AccountAlias and StartedAt are the account the run recorded and when it
+	// started, where they could be made out, for account choice: a run that may
+	// still be going keeps its account held, and a finished one's spend is
+	// unknown only where it could fall in the window being added up
+	// (Store.AccountsSince).
+	AccountAlias string    `json:"account,omitempty"`
+	StartedAt    time.Time `json:"started_at,omitzero"`
 	// Size and Modified are the file as it was when it would not read, and
 	// Schema the record format the build that tried read. Any of them
 	// differing now is a reason to try again.
@@ -512,6 +539,20 @@ func (s *Store) whatIsLeft(runID string, refused error) unreadableRun {
 	}
 	if json.Unmarshal(encoded, &read) != nil {
 		return left
+	}
+	// The account and the start are decoded on their own, so a moment that
+	// will not decode costs only the moment.
+	var account struct {
+		AccountAlias string `json:"account_alias"`
+	}
+	if json.Unmarshal(encoded, &account) == nil && accountAliasPattern.MatchString(account.AccountAlias) {
+		left.AccountAlias = account.AccountAlias
+	}
+	var started struct {
+		StartedAt time.Time `json:"started_at"`
+	}
+	if json.Unmarshal(encoded, &started) == nil && !started.StartedAt.IsZero() {
+		left.StartedAt = started.StartedAt.UTC()
 	}
 	left.WorkItemID = read.WorkItemID
 	if read.Status.Terminal() || read.Status.InFlight() {

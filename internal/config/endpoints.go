@@ -198,6 +198,12 @@ func (c Config) agentAccountAlias(providers *backend.Registry, agentName string)
 // in, exactly as ChooseAccount reads it: a budget is the operator's limit on an
 // account, so it stays keyed on the account whichever endpoint is asking.
 func (c Config) ChooseEndpoint(providers *backend.Registry, stateRoot, agentName string, lastServed backend.Endpoint, spentUSD map[string]float64) (EndpointChoice, error) {
+	return c.ChooseEndpointHolding(providers, stateRoot, agentName, lastServed, spentUSD, nil)
+}
+
+// ChooseEndpointHolding is ChooseEndpoint passing over every account held
+// names, as ChooseAccountHolding does.
+func (c Config) ChooseEndpointHolding(providers *backend.Registry, stateRoot, agentName string, lastServed backend.Endpoint, spentUSD map[string]float64, held map[string][]string) (EndpointChoice, error) {
 	agent, named := c.Agents[strings.TrimSpace(agentName)]
 	if !named {
 		return EndpointChoice{}, fmt.Errorf("agent %q is not one this configuration names", agentName)
@@ -230,6 +236,10 @@ func (c Config) ChooseEndpoint(providers *backend.Registry, stateRoot, agentName
 	}
 	if len(eligible) == 0 {
 		return EndpointChoice{}, c.noAccountForProvider(order, agentName, agent.Backend)
+	}
+	eligible, err := freeOf(eligible, held)
+	if err != nil {
+		return EndpointChoice{}, err
 	}
 	for _, alias := range eligible {
 		if !c.withinBudget(alias, spentUSD) {
