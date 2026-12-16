@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -67,5 +68,17 @@ func TestAnItemReadSaysNothingOfChecksUnlessThereAreSome(t *testing.T) {
 	options.EpicChecks = fakeEpicChecks{err: errors.New("the progress file is locked")}
 	if rendered := openTestSession(t, options).renderEpicChecks("yoyodyne-1"); !strings.Contains(rendered, "could not be read, so treat them as unknown rather than none: the progress file is locked") {
 		t.Errorf("an unreadable progress gave %q", rendered)
+	}
+}
+
+// Checks longer than the read's bound are cut on a rune start, so the text the
+// role is given stays valid however the findings are written.
+func TestAnEpicReadCutsItsChecksOnARuneStart(t *testing.T) {
+	t.Parallel()
+	options := testOptions(t, &fakeBackend{})
+	options.EpicChecks = fakeEpicChecks{said: map[string]string{"yoyodyne-ep": "- " + strings.Repeat("é", maxEpicChecksReadBytes)}}
+	rendered := openTestSession(t, options).renderEpicChecks("yoyodyne-ep")
+	if !utf8.ValidString(rendered) || !strings.Contains(rendered, "past this point is not given") {
+		t.Errorf("the cut checks are not valid text ending in the cut's notice: %q", rendered[max(0, len(rendered)-80):])
 	}
 }
