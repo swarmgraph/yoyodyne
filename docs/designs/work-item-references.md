@@ -7,34 +7,34 @@ supports:
 covers:
     - internal/workref
     - internal/readmodel/titles.go
-checked_at: 38a46fb4d533997f8e1c64d82817069d6b00d8b8
+checked_at: 0389fa9330f0f12b1ef1380039232cfc9a7f5015
 built: built
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T13:00:21.774037Z
-    reason: 'Placing documents under the overview (yoyodyne-huoe), for the documents epic (yoyodyne-lssw): decision 11 of the documents pass design says this design moves to the dashboard part before the last placement can land, because as it stands it sits under another design and covers internal/workref, which that design does not. Under the narrowed rule, a design directly under a part may cover code outside it. This revision changes the parent to the dashboard part and adds one sentence saying where the design sits; the rules are unchanged and the code list is restated whole. Checked against main at 38a46fb4.'
+    at: 2026-12-16T13:11:46.853208Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the two places that still name the old observability and dashboard design now point at the single dashboard design and its read model section, so nothing links to the old design before it is retired. No rule changes. Checked against main at 0389fa93.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-12T13:00:21.774037Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5888, for document-5888.1 under the automatic approval policy
+    at: 2026-12-16T13:11:46.853208Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6282, for document-6282.1 under the automatic approval policy
 ---
 # Work item references
 
 Part of: overview > dashboard
 
-This design moved here on December 7, 2026, word for word, from the section of the same name in [the observability and dashboard design](observability-and-dashboard.md), which had grown past the size limit for one design. Nothing in the rules changed in the move. The matcher it describes is the work item references package (`internal/workref`), and the rendering is the read model's titles file (`internal/readmodel/titles.go`); both were found on main at 9b420e3d when this was moved, and the code comments there still name the old section, which keeps a pointer to this design under its heading.
+This design moved here on December 7, 2026, word for word, from the section of the same name in the old observability and dashboard design, which had grown past the size limit for one design. That design has since been merged into [the dashboard design](dashboard-design.md), whose [read model](dashboard-design.md#the-read-model) links here. Nothing in the rules changed in the move. The matcher it describes is the work item references package (`internal/workref`), and the rendering is the read model's titles file (`internal/readmodel/titles.go`); both were found on main at 9b420e3d when this was moved, and the code comments there still name the old section.
 
 ## What this is for
 
 Work-item display formatting (yoyodyne-ifd.432.28) asks that a work item named to a person be shown with its current priority, labels, and title from the tracker. Roles name items by id inside their own prose. A surface that finds those ids again by searching text it has already rendered can pick the wrong id, such as one inside a title it added, and can delete the words around it; the first attempt at that item did both. This design fixes how a reference is kept, found, and shown, so every surface shows the same thing and nothing around a reference changes.
 
-This design sits under [the dashboard part](../parts/dashboard.md), beside the observability and dashboard design it moved out of. The rules apply to every surface the read model feeds, not only the dashboard, and the code it covers is the work item references package and the read model's titles file.
+This design sits under [the dashboard part](../parts/dashboard.md), beside [the dashboard design](dashboard-design.md), whose read model shows what this design describes. The rules apply to every surface the read model feeds, not only the dashboard, and the code it covers is the work item references package and the read model's titles file.
 
 ## What is stored
 
