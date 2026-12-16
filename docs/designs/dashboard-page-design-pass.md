@@ -10,25 +10,25 @@ covers:
     - internal/dashboard/assets/dashboard.css
     - internal/dashboard/browser
     - internal/readmodel/mergequeues.go
-checked_at: f406a69842f92c46f36649519332c43a106e4f2a
+checked_at: 209bb4b25275247ed64c4d07d99b85c95e600e7e
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T22:27:50.185815Z
-    reason: 'Reviewer report 5a8a0097 on the words-and-times fix (yoyodyne-jkn5): problem row headings open with an identifier because they show the read model''s sentence, and the report asked which design''s rule wins. This rules that the page design pass''s rule decides the heading: the heading is the item''s name from work_item_names, title first, and the read model''s sentence follows unchanged on the line under it, so the observability design''s rule that no page changes the read model''s words still holds. Only the paragraph on naming items by title changes; the rest of the Rules section is copied from main at 9ec6d02c.'
+    at: 2026-12-16T15:46:26.494141Z
+    reason: 'Documents pass, one design for each subject (yoyodyne-lssw.3): the third paragraph linked to three of the four older dashboard designs, which keeps the harness from retiring them. It now points to the single dashboard design, and drops the line saying a revision of the older design was owed, which the merge has made untrue. The first two paragraphs are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-08T04:41:01.203207Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5576, for document-5576.1 under the automatic approval policy
+    at: 2026-12-16T15:46:26.494141Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6297, for document-6297.1 under the automatic approval policy
 ---
 # One design pass over the dashboard's main page
 
-Part of: dashboard
+Part of: overview > dashboard
 
 ## What this is for
 
@@ -36,7 +36,7 @@ On December 3, 2026, at about 18:40 PST, the operator wrote: "The dashboard is a
 
 It serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the harness's surfaces read clearly, boundaries are visible, and important findings stand out. It also serves the measure of useful work per hour of the owner's attention, because a page where his own decisions sit in the seventh section and are counted five different ways costs him time on every look.
 
-It adds to [the observability and dashboard design](observability-and-dashboard.md), whose read model rules all stand: the read model builds every list and figure, and the page only presents them. Where that design lists the main page's sections, describes a top status band of tiles, and puts the summary first on the page, this design replaces those parts for the main page; a revision of that design pointing here is owed and follows this one. The Blocked list's groups and counting are [the Blocked list design](blocked-list-groups.md)'s, together with the revision of the Blocked list already under way in the Factory health epic (yoyodyne-vq6b); this design moves where the list sits and how it folds, and changes none of its counting. Every fix is checked by the browser tests in [the browser test design](dashboard-browser-tests.md).
+The read model rules it builds on, the Blocked list's groups and counting, and the browser tests that check every fix are all now in [the dashboard design](dashboard-design.md), which brought the dashboard's earlier designs together into one. Those read model rules all stand: the read model builds every list and figure, and the page only presents them. This design decided the main page's sections, replaced the top band of tiles, and moved the summary down; it moves where the Blocked list sits and how it folds, and changes none of its counting.
 
 ## What the code holds today
 
