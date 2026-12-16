@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: ad72e055f15ed77cdc2309c38517c8e66928096c
+checked_at: b2737dc2a65effc59748cc837d3f414da826837d
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T18:39:40.650759Z
-    reason: 'For the design merge (yoyodyne-lssw.3): the last link from this design to the recoverable and terminal failures design, which is to be retired, now points to the limits for the checks and the review in the merged stopped runs design. Nothing else in the section changes.'
+    at: 2026-12-16T07:21:55.16048Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): capacity for heavy checks is being retired into the merged checks design, so this list now points at that design''s section on heavy checks. Nothing else changes and no rule changes.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-15T18:39:40.650759Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6143, for document-6143.1 under the automatic approval policy
+    at: 2026-12-16T07:21:55.16048Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6243, for document-6243.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -61,7 +61,7 @@ Read whole at commit 4efea121, and read again at commit e1e232af for the revisio
 - [fresh factory health and preserved run recovery](fresh-factory-health-and-preserved-run-recovery.md);
 - [management and supervision](management-and-supervision.md);
 - recoverable and terminal failures, since merged into [stopped runs](stopped-runs-design.md);
-- [capacity for heavy checks](heavy-check-capacity.md);
+- capacity for heavy checks, since merged into [checks](checks-design.md#3-heavy-checks-how-many-run-at-once);
 - the items for this design and for re-checking a hold whose cause a command can confirm (yoyodyne-ifd.432.25.19).
 
 Not read:
