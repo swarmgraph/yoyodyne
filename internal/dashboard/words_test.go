@@ -1,6 +1,7 @@
 package dashboard
 
-// Labels in ordinary words (docs/designs/dashboard-page-design-pass.md): no
+// Labels in ordinary words (docs/designs/dashboard-design.md, under "Rules
+// for the page"): no
 // value the read model stores as a code reaches the main page as a word. The
 // page takes the words for each from one table in assets/page-words.js, and
 // testdata/page-words.test.js holds that table to the lists below under Node,

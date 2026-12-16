@@ -447,13 +447,14 @@ execution:
   # and documents never share one. 1 takes one code change at a time.
   merge_queue_code_batch: %d
   # Whether most of a run's testing happens on the forge instead of on this
-  # machine (docs/designs/checks-on-ci.md). Off, every run's checks run here
-  # before review, as they always have. "local" names the checks this machine
-  # still runs, each written as "checks" writes it; "required" names the forge
-  # checks that must pass on the change, and may not be empty while "enabled"
-  # is true; "wait_limit" is how long to wait for them after the push. Turning
-  # it on is refused for a forge adapter that cannot push a branch, open a draft
-  # pull request, and read check results and output for a commit.
+  # machine (section 1 of docs/designs/checks-design.md). Off, every run's
+  # checks run here before review, as they always have. "local" names the checks
+  # this machine still runs, each written as "checks" writes it; "required"
+  # names the forge checks that must pass on the change, and may not be empty
+  # while "enabled" is true; "wait_limit" is how long to wait for them after the
+  # push. Turning it on is refused for a forge adapter that cannot push a
+  # branch, open a draft pull request, and read check results and output for a
+  # commit.
   ci_checks:
     enabled: false
     # local: [make fmtcheck]

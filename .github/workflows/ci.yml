@@ -183,8 +183,8 @@ jobs:
       # The tests, the race detector and vet run as jobs of their own, named
       # test, race and vet, because those are the names
       # execution.ci_checks.required waits for on a run's candidate commit
-      # (docs/designs/checks-on-ci.md); this job keeps formatting, the build and
-      # the release and install checks.
+      # (section 1 of docs/designs/checks-design.md); this job keeps formatting,
+      # the build and the release and install checks.
       - name: Check formatting
         if: steps.documents.outputs.only != 'true'
         run: make fmtcheck

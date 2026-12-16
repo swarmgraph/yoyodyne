@@ -196,7 +196,7 @@ the next change to this register takes the document off the row.
 | `in force`          | active, or still applies                               |                                                                                                                                                |
 | `integration target` | the target branch |  |
 | `one pane of glass` | one window                                             |                                                                                                                                                |
-| `operator hold` | the operator's pause, after the command that sets it, `yoyo pause`; *the operator paused all harness activity* | `docs/designs/machine-home.md` `docs/designs/observability-and-dashboard.md` `docs/designs/v1-harness-design.md` |
+| `operator hold` | the operator's pause, after the command that sets it, `yoyo pause`; *the operator paused all harness activity* | `docs/designs/machine-home.md` `docs/designs/v1-harness-design.md` |
 | `posture`           | tool access, meaning the tools a role may use          |                                                                                                                                                |
 | `seam`              | the boundary, named for what attaches to what          |                                                                                                                                                |
 | `sidecar`           | a separate directory outside the repository            |                                                                                                                                                |
@@ -207,7 +207,7 @@ the next change to this register takes the document off the row.
 | `tranche`           | stage, or part 1 of 4                                  |                                                                                                                                                |
 | `usage window` | the provider's usage limit, until it resets at a named time: *paused on the provider's usage limit until 15:00 PDT* |  |
 | `wedged`            | stuck, or the condition said outright                  |                                                                                                                                                |
-| `whose-move`        | waiting on you — or, of a thing, who it is waiting on  | `docs/designs/observability-and-dashboard.md`                                                                                                  |
+| `whose-move`        | waiting on you — or, of a thing, who it is waiting on  |                                                                                                                                                |
 
 `integration target`, `operator hold`, and `usage window` were retired under the
 same decisions of 2026-10-08, the first of the inventory's replacements carried

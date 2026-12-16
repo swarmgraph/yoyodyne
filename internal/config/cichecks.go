@@ -7,7 +7,8 @@ import (
 )
 
 // Checks on CI: execution.ci_checks, the switch that moves most of a run's
-// testing from this machine to the forge (docs/designs/checks-on-ci.md).
+// testing from this machine to the forge (section 1 of
+// docs/designs/checks-design.md).
 //
 // This file is the setting and what is refused when it is read. Nothing here
 // pushes, waits or reads a result; the builds that do consult it.

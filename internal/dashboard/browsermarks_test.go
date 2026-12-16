@@ -1,14 +1,14 @@
 package dashboard
 
-// No browser test is left marked as expected to fail. The browser test design
-// (docs/designs/dashboard-browser-tests.md, under checks the page fails today)
-// marks each check today's page fails with Playwright's test.fail, through the
-// marks object each spec keeps beside its tests (browser/marks.js). A marked
-// test passes while the page still has its problem, so a mark left behind
-// hides the problem the test was written to find. The dashboard page design
-// pass (docs/designs/dashboard-page-design-pass.md) is done only when no mark
-// remains, so this test fails, naming the file and line, on any mark under
-// browser/tests: an entry in a spec's marks object, or a direct call to
+// No browser test is left marked as expected to fail. The browser tests
+// (docs/designs/dashboard-design.md, under "Browser tests") mark each check
+// today's page fails with Playwright's test.fail, through the marks object
+// each spec keeps beside its tests (browser/marks.js). A marked test passes
+// while the page still has its problem, so a mark left behind hides the
+// problem the test was written to find. The dashboard page design pass
+// (docs/designs/dashboard-design.md, under "The main page") is done only when
+// no mark remains, so this test fails, naming the file and line, on any mark
+// under browser/tests: an entry in a spec's marks object, or a direct call to
 // Playwright's test.fail.
 
 import (

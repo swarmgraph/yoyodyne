@@ -412,8 +412,8 @@ func (e QueueEntryStanding) StepSays() string {
 // the development manager. A change handed back is no longer waiting to land;
 // its run, or the decision on it, is where it is shown, and it rejoins the
 // queue as a new entry if it is approved again
-// (docs/designs/dashboard-page-design-pass.md). The queue's own record keeps
-// it; only what the read model counts as finished changes.
+// (docs/designs/dashboard-design.md, under "Rules for the page"). The queue's
+// own record keeps it; only what the read model counts as finished changes.
 func (e QueueEntryStanding) Finished() bool {
 	switch e.State {
 	case QueueEntryLanded, QueueEntryReleased, QueueEntrySetAside, QueueEntryHandedBack:

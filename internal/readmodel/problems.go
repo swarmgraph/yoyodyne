@@ -3,8 +3,8 @@ package readmodel
 // What is broken, stalled, blocked, or degraded, as one list, with the
 // leftovers of finished work listed apart from them.
 //
-// The observability design (docs/designs/observability-and-dashboard.md, the
-// factory problems entry of the read model's queries) asks for one list of
+// The dashboard design (docs/designs/dashboard-design.md, "Factory problems"
+// under "The read model") asks for one list of
 // everything the line is not doing that the goals say it should, where nothing
 // in the ordinary flow fixes it by itself. This is that list, derived from
 // entries the standing has already built and from nothing a role writes:
@@ -340,7 +340,7 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 	leftovers := newLeftoverReading(s.HandedOnTasks, items)
 	// An entry that names the operator and offers him no step is a fault in
 	// the harness as well as a wait, so it is listed a second time, as broken
-	// (docs/designs/blocked-list-groups.md).
+	// (docs/designs/dashboard-design.md, under "The Blocked list in groups").
 	type placing struct {
 		entry  Attention
 		broken bool
@@ -505,10 +505,10 @@ func (s *Standing) SetProblems(items []beads.WorkItem) {
 // handled under the epic scope, marks the needs-a-human line's entries outside
 // the open epics, and lists as a broken problem every Blocked entry that work
 // inside an open epic waits on a role nothing will start a pass of
-// (docs/designs/blocked-list-groups.md). Those broken problems are worked out
-// from this grouping alone: any an earlier grouping listed are dropped first,
-// so a problem leaves the list on the first reading after its entry leaves the
-// group for faults in the harness.
+// (docs/designs/dashboard-design.md, under "The Blocked list in groups"). Those
+// broken problems are worked out from this grouping alone: any an earlier
+// grouping listed are dropped first, so a problem leaves the list on the first
+// reading after its entry leaves the group for faults in the harness.
 func (s *Standing) GroupUnderEpics(scope EpicScope) {
 	kept := s.Problems[:0:0]
 	for _, problem := range s.Problems {

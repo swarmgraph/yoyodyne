@@ -45,7 +45,8 @@ var updateRenders = flag.Bool("update-renders", false, "rewrite the rendered pag
 
 // sections are the nine the page always carries, by the id each carries in the
 // shell, in the order the dashboard page design pass sets
-// (docs/designs/dashboard-page-design-pass.md): what waits on the operator,
+// (docs/designs/dashboard-design.md, under "The sections, in order"): what
+// waits on the operator,
 // the owner summary, Running now, where the work stands, what waits on a
 // decision, the problems, the spend, what finished, and the program managers.
 var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "spend", "throughput", "managers"}

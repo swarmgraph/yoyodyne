@@ -84,7 +84,7 @@ func (o MainCheckOutcome) Words() string {
 var mainCheckCommitPattern = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 
 // MainCheckSource is where a run's results came from
-// (docs/designs/main-checks-from-the-forge.md). A run holds results from one
+// (section 2 of docs/designs/checks-design.md). A run holds results from one
 // source only, and the standing of the branch is read for each separately.
 type MainCheckSource string
 

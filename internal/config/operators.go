@@ -376,8 +376,8 @@ func (c Config) operatorProblems() []string {
 			}
 			// For now the page acts for the operator alone, and the operator is
 			// the one human holding own-intent (the duplicate-holder refusal
-			// below keeps it to one); see "Acting from the dashboard" in the
-			// observability-and-dashboard design.
+			// below keeps it to one); see "Acting from the dashboard" in
+			// docs/designs/dashboard-design.md.
 			if !operator.Holds(GrantOwnIntent) {
 				problems = append(problems, fmt.Sprintf("operators.%s.%s binds a dashboard token for a human who does not hold %s; for now only the operator, the one human holding it, acts from the dashboard",
 					name, NamespaceDashboardToken, GrantOwnIntent))
