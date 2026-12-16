@@ -6,26 +6,26 @@ supports:
     - v1-goals
 covers:
     - internal/outsidefile
-checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
 built: built
 parent: developer-runs
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T22:33:56.693704Z
-    reason: 'yoyodyne-okuj: places this design under the developer runs part and marks it built. Checked against main at f5e38dff9c: the pinned-file code, the run that brings a file in, and both Chart.js files and their filled records are on main, and the delivery page has landed. This section said all of that was still to come, so it now says it is done. Nothing the design decides changes.'
+    at: 2026-12-16T02:58:01.815018Z
+    reason: 'yoyodyne-lssw.3: step 8 linked the old merge queue design, which is being retired into the merged merge queue design. The link now points at sections 6 and 7 of the merged design, which state the checks, review, failure and landing of a candidate; nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-07T22:33:56.693704Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5509, for document-5509.1 under the automatic approval policy
+    at: 2026-12-16T02:58:01.815018Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6203, for document-6203.1 under the automatic approval policy
 ---
 # Pinned outside files
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 ## What this is for
 
@@ -107,7 +107,7 @@ At each pull, the scheduler reads main's records. A record is due when its file 
    The candidate changes only the file and its record, or, where the license file comes too, only those four paths: the file, its record, the license file, and the license file's record. A candidate that changes anything else is refused before any check runs.
 6. **Checks.** The project's full checks run on the exact candidate, never narrowed to the paths the change touches, and the evidence is bound to it, as for any change. The harness tells the checks that every path changed, so the merge step finds the result checked whole.
 7. **Review.** An independent reviewer judges the candidate. The reviewer is shown, for each file the run brings in, the record, the final address, the size, the checksum, whether the checksum was given or recorded on this fetch, the license file, and the first 2 KiB of the file where it is text. The reviewer refuses where the version a file names for itself differs from its record, where the license file is missing, or where a file is not what its record says it is.
-8. **The merge.** It goes through the pull request. When the merge queue is switched on, the run is admitted to the queue like any approved change, and the queue's combined change on the current main gets the checks and the independent review the [merge queue design](integration-through-a-merge-queue.md) requires before it lands. It is never kept out of the queue: with the queue switched on the harness no longer replays a change onto main, so nothing else would stop it landing on a main its checks never saw.
+8. **The merge.** It goes through the pull request. When the merge queue is switched on, the run is admitted to the queue like any approved change, and the queue's combined change on the current main gets the checks and the independent review that sections 6 and 7 of [the merge queue design](merge-queue-design.md) require before it lands. It is never kept out of the queue: with the queue switched on the harness no longer replays a change onto main, so nothing else would stop it landing on a main its checks never saw.
 
    This run has no developer to hand a failed change back to. So when the queue's combined change fails its checks or its review, or cannot be applied to the current main:
 
