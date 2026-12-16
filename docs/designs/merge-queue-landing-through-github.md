@@ -14,39 +14,39 @@ covers:
     - internal/readmodel/mergequeueforgechecks.go
     - internal/publish/queuecapability.go
     - internal/queuemode
-checked_at: 38de3f624c2ae6a1ccb29b2cce76e101d77cb950
+checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
 built: partly built
 parent: merge-queue
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T02:33:17.088079Z
-    reason: 'yoyodyne-0w8p (documents epic yoyodyne-lssw): integration-through-a-merge-queue is about 75 KB below its header, over the 60 KB limit for its level. This moves the rules for landing a candidate through a GitHub pull request into a design of their own, under the merge queue part: the draft pull request rules, a moved main, GitHub''s required checks as the full check with the trial, the forge-native queue and GitHub''s own merge queue, about 28 KB, copied from main 54173112 with only references to the rest of that design reworded. The reviewer lists for these sections move with them. Once this lands, the original keeps each moved heading as a short pointer, because code comments cite those headings, and is placed under the merge queue part at about 48 KB. Partly built: the trial''s build piece, installing bd in the CI test job, is not on main.'
+    at: 2026-12-16T03:14:58.429489Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): every link to integration through a merge queue, which is being retired, now points to the merged merge queue design. The five build pieces for reading GitHub''s required checks, which were listed in the old design as its pieces 3 to 7, are now listed here, because the merged design does not number them. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T02:33:17.088079Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5539, for document-5539.1 under the automatic approval policy
+    at: 2026-12-16T03:14:58.429489Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6212, for document-6212.1 under the automatic approval policy
 ---
 # Purpose
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
-This design holds the rules for a merge queue candidate that lands through a GitHub pull request: how its pull request is kept from being merged early, what happens when `main` moves after it was sent, when GitHub's required checks stand as the queue's full check, and why GitHub's own merge queue is not used. It serves the same goals as [integration through a merge queue](integration-through-a-merge-queue.md): integrating successful work automatically, and the milestone goal that measures useful software per hour of the owner's attention ([milestone goals](../product/milestone-goals.md)).
+This design holds the rules for a merge queue candidate that lands through a GitHub pull request: how its pull request is kept from being merged early, what happens when `main` moves after it was sent, when GitHub's required checks stand as the queue's full check, and why GitHub's own merge queue is not used. It serves the same goals as [the merge queue design](merge-queue-design.md): integrating successful work automatically, and the milestone goal that measures useful software per hour of the owner's attention ([milestone goals](../product/milestone-goals.md)).
 
-The text below was moved from [integration through a merge queue](integration-through-a-merge-queue.md) on December 7, 2026, when that design was split because it was over the size a document may be (yoyodyne-0w8p). Every rule is as it was there. Only references to the rest of that design changed, so they now name it. Once this design lands, that design keeps each moved heading with a short pointer here, because code comments cite those headings.
+The text below was moved from the queue's earlier design, integration through a merge queue, on December 7, 2026, when that design was split because it was over the size a document may be (yoyodyne-0w8p). Every rule is as it was there. On December 15, 2026 that design and three others were merged into [the merge queue design](merge-queue-design.md), under merging the merge queue designs into one (yoyodyne-lssw.3), and the references here now name the merged design.
 
-Everything else about the queue, including the order it takes entries in, how a candidate is built and checked, a candidate whose files are identical to the approved head, a candidate of several entries, merging with the switch off, and the list of build pieces, stays in [integration through a merge queue](integration-through-a-merge-queue.md). Pieces 3 to 7 of that design's list are the build pieces for reading GitHub's required checks described below.
+Everything else about the queue, including the order it takes entries in, how a candidate is built and checked, a candidate whose files are identical to the approved head, a candidate of several entries, and merging with the switch off, is in [the merge queue design](merge-queue-design.md). The build pieces for reading GitHub's required checks described below are listed in that section, and are on main, as the last section of this design says.
 
 # A candidate's pull request cannot be merged before the harness is done
 
 On November 18, 2026 the reviewer reported that a candidate's pull request was opened ready to merge while its review was still running, so anyone with merge rights could land it before the harness's review and checks finished (yoyodyne-ifd.429.224). Where landing goes through a pull request, these rules close that path:
 
 - **It opens as a draft.** The harness opens every candidate's pull request as a draft. GitHub refuses to merge a draft, so nobody can merge it early. GitHub's required checks still run on a draft, so the wait for them is unchanged.
-- **The harness marks it ready, and only then.** The harness marks the pull request ready for review only when the reviewer has approved this exact candidate, or that approval was reused because its files are identical as the subsection on such a candidate in [integration through a merge queue](integration-through-a-merge-queue.md) says, and every required check has passed on its exact commit, as that design and the section on GitHub's required checks below require. It marks it ready and asks GitHub to merge it in one step, naming the candidate commit. No person is ever asked to mark it ready.
+- **The harness marks it ready, and only then.** The harness marks the pull request ready for review only when the reviewer has approved this exact candidate, or that approval was reused because its files are identical as section 7.4 of [the merge queue design](merge-queue-design.md) says, and every required check has passed on its exact commit, as that design and the section on GitHub's required checks below require. It marks it ready and asks GitHub to merge it in one step, naming the candidate commit. No person is ever asked to mark it ready.
 - **An outage is waited out.** Marking ready and merging are retried through a GitHub outage exactly as the queue's merge step is, and the entry is never handed back for an outage. If GitHub refuses the merge because a required check on the same commit is running again, the harness waits for it as for any check on that commit, and spends no repair.
 - **It goes back to draft before anything changes.** Before the harness pushes a new generation to a candidate's pull request, and when it withdraws an entry, it first returns the pull request to draft and confirms GitHub shows it as a draft. Withdrawal also disables merging when ready and removes the entry from the queue, as before. An approval therefore never covers a commit whose files it did not judge.
 - **A person's merge.** A person with merge rights may merge a candidate the harness has marked ready. The harness follows that landing exactly as it follows its own: it confirms the merge commit's first parent and files as the section on GitHub's required checks below says, follows the result locally, and records the landing as merged by a person. If a candidate is merged when the harness had not marked it ready, it files a critical report naming the merge and whoever GitHub says merged it, because the landed revision may not be the one that was approved.
@@ -112,7 +112,13 @@ The evidence stays bound to one exact commit, so [integration requires revision-
 
 Alternatives rejected: accepting the checks on the pull request's head, because that head is not the candidate; keeping the full local run as well, because it checks the same commit twice and holds the queue for it; trusting a check GitHub skipped, because a skipped check proves nothing about the candidate.
 
-Build work: pieces 3 to 7 of the list in [integration through a merge queue](integration-through-a-merge-queue.md).
+Build work: five pieces, each built and checked on its own, and all on main, as the last section of this design says:
+
+1. Reading GitHub's required checks for the exact candidate commit, with the workflow file digests and the base recorded, and counting them as the full check only when every condition above holds.
+2. Under checks on CI, the local run dropping to the quick checks, the review running beside the wait, and a failing required check stopping the review.
+3. A required check never started, cancelled or skipped: one request to run it again, then the full local checks, with the reason recorded and no repair spent.
+4. After a merge, confirming the first parent and the files, and the critical report when either differs.
+5. This repository's CI workflow: each job's first step passing at once for a pull request that changes only documents, with no path filter.
 
 A reviewer can check:
 
@@ -171,7 +177,7 @@ The `race` check is the same on both: each runs `make race` with no package list
 
 **When it switches back.** At once on a break on `main` that the full local check would have caught, including one in a test named above as a known gap; or when fewer than 11 changes land a day for two days running. Switching back is one configuration change, the setting off again, made by the operator's assistant on his direction. Nothing else changes back, because every other rule of the queue stays as it was.
 
-**The entries already waiting.** They stay in the queue in the order [the order the queue takes entries in](integration-through-a-merge-queue.md#the-order-the-queue-takes-entries-in) gives, and from the switch onward go through the new path. An entry whose candidate is being checked when the switch happens finishes in the way it started.
+**The entries already waiting.** They stay in the queue in the order section 3 of [the merge queue design](merge-queue-design.md) gives, and from the switch onward go through the new path. An entry whose candidate is being checked when the switch happens finishes in the way it started.
 
 Build work: one piece, built and checked on its own. GitHub's `test` job installs the pinned `bd` the `getting-started` job installs, and the piece records from one `test` job's output whether the dashboard render test passed or skipped, adding a step that installs Node where it skipped.
 
@@ -215,4 +221,4 @@ A reviewer can check:
 
 # What is built
 
-The draft pull request rules, the direct merge after reading `main`, the reading of GitHub's required checks for the exact candidate, the one rerun of a check that never started, and the refusal of queue mode where GitHub's own merge queue is required are in the code this design covers at main 54173112. The trial's build piece is not: at that commit `.github/workflows/ci.yml` installs `bd` only in the `getting-started` job, not in the `test` job. The rest of this design's text was copied from [integration through a merge queue](integration-through-a-merge-queue.md) at the same commit, read whole, and its evidence notes stay there.
+The draft pull request rules, the direct merge after reading `main`, the reading of GitHub's required checks for the exact candidate, the one rerun of a check that never started, and the refusal of queue mode where GitHub's own merge queue is required are in the code this design covers at main 54173112. The trial's build piece is not: at that commit `.github/workflows/ci.yml` installs `bd` only in the `getting-started` job, not in the `test` job. The rest of this design's text was copied from the queue's earlier design, integration through a merge queue, at the same commit, read whole; that design's evidence notes were not carried here or into [the merge queue design](merge-queue-design.md).
