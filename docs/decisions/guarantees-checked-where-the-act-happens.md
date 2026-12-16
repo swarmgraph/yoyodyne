@@ -5,18 +5,18 @@ title: 'The December 15 failures: each guarantee is checked by its owner at the 
 built: proposed
 parent: one-owner-for-each-guarantee
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-15T16:53:55.857793Z
-    reason: 'Judges the six architectural findings of the December 15 review (yoyodyne-06qzw) against the design for one owner for each guarantee: owner, operation and test for each, which proposals are adopted, and the two new build pieces.'
+    at: 2026-12-16T00:40:46.964526Z
+    reason: The developer on yoyodyne-rin3i reported that the kept spend totals this section relied on do not exist. The fix proceeds on the week's event logs read through the index; the kept totals become a separate build piece.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-15T16:53:55.857793Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6120, for document-6120.1 under the automatic approval policy
+    at: 2026-12-16T00:40:46.964526Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6179, for document-6179.1 under the automatic approval policy
 ---
 Part of: overview > checks > one-owner-for-each-guarantee
 
@@ -77,9 +77,11 @@ A rule missing in one component. It is not a guarantee for the whole system: one
 
 The rule is enough; the building is not finished. Guarantee 8 says routine reads use the index and that an unreadable record is reported and skipped. Account choice (`accountPool.ChooseAccount`) and the throughput reading (`ReadThroughput`) still read every record and are still on the list in `internal/runstate/boundedreads_audit_test.go`.
 
-- Owners: the run store's index for which runs are live; `internal/cost` for spend, added up once per finished stream under guarantee 8.
-- Operation: account choice reads live runs from the index and spend from kept totals. A record the index shows as live but that cannot be read is treated as live, and its account stays held, because ownership that is uncertain is treated conservatively. A record the index shows as finished but that cannot be read is skipped for liveness; its spend is unknown, so the total is marked incomplete and names the run, and status shows it. An incomplete total does not by itself stop account choice. An account whose known spend already reaches its limit is refused as before.
+- Owners: the run store's index for which runs are live and which started inside the week; for now, the run store's reading of spend from the event logs of those runs (`SpendByAccountSince` in `internal/runstate`); later, `internal/cost`, once it keeps a spend total for each finished run under guarantee 8.
+- Operation: account choice reads live runs from the index, and reads spend only from the event logs of runs the index shows as started inside the week. A record the index shows as live but that cannot be read is treated as live, and its account stays held, because ownership that is uncertain is treated conservatively. A record or event log inside the week that cannot be read has unknown spend: the total is marked incomplete and names the run, and status shows it. An incomplete total does not by itself stop account choice. An account whose known spend already reaches its limit is refused as before.
 - Test: with one finished record corrupted, an account is still chosen and the total says which run is missing; with one live record corrupted, that run's account stays held. Both readers come off the audit list.
+
+Revised December 15, 2026, on the developer's report that the kept totals this section first named do not exist: `internal/cost` keeps no spend total for each finished run. This fix does not wait for them. The fault it closes is that one unreadable record stops every fresh start, and reading spend from the week's event logs through the index, skipping and naming what cannot be read, closes it. Keeping a spend total once for each finished run in `internal/cost`, and moving account choice onto those totals so it opens no event log, is a separate build piece for the Lead Product Manager to admit, beside the two named below.
 
 ## The four proposals
 
