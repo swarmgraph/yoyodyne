@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: b8f0438b9e7f74b85fa8341e61b0f8ed439c912a
+checked_at: 3be6ea04902782f6df0342918429115ced5c763b
 parent: status-and-factory-health
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T02:04:12.382587Z
-    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): the rule that a continued run keeps the workflow it started with is step 8 of the stopped runs design, so it becomes a pointer there. The rules about reading the workflow''s own record of the run are not stated in that design and stay here.'
+    at: 2026-12-16T02:18:46.6089Z
+    reason: 'Merging the stopped-run designs (yoyodyne-lssw.3): this section still named the stopped-run-recovery design, which is now merged into stopped runs. It now names and links the stopped runs design. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-16T02:04:12.382587Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6185, for document-6185.1 under the automatic approval policy
+    at: 2026-12-16T02:18:46.6089Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6186, for document-6186.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -223,7 +223,7 @@ The architect's bundle holds `health.observe`, `health.follow` and `run.inspect`
 
 ## What is enforced in code and what is left to the prompt
 
-Enforced in code, never left to a prompt: the fifteen minute limit on observations; the binding of a request to its observation, expected state and stop; the checks made at the moment of acting; the recovery budget; the refusal of a third use of the same act on the same failure; who may act, and the bounds on the harness's own acts; worker identity, including the program start record, the one rule every reader applies to it, and the release of an earlier program's leases when a program starts; request identity and repeats; the closed lists of actions and expected states, and that they agree with the decisions in stopped-run-recovery; the one carrier; the grants; that unknown blocks further action on the run; that verified resolution needs a later met result; and that missing, stale or partial evidence is never a healthy or complete result.
+Enforced in code, never left to a prompt: the fifteen minute limit on observations; the binding of a request to its observation, expected state and stop; the checks made at the moment of acting; the recovery budget; the refusal of a third use of the same act on the same failure; who may act, and the bounds on the harness's own acts; worker identity, including the program start record, the one rule every reader applies to it, and the release of an earlier program's leases when a program starts; request identity and repeats; the closed lists of actions and expected states, and that they agree with the development manager's decisions in [stopped runs](stopped-runs-design.md); the one carrier; the grants; that unknown blocks further action on the run; that verified resolution needs a later met result; and that missing, stale or partial evidence is never a healthy or complete result.
 
 Left to the prompt: judgment about which obstruction matters, whether a pattern is recurring, which supported action is smallest, and how a design is ordered. The prompt rules below tell a role how to use what the code guarantees. They grant nothing, and a role that ignores one is held by the checks above, not by the wording.
 
