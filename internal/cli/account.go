@@ -98,7 +98,18 @@ type accountPool struct {
 // project that budgeted nothing — which is every project until one says
 // otherwise — would otherwise price a week of runs on every start to arrive at
 // an answer that could exclude nobody, and would acquire a new way for a run to
-// fail: an event log that cannot be read.
+// fail: an event log that cannot be read. Without a budget the choice reads the
+// run index and no run record.
+//
+// Neither half reads every run record (runstate.Store.ReadAccounts): the cursor
+// is the run index's, and a week's spend reads only the runs the index says
+// started in that week. A record that will not read never stops the choice by
+// being old: one whose status says the run ended leaves its spend unknown and
+// named, and an incomplete total does not by itself refuse an account — one
+// whose known spend already reaches its budget is refused as before. A record
+// whose status does not say the run ended may be a run still going, so its
+// account is held, and not handed to a new run until the record reads; where
+// which account it holds cannot be made out either, no account is chosen.
 //
 // The cursor is read here and written when the caller reserves the run's
 // record, and the two are one step: the caller holds the rotation lease across
@@ -118,24 +129,26 @@ type accountPool struct {
 // as such, rather than an account that would have been chosen and refused
 // somewhere further in.
 func (p accountPool) ChooseAccount() (config.AccountEndpoint, error) {
-	lastServed, err := p.runs.LastAccountAlias()
+	priced := p.config.HasAccountBudgets()
+	reading, err := p.runs.ReadAccounts(runstate.AccountQuery{Since: p.clock().Add(-weeklyBudgetWindow), Priced: priced})
 	if err != nil {
-		return config.AccountEndpoint{}, fmt.Errorf("read which account the last run was served by: %w", err)
+		return config.AccountEndpoint{}, fmt.Errorf("read which account the last run was served by and what each has spent this week: %w", err)
+	}
+	if len(reading.HeldUnnamed) > 0 {
+		return config.AccountEndpoint{}, fmt.Errorf("the run record %s could not be read, and nothing that can be read of it says the run ended or which account it runs on, so no account is handed to a new run until it reads", strings.Join(reading.HeldUnnamed, ", "))
 	}
 	var spent map[string]float64
-	if p.config.HasAccountBudgets() {
-		spent, err = p.runs.SpentByAccountSince(p.clock().Add(-weeklyBudgetWindow))
-		if err != nil {
-			return config.AccountEndpoint{}, fmt.Errorf("read what each account has spent this week: %w", err)
-		}
+	if priced {
+		spent = reading.Spent()
 	}
+	lastServed := reading.LastServed
 	developer := agentNameForRole(p.config, domain.RoleDeveloper)
 	if developer == "" {
 		// A project with no developer agent has no run to serve, so there is no
 		// endpoint to choose one for. Configuration validation refuses such a
 		// project; answering with the account rotation alone keeps this the join it
 		// is rather than a second place that decides a configuration is unusable.
-		return p.config.ChooseAccount(p.stateRoot, lastServed, spent)
+		return p.config.ChooseAccountHolding(p.stateRoot, lastServed, spent, reading.Held)
 	}
 	providers, err := p.config.ProviderRegistry()
 	if err != nil {
@@ -147,7 +160,7 @@ func (p accountPool) ChooseAccount() (config.AccountEndpoint, error) {
 	// records its endpoint, the cursor is that record rather than this assembly.
 	agent := agentForRole(p.config, domain.RoleDeveloper)
 	cursor := backend.Endpoint{Provider: agent.Backend, Model: agent.Model, AccountAlias: lastServed}
-	choice, err := p.config.ChooseEndpoint(providers, p.stateRoot, developer, cursor, spent)
+	choice, err := p.config.ChooseEndpointHolding(providers, p.stateRoot, developer, cursor, spent, reading.Held)
 	if err != nil {
 		return config.AccountEndpoint{}, err
 	}

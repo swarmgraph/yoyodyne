@@ -70,7 +70,6 @@ type everyRecordSite struct {
 // everyRecordReaders is every routine reader that still reads every run
 // record. It only shrinks.
 var everyRecordReaders = []everyRecordSite{
-	{"internal/cli/account.go", "(accountPool).ChooseAccount"},
 	{"internal/cli/cost.go", "readPrices"},
 	{"internal/cli/exchangeevidence.go", "(exchangeEvidenceReaders).pendingDocument"},
 	{"internal/cli/exchangeevidence.go", "(exchangeEvidenceReaders).publication"},
@@ -113,7 +112,6 @@ var everyRecordReaders = []everyRecordSite{
 	{"internal/readmodel/operatoraction.go", "readOperatorActions"},
 	{"internal/readmodel/standing.go", "readNeedsHuman"},
 	{"internal/readmodel/standing.go", "readRunning"},
-	{"internal/readmodel/throughput.go", "ReadThroughput"},
 	{"internal/readmodel/unrunchecks.go", "ReadUnrunChecks"},
 	{"internal/slack/keptreadings.go", "(*HarnessFeed).recordedRuns"},
 	{"internal/watchdog/factory.go", "(*FactoryWatch).Check"},
