@@ -42,22 +42,22 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: c7ba22ce8d017a1e7a4221bb5c2c93832f50b9e5
+checked_at: d4990fcda09734489963b22f4500fa375c08e790
 built: partly built
 parent: merge-queue
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T23:10:21.449315Z
-    reason: 'yoyodyne-lssw.3: the stopped-run designs are merged into one; this section''s link to the fresh factory health design, whose recovery list is now only a pointer, moves to section 5 of the stopped runs design. Nothing else in the section changes.'
+    at: 2026-12-16T00:09:26.183005Z
+    reason: 'Answers the reviewer''s report on the fix for missed change requests (yoyodyne-r5gkq): reading from the latest push loses a person''s change request left while a repair round runs. Reading now starts from the newest feedback already acted on, kept in the forge''s time; the push time is only the fallback for old records. Rejected choices stated in the section.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-15T23:10:21.449315Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6164, for document-6164.1 under the automatic approval policy
+    at: 2026-12-16T00:09:26.183005Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6169, for document-6169.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
@@ -91,7 +91,19 @@ A merge a person makes is therefore noticed by the next check, not by luck.
 
 ## 2. Feedback left on the pull request
 
-On each check the harness reads the reviews and comments on its open pull requests that came after the latest head it pushed. It ignores only what a factory wrote, and reads everything a person wrote, whichever forge account wrote it. The account cannot tell the two apart: on a project with one person, the harness publishes under that person's own forge account, and ignoring by account would throw away the owner's own feedback with the harness's own comments.
+On each check the harness reads the reviews and comments on its open pull requests that a person wrote after the newest feedback a check has already acted on on that pull request, as the next part says. It ignores only what a factory wrote, and reads everything a person wrote, whichever forge account wrote it. The account cannot tell the two apart: on a project with one person, the harness publishes under that person's own forge account, and ignoring by account would throw away the owner's own feedback with the harness's own comments.
+
+### Where reading starts
+
+The record of each pull request keeps how far the checks have read it: the forge's own time of the newest piece of feedback a check acted on, and the identifiers of every piece at exactly that time. A check reads everything a person wrote after that point, whatever happened to the head in between. Before any feedback has been acted on, it reads everything a person wrote on the pull request. How far a check has read is kept in the forge's time, never the harness's clock, so a difference between the two clocks cannot hide feedback or show it twice.
+
+The time of the latest push is not where reading starts. A person who writes while a repair round is working, or while the harness brings the pull request up to date, has not seen the head that push makes, and what they asked for is still owed an answer. Such feedback is handled exactly like feedback left after the push: a change request or a comment on a line starts the next repair round, and an ordinary comment goes on the development manager's list. The developer is given it with its time and the time the earlier round's head was pushed, so it can see where that head already answers the request.
+
+A record that shows feedback was acted on but keeps no record of how far it was read, which only records written before that was kept can be, starts from the time its head was last pushed.
+
+Two other choices were rejected. Starting from the latest push loses every request a person leaves while a round is working, because the round's own push comes after it; the reviewer found this on the fix for missed change requests (yoyodyne-r5gkq). Putting feedback left during a round on the development manager's list, rather than starting a round, would cost her attention and a pass for a request whose meaning is already plain.
+
+### Telling a person's words from the harness's
 
 So the harness marks what it writes, and keeps a list of it:
 
@@ -101,6 +113,8 @@ So the harness marks what it writes, and keeps a list of it:
 - **Everything else is a person's.** It is read as below, whichever account wrote it, including the account the factory publishes under.
 
 A person's edit to a comment the harness wrote is not read as feedback, because the forge does not reliably say who made an edit; a person gives feedback by writing a comment or review of their own. A person who copies the hidden line into their own comment has that comment ignored. Collaborators are trusted peers, as the team-mode scope says, and the mark protects nothing except the harness from its own words.
+
+### What a person wrote
 
 What a person wrote is handled this way:
 
