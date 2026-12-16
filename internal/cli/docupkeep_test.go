@@ -59,6 +59,27 @@ func TestTheUpkeepConversationIsNamedApartAndItsReplyIsRead(t *testing.T) {
 	}
 }
 
+// A turn on a document too large to hand whole is handed the part found
+// untrue instead, and told to revise one section of it by heading.
+func TestAnUpkeepTurnOnALargeDocumentIsHandedOnePart(t *testing.T) {
+	t.Parallel()
+
+	document := doccoverage.Document{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}}
+	whole := "---\nid: queue\nkind: design\n---\n# The queue\n\n" + strings.Repeat("Ordering text.\n", 6000) + "## Recovery\n\nIt retries.\n"
+	message := upkeepMessage(doccheck.WriteRequest{
+		Document: document, Head: "abc", Finding: "recovery no longer retries", Text: whole, Change: "+two\n",
+		Part: &doccheck.WritePart{Index: 2, Count: 2, First: "Recovery", Last: "Recovery", Text: "## Recovery\n\nIt retries.\n", Sections: []string{"Recovery"}},
+	})
+	for _, want := range []string{"Document upkeep: queue", "part 2 of 2, the section \"Recovery\"", `in "section"`, `these headings, whose whole section is in the part below: "Recovery"`, "It retries.", "+two", "recovery no longer retries", "Still true:", "Size of queue:"} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the message does not say %q:\n%.3000s", want, message)
+		}
+	}
+	if strings.Contains(message, "Ordering text.") || strings.Contains(message, "The document, whole") {
+		t.Errorf("the message hands the whole document rather than the part:\n%.3000s", message)
+	}
+}
+
 // The upkeep turn is handed its document with the document's level, its size
 // against its limit, the room left and the chain above it, and is told to split
 // rather than add where less than a tenth of the limit is left.

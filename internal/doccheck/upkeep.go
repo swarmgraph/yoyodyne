@@ -29,6 +29,15 @@ package doccheck
 // changes. The check's own time is no guide: it is stamped when the turn ends,
 // after the revision it wrote was recorded. The pass stops for the day
 // when the upkeep conversation has no place left for a waiting document.
+//
+// A document larger than one turn is handed whole is revised one section at a
+// time (revisePart): the turn is handed the part the check found untrue and
+// writes a revision naming one heading in it, which replaces that section
+// alone (artifact.ReplaceSection). A document has one waiting revision at a
+// time, so one turn revises one section; once its revision lands the
+// document is checked again, and a further untrue part is found and revised
+// then. A large document that cannot be revised this way is recorded with why
+// and left for the architect.
 
 import (
 	"context"
@@ -131,6 +140,10 @@ type PassResult struct {
 	// Refused are the writing turns whose revision epic mode refused, each
 	// reported to the architect.
 	Refused []RefusedWrite
+	// Unrevised are the documents found untrue that are too large to hand a
+	// writing turn whole and could not be revised one section at a time, each
+	// recorded with why. They stay at needs update for the architect.
+	Unrevised []Check
 	// Headers is what the pass's weekly step did.
 	Headers HeaderResult
 }
@@ -169,6 +182,24 @@ type WriteRequest struct {
 	// the revision it writes of this document is neither refused nor held for
 	// the open epics. The scheduled pass never sets it.
 	ForPerson bool
+	// Part is set where the document is larger than one turn is handed whole:
+	// the turn is handed this part instead of Text, and revises one section of
+	// it. Text is still the document whole, for its size.
+	Part *WritePart
+}
+
+// WritePart is the one part of a large document a writing turn is handed.
+type WritePart struct {
+	// Index counts from one, of Count parts, and First and Last are the
+	// headings the part begins and ends with, empty for text above the first
+	// heading.
+	Index, Count int
+	First, Last  string
+	Text         string
+	// Sections are the headings in Text the revision may name: those whose
+	// whole section, subsections included, lies inside the part, and which the
+	// document has only once.
+	Sections []string
 }
 
 // Names is what the turn's revision has to put in "answers" to stay inside
@@ -276,6 +307,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		}
 	}
 	lastCost := lastCosts(checks)
+	untrueParts := latestParts(checks)
 	turns := writingTurns{writes: p.Writer != nil, writing: latestWriting(checks), lastWritten: lastWritten(checks)}
 	free, waitingHere := 0, map[string]bool{}
 	if p.Writer != nil {
@@ -308,6 +340,13 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Left++
 			continue
 		}
+		if straight && !contradicted && untrueParts[id] == nil && p.checkableInParts(ctx, head, standing.Document) {
+			// A large document found untrue by a check that does not say in
+			// which part is checked again, section by section, which does. One
+			// that cannot be checked in parts goes on to the writing turn, which
+			// records why it cannot be revised either.
+			straight = false
+		}
 		if straight && free <= 0 {
 			result.Full, result.Waiting = true, waitingFrom(due[index:], latest, turns)
 			return result, nil
@@ -317,9 +356,9 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			result.Waiting = waitingFrom(due[index:], latest, turns)
 			return result, nil
 		}
-		finding := standing.Finding
+		finding, untrue := standing.Finding, untrueParts[id]
 		if contradicted {
-			finding = contradictionFinding(standing)
+			finding, untrue = contradictionFinding(standing), nil
 		}
 		if !straight {
 			recorded, calls, noRoom, err := p.settle(ctx, func(calls int) (budget.Permission, bool) { return permit(id, calls) }, head, standing)
@@ -343,7 +382,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			if recorded.Answer != doccoverage.AnswerUntrue || p.Writer == nil {
 				continue
 			}
-			finding = recorded.Reason
+			finding, untrue = recorded.Reason, recorded.Part
 			if free <= 0 {
 				result.Full, result.Waiting = true, waitingFrom(due[index:], latest, turns)
 				return result, nil
@@ -353,11 +392,21 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				return result, nil
 			}
 		}
-		written, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, why[id], true)
+		written, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, untrue, why[id], true)
 		if err != nil {
 			return result, err
 		}
 		if !wrote {
+			result.Left++
+			continue
+		}
+		if !written.Spent {
+			// Too large to hand whole, and not revisable one section at a time:
+			// recorded with why, and no turn was taken.
+			if err := p.Record.Append(written); err != nil {
+				return result, err
+			}
+			result.Unrevised = append(result.Unrevised, written)
 			result.Left++
 			continue
 		}
@@ -452,12 +501,18 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, placed, false)
+	check, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, latestParts(checks)[standing.Document.ID], placed, false)
 	if err != nil {
 		return Check{}, err
 	}
 	if !wrote {
-		return Check{}, fmt.Errorf("document %s, or the change to its code since it was last checked, is too large to hand a writing turn", standing.Document.ID)
+		return Check{}, fmt.Errorf("the change to the code %s covers since it was last checked is too large to hand a writing turn", standing.Document.ID)
+	}
+	if !check.Spent {
+		if err := p.Record.Append(check); err != nil {
+			return Check{}, err
+		}
+		return Check{}, errors.New(check.Reason)
 	}
 	return check, p.Record.Append(check)
 }
@@ -466,16 +521,23 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // taken. What it came to is recorded as a check marked Writing: a revision
 // written leaves the document untrue until the revision lands, a turn that
 // found it true after all clears it, and a turn that did neither leaves it
-// untrue with what the turn said, for the architect. inside is why the
-// document is inside an open epic, which the turn is handed. scheduled says
-// the scheduled pass takes the turn; otherwise a person's own command does
-// (WriteRequest.ForPerson). refusal is what epic mode said where it refused the
-// turn's revision, which leaves the document due as untrue, marked Writing, so
-// no pass takes it again until its covered code changes.
-func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, inside maystart.Inside, scheduled bool) (check Check, refusal string, wrote bool, err error) {
+// untrue with what the turn said, for the architect. untrue is the part the
+// check found untrue, which a document too large to hand whole is revised in
+// (revisePart). inside is why the document is inside an open epic, which the
+// turn is handed. scheduled says the scheduled pass takes the turn; otherwise
+// a person's own command does (WriteRequest.ForPerson). refusal is what epic
+// mode said where it refused the turn's revision, which leaves the document
+// due as untrue, marked Writing, so no pass takes it again until its covered
+// code changes.
+//
+// A large document that cannot be revised one section at a time gets no turn:
+// the check returned is marked Writing but not Spent, says why in plain
+// words, and is for the caller to record, which leaves the document at needs
+// update and keeps the pass from trying it again until its code changes.
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, untrue *CheckedPart, inside maystart.Inside, scheduled bool) (check Check, refusal string, wrote bool, err error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
-	if err != nil || len(text) > MaxDocumentBytes {
+	if err != nil {
 		return Check{}, "", false, nil
 	}
 	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
@@ -486,7 +548,19 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 	if err != nil {
 		return Check{}, "", false, err
 	}
-	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled})
+	var part *WritePart
+	if len(text) > MaxDocumentBytes {
+		var why string
+		if part, why = revisePart(string(text), untrue, standing.Contradictions); part == nil {
+			return Check{
+				ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: scheduled, Writing: true,
+				Answer: doccoverage.AnswerUntrue, Part: untrue,
+				Reason: bound(fmt.Sprintf("it was found untrue, but the document upkeep conversation cannot revise it, so it is left for the architect: it is %d KiB, more than the %d KiB a writing turn is handed whole, and %s. What was found: %s",
+					len(text)>>10, MaxDocumentBytes>>10, why, oneLine(finding)), maxReasonBytes),
+			}, "", true, nil
+		}
+	}
+	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled, Part: part})
 	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
 	if err == nil && written.WriteID == "" && !written.StillTrue {
 		refusal = written.EpicRefusal
@@ -562,7 +636,7 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 	check = Check{
 		ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: true,
 		Spent: true, Model: got.Model, CostUSD: got.CostUSD, CostKnown: got.CostKnown,
-		Answer: got.Answer, Reason: got.Reason,
+		Answer: got.Answer, Reason: got.Reason, Part: got.Part,
 	}
 	if document.BuiltMissing() && got.Answer == doccoverage.AnswerStillTrue {
 		// A document whose header does not say whether it is built, found true
@@ -624,6 +698,99 @@ func underAny(file string, covers []string) bool {
 		}
 	}
 	return false
+}
+
+// checkableInParts says the document, as head holds it, is larger than a
+// writing turn is handed whole and can be checked section by section.
+func (p UpkeepPass) checkableInParts(ctx context.Context, head string, document doccoverage.Document) bool {
+	text, err := p.Git.Show(ctx, head, document.Path)
+	if err != nil || len(text) <= MaxDocumentBytes {
+		return false
+	}
+	_, tooLarge := splitDocument(string(text), MaxDocumentBytes)
+	return tooLarge == ""
+}
+
+// revisePart is the part of a document too large to hand a writing turn whole
+// that the turn is handed: the part the check found untrue, cut as that check
+// cut it, or, for a contradiction, the part holding the passage quoted from
+// this document. Where there is none, why says so, in words that follow "and".
+func revisePart(text string, untrue *CheckedPart, contradictions []doccoverage.Contradiction) (*WritePart, string) {
+	parts, oversized := cutDocument(text, MaxDocumentBytes)
+	if oversized != nil {
+		return nil, fmt.Sprintf("its section %s alone is %d KiB, so it cannot be revised one section at a time either", quoted(oversized.heading), len(oversized.text)>>10)
+	}
+	chosen := -1
+	for index, part := range parts {
+		if untrue != nil {
+			if part.Count == untrue.Count && part.Index == untrue.Index && part.First == untrue.First && part.Last == untrue.Last {
+				chosen = index
+			}
+		} else {
+			for _, contradiction := range contradictions {
+				if passage := strings.TrimSpace(contradiction.LowerPassage); passage != "" && strings.Contains(part.Text, passage) {
+					chosen = index
+				}
+			}
+		}
+		if chosen >= 0 {
+			break
+		}
+	}
+	if chosen < 0 {
+		if untrue != nil {
+			return nil, fmt.Sprintf("the part the check found untrue, %s, is not a part of it as it stands now, so there is no one part to hand a turn; checking it again names the part", partSpan(documentPart{First: untrue.First, Last: untrue.Last}))
+		}
+		return nil, "what was found does not say which of its sections is untrue, so there is no one part to hand a turn; a check of it against the code (yoyo document check) names the part it finds untrue"
+	}
+	part := parts[chosen]
+	sections := revisableSections(sectionsOf(text), part.from, part.to)
+	if len(sections) == 0 {
+		return nil, fmt.Sprintf("the part the check found untrue, %s, has no heading whose whole section lies inside it, so no one section of it can be replaced", partSpan(part))
+	}
+	return &WritePart{Index: part.Index, Count: part.Count, First: part.First, Last: part.Last, Text: part.Text, Sections: sections}, ""
+}
+
+// revisableSections are the headings among sections[from:to] a section
+// revision may name. The section runs to the next heading at its level or
+// above, as artifact.ReplaceSection reads it, and has to end inside the part,
+// so the turn has seen all it replaces; and the heading has to be the
+// document's only one in those words, which ReplaceSection requires.
+func revisableSections(sections []section, from, to int) []string {
+	count := map[string]int{}
+	for _, section := range sections {
+		count[section.heading]++
+	}
+	var names []string
+	for index := from; index < to; index++ {
+		section := sections[index]
+		if section.level == 0 || count[section.heading] != 1 {
+			continue
+		}
+		end := len(sections)
+		for next := index + 1; next < len(sections); next++ {
+			if sections[next].level > 0 && sections[next].level <= section.level {
+				end = next
+				break
+			}
+		}
+		if end <= to {
+			names = append(names, section.heading)
+		}
+	}
+	return names
+}
+
+// latestParts is, by document id, the part its latest check found untrue, nil
+// where that check names none.
+func latestParts(checks []Check) map[string]*CheckedPart {
+	parts := map[string]*CheckedPart{}
+	for _, check := range checks {
+		if check.Contradiction == nil {
+			parts[check.DocumentID] = check.Part
+		}
+	}
+	return parts
 }
 
 func (p UpkeepPass) now() time.Time {
@@ -895,6 +1062,9 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			w.log("settled %d document(s) and wrote %d revision(s), then stopped for the day: the architect's document upkeep conversation has no place left for a waiting document; %s", len(result.Settled), len(result.Written), result.Budget.Line())
 		case len(result.Settled) > 0 || len(result.Written) > 0 || result.Waiting > 0:
 			w.log("settled %d document(s) and wrote %d revision(s); %d wait for the budget; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
+		}
+		for _, unrevised := range result.Unrevised {
+			w.log("left %s at needs update for the architect: %s", unrevised.DocumentID, unrevised.Reason)
 		}
 		if result.Outside > 0 {
 			w.log("left %d document(s) due on the list because they are inside none of the epics the operator named", result.Outside)

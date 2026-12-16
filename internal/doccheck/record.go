@@ -87,6 +87,21 @@ type Check struct {
 	// the code. Answer is then untrue where a contradiction was found and still
 	// true where none was.
 	Contradiction *ContradictionQuestion `json:"contradiction,omitempty"`
+	// Part is the part a document checked section by section was found untrue
+	// in (sections.go), nil for a document checked whole or found anything
+	// else. A writing turn on a document too large to be handed whole is
+	// handed that part (upkeep.go).
+	Part *CheckedPart `json:"part,omitempty"`
+}
+
+// CheckedPart names one part of a document checked section by section: its
+// place among the parts and the headings it begins and ends with, empty for
+// text above the first heading.
+type CheckedPart struct {
+	Index int    `json:"index"`
+	Count int    `json:"count"`
+	First string `json:"first"`
+	Last  string `json:"last"`
 }
 
 // Record is the record of document checks for one product, kept in the
