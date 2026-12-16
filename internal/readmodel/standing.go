@@ -1717,7 +1717,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// (conversationturntoolarge.go).
 	needs = append(needs, readConversationsTurnTooLarge(sources)...)
 	if runningProblem == "" {
-		standing.settleEmptySlotsForEpics(slots.free)
+		standing.settleEmptySlotsForEpics(slots.free, stall.Reason == ReasonOperatorHold)
 	}
 	// The same judgment of the named epics settles what the lists of stuck and
 	// unstartable work say of an idle session (emptyslotsepics.go), so they

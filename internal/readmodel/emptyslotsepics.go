@@ -22,9 +22,12 @@ package readmodel
 // The same judgment settles every other list that can call the quiet a stall
 // (settleStallForEpics): a watch session idle over ready work is choosing
 // nothing because nothing it may start is ready, so the not-startable items,
-// their groups, and the attention line say that rather than a stall. Whether
-// any member is ready is asked of one place (Epics.nothingReady), so the
-// running section and those lists cannot disagree about it.
+// their groups, and the attention line say that rather than a stall. A member
+// that is ready and refused by a limit the operator set, its epic's budget or
+// his pause on all harness activity, is not one a slot could take either, and
+// is said with that limit. Which members a free slot could take is asked of
+// one place (Epics.starts), so the running section and those lists cannot
+// disagree about it.
 
 import (
 	"fmt"
@@ -49,6 +52,9 @@ type EmptySlotsForEpics struct {
 	// NotTaken is how many of the waits are steps no pass will be started for
 	// again, which makes the free slots a problem rather than expected.
 	NotTaken int `json:"not_taken,omitempty"`
+	// Held is how many members are ready and refused by a limit the operator
+	// set, each named among the waits with the limit.
+	Held int `json:"held,omitempty"`
 }
 
 // EpicSlotWait is one thing an open epic waits on.
@@ -66,32 +72,122 @@ func (e EmptySlotsForEpics) Says() string {
 	if len(e.Waits) == 0 {
 		return slots + " because every epic you named has ended, and while epic mode is on nothing outside them starts"
 	}
+	because, rest := nothingInEpicsReady, "This is not a problem"
+	if e.Held > 0 {
+		because, rest = heldInEpics, "This is not a stall"
+	}
 	if e.NotTaken > 0 {
-		return slots + " because " + nothingInEpicsReady + ". This is a problem: " +
+		return slots + " because " + because + ". This is a problem: " +
 			stepsNotTakenSays(e.NotTaken) + "; the members wait on:"
 	}
-	return slots + " because " + nothingInEpicsReady + ". This is not a problem; the members wait on:"
+	return slots + " because " + because + ". " + rest + "; the members wait on:"
 }
 
 // nothingInEpicsReady is why nothing starts while epic mode is on and no member
 // of the named epics is ready, in the words every list that says it uses.
 const nothingInEpicsReady = "nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts"
 
-// nothingReady is the one judgment of whether, in epic mode, nothing the named
-// epics let start is ready: epic mode is on, the epics and their members were
-// read whole, and no open epic has a member ready. Every open epic having ended
-// is nothing ready too. It is false wherever any of that could not be read, so
-// a list that asks it keeps what it would have said without the epics.
-func (e *Epics) nothingReady() bool {
+// heldInEpics is why nothing starts while epic mode is on and every member of
+// the named epics that is ready is refused by a limit the operator set.
+const heldInEpics = "every member of the epics you named that is ready is held by a limit you set, and while epic mode is on nothing outside them starts"
+
+// epicStarts is what, in epic mode, the named epics let a free slot take.
+type epicStarts struct {
+	// startable is how many members are ready and refused by nothing the
+	// operator set.
+	startable int
+	// held is each ready member a limit the operator set refuses, as the wait
+	// the running section names it with, in the epics' order.
+	held []EpicSlotWait
+	// budget is each member of held its epic's budget refuses, with the epic.
+	budget map[string]budgetHeld
+	// heldCount is how many members held holds, one of its waits counting
+	// several where they are counted and not named.
+	heldCount int
+}
+
+// budgetHeld is a ready member its epic's budget refuses.
+type budgetHeld struct {
+	epic string
+	why  string
+}
+
+// starts is the one judgment of which ready members of the named epics a free
+// slot could take. A member its epic's budget refuses is held by that budget,
+// and, while the operator's pause on all harness activity stands, every other
+// ready member is held by the pause; both are limits he set, so a slot left
+// free over them is not a stall. Every open epic having ended, or none having
+// a member ready, is nothing startable too. It answers nothing (false) where
+// epic mode is off or the epics or their members could not be read, so a list
+// that asks it keeps what it would have said without the epics.
+func (e *Epics) starts(paused bool) (epicStarts, bool) {
 	if !e.readWhole() {
-		return false
+		return epicStarts{}, false
 	}
+	starts := epicStarts{budget: map[string]budgetHeld{}}
 	for _, open := range e.Open {
-		if open.Ready > 0 {
-			return false
+		byBudget := map[string]bool{}
+		if hold := open.HeldByBudget; hold != nil {
+			for _, id := range hold.Members {
+				byBudget[id] = true
+			}
 		}
+		held := 0
+		for _, id := range open.readyMembers {
+			switch {
+			case byBudget[id]:
+				starts.budget[id] = budgetHeld{epic: open.WorkItemID, why: open.HeldByBudget.Why}
+				starts.held = append(starts.held, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{WorkItemID: id, Owner: MoverNobody,
+					Says: budgetHeldSays(open.WorkItemID, open.HeldByBudget.Why)}})
+			case paused:
+				starts.held = append(starts.held, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{WorkItemID: id, Owner: MoverNobody,
+					Says: pauseHeldSays}})
+			default:
+				continue
+			}
+			held++
+		}
+		// A count with no members named, as a test or an older reading gives
+		// it, is counted as startable unless the pause holds every start.
+		if unnamed := open.Ready - len(open.readyMembers); unnamed > 0 && paused {
+			starts.held = append(starts.held, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody,
+				Says: membersReady(unnamed) + ", and " + pauseHeld}})
+			held += unnamed
+		}
+		starts.heldCount += held
+		starts.startable += max(open.Ready-held, 0)
 	}
-	return true
+	return starts, true
+}
+
+// pauseHeld is the operator's pause on all harness activity, holding a ready
+// member, and pauseHeldSays one member it holds.
+const (
+	pauseHeld     = "all harness activity is held by you; `yoyo resume` lifts it"
+	pauseHeldSays = "is ready, and " + pauseHeld
+)
+
+// membersReady is how many members are ready, as the start of a sentence.
+func membersReady(ready int) string {
+	if ready == 1 {
+		return "1 member is ready"
+	}
+	return fmt.Sprintf("%d members are ready", ready)
+}
+
+// budgetHeldSays is a ready member its epic's budget refuses.
+func budgetHeldSays(epic, why string) string {
+	return "is ready, and the budget you set on its epic refuses its start" + budgetRefusal(epic, why)
+}
+
+// budgetRefusal is why an epic's budget refuses a start, where that is known,
+// and the command that raises it.
+func budgetRefusal(epic, why string) string {
+	said := ""
+	if why != "" {
+		said = ": " + why
+	}
+	return said + fmt.Sprintf("; `yoyo epic budget %s <dollars>` raises it", epic)
 }
 
 // readWhole is epic mode on with the epics and their members read whole.
@@ -100,27 +196,27 @@ func (e *Epics) readWhole() bool {
 }
 
 // settleEmptySlotsForEpics decides, in epic mode, what the slots free in this
-// reading are said as. Where no member of the open epics is ready, they are free
-// only because nothing the epics let start is ready: either account of an empty
-// slot is dropped, because the ready work it counted is work the named epics
-// keep out, and the reason is said instead, as no problem unless a member waits
-// on a step no pass will be started for again. Where some member is ready, the account stands as the problem it is, but
-// counts no more ready items than the open epics hold ready. It decides nothing
-// where the epics or their members could not be read, or where no slot is free.
-func (s *Standing) settleEmptySlotsForEpics(free int) {
+// reading are said as. Where no member of the open epics is ready, or every one
+// that is ready is held by a limit the operator set (Epics.starts), they are
+// free only because nothing the epics let start may start: either account of an
+// empty slot is dropped, because the ready work it counted is work the named
+// epics or his limit keep out, and the reason is said instead, naming each held
+// member with its limit, as no problem unless a member waits on a step no pass
+// will be started for again. Where some member may start, the account stands as
+// the problem it is, but counts no more ready items than may start. It decides
+// nothing where the epics or their members could not be read, or where no slot
+// is free. paused is the operator's pause on all harness activity standing.
+func (s *Standing) settleEmptySlotsForEpics(free int, paused bool) {
 	epics := s.Epics
-	if !epics.readWhole() || free < 1 {
+	starts, read := epics.starts(paused)
+	if !read || free < 1 {
 		return
 	}
-	if !epics.nothingReady() {
-		ready := 0
-		for _, open := range epics.Open {
-			ready += open.Ready
-		}
-		s.EmptySlots = s.EmptySlots.countingOnly(ready)
+	if starts.startable > 0 {
+		s.EmptySlots = s.EmptySlots.countingOnly(starts.startable)
 		return
 	}
-	settled := &EmptySlotsForEpics{FreeSlots: free}
+	settled := &EmptySlotsForEpics{FreeSlots: free, Held: starts.heldCount}
 	for _, open := range epics.Open {
 		// Every member still to do is named: what each waits on, and the members
 		// running beside them. An epic whose state names neither is still one with
@@ -132,10 +228,22 @@ func (s *Standing) settleEmptySlotsForEpics(free int) {
 				settled.NotTaken++
 			}
 		}
+		held := 0
+		for _, wait := range starts.held {
+			if wait.Epic != open.WorkItemID {
+				continue
+			}
+			held++
+			// A member the epic's own line already names, as it names one the
+			// operator's pause stops, is said once.
+			if wait.WorkItemID == "" || !slices.ContainsFunc(open.Waits, func(named EpicWait) bool { return named.WorkItemID == wait.WorkItemID }) {
+				settled.Waits = append(settled.Waits, wait)
+			}
+		}
 		switch {
 		case open.Running > 0:
 			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody, Says: runningMembers(open.Running)}})
-		case len(open.Waits) == 0:
+		case len(open.Waits) == 0 && held == 0:
 			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody, Says: noMemberReady(open.Waiting)}})
 		}
 	}
@@ -202,35 +310,55 @@ func runningMembers(running int) string {
 
 // settleStallForEpics decides, in epic mode, what the lists of stuck and
 // unstartable work say of a watch session idle over ready work. Where nothing
-// the named epics let start is ready (Epics.nothingReady, the judgment the
-// running section's line is made by), the session is idle because there is
-// nothing it may start, which is epic mode doing what the operator asked rather
-// than a stall: each item the stall refused is said as held by epic mode, its
-// group is said as nobody's, and the stall's entry leaves the attention line,
-// and so the Blocked list and the problems drawn from it. A member ready beside
-// the idle session is still the stall it always was, and every other reason
-// the choosing stopped is left as it is, because each would stop a member too.
+// the named epics let start may start (Epics.starts, the judgment the running
+// section's line is made by), the session is idle because there is nothing it
+// may start, which is epic mode or a limit the operator set doing what he asked
+// rather than a stall: each item the stall refused is said as held by its
+// epic's budget where that refuses it, and otherwise as held by epic mode; each
+// group is said as nobody's; and the stall's entry leaves the attention line,
+// and so the Blocked list and the problems drawn from it. A member that may
+// start beside the idle session is still the stall it always was, and every
+// other reason the choosing stopped is left as it is: each names its own cause,
+// the operator's pause among them.
 // It returns the attention line with the stall's entry taken off where it is.
 func (s *Standing) settleStallForEpics(stall Stall, needs []Attention) []Attention {
-	if stall.Reason != ReasonSessionIdle || !s.Epics.nothingReady() {
+	if stall.Reason != ReasonSessionIdle {
 		return needs
 	}
-	var items []WorkItemRef
+	starts, read := s.Epics.starts(false)
+	if !read || starts.startable > 0 {
+		return needs
+	}
+	because := nothingInEpicsReady
+	if len(starts.held) > 0 {
+		because = heldInEpics
+	}
+	var outside, budget []WorkItemRef
 	for i := range s.NotStartable {
 		refused := &s.NotStartable[i]
 		if refused.Kind != backlog.HeldByStall {
 			continue
 		}
+		ref := WorkItemRef{WorkItemID: refused.WorkItemID, Title: refused.Title}
+		if held, byBudget := starts.budget[refused.WorkItemID]; byBudget {
+			refused.Kind = backlog.HeldByEpicBudget
+			refused.Reason = "held by the budget you set on " + held.epic + ", which refuses its start" + budgetRefusal(held.epic, held.why)
+			budget = append(budget, ref)
+			continue
+		}
 		refused.Kind = backlog.HeldOutsideEpics
-		refused.Reason = "held by epic mode: " + nothingInEpicsReady + "; it starts once it is added to an open epic, or epic mode is turned off"
-		items = append(items, WorkItemRef{WorkItemID: refused.WorkItemID, Title: refused.Title})
+		refused.Reason = "held by epic mode: " + because + "; it starts once it is added to an open epic, or epic mode is turned off"
+		outside = append(outside, ref)
 	}
 	if s.NotStartableGroups != nil {
 		groups := slices.DeleteFunc(slices.Clone(s.NotStartableGroups), func(group WaitGroup) bool {
 			return group.Kind == backlog.HeldByStall
 		})
-		if len(items) > 0 {
-			groups = append(groups, outsideEpicsGroup(items))
+		if len(budget) > 0 {
+			groups = append(groups, epicBudgetGroup(budget))
+		}
+		if len(outside) > 0 {
+			groups = append(groups, outsideEpicsGroup(outside, because))
 		}
 		s.NotStartableGroups = groups
 		s.NotStartableForOperator = ForOperator(groups)
@@ -240,12 +368,26 @@ func (s *Standing) settleStallForEpics(stall Stall, needs []Attention) []Attenti
 	})
 }
 
+// epicBudgetGroup is the ready members their epics' budgets refuse while
+// nothing else in the named epics may start, as one group of the not-startable
+// line, listed before the work epic mode keeps out.
+func epicBudgetGroup(items []WorkItemRef) WaitGroup {
+	group := ownedGroup(WaitGroup{Kind: backlog.HeldByEpicBudget,
+		WaitsOn: agree(len(items), "are ready in an epic you named and held by the budget you set on it"),
+		Next:    "nothing: this is not a stall; each starts once its epic's budget allows it, and `yoyo epic budget <epic> <dollars>` raises the limit"},
+		ownership.KindHeldWork, ownership.Record{HeldByEpicBudget: true})
+	group.Count = len(items)
+	group.Items = items
+	return group
+}
+
 // outsideEpicsGroup is the ready items epic mode keeps out while nothing in the
-// named epics is ready, as one group of the not-startable line. It is listed
-// last, after every group somebody moves.
-func outsideEpicsGroup(items []WorkItemRef) WaitGroup {
+// named epics may start, as one group of the not-startable line, said with
+// because, why nothing in them may. It is listed last, after every group
+// somebody moves.
+func outsideEpicsGroup(items []WorkItemRef, because string) WaitGroup {
 	group := ownedGroup(WaitGroup{Kind: backlog.HeldOutsideEpics,
-		WaitsOn: agree(len(items), "are ready and held by epic mode: "+nothingInEpicsReady),
+		WaitsOn: agree(len(items), "are ready and held by epic mode: "+because),
 		Next:    "nothing: this is not a stall, and each starts once it is added to an open epic, or epic mode is turned off"},
 		ownership.KindHeldWork, ownership.Record{OutsideNamedEpics: true})
 	group.Count = len(items)
