@@ -8,21 +8,21 @@ covers:
     - internal/orchestrator/mergequeue*.go
     - internal/runstate
     - internal/gitworktree
-checked_at: 795c5ccbd0c7c4a6457ac76a0a90cc6400a4aaf9
+checked_at: 2339f29f7a89f60a5a585bf5bdf308cc53535391
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T02:08:24.070317Z
-    reason: 'Placing documents under their parents (yoyodyne-fq4h): at main 4e64d95d eight documents name the merge queue part as their parent and it linked none of them. One point is added at the end of ''What it connects to'' linking all eight; the eight existing points are unchanged word for word, and the covers list is sent unchanged in full.'
+    at: 2026-12-16T02:42:27.574044Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the merged merge queue design landed at main 2339f29f and replaces integration through a merge queue, merge queue pace, approved changes that no longer merge, and landing code changes together. This part''s two lines that linked those four now link the merged design, so they can be retired. Every other line is unchanged word for word, and the covers list is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-12T08:46:17.179489Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5858, for document-5858.1 under the automatic approval policy
+    at: 2026-12-16T02:42:27.574044Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6197, for document-6197.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -34,7 +34,7 @@ Where a project switches the merge queue on, a run whose change is approved does
 
 The queue has three working pieces. Admission takes an approved change in at the end of its run. The worker builds and verifies candidates. The third piece, which the code calls the promoter, lands a verified candidate, withdraws a merge GitHub holds, and hands a failed change back to its run. A driver works each queue in passes: recovery first, then entries that landed outside the queue, then the look for conflicts, then landing, then verifying, until nothing more can move.
 
-The design it carries out is [integration through a merge queue](../designs/integration-through-a-merge-queue.md). Several changes sharing one candidate is [landing code changes together](../designs/landing-code-changes-together.md).
+The design it carries out is [the merge queue design](../designs/merge-queue-design.md), which also covers several changes sharing one candidate and getting an approved change that no longer merges back onto the target.
 
 ## Rules that must hold
 
@@ -66,7 +66,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 - The development manager: entries the queue stopped on, changes set aside, and changes withdrawn twice come to her list. She can release the entry at the head, retry, hand back, or admit a set aside change again.
 - Status and the dashboard: they show each queue's entries in the order chosen, with the rule that placed each one, what holds it, and what it waits on.
 - Restarts: a session moving onto a new build gives queue passes a short time to finish their step, and a pass cut short records a wait, not a stop.
-- The other documents filed under this part: the designs [merge queue: landing through GitHub](../designs/merge-queue-landing-through-github.md), [how the merge queue lands more than one change an hour](../designs/merge-queue-pace.md), [getting an approved change that no longer merges back onto main](../designs/approved-changes-that-no-longer-merge.md), [integrating to a local branch](../designs/integrating-to-a-local-branch.md) and [working alongside other contributors](../designs/working-alongside-other-contributors.md); the decision record [documents and code stay in one merge queue](../decisions/documents-and-code-in-one-merge-queue.md); and the guides [landing an approved change](../guides/work/landing-a-change.md) and [team mode scope](../guides/team-mode/team-mode-scope.md).
+- The other documents filed under this part: the designs [the merge queue](../designs/merge-queue-design.md), [merge queue: landing through GitHub](../designs/merge-queue-landing-through-github.md), [integrating to a local branch](../designs/integrating-to-a-local-branch.md) and [working alongside other contributors](../designs/working-alongside-other-contributors.md); the decision record [documents and code stay in one merge queue](../decisions/documents-and-code-in-one-merge-queue.md); and the guides [landing an approved change](../guides/work/landing-a-change.md) and [team mode scope](../guides/team-mode/team-mode-scope.md).
 
 ## Where its code is
 
