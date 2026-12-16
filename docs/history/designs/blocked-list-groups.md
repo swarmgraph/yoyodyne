@@ -4,30 +4,22 @@ kind: design
 title: 'The Blocked list in groups: what waits on the operator first, work outside the open epics apart and uncounted, reports listed apart'
 supports:
     - v1-goals
-covers:
-    - internal/readmodel/blockedgroups.go
-    - internal/maystart/inside.go
-    - internal/readmodel/epicwake.go
-checked_at: 209bb4b25275247ed64c4d07d99b85c95e600e7e
 built: built
-parent: dashboard
-status: active
-revision: 11
+status: retired
+revision: 12
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-16T15:44:20.944561Z
-    reason: 'Merging the designs into one design per subject (yoyodyne-lssw.3): the four old dashboard designs link only to each other, so none can be retired. This drops this design''s links to the observability and dashboard design and the page design pass and points at the single dashboard design instead. With the page design pass''s opening revised the same way next, the four can be retired in the order browser tests, observability and dashboard, page design pass, Blocked list. Checked against main at 209bb4b2.'
+    at: 2026-12-16T17:43:12.013206Z
+    reason: 'Merging the dashboard designs into one design (yoyodyne-lssw.3): the dashboard design''s section ''The Blocked list in groups'' now holds every rule this design held, including the December 15 rule for decisions only the operator can move. The dashboard design replaces it. Nothing outside the history folder links here; code comments naming its path are covered by yoyodyne-xtqdi.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-16T15:44:20.944561Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6296, for document-6296.1 under the automatic approval policy
+    at: 2026-12-16T17:43:12.013206Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6305, for document-6305.1 under the automatic approval policy
 ---
 # The Blocked list in groups
-
-Part of: overview > dashboard
 
 ## What this is for
 
