@@ -578,7 +578,7 @@ grant is labelled `raise granted by the Lead Product Manager`, with a line under
 it saying how many of her five are spent:
 
 ```text
-  cap crossed on delegated authority: raised the review round cap to 5, crossed by the development manager on delegated authority at <date> 09:00 PDT: the change was right and the ground moved under it
+  cap crossed on delegated authority: raised the review round cap to 5, crossed by the development manager on delegated authority at <date>T<hh:mm:ss>Z: the change was right and the ground moved under it
   1 of 5 cap crossing(s) the development manager may take herself are recorded; past those the Lead Product Manager may grant 5 more, and no role raises the item past 10 in all
 ```
 

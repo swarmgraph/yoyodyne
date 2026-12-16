@@ -651,7 +651,7 @@ scope:
 revisions:
     - action: created
       by: architect
-      at: <date>T12:00:00-07:00
+      at: <date>T<hh:mm:ss>Z
       reason: extracted from the decision that added the reservation
 ---
 

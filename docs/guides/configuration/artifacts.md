@@ -380,7 +380,7 @@ revision: 0
 changed:
     action: created
     by: product-manager
-    at: <date>T00:00:00-07:00
+    at: <date>T<hh:mm:ss>Z
     reason: identity added with the artifact metadata schema
 ---
 
@@ -468,7 +468,7 @@ yoyo artifact approve v1-goals --reason "approved with the adoption goal added"
 approved:
     revision: 1
     by: operator
-    at: <date>T09:00:00-07:00
+    at: <date>T<hh:mm:ss>Z
     reason: approved in conversation, with the adoption goal added
 ```
 
@@ -556,7 +556,7 @@ an approval is refused. `yoyo artifact list` and `show` say which:
 v1-goals [goals, active] V1 goals
   file: docs/product/goals/v1-goals.md
   supports: brief
-  approval: approved and amended since — given by the operator <date> 09:00 PDT,
+  approval: approved and amended since — given by the operator <date>T<hh:mm:ss>Z,
             for revision 1, and one revision was recorded after it, so the document
             as it now reads is not what was approved
 ```
@@ -576,7 +576,7 @@ inferred from it:
 changed:
     action: amended
     by: product-manager
-    at: <date>T13:00:00-07:00
+    at: <date>T<hh:mm:ss>Z
     reason: <item-id> - the autonomy goal names the Lead Product Manager
     intent: consistent
 ```
@@ -594,7 +594,7 @@ recorded as approved by her, not by you and not by a setting:
 approved:
     revision: 0
     by: product-manager
-    at: <date>T12:00:00-07:00
+    at: <date>T<hh:mm:ss>Z
     reason: <item-id> - approved by the Lead Product Manager, who recorded this creation as consistent with intent; ...
 ```
 
