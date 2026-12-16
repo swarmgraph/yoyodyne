@@ -7,20 +7,26 @@ covers:
     - internal/orchestrator
     - internal/developerslot
     - internal/backend
-checked_at: 73922587ea0e3c686c71460df6b51f7b6314b69b
+checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
 built: built
 parent: runs
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T09:00:00Z
-    reason: 'Split out of docs/guides/configuration/runs.md, the second part of bringing that guide under 60 KB (yoyodyne-nsx2.1). The text is moved, with an opening paragraph added, its headings raised one level, and its links repointed; nothing else in it changes.'
+    at: 2026-12-16T02:52:53.441831Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the guide''s one link to the old design on approved changes that no longer merge now points at section 4.5 of the merged merge queue design, which states the same rule, so the old design can be retired. Only the opening line of this section changes; the rest is copied from main at 1fbae24bb3.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-16T02:52:53.441831Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6200, for document-6200.1 under the automatic approval policy
 ---
 # The models a run is given: slot endpoints, the developer's, the reviewer's and the conflict model, and the reading helper
 
-Part of: configuration > runs
+Part of: overview > configuration > runs
 
 This guide is for an operator choosing, in `.yoyodyne/config.yaml`, which
 provider, account and model each run is given. It answers how a developer slot
@@ -551,8 +557,7 @@ moves onto a newer build.
 
 ## The model a small first conflict is resolved on
 
-[Getting an approved change that no longer merges back onto main](../../designs/approved-changes-that-no-longer-merge.md),
-decision 5. The development manager's to set:
+[The merge queue design](../../designs/merge-queue-design.md), section 4.5, which holds what was decision 5 of the retired design on getting an approved change that no longer merges back onto main. The development manager's to set:
 
 ```yaml
 execution:
