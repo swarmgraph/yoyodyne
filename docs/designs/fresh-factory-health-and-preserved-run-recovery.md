@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: d406c5e28cdfcbac085c7a0e54571386eff74853
+checked_at: ba18a4e08b5c6b8d38b71504625ac99bd975f066
 parent: status-and-factory-health
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T22:53:49.285581Z
-    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): the list of recovery actions here repeated the closed list of decisions in step 3 of the stopped-runs design and the single-carrier rule in its step 4, and the paragraph on the unresolved hold repeated what that design says about it. Both are cut to a pointer. The release action stays described here because the forward progress design points to it, with the rule that a run still saved as in flight is not answered by a release.'
+    at: 2026-12-16T01:49:24.617608Z
+    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): this section repeated the continue decision in step 8 of the stopped runs design. It is cut to a pointer, keeping the three rules that design does not state: a stop for a new build is not an exemption from the audit of claims, the read-back after an uncertain save, and that the lease does not prove a remote action never happened.'
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-15T22:53:49.285581Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6162, for document-6162.1 under the automatic approval policy
+    at: 2026-12-16T01:49:24.617608Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6184, for document-6184.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -63,17 +63,13 @@ Scheduler selection, reconciliation, claim auditing, capacity reporting and mana
 
 # Preserved-run recovery
 
-Recover the same run, branch, worktree, provider session and counters. Keep the delivery workflow definition the run was started under, and the step it was interrupted at. Development interrupted before it finished resumes development; a pause for a dependency must not move it on to checking. An interrupted review starts again from the checks: they must pass again under the existing delivery policy before review resumes. No check or verdict that did not finish receives credit.
+How a stopped run is taken up again is step 8 of [stopped runs](stopped-runs-design.md), under its decision to continue. That covers the same run, branch, worktree, provider session and counters; the workflow and step the run stopped at; an interrupted review starting again from the checks; the dependency wait and taking the slot again; and looking at what the run already attempted before repeating it. This section keeps only the three rules that design does not state, because they are about the health evidence a recovery reads.
 
-Whoever carries out a recovery takes the existing run lease and reloads the run's record strictly. It then reads the item's current dependencies, the operator's pause (set by `yoyo pause`), the directives, and the checks the change must still pass, before invoking a provider or moving delivery on. A refusal given before the run is taken up is not a durable dependency wait.
+A stop caused by a move onto a new build says why execution ended. It does not by itself exempt the run from the audit of claims or prove that the run is waiting for a good reason. The shared account above must lead to continuation, a recorded wait, finishing work already integrated, or a wait that keeps the stop listed for the development manager. The audit of claims must not cancel useful kept work merely to free capacity.
 
-If unfinished dependencies prevent continuation, record the dependency wait under the run lease without moving the interrupted step on, and write its follow-up in the same act, with the check that the item's dependencies have closed. Only a wait that was durably recorded releases capacity. The reservation that stops a second run of the item stays active. When the dependencies clear, take capacity again and clear the wait under the same reservation lock that fresh reservations use, while keeping the run lease. A refusal for lack of capacity leaves the durable wait and the interrupted step as they were.
+After a save reports an uncertain result, reload the record strictly under the lease before any further change. A replacement may have succeeded before an error from syncing the directory was returned, so neither success nor absence may be inferred from that error alone. If what is saved cannot be established, stop further invocation and report the uncertainty, the last operation attempted and who owns the recovery, as the unknown result in step 4 of that design says. Do not cancel blindly in place of reconciling.
 
-A stop caused by a move onto a new build says why execution ended; it is not by itself a standing exemption from the audit of claims, or proof of a legitimate wait. The shared classification must lead to continuation, a durable wait, completion of work already integrated, or a wait that keeps the stop listed for the development manager. The audit of claims must not cancel useful preserved work merely to free capacity.
-
-After a save reports an uncertain result, reload the record strictly under the lease before any further change. A replacement may have succeeded before an error from syncing the directory was returned. Neither success nor absence may be inferred from that error alone. If what is durably recorded cannot be established, stop further invocation and report the uncertainty, the last operation attempted and who owns the recovery. Do not attempt blind cancellation in place of reconciliation.
-
-A run taken up again must look at its artifacts, and at any change it already attempted, before repeating it. Holding the run's lease on this machine prevents two workers at once; it does not prove that a remote or provider action never happened. Where an effect is uncertain, look for it, or record a wait that keeps the stop listed, rather than claiming the action ran exactly once.
+Holding the run's lease on this machine prevents two workers at once; it does not prove that a remote or provider action never happened. Where an effect is uncertain, look for it, or record a wait that keeps the stop listed, rather than claiming the action ran exactly once.
 
 # Workflow observation and checkpoints
 
