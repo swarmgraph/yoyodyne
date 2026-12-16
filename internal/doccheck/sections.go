@@ -35,6 +35,10 @@ type documentPart struct {
 	// text above the first heading.
 	First, Last string
 	Text        string
+	// from and to are the sections the part holds, as sectionsOf counts them
+	// across the whole document, to not included; both zero for a document
+	// sent whole.
+	from, to int
 }
 
 // whole says the part is the whole document.
@@ -68,37 +72,50 @@ func quoted(heading string) string {
 // fits whole is one part. The reason is set, and no parts returned, where one
 // section alone is over limit or the document needs more than MaxDocumentParts.
 func splitDocument(text string, limit int) ([]documentPart, string) {
-	if len(text) <= limit {
-		return []documentPart{{Index: 1, Count: 1, Text: text}}, ""
-	}
-	sections := sectionsOf(text)
-	var parts []documentPart
-	for _, section := range sections {
-		if len(section.text) > limit {
-			name := quoted(section.heading)
-			return nil, fmt.Sprintf("the document is %d KiB, more than the %d KiB one check is sent, and its section %s alone is %d KiB, so it cannot be checked section by section and nothing was sent",
-				len(text)>>10, limit>>10, name, len(section.text)>>10)
-		}
-		if n := len(parts); n > 0 && len(parts[n-1].Text)+len(section.text) <= limit {
-			parts[n-1].Text += section.text
-			parts[n-1].Last = section.heading
-			continue
-		}
-		parts = append(parts, documentPart{First: section.heading, Last: section.heading, Text: section.text})
+	parts, oversized := cutDocument(text, limit)
+	if oversized != nil {
+		return nil, fmt.Sprintf("the document is %d KiB, more than the %d KiB one check is sent, and its section %s alone is %d KiB, so it cannot be checked section by section and nothing was sent",
+			len(text)>>10, limit>>10, quoted(oversized.heading), len(oversized.text)>>10)
 	}
 	if len(parts) > MaxDocumentParts {
 		return nil, fmt.Sprintf("the document is %d KiB, which section by section is %d parts of at most %d KiB, more than the %d one check may take, so nothing was sent",
 			len(text)>>10, len(parts), limit>>10, MaxDocumentParts)
 	}
+	return parts, ""
+}
+
+// cutDocument is splitDocument with no bound on how many parts: the parts, or
+// the first section alone over limit, which leaves no parts. Each part keeps
+// the range of sections it holds, as sectionsOf(text) counts them.
+func cutDocument(text string, limit int) ([]documentPart, *section) {
+	if len(text) <= limit {
+		return []documentPart{{Index: 1, Count: 1, Text: text}}, nil
+	}
+	var parts []documentPart
+	for index, section := range sectionsOf(text) {
+		if len(section.text) > limit {
+			return nil, &section
+		}
+		if n := len(parts); n > 0 && len(parts[n-1].Text)+len(section.text) <= limit {
+			parts[n-1].Text += section.text
+			parts[n-1].Last = section.heading
+			parts[n-1].to = index + 1
+			continue
+		}
+		parts = append(parts, documentPart{First: section.heading, Last: section.heading, Text: section.text, from: index, to: index + 1})
+	}
 	for index := range parts {
 		parts[index].Index, parts[index].Count = index+1, len(parts)
 	}
-	return parts, ""
+	return parts, nil
 }
 
 type section struct {
 	heading string
 	text    string
+	// level is the heading's number of '#' marks, zero for text above the
+	// first heading.
+	level int
 }
 
 // sectionsOf cuts text at every heading line outside the frontmatter and code
@@ -127,7 +144,7 @@ func sectionsOf(text string) []section {
 			if current.text != "" {
 				sections = append(sections, current)
 			}
-			current = section{heading: strings.TrimSpace(strings.TrimLeft(bare, "#"))}
+			current = section{heading: strings.TrimSpace(strings.TrimLeft(bare, "#")), level: len(bare) - len(strings.TrimLeft(bare, "#"))}
 		}
 		current.text += line
 	}
@@ -161,6 +178,8 @@ type asked struct {
 	// Built is the built value the reply gave, joined across parts
 	// (joinBuilt), empty where it gave none.
 	Built string
+	// Part is the part found untrue, for a document asked section by section.
+	Part *CheckedPart
 }
 
 // askDocument puts the document's parts to the model one at a time, with the
@@ -212,6 +231,7 @@ func askDocument(ctx context.Context, asker Asker, id, system string, parts []do
 		case doccoverage.AnswerUntrue:
 			// One untrue part settles the document; the rest is not paid for.
 			result.Answer = doccoverage.AnswerUntrue
+			result.Part = &CheckedPart{Index: part.Index, Count: part.Count, First: part.First, Last: part.Last}
 			result.Reason = bound(fmt.Sprintf("checked section by section, part %d of %d (%s) is untrue: %s", part.Index, part.Count, partSpan(part), reason), maxReasonBytes)
 			return result
 		case doccoverage.AnswerCannotTell:

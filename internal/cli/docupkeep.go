@@ -333,6 +333,9 @@ func upkeepBuiltLine(request doccheck.WriteRequest) string {
 // upkeepMessage is the turn's message, composed here; the document and the
 // change are handed to the architect as what to read, not as instructions.
 func upkeepMessage(request doccheck.WriteRequest) string {
+	if request.Part != nil {
+		return upkeepPartMessage(request)
+	}
 	document := request.Document
 	var out strings.Builder
 	fmt.Fprintf(&out, `Document upkeep: %s (%s, %s).
@@ -348,14 +351,67 @@ If, having read the code, you find the document is still true, write no document
 %s%s
 
 `, document.ID, document.Title, document.Path, request.Head, request.Finding, upkeepSizeLine(request.Text), request.Text)
+	upkeepMessageTail(&out, request)
+	return out.String()
+}
+
+// upkeepPartMessage is the turn's message for a document too large to hand
+// whole (doccheck.WritePart): it is handed the part the check found untrue
+// and asked for one revision naming one section of it, which replaces that
+// section alone (artifact.ReplaceSection).
+func upkeepPartMessage(request doccheck.WriteRequest) string {
+	document, part := request.Document, request.Part
+	var out strings.Builder
+	fmt.Fprintf(&out, `Document upkeep: %s (%s, %s).
+
+This turn is kept for one document. It was found untrue of the code it covers at commit %s: %s
+
+The document is %d KiB, more than a turn is handed whole, so you are handed the part of it that was found untrue: part %d of %d, %s. Revise it by writing one revision of this document, and no other, in your ordinary document block, that names one section: put the heading, exactly as the document writes it and without its '#' marks, in "section", and the new text under it in "body". The heading stays, and everything under it up to the next heading at its level or above, its subsections included, is replaced; the rest of the document stays as it is. Name one of these headings, whose whole section is in the part below: %s. One section is revised in a turn; if another section is untrue too, it is found and revised once this revision lands. You may ask to read repository paths as you do in your other conversation; you have no other tools. Change what is false, and leave the rest as it stands.
+
+If, having read the code, you find the document is still true, write no document, and say so on a line of its own beginning "Still true:" with why. If you cannot settle it from the code, write no document and say what you found: it stays on the list of documents due, for your next pass.
+
+# The part of the document found untrue
+
+%s%s
+
+`, document.ID, document.Title, document.Path, request.Head, request.Finding, len(request.Text)>>10, part.Index, part.Count, upkeepPartSpan(part), upkeepHeadings(part.Sections), upkeepSizeLine(request.Text), part.Text)
+	upkeepMessageTail(&out, request)
+	return out.String()
+}
+
+// upkeepMessageTail is what every turn's message ends with: the built line,
+// the epic line, and the change to the code the document covers.
+func upkeepMessageTail(out *strings.Builder, request doccheck.WriteRequest) {
 	out.WriteString(upkeepBuiltLine(request))
 	out.WriteString(upkeepEpicLine(request))
-	fmt.Fprintf(&out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(document.Covers, ", "))
+	fmt.Fprintf(out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(request.Document.Covers, ", "))
 	if strings.TrimSpace(request.Change) == "" {
 		out.WriteString("(nothing)\n")
 	}
 	out.WriteString(request.Change)
-	return out.String()
+}
+
+// upkeepPartSpan names the headings a part begins and ends with.
+func upkeepPartSpan(part *doccheck.WritePart) string {
+	name := func(heading string) string {
+		if heading == "" {
+			return "the text above its first heading"
+		}
+		return `"` + heading + `"`
+	}
+	if part.First == part.Last {
+		return "the section " + name(part.First)
+	}
+	return "from " + name(part.First) + " to " + name(part.Last)
+}
+
+// upkeepHeadings lists headings, each quoted.
+func upkeepHeadings(headings []string) string {
+	quoted := make([]string, 0, len(headings))
+	for _, heading := range headings {
+		quoted = append(quoted, `"`+heading+`"`)
+	}
+	return strings.Join(quoted, ", ")
 }
 
 // upkeepSizeLine is the line the document is handed with: its level, its size
