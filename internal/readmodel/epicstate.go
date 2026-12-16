@@ -1,7 +1,7 @@
 package readmodel
 
 // Where each epic the operator named stands, worked out from the records at each
-// reading: docs/designs/epic-mode-second-part.md, piece 8.
+// reading: docs/designs/epic-mode-design.md, section 4 (piece 8).
 
 import (
 	"context"
@@ -1432,7 +1432,7 @@ func recordedCommits(run runstate.State) []string {
 // of the item, not only one that discharged it: a run whose landing was
 // claimed as evidence, or one the item was later run again after, still put
 // its change on the branch, and that change being there is the first way a
-// member is done (docs/designs/epic-mode-second-part.md, "When a member is
+// member is done (docs/designs/epic-mode-design.md, section 4, "When a member is
 // done"). Work that reached the branch only by a squash, rebase or cherry-pick
 // the harness recorded no commit for is not seen here, and stays named.
 func (s *epicStandings) onTarget(run runstate.State) (string, error) {
@@ -1764,8 +1764,8 @@ func (s *epicStandings) waitsOnItems(epic epicscope.Epic, id string) epicMember 
 }
 
 // carriedByConversation is a member the tracker holds for a role's conversation,
-// read as point 9 of when each role runs says
-// (docs/designs/epic-mode-second-part.md). While a piece broken out of it, or an
+// read as step 1 of "The steps that needed a record" says
+// (docs/designs/epic-mode-design.md, section 9). While a piece broken out of it, or an
 // item it or an item it was broken out of depends on through a blocking link,
 // is unfinished, it waits on that work, owned by nobody, so it is no role's
 // step and wakes no pass. Once all of that is finished, a member with at least
@@ -1946,8 +1946,8 @@ func (f epicFacts) suggestions(sources Sources) (int, string) {
 // blockersAsked is each open item outside the epic that a scheduler pass found
 // could block a member, and asked the Lead Product Manager about, while it stays
 // open and outside: it starts nothing and joins nothing, and her answer is the
-// next step (docs/designs/epic-mode-second-part.md, "An item outside the epic
-// that could block a member", point 5).
+// next step (docs/designs/epic-mode-design.md, section 5, "An item outside
+// the epic that could block a member").
 func (s *epicStandings) blockersAsked(epic epicscope.Epic, entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, blocker := range entry.Blockers {

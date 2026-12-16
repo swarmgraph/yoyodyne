@@ -1,7 +1,8 @@
 package runstate
 
 // When the forge's required checks count as a merge queue generation's full
-// check (docs/designs/integration-through-a-merge-queue.md): only for exactly
+// check (docs/designs/merge-queue-landing-through-github.md, "GitHub's required
+// checks as the queue's full check"): only for exactly
 // the candidate, with every required check passed, the workflow files as they
 // were read, and the target never off the candidate's base.
 

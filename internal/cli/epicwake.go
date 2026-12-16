@@ -20,8 +20,8 @@ import (
 )
 
 // epicWakes starts the three roles' passes from the events of the named epics
-// while epic mode is on (docs/designs/epic-mode-second-part.md, "When each role
-// runs: piece 13"): which are owed is read from the standing status shows
+// while epic mode is on (docs/designs/epic-mode-design.md, section 9, "When each
+// role runs"): which are owed is read from the standing status shows
 // (readmodel.EpicWakeEvents), and internal/epicwake paces them. While epic mode
 // is off nothing is read or written. Inside the scheduler that standing is the
 // picture it keeps between pulls (parts.kept), not one built at every pull.

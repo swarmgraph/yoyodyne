@@ -16,8 +16,8 @@ import (
 // It is judged against that epic alone by a reviewer session that neither found
 // it nor wrote it. Judged inside and under the limit it joins; otherwise the
 // harness asks the operator itself, offering the add, and nothing waits on his
-// answer. docs/designs/epic-mode-second-part.md, "A finding admitted while epic
-// mode is on", states the rule.
+// answer. docs/designs/epic-mode-design.md, section 5, "A finding admitted while
+// epic mode is on", states the rule.
 
 // FromFinding is what a finding's record says it came from: the report it was
 // admitted from.

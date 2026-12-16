@@ -12,8 +12,8 @@ package runstate
 // laptop — but load cannot prove the change did not make the check hang, so the
 // reruns are bounded.
 //
-// The bounds are the ones docs/designs/recoverable-and-terminal-failures.md
-// sets under "The checks and the review": on
+// The bounds are the ones docs/designs/stopped-runs-design.md sets in
+// section 2, under "The checks and the review" in "The boundaries": on
 // one candidate, an unfinished check is run again from the start at most
 // MaxCheckStageContinuations times, within CheckRerunAllowanceFactor times its
 // own limit in total. Both bounds are shared by every path that runs it again —

@@ -1,5 +1,5 @@
 // Package epiccost says what a named epic has cost and whether its budget stops
-// its next new start: docs/designs/epic-mode-second-part.md, piece 12.
+// its next new start: docs/designs/epic-mode-design.md, section 8 (piece 12).
 //
 // An epic's cost is the provider reported cost of every run whose start was
 // reserved for that naming of it (epicprogress.Entry.RunsReserved). A run's price

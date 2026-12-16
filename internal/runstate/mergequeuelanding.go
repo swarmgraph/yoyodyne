@@ -1,8 +1,8 @@
 package runstate
 
 // What the merge queue did to land an entry, kept beside its generations:
-// docs/designs/integration-through-a-merge-queue.md, "Harness-run queue" from
-// promotion on, and "Crash recovery and disabling". Every mutation a promotion
+// docs/designs/merge-queue-design.md, section 7.5, "Landing", and section 9,
+// "Failure, withdrawal, recovery and switching off". Every mutation a promotion
 // makes — moving the local target, pushing the candidate, opening the pull
 // request that carries it, asking the forge to merge, and fast-forwarding the
 // local target onto what the forge landed — is written here, with the commit
@@ -488,8 +488,8 @@ func (c MergeQueueCompletion) Whole() bool {
 }
 
 // MergeQueueFailureClass is what a candidate that did not earn its gate is
-// taken to say: docs/designs/integration-through-a-merge-queue.md, "Failure,
-// withdrawal and continuation". Only a defect of the change is charged to the
+// taken to say: docs/designs/merge-queue-design.md, section 9,
+// "Failure, withdrawal, recovery and switching off". Only a defect of the change is charged to the
 // change; every other class is somebody else's, or nobody's, and costs the
 // run nothing.
 type MergeQueueFailureClass string

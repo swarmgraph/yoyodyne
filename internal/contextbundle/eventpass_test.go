@@ -1,7 +1,7 @@
 package contextbundle
 
 // What a pass an event of a named epic started begins from:
-// docs/designs/epic-mode-second-part.md, "What a woken role is sent: piece 14".
+// docs/designs/epic-mode-design.md, section 9, "What a woken role is sent".
 
 import (
 	"strings"

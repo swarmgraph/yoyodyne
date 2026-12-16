@@ -31,7 +31,8 @@ jobs:
   #
   # The workflow has no path filter for this on purpose: GitHub then never
   # starts the job, leaves the required check missing, and the pull request can
-  # never merge (docs/designs/integration-through-a-merge-queue.md).
+  # never merge (docs/designs/merge-queue-landing-through-github.md, "GitHub's
+  # required checks as the queue's full check").
   #
   # The step runs before the checkout and asks GitHub's compare API for the
   # changed paths, so a documents-only change costs no clone and no Go setup.

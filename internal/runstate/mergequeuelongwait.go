@@ -4,8 +4,8 @@ package runstate
 // about for waiting a day.
 //
 // The queue takes entries in the backlog's order and never moves a long wait
-// forward itself (docs/designs/integration-through-a-merge-queue.md, "The
-// order the queue takes entries in"). Once an entry has waited 24 hours since
+// forward itself (docs/designs/merge-queue-design.md, section 3,
+// "The order the queue takes entries in"). Once an entry has waited 24 hours since
 // admission the harness files one report for the Lead Product Manager, and
 // this record is what keeps it to one: it is kept beside the queue's own, so a
 // process started after a restart reads it and does not file the report again.

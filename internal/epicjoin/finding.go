@@ -21,8 +21,8 @@ import (
 // the harness asks the operator itself, once, offering the add built from the
 // identifiers, which is yes, and the remove, which is no and keeps it out; nothing
 // waits on his answer, and the finding is judged no more.
-// docs/designs/epic-mode-second-part.md, "A finding admitted while epic mode is
-// on", states the rule.
+// docs/designs/epic-mode-design.md, section 5, "A finding admitted while epic
+// mode is on", states the rule.
 
 // findingBlockers is each open item outside the epic the finding reaches by the
 // links an outside blocker is followed by. Such a finding does not join, and no

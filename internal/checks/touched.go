@@ -8,8 +8,8 @@ import (
 
 // Which failing tests a change touches: the judgment that decides whether a
 // failed check's failure is confined to tests the change does not touch. The
-// rule is "Which tests a change touches" in
-// docs/designs/recoverable-and-terminal-failures.md, and it knows nothing about
+// rule is "Which tests a change touches" in section 3 of
+// docs/designs/stopped-runs-design.md, and it knows nothing about
 // any language: it reads the failing tests and their files as the project's
 // declared reading named them (failingtests.go), the change's paths, and, where
 // the project declares one, the change-aware analyser's answer.

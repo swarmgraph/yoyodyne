@@ -1,7 +1,7 @@
 package readmodel
 
 // The events of the named epics that start a role's pass while epic mode is on:
-// docs/designs/epic-mode-second-part.md, "When each role runs: piece 13".
+// docs/designs/epic-mode-design.md, section 9, "When each role runs".
 // internal/epicwake paces them; this says which are owed, from the same reading
 // of where each epic stands that status shows.
 

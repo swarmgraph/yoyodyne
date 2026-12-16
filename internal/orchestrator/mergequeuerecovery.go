@@ -1,8 +1,8 @@
 package orchestrator
 
-// The merge queue's withdrawal and failure recovery: the "Failure, withdrawal
-// and continuation" and "Crash recovery" sections of
-// docs/designs/integration-through-a-merge-queue.md, for the harness's own
+// The merge queue's withdrawal and failure recovery: section 9,
+// "Failure, withdrawal, recovery and switching off", of
+// docs/designs/merge-queue-design.md, for the harness's own
 // queue.
 //
 // Withdrawal comes first because everything else depends on it. A merge the

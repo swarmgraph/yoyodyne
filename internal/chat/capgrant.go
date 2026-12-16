@@ -8,7 +8,7 @@ package chat
 // the architect's ruling gives that judgment to the Lead Product Manager: she may
 // grant up to five more raises for the item, each the same size as one of the
 // development manager's and each with her reason, and no role raises an item past
-// ten in all (`docs/designs/stopped-run-recovery.md`, the ruling on raises past
+// ten in all (`docs/designs/stopped-runs-design.md`, section 6, the ruling on raises past
 // the development manager's five). Until this action existed her decision waited
 // on the operator typing `yoyo triage override`.
 //

@@ -562,8 +562,8 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	}
 	// The question about an open item outside a named epic that could block a
 	// member is said to the operators directly as well, once, as information: it
-	// names the add only he can make (docs/designs/epic-mode-second-part.md, "An
-	// item outside the epic that could block a member", point 5).
+	// names the add only he can make (docs/designs/epic-mode-design.md, section 5,
+	// "An item outside the epic that could block a member").
 	// So is the one question the harness puts to the operator about a piece of a
 	// named epic once the Lead Product Manager's answer named him ("What records
 	// the answer on scope", point 6), and the one it puts to him about a finding
@@ -1776,8 +1776,8 @@ func stamp(at time.Time) string { return at.UTC().Format(time.RFC3339Nano) }
 // askedByTheHarness reports a finding made by the Lead Product Manager's handling
 // of a question about scope the harness filed her: where it names the operator,
 // the harness puts its own question to him, built from the identifiers with her
-// words beside it (docs/designs/epic-mode-second-part.md, "What records the
-// answer on scope", point 6), so her words are not put to him as a second one.
+// words beside it (docs/designs/epic-mode-design.md, section 7, "What records
+// the answer on scope"), so her words are not put to him as a second one.
 func askedByTheHarness(action readmodel.OperatorAction, filed []report.Report) bool {
 	if action.ReportID == "" {
 		return false

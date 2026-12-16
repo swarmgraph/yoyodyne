@@ -1,7 +1,7 @@
 package orchestrator
 
 // GitHub's required checks as the merge queue's full check
-// (docs/designs/integration-through-a-merge-queue.md). Where the project has
+// (docs/designs/merge-queue-landing-through-github.md). Where the project has
 // switched on checks on CI, the harness reads the forge's required checks for
 // the queue candidate's own commit and records the reading on the generation
 // with the digest of the workflow files they ran from and the target the

@@ -321,8 +321,8 @@ type EpicHolding func(item string) (epic string, inside func(string) bool, err e
 
 // outsideEpic is why item may not be made to wait on open work, and empty where
 // it may: item is in a named epic and the work is outside it, so nothing would
-// start it without the operator (docs/designs/epic-mode-second-part.md, "An item
-// outside the epic that could block a member", point 4).
+// start it without the operator (docs/designs/epic-mode-design.md, section 5,
+// "An item outside the epic that could block a member").
 func (e EpicHolding) outsideEpic(item, waitsOn string) string {
 	if e == nil {
 		return ""

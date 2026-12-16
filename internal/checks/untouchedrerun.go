@@ -6,8 +6,8 @@ import (
 )
 
 // The one rerun of a failure confined to tests the change does not touch:
-// "What the harness does" and "The bounds" in
-// docs/designs/recoverable-and-terminal-failures.md. This file is the plan
+// "What the harness does" and the limit of one rerun
+// for each candidate commit, in section 3 of docs/designs/stopped-runs-design.md. This file is the plan
 // that decides it; the pipeline asks it, records the rerun on the run before
 // it starts, and has the runner launch it.
 //

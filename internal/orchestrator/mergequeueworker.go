@@ -1,8 +1,8 @@
 package orchestrator
 
-// The merge queue's worker, as far as verification: the "Harness-run queue"
-// section of docs/designs/integration-through-a-merge-queue.md up to, and not
-// including, promotion. The worker holds its queue's worker lease, takes the
+// The merge queue's worker, as far as verification: sections 6
+// and 7 of docs/designs/merge-queue-design.md up to, and not including,
+// landing (section 7.5). The worker holds its queue's worker lease, takes the
 // first entry still waiting in admission order, builds a candidate from the
 // target branch as it stands and the entry's approved head, records that as a
 // generation before anything judges it, and then runs the project's configured
@@ -708,8 +708,8 @@ func resumedSays(key runstate.MergeQueueKey, standing runstate.MergeQueueGenerat
 // change and was tried again is added to retried.
 //
 // with are the entries after entry that the candidate carries, applied in
-// order after it ("One candidate, checked and reviewed once" in
-// docs/designs/landing-code-changes-together.md, and a document candidate of
+// order after it (section 6.1, "A candidate of several entries", in
+// docs/designs/merge-queue-design.md, and a document candidate of
 // several, mergequeuedocumentbatch.go). The generation lists every entry with
 // the head applied for it, and the session that wrote each entry's change is
 // among those its reviewer must not be.

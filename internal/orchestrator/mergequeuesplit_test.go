@@ -1,9 +1,9 @@
 package orchestrator
 
 // A failed code candidate of several entries halved until the entry at fault
-// is found, through the queue's own worker, recovery and promotion: "When the
-// candidate fails", "The order while a split runs" and "A restart" in
-// docs/designs/landing-code-changes-together.md.
+// is found, through the queue's own worker, recovery and promotion: sections 6.2,
+// "When a candidate fails", and 6.3, "The order while a split runs, and a
+// restart", in docs/designs/merge-queue-design.md.
 
 import (
 	"context"

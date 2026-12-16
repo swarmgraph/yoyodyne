@@ -1,7 +1,7 @@
 package orchestrator
 
 // The merge step of "When main moves after a candidate was sent to GitHub"
-// (docs/designs/integration-through-a-merge-queue.md): a candidate's merge is
+// (docs/designs/merge-queue-landing-through-github.md): a candidate's merge is
 // asked for directly, never with merging when ready, under the promotion lease
 // and only after main was read at the candidate's base; GitHub refusing a head
 // behind main is a moved main, charged to nothing.

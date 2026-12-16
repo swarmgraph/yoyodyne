@@ -2,8 +2,8 @@ package runstate
 
 // The merge queue's durable half: which approved changes wait to integrate into
 // one target branch, in what order, and which process is the one that works the
-// queue. docs/designs/integration-through-a-merge-queue.md is the design; this
-// file is its "Durable admission and ownership" section, and keeps the mode
+// queue. docs/designs/merge-queue-design.md is the design; this
+// file is its admission, section 1, and keeps the mode
 // each entry was admitted in with the evidence it was chosen on; choosing the
 // mode is internal/queuemode's. mergequeuegeneration.go beside it keeps what
 // the worker verified, and mergequeuelanding.go what a promotion did to land

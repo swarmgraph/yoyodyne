@@ -1,9 +1,8 @@
 package runstate
 
 // A conflict resolution confined to the conflicting files, decision 4 of
-// docs/designs/approved-changes-that-no-longer-merge.md and "A resolved change
-// whose approval was of an earlier head" in
-// docs/designs/integration-through-a-merge-queue.md.
+// docs/designs/merge-queue-design.md, section 4.4, and "A resolved change
+// whose approval was of an earlier head" in section 1 of the same design.
 //
 // An approved change handed back because it no longer merged is resolved in a
 // new session. The harness compares the resolved head with Git's own merge of

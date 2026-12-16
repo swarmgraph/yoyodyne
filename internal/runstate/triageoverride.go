@@ -39,7 +39,7 @@ package runstate
 // Past the development manager's five, the Lead Product Manager may grant up to
 // MaxLeadCapGrants more for the item, each the same size as one of hers and each
 // with its reason, and the harness records it as her decision without the operator
-// typing anything (`docs/designs/stopped-run-recovery.md`, the ruling on raises
+// typing anything (`docs/designs/stopped-runs-design.md`, section 6, the ruling on raises
 // past the development manager's five). After MaxRoleCapRaises in all no role
 // raises an item's limit again. The operator's own override is not a role's and
 // is not counted against either bound. CrossedBy is what tells the three apart on

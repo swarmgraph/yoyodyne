@@ -2,8 +2,8 @@ package runstate
 
 // What a run recorded where execution.conflict_resolution_model reached its
 // first attempt at a conflict, and the trial that compares the two models on
-// such attempts (docs/designs/approved-changes-that-no-longer-merge.md,
-// decision 5; internal/orchestrator/conflictmodel.go decides it).
+// such attempts (docs/designs/merge-queue-design.md,
+// section 4.5; internal/orchestrator/conflictmodel.go decides it).
 //
 // As with the trial of starting developers on the cheaper model
 // (cheaperfirst.go), the trial keeps no store of its own: each attempt the

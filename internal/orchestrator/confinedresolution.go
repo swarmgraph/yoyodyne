@@ -1,9 +1,9 @@
 package orchestrator
 
 // A resolution confined to the conflicting files rejoins the merge queue with
-// one review: decision 4 of docs/designs/approved-changes-that-no-longer-merge.md,
-// and "A resolved change whose approval was of an earlier head" in
-// docs/designs/integration-through-a-merge-queue.md.
+// one review: section 4.4 of docs/designs/merge-queue-design.md,
+// and "A resolved change whose approval was of an earlier head" in section 1
+// of the same design.
 //
 // An approved change the queue handed back because it no longer merged is
 // resolved in a new session (conflictresolution.go). When that resolution

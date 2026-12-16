@@ -207,8 +207,9 @@ const onceMoreWait = 5 * time.Second
 // internal/recovery waits out, and a tracker call that did not answer in time
 // (beads.Unanswered). Anything else is an answer, and asking again earns the
 // same one. A checkout the harness's own Git time limit ended
-// (gitworktree.ErrCheckoutKilled) is one of those answers: the design for
-// recoverable and terminal failures holds it terminal, so it is not asked again.
+// (gitworktree.ErrCheckoutKilled) is one of those answers: "Local Git" under
+// "The boundaries" in section 2 of docs/designs/stopped-runs-design.md holds it
+// terminal, so it is not asked again.
 func passingFailure(err error) bool {
 	return recovery.Recoverable(err) || beads.Unanswered(err)
 }

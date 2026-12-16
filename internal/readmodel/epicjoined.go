@@ -12,8 +12,8 @@ import (
 
 // What joined an epic without the operator, by any of the four acts, and each
 // finding admitted naming it that did not join, which the harness asked him about
-// (docs/designs/epic-mode-second-part.md, "A finding admitted while epic mode is
-// on", points 6 and 10).
+// (docs/designs/epic-mode-design.md, section 5, "A finding admitted while epic
+// mode is on").
 
 // EpicJoined is one item that joined without the operator: what it came from, by
 // which act, and the reviewer's reason.

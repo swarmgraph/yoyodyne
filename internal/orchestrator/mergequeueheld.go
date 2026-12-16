@@ -1,7 +1,7 @@
 package orchestrator
 
 // Taking up approved changes the merge queue held: the "GitHub's own merge
-// queue" section of docs/designs/integration-through-a-merge-queue.md.
+// queue" section of docs/designs/merge-queue-landing-through-github.md.
 //
 // With execution.merge_queue on, a change whose target branch requires the
 // forge's own merge queue, or whose target's protection could not be read, is

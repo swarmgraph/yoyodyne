@@ -1,7 +1,7 @@
 package orchestrator
 
 // Checking the next merge queue candidate while the current one is still being
-// checked: decision 3 of docs/designs/merge-queue-pace.md.
+// checked: section 7.6 of docs/designs/merge-queue-design.md.
 //
 // While the worker runs the checks and the review of the first waiting entry's
 // candidate, it builds the next waiting entry's candidate on top of that

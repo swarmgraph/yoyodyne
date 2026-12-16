@@ -13,8 +13,8 @@ package runstate
 // an attempt of its own rather than out of the repair attempts the review
 // rounds draw on, because a run whose reviews spent those attempts would
 // otherwise stop with approved work it never got to bring up to date. The limit
-// is decision 3 of the design for approved changes that no longer merge
-// (docs/designs/approved-changes-that-no-longer-merge.md).
+// is section 4.3 of the merge queue design
+// (docs/designs/merge-queue-design.md).
 
 import (
 	"errors"

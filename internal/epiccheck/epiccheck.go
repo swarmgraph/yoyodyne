@@ -2,8 +2,8 @@
 // one decision, gives the project's declared checks' results on the commit it
 // reads, reserves the call in the epic's progress before it is made, and keeps the
 // answer a reviewer session that did none of the work gave for each thing the
-// description asks. docs/designs/epic-mode-second-part.md states the rule, under
-// piece 10.
+// description asks. docs/designs/epic-mode-design.md states the rule, in
+// section 6 (piece 10).
 package epiccheck
 
 import (

@@ -1,7 +1,7 @@
 package orchestrator
 
-// Waiting document entries landing together: "Waiting documents land
-// together" in docs/designs/integration-through-a-merge-queue.md.
+// Waiting document entries landing together: section 5.1, "Waiting
+// documents land together", in docs/designs/merge-queue-design.md.
 //
 // The document rule chooses the first document entry: an entry still to be
 // tried alone after a failed document candidate first, in that candidate's

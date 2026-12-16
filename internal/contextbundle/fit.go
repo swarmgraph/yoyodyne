@@ -180,8 +180,8 @@ var eventPassWording = fitWording{
 }
 
 // EventPassContext is the briefing a pass an event of a named epic started
-// begins from (docs/designs/epic-mode-second-part.md, "What a woken role is
-// sent: piece 14"): what PassContext keeps, without the rest of the queue — the
+// begins from (docs/designs/epic-mode-design.md, section 9, "What a woken
+// role is sent"): what PassContext keeps, without the rest of the queue — the
 // work items and the docket — and without what the product ships, its shipped
 // documentation and command help, which are not listed either. A closing note
 // says what was left out and how to read any of it by name.

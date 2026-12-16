@@ -1,7 +1,7 @@
 package orchestrator
 
 // A review that refused named entries of a candidate of several:
-// docs/designs/landing-code-changes-together.md, "When the candidate fails".
+// docs/designs/merge-queue-design.md, section 6.2, "When a candidate fails".
 // Those entries are handed back exactly as each would be if it had been
 // refused alone: each on its own landing record, to its own run, with its own
 // run's repair counters deciding what follows (decide). No other entry of the
@@ -147,8 +147,8 @@ func splitsDocumentCandidate(failure MergeQueueFailure) bool {
 // splitDocumentCandidate sets aside a document candidate of several entries
 // that failed with nothing naming the change at fault, and marks every entry
 // it carried to be tried as a candidate of its own, in the order it applied
-// them ("Waiting documents land together" in
-// docs/designs/integration-through-a-merge-queue.md). No entry is handed back
+// them (sections 5.1, "Waiting documents land together", and 6.2 of
+// docs/designs/merge-queue-design.md). No entry is handed back
 // and none is charged a repair: only an entry whose own candidate then fails is.
 //
 // Every mark is written before the generation is set aside, because once it

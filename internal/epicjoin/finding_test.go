@@ -13,8 +13,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
-// A finding admitted while epic mode is on: docs/designs/epic-mode-second-part.md,
-// "A finding admitted while epic mode is on".
+// A finding admitted while epic mode is on: docs/designs/epic-mode-design.md,
+// section 5, "A finding admitted while epic mode is on".
 
 const finding = "yoyodyne-found"
 

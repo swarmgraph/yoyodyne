@@ -104,11 +104,11 @@ func TestEveryStopCauseIsSortedByNameAndAnUnrecognisedOneIsAboutTheWork(t *testi
 }
 
 // The hold on new work leaves out only the causes outside the work, the bounds
-// step 1 of stopped-run-recovery places outside it, and the stops the operator
+// step 1 of stopped-runs-design (section 4) places outside it, and the stops the operator
 // or the development manager asked for. The harness's own
 // failures around a run, a dead process, a cancellation naming no origin, a
 // publishing failure, a record that names no cause, and an unrecognised cause
-// are counted (stopped-run-recovery, step 1, as ruled on October 19).
+// are counted (stopped-runs-design, section 4, step 1, as ruled on October 19).
 func TestTheHoldKeepsOutOnlyOutsideCausesAndStopsSomebodyAskedFor(t *testing.T) {
 	t.Parallel()
 

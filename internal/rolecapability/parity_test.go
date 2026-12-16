@@ -268,7 +268,7 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // The product manager's `grant` raises an item's limit on attempts once the
 // development manager's own five raises are used, up to five more and never past
 // ten in all. It is the architect's ruling for yoyodyne-ifd.432.25.12
-// (docs/designs/stopped-run-recovery.md): whether an item is worth more spending
+// (docs/designs/stopped-runs-design.md, section 6): whether an item is worth more spending
 // is a judgment of its worth against the other work waiting, which is hers, and
 // until this action existed the operator typed each such raise. It is held under
 // backlog.admit, which only she holds, with no lane-scoped name.

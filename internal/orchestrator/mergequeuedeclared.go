@@ -2,7 +2,7 @@ package orchestrator
 
 // The checks a project declares for the harness's merge queue
 // (config.MergeQueueChecks), and the narrowed race check the queue adds for a
-// change that owes one (docs/designs/merge-queue-pace.md, decision 1).
+// change that owes one (docs/designs/merge-queue-design.md, section 7.1).
 //
 // A project that declares none has every configured check run whole on the
 // candidate, as the queue always did. A project that declares a list has

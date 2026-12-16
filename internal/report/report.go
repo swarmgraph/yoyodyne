@@ -341,15 +341,15 @@ const ScopeQuestionRun = "epic-join:"
 // question about scope named him. The harness writes it from the identifiers,
 // with her words beside it, so it is said to the operators directly, once, and
 // her handling is not said to him as a question of its own
-// (docs/designs/epic-mode-second-part.md, "What records the answer on scope",
-// points 5 and 6).
+// (docs/designs/epic-mode-design.md, section 7, "What records the answer on
+// scope").
 const ScopeOperatorQuestionRun = "epic-operator-question:"
 
 // FindingOperatorQuestionRun opens the run identifier of the one question the
 // harness puts to the operator about a finding the Lead Product Manager admitted
 // naming an open epic, where it did not join. It is said to the operators
-// directly, once, as the question above is (docs/designs/epic-mode-second-part.md,
-// "A finding admitted while epic mode is on", point 6).
+// directly, once, as the question above is (docs/designs/epic-mode-design.md,
+// section 5, "A finding admitted while epic mode is on").
 const FindingOperatorQuestionRun = "epic-finding-question:"
 
 // HeldDocumentQuestionRun opens the run identifier of the one question the

@@ -31,7 +31,8 @@ import (
 // check read that way is handled exactly as a check with no reading is. A
 // reading only ever describes a check's failure; it never changes whether the
 // check passed. The design that asks for it is "A check that fails only in
-// tests the change does not touch" in docs/designs/recoverable-and-terminal-failures.md.
+// tests the change does not touch", section 3 of
+// docs/designs/stopped-runs-design.md.
 
 // The named groups a reading's expressions are read by.
 const (

@@ -1,7 +1,7 @@
 package gitworktree
 
 // Comparing a resolved conflict with Git's own merge, for decision 4 of
-// docs/designs/approved-changes-that-no-longer-merge.md: a resolution is
+// docs/designs/merge-queue-design.md, section 4.4: a resolution is
 // confined to the conflicting files when every other file is exactly as Git's
 // merge of the approved head onto the same target leaves it.
 

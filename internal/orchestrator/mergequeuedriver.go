@@ -1,6 +1,6 @@
 package orchestrator
 
-// What works the merge queues. docs/designs/integration-through-a-merge-queue.md
+// What works the merge queues. docs/designs/merge-queue-design.md
 // is the design; the worker (mergequeueworker.go), the promoter
 // (mergequeuepromotion.go) and recovery (mergequeuerecovery.go) are the parts,
 // and this is the loop that takes one queue through them until it has nothing

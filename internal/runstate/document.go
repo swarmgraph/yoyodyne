@@ -520,7 +520,7 @@ func (s *Store) DocumentRuns(id string) ([]State, error) {
 // chosen by the run index. A document run is filed under its own run
 // identifier, so Runs never finds it for the item it answers; epic status asks
 // this to find the document that is a closed ruling or design member's change
-// (docs/designs/epic-mode-second-part.md, "When a member is done"). A record
+// (docs/designs/epic-mode-design.md, section 4, "When a member is done"). A record
 // that will not read is left out rather than refusing the listing, as for
 // DocumentRuns: a document missed leaves its member named for the Lead Product
 // Manager, which is what status says without this.
