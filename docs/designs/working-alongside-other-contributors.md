@@ -42,22 +42,22 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
+checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
 built: partly built
 parent: merge-queue
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:03:54.523352Z
-    reason: 'Applies the approved amendment 994920b6 from the developer building yoyodyne-oa9od: the time of the newest feedback already handled decides only where reading of new feedback starts, and only a recorded identifier marks feedback as handled, as point 5 of the December 15 failures decision requires. Old records without identifiers keep the last-push fallback. The section 3 link fix for yoyodyne-lssw.3 follows as a separate revision on top of this one.'
+    at: 2026-12-16T03:59:14.510035Z
+    reason: 'yoyodyne-lssw.3: the link for withdrawing a pull request''s merge authority before a rewrite now points at section 9 of the merged merge queue design, which states that rule, instead of the old merge queue design being retired. No other wording changes. This was the design''s only link to the old merge queue designs.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-16T03:03:54.523352Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6207, for document-6207.1 under the automatic approval policy
+    at: 2026-12-16T03:59:14.510035Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6208, for document-6208.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
@@ -133,7 +133,7 @@ A run that has ended, or whose checkout has been cleared, cannot take a repair r
 ## 3. Merges by other contributors
 
 - **Before each run.** Every developer run starts from a target the harness has just fetched from the remote. If the fetch fails, the run starts from the last fetched target. The run's record names that target, the failed fetch, and how old the target is. Landing never trusts the base anyway, so a stale base costs at most a replay. A flaky network never stops a run, under the operating rule on networks.
-- **Waiting pull requests.** When a check finds that the target has moved past a pull request the factory is waiting on, the harness brings that pull request up to date. It first withdraws the pull request's merge authority, as [the merge queue design](integration-through-a-merge-queue.md) requires before any rewrite. It then replays the change onto the new target, runs the configured checks and the independent reviewer on the replayed head, and pushes that head. This happens at most once per check for each pull request. A pull request a person is already merging is left alone: the harness reads its state immediately before the push, and does not push over a merge in progress.
+- **Waiting pull requests.** When a check finds that the target has moved past a pull request the factory is waiting on, the harness brings that pull request up to date. It first withdraws the pull request's merge authority, as [the merge queue design](merge-queue-design.md#9-failure-withdrawal-recovery-and-switching-off) requires before any rewrite. It then replays the change onto the new target, runs the configured checks and the independent reviewer on the replayed head, and pushes that head. This happens at most once per check for each pull request. A pull request a person is already merging is left alone: the harness reads its state immediately before the push, and does not push over a merge in progress.
 - **A conflict while bringing a pull request up to date** is a repair round, given to the developer with the conflicting paths named. It is counted against a limit of its own, three rounds, and not against the item's repair budget, because another contributor's work caused it. Once that limit is spent, the run goes to the development manager with the change kept.
 
 ## 4. A limit on pull requests waiting for a person
