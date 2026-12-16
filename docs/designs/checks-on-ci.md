@@ -9,25 +9,25 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
+checked_at: 53666ccf33fb2bee0e8e3e9c23b694fd7a626481
 parent: checks
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T20:55:06.424465Z
-    reason: 'Approved amendment-915e4b68: the line said reading main''s result from the forge waits on a ruling this design will carry. The ruling is in the main-checks-from-the-forge design, and once yoyodyne-ifd.429.306 closes the work is built. The line moves to the built list and points to that design. Nothing else changes. Read at main 7398b1fe.'
+    at: 2026-12-16T03:35:56.4271Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): this design''s two links to integration-through-a-merge-queue, which is being retired, now point at the designs that hold those rules. The second review of a queue candidate points at section 7 of the merged merge queue design. GitHub''s required checks as the queue''s full check point at merge-queue-landing-through-github, and that bullet''s label becomes ''The merge queue''. No rule changes. Read at main 662a02c4.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-08T15:14:59.734676Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5664, for document-5664.1 under the automatic approval policy
+    at: 2026-12-16T03:35:56.4271Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6214, for document-6214.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
 
-Part of: checks
+Part of: overview > checks
 
 Without this design every change is tested in full on this machine before review (`make fmtcheck`, `make test`, `make race`, `make vet`, 15 to 30 minutes or more when four runs go at once, and the main cause of checks stopped by their time limit), and then again by CI. The repository is public, so CI time costs nothing. Mason directed on October 5 that most of a run's testing move to CI. This design says how, and how to switch back. This repository has run with the switch on since its configuration was written (`.yoyodyne/config.yaml`, `execution.ci_checks`).
 
@@ -83,7 +83,7 @@ The configuration is refused when it is read if `enabled` is true and the projec
 2. **The short local check.** When the developer submits, the harness runs the checks named in `local` on the candidate commit, on this machine. A failure goes back to the developer as any failed check does. These checks are not heavy unless the project declares them so, so they take no permit under the capacity design for heavy checks.
 3. **The push.** When the short check passes, the harness pushes the run's branch and opens its pull request as a draft, or updates it. No agent pushes; the harness does, as it already does at publication. The pushed commit is the candidate commit, recorded by its identity.
 4. **The wait.** The run waits for every check in `required` to finish on that exact commit. The run is shown as waiting for CI, with the time waited, on the dashboard and in `yoyo status`.
-5. **Review.** Review starts only when every required check has passed on that commit. A reviewer never sees a change CI rejected. The reviewer's evidence includes each required check's name, result and the commit it ran on. This is the review before integration. A merge queue candidate, whose change has already passed this review, is reviewed again as [the merge queue design](integration-through-a-merge-queue.md) says, described under How this fits the other designs below.
+5. **Review.** Review starts only when every required check has passed on that commit. A reviewer never sees a change CI rejected. The reviewer's evidence includes each required check's name, result and the commit it ran on. This is the review before integration. A merge queue candidate, whose change has already passed this review, is reviewed again as section 7 of [the merge queue design](merge-queue-design.md) says, described under How this fits the other designs below.
 6. **After approval.** The pull request is marked ready, and integration proceeds as configured.
 
 For this repository, `local` holds formatting, vet, a build, and a target that runs the tests only macOS exercises (the keychain, launchd, file system and process handling), each written as the exact command from this repository's `checks` list. CI runs on Ubuntu and cannot stand in for those tests, so they stay local unless the CI workflow gains a macOS job. `required` names only jobs this repository's CI workflow has: `test`, `race` and `vet`.
@@ -141,7 +141,7 @@ With the switch on, the developer cannot run the full suite before handing to re
 
 ## How this fits the other designs
 
-- **Integration through a merge queue.** Every stage where the harness runs checks follows the switch, not only the stage before review. A queue candidate is checked as [the merge queue design](integration-through-a-merge-queue.md) says in its section on GitHub's required checks as the queue's full check: the short local check, then the harness pushes the candidate and the required checks run on that exact commit. Where the race check is owed and none of the required checks is a race check, the queue also runs the narrowed local race check the project declares for the queue on the candidate, so no change lands without a race check having seen it. This repository requires `race`, so it does not run here. At the queue stage the second review runs beside the wait rather than after it, because the change has already passed review and its full checks once, so a failure on CI at that stage is rare and waiting would lengthen every entry's turn; a failing required check stops that review. A replayed revision with the queue off gets the short local check, then the harness pushes it and waits for the required checks on that commit before its review; this replay path is not built. Where the replayed revision is the commit already reviewed on an unchanged base, its evidence already exists and nothing runs again. The promotion lease is never held during a CI wait.
+- **The merge queue.** Every stage where the harness runs checks follows the switch, not only the stage before review. A queue candidate is checked as [merge queue: landing through GitHub](merge-queue-landing-through-github.md) says in its section on GitHub's required checks as the queue's full check: the short local check, then the harness pushes the candidate and the required checks run on that exact commit. Where the race check is owed and none of the required checks is a race check, the queue also runs the narrowed local race check the project declares for the queue on the candidate, so no change lands without a race check having seen it. This repository requires `race`, so it does not run here. At the queue stage the second review runs beside the wait rather than after it, because the change has already passed review and its full checks once, so a failure on CI at that stage is rare and waiting would lengthen every entry's turn; a failing required check stops that review. A replayed revision with the queue off gets the short local check, then the harness pushes it and waits for the required checks on that commit before its review; this replay path is not built. Where the replayed revision is the commit already reviewed on an unchanged base, its evidence already exists and nothing runs again. The promotion lease is never held during a CI wait.
 - **Checks stopped by their time limit.** The 60 minute stage limit and scaling for machine load apply to local checks only. The CI wait has its own `wait_limit`. A run stopped during the wait continues at the wait. Failing tests are recorded for a CI failure as for a local one.
 - **Capacity for heavy checks.** The full suite on CI takes no permit. The short check takes one only if declared heavy. The narrowed race check at the queue stage, where it runs, takes one as any heavy local check does, and so does the fallback.
 - **Choosing checks by change.** The harness narrows local checks before review, so with the switch on it narrows the short check and the fallback. The harness never narrows CI. The repository's own race job skips a change that is only documents, through `scripts/race-skip.sh`; that is one of the existing filters the design for choosing checks moves into its one policy.

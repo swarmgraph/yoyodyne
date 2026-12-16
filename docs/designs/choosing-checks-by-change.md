@@ -7,26 +7,26 @@ supports:
 covers:
     - internal/checks/narrow.go
     - internal/checks/paths.go
-checked_at: 716ed1917a6d473c8883676512a19c76da8714e0
+checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
 built: partly built
 parent: checks
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T18:07:23.235603Z
-    reason: 'For the coverage headers work. Read whole with the narrowing and path pattern code at main 080e2249. Corrects how narrowing works today: one environment variable every check is given, importers and test importers already added for every platform, and the whole module also for go.mod, go.sum, vendor, a root that is no module, and unreadable imports. Records the November 27 ruling that the Go reading moves behind this repository''s declared Go analyser rather than into the shared policy, with that alternative rejected. Covers the narrowing and path pattern files.'
+    at: 2026-12-16T03:07:31.445494Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3). This section linked to two of the four designs being retired, integration through a merge queue and the merge queue''s pace. Read at main 662a02c4: the merged merge queue design''s section on which checks a candidate runs now states the declared list, the narrowed race check and why the full race check left the queue''s run on every candidate, and the kept GitHub landing design states the conditions for GitHub''s required checks. Only those two lines change; the two links under ''What is never narrowed'' are revised separately.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-08T06:41:52.378206Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5599, for document-5599.1 under the automatic approval policy
+    at: 2026-12-16T03:07:31.445494Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6209, for document-6209.1 under the automatic approval policy
 ---
 # Choosing checks by what a change touches, through one shared policy
 
-Part of: checks
+Part of: overview > checks
 
 This design says how a developer run's checks may be narrowed to what a change can affect, without ever letting a change land on less verification than it needs. It serves the v1 goal of a traceable chain from the brief through work, code changes and verification: every check a run narrows or skips is recorded with the reason, so the record of what verified a change stays complete. It also serves the goal that the harness supports any language: the harness's own selection code knows only path rules and an analyser command a project declares, and nothing about Go.
 
@@ -183,8 +183,8 @@ Coverage, CPU time and wall time are measured separately, before and after, and 
 - **[Repeated checks](repeated-checks.md)** removes true duplicate runs of the same commit. The getting started check is already narrowed locally by its own path check today; it moves into this policy with the other filters.
 - **[Checks on CI](checks-on-ci.md)** keeps a short local check; tests that only behave correctly on macOS stay in it unless CI gains a macOS job. With it switched on, GitHub's required checks on the candidate commit can show case 2's full check.
 - **[Capacity for heavy checks](heavy-check-capacity.md)** bounds how many heavy checks run at once; shadow runs count against it.
-- **[Integration through a merge queue](integration-through-a-merge-queue.md)** is the switch that decides whether case 1 or one of cases 2 to 4 above applies. Its queue runs the declared list and the narrowed race check that case 2 names, and its section on GitHub's required checks sets the conditions under which those checks stand as the queue's full check.
-- **[The merge queue's pace](merge-queue-pace.md)** is why case 2 no longer needs the full race check on every candidate.
+- **[The merge queue](merge-queue-design.md)** is the switch that decides whether case 1 or one of cases 2 to 4 above applies. Its section on which checks a candidate runs says that its queue runs the declared list and the narrowed race check that case 2 names, and why the full race check no longer runs on every candidate.
+- **[Merge queue: landing through GitHub](merge-queue-landing-through-github.md)** sets, in its section on GitHub's required checks as the queue's full check, the conditions under which those checks stand as the queue's full check.
 - **[The document landing route](document-landing-route.md)** already runs only the checks that read documents for a change confined to documents, so this design does not handle that case.
 
 ## Alternatives rejected

@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 45
+revision: 46
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:54:03.729323Z
-    reason: 'Merging the stopped run designs (yoyodyne-lssw.3): the one link in this design to the old recoverable and terminal failures design now points to section 2 of the merged stopped runs design, which holds the same rules. Nothing else in the section changes, and nothing anyone builds changes.'
+    at: 2026-12-16T03:38:21.146704Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the link to integration through a merge queue, which is being retired, now points to the merged merge queue design, which states every rule it held that still applies. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 45
+    revision: 46
     by: harness
-    at: 2026-12-15T15:54:03.729323Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6098, for document-6098.1 under the automatic approval policy
+    at: 2026-12-16T03:38:21.146704Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6216, for document-6216.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -181,7 +181,7 @@ Publishing is off by default, and a project turns it on under `approvals.publish
 
 A repository with no such remote publishes nothing and behaves exactly as a purely local project does. That is a property of the repository rather than a misconfiguration, so it is reported on the run and never fails it. A project that asked to publish but has no forge CLI, or an unauthenticated one, is a configuration failure instead, refused before any item is claimed — a harness that quietly stopped publishing would be indistinguishable from one that had nothing to publish.
 
-A project that publishes may also turn on the harness's merge queue, `execution.merge_queue`. The switch decides the path a reviewed change takes to the target branch, and the two paths are not mixed for one change. [The merge queue design](integration-through-a-merge-queue.md) governs the path with the switch on; this section summarises it and does not restate it. With the switch on:
+A project that publishes may also turn on the harness's merge queue, `execution.merge_queue`. The switch decides the path a reviewed change takes to the target branch, and the two paths are not mixed for one change. [The merge queue design](merge-queue-design.md) governs the path with the switch on; this section summarises it and does not restate it. With the switch on:
 
 - **No pull request is opened for the run branch.** Every developer invocation is still committed, as below, but the developer phase opens no pull request and the reviewer's approval asks the forge to merge nothing. The candidate the queue builds is the only pull request the change has. A second pull request ready to merge would let a person merge the change before the queue's checks and review had finished on the commit that will land.
 - **The queue builds a candidate on the target as it stands.** It replays the approved change onto the current target, runs the checks on that commit, and has it reviewed again, because a change on a moved base is a new candidate revision, as [local branches](#local-branches) says.
