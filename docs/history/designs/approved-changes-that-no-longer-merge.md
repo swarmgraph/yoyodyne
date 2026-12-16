@@ -6,39 +6,22 @@ supports:
     - v1-goals
     - operations-goals
     - milestone-goals
-covers:
-    - internal/runstate/mergequeue.go
-    - internal/orchestrator/mergequeueorder.go
-    - internal/orchestrator/mergequeueworker.go
-    - internal/orchestrator/mergequeuehold.go
-    - internal/orchestrator/mergequeueconflictwait.go
-    - internal/orchestrator/confinedresolution.go
-    - internal/runstate/confinedresolution.go
-    - internal/runstate/conflictwait.go
-    - internal/runstate/landingattempts.go
-    - internal/orchestrator/conflictmodel.go
-    - internal/config/conflictmodel.go
-    - internal/runstate/conflictmodel.go
-checked_at: e5004aa97cd5d8ef161f40b4ae7d7139d26582da
 built: built
-parent: merge-queue
-status: active
-revision: 5
+status: retired
+revision: 6
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-15T15:50:57.918823Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, and it cannot be retired while this design links to it. The one link now points to the merged stopped runs design, which already states the three attempts decision 3 rules. Nothing else in the section changes.
+    at: 2026-12-16T05:29:05.37264Z
+    reason: 'Merging the merge queue designs into one per subject (yoyodyne-lssw.3): the merged merge queue design now carries what this design said about approved changes that no longer merge, including the conflict hand-back, the confined resolution and its review. No document outside the history folder links here; documents-pass names it only in a plain-text list.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-15T15:50:57.918823Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6097, for document-6097.1 under the automatic approval policy
+    at: 2026-12-16T05:29:05.37264Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6230, for document-6230.1 under the automatic approval policy
 ---
 # Purpose
-
-Part of: overview > merge-queue
 
 This design answers how an approved change that no longer merges gets back onto main with less repair and review spending (yoyodyne-ifd.429.294). It serves the goal that spend follows the work, and keeps the goal that every change is reviewed, by a role that did not write it, before it is integrated. Every landed change keeps its checks and independent review on the exact revision that lands.
 
