@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: one-owner-for-each-guarantee
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T19:55:58.490507Z
-    reason: The order-of-events tests (yoyodyne-ifd.428.126.9) landed on main; item 14's status is read from internal/runstate/orderofevents_test.go at 037c0fe and now says partly built, naming what the suite covers and what it cannot cover yet.
+    at: 2026-12-16T07:25:30.502663Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): item 17''s link to choosing checks by change now points to the merged checks design''s section on what narrows today, which states the same rules; nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-15T19:55:58.490507Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6151, for document-6151.1 under the automatic approval policy
+    at: 2026-12-16T07:25:30.502663Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6245, for document-6245.1 under the automatic approval policy
 ---
 # Moving onto one owner for each guarantee: the order of migration and the items it rules
 
@@ -62,7 +62,7 @@ What is built of each item was read from the code at main 697f81f62 on November 
 16. Each other path that runs checks moves onto the runner, one an item, shrinking the list: heavy checks, kept checks, landing checks, path checks, queued checks on the forge, the harness's check of its own build, and the repair of a forge check.
    Not built.
 17. One plan decides which checks run, whether each is whole or narrowed, and whether it runs here or on the forge, with the reason for each. The selection policy of choosing checks by change and the switch of checks on CI are both read there. This repository's race check points 1 and 3 are built on it: its declaration of what counts as Go code changing, the narrowed race before review, and the four cases for what verifies the merge candidate, with what each case has to show and the local run where it is not shown.
-   Not built as one plan. What runs today is described in [choosing checks by change](choosing-checks-by-change.md).
+   Not built as one plan. What narrows today is described in [the checks design's section on narrowing](checks-design.md#what-narrows-today).
 18. What a result proves: the result record with the five things that make two runs the same run, written through one narrow update. It includes the rule that a revision none of whose checks ran is not integrated, and the report for a finish record that failed to save (yoyodyne-ifd.429.77).
    Not built.
 19. When a result is kept or a check runs again: kept results, the single rerun of failures in untouched tests (the pieces of yoyodyne-ifd.429.87), reruns of a check stopped by its time limit, and keeping a result across commits by the analyser's answer, in shadow first. This repository's race check point 2 is built on it.
