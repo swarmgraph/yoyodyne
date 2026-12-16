@@ -14,22 +14,22 @@ covers:
     - internal/readmodel/mergequeueforgechecks.go
     - internal/publish/queuecapability.go
     - internal/queuemode
-checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
+checked_at: 0062d3594ad7ccd5c3a9ed9344638c9770221add
 built: partly built
 parent: merge-queue
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:14:58.429489Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): every link to integration through a merge queue, which is being retired, now points to the merged merge queue design. The five build pieces for reading GitHub''s required checks, which were listed in the old design as its pieces 3 to 7, are now listed here, because the merged design does not number them. No rule changes.'
+    at: 2026-12-16T07:35:23.090062Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): the three links in this section to checks on CI and to choosing checks by change, both being retired, now point to the matching sections of the merged checks design, and the two mentions of build piece 8 of checks on CI, which the merged design does not number, now say what that piece was: turning checks on CI on in this repository''s configuration. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-16T03:14:58.429489Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6212, for document-6212.1 under the automatic approval policy
+    at: 2026-12-16T07:35:23.090062Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6248, for document-6248.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -93,14 +93,14 @@ A reviewer can check:
 
 # GitHub's required checks as the queue's full check
 
-Where the project has switched on checks on CI, as [checks on CI](checks-on-ci.md) describes, GitHub's required checks run on every commit the harness pushes, including a queue candidate. Running the full local checks on that candidate as well would check the same commit twice. Under that switch, the required GitHub checks on the candidate commit stand as the queue's full check, but only when all of these hold:
+Where the project has switched on checks on CI, as [section 1 of the checks design](checks-design.md#1-where-checks-run-the-switch-for-checks-on-ci) describes, GitHub's required checks run on every commit the harness pushes, including a queue candidate. Running the full local checks on that candidate as well would check the same commit twice. Under that switch, the required GitHub checks on the candidate commit stand as the queue's full check, but only when all of these hold:
 
 - the harness itself read the check results for the exact candidate commit, not for the pull request's head or any other commit;
 - every check the target branch requires passed; one missing, pending, failed or neutral counts as not passed;
 - the digest of each workflow file the required checks ran from is recorded with the result, so a later reader can tell what ran;
 - the target stayed at the candidate's recorded base from the push until the merge.
 
-The local run then keeps only the quick checks GitHub does not run: formatting, vet, build, the tests that need macOS, and, while the target requires no race check of its own, the race check narrowed to what the candidate touches as [choosing checks by change](choosing-checks-by-change.md) describes.
+The local run then keeps only the quick checks GitHub does not run: formatting, vet, build, the tests that need macOS, and, while the target requires no race check of its own, the race check narrowed to what the candidate touches as [the race check on a merge candidate](checks-design.md#the-race-check-on-a-merge-candidate), in the checks design, describes.
 
 The review runs beside the wait for GitHub's checks, and a failing required check stops the review. A required check that never started, was cancelled or was skipped is asked to run again once. If it still has not passed, the harness runs the full local checks on the candidate instead, records why, and spends no repair attempt.
 
@@ -143,9 +143,9 @@ Rejected:
 
 **What must have landed first.** The setting, off by default (yoyodyne-ifd.429.76.1); reading GitHub's required checks for the exact candidate commit, with workflow digests and the base recorded (yoyodyne-ifd.429.185); the quick local checks, with the review beside the wait (yoyodyne-ifd.429.186); CI results counting only for the exact candidate commit and shown to the reviewer (yoyodyne-ifd.429.76.7); and confirming the merge commit after landing (yoyodyne-ifd.429.187). Each lands with the setting off, so nothing about the queue changes until the switch.
 
-**When the trial starts.** The trial starts with the landing of the change that turns the setting on for this repository (yoyodyne-ifd.429.76.8), and that change may land only once every piece above is on main and the check below has been made. Build piece 8 of [checks on CI](checks-on-ci.md) landing does not start it. The reason: until confirming the merge commit is on main, a landing through GitHub whose revision differs from the one that was checked goes unnoticed, so a trial started earlier would count as successes landings that nobody confirmed.
+**When the trial starts.** The trial starts with the landing of the change that turns the setting on for this repository (yoyodyne-ifd.429.76.8), and that change may land only once every piece above is on main and the check below has been made. The earlier change that turned checks on CI on in this repository's configuration, as [section 1 of the checks design](checks-design.md#1-where-checks-run-the-switch-for-checks-on-ci) shows it, does not start it. The reason: until confirming the merge commit is on main, a landing through GitHub whose revision differs from the one that was checked goes unnoticed, so a trial started earlier would count as successes landings that nobody confirmed.
 
-**Checked once before the switch.** Changes have already landed through GitHub pull requests since build piece 8 of checks on CI landed, without the merge commit being confirmed. Once confirming the merge commit is on main, it is run once over each of those landings. A landing whose merge commit's first parent is not its recorded base, or whose files differ from its candidate's, is filed as a critical report, and the switch waits until each such report is settled.
+**Checked once before the switch.** Changes have already landed through GitHub pull requests since checks on CI were turned on in this repository's configuration, without the merge commit being confirmed. Once confirming the merge commit is on main, it is run once over each of those landings. A landing whose merge commit's first parent is not its recorded base, or whose files differ from its candidate's, is filed as a critical report, and the switch waits until each such report is settled.
 
 **The order of the switch.**
 
