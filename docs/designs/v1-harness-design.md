@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 48
+revision: 49
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T05:24:12.173854Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): this section''s link to integration-through-a-merge-queue, which is being retired, now points at the merged merge queue design. No other line changes. The recovery section''s link is revised next. Read at main 9fb23591.'
+    at: 2026-12-16T05:33:24.269694Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the recovery section''s link to integration-through-a-merge-queue, which is being retired, now points at section 9 of the merged merge queue design, which covers recovery. No other line changes. Read at main d6d42abf.'
 approved:
     policy: approvals.designs
-    revision: 48
+    revision: 49
     by: harness
-    at: 2026-12-16T05:24:12.173854Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6227, for document-6227.1 under the automatic approval policy
+    at: 2026-12-16T05:33:24.269694Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6232, for document-6232.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -270,7 +270,7 @@ Which failures at a boundary are waited out, which are answers handed on at once
 
 What a finished run can still owe the forge depends on the merge queue switch, `execution.merge_queue`, and the two cases are settled differently.
 
-**With the merge queue on**, a finished run never owes the forge a queued merge, because the harness never asks the forge to merge later: it merges a candidate directly, under the target branch's promotion lease, after reading that the target still stands at the candidate's base. What can still be outstanding after a restart is an approved change waiting in the queue, or a candidate sent to the forge whose landing is not yet confirmed. Reconciliation settles neither itself. It leaves both to the queue, which reads where the target stands before it acts: a candidate the forge reports merged has landed once the target holds its merge commit, and the local target is then caught up onto that commit under the promotion lease; a candidate whose target moved returns to draft and is rebuilt on the new target, with no repair attempt spent. What the queue does with each entry after a restart, and with an entry that cannot be rebuilt cleanly, is [the merge queue design](integration-through-a-merge-queue.md)'s to say.
+**With the merge queue on**, a finished run never owes the forge a queued merge, because the harness never asks the forge to merge later: it merges a candidate directly, under the target branch's promotion lease, after reading that the target still stands at the candidate's base. What can still be outstanding after a restart is an approved change waiting in the queue, or a candidate sent to the forge whose landing is not yet confirmed. Reconciliation settles neither itself. It leaves both to the queue, which reads where the target stands before it acts: a candidate the forge reports merged has landed once the target holds its merge commit, and the local target is then caught up onto that commit under the promotion lease; a candidate whose target moved returns to draft and is rebuilt on the new target, with no repair attempt spent. What the queue does with each entry after a restart, and with an entry that cannot be rebuilt cleanly, is [the merge queue design](merge-queue-design.md#9-failure-withdrawal-recovery-and-switching-off)'s to say.
 
 **With the merge queue off**, a merge the forge queued is the one thing a finished run can still owe, and it is settled the same way as the rest. Reconciliation asks the forge what became of it, and there are three answers. If the forge merged, the publication finishes exactly as it would have inside the run: the remote target is confirmed to carry the promotion, the merge commit is recorded, the local target is caught up onto it under the target branch's promotion lease, and the branch the merge consumed is deleted on both sides. If the forge is still holding the merge, nothing is decided and a later sweep asks again. If the forge dropped it, the harness never merges past what stopped it: administrator override is never used, and a requirement only a person can satisfy is never asked again — that becomes an *outstanding publication* named on the work item, for a person.
 
