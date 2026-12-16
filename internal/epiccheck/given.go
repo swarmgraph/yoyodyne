@@ -215,8 +215,8 @@ type EnvironmentRan struct {
 
 // testsOwed runs, on each commit the check reads, the test of each environment
 // whose test passed in the epic's runs where no such pass stands for that
-// commit, and answers what each gave (docs/designs/epic-mode-second-part.md,
-// "An environment's test, such as the browser test"). An environment whose test
+// commit, and answers what each gave (docs/designs/epic-mode-design.md,
+// section 6, "An environment's test, such as the browser test"). An environment whose test
 // no run passed is not run, and neither is one a pass stands for, which is given
 // as it is. The epic's runs are a member's and those of an item the operator
 // took out (Environment): the item's pass shows the epic used the test, and its

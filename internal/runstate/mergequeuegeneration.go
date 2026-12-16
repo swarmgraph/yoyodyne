@@ -1,7 +1,7 @@
 package runstate
 
 // What the merge queue's worker verified, kept beside the queue's record:
-// docs/designs/integration-through-a-merge-queue.md, "Harness-run queue". An
+// docs/designs/merge-queue-design.md, sections 6.1 and 7. An
 // admitted entry is verified as a generation — one candidate built from one
 // target base and the entry's approved head — and the protected-path gate, the
 // checks and the review are each recorded against that generation's binding, a
@@ -83,7 +83,7 @@ type MergeQueueCheckConfiguration struct {
 	// ForgeChecks is the forge's required checks that stand in for the full
 	// local run, set only where checks on CI chose the quick local checks as
 	// Commands ("GitHub's required checks as the queue's full check" in
-	// docs/designs/integration-through-a-merge-queue.md). A candidate verified
+	// docs/designs/merge-queue-landing-through-github.md). A candidate verified
 	// by such a configuration lands only where those checks passed on its own
 	// commit (Gate). They are part of the digest, so a configuration that adds
 	// or drops them is a different check set.
@@ -392,7 +392,7 @@ type MergeQueueSelection struct {
 	// SharedWith are the further code entries that share the chosen entry's
 	// candidate, in the order they were chosen, and NotShared each waiting
 	// entry passed over for it with the reason
-	// (docs/designs/landing-code-changes-together.md). The candidate is built,
+	// (docs/designs/merge-queue-design.md, section 5.2). The candidate is built,
 	// checked, reviewed and landed with the chosen entry and every entry in
 	// SharedWith together; the generation's Entries list them as applied, and
 	// leaves out one whose head would not merge, which is handed back alone.
@@ -405,8 +405,8 @@ type MergeQueueSelection struct {
 	// document entries the candidate carries with the chosen entry, which are
 	// built, checked, reviewed and landed with it, and NotShared each waiting
 	// document left for the next document candidate with the reason
-	// ("Waiting documents land together" in
-	// docs/designs/integration-through-a-merge-queue.md).
+	// (section 5.1, "Waiting documents land together", of
+	// docs/designs/merge-queue-design.md).
 	SharedWith []string                  `json:"shared_with,omitempty"`
 	NotShared  []MergeQueueNotSharedWith `json:"not_shared,omitempty"`
 }
@@ -1535,7 +1535,7 @@ func readGenerations(queueRoot *repowrite.PinnedRoot, name string) ([]byte, erro
 }
 
 // MergeQueueCIEvidence is the forge's required checks as the harness read them
-// for a generation's candidate commit (docs/designs/integration-through-a-merge-queue.md,
+// for a generation's candidate commit (docs/designs/merge-queue-landing-through-github.md,
 // "GitHub's required checks as the queue's full check"). Commit is the commit
 // asked about, which is always the generation's candidate and never the pull
 // request's head; Base is the target the candidate was built on, and

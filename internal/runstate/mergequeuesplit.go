@@ -1,8 +1,8 @@
 package runstate
 
 // A code candidate of several entries that failed, cut into parts:
-// docs/designs/landing-code-changes-together.md, "When the candidate fails"
-// and "A restart". The split is written on the failed candidate's generation
+// docs/designs/merge-queue-design.md, section 6.2, "When a candidate fails",
+// and section 6.3, "The order while a split runs, and a restart". The split is written on the failed candidate's generation
 // (MergeQueueGeneration.Split), beside its invalidation, before the first part
 // is built: the parts in order, and why the candidate was split. Each entry it
 // cut has a mark on its own landing record naming that generation

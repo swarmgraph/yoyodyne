@@ -1,9 +1,8 @@
 package orchestrator
 
 // What people say on a member's merged pull request while the operator's naming
-// of its epic is open: docs/designs/epic-mode-second-part.md, piece 11, its
-// second bullet and "Which pull requests are read, and for how long", points 2 to
-// 5. Every other reader of pull request feedback skips a pull request that is no
+// of its epic is open: docs/designs/epic-mode-design.md, section 7
+// (piece 11), its second bullet. Every other reader of pull request feedback skips a pull request that is no
 // longer open, so this is the only one that reads a merged one, and it reads one
 // only for a member of an epic the operator named and has not ended.
 //

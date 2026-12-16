@@ -48,8 +48,8 @@ package chat
 // proposals waiting on the role, nor the reports it handed the operator. What
 // it is given is the role's instructions and memory, the previous recurring
 // turn's account, the product intent whole and the message the harness wrote
-// for the events (docs/designs/epic-mode-second-part.md, "What a woken role is
-// sent: piece 14"). Anything left out is read by name.
+// for the events (docs/designs/epic-mode-design.md, section 9, "What a woken
+// role is sent"). Anything left out is read by name.
 //
 // A provider can still compact the session during a recurring turn, where the
 // turn's own rounds outgrow the window. That is recorded on the conversation's

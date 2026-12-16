@@ -1,7 +1,7 @@
 package epicjoin
 
-// The judgment of a review comment: docs/designs/epic-mode-second-part.md, piece
-// 11, its first bullet and "A change request while the epic is handed over". A
+// The judgment of a review comment: docs/designs/epic-mode-design.md, section 7
+// (piece 11), its first bullet. A
 // change request on a member's open pull request, of the kind the existing
 // repair from pull request feedback acts on, is judged before that repair
 // starts. The comment's forge identifier is written into the epic's progress

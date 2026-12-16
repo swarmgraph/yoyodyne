@@ -22,9 +22,9 @@ package runstate
 //
 // A session the harness stopped because its total budget ran out is continued
 // the same way and counted against the same bound. Both stops are the harness's
-// own clock rather than anything judging the change, and the recovery design
-// says either "owes a continuation rather than a retry"
-// (docs/designs/recoverable-and-terminal-failures.md).
+// own clock rather than anything judging the change: the stopped runs design
+// puts a session silent too long outside the work, and a session out of its
+// budget is treated the same way (docs/designs/stopped-runs-design.md, section 4).
 
 import (
 	"fmt"

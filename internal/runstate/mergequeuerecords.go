@@ -5,7 +5,7 @@ package runstate
 // queues exist, an entry moved explicitly to the other queue mode, why a queue
 // last refused to admit a change, what its worker's last pass found, and its
 // recent passes.
-// docs/designs/integration-through-a-merge-queue.md is the design; mergequeue.go
+// docs/designs/merge-queue-design.md is the design; mergequeue.go
 // is the record these sit beside.
 
 import (
@@ -336,7 +336,7 @@ type MergeQueueOrderPlace struct {
 }
 
 // MergeQueueHeldEntry is one waiting entry held for a change handed back for a
-// conflict (decision 2 of docs/designs/approved-changes-that-no-longer-merge.md):
+// conflict (section 4.2 of docs/designs/merge-queue-design.md):
 // the change it is held for, the files they share, and the latest the hold ends.
 type MergeQueueHeldEntry struct {
 	EntryID       string    `json:"entry_id"`

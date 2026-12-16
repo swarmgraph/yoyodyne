@@ -249,8 +249,8 @@ type RecurringTurnOptions struct {
 	FreshAfter  string
 	FreshReason string
 	// EpicEvents marks a pass an event of a named epic started, whose session is
-	// given only what the events need (docs/designs/epic-mode-second-part.md,
-	// "What a woken role is sent: piece 14").
+	// given only what the events need (docs/designs/epic-mode-design.md,
+	// section 9, "What a woken role is sent").
 	EpicEvents bool
 }
 

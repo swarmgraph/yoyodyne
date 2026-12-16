@@ -21,7 +21,7 @@ import (
 )
 
 // The rule for a piece edited after it joined, and the record of the answer on
-// scope: docs/designs/epic-mode-second-part.md, piece 9 and piece 10d.
+// scope: docs/designs/epic-mode-design.md, section 5, "A piece edited after it joined".
 
 func (b *bench) reports() *runstate.ReportStore {
 	b.t.Helper()

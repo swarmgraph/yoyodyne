@@ -13,8 +13,8 @@ import (
 )
 
 // The next turn a code change brought up to date after a conflict at landing
-// takes (conflictTurns): decision 1 of
-// docs/designs/approved-changes-that-no-longer-merge.md.
+// takes (conflictTurns): section 4.1 of
+// docs/designs/merge-queue-design.md.
 
 // turnRuns is the run records, each with the conflict hand-backs it was given.
 type turnRuns struct {

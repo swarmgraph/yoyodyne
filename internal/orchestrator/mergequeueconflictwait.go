@@ -1,8 +1,8 @@
 package orchestrator
 
 // What comes before the attempt to bring a change up to date after the merge
-// queue handed it back for a conflict: decision 2 of
-// docs/designs/approved-changes-that-no-longer-merge.md.
+// queue handed it back for a conflict: section 4.2 of
+// docs/designs/merge-queue-design.md.
 //
 // The attempt starts once the change holds the files it changes
 // (mergequeuehold.go), so that no other entry on them can be chosen while it is

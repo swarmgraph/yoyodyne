@@ -1,8 +1,8 @@
 package orchestrator
 
 // A piece that joined a named epic starts no developer on a text no judgment
-// found inside it (PieceTexts, docs/designs/epic-mode-second-part.md, "A piece
-// edited after it joined").
+// found inside it (PieceTexts, docs/designs/epic-mode-design.md, section 5, "A
+// piece edited after it joined").
 
 import (
 	"context"

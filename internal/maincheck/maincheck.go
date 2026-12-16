@@ -6,7 +6,7 @@
 // has landed instead. In this repository that is the race check: race point 4
 // of guarantee 9 in docs/designs/one-owner-for-each-guarantee.md, and the
 // precondition the merge queue's declared check list waits on in
-// docs/designs/merge-queue-pace.md, decision 1. The harness knows nothing about
+// docs/designs/merge-queue-design.md, section 7.1. The harness knows nothing about
 // what the commands are; it runs the ones the project lists.
 //
 // A run reads where the branch stands on the remote, fetches it, and checks it

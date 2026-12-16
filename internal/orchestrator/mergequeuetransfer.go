@@ -1,8 +1,8 @@
 package orchestrator
 
 // Moving a queued change between the harness's queue and the forge's: the
-// explicit transfer in docs/designs/integration-through-a-merge-queue.md,
-// "Crash recovery and disabling". Nothing moves an entry between modes on its
+// explicit transfer in docs/designs/merge-queue-design.md, section 9,
+// "Failure, withdrawal, recovery and switching off". Nothing moves an entry between modes on its
 // own — not the switch being turned off, not the forge answering differently
 // later — so a transfer is something a person asks for (`yoyo queue transfer`).
 // A change whose run left its whole check to the harness's queue is never moved

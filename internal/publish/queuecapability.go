@@ -1,7 +1,7 @@
 package publish
 
 // What a forge's own merge queue can be relied on for. The design is
-// docs/designs/integration-through-a-merge-queue.md, "Forge-native queue": the
+// docs/designs/merge-queue-landing-through-github.md, "Forge-native queue": the
 // harness may hand a change to the forge's queue only where the forge both
 // tells the harness, and itself enforces before landing, everything the
 // harness's own queue gates on. This file is the forge's half of that question

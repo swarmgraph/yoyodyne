@@ -13,8 +13,8 @@ import (
 // EpicFindings is where a finding the Lead Product Manager admits while epic mode
 // is on, naming one open epic it may belong to, is recorded for a reviewer
 // session to judge whether it joins that epic
-// (docs/designs/epic-mode-second-part.md, "A finding admitted while epic mode is
-// on"). It is satisfied by *epicprogress.Store, and a conversation without one
+// (docs/designs/epic-mode-design.md, section 5, "A finding admitted while epic
+// mode is on"). It is satisfied by *epicprogress.Store, and a conversation without one
 // refuses a creation naming an epic.
 type EpicFindings interface {
 	// MayAdmitFinding is why no finding may name the epic, and nil where epic

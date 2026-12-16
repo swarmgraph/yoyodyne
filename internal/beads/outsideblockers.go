@@ -43,8 +43,8 @@ func (b OutsideBlocker) Describe() string {
 // not inside, each once, in the order the walk reaches it. From each item it
 // follows the dependencies the item waits on and the children it holds, then the
 // same links from every item reached, at any depth; it stops at a closed item and
-// at one inside. docs/designs/epic-mode-second-part.md states the rule, under "An
-// item outside the epic that could block a member".
+// at one inside. docs/designs/epic-mode-design.md states the rule, in section 5,
+// "An item outside the epic that could block a member".
 //
 // items is a listing that carries closed work too. A linked item the listing
 // does not hold is treated as open, because nothing shows it closed and the

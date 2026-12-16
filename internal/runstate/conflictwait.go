@@ -1,7 +1,7 @@
 package runstate
 
 // The hold and the wait of a change the merge queue handed back for a conflict:
-// decision 2 of docs/designs/approved-changes-that-no-longer-merge.md. Each
+// section 4.2 of docs/designs/merge-queue-design.md. Each
 // hand-back gives the change MaxConflictWait of holding the files it changes,
 // counted only while it holds (HoldUsed and HoldingSince, written only by
 // ConflictHoldRecorded). The attempt to bring it up to date starts once it holds

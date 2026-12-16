@@ -14,8 +14,8 @@ import (
 // EpicCorrections is where a piece the development manager writes to correct a
 // check of the whole epic is linked to that check, in the epic's progress. The
 // joining code reads that link and never the item's words
-// (docs/designs/epic-mode-second-part.md, "How a correcting piece names the check
-// it came from"). It is satisfied by *epicprogress.Store, and a conversation
+// (docs/designs/epic-mode-design.md, section 6, "How a correcting piece names
+// its check"). It is satisfied by *epicprogress.Store, and a conversation
 // without one refuses a creation naming a check.
 type EpicCorrections interface {
 	// MayCorrect is why no piece may be written for the check, and nil where a
@@ -85,8 +85,8 @@ func (s *Session) renderEpicFeedback() string {
 
 // EpicCommentCorrections is the same link for a piece correcting feedback on a
 // member's merged pull request, named by the comment's forge identifier
-// (docs/designs/epic-mode-second-part.md, point 6 of "How a correcting piece
-// names the check it came from"). It is satisfied by *epicprogress.Store, and a
+// (docs/designs/epic-mode-design.md, section 6, "How a correcting piece
+// names its check"). It is satisfied by *epicprogress.Store, and a
 // conversation whose EpicCorrections lacks it refuses a creation naming a
 // comment.
 type EpicCommentCorrections interface {

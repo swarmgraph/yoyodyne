@@ -1,8 +1,8 @@
 package orchestrator
 
 // The one report a day's wait in the merge queue earns
-// (docs/designs/integration-through-a-merge-queue.md, "The order the queue
-// takes entries in").
+// (docs/designs/merge-queue-design.md, section 3, "The order the
+// queue takes entries in").
 //
 // The queue takes entries in the backlog's order: priority, then placement,
 // then approval. With the age rule removed, an entry of low priority waits for

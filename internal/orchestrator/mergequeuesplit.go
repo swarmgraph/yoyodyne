@@ -1,8 +1,9 @@
 package orchestrator
 
 // A failed code candidate of several entries, halved until the entry at fault
-// is found: "When the candidate fails", "The order while a split runs" and "A
-// restart" in docs/designs/landing-code-changes-together.md.
+// is found: sections 6.2, "When a
+// candidate fails", and 6.3, "The order while a split runs, and a restart", in
+// docs/designs/merge-queue-design.md.
 //
 // A code candidate of several entries that fails a check, changes protected
 // paths, or is refused as a whole by its reviewer names no change at fault.

@@ -21,8 +21,8 @@ import (
 // Each scheduler pass follows the links from every open epic, and each such item
 // is one question about scope to the Lead Product Manager, naming the add that
 // would bring it in. It never joins and starts nothing.
-// docs/designs/epic-mode-second-part.md, "An item outside the epic that could
-// block a member", point 5, states the rule.
+// docs/designs/epic-mode-design.md, section 5, "An item outside the epic that
+// could block a member", states the rule.
 
 // outsideBlocker is one such item, in the naming it could block a member of.
 type outsideBlocker struct {

@@ -1,8 +1,8 @@
 package orchestrator
 
 // The merge queue's promotion: the "Harness-run queue" section of
-// docs/designs/integration-through-a-merge-queue.md from "Before promotion"
-// on, and its "Crash recovery" section. The worker (mergequeueworker.go)
+// docs/designs/merge-queue-design.md, section 7.5, "Landing", and section 9,
+// "Failure, withdrawal, recovery and switching off". The worker (mergequeueworker.go)
 // leaves a generation whose checks and independent review are bound to one
 // candidate; this lands exactly that candidate, or lands nothing.
 //

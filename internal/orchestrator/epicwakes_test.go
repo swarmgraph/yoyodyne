@@ -1,7 +1,7 @@
 package orchestrator
 
 // The passes events of a named epic start while epic mode is on, in place of the
-// clock: docs/designs/epic-mode-second-part.md, "When each role runs: piece 13".
+// clock: docs/designs/epic-mode-design.md, section 9, "When each role runs".
 
 import (
 	"context"

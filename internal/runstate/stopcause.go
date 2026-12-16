@@ -100,8 +100,8 @@ func (s StopSide) Describe() string {
 // is named, the causes outside the work among them, and a cause it does not
 // name is about the work: an unrecognised cause is counted rather than excused,
 // because sorting it outside by default is what let a harness fault that kept
-// recurring escape the hold on new work (recoverable-and-terminal-failures,
-// "Trip the brake"). StopRecognised says which causes are named here. This
+// recurring escape the hold on new work (stopped-runs-design,
+// section 4, "What a stop charges, and what the hold on new work counts"). StopRecognised says which causes are named here. This
 // class is the program manager's grouping and the hold's; what a stop charges
 // is StopCauseOf's, which charges an unrecognised cause nothing.
 func StopSideOf(class StopClass) StopSide {
@@ -143,8 +143,8 @@ func stopSideListed(class StopClass) (StopSide, bool) {
 // stopsTheHoldCounts are the causes StopSideOf puts outside the work that the
 // hold on new work counts all the same. A harness that keeps failing is what
 // the hold exists to stop, and nothing else would stop it
-// (recoverable-and-terminal-failures, "Trip the brake"; stopped-run-recovery,
-// step 1, as ruled on October 19):
+// (stopped-runs-design, section 4, step 1, "What a stop charges, and what the
+// hold on new work counts", as ruled on October 19):
 //
 //   - the harness's own step failing around the run, and a record that names no
 //     cause;
@@ -167,7 +167,7 @@ var stopsTheHoldCounts = []StopClass{
 }
 
 // stopsTheHoldKeepsOut are the causes StopSideOf puts among the bounds that the
-// hold leaves out all the same, because step 1 of stopped-run-recovery places
+// hold leaves out all the same, because step 1 of stopped-runs-design (section 4) places
 // them outside the work:
 //
 //   - the AI provider ending a session more times than the harness restarts
@@ -219,7 +219,7 @@ var forgeRetryBoundaries = []string{
 // window where the last boundary the run waited at is the forge's and its
 // retries there ran out, and a spent recovery window at the provider's
 // boundary, which is the provider ending a session after its retries. Both are
-// on step 1's list outside the work (stopped-run-recovery). A publishing
+// on step 1's list outside the work (stopped-runs-design, section 4). A publishing
 // failure whose retries did not run out still counts.
 func StopKeptOutOfHoldAfter(class StopClass, retries []Retry) bool {
 	if StopKeptOutOfHold(class) {

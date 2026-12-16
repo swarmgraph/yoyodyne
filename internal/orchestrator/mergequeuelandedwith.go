@@ -1,8 +1,8 @@
 package orchestrator
 
 // Completing the landing of a candidate that carried several entries:
-// docs/designs/integration-through-a-merge-queue.md, "A candidate of several
-// entries". The candidate's landing is held on its first entry's landing
+// docs/designs/merge-queue-design.md, section 6.1, "A candidate of
+// several entries". The candidate's landing is held on its first entry's landing
 // record, whose completion names every other entry it carried. Each other
 // entry's own landing record is then marked as landed with that candidate,
 // which ends its turn in the queue; then every entry's run is told the merge

@@ -562,8 +562,8 @@ func decideDocumentCheck(view epicprogress.View, checked *checkedDocument) Decis
 
 // decidePass lets a pass of the three roles start while an epic is open, and then
 // only one an event or a request started: while epic mode is on the
-// clock starts none (docs/designs/epic-mode-second-part.md, "When each role
-// runs: piece 13"; internal/epicwake paces the passes events start).
+// clock starts none (docs/designs/epic-mode-design.md, section 9, "When each
+// role runs"; internal/epicwake paces the passes events start).
 func decidePass(view epicprogress.View, path Path, role domain.AgentRole) Decision {
 	switch role {
 	case domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect:

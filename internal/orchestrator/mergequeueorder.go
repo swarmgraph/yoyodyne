@@ -1,8 +1,8 @@
 package orchestrator
 
 // The order the merge queue takes its next entry in
-// (docs/designs/integration-through-a-merge-queue.md, "The order the queue
-// takes entries in"). The queue chooses each time it builds a candidate, never
+// (docs/designs/merge-queue-design.md, section 3, "The order the
+// queue takes entries in"). The queue chooses each time it builds a candidate, never
 // at admission, so a priority changed while an entry waits counts.
 
 import (
@@ -598,9 +598,9 @@ func handedBackAt(chosen rankedEntry, rule string) time.Time {
 }
 
 // conflictTurns decides which waiting entries hold the next turn a hand-back
-// for a conflict gives: decision 1 of
-// docs/designs/approved-changes-that-no-longer-merge.md, and the last of the
-// further rules in docs/designs/integration-through-a-merge-queue.md.
+// for a conflict gives: section 4.1 of
+// docs/designs/merge-queue-design.md, and the last of the rules that hold
+// whatever the order says, in section 3 of the same design.
 //
 // A code entry holds it when its run was handed back for a conflict at landing
 // — by the queue or by the run's own landing — and the entry was admitted at or

@@ -1,7 +1,7 @@
 // Package queuemode chooses, before a change is admitted to a merge queue,
 // whether the harness runs that queue itself or hands the change to the
 // forge's own, and admits it in the mode chosen. The design is
-// docs/designs/integration-through-a-merge-queue.md, "Forge-native queue".
+// docs/designs/merge-queue-landing-through-github.md, "Forge-native queue".
 //
 // The forge's queue is chosen only where its adapter establishes, and the
 // forge enforces before landing, every requirement publish.QueueRequirements

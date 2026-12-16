@@ -2,7 +2,8 @@ package orchestrator
 
 // The merge queue reads GitHub's required checks for the exact candidate commit
 // and counts them as the full check only when every condition of the design
-// holds (docs/designs/integration-through-a-merge-queue.md). The decision
+// holds (docs/designs/merge-queue-landing-through-github.md, "GitHub's
+// required checks as the queue's full check"). The decision
 // itself is runstate's; these tests run the harness's own reading against a
 // fake forge and a real candidate.
 

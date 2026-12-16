@@ -2,8 +2,8 @@ package orchestrator
 
 // While epic mode is on, the Lead Product Manager's, the development manager's
 // and the architect's passes are started by events of the named epics, and not
-// by the clock (docs/designs/epic-mode-second-part.md, "When each role runs:
-// piece 13"). The one decision refuses their scheduled passes then; this is the
+// by the clock (docs/designs/epic-mode-design.md, section 9, "When each role
+// runs"). The one decision refuses their scheduled passes then; this is the
 // pass an event starts in their place, as a firing of the role's own task out of
 // its cadence. internal/epicwake paces the events, and the read model says which
 // are owed (readmodel.EpicWakeEvents).
@@ -133,8 +133,8 @@ func (t Trigger) taskOf(role domain.AgentRole) (string, config.RecurringTask, bo
 // against its events before its first turn, and hands back the turns.
 //
 // The pass starts in a session of its own, as every recurring turn does, and is
-// given only what the section "What a woken role is sent: piece 14" of
-// docs/designs/epic-mode-second-part.md lists: the message names the events,
+// given only what "What a woken role is sent", in section 9 of
+// docs/designs/epic-mode-design.md, lists: the message names the events,
 // each epic's description, the members they concern and the reports that are
 // the events, and the firing is marked so that nothing else is added to it here
 // (Trigger.run) or in the role's session (chat's ForEventPass).

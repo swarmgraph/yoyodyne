@@ -3007,7 +3007,7 @@ pulling:
 		// machine restart ends every run it was carrying, and the first audit of
 		// the session that comes back finds them all together. Counting each would
 		// hold new work over one restart; counting none would let a harness whose
-		// process keeps dying never be held (stopped-run-recovery, step 1).
+		// process keeps dying never be held (stopped-runs-design, section 4, step 1).
 		if len(died) > 0 {
 			blockedInARow++
 			if blockedInARow > schedule.BlockedInARow {
@@ -5709,8 +5709,8 @@ func (s Scheduler) settleProbe(ctx context.Context, schedule *Schedule, firings 
 		// line is fine: it spends no cycle and summons nobody. The next probe still waits the cooldown, as after any other
 		// probe that decided nothing. Making it due at once would let a stop that
 		// keeps recurring, or one sorted outside the work by mistake, start
-		// probes back to back with no limit (recoverable-and-terminal-failures,
-		// "Trip the brake"); a decision of hers to probe is spent on this one for
+		// probes back to back with no limit (stopped-runs-design,
+		// section 4, on what the hold on new work counts); a decision of hers to probe is spent on this one for
 		// the same reason.
 		revise("the probe's ending", func(trip *runstate.IntakeBrake) {
 			trip.Probe.EndedAt = &now

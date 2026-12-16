@@ -1,8 +1,8 @@
 package readmodel
 
 // The steps a role owes an open epic that are read from records of their own
-// rather than from the members' runs: docs/designs/epic-mode-second-part.md,
-// "Where each step is recorded". Each is a step status names, so what wakes a
+// rather than from the members' runs: docs/designs/epic-mode-design.md,
+// section 9, "The steps that needed a record". Each is a step status names, so what wakes a
 // role while epic mode is on is what status shows (epicwake.go). An event is
 // built only from a record, never from the words of an item or a note: a path a
 // member names is matched as an identifier is, and its meaning is not judged.

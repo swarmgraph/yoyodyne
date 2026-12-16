@@ -1,7 +1,8 @@
 package readmodel
 
 // A failed code candidate cut into parts, as status and the dashboard show it
-// ("What a person sees" in docs/designs/landing-code-changes-together.md):
+// (section 10, "What a person sees, and the figures", in
+// docs/designs/merge-queue-design.md):
 // for each entry in a part, the candidate the split came from, why it was
 // split, and the parts still to try; and for each queue, its figures for the
 // last day — entries per landed candidate, splits, and failures that did not

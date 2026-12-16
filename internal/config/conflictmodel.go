@@ -2,7 +2,7 @@ package config
 
 // The model a small first conflict is tried on.
 //
-// docs/designs/approved-changes-that-no-longer-merge.md, decision 5.
+// docs/designs/merge-queue-design.md, section 4.5.
 // execution.conflict_resolution_model names a model kind. Left out, which is
 // the default, every attempt to bring an approved change up to date asks for
 // the model the run would have asked for anyway. Named, it reaches only an

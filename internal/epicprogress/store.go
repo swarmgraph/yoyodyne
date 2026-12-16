@@ -892,8 +892,8 @@ const RefusedSays = "its answer was refused, so nothing of it was kept: "
 // written as one that cannot be known: the harness files the report that result
 // owes to the development manager, status names it, and the check is made once
 // more, under the same reservation, only once that report is handled, as for any
-// paid call whose result cannot be known (docs/designs/epic-mode-second-part.md,
-// "Where each step is recorded", step 3). A check started again under a new
+// paid call whose result cannot be known (docs/designs/epic-mode-design.md,
+// section 9, step 2 of "The steps that needed a record"). A check started again under a new
 // identifier with the same inputs would very likely be refused the same way.
 func (s *Store) Refused(naming Naming, id, why string) error {
 	return epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
@@ -1302,8 +1302,8 @@ func write[T any](product *repowrite.PinnedRoot, name string, content T, validat
 // a piece that joined, or the epic's own item, and whether another item is in
 // that same epic. It answers no epic while epic mode is off or where the item is
 // in none. A role's link is checked against it when written
-// (docs/designs/epic-mode-second-part.md, "An item outside the epic that could
-// block a member", point 4).
+// (docs/designs/epic-mode-design.md, section 5, "An item outside the epic that
+// could block a member").
 func (s *Store) EpicHolding(item string) (epic string, inside func(string) bool, err error) {
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil || !record.On() {

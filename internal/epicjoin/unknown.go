@@ -23,7 +23,8 @@ type unknownProgress interface {
 // handled, so the call is made once more. The first report is the development
 // manager's and any later one the Lead Product Manager's; nothing more is sent
 // until the latest is handled, and nothing is read from a handling's words
-// (docs/designs/epic-mode-second-part.md, "Where each step is recorded", step 3).
+// (docs/designs/epic-mode-design.md, section 9, step 2 of "The steps that
+// needed a record").
 // A start whose reservation another record holds is that record's, a run's
 // among them, and is left to it.
 func (j Joiner) unknownCalls() error {

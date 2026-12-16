@@ -2,8 +2,8 @@
 // one decision, gives the project's declared checks' results on the commit it
 // reads, reserves the call in the epic's progress before it is made, and keeps the
 // answer a reviewer session that did none of the work gave for each thing the
-// description asks. docs/designs/epic-mode-second-part.md states the rule, under
-// piece 10.
+// description asks. docs/designs/epic-mode-design.md states the rule, in
+// section 6 (piece 10).
 package epiccheck
 
 import (
@@ -56,7 +56,8 @@ type Member struct {
 // Delivered is a member's tie as the check is given it: the item that delivered
 // it, that item's landed change, and the reason the role closing the member gave.
 // That the change did the member's work is that role's judgment, which this check
-// is the one to test (docs/designs/when-an-epic-member-is-done.md).
+// is the one to test (docs/designs/epic-mode-design.md, section 4, "When a
+// member is done").
 type Delivered struct {
 	By       string
 	Commit   string

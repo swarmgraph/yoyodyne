@@ -171,7 +171,7 @@ type MergeRequest struct {
 	// queue asks this way, because it may only ask for a merge at the moment it
 	// has read the target at the candidate's base ("When main moves after a
 	// candidate was sent to GitHub" in
-	// docs/designs/integration-through-a-merge-queue.md).
+	// docs/designs/merge-queue-landing-through-github.md).
 	Directly bool
 }
 
