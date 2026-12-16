@@ -10,31 +10,31 @@ covers:
     - internal/orchestrator/mergequeuesplit.go
     - internal/orchestrator/mergequeuelandedwith.go
     - internal/orchestrator/mergequeuecodebatch_test.go
-checked_at: f406a69842f92c46f36649519332c43a106e4f2a
+checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
 parent: merge-queue
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T22:13:18.265925Z
-    reason: 'yoyodyne-ihd7.8: adds the code this design covers, so its part description can be checked against the code. The design named no covered code. Listing the code folder at main b27b82b93c7c found the merge queue''s code inside the orchestrator folder; the four files listed are those whose names match this design''s sections (choosing which entries share a candidate, splitting a failing one, recording what landed together, and the tests for code landed together). Their content was not read. The section''s text is copied unchanged; only the list of covered code is new.'
+    at: 2026-12-16T04:04:42.436182Z
+    reason: 'yoyodyne-lssw.3: the old merge queue designs can be retired only once nothing links to them. This revision, read at main 53666ccf, repoints this design''s two remaining links to the merged merge queue design: the link in ''What this changes'' to its section 5, and the link to the pace design in ''What a person sees'' to its section 10. It also drops the sentence saying the merge queue design''s next revision would take on this rule, because the merged design now states it in its sections 5 and 6. Sent whole so it carries both changes: it replaces the waiting section revision document-6218.1, which made the first change only. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-08T04:35:39.879154Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5574, for document-5574.1 under the automatic approval policy
+    at: 2026-12-16T04:04:42.436182Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6219, for document-6219.1 under the automatic approval policy
 ---
 # Purpose
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
 This design answers the item for landing several approved changes in one checked candidate (yoyodyne-ifd.429.317). It serves the milestone goal of a week on this repository in which no hour passes with ready work waiting and a developer slot idle ([milestone goals](../product/milestone-goals.md)), and the goal to integrate successful work automatically. On November 27, 2026 developer runs had about 33 changes approved between 08:32 and 14:41 PST while the merge queue landed 17. By evening 25 changes had landed that day, a median of 18 minutes apart, while 18 approved changes waited and all four developer slots stood empty. The queue checks and lands one code candidate at a time, so landing, not development, is now the limit.
 
 # What this changes
 
-[Integration through a merge queue](integration-through-a-merge-queue.md) lands waiting documents together, and rejected landing code entries together for now, until the queue's pace work had measured how often candidates fail. This design lifts that rejection. The queue is now the limit, and the split below costs at most a few extra candidates when one entry fails, against the landings it saves when none does.
+[The merge queue design](merge-queue-design.md#5-which-entries-share-a-candidate) lands waiting documents together. Before this design, the queue rejected landing code entries together until its pace work had measured how often candidates fail. This design lifts that rejection. The queue is now the limit, and the split below costs at most a few extra candidates when one entry fails, against the landings it saves when none does.
 
 Everything else in that design holds unchanged:
 
@@ -45,8 +45,6 @@ Everything else in that design holds unchanged:
 - draft pull requests;
 - rebuilding when main moves;
 - one promotion at a time.
-
-The merge queue design's next revision drops the rejected alternative, lists this design among its pieces of work, and points here. Until then, where the two differ on landing code together, this one decides.
 
 # Decision
 
@@ -158,7 +156,7 @@ The queue's daily figures, read from its own records, count:
 - the number of splits;
 - the number of failures that did not repeat on any part.
 
-The split piece builds these figures. They join no figures the queue already keeps: when that piece was built, the queue kept no such figures in code, so they start with it. The weekly queue figures that [merge queue pace](merge-queue-pace.md) describes are a separate piece of that design; this design neither waits on them nor stands in for them.
+The split piece builds these figures. They join no figures the queue already keeps: when that piece was built, the queue kept no such figures in code, so they start with it. The weekly queue figures that [the merge queue design](merge-queue-design.md#10-what-a-person-sees-and-the-figures) describes are a separate piece of that design; this design neither waits on them nor stands in for them.
 
 # Alternatives rejected
 
