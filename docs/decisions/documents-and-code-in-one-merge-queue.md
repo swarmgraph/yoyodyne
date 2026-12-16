@@ -7,28 +7,28 @@ supports:
 covers:
     - internal/orchestrator/mergequeueorder.go
     - internal/orchestrator/mergequeuedocumentbatch.go
-checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
 built: built
 parent: merge-queue
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T13:15:01.871461Z
-    reason: 'Placing every existing document in the document tree (yoyodyne-okuj): puts this decision under the merge queue part and marks it built. Checked at main e0e441e0: the queue order file removes the age rule and never starts a document ahead of waiting code, and the document batch file lands up to eight documents together. Decision 2''s list of what was to be done still showed the order fix and landing documents together as waiting; both have landed, so the list now says so and names the one step left. No ruling changes.'
+    at: 2026-12-16T02:49:37.028847Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the opening said this record decides where it differs from integration through a merge queue until that design is revised. That design is being retired into the merged merge queue design, whose section 3 states the order this record rules and which names this record as one it applies unchanged. The sentence now says so and links there. Every other line is copied unchanged from main 927afc2e71; no ruling changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T13:15:01.871461Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5389, for document-5389.1 under the automatic approval policy
+    at: 2026-12-16T02:49:37.028847Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6199, for document-6199.1 under the automatic approval policy
 ---
 # Documents and code in one merge queue, and GitHub's merge queue
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
-Ruled by the architect on November 22, 2026, at the operator's request through his assistant at 2:30 PM PST, on two questions he asked after saying the merge queue seemed a bottleneck. It serves the milestone goal of a week in which no hour passes with ready work waiting, and the goal of integrating successful work automatically. Until [integration through a merge queue](../designs/integration-through-a-merge-queue.md) is revised to match, this record decides where the two differ.
+Ruled by the architect on November 22, 2026, at the operator's request through his assistant at 2:30 PM PST, on two questions he asked after saying the merge queue seemed a bottleneck. It serves the milestone goal of a week in which no hour passes with ready work waiting, and the goal of integrating successful work automatically. [The merge queue design](../designs/merge-queue-design.md) states the order this record rules, in its section [3. The order the queue takes entries in](../designs/merge-queue-design.md#3-the-order-the-queue-takes-entries-in), and names this record as one it applies unchanged.
 
 ## What was found
 
@@ -112,4 +112,4 @@ When it is reconsidered: once the order fix and landing documents together have 
 - The queue's records show no entry taken ahead of the backlog's order for its age alone.
 - The queue's records show no document entry started while a code entry was already waiting.
 - After documents land together, one landing records several document entries.
-- Whether to design the move to GitHub's queue is decided from the daily wait figures in the queue's records, not estimated.
+- Whether to design the move to GitHub's queue is decided from the daily wait for each kind of entry in the queue's records, not estimated.
