@@ -19,26 +19,26 @@ covers:
     - internal/dashboard/browser
     - internal/dashboard/fixtureserver
     - internal/execution/gocache.go
-checked_at: 8b3c9dd8ff455234ed0a8cda933c5a29aaf0af31
+checked_at: 711ea4090c7c8f768fa3ff3c30d7b3da82a56f8e
 built: built
 parent: checks
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T01:48:12Z
-    reason: Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.
+    at: 2026-12-16T13:52:53.898671Z
+    reason: 'yoyodyne-lssw.3: the browser tests design was merged into the single dashboard design. The three links in this section now point at its Browser tests section, because the two subsections they used to name are not in the merged design. The rest of the section is unchanged from main at 711ea409.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T14:59:01.585676Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5660, for document-5660.1 under the automatic approval policy
+    at: 2026-12-16T13:52:53.898671Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6286, for document-6286.1 under the automatic approval policy
 ---
 # Running yoyo's checks while changing yoyo itself
 
-Part of: checks
+Part of: overview > checks
 
 For someone changing yoyo itself who needs to run its checks. It answers which
 checks there are and what each one runs, what a change made only of documents
@@ -484,7 +484,7 @@ browser, so they never load the stylesheet or lay the page out. The browser
 tests under `internal/dashboard/browser` open the real page in Chromium, with
 no window, at two sizes: a desktop window 1440 by 900 pixels and a phone window
 390 by 844 pixels with a touch screen.
-[The design](../../designs/dashboard-browser-tests.md) says what they check and why.
+[The design](../../designs/dashboard-design.md#browser-tests) says what they check and why.
 
 They use Playwright Test, pinned at exactly 1.56.1 in that folder's own
 `package.json`, with no lock file, and their packages live in that folder's
@@ -657,7 +657,7 @@ how many failed, says that the page was kept, and names apart any test that
 still ended with `Target page, context or browser has been closed`. Such a
 test means keeping one page stopped working, most likely after a Playwright
 upgrade, and says nothing about the change; it spends no repair attempt
-([the ruling](../../designs/dashboard-browser-tests.md#where-the-tests-run-outside-the-developers-sandbox-in-two-ways)).
+([the design](../../designs/dashboard-design.md#browser-tests)).
 
 The run that decides a
 change is the harness's, where it runs its own checks outside that sandbox,
@@ -666,8 +666,8 @@ once `.yoyodyne/config.yaml` names them: as the path check
 test of the environment that provides a browser, with
 `make dashboard-browser-ready` as its readiness check. That configuration, and
 the installs on this machine, are the operator's, and
-[the design](../../designs/dashboard-browser-tests.md#what-the-operator-does-once)
-lists them.
+[the design](../../designs/dashboard-design.md#browser-tests)
+says what that configuration holds.
 
 ## Which Go version the checks use
 
