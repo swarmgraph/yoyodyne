@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 950e1fdff441d518c928fd4b6ccf535a1531bf60
+checked_at: 526f2dc86a9a72cca7fdbd9bc9153026d1c2e133
 parent: checks
 status: active
-revision: 26
+revision: 27
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T08:43:32.679851Z
-    reason: 'yoyodyne-lssw.3: the four links in the list of what was read for guarantee 9 pointed at checks designs that are being retired after being merged into the checks design. They now name each old design in plain words and link to the section of the checks design that holds what it said. No rule changes; the rest of the section is copied from main at 0062d359.'
+    at: 2026-12-16T08:57:15.791017Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): the four links in this list pointed at the choosing checks by change, repeated checks, heavy check capacity and checks on CI designs, which are being retired after being merged into the checks design. They now name each old design in plain words and link to the section of the checks design that holds what it said. No rule changes; the rest of the section is unchanged. Read at main 526f2dc8.'
 approved:
     policy: approvals.designs
-    revision: 26
+    revision: 27
     by: harness
-    at: 2026-12-16T08:43:32.679851Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6250, for document-6250.1 under the automatic approval policy
+    at: 2026-12-16T08:57:15.791017Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6256, for document-6256.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -366,10 +366,10 @@ On December 15, 2026 guarantee 4 was widened from paid turns to every attempt to
 - **[Provider adapters and endpoints](provider-adapters-and-endpoints.md):** the adapter contract returns the best result it has together with any error.
 - **[Configurable workflows](configurable-workflows.md):** the graph binds to the function of guarantee 2, as its ruling for yoyodyne-ifd.428.123 now says.
 - **[The boundaries in stopped runs](stopped-runs-design.md#the-boundaries):** a retry in place is decided by `internal/budget`; the windows are unchanged. The boundaries were written in the recoverable and terminal failures design until it was merged into [stopped runs](stopped-runs-design.md) (yoyodyne-lssw.3).
-- **[Choosing checks by change](choosing-checks-by-change.md):** its statement that the checks before promotion always run whole changes. They may be met by the forge's required checks on the change combined with the current target branch, under the two conditions of guarantee 9. The selection policy is read by guarantee 9's plan.
-- **[Repeated checks](repeated-checks.md):** a result may also be kept across commits by the analyser's answer, in shadow first, under guarantee 9.
-- **[Capacity for heavy checks](heavy-check-capacity.md):** permits are taken through guarantee 3's reservation. Nothing else in it changes.
-- **[Checks on CI](checks-on-ci.md):** unchanged; its switch is read by guarantee 9's plan.
+- **Choosing checks by change, now [section 4 of the checks design](checks-design.md#4-narrowing-a-runs-checks-to-what-its-change-touches):** its statement that the checks before promotion always run whole changes. They may be met by the forge's required checks on the change combined with the current target branch, under the two conditions of guarantee 9. The selection policy is read by guarantee 9's plan.
+- **Repeated checks, now [section 5 of the checks design](checks-design.md#5-runs-that-repeat-an-earlier-run):** a result may also be kept across commits by the analyser's answer, in shadow first, under guarantee 9.
+- **Capacity for heavy checks, now [section 3 of the checks design](checks-design.md#3-heavy-checks-how-many-run-at-once):** permits are taken through guarantee 3's reservation. Nothing else in it changes.
+- **Checks on CI, now [section 1 of the checks design](checks-design.md#1-where-checks-run-the-switch-for-checks-on-ci):** unchanged; its switch is read by guarantee 9's plan.
 - **[Follow-ups](follow-ups.md), [fewer lifecycle states](fewer-lifecycle-states.md) and [forward progress](forward-progress.md):** unchanged.
 
 Until each named design is revised, this design decides where they differ.
