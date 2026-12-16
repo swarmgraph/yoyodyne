@@ -145,9 +145,9 @@ func TestTakeUpTeamFeedbackListsRequestedChangesWithTheItemsThatTouchedTheFile(t
 	}
 	assertNothingStarted(t, f, before)
 	for item := range f.runs {
-		cursor := f.load(t, item).TeamMerge.PullRequest.Feedback
-		if cursor == nil || cursor.Through == nil {
-			t.Fatalf("run of %s carries no feedback cursor, want it moved past what was acted on", item)
+		recorded := f.load(t, item).TeamMerge.PullRequest.Feedback
+		if recorded == nil || len(recorded.Acted) != 2 || recorded.Through != nil {
+			t.Fatalf("run of %s records %#v, want the two pieces acted on named by their identifiers and no time mark", item, recorded)
 		}
 	}
 
@@ -238,4 +238,106 @@ func nonEmptyProduct(product domain.ProductID) string {
 		return "yoyodyne"
 	}
 	return string(product)
+}
+
+// The forge lists reviews, comments on lines and comments on the request in
+// three reads, so a request for changes can reach a check after a comment
+// written later than it, or in the same second. Each is listed for the
+// development manager exactly once, in every order, and a reading replayed by
+// a later check lists nothing again (yoyodyne-r5gkq).
+func TestTakeUpTeamFeedbackListsAReviewThatArrivesAfterANewerComment(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		gap  time.Duration
+	}{{"a review one second older than the comment", time.Second}, {"a review in the same second as the comment", 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f, forge, reports, reconciler := teamFeedbackFixture(t)
+			before := snapshotRuns(t, f)
+			at := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+			review := publish.FeedbackReview{ID: 31, Author: "teammate", State: publish.ReviewChangesRequested, Body: "Rework the batch.", At: at}
+			comment := publish.FeedbackComment{ID: 32, Author: "other", Body: "A question about the batch.", At: at.Add(tc.gap)}
+			check := func(reading publish.FeedbackReading) runTeamFeedbackSettled {
+				t.Helper()
+				reading.State = "OPEN"
+				forge.readings[7] = reading
+				settled, err := reconciler.TakeUpTeamFeedback(context.Background())
+				if err != nil || len(settled) != 1 || settled[0].Failure != "" {
+					t.Fatalf("TakeUpTeamFeedback() = %#v, %v", settled, err)
+				}
+				return runTeamFeedbackSettled{New: settled[0].New, Requested: settled[0].Requested, Listed: settled[0].Listed}
+			}
+			// The first check's read of the reviews finished before the review was
+			// left; its read of the comments found the newer comment.
+			if got := check(publish.FeedbackReading{Comments: []publish.FeedbackComment{comment}}); got != (runTeamFeedbackSettled{New: 1, Listed: 1}) {
+				t.Fatalf("first check = %#v, want the comment listed", got)
+			}
+			both := publish.FeedbackReading{Reviews: []publish.FeedbackReview{review}, Comments: []publish.FeedbackComment{comment}}
+			if got := check(both); got != (runTeamFeedbackSettled{New: 1, Requested: 1}) {
+				t.Fatalf("second check = %#v, want the review found and listed though a newer comment was read first", got)
+			}
+			if got := check(both); got != (runTeamFeedbackSettled{}) {
+				t.Fatalf("replayed check = %#v, want nothing new", got)
+			}
+			if len(reports.reported) != 2 {
+				t.Fatalf("reports = %d, want one for the comment and one for the review", len(reports.reported))
+			}
+			assertNothingStarted(t, f, before)
+		})
+	}
+}
+
+// runTeamFeedbackSettled is the counts of one team feedback check that the
+// order test compares.
+type runTeamFeedbackSettled struct{ New, Requested, Listed int }
+
+// A record an earlier build wrote kept only the newest time it read and the
+// identifiers read at that time. A change request older than that time, which
+// the earlier build never saw, is listed for the development manager once, and
+// the first write drops the time from every carried run's record
+// (yoyodyne-r5gkq).
+func TestTakeUpTeamFeedbackListsAChangeRequestOlderThanAnEarlierBuildsTimeMark(t *testing.T) {
+	t.Parallel()
+
+	f, forge, reports, reconciler := teamFeedbackFixture(t)
+	at := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	comment := publish.FeedbackComment{ID: 42, Author: "other", Body: "A question about the batch.", At: at.Add(time.Second)}
+	review := publish.FeedbackReview{ID: 41, Author: "teammate", State: publish.ReviewChangesRequested, Body: "Rework the batch.", At: at}
+	mark := comment.At
+	for item := range f.runs {
+		state := f.load(t, item)
+		wait := *state.TeamMerge
+		request := *wait.PullRequest
+		request.Feedback = &runstate.PullRequestFeedback{ReadAt: mark, Through: &mark, ThroughIDs: []string{runstate.FeedbackID("comment", comment.ID)}}
+		wait.PullRequest = &request
+		state.TeamMerge = &wait
+		if err := f.store.Save(state); err != nil {
+			t.Fatalf("Save(%s) error = %v", item, err)
+		}
+	}
+	forge.readings[7] = publish.FeedbackReading{State: "OPEN", Reviews: []publish.FeedbackReview{review}, Comments: []publish.FeedbackComment{comment}}
+	for check := range 2 {
+		settled, err := reconciler.TakeUpTeamFeedback(context.Background())
+		if err != nil || len(settled) != 1 || settled[0].Failure != "" {
+			t.Fatalf("check %d: TakeUpTeamFeedback() = %#v, %v", check, settled, err)
+		}
+		want := runTeamFeedbackSettled{New: 1, Requested: 1}
+		if check > 0 {
+			want = runTeamFeedbackSettled{}
+		}
+		if got := (runTeamFeedbackSettled{New: settled[0].New, Requested: settled[0].Requested, Listed: settled[0].Listed}); got != want {
+			t.Fatalf("check %d = %#v, want %#v", check, got, want)
+		}
+	}
+	if len(reports.reported) != 1 {
+		t.Fatalf("reports = %d, want the change request listed once", len(reports.reported))
+	}
+	for item := range f.runs {
+		recorded := f.load(t, item).TeamMerge.PullRequest.Feedback
+		if recorded.Through != nil || recorded.ThroughIDs != nil || len(recorded.Acted) != 2 {
+			t.Fatalf("run of %s records %#v, want the time mark dropped and both pieces named by identifier", item, recorded)
+		}
+	}
 }

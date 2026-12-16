@@ -36,16 +36,27 @@ package orchestrator
 // A check that cannot read the forge, or cannot take a slot for the round, or
 // whose item is outside the epics the operator named, or whose judgment of a
 // change request is not settled, changes nothing and acts on the same feedback
-// next time; one that acted moves
-// the run's cursor past what it acted on, in the same write as the action, so
-// nothing is acted on twice.
+// next time; one that acted records on
+// the run, in the same write as the action, the forge's identifier of each
+// piece it acted on (runstate.PullRequestFeedback.Acted), so nothing is acted
+// on twice, whatever order the forge's three reads list it in. A round answers
+// at most runstate.MaxForgeFeedbackItems requests for changes; the rest are
+// recorded as carried (runstate.PullRequestFeedback.Carried) and read again by
+// the check after the round's head is pushed.
 //
 // The design is docs/designs/working-alongside-other-contributors.md, section 2.
+// This file, with the record it writes in runstate's forgefeedback.go, owns the
+// rule that a review counts as handled only when its forge identifier is
+// recorded: decision 5 of
+// docs/decisions/guarantees-checked-where-the-act-happens.md. Feedback on a
+// tracked pull request into the team's branch is read under the same rule
+// (teampullrequestfeedback.go).
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -103,6 +114,9 @@ type FeedbackSettlement struct {
 	// epic their item is in, or could not be told, and were put to the Lead
 	// Product Manager as questions about scope rather than repaired.
 	Asked int `json:"asked,omitempty"`
+	// Carried is how many requests for changes the round had no room for and
+	// were recorded for a later round.
+	Carried int `json:"carried,omitempty"`
 	// Detail says what was done, or why nothing was.
 	Detail  string `json:"detail,omitempty"`
 	Failure string `json:"failure,omitempty"`
@@ -191,8 +205,8 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		result.Detail = "the run is no longer waiting for a person to merge its pull request, so its feedback is left as it stands"
 		return result
 	}
-	// The record read under the lease is the one acted on: a cursor another
-	// check moved meanwhile leaves less, or nothing, to act on.
+	// The record read under the lease is the one acted on: feedback another
+	// check recorded acting on meanwhile leaves less, or nothing, to act on.
 	fresh = newFeedback(state, reading)
 	result.New = len(fresh)
 	if len(fresh) == 0 {
@@ -228,7 +242,7 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 	startsRound := len(repairs) > 0 && state.RepairAttempts < limit
 	// A round takes a developer slot. Without one nothing is acted on, so the
 	// next check finds all of it again rather than the comments and approvals
-	// acted on and the cursor past the feedback the round was owed.
+	// acted on and the feedback the round was owed recorded as acted on too.
 	if startsRound {
 		if refused := r.MayStart.refuseRun(maystart.FeedbackRepair, state.WorkItemID); refused != nil {
 			result.Detail = fmt.Sprintf("changes were asked for on pull request %d, and %v; what was said is left for the next check", published.Number, refused)
@@ -249,8 +263,8 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 	}
 	now := r.clock().Now()
 	// Comments go on the development manager's list first: a report that could
-	// not be filed leaves everything for the next check rather than moving the
-	// cursor past a comment nobody was told about.
+	// not be filed leaves everything for the next check rather than recording a
+	// comment nobody was told about as acted on.
 	for _, comment := range comments {
 		if err := r.listComment(state, comment, now); err != nil {
 			result.Failure = fmt.Sprintf("put a comment on pull request %d on the development manager's list: %v; nothing was acted on, and the next check reads it again", published.Number, err)
@@ -265,8 +279,8 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 	}
 	switch {
 	case len(repairs) == 0:
-		// The approvals are told on the item before the cursor moves past them,
-		// so a note that could not be written is written by the next check, which
+		// The approvals are told on the item before they are recorded as acted
+		// on, so a note that could not be written is written by the next check, which
 		// reads the same feedback again; a note an earlier check did write is not
 		// written twice.
 		for _, note := range notes {
@@ -282,7 +296,9 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		}
 		result.Detail = describeFeedbackSettlement(result)
 	case startsRound:
-		live, err := state.PutBackForFeedback(forgeFeedbackRound(published, repairs, now), fresh, limit, now)
+		round, carried := forgeFeedbackRound(published, repairs, now)
+		result.Carried = len(carried)
+		live, err := state.PutBackForFeedback(round, withoutFeedback(fresh, carried), carried, limit, now)
 		if err == nil && checkoutReadyToTakeUp(ctx, r.Checkout, state.RunID) != nil {
 			result.Detail = fmt.Sprintf("changes were asked for on pull request %d, and the main checkout has uncommitted changes, so the repair round is left for the next check", published.Number)
 			return result
@@ -303,7 +319,8 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 		notes = append(notes, renderFeedbackRoundNotes(live, limit))
 		result.Detail = describeFeedbackSettlement(result)
 	default:
-		feedback := forgeFeedbackRound(published, repairs, now)
+		feedback, carried := forgeFeedbackRound(published, repairs, now)
+		result.Carried = len(carried)
 		blocker := renderFeedbackBlockerNotes(state, feedback, limit)
 		// The approvals are told first, for the reason they are above.
 		for _, note := range notes {
@@ -330,7 +347,7 @@ func (r Reconciler) takeUpFeedback(ctx context.Context, recorded runstate.State)
 				return result
 			}
 		}
-		stopped, err := r.Store.Update(ctx, state.RunID, runstate.FeedbackRepairRefused{Feedback: feedback, Read: fresh, Limit: limit, Blocker: blocker, At: now})
+		stopped, err := r.Store.Update(ctx, state.RunID, runstate.FeedbackRepairRefused{Feedback: feedback, Read: withoutFeedback(fresh, carried), Carried: carried, Limit: limit, Blocker: blocker, At: now})
 		if err != nil {
 			result.Failure = fmt.Errorf("record run %s as stopped on the feedback its repair budget cannot answer: %w", state.RunID, err).Error()
 			return result
@@ -417,9 +434,13 @@ func trimNoteLines(text string) string {
 }
 
 // newFeedback is the feedback on a reading that a check has not acted on: what
-// a person said after the latest head the harness pushed, sorted oldest first.
-// What a factory of this product wrote is left out (ownWords), and the account
-// that wrote a piece is never looked at.
+// a person said after the latest head the harness pushed, and each request for
+// changes an earlier check carried to a later round whenever it was said,
+// sorted oldest first. Whether a piece was acted on is read from its
+// identifier alone (runstate.PullRequestFeedback.Handled), never from the
+// newest time read, so a review the forge lists later than a newer comment is
+// still found. What a factory of this product wrote is left out (ownWords),
+// and the account that wrote a piece is never looked at.
 func newFeedback(state runstate.State, reading publish.FeedbackReading) []runstate.ForgeFeedbackItem {
 	published := state.PullRequest
 	since := feedbackSince(state)
@@ -428,7 +449,7 @@ func newFeedback(state runstate.State, reading publish.FeedbackReading) []runsta
 		if item.Author == "" || ownWords(state, item) {
 			return
 		}
-		if item.At.IsZero() || (!since.IsZero() && item.At.Before(since)) {
+		if item.At.IsZero() || (!since.IsZero() && item.At.Before(since) && !published.Feedback.IsCarried(item)) {
 			return
 		}
 		if published.Feedback.Handled(item) {
@@ -515,18 +536,32 @@ func boundedText(text string, limit int) string {
 
 func isUTF8Start(b byte) bool { return b&0xC0 != 0x80 }
 
-// forgeFeedbackRound is the repair input for the feedback a round answers,
-// newest kept where there is more than the record holds.
-func forgeFeedbackRound(published runstate.PullRequest, repairs []runstate.ForgeFeedbackItem, now time.Time) runstate.ForgeFeedback {
+// forgeFeedbackRound is the repair input for the feedback a round answers, the
+// oldest runstate.MaxForgeFeedbackItems requests for changes, and the rest,
+// which the round has no room for and a later round answers.
+func forgeFeedbackRound(published runstate.PullRequest, repairs []runstate.ForgeFeedbackItem, now time.Time) (runstate.ForgeFeedback, []runstate.ForgeFeedbackItem) {
+	var carried []runstate.ForgeFeedbackItem
 	if len(repairs) > runstate.MaxForgeFeedbackItems {
-		repairs = repairs[len(repairs)-runstate.MaxForgeFeedbackItems:]
+		carried = append(carried, repairs[runstate.MaxForgeFeedbackItems:]...)
+		repairs = repairs[:runstate.MaxForgeFeedbackItems]
 	}
 	return runstate.ForgeFeedback{
 		PullRequest: published.Number,
 		HeadCommit:  published.HeadCommit,
 		FoundAt:     now,
 		Items:       append([]runstate.ForgeFeedbackItem(nil), repairs...),
+	}, carried
+}
+
+// withoutFeedback is read less the pieces left out.
+func withoutFeedback(read, left []runstate.ForgeFeedbackItem) []runstate.ForgeFeedbackItem {
+	kept := make([]runstate.ForgeFeedbackItem, 0, len(read))
+	for _, item := range read {
+		if !slices.ContainsFunc(left, func(l runstate.ForgeFeedbackItem) bool { return l.ID == item.ID }) {
+			kept = append(kept, item)
+		}
 	}
+	return kept
 }
 
 // listComment puts one ordinary comment on the development manager's list, as
@@ -629,6 +664,9 @@ func describeFeedbackSettlement(result FeedbackSettlement) string {
 	}
 	if result.RepairStopped {
 		said = append(said, "changes were asked for and the run's repair budget is spent, so the run stopped and went to the development manager")
+	}
+	if result.Carried > 0 {
+		said = append(said, fmt.Sprintf("%d more requested change(s) than one round answers were recorded for the next round, which starts once this one's change is pushed", result.Carried))
 	}
 	if result.Asked > 0 {
 		said = append(said, fmt.Sprintf("%d change request(s) were judged not asked for by the named epic, or could not be told, so no repair answers them and each is a question about scope to the Lead Product Manager", result.Asked))

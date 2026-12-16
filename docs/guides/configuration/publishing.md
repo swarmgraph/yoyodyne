@@ -393,7 +393,10 @@ the next section says how.
 While a pull request waits for a person to merge it, under
 `approvals.integration: human`, each check of the forge reads the reviews and
 comments left on it since the harness last pushed its head, and nothing is
-acted on twice. What a person wrote is read, whichever forge account they wrote
+acted on twice. The run's record keeps the forge's number for each review and
+comment the harness acted on, and that is all it goes by: GitHub lists reviews,
+comments on lines and other comments separately, so a review can reach the
+harness after a comment written later than it, and it is still acted on. What a person wrote is read, whichever forge account they wrote
 it under, so your own review is read even where the harness publishes under
 your account.
 
@@ -416,8 +419,10 @@ out too.
   change; it does not widen what the run may change and grants no protected
   path. The repaired change goes through the configured checks and the
   independent reviewer again, and only an approved change is pushed to the
-  same pull request. A round needs a free developer slot; without one the
-  feedback waits for the next check. Where the repair budget is already spent,
+  same pull request. One round answers at most 20 requested changes, the
+  oldest first; any more are recorded on the run as carried, and the check
+  after the repaired change is pushed starts a round for them. A round needs a
+  free developer slot; without one the feedback waits for the next check. Where the repair budget is already spent,
   the run stops in the ordinary way with the feedback kept, and the development
   manager decides what happens next.
   While the item is in an epic you named, the change request is first judged
