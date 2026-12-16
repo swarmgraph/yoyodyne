@@ -7,26 +7,26 @@ covers:
     - internal/publish
     - internal/queuemode
     - internal/runstate
-checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
+checked_at: 927afc2e7181145cc59b7fcf634558be3097ed61
 built: built
 parent: merge-queue
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T00:00:00Z
-    reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text
+    at: 2026-12-16T02:45:58.927738Z
+    reason: 'yoyodyne-lssw.3: the merged merge queue design replaces integration-through-a-merge-queue; this section''s one link to it now points at the matching section of the merged design, so the old design can be retired. No other line changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T14:49:31.518465Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5651, for document-5651.1 under the automatic approval policy
+    at: 2026-12-16T02:45:58.927738Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6198, for document-6198.1 under the automatic approval policy
 ---
 # Landing an approved change
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
 This guide is for an operator whose change has been approved and who wants to know how it reaches the target branch: how a run integrates and promotes it one at a time, what a stop the environment caused costs and how the run is resumed, how pull requests are opened and merged when publishing is on, and how a merge queue lands changes and shows where each one stands.
 
@@ -418,7 +418,7 @@ whether a placement put it ahead, and how long it has waited. Once a change has
 waited 24 hours, the harness tells the Lead Product Manager once, naming the
 change, its work item, its priority and its wait, so she can raise its priority,
 place it first, or leave it. The full rules are in
-[the merge queue design](../../designs/integration-through-a-merge-queue.md#the-order-the-queue-takes-entries-in).
+[the merge queue design](../../designs/merge-queue-design.md#3-the-order-the-queue-takes-entries-in).
 It builds a candidate — the target as it stands with the
 change merged onto it — and lands that candidate only once the candidate itself
 has passed the check on protected paths, the configured checks, and an independent
