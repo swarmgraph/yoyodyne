@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 3be6ea04902782f6df0342918429115ced5c763b
+checked_at: 23453cbe78bc04a80f605abaa1840494b3c0a193
 parent: status-and-factory-health
 status: active
-revision: 23
+revision: 24
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T02:18:46.6089Z
-    reason: 'Merging the stopped-run designs (yoyodyne-lssw.3): this section still named the stopped-run-recovery design, which is now merged into stopped runs. It now names and links the stopped runs design. Nothing else changes.'
+    at: 2026-12-16T02:27:04.391425Z
+    reason: 'yoyodyne-lssw.3: stopped-run-recovery was merged into the stopped runs design, where its slices 3, 4 and 6 are build piece 4, the remaining recovery actions. Slice 3 now names that piece and links it. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 23
+    revision: 24
     by: harness
-    at: 2026-12-16T02:18:46.6089Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6186, for document-6186.1 under the automatic approval policy
+    at: 2026-12-16T02:27:04.391425Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6187, for document-6187.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -273,7 +273,7 @@ Each slice can be checked on its own. Decomposing them into items is the develop
 
 1. `health.observe` and `health.follow`, including services, search paths, maintenance delivery and configuration files, with the scheduled pass message carrying a fresh observation and the grants for both. Shared health delivery (yoyodyne-e7c). Depends on nothing new.
 2. Worker identity recorded at worker start, including the program start record, the one rule every reader applies to it, and the release of an earlier program's leases when a program starts; `run.inspect` and `run.verify`, with their grants. Shared health delivery (yoyodyne-e7c). Depends on nothing new.
-3. `run.recover`: the request shape with the whole closed list of actions, binding to the observation, expected state and stop, the checks at the moment of acting, the recovery budget check, request identity and repeats, the three results, and the wait that keeps the stop listed on unknown, with its grant. It carries out continue, finish the merge, wait and release what a finished run holds. It refuses repair, rerun, give the item back and ask the Lead Product Manager as not yet built until slices 3, 4 and 6 of stopped-run-recovery build them on top of it. Its tests include a release asked for on a finished run that holds no developer slot, claim or file reservation, which is refused as not allowed for its saved status and phase with nothing changed. Lifecycle recovery (yoyodyne-06m). Depends on slice 2.
+3. `run.recover`: the request shape with the whole closed list of actions, binding to the observation, expected state and stop, the checks at the moment of acting, the recovery budget check, request identity and repeats, the three results, and the wait that keeps the stop listed on unknown, with its grant. It carries out continue, finish the merge, wait and release what a finished run holds. It refuses repair, rerun, give the item back and ask the Lead Product Manager as not yet built until build piece 4 of [stopped runs](stopped-runs-design.md), the remaining recovery actions, builds them on top of it. Its tests include a release asked for on a finished run that holds no developer slot, claim or file reservation, which is refused as not allowed for its saved status and phase with nothing changed. Lifecycle recovery (yoyodyne-06m). Depends on slice 2.
 4. Disposition validation: verified resolution needs a later met result, unknown is never complete, and a start, an applied result or a merge alone is refused as resolution. Manager coverage validation (yoyodyne-5eu). Depends on slices 2 and 3.
 5. The shared rule, the five architect rules and the development manager's rules 1, 3, 4 and 5, written into `internal/chat/role.go`, the two live persona files and their shipped templates, with the delivered prompts checked as the adoption section says. A new item. The developer names the template files before starting. Depends on nothing.
 6. The development manager's rule 2, written into the same two files for her, and checked in the same way. A new item. Depends on slices 2 and 3.
