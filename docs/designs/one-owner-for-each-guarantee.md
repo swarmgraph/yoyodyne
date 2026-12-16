@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 526f2dc86a9a72cca7fdbd9bc9153026d1c2e133
+checked_at: 7e39796bee635be68ef7f05d9fc1facad84edc15
 parent: checks
 status: active
-revision: 27
+revision: 28
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T08:57:15.791017Z
-    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): the four links in this list pointed at the choosing checks by change, repeated checks, heavy check capacity and checks on CI designs, which are being retired after being merged into the checks design. They now name each old design in plain words and link to the section of the checks design that holds what it said. No rule changes; the rest of the section is unchanged. Read at main 526f2dc8.'
+    at: 2026-12-16T10:28:15.004597Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): guarantee 3 linked to the heavy-check capacity design, which is about to be retired now that its rules sit in section 3 of the merged checks design. The link now points at that section, and the list of what stays unchanged is worded the way that section words it. No rule changes. Read at main 7e39796b.'
 approved:
     policy: approvals.designs
-    revision: 27
+    revision: 28
     by: harness
-    at: 2026-12-16T08:57:15.791017Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6256, for document-6256.1 under the automatic approval policy
+    at: 2026-12-16T10:28:15.004597Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6264, for document-6264.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -142,7 +142,7 @@ Way in: one reservation, taken under the shared reservation lock, that checks a 
 
 This changes operation 4 of the shared continuation operations in [how internal/orchestrator is split](orchestrator-boundaries.md): it reserves the slot rather than reading it. A slot that is not free is still a wait, not a refusal.
 
-Permits for heavy checks are taken through the same reservation, under the same lock, as developer slots (migration item 6). The two stay separate counts with separate limits, as [capacity for heavy checks](heavy-check-capacity.md) says, and everything else in that design is unchanged: its four states of a permit, its release only once the process group is empty, its order of granting, and its recovery after a restart. A run waiting for a permit keeps its developer slot, so the two are never asked for in the same act. Until item 6 lands, permits keep their own lock.
+Permits for heavy checks are taken through the same reservation, under the same lock, as developer slots (migration item 6). The two stay separate counts with separate limits, as [the checks design's section on heavy checks](checks-design.md#3-heavy-checks-how-many-run-at-once) says, and everything else in that section is unchanged: the states an entry passes through, its release only once no process of the check is left, its order of granting, and its recovery after a restart. A run waiting for a permit keeps its developer slot, so the two are never asked for in the same act. Until item 6 lands, permits keep their own lock.
 
 ### 4. Every further paid call or recovery act is decided by one budget
 
