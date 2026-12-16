@@ -4,33 +4,22 @@ kind: design
 title: One observability read model, and the local dashboard that projects it and takes the operator's own decisions
 supports:
     - v1-goals
-covers:
-    - internal/readmodel
-    - internal/dashboard
-    - internal/cli/dashboard.go
-    - internal/cli/dashboardaccess.go
-    - internal/cli/dashboardacts.go
-    - internal/cli/dashboardchild.go
-checked_at: 2b636a983a12fb337aba4dee3638cfeb9c4e83af
 built: partly built
-parent: dashboard
-status: active
-revision: 26
+status: retired
+revision: 27
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-08T05:06:47.797184Z
-    reason: 'yoyodyne-y6l5, for the documents epic (yoyodyne-lssw): the work item references section moved word for word into its own design, which landed on main as a990dafb, so this section becomes a short pointer under the same heading. The design is placed under the dashboard part and marked partly built, because its Deferred section and owed revisions leave parts unbuilt. The code list is repeated in full so nothing is dropped. Read at main fa63483e.'
+    at: 2026-12-16T17:15:54.924506Z
+    reason: 'Merging the dashboard designs into one (yoyodyne-lssw.3): everything this design ruled on is now in the single dashboard design (docs/designs/dashboard-design.md), which every link outside the history folder already points at. The browser tests design, the last document that linked here, was retired at 776778c8. The single dashboard design replaces this one.'
 approved:
     policy: approvals.designs
-    revision: 26
+    revision: 27
     by: harness
-    at: 2026-12-08T05:06:47.797184Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5584, for document-5584.1 under the automatic approval policy
+    at: 2026-12-16T17:15:54.924506Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6302, for document-6302.1 under the automatic approval policy
 ---
 # One observability read model, and the local dashboard that projects it and takes the operator's own decisions
-
-Part of: dashboard
 
 ## What this is for
 
