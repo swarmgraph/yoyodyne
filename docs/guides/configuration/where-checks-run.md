@@ -167,7 +167,7 @@ to the landing is exactly the suite the per-run checks' stage bound cannot hold,
 landing held to `check_stage_timeout` would be stopped on every landing of the
 repository that needed it; each landing check gets `landing_check_timeout`
 whole, and the list may take the sum. The default is two hours, which is what
-the whole race suite took under load on 2026-09-19 with room to spare.
+the whole race suite once took under heavy load, with room to spare.
 
 **What waits on a landing, and what does not.** The landing checks are run by
 the process that made the landing, after the run is terminal, its item
@@ -230,13 +230,13 @@ two to its own words. In the notes it is quoted, a `> ` on every line, because
 the notes are read line by line for the item's `Goal served:` and for the
 marker below, and a check that printed either must not be taken for it. The
 item is named on the run (`filed as
-yoyodyne-ifd.402`) and on the landed item's notes. A target branch that stays
+<item-id>`) and on the landed item's notes. A target branch that stays
 red is one item rather than one per landing: a later red landing of the same
 check on the same branch finds the item still open — by the
 `Red-landing check:` line its notes carry — notes the later commit on it, and
-files nothing (`red again on yoyodyne-ifd.402, filed by an earlier landing`).
+files nothing (`red again on <item-id>, filed by an earlier landing`).
 A red landing the tracker would not take an item for is still recorded and
-said as red, with the refusal beside it. This is the operator's standing order of 2026-09-19, and it
+said as red, with the refusal beside it. This is the operator's standing order, and it
 is the one place the harness admits work on its own account: it goes straight
 to the tracker under either `approvals.work_items` value, which
 [what reaches the queue](goals.md#what-reaches-the-queue) states as the exception it

@@ -142,8 +142,8 @@ thirteen in the same order, and a test fails when the two lists differ:
 <!-- /selection-rules -->
 
 Parking is the one to know about if you watch the queue: it is how deferred
-work stays admitted without being pulled, and it exists because on 2026-08-27 a
-draining queue reached work a scope decision had put off, started it, and spent
+work stays admitted without being pulled, and it exists because a
+draining queue once reached work a scope decision had put off, started it, and spent
 $34.38 on a run nobody wanted. A priority cannot do that job — the bottom of the
 order is the last thing pulled, not the thing never pulled. The conversation
 executor is the same kind of marker for work a role does in conversation rather
@@ -253,7 +253,7 @@ Lead Product Manager and the development manager put on work items — and then 
 pulls the ready work carrying that label first, wherever that sits in the
 order below priority 0, and the rest of the backlog only when none of its
 label's work is ready.
-On 2026-09-19 the operator directed that one of Yoyodyne's own developer
+The operator once directed that one of Yoyodyne's own developer
 [seats](../../terms.md#the-register) — one running developer, as against the slot,
 which is the capacity it fills — be dedicated to the `reliability` label, and
 this is the block that does it, by giving the slot that seat fills a preference

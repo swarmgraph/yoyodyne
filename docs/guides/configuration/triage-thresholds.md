@@ -164,7 +164,7 @@ again is an item nothing was bounding. `yoyo status <id>` reports it under that
 item's runs, in text and in `--json`:
 
 ```text
-triage of yoyodyne-ifd.90: triage has spent 2 passes on it
+triage of <item-id>: triage has spent 2 passes on it
   review rounds: 3 spent across every run of this item, under the cap of 4
 ```
 
@@ -175,7 +175,7 @@ and the line under it names the one thing that changes that, so the dead end and
 the way out are read in the same breath:
 
 ```text
-    `yoyo triage override --budget "review round" --cap <n> --by "<you>" --reason "<why>" yoyodyne-ifd.90` crosses it to any ceiling; the development manager may also cross it far enough for one more decision, 5 times per item, and the Lead Product Manager may grant 5 more past those, and each of those reaches you in the channel as it happens
+    `yoyo triage override --budget "review round" --cap <n> --by "<you>" --reason "<why>" <item-id>` crosses it to any ceiling; the development manager may also cross it far enough for one more decision, 5 times per item, and the Lead Product Manager may grant 5 more past those, and each of those reaches you in the channel as it happens
 ```
 
 What may still happen without crossing anything is what the budget lines beside
@@ -242,11 +242,11 @@ turn of the argument. The reviewer says so with the finding's `disposition`,
 problem is, and the disposition says whether this change has to fix it. The
 budget reads the disposition and never the severity, so one minor finding with
 no disposition is charged like any repair; reading the severity made a real
-defect labelled minor a free round (yoyodyne-ifd.359). One out-of-scope finding
+defect labelled minor a free round. One out-of-scope finding
 is the whole of the rule: two notes is a list and a list is the reviewer still
 arguing. The work still goes back to the developer and the run still spends an
 attempt on it — what changes is the item's bill, not what happens to the
-change. This is the operator's direction of 2026-09-05, after four items in a
+change. This is the operator's direction, given after four items in one
 week reached their caps on rounds of exactly these two shapes and each took a
 person to unstick.
 
@@ -260,7 +260,7 @@ close on incomplete work with the rest left to a new item: a new item is for
 work outside what the item asked for, and the out-of-scope finding's message
 says why it lies outside. A serious finding disposed of that way may accompany
 an approval. A branch review has no item to leave incomplete and is not held to
-this. This is the operator's direction of October 8, 2026, given with the
+this. This is the operator's direction, given with the
 raise of this repository's `execution.repair_attempts_before_replan` to four so
 a developer has the rounds to finish.
 
@@ -362,9 +362,9 @@ operator raising the integration retries cannot move it back.
 #### What spends a round and what does not
 
 Stated once, because the rule above — an approval is not a round, and neither
-is a trivial residue — was yoyodyne-ifd.279's and the record afterwards showed
-it not holding: eleven approved overrides in five days, every one on an
-undisputed change. So yoyodyne-ifd.391 completed it: **the cap counts only
+is a trivial residue — was first stated more narrowly, and the record afterwards
+showed it not holding: eleven approved overrides in five days, every one on an
+undisputed change. So it was completed: **the cap counts only
 rounds that ended in a verdict requiring repair against a change that was
 present.** The counter is charged at verdict time and by nothing else. A round
 spends when the reviewer sent the work back with anything but a single
@@ -398,11 +398,11 @@ one round at a time and only for a round of the run the repair was decided
 about — a verdict in some other run of the item reserved nothing and releases
 nothing — and by a decision recorded in the repair's place — a re-run, an
 escalation, a wait — for what the repair reserved and the item never spent.
-Both regression cases cost an operator override before this held. On
-2026-09-15 yoyodyne-ifd.349's granted round approved the change and the
+Both regression cases cost an operator override before this held. In one, an
+item's granted round approved the change and the
 promotion stopped on a replay conflict, and the re-run was refused at 4 of 4
 with three rounds spent — the approving round counted through the commitment.
-On 2026-09-18 a repair on yoyodyne-ifd.309 reserved the cap's last round, the
+In the other, a repair on an item reserved the cap's last round, the
 harness found the run's worktree retired and refused to carry it out, and the
 re-run recorded in its place was refused at 6 of 6 — a round that never ran
 counted the same way. Each repair decision records the rounds it reserved,
@@ -431,8 +431,8 @@ only with a justification** — described under
 
 ```bash
 yoyo triage override --budget "review round" --cap 8 \
-  --by "mason" --reason "REBUILD: the rounds went on a base that had moved" yoyodyne-ifd.143
-yoyo triage override --budget "re-run" --clear --by "mason" --reason "driven by hand until it lands" yoyodyne-ifd.143
+  --by "mason" --reason "REBUILD: the rounds went on a base that had moved" <item-id>
+yoyo triage override --budget "re-run" --clear --by "mason" --reason "driven by hand until it lands" <item-id>
 ```
 
 `--budget` names the budget in the words a refusal uses — `review round`,
@@ -476,13 +476,13 @@ decision already in it.
 grant and a re-run each stand behind two budgets — their own and the rounds — and
 a refusal that named only the first was true and incomplete: the operator crossed
 the budget it named, the same decision was asked for again, and the second budget
-refused it in turn. On 2026-09-05 that cost two override ceremonies two minutes
-apart on each of two items, four recorded overrides for two decisions. The
+refused it in turn. Before the refusal named both, that cost two overrides two
+minutes apart on each of two items, four recorded overrides for two decisions. The
 refusal now names every budget that refused, what each has spent, and the
 override command for each, and says that both are needed:
 
 ```text
-repair grant is refused for yoyodyne-ifd.272: 1 of 1 permitted repair grant(s)
+repair grant is refused for <item-id>: 1 of 1 permitted repair grant(s)
 are spent, and 4 of 4 permitted review round(s) are spent. What permits it is a
 repair grant cap of 2 and a review round cap of 5
 ```
@@ -513,7 +513,7 @@ and section 8 of
 **The development manager may cross a cap that refused him, far enough for the
 one decision it refused, five times per item, and only with the reason
 recorded.** Every override recorded in
-the week to 2026-09-06 was granted, most of them within minutes of the escalation
+the week before this delegation was granted, most of them within minutes of the escalation
 that asked for it, under the operator's own standing direction — so the operator
 step was latency rather than judgement. What replaced it keeps the judgement and
 removes the wait: he crosses the cap, and the operator reads about it.
@@ -522,7 +522,7 @@ He records it as a triage decision like any other, naming the budget the refusal
 named:
 
 ```json
-{"action":"triage","id":"yoyodyne-ifd.143","run":"run-…","decision":"cross","budget":"review round","reason":"the change was right and the ground moved under it"}
+{"action":"triage","id":"<item-id>","run":"run-…","decision":"cross","budget":"review round","reason":"the change was right and the ground moved under it"}
 ```
 
 **Three things bound it, and they are what the operator delegated it on.**
@@ -578,7 +578,7 @@ grant is labelled `raise granted by the Lead Product Manager`, with a line under
 it saying how many of her five are spent:
 
 ```text
-  cap crossed on delegated authority: raised the review round cap to 5, crossed by the development manager on delegated authority at 2026-09-06T09:00:00Z: the change was right and the ground moved under it
+  cap crossed on delegated authority: raised the review round cap to 5, crossed by the development manager on delegated authority at <date> 09:00 PDT: the change was right and the ground moved under it
   1 of 5 cap crossing(s) the development manager may take herself are recorded; past those the Lead Product Manager may grant 5 more, and no role raises the item past 10 in all
 ```
 

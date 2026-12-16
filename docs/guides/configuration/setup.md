@@ -826,7 +826,7 @@ improve together is the case `extends` is for.
 [Portable agent configuration](../../designs/portable-agent-configuration.md) is the
 governed design that answers what a project owns versus inherits, how the two
 shapes convert into each other, and how a bundle improvement reaches a project
-that materialized its defaults; the architect ratified it on 2026-09-01. Its
+that materialized its defaults; the architect ratified it. Its
 baseline and report exist: `config.lock` records what the template supplied,
 `yoyo config drift` sorts each value into `unchanged`, `yours`, `available`, or
 `conflicting`, and `doctor` and `config validate` speak the `available` ones
@@ -845,7 +845,7 @@ baseline hears nothing about its values until `yoyo config baseline` writes it,
 which touches nothing else and starts level.
 
 One comment is compared as well, because it can go wrong the way a value can:
-the one above `product.specifications`, which said until 2026-09-27 that only the
+the one above `product.specifications`, which once said that only the
 product manager reads that directory. It is compared against the template's own
 record of every wording it has written there rather than against a baseline, so
 `yoyo config drift` names it — as `product.specifications.comment`, with both

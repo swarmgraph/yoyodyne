@@ -242,8 +242,8 @@ request. See the README for the whole of that behavior.
 
 ### Serving a turn from a permitted alternate model
 
-Waiting is the right answer for a run and the wrong one for a decision. On
-2026-09-07 at 06:00 the model the management roles were configured for closed its
+Waiting is the right answer for a run and the wrong one for a decision. Once
+the model the management roles were configured for closed its
 capacity window while the model the developers and reviewers run on still had
 one: the deciders stopped, the doers did not, and every item held for a
 development manager decision sat behind a role that could not take a turn until
@@ -273,7 +273,7 @@ turning it back on is one word. The two keys are read together: a layer that
 supplies a `failover` block replaces whatever it inherited whole, rather than
 switching failover on over an alternate some other layer named.
 
-Off by default has a price, and it was paid once: between 2026-09-08 and 09-13
+Off by default has a price, and it was paid once: for five days
 every agent of this project ran on one model, that model's seven-day window
 closed with a reset five days off, no agent had turned this on, and nothing
 moved for five days. So a project whose every agent runs on one model with no
@@ -533,7 +533,7 @@ connection does not: it is
 budget, on the backoff every other transport failure gets, and only a run that
 spends that window as well stops. This budget is the right bound for provider
 weather nobody has classified; a reset connection is not that, and stopping on
-one is what cost four runs their finished work on 2026-09-03.
+one is what once cost four runs their finished work in one day.
 
 What else that blocker says depends on what the run was carrying, because a
 provider dies during a repair attempt as readily as during the first one. A run
@@ -565,8 +565,8 @@ more than a reset connection does.
 a connection reset, a network drop, a transport-level refusal — is waited out and
 asked again rather than recorded as terminal.**
 
-The rule is the operator's, and what produced it is four runs killed in one day
-on 2026-09-03, each at its final publish or integrate step, each by one
+The rule is the operator's, and what produced it is four runs killed in one day,
+each at its final publish or integrate step, each by one
 connection reset, each with the work already completed and some of it already
 reviewed. The
 [intake hold](watching-and-waiting.md#watching-instead-of-draining) then held the whole line three

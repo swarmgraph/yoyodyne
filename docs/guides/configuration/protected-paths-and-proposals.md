@@ -184,7 +184,7 @@ lives in a document the run may not write — "the design's query list marks the
 query as existing", "reconcile the design document's `yoyo status` entry", "her
 ruling is recorded on the design". Such a condition is one no diff can meet, and
 a run handed it lands what it can and parks on the rest. Three items did that in
-one week (`yoyodyne-ifd.141.1`, `.63`, and `.68.25` before them), each caught by
+one week, each caught by
 the reviewer after the run had spent itself, each fixed afterwards by the
 architect amending the document through the governed path. So the check is made
 where the item is written: a creation, an update that rewrites the description,
