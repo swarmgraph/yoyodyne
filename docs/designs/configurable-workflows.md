@@ -12,26 +12,26 @@ covers:
     - internal/authority
     - internal/separation
     - internal/agentcontext
-checked_at: 3172fa666150afa3a279032410a44b114518c961
+checked_at: 6031fb75b84c555c085f69183127c1204bce154b
 built: partly built
 parent: configuration
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T21:41:28.618678Z
-    reason: 'yoyodyne-ihd7.8: names the code this design covers: workflow definitions and their loader, registered actions, the permissions each role holds and how they are checked, the rules keeping a role from approving or vouching for its own work, and agent memory. The folders were chosen from the code folder listing at main d0d048791f0d and what the design describes; the code inside them was not read. Recurring tasks are left out because no folder clearly holds them. The section text is unchanged; only the header and revision log change.'
+    at: 2026-12-16T11:53:15.64109Z
+    reason: The four dashboard designs were merged into dashboard-design, which is now on main. This points the dashboard token's link at the new design's 'Acting from the dashboard' section so the old observability-and-dashboard design can be retired. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-08T09:12:29.429525Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5619, for document-5619.1 under the automatic approval policy
+    at: 2026-12-16T11:53:15.64109Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6276, for document-6276.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
 
-Part of: configuration
+Part of: overview > configuration
 
 ## What this is for
 
@@ -71,7 +71,7 @@ Role definitions may live in the repository under `.yoyodyne/roles/` with two ha
 
 The management bundles — Lead Product Manager, development manager, architect — hold `repository.read` and `repository.list`: the harness resolves a named path, or one directory's names, against the tree of a recorded commit, never the working tree, bounded per turn by count and bytes, redacted, recorded on the conversation as commit, path, and time, and returned as evidence framed as untrusted. Confinement holds by construction, because a committed tree contains no traversable link. Content returned to the Lead Product Manager is labeled as description of the implementation, never intent. The reviewer holds neither; its evidence is the change. This is a distinct action from research, which is evidence from outside the repository.
 
-The operators mapping gains a fourth identifier namespace, `dashboard_token`, and a grant, `decide-amendments`, for a person acting from the dashboard as [observability-and-dashboard](observability-and-dashboard.md) specifies; both are properties of the person, and no token or configuration key grants either to a role.
+The operators mapping gains a fourth identifier namespace, `dashboard_token`, and a grant, `decide-amendments`, for a person acting from the dashboard as [the dashboard design](dashboard-design.md#acting-from-the-dashboard) specifies; both are properties of the person, and no token or configuration key grants either to a role.
 
 A sixth shipped bundle, the program manager, holds the management reads plus a lane-scoped admission and ordering set, its own memory and lane report, reports, amendment proposals, the ask channel, and one bounded request to the supervisor; it is specified in [program-manager](program-manager.md) and recorded as a shipped Go bundle rather than an operator-defined one in [program-manager-is-a-shipped-bundle](../decisions/program-manager-is-a-shipped-bundle.md). Its lane is a scope on existing tracker-action capabilities, enforced at the authority table, and it is the first specialist to ship; the Sentinel below is the second.
 
