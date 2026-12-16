@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 0062d3594ad7ccd5c3a9ed9344638c9770221add
+checked_at: 950e1fdff441d518c928fd4b6ccf535a1531bf60
 parent: checks
 status: active
-revision: 25
+revision: 26
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:38:57.301546Z
-    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): the six links in this section to the checks on CI, choosing checks by change and repeated checks designs, which are being retired, now point at the matching parts of the merged checks design, and five mentions of those designs and of the capacity design without a link now name the checks design''s sections. The statement that the old narrowing design said the full race check runs on main every four hours, which the merged design no longer says, now names the checks design''s section 2. No rule changes; the rest of the section is unchanged.'
+    at: 2026-12-16T08:43:32.679851Z
+    reason: 'yoyodyne-lssw.3: the four links in the list of what was read for guarantee 9 pointed at checks designs that are being retired after being merged into the checks design. They now name each old design in plain words and link to the section of the checks design that holds what it said. No rule changes; the rest of the section is copied from main at 0062d359.'
 approved:
     policy: approvals.designs
-    revision: 25
+    revision: 26
     by: harness
-    at: 2026-12-16T07:38:57.301546Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6249, for document-6249.1 under the automatic approval policy
+    at: 2026-12-16T08:43:32.679851Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6250, for document-6250.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -64,12 +64,12 @@ Read whole at commit 8a4317dd, when the design was first written:
 - the items for this design and its parent, and for the run record (yoyodyne-ifd.428.116), the reservation (yoyodyne-ifd.428.117), the message budget (yoyodyne-ifd.428.118), bounded reads (yoyodyne-ifd.428.119) and the priced ending (yoyodyne-ifd.428.121);
 - the names of the files in `internal`, `internal/runstate`, `internal/workflow`, `internal/developerslot` and `internal/execution`.
 
-Read whole at commit 0ef00fa8, for guarantee 9:
+Read whole at commit 0ef00fa8, for guarantee 9. The four designs read then have since been merged into [the checks design](checks-design.md), and each line names the section of it that now holds what that design said:
 
-- [checks on CI](checks-on-ci.md);
-- [choosing checks by change](choosing-checks-by-change.md);
-- [repeated checks](repeated-checks.md);
-- [capacity for heavy checks](heavy-check-capacity.md);
+- the design for checks on CI, now [section 1](checks-design.md#1-where-checks-run-the-switch-for-checks-on-ci) of the checks design;
+- the design for choosing checks by change, now [section 4](checks-design.md#4-narrowing-a-runs-checks-to-what-its-change-touches);
+- the design for repeated checks, now [section 5](checks-design.md#5-runs-that-repeat-an-earlier-run);
+- the design for capacity for heavy checks, now [section 3](checks-design.md#3-heavy-checks-how-many-run-at-once);
 - the item for the race check policy (yoyodyne-ifd.428.126.6.1.1), with its measurements of October 20 to 25.
 
 Code read on November 22, 2026, in the architect's review of every design against the code:
