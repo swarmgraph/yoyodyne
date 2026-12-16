@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: ad72e055f15ed77cdc2309c38517c8e66928096c
+checked_at: 53666ccf33fb2bee0e8e3e9c23b694fd7a626481
 parent: checks
 status: active
-revision: 23
+revision: 24
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T18:36:14.041046Z
-    reason: The child design on the order of migration landed on main at d3d7b679, so this section now links down to it, as it said it would once the child landed. Nothing else changes.
+    at: 2026-12-16T03:34:42.628331Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the one link in this section to the merge queue pace design, which is being retired, now points at section 7.1 of the merged merge queue design, where the rule that the queue does not run the full race check now stands. No rule changes; the rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 23
+    revision: 24
     by: harness
-    at: 2026-12-15T18:36:14.041046Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6141, for document-6141.1 under the automatic approval policy
+    at: 2026-12-16T03:34:42.628331Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6213, for document-6213.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -289,7 +289,7 @@ Measured October 20 to 25, the single `make race` permit was busy 72% of 130 hou
    - **The forge's merge queue.** For a project that integrates through the forge's queue rather than the harness's own, the local full race check on the merge candidate does not run when both of these hold: the forge's required check runs the full suite under the race detector; and it runs on the change combined with current main, through the forge's merge queue. A forge rule that a branch be current before it merges does not meet the second condition. The project declares both in its configuration, and at each landing the harness reads the forge's settings and records, for each condition, whether it was confirmed, shown false, or could not be read. The two declarations are not built, so until they are this case cannot be shown and the next one applies.
    - **A queue is on, but its conditions are not shown to hold.** Where a condition of either queue case is not met, not declared, shown false or could not be read, where neither way of showing the full check or none of the race results is shown, or where the queue checked a commit other than the one that lands, the local full race check runs on the merge candidate, as with no queue, because when in doubt, everything runs. The record names the condition that was not shown, and why.
    Every other check before promotion runs whole on the candidate in every case: on this machine, in the queue, or on GitHub through its required checks.
-   The harness's queue no longer runs the full race check on every candidate. [The merge queue's pace](merge-queue-pace.md), ruled under yoyodyne-ifd.429.132 and landed on November 17, 2026, moved it out, because at about an hour each it held the queue to about one landing an hour. Where the race result relied on is the approved head's or the narrowed one, the candidate is accepted on less than a full race check on the combined change, and the run on main in point 4 is what catches a race that appears only when the change meets what landed after its head was checked.
+   The harness's queue no longer runs the full race check on every candidate. The ruling on the queue's pace (yoyodyne-ifd.429.132), landed on November 17, 2026, moved it out, because at about an hour each it held the queue to about one landing an hour; [which checks a candidate runs](merge-queue-design.md#71-which-checks-a-candidate-runs), in the merge queue design, is where that rule now stands. Where the race result relied on is the approved head's or the narrowed one, the candidate is accepted on less than a full race check on the combined change, and the run on main in point 4 is what catches a race that appears only when the change meets what landed after its head was checked.
    This differs from the answer I gave in exchange 9bb52ecf, which only recorded a failed condition; from this point as first written in this design, which also accepted a forge rule that a branch be current and did not say what a setting that could not be read meant; from its October 25 revision, which let only the forge's merge queue stand in for the local run; and from its November 8 revision, which required the queue's own run to include the full race check.
 4. **A race run on main: accepted, and since November 20, 2026 ruled narrowed to the code built only on macOS.** With checks on CI switched on, GitHub's required race job runs the whole `make race` on Ubuntu on the exact commit every merge queue candidate lands as, and again on every push to main. So the race detector over everything Ubuntu builds has already passed on every commit that lands, and a whole run here repeats it: 19 to 32 minutes of the one race permit each time from November 19, on a machine whose median load during check stages was 16.6 on 16 cores. What GitHub's Ubuntu runners cannot cover is the code built only on macOS. So the run on main is to be the race detector over the packages the Makefile lists for the tests only macOS exercises, and over nothing else.
    What runs today: the whole `make race`. The Makefile target is built: `make race-macos`, from yoyodyne-ifd.429.256 on November 23, 2026, with the check in `internal/composition` that its packages stay the Makefile's list. The configuration change below is not: at commit cdd64b82 this repository's `main_checks` still names `make race`, and its reading of failing tests does not list the new target. The item that points the run on main at the target (yoyodyne-ifd.429.279) was parked when this point was last revised, and its state was not read again for this revision. Until it lands, the run on main stays the whole `make race`, and that is correct, not a defect.
