@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: ba18a4e08b5c6b8d38b71504625ac99bd975f066
+checked_at: b8f0438b9e7f74b85fa8341e61b0f8ed439c912a
 parent: status-and-factory-health
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T01:49:24.617608Z
-    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): this section repeated the continue decision in step 8 of the stopped runs design. It is cut to a pointer, keeping the three rules that design does not state: a stop for a new build is not an exemption from the audit of claims, the read-back after an uncertain save, and that the lease does not prove a remote action never happened.'
+    at: 2026-12-16T02:04:12.382587Z
+    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): the rule that a continued run keeps the workflow it started with is step 8 of the stopped runs design, so it becomes a pointer there. The rules about reading the workflow''s own record of the run are not stated in that design and stay here.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-16T01:49:24.617608Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6184, for document-6184.1 under the automatic approval policy
+    at: 2026-12-16T02:04:12.382587Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6185, for document-6185.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -75,11 +75,13 @@ Holding the run's lease on this machine prevents two workers at once; it does no
 
 The declarative delivery path the harness inspected observes the Go pipeline and does not perform its actions. The run record owns the facts of delivery; the workflow instance owns the steps it observed. Recovery must preserve that division.
 
-Classify an interruption by a move onto a new build as a pause before recording an ordinary stopped outcome. Keep the observation at the last boundary it recorded truthfully. Reload the run and its observation before resuming; report a missing, unreadable, finished or divergent observation explicitly.
+That a continued run goes on under the delivery workflow it started with, from the step it stopped at, and is never moved onto the project's current workflow definition, is step 8 of [stopped runs](stopped-runs-design.md), under its decision to continue. This section keeps the rules that design does not state, because they are about reading the workflow's own record of the run.
+
+Classify an interruption by a move onto a new build as a pause before recording an ordinary stopped outcome. Keep the observation at the last step it recorded truthfully. Reload the run and its observation before resuming; report a missing, unreadable, finished or divergent observation explicitly.
 
 An observation that has finished is not authority to cancel a delivery run that has not finished and can still be recovered. Keep the observation's history as it is and record the disagreement on the run. Continue through the supported delivery path when the run's ownership, artifacts, phase and the checks the change must still pass establish that continuation is safe; do not invent steps the workflow did not take, and do not reopen a finished observation. Where those delivery facts cannot be established, record a wait that keeps the stop listed for the development manager.
 
-Do not move a run that is in flight onto the project's current workflow definition. A changed or unavailable definition is explicit evidence that observation failed. A mismatch must not be reported as a clean account of the workflow.
+A changed or unavailable workflow definition for a run in flight is explicit evidence that observation failed. A mismatch must not be reported as a clean account of the workflow.
 
 Writing the run and writing its observation are separate durable operations. After a crash, reconciliation must inspect both and tell a missing write apart from a completed step. Validation stays strict for every change to a record. Nothing here allows weakening validation, resetting counters or silently deleting markers a reader does not understand. Any change needed to the record format must keep old records readable and make a change the reader cannot support fail explicitly; strict writers must be upgraded before they meet fields they cannot keep.
 
