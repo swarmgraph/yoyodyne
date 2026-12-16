@@ -9,26 +9,26 @@ covers:
     - internal/runstate
     - internal/developerslot
     - internal/cli/run.go
-checked_at: 11b6ba6375e6e313c125e0d10a9579bc303bcae5
+checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
 built: partly built
 parent: developer-runs
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T23:51:23.814401Z
-    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes. At main 11140936a4 the design names the scheduler package, run storage, the developer slot package and the command line file that builds shared stores; those four exist. The five boundary packages it names are not created yet, as the design allows, so they are not listed. The section text is unchanged.'
+    at: 2026-12-16T02:55:25.938849Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the link to the old design on integration through a merge queue now points at section 1 of the merged merge queue design, which states the same thing, so the old design can be retired. The rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-08T08:08:39.627347Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5609, for document-5609.1 under the automatic approval policy
+    at: 2026-12-16T02:55:25.938849Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6201, for document-6201.1 under the automatic approval policy
 ---
 # How internal/orchestrator is split, one admitted change at a time
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 ## Why this exists
 
@@ -48,7 +48,7 @@ The review that asked for this named four candidates. Each is confirmed or chang
    - Which developer slot each run in flight occupies, and which slots are free to pull, already has its own package, `internal/developerslot`. Its one function, `Assign`, is read by both the scheduler and the standing status, so the two never disagree about a slot. It reads neither the run store nor the tracker: its callers hand it the runs in flight and their labels. It stays where it is, and no other package works out a slot's occupant again.
    - Taking a slot belongs to the run store in `internal/runstate`: the one reservation that guarantee 3 of [one owner for each guarantee](one-owner-for-each-guarantee.md) sets, which checks a slot is free and records it taken in the same act. At 939bc805 a continuation takes it through `Store.ReserveLive` with the capacity, beside `Store.ReclaimSlot` and `CapacityError`. The orchestrator's own count of free slots (`slotIsFree`), which some continuation paths read before they reserve, is retired rather than moved, as each path moves onto operation 4 below: a count read before the reservation can be out of date by the time the reservation is made. The places for checks that need one (`heavychecks.go`) read only the run store, so they move into `internal/runstate`.
 3. **Continuing and recovering stopped runs: confirmed.** The harness's own continuations (`stallcontinue.go`, `checkstagecontinue.go`, `integrationresume.go`, `githubidentity.go`), the development manager's repair (`repaircontinue.go`), and restoring a missing checkout (`checkoutrecovery.go`) move to a new package, `internal/continuation`. Carrying out the development manager's other decisions (`rerun.go`, `carryout*.go`, `carryrearm.go`, `rearm.go`, `recoveryapplicability.go`, `docketredispatch.go`, `triagecaps.go`) joins it only after the recovery slices for stopped runs (yoyodyne-ifd.428.99.2 to yoyodyne-ifd.428.99.8) have landed, because those slices rewrite exactly those files and moving them first would make every slice conflict.
-4. **Publication and reconciliation: confirmed, without the merge queue.** `publish.go`, `publication.go`, `reconcile*.go`, `stuckmerge.go`, `queuedchecks.go`, `divergedtarget.go`, `redtarget.go`, `landingstop.go` move to `internal/integration`. The forge client itself stays in `internal/publish`, which this package calls. The merge queue (`mergequeue*.go`) is a boundary of its own and moves to `internal/mergequeue`: [integration through a merge queue](integration-through-a-merge-queue.md) gives it its own records, its own worker, and its own promotion.
+4. **Publication and reconciliation: confirmed, without the merge queue.** `publish.go`, `publication.go`, `reconcile*.go`, `stuckmerge.go`, `queuedchecks.go`, `divergedtarget.go`, `redtarget.go`, `landingstop.go` move to `internal/integration`. The forge client itself stays in `internal/publish`, which this package calls. The merge queue (`mergequeue*.go`) is a boundary of its own and moves to `internal/mergequeue`: section 1 of [the merge queue design](merge-queue-design.md) gives it its own record, its own worker, and its own lease for changing the target branch.
 5. **Document landing: added.** `documentpublication.go`, `documentdocket.go`, `documentdecision.go`, `conversationlanding.go` move to `internal/documentlanding`. It has its own route ([the document landing route](document-landing-route.md)) and its own places, and shares no developer slot.
 6. **Role passes: added.** `recurring.go`, `recurringfirings.go`, `passedover.go`, `repeatleave.go`, `programmanagerpass.go`, `supervision.go` move to `internal/rolepass`. These invoke roles in their conversations; they never start or continue a run.
 
