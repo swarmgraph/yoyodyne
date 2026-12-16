@@ -18,21 +18,21 @@ covers:
     - internal/runstate/stopcause.go
     - internal/orchestrator/stopcauses.go
     - internal/factoryflow
-checked_at: 81c42936a9bc04c7920eafdfc5ea05a319eaa270
+checked_at: 315e4d99dc16fbb4df696ea00ad92686055b80e8
 parent: conversations
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T12:19:44.540219Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the link for factory problems now points at the Factory problems section of the single dashboard design instead of the old observability-and-dashboard design, which is to be retired. Nothing else in the section changes.'
+    at: 2026-12-16T12:33:07.771545Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the dashboard section''s link now points at the single dashboard design instead of the old observability-and-dashboard design, which is to be retired, and the out-of-date claim that the old design would be revised to name the query is dropped, since this design names the query itself. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-16T12:19:44.540219Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6278, for document-6278.1 under the automatic approval policy
+    at: 2026-12-16T12:33:07.771545Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6279, for document-6279.1 under the automatic approval policy
 ---
 # The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager
 
@@ -258,7 +258,7 @@ The commit, the area, and the paths it read are written in the lane report as `i
 
 ## The dashboard section
 
-A section listing the active program managers: each row its name in full, its lane, its status as a word and a badge, the counts of its three opening lists, and its report as a link that opens the report on a card — the three lists first, each as a list with a line reading none where it is empty, then summary, remaining, blockers with each blocker's mover and citation, the claims that did not resolve, when the report was written, the open pass request with who asked and what it waits on, and the open restart requests. `yoyo status` shows the three lists first in the same order, and every surface has a form in plain text that keeps each entry on its own line, so the lists read as lists in a terminal that renders no emphasis. It is served from `standing.program_managers` and from `/api/program-managers/<agent>` for the report, both read model queries, which serve the three lists ahead of the rest, so the page, `yoyo status`, and the channel cannot disagree about an instance. The section is admitted under yoyodyne-ifd.432 as yoyodyne-ifd.432.11 and builds to [observability-and-dashboard](observability-and-dashboard.md), which this design revises to name the query.
+A section listing the active program managers: each row its name in full, its lane, its status as a word and a badge, the counts of its three opening lists, and its report as a link that opens the report on a card — the three lists first, each as a list with a line reading none where it is empty, then summary, remaining, blockers with each blocker's mover and citation, the claims that did not resolve, when the report was written, the open pass request with who asked and what it waits on, and the open restart requests. `yoyo status` shows the three lists first in the same order, and every surface has a form in plain text that keeps each entry on its own line, so the lists read as lists in a terminal that renders no emphasis. It is served from `standing.program_managers` and from `/api/program-managers/<agent>` for the report, both read model queries, which serve the three lists ahead of the rest, so the page, `yoyo status`, and the channel cannot disagree about an instance. The section was built under the item that added the program managers to the dashboard (yoyodyne-ifd.432.11). Its place on the page is section 11 in [the dashboard design's order of sections](dashboard-design.md#the-sections-in-order), and that design's [read model](dashboard-design.md#the-read-model) lists the program managers among what it serves.
 
 ## Deferred, deliberately
 
