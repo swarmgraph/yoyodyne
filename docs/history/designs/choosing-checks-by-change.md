@@ -4,29 +4,22 @@ kind: design
 title: Choosing checks by what a change touches, through one shared policy
 supports:
     - v1-goals
-covers:
-    - internal/checks/narrow.go
-    - internal/checks/paths.go
-checked_at: 950e1fdff441d518c928fd4b6ccf535a1531bf60
 built: partly built
-parent: checks
-status: active
-revision: 11
+status: retired
+revision: 12
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-16T08:46:25.429578Z
-    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): this section''s links to the repeated checks, checks on CI and heavy check capacity designs, which are being retired, now point at sections 5, 1 and 3 of the merged checks design. This also breaks the loop of links between this design and repeated checks, so both can be retired. No rule changes; the rest of the design is unchanged. Read at main 950e1fdf.'
+    at: 2026-12-16T11:08:20.552068Z
+    reason: Merged into the checks design (checks-design), whose section on narrowing and keeping results holds every rule it stated that still applies. Nothing outside the history folder links to it now that the repeated-checks retirement has landed at 31874e18; the remaining mentions are plain text. Part of merging the designs into one per subject (yoyodyne-lssw.3).
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-16T08:46:25.429578Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6255, for document-6255.1 under the automatic approval policy
+    at: 2026-12-16T11:08:20.552068Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6268, for document-6268.1 under the automatic approval policy
 ---
 # Choosing checks by what a change touches, through one shared policy
-
-Part of: overview > checks
 
 This design says how a developer run's checks may be narrowed to what a change can affect, without ever letting a change land on less verification than it needs. It serves the v1 goal of a traceable chain from the brief through work, code changes and verification: every check a run narrows or skips is recorded with the reason, so the record of what verified a change stays complete. It also serves the goal that the harness supports any language: the harness's own selection code knows only path rules and an analyser command a project declares, and nothing about Go.
 
