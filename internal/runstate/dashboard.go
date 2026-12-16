@@ -4,9 +4,9 @@ package runstate
 // product, which one the supervisor started, and the token a dashboard that
 // generated its own publishes for a person to read.
 //
-// The observability-and-dashboard design's sections "Under the supervisor" and
-// "The generated token" are the rules; this is where they are kept on disk,
-// under the product's state directory in `dashboard/`:
+// "Under the supervisor" and "The generated token", in the "How it runs"
+// section of docs/designs/dashboard-design.md, are the rules; this is where
+// they are kept on disk, under the product's state directory in `dashboard/`:
 //
 //   - instances/<start id>.json and .lease: one per dashboard process, written
 //     by that process as it starts and removed as it stops cleanly. The lease

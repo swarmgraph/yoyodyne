@@ -1,7 +1,8 @@
-// Check 2 of docs/designs/dashboard-browser-tests.md: section order. On the busy
-// sample, the main page's section headings appear in the order sections.json
-// lists, at both window sizes. The file records today's order, so this check
-// passes on today's page; the change that reorders the page changes the file.
+// The section order check (docs/designs/dashboard-design.md, under "Browser
+// tests"). On the busy sample, the main page's section headings appear in the
+// order sections.json lists, at both window sizes. The file records today's
+// order, so this check passes on today's page; the change that reorders the
+// page changes the file.
 "use strict";
 
 const { test, expect } = require("@playwright/test");

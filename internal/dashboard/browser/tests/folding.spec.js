@@ -1,8 +1,9 @@
-// Check 3 of docs/designs/dashboard-browser-tests.md: every list folds the same
-// way. On the long sample, at both window sizes, every list lists.js names has
-// exactly one control to fold it, a button in its heading carrying
-// aria-expanded. Pressing it hides the list's rows and sets aria-expanded to
-// false; pressing it again shows them and sets it to true. No pop-up opens.
+// The folding check (docs/designs/dashboard-design.md, under "Browser tests"):
+// every list folds the same way. On the long sample, at both window sizes,
+// every list lists.js names has exactly one control to fold it, a button in its
+// heading carrying aria-expanded. Pressing it hides the list's rows and sets
+// aria-expanded to false; pressing it again shows them and sets it to true. No
+// pop-up opens.
 "use strict";
 
 const { test, expect } = require("@playwright/test");

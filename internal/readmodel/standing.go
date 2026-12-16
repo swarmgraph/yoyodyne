@@ -2707,7 +2707,8 @@ type heldWork struct {
 	unfinished map[string]bool
 	// onWork is one entry for each held item counted in awaitingWork, naming
 	// the unfinished item it waits on, for the Blocked list's group of work
-	// waiting on other work (docs/designs/blocked-list-groups.md).
+	// waiting on other work (docs/designs/dashboard-design.md, under "The
+	// Blocked list in groups").
 	onWork []Attention
 	// startable is the other side of the same count: the entries nothing
 	// refuses, named rather than counted so the surface that lists them lists

@@ -1,9 +1,9 @@
-// Check 5 of docs/designs/dashboard-browser-tests.md: nothing runs off the
-// page. On the long sample, at both window sizes, the page does not scroll
-// sideways, and no element a person can see has its right edge more than one
-// pixel past the window's right edge. There is one test for the page, one for
-// its header, and one for each section sections.json lists, so a failure
-// names the section it found.
+// The check that nothing runs off the page (docs/designs/dashboard-design.md,
+// under "Browser tests"). On the long sample, at both window sizes, the page
+// does not scroll sideways, and no element a person can see has its right edge
+// more than one pixel past the window's right edge. There is one test for the
+// page, one for its header, and one for each section sections.json lists, so a
+// failure names the section it found.
 "use strict";
 
 const { test, expect } = require("@playwright/test");

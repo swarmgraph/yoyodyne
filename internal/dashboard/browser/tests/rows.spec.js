@@ -1,8 +1,9 @@
-// Check 4 of docs/designs/dashboard-browser-tests.md: how much each list shows
-// on load. On the long sample, at both window sizes, no list lists.js names
-// shows more than rowsOnLoad rows when the page loads. Where a list holds
-// more, a button reads "Show all N", N being how many it holds in all, and
-// pressing it shows every row.
+// The check of how many rows each list shows on load
+// (docs/designs/dashboard-design.md, under "Browser tests"). On the long
+// sample, at both window sizes, no list lists.js names shows more than
+// rowsOnLoad rows when the page loads. Where a list holds more, a button reads
+// "Show all N", N being how many it holds in all, and pressing it shows every
+// row.
 "use strict";
 
 const { test, expect } = require("@playwright/test");

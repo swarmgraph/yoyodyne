@@ -1,7 +1,8 @@
 // The dashboard's browser tests: Playwright Test driving Chromium with no
 // window, against the real page served by the sample data server
-// (internal/dashboard/fixtureserver). docs/designs/dashboard-browser-tests.md
-// is the design, and docs/guides/developing-yoyo/running-the-checks.md says how to run them.
+// (internal/dashboard/fixtureserver). The "Browser tests" section of
+// docs/designs/dashboard-design.md is the design, and
+// docs/guides/developing-yoyo/running-the-checks.md says how to run them.
 "use strict";
 
 const fs = require("fs");

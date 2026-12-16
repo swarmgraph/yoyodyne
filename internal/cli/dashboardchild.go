@@ -2,16 +2,16 @@ package cli
 
 // The dashboard as a part of the product.
 //
-// The observability-and-dashboard design's "Under the supervisor" and "The
-// generated token" are the rules this follows. The supervisor starts
-// `yoyo dashboard` detached on the configured port, handing it a start identity
-// it records as its own account of that start (runstate.DashboardStart). The
-// dashboard records itself under that identity, publishes its generated token
-// to the token file, and serves nothing but its health answer until the
-// supervisor has made one request carrying that token and had it accepted.
-// Only then is the start counted, and only then is every earlier dashboard the
-// supervisor started stopped, whatever port it serves on, with any dashboard
-// somebody started by hand on the new one's port.
+// "Under the supervisor" and "The generated token", in the "How it runs"
+// section of docs/designs/dashboard-design.md, are the rules this follows. The
+// supervisor starts `yoyo dashboard` detached on the configured port, handing
+// it a start identity it records as its own account of that start
+// (runstate.DashboardStart). The dashboard records itself under that identity,
+// publishes its generated token to the token file, and serves nothing but its
+// health answer until the supervisor has made one request carrying that token
+// and had it accepted. Only then is the start counted, and only then is every
+// earlier dashboard the supervisor started stopped, whatever port it serves on,
+// with any dashboard somebody started by hand on the new one's port.
 //
 // So a dashboard is taken up only where its start identity is the one the
 // supervisor recorded and its process is the one that start launched; one

@@ -2,19 +2,20 @@ package cli
 
 // Serving the read model to a browser on this machine.
 //
-// `yoyo dashboard` is the standalone command the observability-and-dashboard
-// design names as the V1 shape: a process of its own that reads the same
-// durable records `yoyo status` reads and projects them at a loopback port, for
-// as long as it is left running. It is a projection — it owns no state, and
-// restarting it changes nothing about the harness — so it is started and
-// stopped freely, by a person or by the product's supervisor
-// (dashboardchild.go), which starts it with --start-id. The one thing it takes
-// besides reads is the operator's own approve, decline, and ask on what waits
-// on his decision, from a person who bound a token of their own, carried out
-// by the verbs' own code (dashboardacts.go). It writes two records as it starts,
-// never on a request: when each program manager instance was first seen in
-// the configuration, which a never-woken instance's stale reading is measured
-// from, and its own build and the configuration keys that build reads.
+// `yoyo dashboard` is the standalone command the dashboard design
+// (docs/designs/dashboard-design.md, under "How it runs") calls for: a process
+// of its own that reads the same durable records `yoyo status` reads and
+// projects them at a loopback port, for as long as it is left running. It is a
+// projection — it owns no state, and restarting it changes nothing about the
+// harness — so it is started and stopped freely, by a person or by the
+// product's supervisor (dashboardchild.go), which starts it with --start-id.
+// The one thing it takes besides reads is the operator's own approve, decline,
+// and ask on what waits on his decision, from a person who bound a token of
+// their own, carried out by the verbs' own code (dashboardacts.go). It writes
+// two records as it starts, never on a request: when each program manager
+// instance was first seen in the configuration, which a never-woken instance's
+// stale reading is measured from, and its own build and the configuration keys
+// that build reads.
 //
 // What it prints when it starts is the whole of what an operator needs: the
 // URL, and beside it where the token every request for the read model has to

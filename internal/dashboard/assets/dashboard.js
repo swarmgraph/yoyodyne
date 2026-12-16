@@ -1,6 +1,7 @@
 // The page's own script: hold the token, fetch the read model with it, and
 // draw the sections from what comes back, in the order the dashboard page
-// design pass sets (docs/designs/dashboard-page-design-pass.md): what waits
+// design pass sets (docs/designs/dashboard-design.md, under "The main
+// page"): what waits
 // on the operator first, then the summary, and every figure in one section
 // only. The reports, the merge queues, the operator's interventions, and the
 // MCP calls are shown only where there are any. A page served without the
@@ -149,7 +150,8 @@ var standingWarningAgeSeconds = 5 * 60;
   // ---- folding a list, and how many of its rows it shows --------------------
 
   // Every list on the page folds one way, the way the dashboard page design
-  // pass sets (docs/designs/dashboard-page-design-pass.md): one button in its
+  // pass sets (docs/designs/dashboard-design.md, under "Rules for the page"):
+  // one button in its
   // heading, carrying aria-expanded, that hides or shows the list's rows and
   // opens nothing else. A list shows at most rowsOnLoad rows, and where it
   // holds more, a button under it reads "Show all N" and shows the rest; a
@@ -1658,7 +1660,8 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // The read model puts every blocked entry in one group (blocked_groups), and
   // the page draws the groups as it is given them, grouping nothing itself
-  // (docs/designs/blocked-list-groups.md). The operator's group is the first
+  // (docs/designs/dashboard-design.md, under "The Blocked list in groups").
+  // The operator's group is the first
   // section, Waiting on you, open when the page loads; every other group is in
   // Waiting on a decision, folds by the one button in its heading, and is
   // folded when the page loads, still showing its name and count. A group the
@@ -2497,7 +2500,8 @@ var standingWarningAgeSeconds = 5 * 60;
     return row;
   }
 
-  // A card opens on what is recorded (docs/designs/dashboard-page-design-pass.md):
+  // A card opens on what is recorded (docs/designs/dashboard-design.md, under
+  // "Rules for the page"):
   // it shows the fields that hold a value, and names the ones that do not
   // together in one last line, "Not recorded: Target branch, Build on disk",
   // rather than a row each. unrecorded is the words a field is drawn with

@@ -1,8 +1,9 @@
 // Package dashboard serves the read model over HTTP, to a browser on this
 // machine and to nothing else.
 //
-// It is the repository's first web service, and the observability-and-dashboard
-// design establishes the conventions it holds to here, so that the next web
+// It is the repository's first web service, and the dashboard design
+// (docs/designs/dashboard-design.md, under "Web security") establishes the
+// conventions it holds to here, so that the next web
 // surface starts from them rather than rediscovering each one:
 //
 //   - It binds loopback only — the configured services.dashboard.bind where

@@ -1,9 +1,10 @@
 package dashboard
 
 // The backlog and delivery pages draw with Chart.js at one exact version, one
-// copy for both, kept in the assets, as the observability-and-dashboard
-// design's "the chart library" rules: served by the dashboard itself, so the
-// policy stays script-src 'self' and the browser fetches nothing from a CDN.
+// copy for both, kept in the assets, as "The chart library" under "The backlog
+// and delivery pages" in docs/designs/dashboard-design.md rules: served by the
+// dashboard itself, so the policy stays script-src 'self' and the browser
+// fetches nothing from a CDN.
 //
 // The library is a pinned outside file (docs/designs/pinned-outside-files.md):
 // nobody checks it in by hand. Its record, assets/chart.umd.js.yoyodyne-source.yaml,

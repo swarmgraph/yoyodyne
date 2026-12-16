@@ -1,7 +1,7 @@
 package maincheck
 
 // The forge as a second source of main's checks
-// (docs/designs/main-checks-from-the-forge.md).
+// (section 2 of docs/designs/checks-design.md).
 //
 // Where a project names main_forge_checks, the check of main reads the
 // forge's result for those checks on the head of the target branch instead of

@@ -197,7 +197,7 @@ type Config struct {
 	// of the target branch, such as a GitHub job name. The supervisor reads
 	// their result for the branch's head from the forge, in place of running
 	// anything here for them (internal/maincheck,
-	// docs/designs/main-checks-from-the-forge.md). Nothing pairs one with a
+	// section 2 of docs/designs/checks-design.md). Nothing pairs one with a
 	// command in MainChecks: whatever MainChecks still lists runs here. Empty,
 	// the default, reads nothing from the forge.
 	MainForgeChecks []string `yaml:"main_forge_checks,omitempty" json:"main_forge_checks,omitempty"`

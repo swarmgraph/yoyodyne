@@ -1,8 +1,9 @@
 // Package workref finds the work item references in text a role wrote, and
 // keeps each one as the item's full id and the bytes it covers.
 //
-// It is the matcher the observability design's "Work item references" section
-// fixes (docs/designs/observability-and-dashboard.md): one matcher, used when
+// It is the matcher the work item references design fixes
+// (docs/designs/work-item-references.md, which the read model section of
+// docs/designs/dashboard-design.md names): one matcher, used when
 // text is recorded and when older text is read, so that every surface shows a
 // reference the same way and nothing around a reference changes. Rendering what
 // is found is the read model's (internal/readmodel/titles.go); this package

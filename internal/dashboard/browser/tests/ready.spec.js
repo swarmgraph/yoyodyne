@@ -1,8 +1,9 @@
-// Check 1 of docs/designs/dashboard-browser-tests.md: the page is ready. It is
-// also the readiness check of the environment that provides a browser, which
-// `make dashboard-browser-ready` runs alone by its @ready tag. It runs on the
-// quiet sample, and on the long sample, whose lists are as long as real ones
-// (internal/dashboard/fixtureserver/long.go), so the page is ready on both.
+// The check that the page is ready (docs/designs/dashboard-design.md, under
+// "Browser tests"). It is also the readiness check of the environment that
+// provides a browser, which `make dashboard-browser-ready` runs alone by its
+// @ready tag. It runs on the quiet sample, and on the long sample, whose lists
+// are as long as real ones (internal/dashboard/fixtureserver/long.go), so the
+// page is ready on both.
 "use strict";
 
 const { test, expect } = require("@playwright/test");

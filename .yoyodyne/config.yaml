@@ -277,7 +277,8 @@ execution:
   heavy_checks:
     make race: 1
     make test: 2
-    # One browser suite at a time (docs/designs/dashboard-browser-tests.md):
+    # One browser suite at a time (docs/designs/dashboard-design.md, under
+    # "Browser tests"):
     # Chromium uses several cores, and a second suite would mostly wait.
     make dashboard-browser: 1
 
@@ -548,11 +549,13 @@ path_checks:
     needs_provider_clis: true
   # The dashboard's browser tests, run outside the developer's sandbox for any
   # change touching the dashboard. The operator's decision of 2026-12-03 ("Ok--
-  # please switch that on"), as docs/designs/dashboard-browser-tests.md sets it.
+  # please switch that on"), as the "Browser tests" section of
+  # docs/designs/dashboard-design.md sets it.
   - command: make dashboard-browser
     paths: scripts/dashboard-browser.paths
 
-# The dashboard's browser tests (docs/designs/dashboard-browser-tests.md),
+# The dashboard's browser tests (docs/designs/dashboard-design.md, under
+# "Browser tests"),
 # switched on at the operator's decision of 2026-12-03 ("Ok-- please switch that
 # on"). The packages come from this install step, which the harness runs with
 # the network before a run uses them; Chromium is installed once for the whole

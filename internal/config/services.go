@@ -199,12 +199,12 @@ const (
 )
 
 // DashboardService is the dashboard's entry. The bind address and the allowed
-// hosts are the observability-and-dashboard design's web-security conventions
-// made configuration: the defaults are loopback and the loopback Host, and a
-// project that says nothing gets exactly the behaviour the standalone command
-// had. A bind outside loopback loads where its token is stored, and the
-// dashboard refuses to listen on it (dashboard.LoopbackBind): it listens only
-// on this machine.
+// hosts are the web security conventions of the dashboard design
+// (docs/designs/dashboard-design.md, under "Web security") made configuration:
+// the defaults are loopback and the loopback Host, and a project that says
+// nothing gets exactly the behaviour the standalone command had. A bind outside
+// loopback loads where its token is stored, and the dashboard refuses to listen
+// on it (dashboard.LoopbackBind): it listens only on this machine.
 type DashboardService struct {
 	Enabled bool `yaml:"enabled" json:"enabled"`
 	// Port is the TCP port the dashboard serves on. It is a fixed number rather

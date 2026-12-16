@@ -16,11 +16,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
-// What checks on CI asks of the forge adapter (docs/designs/checks-on-ci.md):
-// push a run's branch, open its pull request as a draft or update the one it
-// has, and read each required check's result for a named commit, with the
-// output of a failing one. The harness does every one of these; no agent holds
-// the forge's credentials.
+// What checks on CI asks of the forge adapter (section 1 of
+// docs/designs/checks-design.md): push a run's branch, open its pull request as
+// a draft or update the one it has, and read each required check's result for a
+// named commit, with the output of a failing one. The harness does every one of
+// these; no agent holds the forge's credentials.
 //
 // internal/config/cichecks.go lists these as capabilities and refuses to turn
 // the flow on for an adapter that lacks one; cichecks_test.go here runs each
