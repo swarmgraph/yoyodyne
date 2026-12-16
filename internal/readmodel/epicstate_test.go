@@ -1303,7 +1303,7 @@ func TestAnEpicWaitingOnGitHubOrTheMergeQueueIsMovingAndOnlyALinkBetweenMembersI
 		// Under empty developer slots, each member is named with what it waits on.
 		whole := b.standing()
 		whole.Epics.Mode = epicscope.ModeEpic
-		whole.settleEmptySlotsForEpics(1)
+		whole.settleEmptySlotsForEpics(1, false)
 		rendered := whole.renderEmptySlotsForEpics()
 		for _, want := range []string{"waiting on the forge: ", "waiting on the harness: "} {
 			if !strings.Contains(rendered, want) {

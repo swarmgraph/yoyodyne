@@ -229,6 +229,9 @@ type OpenEpic struct {
 	Ready      int    `json:"ready"`
 	Waiting    int    `json:"waiting"`
 	EpicStanding
+	// readyMembers is each member counted in Ready, which the judgment of what
+	// a free slot could take names (emptyslotsepics.go).
+	readyMembers []string
 }
 
 // readEpics reads the epic lines from the records, the runs and the queue the
@@ -525,6 +528,7 @@ func (f epicFacts) count(epic epicscope.Epic) OpenEpic {
 			counted.Running++
 		case f.ready[id]:
 			counted.Ready++
+			counted.readyMembers = append(counted.readyMembers, id)
 		default:
 			counted.Waiting++
 		}

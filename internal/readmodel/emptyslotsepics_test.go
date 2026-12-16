@@ -43,7 +43,7 @@ func TestEmptySlotsInEpicModeWithNoMemberReadyAreSaidAsWhatTheMembersWaitOn(t *t
 			{Owner: MoverNobody, Says: "the rest wait on yoyodyne-ifd.429.3"},
 		}},
 	})}
-	standing.settleEmptySlotsForEpics(2)
+	standing.settleEmptySlotsForEpics(2, false)
 	if standing.EmptySlots != nil {
 		t.Fatalf("EmptySlots = %+v, want the account over work outside the epics dropped", standing.EmptySlots)
 	}
@@ -77,7 +77,7 @@ func TestAnEmptySlotBesideAReadyMemberIsStillAProblemInEpicMode(t *testing.T) {
 		OpenEpic{WorkItemID: "yoyodyne-ifd.428", Waiting: 1, EpicStanding: EpicStanding{Waits: []EpicWait{{Owner: MoverNobody, Says: "waits on another member"}}}},
 		OpenEpic{WorkItemID: "yoyodyne-ifd.429", Ready: 1},
 	)}
-	standing.settleEmptySlotsForEpics(2)
+	standing.settleEmptySlotsForEpics(2, false)
 	if standing.EmptySlots == nil || standing.EmptySlotsForEpics != nil {
 		t.Fatalf("standing = %+v, %+v; want the account kept where a member is ready", standing.EmptySlots, standing.EmptySlotsForEpics)
 	}
@@ -108,7 +108,7 @@ func TestTheEpicsDecideNothingAboutEmptySlotsTheyCannotAccountFor(t *testing.T) 
 	} {
 		account := outsideEpicsAccount()
 		reading := Standing{ObservedAt: moment, EmptySlots: account, Epics: standing.epics}
-		reading.settleEmptySlotsForEpics(standing.free)
+		reading.settleEmptySlotsForEpics(standing.free, false)
 		if reading.EmptySlots != account || reading.EmptySlotsForEpics != nil {
 			t.Errorf("%s: standing = %+v, %+v; want the scheduler's account kept", name, reading.EmptySlots, reading.EmptySlotsForEpics)
 		}
@@ -120,7 +120,7 @@ func TestEmptySlotsWithEveryNamedEpicEndedSayThat(t *testing.T) {
 	t.Parallel()
 
 	standing := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith()}
-	standing.settleEmptySlotsForEpics(1)
+	standing.settleEmptySlotsForEpics(1, false)
 	if standing.EmptySlots != nil || standing.EmptySlotsForEpics == nil {
 		t.Fatalf("standing = %+v, %+v; want the reason said in place of the account", standing.EmptySlots, standing.EmptySlotsForEpics)
 	}
@@ -135,7 +135,7 @@ func TestAnEpicWhoseMembersAreAllRunningAccountsForTheEmptySlots(t *testing.T) {
 	t.Parallel()
 
 	standing := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith(OpenEpic{WorkItemID: "yoyodyne-ifd.429", Running: 2, Done: 3})}
-	standing.settleEmptySlotsForEpics(2)
+	standing.settleEmptySlotsForEpics(2, false)
 	if standing.EmptySlots != nil || standing.EmptySlotsForEpics == nil {
 		t.Fatalf("standing = %+v, %+v; want the running members said in place of the account", standing.EmptySlots, standing.EmptySlotsForEpics)
 	}
@@ -151,7 +151,7 @@ func TestAnEpicWithNothingReadyAndNoWaitNamedStillAccountsForTheEmptySlots(t *te
 	t.Parallel()
 
 	standing := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith(OpenEpic{WorkItemID: "yoyodyne-ifd.429", Waiting: 2, Done: 1})}
-	standing.settleEmptySlotsForEpics(2)
+	standing.settleEmptySlotsForEpics(2, false)
 	if standing.EmptySlots != nil || standing.EmptySlotsForEpics == nil {
 		t.Fatalf("standing = %+v, %+v; want the account dropped and the reason said", standing.EmptySlots, standing.EmptySlotsForEpics)
 	}
@@ -186,7 +186,7 @@ func TestTheAccountMadeWhileRunsWaitOnGitHubCountsOnlyWhatTheEpicsLetStart(t *te
 			t.Fatalf("readEmptySlots() = %+v, %q; want the account over every startable item", account, problem)
 		}
 		standing := Standing{ObservedAt: moment, EmptySlots: account, Epics: epics}
-		standing.settleEmptySlotsForEpics(2)
+		standing.settleEmptySlotsForEpics(2, false)
 		return standing
 	}
 	forge := EpicWait{WorkItemID: "yoyodyne-ifd.429.3", Owner: MoverForge, Says: "A member (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks"}

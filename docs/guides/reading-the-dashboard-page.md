@@ -145,7 +145,7 @@ slowly or not at all`.
    them: the development manager's decision, the harness carrying a decision
    out, a directive, a
    [step only a person can take](steps-only-you-can-take.md#recording-a-step-only-you-can-take), which is
-   the operator's through `yoyo gate record`, ready work a switch or a missing session stops, ready work epic mode keeps out while nothing in the named epics is ready, other
+   the operator's through `yoyo gate record`, ready work a switch or a missing session stops, ready work epic mode keeps out while nothing in the named epics may start, a ready member its epic's budget refuses, other
    items, a role's conversation, parked by the Lead Product Manager, covered by
    other work, and not offered for a reason nothing here can read — each with
    its next step and who has to act on it, the largest listed first, with
