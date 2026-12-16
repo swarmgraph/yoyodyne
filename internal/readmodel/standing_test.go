@@ -60,6 +60,12 @@ func (f fakeRuns) Recorded() ([]runstate.State, error) {
 	return f.recorded, f.failRecorded
 }
 
+// RunsEndedOrStartedSince answers with every recorded run: the windows the
+// reading counts hold each one to its own dates.
+func (f fakeRuns) RunsEndedOrStartedSince(time.Time) ([]runstate.State, []runstate.Unreadable, error) {
+	return f.recorded, nil, f.failRecorded
+}
+
 func (f fakeRuns) Price(workItemID string) (runstate.ItemPrice, error) {
 	if f.failPrice != nil {
 		return runstate.ItemPrice{}, f.failPrice

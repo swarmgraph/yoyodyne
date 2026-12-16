@@ -108,7 +108,9 @@ successful escalations that landed nothing. These counts cover the whole run
 history even when the displayed history is narrowed or limited. The dashboard's
 Throughput section prints the same counts. In-flight waits, successful
 landings, and approved changes waiting in the merge queue count as no stop; the
-windows count the last under `queued`.
+windows count the last under `queued`. A run record that cannot be read is
+counted in no window. It is named under `throughput.unreadable_runs` and in the
+dashboard's Throughput section, and every other run is still counted.
 
 `stopped` covers every ending the harness hands to somebody: an unrepaired
 review, a check that kept failing, refused protected paths, a replay the target

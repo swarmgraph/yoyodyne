@@ -1235,7 +1235,11 @@ var standingWarningAgeSeconds = 5 * 60;
       section("throughput", "empty", "Nothing ran in the last 7 days, from " + week.since + ".");
       return;
     }
-    listProblems("throughput-problems", [throughput.runs_problem]);
+    // A run record that would not read is counted in no window, and is named
+    // here so the counts are read as short by that run rather than whole.
+    listProblems("throughput-problems", [throughput.runs_problem].concat((throughput.unreadable_runs || []).map(function (run) {
+      return "the run record " + run.run_id + (run.path ? " (" + run.path + ")" : "") + ", so it is counted in no window: " + run.reason;
+    })));
     var staleFigures = document.getElementById("throughput-stale");
     staleFigures.textContent = model.throughputError
       ? "The last reading failed — " + model.throughputError + " — so these are the figures from " + moment(throughput.observed_at) + ". The page " + asksAgain("throughput") + "."
