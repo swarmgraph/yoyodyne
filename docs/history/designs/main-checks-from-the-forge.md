@@ -4,31 +4,22 @@ kind: design
 title: 'Main''s checks from the forge: reading the forge''s result for the target branch''s head instead of running those checks here'
 supports:
     - v1-goals
-covers:
-    - internal/maincheck
-    - internal/runstate/maincheck.go
-    - internal/readmodel/maincheck.go
-    - internal/config/mainforgechecks.go
-checked_at: 9919a4d2b9a59d77acbecb10e76b2d8060991fa6
 built: built
-parent: checks
-status: active
-revision: 4
+status: retired
+revision: 5
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-07T22:13:54.260823Z
-    reason: 'Placement in the document tree under the checks part, which already links here. Checked at main 3979ee45b1: the forge reading (internal/maincheck/forge.go), its configuration (internal/config/mainforgechecks.go), the one status line for each source (internal/readmodel/maincheck.go) and the configuration guide section are all on main, so both build pieces are built. The code list adds the configuration file. The text is unchanged.'
+    at: 2026-12-16T11:22:00.986122Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): every rule it held is now in section 2 of the merged checks design, ''Main''s checks: on this machine, or read from the forge'', which names this design as one of the five it replaces. At main 31874e18 no document outside the history folder links to it; its name is left only in plain text and code comments.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T22:13:54.260823Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5505, for document-5505.1 under the automatic approval policy
+    at: 2026-12-16T11:22:00.986122Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6270, for document-6270.1 under the automatic approval policy
 ---
 # Main's checks from the forge
-
-Part of: checks
 
 Today the supervisor runs the commands a project lists under `main_checks` on the head of the target branch, on this machine, every `execution.main_check_interval`, whenever the branch has moved ([the checks part](../parts/checks.md), rules 10 to 16). In this repository that list is the whole race check. GitHub already runs build, test, race and vet on every push to main, so the local run repeats work on the operator's machine and slows developer runs' own checks. On November 24, 2026 the operator asked that the harness read GitHub's result instead, that the local run be switched off once that works, and that the interval be 24 hours until then. On December 4 he decided again to stop running the whole race check on main here.
 
