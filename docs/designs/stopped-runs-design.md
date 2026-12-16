@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 589b6ca84d88ef90d282a6f3354d785074746a59
+checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
 built: partly built
 parent: stopped-runs
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-15T15:08:32.897185Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3), stopped runs second: one design states every decision that still applies from the stopped run recovery design, the recoverable and terminal failures design, and the recovery half of the fresh factory health design, with what is built read from the code at main 589b6ca84d88. It folds in the two approved amendments to the stopped run recovery design: what is built is restated from the code, and the sentence saying the code allows one attempt for a conflict at landing is dropped now that three are built. Stopping every process a run started and clearing leftovers of finished work are not merged, because they are about other parts and are built. The older designs are retired once every link points here.'
+    at: 2026-12-16T03:11:28.209354Z
+    reason: 'Part of merging the merge queue designs into one (yoyodyne-lssw.3): the paragraph on approved changes that conflict when they land pointed to decision 3 of the old design on approved changes that no longer merge, which is being retired. The merged merge queue design says the three-attempt rule is this design''s, so this design now states it as its own and links to section 4 of the merged design for how each attempt runs. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-15T15:08:32.897185Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6089, for document-6089.1 under the automatic approval policy
+    at: 2026-12-16T03:11:28.209354Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6211, for document-6211.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -161,7 +161,7 @@ Nothing is hidden. The reviewer's evidence lists every test that failed and then
 
 The stop is written on the run record where the run is stopped, and by nothing that reads the record later. It carries the attempt number, the stop time, the step, the candidate commit, whether the change is kept, the evidence (the failing check's output, the reviewer's findings, the provider's last message), what failed, and one of three causes.
 
-- **About the work:** a failing check, a repair verdict, a conflict on replay the developer can resolve, a review refusal. While repair attempts remain, the run goes straight back to its developer and is not listed; when they are spent it is listed. An approved change that conflicts with the target branch when it lands gets up to three attempts of its own to bring it level, one for each conflict, none counted against the repair attempts, as decision 3 of [approved changes that no longer merge](approved-changes-that-no-longer-merge.md) says. A fourth conflict stops the run as about the work, with the change kept. `execution.integration_retries_before_reconciliation` limits replays that stop on the change itself; a stop past it is about the work (ruled October 27, 2026).
+- **About the work:** a failing check, a repair verdict, a conflict on replay the developer can resolve, a review refusal. While repair attempts remain, the run goes straight back to its developer and is not listed; when they are spent it is listed. An approved change that conflicts with the target branch when it lands gets up to three attempts of its own to bring it level, one for each conflict, none counted against the repair attempts. That rule is this design's; how each attempt runs, in a fresh session while entries changing the same files are held, is section 4 of [the merge queue design](merge-queue-design.md#4-an-approved-change-that-no-longer-merges). A fourth conflict stops the run as about the work, with the change kept. `execution.integration_retries_before_reconciliation` limits replays that stop on the change itself; a stop past it is about the work (ruled October 27, 2026).
 - **Outside the work:** a check stopped by its time limit once its reruns are spent; a provider's usage limit; the provider ending a session, or a session silent too long, once its reissues and window are spent; an unusable provider account, such as a lapsed login; the operator or the development manager stopping the run; a redeploy the watch session could not pick up again; no configured check ran; the reviewer's session running out of budget before a verdict; an approved change that lost the race to merge five counted times, where a lost race whose replay onto the newer target branch applied cleanly and passed its checks is not counted (yoyodyne-ifd.429.96); a merge the forge refused for a reason not about the change (yoyodyne-doa); the forge's two hours of retries running out; a tracker write whose retries ran out; catching up with the target branch whose retries ran out for a reason other than a conflict (ruled November 21, 2026); failing tests the change did not touch that also fail on the base commit. Listed at once.
 - **Uncertain:** the run may have merged and nothing said so. Listed at once, and only finishing the merge may act on it.
 
