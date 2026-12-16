@@ -7,20 +7,26 @@ covers:
     - internal/maincheck
     - internal/orchestrator
     - internal/config
-checked_at: 89d49d65825bacbe782aec0f7abe861956a26dbc
+checked_at: a43514b4cf51bc4739cda05a710cef5f8e877c7c
 built: built
 parent: runs
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T03:00:00Z
-    reason: 'Split out of docs/guides/configuration/runs.md, the first part of bringing that guide under 60 KB (yoyodyne-nsx2). The text is moved, with an opening paragraph added, its headings raised one level, and its links repointed; nothing else in it changes.'
+    at: 2026-12-16T09:02:32.870393Z
+    reason: 'yoyodyne-lssw.3: the checks guide''s section on checks on CI pointed readers at docs/designs/checks-on-ci.md, which is about to be retired now that its rules sit in section 1 of the merged checks design. The pointer becomes a link to that section; nothing else in the section changes and no rule changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-16T09:02:32.870393Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6259, for document-6259.1 under the automatic approval policy
 ---
 # Where the whole suite runs: the merge candidate, heavy checks, main's checks, and CI
 
-Part of: configuration > runs
+Part of: overview > configuration > runs
 
 This guide is for an operator deciding where the project's expensive checks
 run, so that they fit inside the time a run is given. It answers how the
@@ -619,7 +625,7 @@ changed by the development manager.
 ## Checks on CI (`execution.ci_checks`)
 
 `execution.ci_checks` is the switch for moving most of a run's testing to the
-forge, described in `docs/designs/checks-on-ci.md`. It is off by default, and
+forge, described in [the checks design's section on checks on CI](../../designs/checks-design.md#1-where-checks-run-the-switch-for-checks-on-ci). It is off by default, and
 off (or absent) a run's checks, timing and records are exactly what they were.
 This setting is the switch and its validation. The GitHub adapter can push a
 run's branch, open or update its draft pull request, and read each required
