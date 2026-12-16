@@ -5,36 +5,22 @@ title: How the harness's merge queue lands more than one change an hour
 supports:
     - milestone-goals
     - v1-goals
-covers:
-    - internal/config/mergequeuechecks.go
-    - internal/config/cichecks.go
-    - internal/orchestrator/mergequeuedeclared.go
-    - internal/orchestrator/mergequeueworker.go
-    - internal/orchestrator/mergequeueahead.go
-    - internal/orchestrator/mergequeuequick.go
-    - internal/orchestrator/mergequeuecheckstart.go
-    - internal/orchestrator/mergequeuedriver.go
-    - internal/maincheck
-checked_at: fa63483e587d9bb99f403d02dbec7af06fd29646
 built: partly built
-parent: merge-queue
-status: active
-revision: 6
+status: retired
+revision: 7
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-03T23:05:50.33867Z
-    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the queue''s declared checks and checks on GitHub in configuration, adding the race check a change owes, the worker that runs checks and review side by side, checking the next candidate ahead, the quick checks beside GitHub''s required checks, asking again for a required check that never started, the driver''s pass every minute while waiting on GitHub, and the check on main every four hours. The Documents section is copied word for word, so nothing else changes.'
+    at: 2026-12-16T05:26:41.66711Z
+    reason: 'Merging the merge queue designs into one per subject (yoyodyne-lssw.3): every rule this design held now lives in the merged merge queue design (docs/designs/merge-queue-design.md), which replaces it. No document outside the history folder links to it, checked on main 9fb23591.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-08T04:45:32.82661Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5578, for document-5578.1 under the automatic approval policy
+    at: 2026-12-16T05:26:41.66711Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6229, for document-6229.1 under the automatic approval policy
 ---
 # How the harness's merge queue lands more than one change an hour
-
-Part of: merge-queue
 
 ## What this is for
 
