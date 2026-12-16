@@ -1,6 +1,7 @@
 package dashboard
 
-// One time format (docs/designs/dashboard-page-design-pass.md): every moment
+// One time format (docs/designs/dashboard-design.md, under "Rules for the
+// page"): every moment
 // the read model writes into a sentence is in the reader's local zone with the
 // zone named. These tests hold every saved sample to it, in both places the
 // read model's sentences reach a person: the words each sample carries, which

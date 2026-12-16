@@ -1,6 +1,6 @@
-// The lists the main page draws as rows, as the checks for folding (check 3)
-// and for how much a list shows on load (check 4) of
-// docs/designs/dashboard-browser-tests.md find them on the long sample. Each
+// The lists the main page draws as rows, as the checks for folding and for
+// how much a list shows on load (docs/designs/dashboard-design.md, under
+// "Browser tests") find them on the long sample. Each
 // is one test, so a failure names the list it found.
 //
 // A list is found by three parts of the page:
@@ -16,7 +16,8 @@
 "use strict";
 
 // The most rows a list shows when the page loads, one constant so the design
-// pass over the page (docs/designs/dashboard-page-design-pass.md) can change
+// pass over the page (docs/designs/dashboard-design.md, under "Rules for the
+// page") can change
 // it in one place.
 const rowsOnLoad = 10;
 

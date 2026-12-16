@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Holds the main page's words (assets/page-words.js) to the read model and to
-// the dashboard page design pass (docs/designs/dashboard-page-design-pass.md):
+// the dashboard page design pass (docs/designs/dashboard-design.md, under
+// "Rules for the page"):
 // every value of each list the read model stores as a code has words in the
 // table, and the table has no words for a value the read model does not hold;
 // a moment is said to the minute with its zone named, "14:05 UTC" on the

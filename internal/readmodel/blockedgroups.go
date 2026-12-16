@@ -3,16 +3,16 @@ package readmodel
 // The Blocked list in groups, worked out once for every surface.
 //
 // The Blocked list is the problems of kind blocked (problems.go), less the
-// reports not yet handled. The design for the Blocked list in groups
-// (docs/designs/blocked-list-groups.md) puts each of its entries in exactly
-// one group, by who or what it waits on: what the operator can move now first,
-// each with the step he can take; then each role; then other work; then faults
-// in the harness; and, while epic mode is on, work outside every open epic
-// last, apart, and not counted as blocked. A report not yet handled is never
-// blocked work: it is in the list of reports not yet handled (GroupReports),
-// with groups and a count of its own, unless the operator owns it and has a
-// step to take. The dashboard and `yoyo status` show these groups as they are
-// here and group nothing themselves.
+// reports not yet handled. The dashboard design's section on the Blocked list
+// in groups (docs/designs/dashboard-design.md) puts each of its entries in
+// exactly one group, by who or what it waits on: what the operator can move now
+// first, each with the step he can take; then each role; then other work; then
+// faults in the harness; and, while epic mode is on, work outside every open
+// epic last, apart, and not counted as blocked. A report not yet handled is
+// never blocked work: it is in the list of reports not yet handled
+// (GroupReports), with groups and a count of its own, unless the operator owns
+// it and has a step to take. The dashboard and `yoyo status` show these groups
+// as they are here and group nothing themselves.
 //
 // Who an entry waits on is the ownership registry's answer the entry carries;
 // whether its work item is outside the open epics is the start rule's answer
@@ -641,8 +641,8 @@ var backticked = regexp.MustCompile("`([^`]+)`")
 // OperatorStep is the step the operator can take on an entry of his, and false
 // where the entry offers none he can take now, or asks a question and offers
 // fewer answers than it takes. Such an entry is not his to move: it is a fault
-// in the harness (docs/designs/blocked-list-groups.md, "What the operator can
-// do, on each entry").
+// in the harness (docs/designs/dashboard-design.md, "Open and closed, and what
+// the operator can do").
 func (a Attention) OperatorStep() (OperatorStep, bool) {
 	if !a.Mover.IsOperator() {
 		return OperatorStep{}, false

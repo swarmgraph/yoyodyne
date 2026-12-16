@@ -11,11 +11,11 @@ import (
 	"time"
 )
 
-// The long sample is the busy sample with every list the dashboard's main
-// page draws as rows made as long as a real one gets, so a list that never
-// shortens, a title that runs off the page or a column too narrow to read
-// shows in a browser (docs/designs/dashboard-browser-tests.md, "Long sample
-// data"). It is built here when the server starts rather than saved, by
+// The long sample is the busy sample with every list the dashboard's main page
+// draws as rows made as long as a real one gets, so a list that never shortens,
+// a title that runs off the page or a column too narrow to read shows in a
+// browser (docs/designs/dashboard-design.md, "Browser tests", what the tests
+// run against). It is built here when the server starts rather than saved, by
 // repeating the busy sample's entries with new identifiers, and it is the same
 // on every start.
 //

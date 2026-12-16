@@ -7,7 +7,8 @@ import (
 )
 
 // Main's checks from the forge: main_forge_checks and
-// execution.main_forge_wait_limit (docs/designs/main-checks-from-the-forge.md).
+// execution.main_forge_wait_limit (section 2 of
+// docs/designs/checks-design.md).
 //
 // main_forge_checks names checks as the forge shows them on commits of the
 // target branch; the check of main reads their result for the branch's head in

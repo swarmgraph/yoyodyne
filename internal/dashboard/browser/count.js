@@ -18,7 +18,8 @@ const failed = "the dashboard browser check failed: ";
 
 // The line the developer's one-process run prints where Chromium would not
 // start that way, which says nothing against the change
-// (docs/designs/dashboard-browser-tests.md, under a developer's own run).
+// (docs/designs/dashboard-design.md, under "Browser tests", a developer's own
+// run).
 const noOneProcess = "the dashboard browser run could not start Chromium as one process: ";
 
 // What Playwright says when Chromium would not start, and when it went away

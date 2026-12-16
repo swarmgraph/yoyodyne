@@ -72,7 +72,7 @@ func TestADevelopmentManagerMayApplyTheMainChecksAndTheirInterval(t *testing.T) 
 
 // main_forge_checks reads nothing from the forge by default, keeps the
 // revision of a project that does not name it, and is read with its wait limit
-// where it does (docs/designs/main-checks-from-the-forge.md).
+// where it does (section 2 of docs/designs/checks-design.md).
 func TestMainForgeChecksAreOffByDefaultAndReadWithTheirWaitLimit(t *testing.T) {
 	t.Parallel()
 

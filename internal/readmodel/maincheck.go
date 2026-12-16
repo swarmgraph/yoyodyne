@@ -19,7 +19,7 @@ type MainCheckRecord interface {
 
 // MainChecks is where the branch stands with the checks of one source: this
 // machine's run of main_checks, or the forge's results for main_forge_checks
-// (docs/designs/main-checks-from-the-forge.md). Each source is read on its
+// (section 2 of docs/designs/checks-design.md). Each source is read on its
 // own, so neither covers a failure of the other.
 type MainChecks struct {
 	// From is the source.

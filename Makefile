@@ -346,12 +346,12 @@ race: cachecheck
 	fi
 
 # The tests only macOS exercises: the keychain, launchd, and the file system,
-# process and terminal handling that behave differently there. CI runs on
-# Ubuntu and cannot stand in for them (docs/designs/checks-on-ci.md), so with
-# execution.ci_checks on, this target is part of every run's short local check.
-# It runs the packages MACOS_TEST_PACKAGES names whole, then each MACOS_TESTS
-# entry, and a failure of any of them fails the target. On any other system
-# there is nothing to run, and it says so and passes.
+# process and terminal handling that behave differently there. CI runs on Ubuntu
+# and cannot stand in for them (section 1 of docs/designs/checks-design.md), so
+# with execution.ci_checks on, this target is part of every run's short local
+# check. It runs the packages MACOS_TEST_PACKAGES names whole, then each
+# MACOS_TESTS entry, and a failure of any of them fails the target. On any other
+# system there is nothing to run, and it says so and passes.
 #
 # Every package with a test that skips itself off macOS or inside a sandbox has
 # to be in one of the two lists, because GitHub's Linux machines and a developer
@@ -573,20 +573,20 @@ codex-resume: cachecheck
 		exit 1; \
 	fi
 
-# The dashboard's browser tests: Playwright Test driving Chromium with no
-# window against the real page, served by the sample data server
-# (docs/designs/dashboard-browser-tests.md). The run that decides a change is
-# the harness's, where it runs its own checks outside a developer run's
-# sandbox: as the path check for a change touching a path
-# scripts/dashboard-browser.paths lists, and as the test of the environment
-# that provides a browser. `dashboard-browser-ready` runs the readiness test
-# alone, in the desktop window; `dashboard-browser` runs every test in both
-# windows. Chromium will not start normally inside a developer run's sandbox,
-# but started as one process it does, so a developer may run
+# The dashboard's browser tests: Playwright Test driving Chromium with no window
+# against the real page, served by the sample data server
+# (docs/designs/dashboard-design.md, under "Browser tests"). The run that
+# decides a change is the harness's, where it runs its own checks outside a
+# developer run's sandbox: as the path check for a change touching a path
+# scripts/dashboard-browser.paths lists, and as the test of the environment that
+# provides a browser. `dashboard-browser-ready` runs the readiness test alone,
+# in the desktop window; `dashboard-browser` runs every test in both windows.
+# Chromium will not start normally inside a developer run's sandbox, but started
+# as one process it does, so a developer may run
 # `dashboard-browser-one-process`, every test in both windows with Chromium
 # started that way, as its own evidence; the harness's run outside the sandbox
-# still decides, and a crash of Chromium as one process counts nothing against
-# a change. Node, the packages, or Chromium missing is a fact about the machine
+# still decides, and a crash of Chromium as one process counts nothing against a
+# change. Node, the packages, or Chromium missing is a fact about the machine
 # rather than the change, so each target then prints the line that tells the
 # harness the check could not run, naming the install command, and spends no
 # repair attempt. A run in which no browser test ran, or the browser did not
@@ -596,8 +596,9 @@ codex-resume: cachecheck
 # DASHBOARD_BROWSER_COUNT, and a run that exits zero without writing a number
 # above zero there fails here. The reporter's last lines say how many tests ran
 # and how they ended, in all and on each sample, and every line is kept in the
-# run's event log as any check's output is. docs/guides/developing-yoyo/running-the-checks.md says how to
-# run them by hand.
+# run's event log as any check's output is.
+# docs/guides/developing-yoyo/running-the-checks.md says how to run them by
+# hand.
 DASHBOARD_BROWSER ?= internal/dashboard/browser
 NODE ?= node
 DASHBOARD_BROWSER_INSTALL = npm install --no-package-lock --ignore-scripts && npx playwright install chromium

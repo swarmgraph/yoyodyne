@@ -13,7 +13,7 @@ The Lead Product Manager made the decisions on every term in it on 2026-10-08.
 `go run ./scripts/vocabulary > docs/vocabulary-inventory.md` from the
 repository root. The terms, what they mean, and what was decided for each are
 in `internal/terms/inventory`; the counts are measured each time it
-runs. These were measured on 2026-12-12.
+runs. These were measured on 2026-12-16.
 
 ## The decisions
 
@@ -83,59 +83,59 @@ which is a key or an identifier rather than words anybody reads.
 
 | Term | Decided | In the register today | Printed strings | Personas | Guides | Governed documents |
 |---|---|---|---:|---:|---:|---:|
-| [`stoppage`](#stoppage) | replace | — | 237 | 2 | 174 | 14 |
-| [`docket`](#docket) | replace | registered | 332 | 1 | 318 | 30 |
+| [`stoppage`](#stoppage) | replace | — | 237 | 2 | 174 | 13 |
+| [`docket`](#docket) | replace | registered | 332 | 1 | 334 | 19 |
 | [`crossing`](#crossing) | replace | — | 57 | 0 | 80 | 9 |
 | [`carry-out`](#carry-out) | replace | — | 50 | 0 | 35 | 1 |
 | [`environmental stop`](#environmental-stop) | replace | replaced | 4 | 0 | 50 | 0 |
 | [`idle bound`](#idle-bound) | replace | replaced | 4 | 0 | 0 | 0 |
-| [`provider's stream`](#providers-stream) | replace | — | 8 | 0 | 10 | 5 |
-| [`stall`](#stall) | replace | — | 207 | 0 | 263 | 57 |
-| [`continuation`](#continuation) | replace | — | 111 | 0 | 118 | 75 |
-| [`lane`](#lane) | replace | — | 200 | 30 | 168 | 155 |
-| [`summons`](#summons) | replace | — | 44 | 2 | 57 | 13 |
-| [`park`](#park) | register | registered | 186 | 0 | 275 | 70 |
-| [`pull`](#pull) | replace | — | 375 | 6 | 412 | 119 |
-| [`the line`](#the-line) | replace | — | 99 | 2 | 209 | 61 |
-| [`brake`](#brake) | replace | registered | 98 | 5 | 149 | 34 |
-| [`probe`](#probe) | replace | — | 149 | 8 | 174 | 22 |
-| [`watch session`](#watch-session) | replace | — | 114 | 1 | 183 | 43 |
-| [`the standing`](#the-standing) | replace | — | 53 | 16 | 70 | 57 |
-| [`settle`](#settle) | replace | — | 395 | 4 | 414 | 97 |
+| [`provider's stream`](#providers-stream) | replace | — | 8 | 0 | 10 | 4 |
+| [`stall`](#stall) | replace | — | 209 | 0 | 275 | 80 |
+| [`continuation`](#continuation) | replace | — | 112 | 0 | 118 | 70 |
+| [`lane`](#lane) | replace | — | 201 | 30 | 168 | 154 |
+| [`summons`](#summons) | replace | — | 44 | 2 | 57 | 4 |
+| [`park`](#park) | register | registered | 186 | 0 | 276 | 61 |
+| [`pull`](#pull) | replace | — | 379 | 6 | 422 | 139 |
+| [`the line`](#the-line) | replace | — | 100 | 2 | 212 | 53 |
+| [`brake`](#brake) | replace | registered | 98 | 5 | 149 | 35 |
+| [`probe`](#probe) | replace | — | 149 | 8 | 174 | 20 |
+| [`watch session`](#watch-session) | replace | — | 118 | 1 | 196 | 39 |
+| [`the standing`](#the-standing) | replace | — | 53 | 16 | 77 | 47 |
+| [`settle`](#settle) | replace | — | 395 | 4 | 422 | 80 |
 | [`witness`](#witness) | register | registered | 21 | 0 | 23 | 1 |
-| [`drain`](#drain) | replace | — | 59 | 2 | 133 | 20 |
-| [`mover`](#mover) | replace | — | 85 | 0 | 37 | 16 |
-| [`shadow review`](#shadow-review) | register | registered | 50 | 0 | 35 | 18 |
-| [`landing`](#landing) | replace | — | 585 | 7 | 631 | 546 |
-| [`exchange`](#exchange) | register | registered | 176 | 1 | 147 | 62 |
-| [`intake hold`](#intake-hold) | register | registered | 226 | 2 | 187 | 151 |
-| [`operator hold`](#operator-hold) | replace | replaced | 9 | 0 | 25 | 3 |
-| [`sweep`](#sweep) | register | registered | 193 | 7 | 422 | 28 |
+| [`drain`](#drain) | replace | — | 59 | 2 | 132 | 17 |
+| [`mover`](#mover) | replace | — | 85 | 0 | 37 | 11 |
+| [`shadow review`](#shadow-review) | register | registered | 50 | 0 | 35 | 4 |
+| [`landing`](#landing) | replace | — | 585 | 7 | 633 | 409 |
+| [`exchange`](#exchange) | register | registered | 176 | 1 | 151 | 60 |
+| [`intake hold`](#intake-hold) | register | registered | 226 | 2 | 188 | 151 |
+| [`operator hold`](#operator-hold) | replace | replaced | 9 | 0 | 25 | 2 |
+| [`sweep`](#sweep) | register | registered | 196 | 7 | 439 | 33 |
 | [`firing`](#firing) | replace | — | 68 | 1 | 109 | 3 |
-| [`pass`](#pass) | replace | — | 469 | 5 | 704 | 286 |
+| [`pass`](#pass) | replace | — | 469 | 5 | 716 | 237 |
 | [`context bundle`](#context-bundle) | replace | — | 2 | 0 | 16 | 10 |
-| [`repair`](#repair) | register | registered | 563 | 24 | 717 | 349 |
-| [`repair grant`](#repair-grant) | replace | — | 48 | 0 | 42 | 5 |
-| [`needs-a-human`](#needs-a-human) | replace | — | 28 | 2 | 57 | 11 |
+| [`repair`](#repair) | register | registered | 564 | 24 | 731 | 282 |
+| [`repair grant`](#repair-grant) | replace | — | 48 | 0 | 44 | 4 |
+| [`needs-a-human`](#needs-a-human) | replace | — | 28 | 2 | 78 | 5 |
 | [`integration target`](#integration-target) | replace | replaced | 4 | 0 | 3 | 0 |
-| [`promotion`](#promotion) | replace | — | 211 | 2 | 491 | 150 |
-| [`lease`](#lease) | replace | — | 90 | 0 | 259 | 184 |
-| [`floor`](#floor) | replace | — | 74 | 0 | 27 | 15 |
-| [`triage`](#triage) | register | registered | 446 | 5 | 366 | 33 |
+| [`promotion`](#promotion) | replace | — | 211 | 2 | 492 | 126 |
+| [`lease`](#lease) | replace | — | 90 | 0 | 259 | 166 |
+| [`floor`](#floor) | replace | — | 75 | 0 | 27 | 12 |
+| [`triage`](#triage) | register | registered | 446 | 5 | 383 | 22 |
 | [`protected path`](#protected-path) | register | registered | 31 | 0 | 136 | 21 |
-| [`direct-work`](#direct-work) | register | registered | 19 | 0 | 48 | 4 |
-| [`side thread`](#side-thread) | register | registered | 146 | 0 | 88 | 16 |
-| [`raise`](#raise) | replace | — | 43 | 1 | 21 | 8 |
+| [`direct-work`](#direct-work) | register | registered | 19 | 0 | 48 | 0 |
+| [`side thread`](#side-thread) | register | registered | 146 | 0 | 92 | 16 |
+| [`raise`](#raise) | replace | — | 43 | 1 | 21 | 5 |
 | [`remit`](#remit) | replace | — | 12 | 1 | 28 | 18 |
-| [`wake`](#wake) | replace | — | 88 | 0 | 89 | 68 |
-| [`gate`](#gate) | replace | replaced | 57 | 6 | 150 | 19 |
+| [`wake`](#wake) | replace | — | 88 | 0 | 88 | 39 |
+| [`gate`](#gate) | replace | replaced | 57 | 6 | 100 | 19 |
 | [`usage window`](#usage-window) | replace | replaced | 7 | 0 | 40 | 0 |
-| [`sink`](#sink) | replace | registered | 98 | 1 | 234 | 38 |
+| [`sink`](#sink) | replace | registered | 98 | 1 | 234 | 36 |
 | [`heartbeat`](#heartbeat) | keep | registered | 5 | 0 | 36 | 1 |
 | [`steer`](#steer) | keep | registered | 13 | 0 | 74 | 6 |
 | [`handback`](#handback) | keep | registered | 24 | 0 | 14 | 0 |
 | [`discharge`](#discharge) | keep | registered | 33 | 0 | 25 | 2 |
-| [`re-arm`](#re-arm) | keep | registered | 124 | 0 | 112 | 5 |
+| [`re-arm`](#re-arm) | keep | registered | 124 | 0 | 117 | 5 |
 | [`seat`](#seat) | keep | registered | 15 | 1 | 35 | 13 |
 | [`minute zero`](#minute-zero) | keep | registered | 4 | 0 | 2 | 0 |
 
@@ -145,26 +145,26 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** A run that stopped and is waiting for the development manager to decide what happens to it.
 - **Decided:** replace it. Write instead: a stopped run, or a run that stopped.
-- **Where:** 427 in all, in 52 places: `internal/orchestrator` 88, `internal/runstate` 42, `internal/chat` 29, `internal/triage` 24, `internal/cli` 23, `docs/guides/work/decisions-and-watching.md` 22, and 46 more.
+- **Where:** 426 in all, in 54 places: `internal/orchestrator` 88, `internal/runstate` 42, `internal/chat` 29, `internal/triage` 24, `internal/cli` 23, `docs/guides/work/decisions-and-watching.md` 22, and 48 more.
 
 ### docket
 
 - **Means:** The development manager's list of stopped runs, runs that died before they started, and items dispatch would not start; `docketed` is being put on it.
 - **Decided:** replace it. Write instead: the development manager's list of stopped runs; for `docketed`, put in front of the development manager. The register's row is retired once the replacements land; `DocketStore` and other identifiers keep their names.
-- **Where:** 681 in all, in 66 places: `internal/orchestrator` 124, `internal/cli` 52, `docs/operations.md` 52, `internal/chat` 47, `internal/runstate` 45, `docs/guides/work/decisions-and-watching.md` 34, and 60 more.
+- **Where:** 686 in all, in 73 places: `internal/orchestrator` 124, `internal/cli` 52, `internal/chat` 47, `internal/runstate` 45, `docs/guides/work/decisions-and-watching.md` 34, `docs/guides/recovering-interrupted-runs.md` 32, and 67 more.
 - **Note:** Registered today. It is decided for replacement because it is the most frequent term in this inventory and the operator asked what `docketed` meant.
 
 ### crossing
 
 - **Means:** Two things: the development manager raising one item's budget cap by one step past a refusal, with a reason; and a conversation turn answered by a permitted alternate model when the configured one refused.
 - **Decided:** replace it. Write instead: for a budget, raising the cap ("raised the repair cap to 3"); for a model, a turn answered by the alternate model. The triage decision value `cross` keeps its name.
-- **Where:** 146 in all, in 29 places: `docs/guides/configuration/triage-thresholds.md` 31, `internal/runstate` 17, `internal/chat` 16, `docs/guides/configuration/recovery.md` 12, `internal/notify` 11, `docs/guides/conversation/deciding-stopped-work.md` 10, and 23 more.
+- **Where:** 146 in all, in 30 places: `docs/guides/configuration/triage-thresholds.md` 31, `internal/runstate` 17, `internal/chat` 16, `docs/guides/configuration/recovery.md` 12, `internal/notify` 11, `docs/guides/conversation/deciding-stopped-work.md` 10, and 24 more.
 
 ### carry-out
 
 - **Means:** The harness acting on a decision the development manager recorded about a stopped run.
 - **Decided:** replace it. Write instead: carrying out her decision; for the queue of them, decisions waiting to be carried out.
-- **Where:** 86 in all, in 22 places: `internal/runstate` 25, `internal/orchestrator` 11, `docs/operations.md` 9, `docs/guides/work/choosing-the-work.md` 5, `docs/guides/work/decisions-and-watching.md` 5, `internal/dashboard/assets/dashboard.js` 4, and 16 more.
+- **Where:** 86 in all, in 26 places: `internal/runstate` 25, `internal/orchestrator` 11, `docs/guides/reading-where-things-stand.md` 5, `docs/guides/work/choosing-the-work.md` 5, `docs/guides/work/decisions-and-watching.md` 5, `internal/dashboard/assets/dashboard.js` 4, and 20 more.
 - **Note:** Only the hyphenated noun is counted; the verb `carry out` is ordinary.
 
 ### environmental stop
@@ -185,85 +185,85 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** The output of the AI session running a role; `went silent` is that output stopping.
 - **Decided:** replace it. Write instead: the AI session's output; for `went silent`, produced no output.
-- **Where:** 23 in all, in 17 places: `internal/terms/inventory` 5, `internal/orchestrator` 2, `docs/guides/providers/what-a-provider-session-is-held-to.md` 2, `internal/cli` 1, `docs/guides/configuration/conversations-and-reach.md` 1, `docs/guides/configuration/target-branch-races.md` 1, and 11 more.
+- **Where:** 22 in all, in 16 places: `internal/terms/inventory` 5, `internal/orchestrator` 2, `docs/guides/providers/what-a-provider-session-is-held-to.md` 2, `internal/cli` 1, `docs/guides/clearing-up-after-interrupted-runs.md` 1, `docs/guides/configuration/conversations-and-reach.md` 1, and 10 more.
 
 ### stall
 
 - **Means:** Nothing starting although work is ready, or a session producing no output.
 - **Decided:** replace it. Write instead: nothing is starting although work is ready; or, of a session, produced no output.
-- **Where:** 527 in all, in 74 places: `docs/operations.md` 78, `internal/runstate` 49, `docs/guides/when-a-provider-stalls.md` 38, `internal/dashboard/assets/dashboard.js` 37, `docs/guides/reporting/reporting-into-slack.md` 35, `internal/cli` 32, and 68 more.
+- **Where:** 564 in all, in 85 places: `internal/runstate` 49, `docs/guides/when-a-provider-stalls.md` 38, `internal/dashboard/assets/dashboard.js` 37, `docs/guides/reporting/reporting-into-slack.md` 35, `docs/guides/why-work-is-not-starting.md` 33, `internal/cli` 32, and 79 more.
 - **Note:** Counts include the `--stall-after` flag of `yoyo work`, whose name changes only with the command; a rename is its own decision.
 
 ### continuation
 
 - **Means:** Resuming a stopped run in its kept worktree and session rather than starting it fresh; a `stall continuation` resumes one ended for producing no output, a `repair continuation` resumes one mid-repair.
 - **Decided:** replace it. Write instead: resuming the stopped run in the same session.
-- **Where:** 304 in all, in 60 places: `internal/orchestrator` 65, `docs/designs/orchestrator-boundaries.md` 28, `docs/guides/configuration/triage-decisions.md` 25, `internal/runstate` 17, `docs/designs/fresh-factory-health-and-preserved-run-recovery.md` 14, `docs/operations.md` 11, and 54 more.
+- **Where:** 300 in all, in 65 places: `internal/orchestrator` 65, `docs/designs/orchestrator-boundaries.md` 28, `docs/guides/configuration/triage-decisions.md` 25, `internal/runstate` 18, `docs/designs/fresh-factory-health-and-preserved-run-recovery.md` 12, `internal/cli` 10, and 59 more.
 - **Note:** The item replacing the three words the operator met first (yoyodyne-ifd.437.17) replaces `stall continuation`.
 
 ### lane
 
 - **Means:** The work stream one program manager owns, identified by its tracker label.
 - **Decided:** replace it. Write instead: work stream, the word the register's `program manager` row already uses; for `lane report`, the program manager's report; for `lane label`, the work stream's label.
-- **Where:** 553 in all, in 58 places: `docs/designs/program-manager.md` 93, `internal/chat` 84, `docs/guides/conversation/program-managers.md` 32, `docs/operations.md` 27, `internal/runstate` 23, `docs/guides/developing-yoyo/authority-inventory.md` 23, and 52 more.
+- **Where:** 553 in all, in 61 places: `docs/designs/program-manager.md` 93, `internal/chat` 84, `docs/guides/conversation/program-managers.md` 32, `internal/runstate` 23, `docs/guides/developing-yoyo/authority-inventory.md` 23, `docs/guides/configuration/configuration-roles.md` 20, and 55 more.
 
 ### summons
 
 - **Means:** The harness starting a development manager turn at once rather than at its next scheduled time.
 - **Decided:** replace it. Write instead: starts the development manager's turn at once.
-- **Where:** 116 in all, in 26 places: `internal/orchestrator` 15, `docs/guides/configuration/recurring-tasks.md` 12, `docs/guides/configuration/watching-and-waiting.md` 12, `docs/designs/naming-an-epic-again.md` 10, `internal/cli` 9, `internal/runstate` 9, and 20 more.
+- **Where:** 107 in all, in 24 places: `internal/orchestrator` 15, `docs/guides/configuration/recurring-tasks.md` 12, `docs/guides/configuration/watching-and-waiting.md` 12, `internal/cli` 9, `internal/runstate` 9, `docs/guides/steps-only-you-can-take.md` 7, and 18 more.
 
 ### park
 
 - **Means:** Keeping an item in the Lead Product Manager's order but stopping the harness from selecting it until somebody releases it with `unpark`, with the reason shown wherever it is listed.
 - **Decided:** register it, with the meaning above: `park` and `unpark` are actions a role records and the operator reads in backlog listings, so the word is a name rather than decoration.
-- **Where:** 531 in all, in 85 places: `internal/chat` 55, `internal/orchestrator` 50, `docs/operations.md` 46, `docs/guides/work/how-a-run-ends.md` 30, `docs/guides/work/choosing-the-work.md` 25, `internal/cli` 20, and 79 more.
+- **Where:** 523 in all, in 89 places: `internal/chat` 55, `internal/orchestrator` 50, `docs/guides/work/how-a-run-ends.md` 30, `docs/guides/work/choosing-the-work.md` 25, `internal/cli` 20, `docs/designs/follow-ups.md` 17, and 83 more.
 
 ### pull
 
 - **Means:** One time the harness picks the next ready item and starts a run on it.
 - **Decided:** replace it. Write instead: the next time the harness picks work.
-- **Where:** 912 in all, in 107 places: `internal/orchestrator` 126, `docs/operations.md` 69, `docs/guides/work/choosing-the-work.md` 61, `internal/runstate` 39, `internal/cli` 37, `internal/notify` 37, and 101 more.
+- **Where:** 946 in all, in 115 places: `internal/orchestrator` 126, `docs/guides/work/choosing-the-work.md` 61, `internal/cli` 40, `internal/runstate` 40, `internal/notify` 37, `internal/readmodel` 37, and 109 more.
 - **Note:** `pull request` is not counted. `git pull` and other ordinary uses are, so the counts are an upper bound.
 
 ### the line
 
 - **Means:** The harness pictured as a production line choosing and running work, as in "the line is choosing nothing".
 - **Decided:** replace it. Write instead: the harness, or say what is happening: "no work is starting".
-- **Where:** 371 in all, in 94 places: `docs/operations.md` 69, `internal/notify` 34, `internal/orchestrator` 12, `docs/guides/conversation/slack-and-the-terminal.md` 10, `docs/guides/slack/slack-channel.md` 10, `docs/designs/reports-nobody-reads.md` 10, and 88 more.
+- **Where:** 367 in all, in 99 places: `internal/notify` 34, `docs/guides/what-waits-on-you.md` 19, `docs/guides/reading-the-dashboard-page.md` 16, `docs/guides/reading-where-things-stand.md` 14, `internal/orchestrator` 12, `docs/guides/conversation/slack-and-the-terminal.md` 10, and 93 more.
 - **Note:** Counts include ordinary uses such as "the top line" of a message, so they are an upper bound.
 
 ### brake
 
 - **Means:** The automatic hold on starting new work after a set number of blocked runs in a row, also written `storm brake`.
 - **Decided:** replace it. Write instead: the automatic stop on starting work; for `braked`, stopped. The register's row is retired once the replacements land.
-- **Where:** 286 in all, in 47 places: `docs/guides/configuration/watching-and-waiting.md` 23, `docs/guides/reporting/reporting-into-slack.md` 20, `internal/runstate` 18, `docs/guides/steps-only-you-can-take.md` 17, `internal/orchestrator` 16, `internal/chat` 15, and 41 more.
+- **Where:** 287 in all, in 51 places: `docs/guides/configuration/watching-and-waiting.md` 23, `docs/guides/reporting/reporting-into-slack.md` 20, `internal/runstate` 18, `docs/guides/steps-only-you-can-take.md` 17, `internal/orchestrator` 16, `internal/chat` 15, and 45 more.
 - **Note:** Registered today. Decided for replacement because the operator has asked for 'stopped' in place of 'braked'.
 
 ### probe
 
 - **Means:** Two things: one trial run started under the automatic stop to see whether work can land again; and the first command a developer runs in its worktree to show commands can run there.
 - **Decided:** replace it. Write instead: a trial run; for the developer's, a first command run to show commands work. The decision value `probe` and the verification block's `probe` field keep their names.
-- **Where:** 353 in all, in 55 places: `internal/orchestrator` 39, `internal/runstate` 38, `docs/guides/waiting-out-a-provider-or-network.md` 32, `docs/guides/configuration/watching-and-waiting.md` 23, `docs/guides/configuration/recovery.md` 20, `docs/guides/steps-only-you-can-take.md` 20, and 49 more.
+- **Where:** 351 in all, in 57 places: `internal/orchestrator` 39, `internal/runstate` 38, `docs/guides/waiting-out-a-provider-or-network.md` 32, `docs/guides/configuration/watching-and-waiting.md` 23, `docs/guides/configuration/recovery.md` 20, `docs/guides/steps-only-you-can-take.md` 20, and 51 more.
 
 ### watch session
 
 - **Means:** The long-running `yoyo work --watch` process that picks ready work and starts runs.
 - **Decided:** replace it. Write instead: the process that starts work, or `yoyo work --watch` where the command is the point.
-- **Where:** 341 in all, in 64 places: `docs/operations.md` 40, `internal/orchestrator` 25, `internal/runstate` 18, `internal/readmodel` 15, `internal/cli` 14, `internal/ownership` 14, and 58 more.
+- **Where:** 354 in all, in 74 places: `internal/orchestrator` 25, `internal/runstate` 19, `internal/cli` 16, `internal/readmodel` 16, `internal/ownership` 14, `docs/guides/reporting/reporting-into-slack.md` 14, and 68 more.
 
 ### the standing
 
 - **Means:** The list of role instances and what each is doing, where a restart request is shown.
 - **Decided:** replace it. Write instead: the list of role instances.
-- **Where:** 196 in all, in 65 places: `docs/operations.md` 24, `internal/dashboard/assets/dashboard.js` 22, `docs/designs/managing-work-as-epics.md` 11, `internal/config` 10, `docs/designs/reports-nobody-reads.md` 10, `docs/guides/reporting/what-agents-report.md` 9, and 59 more.
+- **Where:** 193 in all, in 67 places: `internal/dashboard/assets/dashboard.js` 22, `docs/guides/reading-the-dashboard-page.md` 15, `internal/config` 10, `docs/designs/reports-nobody-reads.md` 10, `docs/guides/reporting/what-agents-report.md` 9, `docs/parts/dashboard.md` 9, and 61 more.
 - **Note:** Counts include ordinary uses such as "the standing decision", so they are an upper bound.
 
 ### settle
 
 - **Means:** Bringing something interrupted or half-finished to a recorded end: a run, a directive, a promotion.
 - **Decided:** replace it. Write instead: finish, resolve, or record how it ended — whichever the sentence means.
-- **Where:** 910 in all, in 148 places: `docs/operations.md` 112, `internal/orchestrator` 111, `internal/cli` 51, `internal/runstate` 37, `internal/chat` 35, `internal/readmodel` 26, and 142 more.
+- **Where:** 901 in all, in 152 places: `internal/orchestrator` 111, `internal/cli` 51, `docs/guides/recovering-interrupted-runs.md` 51, `internal/runstate` 37, `internal/chat` 35, `docs/guides/clearing-up-after-interrupted-runs.md` 35, and 146 more.
 
 ### witness
 
@@ -275,62 +275,62 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** A queue emptying, or a restarting process waiting for the runs it hosts to finish first.
 - **Decided:** replace it. Write instead: empties; for a restart, waiting for its runs to finish. `execution.redeploy_drain_limit` keeps its name.
-- **Where:** 214 in all, in 47 places: `internal/orchestrator` 21, `docs/guides/restarting-into-a-deployed-build.md` 18, `docs/guides/work/decisions-and-watching.md` 18, `docs/guides/configuration/watching-and-waiting.md` 16, `internal/runstate` 14, `internal/cli` 11, and 41 more.
+- **Where:** 210 in all, in 53 places: `internal/orchestrator` 21, `docs/guides/restarting-into-a-deployed-build.md` 18, `docs/guides/work/decisions-and-watching.md` 18, `docs/guides/configuration/watching-and-waiting.md` 16, `internal/runstate` 14, `internal/cli` 11, and 47 more.
 
 ### mover
 
 - **Means:** Whoever an item or a stopped run is waiting on to act next.
 - **Decided:** replace it. Write instead: who it is waiting on. The `waiting_on` field keeps its name.
-- **Where:** 138 in all, in 21 places: `internal/dashboard/assets/dashboard.js` 57, `docs/operations.md` 24, `internal/triage` 21, `docs/designs/program-manager.md` 7, `docs/designs/observability-and-dashboard.md` 4, `internal/readmodel` 3, and 15 more.
+- **Where:** 133 in all, in 25 places: `internal/dashboard/assets/dashboard.js` 57, `internal/triage` 21, `docs/designs/program-manager.md` 7, `docs/guides/blocked-list-and-problems.md` 6, `docs/guides/reading-the-dashboard-page.md` 6, `docs/guides/what-waits-on-you.md` 5, and 19 more.
 
 ### shadow review
 
 - **Means:** A second review of the same change by another model, recorded for comparison and deciding nothing.
 - **Decided:** register it, with the meaning above: it is the `--shadow` flag of `yoyo review`.
-- **Where:** 103 in all, in 14 places: `internal/cli` 26, `docs/guides/work/what-the-reviewer-is-shown.md` 18, `docs/guides/configuration/run-models.md` 14, `docs/designs/choosing-checks-by-change.md` 10, `internal/dashboard/assets/dashboard.css` 6, `internal/orchestrator` 6, and 8 more.
+- **Where:** 89 in all, in 13 places: `internal/cli` 26, `docs/guides/work/what-the-reviewer-is-shown.md` 18, `docs/guides/configuration/run-models.md` 14, `internal/dashboard/assets/dashboard.css` 6, `internal/orchestrator` 6, `internal/config` 4, and 7 more.
 
 ### landing
 
 - **Means:** A change merging onto the target branch; in a developer's reply, its claim of what that merge does to the item — closes it, lands evidence, or escalates.
 - **Decided:** replace it. Write instead: merge, or merged change; for a developer's claim, what the change does to the item. The `yoyodyne-landing` block keeps its name.
-- **Where:** 1769 in all, in 161 places: `internal/orchestrator` 182, `internal/runstate` 114, `docs/designs/integration-through-a-merge-queue.md` 86, `docs/guides/configuration/where-checks-run.md` 71, `internal/cli` 61, `docs/guides/checks-and-review-limits.md` 52, and 155 more.
+- **Where:** 1634 in all, in 165 places: `internal/orchestrator` 182, `internal/runstate` 114, `docs/guides/configuration/where-checks-run.md` 71, `internal/cli` 61, `docs/guides/checks-and-review-limits.md` 52, `docs/designs/integrating-to-a-local-branch.md` 47, and 159 more.
 
 ### exchange
 
 - **Means:** A question one role puts to another, which the harness delivers by invoking the other role and records with what it cost.
 - **Decided:** register it, with the meaning above: it is the command `yoyo exchange`.
-- **Where:** 386 in all, in 48 places: `internal/exchange` 56, `internal/cli` 41, `docs/parts/reports-and-asks.md` 27, `docs/designs/management-and-supervision.md` 23, `internal/notify` 20, `internal/runstate` 20, and 42 more.
+- **Where:** 388 in all, in 51 places: `internal/exchange` 56, `internal/cli` 41, `docs/parts/reports-and-asks.md` 27, `docs/designs/management-and-supervision.md` 23, `internal/notify` 20, `internal/runstate` 20, and 45 more.
 - **Note:** Counts include ordinary uses, so they are an upper bound.
 
 ### intake hold
 
 - **Means:** A stop on the harness choosing new work by itself, placed by the operator or by the automatic stop; `yoyo release` lifts it, and work already running carries on.
 - **Decided:** register it, with the meaning above: it names the operator's control over autonomous work, is written in an architectural invariant, and has its own command to lift it.
-- **Where:** 566 in all, in 92 places: `internal/orchestrator` 51, `docs/designs/scheduled-message-intake.md` 49, `internal/runstate` 37, `internal/cli` 31, `internal/chat` 26, `internal/notify` 26, and 86 more.
+- **Where:** 567 in all, in 101 places: `internal/orchestrator` 51, `docs/designs/scheduled-message-intake.md` 49, `internal/runstate` 37, `internal/cli` 31, `internal/chat` 26, `internal/notify` 26, and 95 more.
 
 ### operator hold
 
 - **Means:** The operator pausing everything the harness would spend on a provider, with `yoyo pause`.
 - **Decided:** replace it. Write instead: the operator's pause, after the command that sets it.
-- **Where:** 37 in all, in 15 places: `docs/guides/work/delivery-pipeline-outcomes.md` 7, `docs/guides/work/delivery-pipeline-baseline.md` 6, `internal/terms` 5, `docs/guides/slack/slack-channel.md` 4, `internal/terms/inventory` 3, `docs/operations.md` 2, and 9 more.
+- **Where:** 36 in all, in 15 places: `docs/guides/work/delivery-pipeline-outcomes.md` 7, `docs/guides/work/delivery-pipeline-baseline.md` 6, `internal/terms` 5, `docs/guides/slack/slack-channel.md` 4, `internal/terms/inventory` 3, `docs/designs/machine-home.md` 2, and 9 more.
 
 ### sweep
 
 - **Means:** One run of a recurring task and the record it leaves; `yoyo sweeps` reads them.
 - **Decided:** register it, with the meaning above: it is the command `yoyo sweeps` and the heading every recurring task's findings are listed under.
-- **Where:** 650 in all, in 77 places: `docs/operations.md` 161, `internal/orchestrator` 74, `internal/cli` 49, `internal/runstate` 36, `docs/guides/configuration/recurring-tasks.md` 26, `docs/guides/recovering-interrupted-runs.md` 16, and 71 more.
+- **Where:** 675 in all, in 88 places: `internal/orchestrator` 74, `docs/guides/clearing-up-after-interrupted-runs.md` 67, `internal/cli` 49, `docs/guides/recovering-interrupted-runs.md` 49, `internal/runstate` 39, `docs/guides/reading-what-the-recurring-tasks-found.md` 29, and 82 more.
 
 ### firing
 
 - **Means:** One scheduled run of a recurring task, as in `FAILED FIRING`.
 - **Decided:** replace it. Write instead: run of the task; `FAILED FIRING` becomes `FAILED RUN`.
-- **Where:** 181 in all, in 30 places: `docs/guides/configuration/recurring-tasks.md` 40, `docs/operations.md` 30, `internal/orchestrator` 22, `internal/runstate` 16, `internal/notify` 10, `internal/cli` 8, and 24 more.
+- **Where:** 181 in all, in 32 places: `docs/guides/configuration/recurring-tasks.md` 40, `docs/guides/reading-what-the-recurring-tasks-found.md` 26, `internal/orchestrator` 22, `internal/runstate` 16, `internal/notify` 10, `internal/cli` 8, and 26 more.
 
 ### pass
 
 - **Means:** One scheduled turn of a program manager, the supervisor, or the scheduler.
 - **Decided:** replace it. Write instead: turn, or run — whichever the role does.
-- **Where:** 1464 in all, in 147 places: `docs/operations.md` 167, `internal/orchestrator` 127, `internal/cli` 78, `docs/guides/configuration/recurring-tasks.md` 68, `docs/designs/program-manager.md` 58, `docs/guides/supervisor-passes.md` 57, and 141 more.
+- **Where:** 1427 in all, in 146 places: `internal/orchestrator` 127, `docs/guides/reading-what-the-recurring-tasks-found.md` 101, `internal/cli` 78, `docs/guides/configuration/recurring-tasks.md` 68, `docs/designs/program-manager.md` 58, `docs/guides/supervisor-passes.md` 57, and 140 more.
 - **Note:** Only noun phrases are counted; the verb, as in "checks pass", is ordinary.
 
 ### context bundle
@@ -343,20 +343,20 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** A developer's further attempt at its own change, in the same worktree, after a failed check or review findings; `yoyo triage repair` asks for one.
 - **Decided:** register it, with the meaning above: it is a `yoyo triage` verb and a budget the status line counts.
-- **Where:** 1653 in all, in 160 places: `internal/orchestrator` 253, `internal/cli` 59, `docs/operations.md` 58, `internal/chat` 57, `docs/guides/run-stops/what-stops-a-run.md` 55, `internal/runstate` 54, and 154 more.
+- **Where:** 1601 in all, in 159 places: `internal/orchestrator` 253, `internal/cli` 59, `internal/chat` 57, `docs/guides/run-stops/what-stops-a-run.md` 56, `internal/runstate` 55, `docs/guides/configuration/triage-thresholds.md` 40, and 153 more.
 - **Note:** Counts include ordinary uses such as "backlog repair", so they are an upper bound.
 
 ### repair grant
 
 - **Means:** The development manager allowing a stopped item further review rounds.
 - **Decided:** replace it. Write instead: further review rounds granted.
-- **Where:** 95 in all, in 27 places: `internal/orchestrator` 19, `docs/guides/configuration/triage-thresholds.md` 14, `internal/triage` 10, `internal/runstate` 7, `internal/cli` 6, `docs/operations.md` 4, and 21 more.
+- **Where:** 96 in all, in 30 places: `internal/orchestrator` 19, `docs/guides/configuration/triage-thresholds.md` 14, `internal/triage` 10, `internal/runstate` 7, `internal/cli` 6, `internal/chat` 3, and 24 more.
 
 ### needs-a-human
 
 - **Means:** The line in `yoyo status` and the channel listing what is waiting on a person.
 - **Decided:** replace it. Write instead: waiting on you, the operator's own words.
-- **Where:** 98 in all, in 43 places: `docs/operations.md` 24, `internal/readmodel` 8, `docs/guides/steps-only-you-can-take.md` 5, `docs/designs/observability-and-dashboard.md` 5, `internal/cli` 3, `internal/orchestrator` 3, and 37 more.
+- **Where:** 113 in all, in 52 places: `docs/guides/what-waits-on-you.md` 9, `internal/readmodel` 8, `docs/guides/blocked-list-and-problems.md` 7, `docs/guides/reading-what-the-recurring-tasks-found.md` 7, `docs/guides/steps-only-you-can-take.md` 7, `docs/guides/reading-where-things-stand.md` 6, and 46 more.
 
 ### integration target
 
@@ -368,27 +368,27 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** Moving the target branch forward to include an approved change.
 - **Decided:** replace it. Write instead: merging the change onto the target branch.
-- **Where:** 854 in all, in 99 places: `internal/orchestrator` 98, `docs/operations.md` 98, `internal/runstate` 37, `docs/guides/work/landing-a-change.md` 33, `docs/designs/v1-harness-design.md` 33, `docs/guides/run-stops/run-ending-sites.md` 32, and 93 more.
+- **Where:** 831 in all, in 101 places: `internal/orchestrator` 98, `internal/runstate` 37, `docs/guides/work/landing-a-change.md` 33, `docs/designs/v1-harness-design.md` 33, `docs/guides/run-stops/run-ending-sites.md` 32, `docs/guides/configuration/publishing.md` 28, and 95 more.
 - **Note:** An architectural invariant says `promotion`; its wording is the architect's.
 
 ### lease
 
 - **Means:** A lock one process holds so no other process does the same thing at the same time.
 - **Decided:** replace it. Write instead: lock.
-- **Where:** 533 in all, in 91 places: `docs/guides/developing-yoyo/not-authority-checks.md` 56, `internal/runstate` 36, `docs/guides/developing-yoyo/authority-inventory-runs.md` 34, `docs/operations.md` 34, `docs/designs/fresh-factory-health-and-preserved-run-recovery.md` 33, `docs/designs/recoverable-and-terminal-failures.md` 19, and 85 more.
+- **Where:** 515 in all, in 94 places: `docs/guides/developing-yoyo/not-authority-checks.md` 56, `internal/runstate` 36, `docs/guides/developing-yoyo/authority-inventory-runs.md` 34, `docs/designs/fresh-factory-health-and-preserved-run-recovery.md` 27, `docs/designs/stopped-runs-design.md` 18, `docs/designs/working-alongside-other-contributors.md` 15, and 88 more.
 - **Note:** `release` is a different word and is not counted.
 
 ### floor
 
 - **Means:** A total that is at least the figure shown, because some runs could not be priced in full.
 - **Decided:** replace it. Write instead: at least: "at least $4.20; 2 runs could not be priced".
-- **Where:** 116 in all, in 30 places: `internal/dashboard/assets/chart.umd.js` 37, `internal/cli` 10, `docs/designs/reducing-what-the-factory-costs.md` 9, `internal/dashboard/assets/delivery-figures.js` 5, `docs/guides/developing-yoyo/what-the-checks-hold.md` 5, `docs/guides/reporting/what-the-work-cost.md` 5, and 24 more.
+- **Where:** 114 in all, in 31 places: `internal/dashboard/assets/chart.umd.js` 37, `internal/cli` 10, `docs/designs/reducing-what-the-factory-costs.md` 9, `internal/dashboard/assets/delivery-figures.js` 5, `docs/guides/developing-yoyo/what-the-checks-hold.md` 5, `docs/guides/reporting/what-the-work-cost.md` 5, and 25 more.
 
 ### triage
 
 - **Means:** The development manager deciding what happens to each stopped run, and `yoyo triage` carrying the decision out.
 - **Decided:** register it, with the meaning above: it is the command `yoyo triage`.
-- **Where:** 850 in all, in 81 places: `internal/orchestrator` 146, `internal/runstate` 82, `internal/cli` 69, `internal/chat` 68, `docs/guides/configuration/triage-thresholds.md` 50, `docs/operations.md` 44, and 75 more.
+- **Where:** 856 in all, in 85 places: `internal/orchestrator` 146, `internal/runstate` 82, `internal/cli` 69, `internal/chat` 68, `docs/guides/configuration/triage-thresholds.md` 50, `internal/triage` 26, and 79 more.
 
 ### protected path
 
@@ -400,19 +400,19 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** The two authorities a person can hold in a project's configuration: `own-intent`, over what the product is for, and `direct-work`, over work already running.
 - **Decided:** register it, with the meaning above: they are configuration values a person writes.
-- **Where:** 71 in all, in 15 places: `docs/guides/configuration/agents.md` 15, `docs/guides/slack/slack-setup.md` 9, `internal/slack` 7, `docs/guides/slack/slack-steering.md` 6, `internal/cli` 5, `internal/config` 5, and 9 more.
+- **Where:** 67 in all, in 14 places: `docs/guides/configuration/agents.md` 15, `docs/guides/slack/slack-setup.md` 9, `internal/slack` 7, `docs/guides/slack/slack-steering.md` 6, `internal/cli` 5, `internal/config` 5, and 8 more.
 
 ### side thread
 
 - **Means:** A secondary conversation a role opens to work something out, which judges and drafts but acts on nothing, and merges its conclusion back into the main conversation.
 - **Decided:** register it, with the meaning above: register `side thread` and write it for `side stream`, which is the same thing; the `sidestream` package keeps its name.
-- **Where:** 250 in all, in 25 places: `internal/cli` 46, `internal/runstate` 39, `internal/sidestream` 36, `docs/guides/developing-yoyo/authority-inventory.md` 26, `docs/guides/configuration/conversations-and-reach.md` 20, `internal/agentcontext` 14, and 19 more.
+- **Where:** 254 in all, in 27 places: `internal/cli` 46, `internal/runstate` 39, `internal/sidestream` 36, `docs/guides/developing-yoyo/authority-inventory.md` 26, `docs/guides/configuration/conversations-and-reach.md` 20, `internal/agentcontext` 14, and 21 more.
 
 ### raise
 
 - **Means:** A role putting an item in front of the development manager as unmeetable as written.
 - **Decided:** replace it. Write instead: escalating the item as unmeetable.
-- **Where:** 73 in all, in 20 places: `internal/chat` 27, `docs/guides/conversation/deciding-stopped-work.md` 8, `internal/runstate` 5, `docs/designs/stopped-run-recovery.md` 5, `internal/triage` 4, `docs/guides/work/how-a-run-ends.md` 3, and 14 more.
+- **Where:** 70 in all, in 21 places: `internal/chat` 27, `docs/guides/conversation/deciding-stopped-work.md` 8, `internal/runstate` 5, `internal/triage` 4, `docs/guides/work/how-a-run-ends.md` 3, `docs/designs/ownership-and-the-operator.md` 3, and 15 more.
 
 ### remit
 
@@ -424,39 +424,39 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** The harness starting another turn of a role or resuming a waiting process.
 - **Decided:** replace it. Write instead: started again, or given another turn.
-- **Where:** 245 in all, in 52 places: `internal/orchestrator` 42, `docs/designs/blocked-list-groups.md` 25, `docs/guides/configuration/recurring-tasks.md` 24, `internal/runstate` 18, `docs/designs/needs-design-gate.md` 14, `docs/operations.md` 11, and 46 more.
+- **Where:** 215 in all, in 51 places: `internal/orchestrator` 42, `docs/guides/configuration/recurring-tasks.md` 24, `internal/runstate` 18, `docs/designs/needs-design-gate.md` 14, `docs/designs/design-document-upkeep.md` 11, `internal/cli` 10, and 45 more.
 
 ### gate
 
 - **Means:** A check a change has to pass before it merges: the configured checks, independent review, the protected paths.
 - **Decided:** replace it. Write instead: name the check.
-- **Where:** 232 in all, in 53 places: `docs/guides/steps-only-you-can-take.md` 27, `docs/operations.md` 23, `docs/guides/work/delivery-pipeline-outcomes.md` 16, `internal/cli` 15, `docs/guides/developing-yoyo/what-the-checks-hold.md` 13, `docs/guides/checks-and-review-limits.md` 11, and 47 more.
+- **Where:** 182 in all, in 51 places: `docs/guides/work/delivery-pipeline-outcomes.md` 16, `internal/cli` 15, `docs/guides/developing-yoyo/what-the-checks-hold.md` 13, `docs/guides/steps-only-you-can-take.md` 13, `docs/guides/work/choosing-the-work.md` 11, `docs/guides/work/delivery-pipeline-baseline.md` 11, and 45 more.
 - **Note:** Counts are of the whole word only, so `gates` and `gated` are not included.
 
 ### usage window
 
 - **Means:** The period a provider's usage limit applies to, after which it resets.
 - **Decided:** replace it. Write instead: the provider's usage limit, until it resets at a named time.
-- **Where:** 47 in all, in 16 places: `docs/operations.md` 11, `docs/guides/reporting/reporting-into-slack.md` 7, `docs/guides/slack/slack-channel.md` 6, `docs/guides/run-stops/what-stops-a-run.md` 4, `internal/terms` 3, `docs/guides/waiting-out-a-provider-or-network.md` 3, and 10 more.
+- **Where:** 47 in all, in 22 places: `docs/guides/reporting/reporting-into-slack.md` 7, `docs/guides/slack/slack-channel.md` 6, `docs/guides/run-stops/what-stops-a-run.md` 4, `internal/terms` 3, `docs/guides/reading-where-things-stand.md` 3, `docs/guides/waiting-out-a-provider-or-network.md` 3, and 16 more.
 
 ### sink
 
 - **Means:** The process that posts to Slack.
 - **Decided:** replace it. Write instead: the Slack reporter. The register's row is retired once the replacements land; `internal/slack` identifiers keep their names.
-- **Where:** 371 in all, in 43 places: `docs/guides/slack/slack-setup.md` 54, `docs/guides/reporting/reporting-into-slack.md` 36, `internal/cli` 35, `internal/slack` 30, `docs/guides/slack/slack-channel.md` 27, `docs/designs/slack-reporting-design.md` 26, and 37 more.
+- **Where:** 369 in all, in 45 places: `docs/guides/slack/slack-setup.md` 54, `docs/guides/reporting/reporting-into-slack.md` 36, `internal/cli` 35, `internal/slack` 30, `docs/guides/slack/slack-channel.md` 27, `docs/designs/slack-reporting-design.md` 26, and 39 more.
 - **Note:** Registered today. The coined-terms sweep (yoyodyne-ifd.206) called it the strongest rename candidate: a dataflow term with no ordinary meaning that helps.
 
 ### heartbeat
 
 - **Means:** How often `yoyo slack` repeats that no work is starting.
 - **Decided:** no change. It is registered; it is a flag name whose help says it in plain words.
-- **Where:** 42 in all, in 15 places: `docs/guides/slack/slack-channel.md` 9, `docs/guides/reporting/reporting-into-slack.md` 6, `docs/operations.md` 6, `internal/cli` 4, `docs/guides/slack/slack-steering.md` 4, `docs/guides/configuration/watching-and-waiting.md` 2, and 9 more.
+- **Where:** 42 in all, in 18 places: `docs/guides/slack/slack-channel.md` 9, `docs/guides/reporting/reporting-into-slack.md` 6, `internal/cli` 4, `docs/guides/slack/slack-steering.md` 4, `docs/guides/recovering-interrupted-runs.md` 3, `docs/guides/configuration/watching-and-waiting.md` 2, and 12 more.
 
 ### steer
 
 - **Means:** Directing the work, or changing what is being worked on.
 - **Decided:** no change. It is registered; an ordinary verb that reads correctly where it is used.
-- **Where:** 93 in all, in 28 places: `docs/guides/slack/slack-setup.md` 14, `docs/guides/slack/slack-steering.md` 10, `docs/guides/reporting/slack-messages-that-need-you.md` 8, `internal/slack` 6, `docs/guides/configuration/agents.md` 6, `docs/parts/slack.md` 6, and 22 more.
+- **Where:** 93 in all, in 29 places: `docs/guides/slack/slack-setup.md` 14, `docs/guides/slack/slack-steering.md` 10, `docs/guides/reporting/slack-messages-that-need-you.md` 8, `internal/slack` 6, `docs/guides/configuration/agents.md` 6, `docs/parts/slack.md` 6, and 23 more.
 
 ### handback
 
@@ -474,7 +474,7 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** Repeating a merge request a forge dropped, once per publication.
 - **Decided:** no change. It is registered; it is the verb `yoyo triage rearm`.
-- **Where:** 241 in all, in 30 places: `internal/orchestrator` 59, `docs/operations.md` 40, `internal/cli` 25, `docs/guides/configuration/triage-thresholds.md` 20, `internal/chat` 14, `docs/guides/configuration/triage-decisions.md` 12, and 24 more.
+- **Where:** 246 in all, in 36 places: `internal/orchestrator` 59, `docs/guides/recovering-interrupted-runs.md` 27, `internal/cli` 25, `docs/guides/configuration/triage-thresholds.md` 20, `internal/chat` 14, `docs/guides/configuration/triage-decisions.md` 12, and 30 more.
 
 ### seat
 

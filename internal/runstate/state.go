@@ -3157,10 +3157,10 @@ func (d DependencyPause) Validate() error {
 }
 
 // CIWait is a run waiting for the forge's checks on the commit it pushed
-// (docs/designs/checks-on-ci.md). It is recorded when the push succeeds and
-// before the run returns, so the wait survives the process: the next process
-// reads the forge for this commit and carries on, and never pushes another one
-// or starts the wait again from zero.
+// (section 1 of docs/designs/checks-design.md). It is recorded when the push
+// succeeds and before the run returns, so the wait survives the process: the
+// next process reads the forge for this commit and carries on, and never pushes
+// another one or starts the wait again from zero.
 //
 // A run carrying one holds no developer slot (State.HoldsDeveloperSlot): nothing
 // of it is running, and a slot held through the wait would sit idle while ready

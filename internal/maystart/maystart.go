@@ -45,8 +45,8 @@ type Decision struct {
 	// Outside is a refusal of a work item's run because the item is in no open
 	// epic, as against one refused for any other reason. The read model asks it
 	// to put the Blocked list's work outside the open epics in a group of its
-	// own (docs/designs/blocked-list-groups.md), so that rule is decided here
-	// once.
+	// own (docs/designs/dashboard-design.md, under "The Blocked list in groups"),
+	// so that rule is decided here once.
 	Outside bool `json:"outside,omitempty"`
 	// NotKept is why Ask could not keep the answer in the record of refused
 	// starts. The answer stands either way.

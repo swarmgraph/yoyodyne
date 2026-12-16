@@ -10,9 +10,9 @@ import (
 )
 
 // The heavy checks the merge queue still needs, which is what keeps a place
-// free for a landing check (docs/designs/heavy-check-capacity.md, "Keeping a
-// place for landing checks"). Nothing is stored for it: it is read from the
-// queue's own record each time a place is asked for, so a place kept for an
+// free for a landing check (section 3 of docs/designs/checks-design.md, "A
+// place kept for a landing check"). Nothing is stored for it: it is read from
+// the queue's own record each time a place is asked for, so a place kept for an
 // entry stops being kept the moment the entry lands, is handed back, or is
 // withdrawn.
 

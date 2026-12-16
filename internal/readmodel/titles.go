@@ -5,8 +5,9 @@ package readmodel
 //
 // The operator directed on 2026-09-30 that whenever a surface names a work
 // item it carries the id, the title, the priority, and the labels. How a
-// reference is kept, found, and shown is fixed by the "Work item references"
-// section of docs/designs/observability-and-dashboard.md; this is the one
+// reference is kept, found, and shown is fixed by the work item references
+// design (docs/designs/work-item-references.md), which the read model section
+// of docs/designs/dashboard-design.md names; this is the one
 // renderer every surface takes its text from — the four lines and the
 // needs-a-human line under them, the dashboard, a lane report and its card, a
 // pass's account in `yoyo sweeps`, the report pile, and every message the

@@ -13,7 +13,8 @@ import (
 )
 
 // exampleItems is the tracker the design's examples are written against
-// (docs/designs/observability-and-dashboard.md, "Work item references"): one
+// (docs/designs/work-item-references.md, named under "The read model" in
+// docs/designs/dashboard-design.md): one
 // item with a label, one without, and one whose title carries another id.
 func exampleItems() []beads.WorkItem {
 	return []beads.WorkItem{

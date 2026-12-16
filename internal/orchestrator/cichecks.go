@@ -1,6 +1,6 @@
 package orchestrator
 
-// Checks on CI, build 3 (docs/designs/checks-on-ci.md): with
+// Checks on CI (section 1 of docs/designs/checks-design.md): with
 // execution.ci_checks.enabled the harness runs only the short local check
 // before review, pushes the candidate commit, records the wait on the run and
 // gives its developer slot back. The wait is a recorded state of the run
