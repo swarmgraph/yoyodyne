@@ -26,22 +26,22 @@ covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata/render.js
     - internal/readmodel/decisions.go
-checked_at: 3e72f5affb6df6661a7860c3b805b74232ed72e3
+checked_at: d71bcbd4395fa9214a5753fc5345a49739afc1c7
 built: built
 parent: dashboard
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T14:21:23.994625Z
-    reason: Repoints the closing link from the observability-and-dashboard design, which is being retired under yoyodyne-lssw.3, to the Web security section of the single dashboard design, and takes that section's wording. Rewords the token sentence so secret masking no longer mistakes it for a credential (the reviewer refused the earlier revision because masking had damaged it), and replaces 'whose move it is' and 'the harness's move' with plain words. Nothing else in the section changes.
+    at: 2026-12-16T14:46:25.068957Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the dashboard page design pass was merged into the single dashboard design, so this section''s link now points at that design''s ''The sections, in order'', which lists the same thirteen sections in the same order. ''whose move'' is reworded twice as ''who has to act on it'', and ''usage window'' twice as the provider''s usage limit, which the terms list does not define. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-16T14:21:23.994625Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6289, for document-6289.1 under the automatic approval policy
+    at: 2026-12-16T14:46:25.068957Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6291, for document-6291.1 under the automatic approval policy
 ---
 # Reading the dashboard page: what each section shows
 
@@ -53,11 +53,11 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 Nine sections, top to bottom, and four more in their places only where the
 product has something for them to list, in the order
-[the dashboard page design pass](../designs/dashboard-page-design-pass.md) sets,
+[the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
 each drawn from the read model and from nothing else, and each figure shown in
 one section only. Above them, one banner and only one, while it stands: the same sentence
 the terminal prints above the four lines when the harness is paused on the
-provider's usage window, when every role is held by one, or when the provider
+provider's usage limit until it resets, when every role is held by one, or when the provider
 is answering nobody, and, where none of those stands, when no new work is
 starting because as many pull requests as the limit allows are waiting for a
 person to merge, each named by number and by its work item. Beside the product's name the page says when the reading
@@ -148,7 +148,7 @@ slowly or not at all`.
    the operator's through `yoyo gate record`, ready work a switch or a missing session stops, ready work epic mode keeps out while nothing in the named epics is ready, other
    items, a role's conversation, parked by the Lead Product Manager, covered by
    other work, and not offered for a reason nothing here can read — each with
-   its next step and whose move that is, the largest listed first, with
+   its next step and who has to act on it, the largest listed first, with
    how many await a decision or the carrying out of one and the documents
    waiting for a slot beside them; and how many are startable and next to be
    pulled — while every developer slot is taken, said as `45 ready, waiting
@@ -195,7 +195,7 @@ slowly or not at all`.
    the record keeps one, or `not recorded`; how many it covers; what it has
    cost so far — the runs spent on it, what waits behind it, how long it has
    stood, and money, which reads `not recorded` because no record yet ties
-   spend to a problem; whose move it is, from the
+   spend to a problem; who has to act on it, from the
    [ownership registry](../designs/ownership-and-the-operator.md), with the act
    that ends it; and the work item that fixes it, as a button that opens the
    item, or `none admitted yet`. The fixing item is the open item whose own
@@ -209,7 +209,7 @@ slowly or not at all`.
    carries the same runs whole), each conversation the provider is still
    refusing, and a provider usage limit past
    `execution.usage_window_degraded_percent` are each a degraded entry. A run
-   asleep on a reset is the harness's; a run the usage window or the refusal
+   asleep on a reset is the harness's; a run the provider's usage limit or the refusal
    stopped is the development manager's to decide; a refused conversation and a limit past
    its threshold are nobody's, because they lift on the provider's clock.
    None of them is the operator's. A failing product pass is one broken entry
