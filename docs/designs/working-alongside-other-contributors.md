@@ -42,22 +42,22 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: d4990fcda09734489963b22f4500fa375c08e790
+checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
 built: partly built
 parent: merge-queue
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T00:09:26.183005Z
-    reason: 'Answers the reviewer''s report on the fix for missed change requests (yoyodyne-r5gkq): reading from the latest push loses a person''s change request left while a repair round runs. Reading now starts from the newest feedback already acted on, kept in the forge''s time; the push time is only the fallback for old records. Rejected choices stated in the section.'
+    at: 2026-12-16T03:03:54.523352Z
+    reason: 'Applies the approved amendment 994920b6 from the developer building yoyodyne-oa9od: the time of the newest feedback already handled decides only where reading of new feedback starts, and only a recorded identifier marks feedback as handled, as point 5 of the December 15 failures decision requires. Old records without identifiers keep the last-push fallback. The section 3 link fix for yoyodyne-lssw.3 follows as a separate revision on top of this one.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-16T00:09:26.183005Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6169, for document-6169.1 under the automatic approval policy
+    at: 2026-12-16T03:03:54.523352Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6207, for document-6207.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
@@ -95,13 +95,13 @@ On each check the harness reads the reviews and comments on its open pull reques
 
 ### Where reading starts
 
-The record of each pull request keeps how far the checks have read it: the forge's own time of the newest piece of feedback a check acted on, and the identifiers of every piece at exactly that time. A check reads everything a person wrote after that point, whatever happened to the head in between. Before any feedback has been acted on, it reads everything a person wrote on the pull request. How far a check has read is kept in the forge's time, never the harness's clock, so a difference between the two clocks cannot hide feedback or show it twice.
+The record of each pull request keeps two things: the forge's identifier for every piece of feedback a check has acted on, and the forge's own time of the newest of those pieces. The time decides where reading of new feedback starts: a check reads everything a person wrote after it, whatever happened to the head in between. Only an identifier marks a piece as handled. A piece older than that time whose identifier is not recorded as acted on is still read, and handled like any other. This matters because the forge lists reviews, comments on lines and ordinary comments separately, and dates a review's comments on lines from when they were drafted, so a change request can reach the harness after a newer comment and still carry an older time. Before any feedback has been acted on, a check reads everything a person wrote on the pull request. Times are kept in the forge's time, never the harness's clock, so a difference between the two clocks cannot hide feedback or show it twice. This follows point 5 of [the decision that each guarantee is checked by its owner at the moment it acts](../decisions/guarantees-checked-where-the-act-happens.md): a change request counts as handled only when its identifier is recorded.
 
 The time of the latest push is not where reading starts. A person who writes while a repair round is working, or while the harness brings the pull request up to date, has not seen the head that push makes, and what they asked for is still owed an answer. Such feedback is handled exactly like feedback left after the push: a change request or a comment on a line starts the next repair round, and an ordinary comment goes on the development manager's list. The developer is given it with its time and the time the earlier round's head was pushed, so it can see where that head already answers the request.
 
-A record that shows feedback was acted on but keeps no record of how far it was read, which only records written before that was kept can be, starts from the time its head was last pushed.
+A record saved before identifiers and times were kept, which shows feedback was acted on but keeps neither, starts from the time its head was last pushed, and nothing written before that push is read again, because the record has no identifiers to check older pieces against.
 
-Two other choices were rejected. Starting from the latest push loses every request a person leaves while a round is working, because the round's own push comes after it; the reviewer found this on the fix for missed change requests (yoyodyne-r5gkq). Putting feedback left during a round on the development manager's list, rather than starting a round, would cost her attention and a pass for a request whose meaning is already plain.
+Three other choices were rejected. Starting from the latest push loses every request a person leaves while a round is working, because the round's own push comes after it; the reviewer found this on the fix for missed change requests (yoyodyne-r5gkq). Treating everything older than the newest feedback already handled as handled too loses a change request whose comments on lines carry an earlier drafting time, and makes a time mark stand for the record, which the decision above refuses. Putting feedback left during a round on the development manager's list, rather than starting a round, would cost her attention and a pass for a request whose meaning is already plain.
 
 ### Telling a person's words from the harness's
 
