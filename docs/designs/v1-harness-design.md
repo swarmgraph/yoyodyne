@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 47
+revision: 48
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T04:03:09.779184Z
-    reason: 'yoyodyne-lssw.3: the merged merge queue design replaces integration-through-a-merge-queue; this section''s one link to it now points at the merged design''s section on an approved change that no longer merges, so the old design can be retired. No other line changes.'
+    at: 2026-12-16T05:24:12.173854Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): this section''s link to integration-through-a-merge-queue, which is being retired, now points at the merged merge queue design. No other line changes. The recovery section''s link is revised next. Read at main 9fb23591.'
 approved:
     policy: approvals.designs
-    revision: 47
+    revision: 48
     by: harness
-    at: 2026-12-16T04:03:09.779184Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6217, for document-6217.1 under the automatic approval policy
+    at: 2026-12-16T05:24:12.173854Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6227, for document-6227.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -173,7 +173,7 @@ What limits the damage is that the authoritative branch is the local one. Work a
 
 One run means one worktree outside the primary checkout and one branch created for it, from exactly the branch the work will be promoted into. That target is fixed before any work starts and recorded, so a resumed run promotes into the branch it was written against rather than whatever happens to be checked out later. Promotion is a fast forward and nothing else: the target must still be at the recorded base commit, and the update is a compare and swap onto exactly the commit the harness made. Nothing is forced, rebased, or reset.
 
-A change replayed onto a target that moved is a new candidate revision, and it is reviewed again whatever its diff looks like. A patch identical byte for byte on a new base is not the change the reviewer approved: the reviewer judged a diff in the code around it, and that code is what moved, so the review evidence is invalid by the same rule that invalidates the check evidence. An exception for a diff that compares equal would be a second notion of sameness the evidence model does not have, decided by a comparison that cannot see a renamed function or a changed caller. The fresh verdict costs one invocation and charges the item no review round; what removes the cost is a queue that removes the race, never a cheaper review. [The merge queue](integration-through-a-merge-queue.md) is that queue.
+A change replayed onto a target that moved is a new candidate revision, and it is reviewed again whatever its diff looks like. A patch identical byte for byte on a new base is not the change the reviewer approved: the reviewer judged a diff in the code around it, and that code is what moved, so the review evidence is invalid by the same rule that invalidates the check evidence. An exception for a diff that compares equal would be a second notion of sameness the evidence model does not have, decided by a comparison that cannot see a renamed function or a changed caller. The fresh verdict costs one invocation and charges the item no review round; what removes the cost is a queue that removes the race, never a cheaper review. [The merge queue](merge-queue-design.md) is that queue.
 
 ### Remotes and pull requests
 
