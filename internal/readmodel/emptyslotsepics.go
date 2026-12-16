@@ -18,12 +18,22 @@ package readmodel
 // the scheduler's own, and the one the read model makes while runs wait on
 // GitHub's checks (forgeWaitSlots), which counts every startable item because
 // it is made before the epics are read.
+//
+// The same judgment settles every other list that can call the quiet a stall
+// (settleStallForEpics): a watch session idle over ready work is choosing
+// nothing because nothing it may start is ready, so the not-startable items,
+// their groups, and the attention line say that rather than a stall. Whether
+// any member is ready is asked of one place (Epics.nothingReady), so the
+// running section and those lists cannot disagree about it.
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
 
 // EmptySlotsForEpics is free developer slots no member of the named epics can
@@ -57,10 +67,36 @@ func (e EmptySlotsForEpics) Says() string {
 		return slots + " because every epic you named has ended, and while epic mode is on nothing outside them starts"
 	}
 	if e.NotTaken > 0 {
-		return slots + " because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is a problem: " +
+		return slots + " because " + nothingInEpicsReady + ". This is a problem: " +
 			stepsNotTakenSays(e.NotTaken) + "; the members wait on:"
 	}
-	return slots + " because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:"
+	return slots + " because " + nothingInEpicsReady + ". This is not a problem; the members wait on:"
+}
+
+// nothingInEpicsReady is why nothing starts while epic mode is on and no member
+// of the named epics is ready, in the words every list that says it uses.
+const nothingInEpicsReady = "nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts"
+
+// nothingReady is the one judgment of whether, in epic mode, nothing the named
+// epics let start is ready: epic mode is on, the epics and their members were
+// read whole, and no open epic has a member ready. Every open epic having ended
+// is nothing ready too. It is false wherever any of that could not be read, so
+// a list that asks it keeps what it would have said without the epics.
+func (e *Epics) nothingReady() bool {
+	if !e.readWhole() {
+		return false
+	}
+	for _, open := range e.Open {
+		if open.Ready > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// readWhole is epic mode on with the epics and their members read whole.
+func (e *Epics) readWhole() bool {
+	return e != nil && e.Mode == epicscope.ModeEpic && e.ItemsProblem == ""
 }
 
 // settleEmptySlotsForEpics decides, in epic mode, what the slots free in this
@@ -73,14 +109,14 @@ func (e EmptySlotsForEpics) Says() string {
 // where the epics or their members could not be read, or where no slot is free.
 func (s *Standing) settleEmptySlotsForEpics(free int) {
 	epics := s.Epics
-	if epics == nil || epics.Mode != epicscope.ModeEpic || epics.ItemsProblem != "" || free < 1 {
+	if !epics.readWhole() || free < 1 {
 		return
 	}
-	ready := 0
-	for _, open := range epics.Open {
-		ready += open.Ready
-	}
-	if ready > 0 {
+	if !epics.nothingReady() {
+		ready := 0
+		for _, open := range epics.Open {
+			ready += open.Ready
+		}
 		s.EmptySlots = s.EmptySlots.countingOnly(ready)
 		return
 	}
@@ -162,4 +198,57 @@ func runningMembers(running int) string {
 		return "1 member is running, and no other member is ready to start beside it"
 	}
 	return fmt.Sprintf("%d members are running, and no other member is ready to start beside them", running)
+}
+
+// settleStallForEpics decides, in epic mode, what the lists of stuck and
+// unstartable work say of a watch session idle over ready work. Where nothing
+// the named epics let start is ready (Epics.nothingReady, the judgment the
+// running section's line is made by), the session is idle because there is
+// nothing it may start, which is epic mode doing what the operator asked rather
+// than a stall: each item the stall refused is said as held by epic mode, its
+// group is said as nobody's, and the stall's entry leaves the attention line,
+// and so the Blocked list and the problems drawn from it. A member ready beside
+// the idle session is still the stall it always was, and every other reason
+// the choosing stopped is left as it is, because each would stop a member too.
+// It returns the attention line with the stall's entry taken off where it is.
+func (s *Standing) settleStallForEpics(stall Stall, needs []Attention) []Attention {
+	if stall.Reason != ReasonSessionIdle || !s.Epics.nothingReady() {
+		return needs
+	}
+	var items []WorkItemRef
+	for i := range s.NotStartable {
+		refused := &s.NotStartable[i]
+		if refused.Kind != backlog.HeldByStall {
+			continue
+		}
+		refused.Kind = backlog.HeldOutsideEpics
+		refused.Reason = "held by epic mode: " + nothingInEpicsReady + "; it starts once it is added to an open epic, or epic mode is turned off"
+		items = append(items, WorkItemRef{WorkItemID: refused.WorkItemID, Title: refused.Title})
+	}
+	if s.NotStartableGroups != nil {
+		groups := slices.DeleteFunc(slices.Clone(s.NotStartableGroups), func(group WaitGroup) bool {
+			return group.Kind == backlog.HeldByStall
+		})
+		if len(items) > 0 {
+			groups = append(groups, outsideEpicsGroup(items))
+		}
+		s.NotStartableGroups = groups
+		s.NotStartableForOperator = ForOperator(groups)
+	}
+	return slices.DeleteFunc(needs, func(entry Attention) bool {
+		return entry.Kind == AttentionStall && entry.Stall != nil && entry.Stall.Reason == ReasonSessionIdle
+	})
+}
+
+// outsideEpicsGroup is the ready items epic mode keeps out while nothing in the
+// named epics is ready, as one group of the not-startable line. It is listed
+// last, after every group somebody moves.
+func outsideEpicsGroup(items []WorkItemRef) WaitGroup {
+	group := ownedGroup(WaitGroup{Kind: backlog.HeldOutsideEpics,
+		WaitsOn: agree(len(items), "are ready and held by epic mode: "+nothingInEpicsReady),
+		Next:    "nothing: this is not a stall, and each starts once it is added to an open epic, or epic mode is turned off"},
+		ownership.KindHeldWork, ownership.Record{OutsideNamedEpics: true})
+	group.Count = len(items)
+	group.Items = items
+	return group
 }

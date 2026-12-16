@@ -126,6 +126,7 @@ var waitGroupRank = map[backlog.HoldKind]int{
 	backlog.HeldParked:         8,
 	backlog.HeldCovered:        9,
 	backlog.HeldUnread:         10,
+	backlog.HeldOutsideEpics:   11,
 }
 
 // waitGroups gathers not-startable items into their groups as the reading

@@ -60,6 +60,7 @@ func fixtureRecords() []Record {
 		func(r *Record) { r.Parked = true },
 		func(r *Record) { r.WaitsOnWork = true },
 		func(r *Record) { r.Unread = true },
+		func(r *Record) { r.OutsideNamedEpics = true },
 		func(r *Record) { r.GateUnreadable = true },
 		func(r *Record) { r.FromReport = true },
 		func(r *Record) { r.FromEscalation = true },

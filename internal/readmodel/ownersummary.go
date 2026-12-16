@@ -38,6 +38,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -645,6 +646,11 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 	}
 	if groupsRead {
 		for _, group := range standing.NotStartableGroups {
+			if group.Kind == backlog.HeldOutsideEpics {
+				// Epic mode keeping work out while nothing in the named epics is
+				// ready waits on nobody, and is not blocked (settleStallForEpics).
+				continue
+			}
 			entry := SummaryEntry{
 				Says:      group.counted(),
 				WaitingOn: waitingOn(group.Mover),

@@ -1719,6 +1719,10 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free)
 	}
+	// The same judgment of the named epics settles what the lists of stuck and
+	// unstartable work say of an idle session (emptyslotsepics.go), so they
+	// cannot call a rest a stall while the running section says it is none.
+	needs = standing.settleStallForEpics(stall, needs)
 	markOutside(standing.DocumentsWaitingForSlot, standing.Epics)
 	standing.MCPCalls, standing.MCPCallsProblem = ReadMCPCalls(sources.MCPCalls, now)
 	standing.IntakeQueries, standing.IntakeQueriesProblem = ReadIntakeQueries(sources.IntakeQueries)
