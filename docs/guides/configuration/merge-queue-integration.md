@@ -8,20 +8,26 @@ covers:
     - internal/runstate
     - internal/gitworktree
     - internal/publish
-checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
 built: built
 parent: configuration
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T02:30:00Z
-    reason: 'Split out of docs/guides/configuration/publishing.md so each guide is under the 60 KB guide limit (yoyodyne-kye9). The section "Integrating through a merge queue" moved here unchanged; an opening paragraph was added and its two links to the race section point at target-branch-races.md.'
+    at: 2026-12-16T04:06:25.116927Z
+    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the guide''s one link to landing-code-changes-together, in the paragraph on how many code changes share a candidate, now points at section 5 of the merged merge queue design, which states the same rule, so the old design can be retired. Revised whole because the guide''s only section heading repeats its title. Every other line is unchanged from main ca0f28d8.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-16T04:06:25.116927Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6220, for document-6220.1 under the automatic approval policy
 ---
 # Integrating through a merge queue
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, whether approved changes land through the harness's
@@ -508,7 +514,7 @@ before.
 
 **How many code changes share a candidate.** The queue may put several
 approved code changes in one candidate
-([landing code changes together](../../designs/landing-code-changes-together.md)):
+([which entries share a candidate](../../designs/merge-queue-design.md#5-which-entries-share-a-candidate)):
 
 ```yaml
 execution:
