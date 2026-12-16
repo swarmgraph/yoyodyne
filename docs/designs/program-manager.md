@@ -18,25 +18,25 @@ covers:
     - internal/runstate/stopcause.go
     - internal/orchestrator/stopcauses.go
     - internal/factoryflow
-checked_at: ffe8c7537321eddc8201e534245ef98102706411
+checked_at: 81c42936a9bc04c7920eafdfc5ea05a319eaa270
 parent: conversations
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-06T21:02:16.546426Z
-    reason: 'yoyodyne-7jw2: checked against main at bd27c9c554 and replaces the held revision. Seven places now agree: the Models and Restarts paragraphs under Triggers and passes (a trigger may name its own model for scheduled and event-woken passes only, yoyodyne-ifd.434.55; the supervisor''s maintenance pass answers every restart request, declining the scheduler, a part down, moving or left down, and everything while restarts are held); the closing paragraph of Status and the staleness line under Deferred (nothing acts on staleness and the supervisor reads none); and questions 4, 6 and 8 of The ten questions, ruled, which still said a restart request was inert until yoyodyne-ifd.413, that the supervisor reads staleness, and that a trigger names no model. Every other question was re-read against these paragraphs and still agrees; nothing else changes.'
+    at: 2026-12-16T12:19:44.540219Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the link for factory problems now points at the Factory problems section of the single dashboard design instead of the old observability-and-dashboard design, which is to be retired. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-09T01:06:56.544312Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5761, for document-5761.1 under the automatic approval policy
+    at: 2026-12-16T12:19:44.540219Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6278, for document-6278.1 under the automatic approval policy
 ---
 # The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 
@@ -158,7 +158,7 @@ Another role that wants a pass asks the Lead Product Manager for one. The schedu
 
 ## The lane report
 
-Each instance owns one report: an executive summary of the lane's progress, what remains, and its blockers. It is **rewritten whole on every pass** by one `yoyodyne-lane-report` block in the reply, carrying `summary`, `remaining` as a list, and `blockers` as a list of entries each naming `what`, `waiting_on` (a mover from the read model's own vocabulary: `product-manager`, `development-manager`, `architect`, `harness`, `forge`, `provider`), and `cites` (the id of the request, report, amendment, or exchange the instance already raised about it). A blocker waiting on the operator is not written there: it belongs under Blocked on a human, below, and a blocker naming the operator as its mover is refused. A report may also carry `problems`, a list of entries each naming the id of a factory problem the read model derives, per [observability-and-dashboard](observability-and-dashboard.md), with the instance's `remedy`, its `cause` as it reads it, and the `fixes` item it admitted in its lane; the read model joins each onto the problem it cites, and an entry citing no derived problem is shown as a claim, as an unresolved blocker is. Nothing an instance writes creates, removes, or reclassifies a problem. The whole report is bounded at 16 KiB, redacted before it is written, and refused whole where it is malformed, with the previous report left standing and the refusal on the pass record.
+Each instance owns one report: an executive summary of the lane's progress, what remains, and its blockers. It is **rewritten whole on every pass** by one `yoyodyne-lane-report` block in the reply, carrying `summary`, `remaining` as a list, and `blockers` as a list of entries each naming `what`, `waiting_on` (a mover from the read model's own vocabulary: `product-manager`, `development-manager`, `architect`, `harness`, `forge`, `provider`), and `cites` (the id of the request, report, amendment, or exchange the instance already raised about it). A blocker waiting on the operator is not written there: it belongs under Blocked on a human, below, and a blocker naming the operator as its mover is refused. A report may also carry `problems`, a list of entries each naming the id of a factory problem the read model derives, per [the dashboard design](dashboard-design.md#factory-problems), with the instance's `remedy`, its `cause` as it reads it, and the `fixes` item it admitted in its lane; the read model joins each onto the problem it cites, and an entry citing no derived problem is shown as a claim, as an unresolved blocker is. Nothing an instance writes creates, removes, or reclassifies a problem. The whole report is bounded at 16 KiB, redacted before it is written, and refused whole where it is malformed, with the previous report left standing and the refusal on the pass record.
 
 **Every report opens with three lists**, ahead of the summary, by yoyodyne-ifd.430.13.17 and the operator's direction of 2026-09-27. Each entry is structured, never prose: the item's identifier and title, and the further field each list names. The summary stays prose beneath them.
 
