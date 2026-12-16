@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/checks/narrow.go
     - internal/checks/paths.go
-checked_at: ad65c9cf1822110d68a209e3b3a7549ab18900f7
+checked_at: 950e1fdff441d518c928fd4b6ccf535a1531bf60
 built: partly built
 parent: checks
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T04:01:39.75453Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the last two links in this design to retiring merge queue designs now point at the GitHub landing design, which states the four conditions for GitHub''s required checks, and at the merged merge queue design, whose section on which checks a candidate runs gives the reasons the weaker race check is accepted. The rule on asking a missing GitHub check to run once more is now attributed to the GitHub landing design, where it is stated. Read at main 662a02c4.'
+    at: 2026-12-16T08:46:25.429578Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): this section''s links to the repeated checks, checks on CI and heavy check capacity designs, which are being retired, now point at sections 5, 1 and 3 of the merged checks design. This also breaks the loop of links between this design and repeated checks, so both can be retired. No rule changes; the rest of the design is unchanged. Read at main 950e1fdf.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-16T04:01:39.75453Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6210, for document-6210.1 under the automatic approval policy
+    at: 2026-12-16T08:46:25.429578Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6255, for document-6255.1 under the automatic approval policy
 ---
 # Choosing checks by what a change touches, through one shared policy
 
@@ -180,9 +180,9 @@ Coverage, CPU time and wall time are measured separately, before and after, and 
 ## How this fits the other designs
 
 - **[One owner for each guarantee](one-owner-for-each-guarantee.md)** owns checks as guarantee 9. Its one plan reads this policy, its one runner launches what the plan names, and its race check ruling is this repository's application of both. It lists path checks as a separate check path still to be moved, which agrees with this design's account of the filters that exist today. Where a result is kept across commits rather than the check run again, that is guarantee 9's and repeated checks', not narrowing. Its account of the Go reading as part of the harness's own code is out of date by this revision and is corrected in its own.
-- **[Repeated checks](repeated-checks.md)** removes true duplicate runs of the same commit. The getting started check is already narrowed locally by its own path check today; it moves into this policy with the other filters.
-- **[Checks on CI](checks-on-ci.md)** keeps a short local check; tests that only behave correctly on macOS stay in it unless CI gains a macOS job. With it switched on, GitHub's required checks on the candidate commit can show case 2's full check.
-- **[Capacity for heavy checks](heavy-check-capacity.md)** bounds how many heavy checks run at once; shadow runs count against it.
+- **[The checks design, section 5](checks-design.md#5-runs-that-repeat-an-earlier-run)** removes true duplicate runs of the same commit. The getting started check is already narrowed locally by its own path check today; it moves into this policy with the other filters.
+- **[The checks design, section 1](checks-design.md#1-where-checks-run-the-switch-for-checks-on-ci)** keeps a short local check; tests that only behave correctly on macOS stay in it unless CI gains a macOS job. With it switched on, GitHub's required checks on the candidate commit can show case 2's full check.
+- **[The checks design, section 3](checks-design.md#3-heavy-checks-how-many-run-at-once)** bounds how many heavy checks run at once; shadow runs count against it.
 - **[The merge queue](merge-queue-design.md)** is the switch that decides whether case 1 or one of cases 2 to 4 above applies. Its section on which checks a candidate runs says that its queue runs the declared list and the narrowed race check that case 2 names, and why the full race check no longer runs on every candidate.
 - **[Merge queue: landing through GitHub](merge-queue-landing-through-github.md)** sets, in its section on GitHub's required checks as the queue's full check, the conditions under which those checks stand as the queue's full check.
 - **[The document landing route](document-landing-route.md)** already runs only the checks that read documents for a change confined to documents, so this design does not handle that case.
