@@ -1,7 +1,7 @@
 ---
 id: blocked-list-and-problems
 kind: guide
-title: 'The Blocked list and the problems list'
+title: The Blocked list and the problems list
 covers:
     - internal/readmodel/blockedgroups.go
     - internal/readmodel/problems.go
@@ -9,16 +9,22 @@ covers:
     - internal/readmodel/capacityevidence.go
     - internal/readmodel/reportsline.go
     - internal/readmodel/addressedreports.go
-checked_at: 162fce8238207288b1ca48cba7b1acca49d0b2c7
+checked_at: c4201cd3573f74716c13f74ae8fac7b8e86329ed
 built: built
 parent: status-and-factory-health
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T22:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; of 'Where the harness stands: the four lines', the paragraphs on what --json carries under standing.needs_human, standing.capacity_blocked and standing.problems, and the whole subsection 'The Blocked list in groups' with 'Reports not yet handled' under it, are moved as they were, with only their relative links fixed for the new folder, one heading added and the two moved headings raised one level, and this opening paragraph added."
+    at: 2026-12-16T13:24:49.768924Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the Blocked list in groups design was merged into the single dashboard design, which keeps the subject under its own heading ''The Blocked list in groups''. The only link to the old design in this section now points there, so the old design can be retired. Nothing else in the section changes.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-16T13:24:49.768924Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6283, for document-6283.1 under the automatic approval policy
 ---
 # The Blocked list and the problems list
 
@@ -176,7 +182,7 @@ dashboard's problems section, which lists each entry as slowed, and for scripts.
 Under the four lines, `yoyo status` prints the Blocked list: the problems of
 kind `blocked` other than reports not yet handled, in groups by who or what
 each waits on, as
-[the design for the Blocked list in groups](../designs/blocked-list-groups.md)
+[the dashboard design's section on the Blocked list in groups](../designs/dashboard-design.md#the-blocked-list-in-groups)
 rules. It holds only work waiting on a decision or on other work: a report not
 yet handled is never in it or its count, in epic mode or out of it, and is in
 [the list of reports not yet handled](#reports-not-yet-handled) printed after
