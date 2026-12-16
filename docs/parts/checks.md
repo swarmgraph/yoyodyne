@@ -11,21 +11,21 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: 3dff507e5a60afa72c5ccae438f14c7dd1174a4e
+checked_at: 60b61ba49f118b8c2ac5eb75ba5d02e7bcb9e1cc
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T02:13:42.780571Z
-    reason: 'yoyodyne-fq4h: eight documents name this part as their parent, but it linked only the main-checks-from-the-forge and checks-on-CI designs. This adds one entry linking the other four designs and two guides, and shortens the forge adapter entry without changing its meaning to stay inside the part size limit. Every other line in the section is unchanged; the covered code is restated whole. Checked against main 4e64d95d.'
+    at: 2026-12-16T07:16:31.55366Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the five checks designs are merged into the checks design, which names this part as its parent. This part''s links to main''s checks from the forge and checks on CI, and its link-down entry naming choosing checks by change, capacity for heavy checks and repeated checks, now point at the checks design, so the five older designs can be retired. No rule or description changes. Read at main 60b61ba4.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-12T09:48:04.403816Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5864, for document-5864.1 under the automatic approval policy
+    at: 2026-12-16T07:16:31.55366Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6239, for document-6239.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -41,8 +41,8 @@ It does six things:
 - Tells every check which Go packages the change touches, so a check that wants to can run only those.
 - Reads what a failing check printed, for the names of its failing tests, where the project declares how its checks name them.
 - Runs the checks the project lists for the main branch on the head of that branch, on a schedule, and reports what it finds.
-- Where the project names `main_forge_checks`, reads the forge's result for those checks on the head of the branch every ten minutes instead of running them here, and keeps it in the same record, marked as from the forge ([main's checks from the forge](../designs/main-checks-from-the-forge.md)). The branch's standing is worked out for each source separately, and `yoyo status` shows a line for each source in use.
-- Where the project turns on `execution.ci_checks`, runs only a short local check before review, pushes the commit, and waits for the forge's required checks on it instead of running the full checks here ([checks on CI](../designs/checks-on-ci.md)).
+- Where the project names `main_forge_checks`, reads the forge's result for those checks on the head of the branch every ten minutes instead of running them here, and keeps it in the same record, marked as from the forge ([the checks design](../designs/checks-design.md)). The branch's standing is worked out for each source separately, and `yoyo status` shows a line for each source in use.
+- Where the project turns on `execution.ci_checks`, runs only a short local check before review, pushes the commit, and waits for the forge's required checks on it instead of running the full checks here ([the checks design](../designs/checks-design.md)).
 
 ## Rules that must hold
 
@@ -63,7 +63,7 @@ It does six things:
 15. The schedule for the run on this machine is kept in its record, not in memory. The next run is due one interval after the latest one started. A supervisor that restarts onto a new build neither starts a run early nor forgets one is due.
 16. A run on this machine that is under way holds back the supervisor's move onto a new build until it ends. A whole race suite takes longer than the gap between two landings.
 
-Rules 10 to 16 cover only the checks listed under `main_checks`, which run on this machine. The forge reading of the checks under `main_forge_checks` follows [main's checks from the forge](../designs/main-checks-from-the-forge.md) and differs on purpose: its 10-minute schedule is held in code, a failure the forge reports is never run a second time, and it never holds back a move onto a new build, because nothing runs here. Both write to the same record, which keeps each source's results apart.
+Rules 10 to 16 cover only the checks listed under `main_checks`, which run on this machine. The forge reading of the checks under `main_forge_checks` follows [the checks design](../designs/checks-design.md) and differs on purpose: its 10-minute schedule is held in code, a failure the forge reports is never run a second time, and it never holds back a move onto a new build, because nothing runs here. Both write to the same record, which keeps each source's results apart.
 
 Rules 17 to 23 cover a developer run's checks with `execution.ci_checks` turned on.
 
@@ -85,7 +85,7 @@ Rules 17 to 23 cover a developer run's checks with `execution.ci_checks` turned 
 - Git, through which the main branch run reads, fetches and checks out the head of the branch, and from which the forge reading takes the head commit's time.
 - The forge adapter (`internal/publish`), through which the forge reading asks for the named checks on one commit, reads a failing check's output, and asks once for a rerun of a check that judged nothing; and through which the wait pushes the run's branch, keeps its draft pull request, reads the required checks and workflow digest, and asks whether the request conflicts.
 - The run record (`internal/runstate`), which holds the wait, how it ended, and any later answer from the forge.
-- The other documents filed under this part: [choosing checks by what a change touches](../designs/choosing-checks-by-change.md), [capacity for heavy checks](../designs/heavy-check-capacity.md), [repeated checks](../designs/repeated-checks.md), [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md), and the guides [running the checks](../guides/developing-yoyo/running-the-checks.md), [what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md), [not an authority check](../guides/developing-yoyo/not-authority-checks.md) and [the authority inventory](../guides/developing-yoyo/authority-inventory.md).
+- The other documents filed under this part: [the checks design](../designs/checks-design.md), which states every decision about checks that still applies, [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md), and the guides [running the checks](../guides/developing-yoyo/running-the-checks.md), [what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md), [not an authority check](../guides/developing-yoyo/not-authority-checks.md) and [the authority inventory](../guides/developing-yoyo/authority-inventory.md).
 
 ## Where its code is
 
