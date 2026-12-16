@@ -6,26 +6,26 @@ covers:
     - internal/workref
     - internal/terms
     - internal/readmodel/titles.go
-checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
+checked_at: 21558e0c04510e962f2f71cd9f675116edb7f481
 built: built
 parent: status-and-factory-health
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-06T22:00:00Z
-    reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+    at: 2026-12-16T15:16:23.637609Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the link to the ''Work item references'' section of the old observability and dashboard design, which is being retired, now points at the work item references design, where that section has lived since it was split out. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T16:32:31.99174Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5685, for document-5685.1 under the automatic approval policy
+    at: 2026-12-16T15:16:23.637609Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6294, for document-6294.1 under the automatic approval policy
 ---
 # How work items and wording are shown to you
 
-Part of: status-and-factory-health
+Part of: overview > status-and-factory-health
 
 For an operator reading what the harness and its roles put in front of them:
 why every work item is shown with its priority, labels and title, how a
@@ -43,9 +43,8 @@ needs-a-human line among them, the dashboard, a program manager's lane report
 and the card the dashboard opens on it, a pass's account in `yoyo sweeps`, the
 report pile and what became of each report (`yoyo reports` and `/reports`), and
 every message the Slack sink posts — each work item reference in it is shown
-this way. How a reference is kept, found, and shown is the "Work item
-references" section of
-[the observability design](../../designs/observability-and-dashboard.md#work-item-references),
+this way. How a reference is kept, found, and shown is
+[the work item references design](../../designs/work-item-references.md),
 and one renderer in the read model (`internal/readmodel/titles.go`) does it for
 every surface.
 
