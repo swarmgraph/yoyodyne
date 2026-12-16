@@ -6,20 +6,26 @@ covers:
     - internal/config
     - internal/supervise
     - internal/dashboard
-checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
+checked_at: c4201cd3573f74716c13f74ae8fac7b8e86329ed
 built: built
 parent: setup
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T03:58:41Z
-    reason: 'Split out of the setup configuration guide (docs/guides/configuration/setup.md) so that guide and each piece split from it are under the 60 KB level 2 limit (yoyodyne-h7ln). The text is the Services section with its parts on saying when the factory has stalled and on the dashboard''s entry, moved as it was, with this opening paragraph added and its links into sections now in another file pointed at that file.'
+    at: 2026-12-16T13:38:37.499324Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the observability and dashboard design has been replaced by the single dashboard design, so this section''s one link now points at that design''s Web security section, which states the same rules. The word ''cadence'', which the wording check refuses, is replaced with plain words of the same meaning. Nothing else changes; the text is copied from main at c4201cd3.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-16T13:38:37.499324Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6285, for document-6285.1 under the automatic approval policy
 ---
 # Configuring the services the product starts
 
-Part of: configuration > setup
+Part of: overview > configuration > setup
 
 This guide is for an operator choosing which parts of the product the
 supervisor starts and keeps running, through the `services` section of
@@ -147,7 +153,7 @@ rather than the stall.
 
 The dashboard is the one service with more to say than a switch, because it
 listens. Its entry is the
-[observability-and-dashboard design's](../../designs/observability-and-dashboard.md#web-security-the-repositorys-web-service-conventions-established-here)
+[dashboard design's](../../designs/dashboard-design.md#web-security)
 web-security conventions made configuration:
 
 - **`port`** is the TCP port it serves on, a fixed number rather than one the
@@ -253,7 +259,7 @@ starts with the machine read one statement rather than two.
 
 **The maintenance pass is the supervisor's own**, not a process it starts:
 every `services.maintenance.every` — ten minutes by default, a minute at the
-shortest, measured from the last pass as a recurring task's cadence is — it
+shortest, measured from the last pass as how often a recurring task runs is — it
 runs `yoyo reconcile`, answers the restart requests program managers made, and
 takes up a build deployed over the supervisor, restarting nothing while the
 provider cannot be reached or is not logged in. Each pass is recorded in the
