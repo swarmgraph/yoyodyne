@@ -4,31 +4,22 @@ kind: design
 title: 'Capacity for heavy checks: one count per machine home, durable waiting, and recovery'
 supports:
     - v1-goals
-covers:
-    - internal/checks
-    - internal/orchestrator/heavychecks.go
-    - internal/orchestrator/heavychecksqueued.go
-    - internal/config/heavychecks.go
-checked_at: fa63483e587d9bb99f403d02dbec7af06fd29646
 built: partly built
-parent: checks
-status: active
-revision: 6
+status: retired
+revision: 7
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-03T15:35:14.495333Z
-    reason: 'Design headers item (yoyodyne-ihd7.8), sent again: the earlier copy was kept while every place was full and reached review without its covers list, so the reviewer rightly refused it. This copy records the code this design covers: the check runner, the permits and the place kept for a landing check, and the setting. The section is resent word for word; nothing the design says changes.'
+    at: 2026-12-16T10:54:50.781928Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): every rule this design held, with its remaining build pieces, is now section 3 of the merged checks design (docs/designs/checks-design.md, ''Heavy checks: how many run at once''), which names it as one of the five it replaces. At main 6f3a06c1 nothing outside the history folder links to it.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-08T04:47:45.289642Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5579, for document-5579.1 under the automatic approval policy
+    at: 2026-12-16T10:54:50.781928Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6267, for document-6267.1 under the automatic approval policy
 ---
 # Capacity for heavy checks: one count per machine home, durable waiting, and recovery
-
-Part of: checks
 
 Some of a project's declared checks are heavy: in this repository `make race` and `make test` each take most of the machine for many minutes. When several developer runs reach their checks at once, those checks run side by side, each takes longer than its time limit allows, and runs stop for reasons that have nothing to do with their work. This design bounds how many of each heavy check, and how many heavy checks in all, run at once on one machine, separately from how many developer runs there are. It says how a run waits, how a place is kept free for a landing check, how a place is released, and how all of it survives a restart.
 
