@@ -26,20 +26,26 @@ covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata/render.js
     - internal/readmodel/decisions.go
-checked_at: 44f503cac6e0533205e40e4d11576f2e9a585ca6
+checked_at: 3e72f5affb6df6661a7860c3b805b74232ed72e3
 built: built
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-14T04:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the section 'What the page presents' is moved as it was, with only its relative links fixed for the new folder and its links to the sections still in the operations guide pointed there, and this opening paragraph added."
+    at: 2026-12-16T14:21:23.994625Z
+    reason: Repoints the closing link from the observability-and-dashboard design, which is being retired under yoyodyne-lssw.3, to the Web security section of the single dashboard design, and takes that section's wording. Rewords the token sentence so secret masking no longer mistakes it for a credential (the reviewer refused the earlier revision because masking had damaged it), and replaces 'whose move it is' and 'the harness's move' with plain words. Nothing else in the section changes.
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-16T14:21:23.994625Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6289, for document-6289.1 under the automatic approval policy
 ---
 # Reading the dashboard page: what each section shows
 
-Part of: dashboard
+Part of: overview > dashboard
 
 This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, where the page's words come from, what the pop-ups it opens for the month of spend, a work item, and what is waiting and on whom show, how you approve, decline or ask from the page and with whose token, what a program manager's report card shows, and what the dashboard will and will not do. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md).
 
@@ -693,10 +699,10 @@ are fields rather than prose. Then **Status**, the badge with why beside it; **L
 the instance has one since its last completed pass — which trigger owed it and
 whether no pass followed or it was cancelled before it completed, when it fell
 due or was taken and when the harness recorded it missed, the record's account
-of the cause, and that it is the harness's move, which the next completed pass
+of the cause, and that it is waiting on the harness, which the next completed pass
 ends — or that there is none; the report's **Summary**
 with its line breaks kept, and what it says is **Remaining**; the
-**Blockers** the record bears out, each with what is blocked, whose move it is,
+**Blockers** the record bears out, each with what is blocked, who has to act on it,
 what it cites, and which open record of the instance's own that citation
 resolved to; the blockers it names that the record does not bear out, under
 **Not blockers**, each with the reason it blocks nothing; when the report was
@@ -800,7 +806,8 @@ plane, and work is still directed from the conversation and the commands above.
   every other service on every other port of `127.0.0.1` the browser visits,
   and two dashboards for two products would overwrite each other's. So the page
   keeps the token in the browser's local storage, which is scoped to the origin
-  with its port, and sends it as `Authorization: Bearer` on each fetch; the
+  with its port, and sends it in the request's `Authorization` header, as a
+  bearer token, on each fetch; the
   server accepts it from that header and from nowhere else. Local storage is
   shared by every tab and window on that origin, so a token entered once is
   used by a new tab, a new window, and the backlog and delivery pages without
@@ -838,11 +845,10 @@ plane, and work is still directed from the conversation and the commands above.
 
 `internal/dashboard`'s tests drive each of those refusals from the outside and
 are the evidence a reviewer is handed for the conventions; the
-[observability-and-dashboard design](../designs/observability-and-dashboard.md)
-is where they are established, as the repository's first web-service
-conventions. The same tests hold the page to them: the shell, the script, and
+[dashboard design's web security rules](../designs/dashboard-design.md#web-security)
+are where they are established, as the repository's rules for any web service
+it runs. The same tests hold the page to them: the shell, the script, and
 the stylesheet carry no inline script, no inline style, and nothing loaded from
 anywhere but this origin, and the renders above are made by a driver that
 refuses a render in which the script set a style or sent the token anywhere but
 as a bearer to this origin.
-
