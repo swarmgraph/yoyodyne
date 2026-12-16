@@ -1,8 +1,8 @@
 package orchestrator
 
 // What a pass an event of a named epic started is sent, and what its epic's
-// cost record keeps of it: docs/designs/epic-mode-second-part.md, "What a woken
-// role is sent: piece 14".
+// cost record keeps of it: docs/designs/epic-mode-design.md, section 9, "What a
+// woken role is sent".
 
 import (
 	"context"

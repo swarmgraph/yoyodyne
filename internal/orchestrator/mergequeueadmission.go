@@ -2,7 +2,7 @@ package orchestrator
 
 // Where a run hands its approved change to the merge queue instead of
 // promoting it itself: execution.merge_queue on, in
-// docs/designs/integration-through-a-merge-queue.md, "Decision".
+// docs/designs/merge-queue-design.md, section 1.
 //
 // The run's own gate is earned exactly as it always is — the protected-path
 // gate, the checks, and an independent review of the change — and is read off

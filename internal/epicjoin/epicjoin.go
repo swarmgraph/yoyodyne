@@ -3,8 +3,8 @@
 // only for what the epic's description, as the operator named it, or the text of
 // what the piece came from already asks: a member's text as it was copied when the
 // operator put it in, so a piece carrying out part of a member he added joins.
-// docs/designs/epic-mode-second-part.md states the rule, under piece 9 and its
-// subsection on a piece split from a member.
+// docs/designs/epic-mode-design.md states the rule, in section 5 (piece 9)
+// and its subsection on a piece split from a member.
 //
 // It also asks the Lead Product Manager, by a report, for the evidence a check of
 // the whole epic that could not tell lacked, and reads her handling of it.

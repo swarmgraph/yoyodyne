@@ -1,8 +1,8 @@
 package orchestrator
 
 // The review of a candidate that carries several entries:
-// docs/designs/landing-code-changes-together.md, "One candidate, checked and
-// reviewed once". The reviewer is given every entry with its own work item and
+// docs/designs/merge-queue-design.md, section 6.1, "A candidate of several
+// entries". The reviewer is given every entry with its own work item and
 // judges each change against its own item. Its verdict approves the candidate,
 // refuses named entries (review.Verdict.Refuses, recorded as
 // MergeQueueReviewEvidence.RefusedEntries), or refuses the candidate as a

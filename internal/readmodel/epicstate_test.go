@@ -411,7 +411,7 @@ func TestAMemberIsJudgedByItsSummaryOnlyOnACompleteApprovedRunWithNoChange(t *te
 
 // A member whose whole work is a check that changes no file is done by its
 // approved run, with no change and the check's result recorded on the commit it
-// started from (docs/designs/epic-mode-second-part.md, "When a member is done",
+// started from (docs/designs/epic-mode-design.md, section 4, "When a member is done",
 // way 2). A run the reviewer escalated does not finish it, though the item was
 // closed and its check passed, and a member closed with no run, change or
 // document is still named as closed without its change.

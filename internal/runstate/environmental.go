@@ -238,8 +238,8 @@ const (
 	// approval standing, and the harness admits it by itself at the first later
 	// reading that finds the protection readable and the forge's queue not
 	// required, or integrates it the old way once the switch is off
-	// (docs/designs/integration-through-a-merge-queue.md, "GitHub's own merge
-	// queue"). Only the integration stop records it.
+	// (docs/designs/merge-queue-landing-through-github.md, "GitHub's own
+	// merge queue"). Only the integration stop records it.
 	CauseMergeQueueHeld EnvironmentalCause = "merge-queue-held"
 	// CauseMergeQueueFull is an approved change the merge queue refused to admit
 	// because the queue's own record is, or would be, over the size limit the

@@ -3,7 +3,7 @@ package readmodel
 // A closed member whose work is a design or a ruling has a document as its
 // change, and it is done when the document that answers it has first landed:
 // the first way to be done, not a fourth
-// (docs/designs/epic-mode-second-part.md, "When a member is done").
+// (docs/designs/epic-mode-design.md, section 4, "When a member is done").
 //
 // What ties the document to the member is a record the harness wrote, never
 // the document's text or the item's close reason:
@@ -34,7 +34,8 @@ package readmodel
 // only where no copy of the document is there.
 //
 // A member a role's conversation carries is the exception
-// (docs/designs/epic-mode-second-part.md, yoyodyne-0qni). Its executor, set in
+// (docs/designs/epic-mode-design.md, section 4,
+// yoyodyne-0qni). Its executor, set in
 // the tracker when the Lead Product Manager admitted it, names that role's
 // conversation, so its work can only be documents that role writes, and a
 // revision, a placement or a retire is often the whole of it. Such a member is

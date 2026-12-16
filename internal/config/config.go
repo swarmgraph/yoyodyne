@@ -805,7 +805,7 @@ type Execution struct {
 	// two apart.
 	DeclarativeDelivery bool `yaml:"declarative_delivery" json:"declarative_delivery"`
 	// MergeQueue is the one switch that integrates approved changes through a
-	// merge queue (docs/designs/integration-through-a-merge-queue.md). Off, which
+	// merge queue (docs/designs/merge-queue-design.md, section 1). Off, which
 	// is the default, a run promotes its own approved change: it replays the
 	// change onto a target that moved, checks and reviews it again, and
 	// fast-forwards or lands it through its pull request, as runs always have.
@@ -829,7 +829,7 @@ type Execution struct {
 	// be stuck and nothing else; the queue does exactly what it did before.
 	MergeQueueStepOverdueAfter Duration `yaml:"merge_queue_step_overdue_after" json:"merge_queue_step_overdue_after"`
 	// MergeQueueCodeBatch is the most code entries one merge queue candidate
-	// carries (docs/designs/landing-code-changes-together.md, "The setting"),
+	// carries (docs/designs/merge-queue-design.md, section 5.2),
 	// from MinMergeQueueCodeBatch to MaxMergeQueueCodeBatch. One chooses exactly
 	// as the queue did before the key existed. It selects how many waiting
 	// entries share a candidate and nothing else: every entry still earns its

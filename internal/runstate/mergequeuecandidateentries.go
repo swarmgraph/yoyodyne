@@ -1,7 +1,7 @@
 package runstate
 
-// A candidate of several entries: docs/designs/integration-through-a-merge-queue.md,
-// "A candidate of several entries". A generation records the entries its
+// A candidate of several entries: docs/designs/merge-queue-design.md,
+// section 6.1, "A candidate of several entries". A generation records the entries its
 // candidate carries as an ordered list, in the order their heads are applied on
 // the target, beside the single entry field it always had. That field is kept
 // and always names the first entry of the list, so code that only names one

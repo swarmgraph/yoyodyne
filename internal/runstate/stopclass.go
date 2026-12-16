@@ -61,7 +61,7 @@ const (
 	// StopBaseFailing is a change whose failing tests are ones it did not touch,
 	// which failed again when run once more and also fail on the base commit the
 	// change was built on, so the target branch itself is failing
-	// (recoverable-and-terminal-failures, as ruled on October 19). It is named
+	// (stopped-runs-design, section 3, as ruled on October 19). It is named
 	// here ahead of the build that runs those tests on the base commit, so that
 	// build records a cause the hold on new work already keeps out.
 	StopBaseFailing StopClass = "base-failing"
@@ -202,7 +202,7 @@ func ProviderStopClass(reason string) StopClass {
 
 // ReviewStopClass is ProviderStopClass for the reviewer's session, which keeps
 // its budget running out apart from the developer's: the reviewer's is outside
-// the work (stopped-run-recovery, step 1).
+// the work (stopped-runs-design, section 4, step 1).
 func ReviewStopClass(reason string) StopClass {
 	if reason == ProviderStopBudgetExhausted {
 		return StopReviewBudget

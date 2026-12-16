@@ -12,7 +12,7 @@ import (
 )
 
 // The tests here are of the ruling "An environment's test, such as the browser
-// test" in docs/designs/epic-mode-second-part.md: where a member's run passed an
+// test" in section 6 of docs/designs/epic-mode-design.md: where a member's run passed an
 // environment's test and no such pass stands for the commit the check reads, the
 // harness runs that test on that commit itself before the session.
 

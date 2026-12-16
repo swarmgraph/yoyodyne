@@ -2,7 +2,7 @@ package runstate
 
 // The stop record: one entry on the run for every time the run stops.
 //
-// Step 1 of the stopped-run recovery design (docs/designs/stopped-run-recovery.md)
+// Step 1 of the stopped runs design (docs/designs/stopped-runs-design.md, section 4)
 // asks that every stop write exactly one stop on the run record, carrying the
 // attempt, the stop time, the step, the candidate commit, whether the change
 // is kept, the evidence, and one of three causes, and that the cause be
@@ -37,8 +37,8 @@ const (
 	// work, together with the harness's own failures around the run and any stop
 	// reason this build does not recognise. The hold on new work still counts
 	// those last two (stopsTheHoldCounts, StopKeptOutOfHold), but neither judged
-	// anything about the change, so neither is charged (stopped-run-recovery,
-	// step 1, as ruled on November 18).
+	// anything about the change, so neither is charged (stopped-runs-design,
+	// section 4, step 1, as ruled on November 18).
 	StopCauseOutside StopCause = "outside"
 	// StopCauseUncertain is a run whose change may have merged with nothing
 	// confirming it (MergeDisagreement); only finishing the merge acts on it.

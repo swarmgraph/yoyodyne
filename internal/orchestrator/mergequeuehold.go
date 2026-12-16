@@ -1,9 +1,9 @@
 package orchestrator
 
 // The list of changes the merge queue handed back for a conflict, and the files
-// each holds: decision 2 of docs/designs/approved-changes-that-no-longer-merge.md,
-// and the last of the further rules of the order in
-// docs/designs/integration-through-a-merge-queue.md.
+// each holds: section 4.2 of docs/designs/merge-queue-design.md,
+// and the last of the rules that hold whatever the order says, in section 3
+// of the same design.
 //
 // A returned change is a code change the queue handed back for a conflict that
 // has not landed since: its run's newest entry is that hand-back, or an entry

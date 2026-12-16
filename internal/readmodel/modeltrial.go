@@ -18,7 +18,7 @@ import (
 
 // The same reading carries the trial of resolving a run's first small conflict
 // on the cheaper model (execution.conflict_resolution_model;
-// docs/designs/approved-changes-that-no-longer-merge.md, decision 5), which the
+// docs/designs/merge-queue-design.md, section 4.5), which the
 // same development manager decides on.
 
 // QueryModelTrial is the read-model query for the trial.

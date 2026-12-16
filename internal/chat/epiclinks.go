@@ -14,8 +14,8 @@ import (
 // make work in a named epic wait on, or hold as a child, open work outside it is
 // refused when it is written. Nothing outside the named epics starts without the
 // operator, so such a link leaves the member waiting until he adds the item
-// (docs/designs/epic-mode-second-part.md, "An item outside the epic that could
-// block a member", point 4). It is satisfied by *epicprogress.Store; a
+// (docs/designs/epic-mode-design.md, section 5, "An item outside the epic that
+// could block a member"). It is satisfied by *epicprogress.Store; a
 // conversation without one checks no link.
 type EpicLinks interface {
 	// EpicHolding is the open epic the item is in while epic mode is on, its own

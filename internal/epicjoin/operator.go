@@ -15,8 +15,8 @@ import (
 // lifting a hold he placed, or it does not. Where it does, the harness writes his
 // one question itself, building each command from the identifiers, with her words
 // beside it as her reason; it reads nothing from her words to choose a command.
-// docs/designs/epic-mode-second-part.md, "What records the answer on scope",
-// points 5 to 7, states the rule.
+// docs/designs/epic-mode-design.md, section 7, "What records the answer on
+// scope", states the rule.
 
 // askOperator files the one question a piece owes the operator. Its identifier is
 // written into the piece's judgment entry first, with where the piece stands, so a

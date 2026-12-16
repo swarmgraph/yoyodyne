@@ -15,8 +15,8 @@ import (
 
 // A member whose work landed under another item is finished by a tie the
 // harness checked and recorded when the role closing it gave the close action's
-// delivered_by (docs/designs/when-an-epic-member-is-done.md, "A member whose work
-// landed under another item"). The conversation checks that the named item is
+// delivered_by (docs/designs/epic-mode-design.md, section 4, "When a member is done",
+// its point "A member whose work landed under another item"). The conversation checks that the named item is
 // done by its own landed change before it asks for the tie; this store checks
 // that the member is in an epic the operator has not ended, and writes it.
 //

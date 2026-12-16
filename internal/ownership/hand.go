@@ -57,7 +57,7 @@ const (
 	// development manager had used every crossing she may record herself. The
 	// harness now carries that out: past her five the Lead Product Manager grants
 	// up to five more from her own conversation, and no role passes ten
-	// (`docs/designs/stopped-run-recovery.md`). So it is no longer a gap: a new
+	// (`docs/designs/stopped-runs-design.md`, section 6). So it is no longer a gap: a new
 	// record naming it is refused with that path, and one recorded before resolves
 	// to the Lead Product Manager as the one deciding, with no hand.
 	HandCapCrossing HandNeed = "cap-crossing"

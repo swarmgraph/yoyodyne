@@ -1,6 +1,6 @@
 // Package epicwake paces the passes of the Lead Product Manager, the development
-// manager and the architect while epic mode is on, as the section "When each role
-// runs: piece 13" of docs/designs/epic-mode-second-part.md says. A pass is not
+// manager and the architect while epic mode is on, as section 9, "When each role
+// runs", of docs/designs/epic-mode-design.md says. A pass is not
 // started by the clock then: it is started by an event of an open epic that the
 // role owes something for.
 //
@@ -90,7 +90,7 @@ type Event struct {
 	Says    string                `json:"says"`
 	// Items are the work items of the epic the event concerns, and Report the
 	// report that is the event, where it is one: what the pass it wakes is given
-	// beside the event (docs/designs/epic-mode-second-part.md, piece 14).
+	// beside the event (docs/designs/epic-mode-design.md, section 9, piece 14).
 	Items  []string `json:"items,omitempty"`
 	Report string   `json:"report,omitempty"`
 }
@@ -200,8 +200,8 @@ type Ended struct {
 // MovedForward is whether the pass recorded at least one document, however many
 // of its turns it used: a part description written in five of eight turns is
 // as much progress as one written in all eight. Everything a pass an event started is given is about its events
-// (the section "What a woken role is sent: piece 14" of
-// docs/designs/epic-mode-second-part.md), and epic mode refuses a document
+// ("What a woken role is sent", in section 9 of
+// docs/designs/epic-mode-design.md), and epic mode refuses a document
 // inside no open epic, so a document it recorded is work for those events.
 func (e Ended) MovedForward() bool { return e.Documents > 0 }
 

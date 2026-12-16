@@ -1,9 +1,9 @@
 package orchestrator
 
 // The list of changes handed back for a conflict and the files they hold
-// (mergequeuehold.go): decision 2 of
-// docs/designs/approved-changes-that-no-longer-merge.md, as its checks for a
-// reviewer list it.
+// (mergequeuehold.go): section 4.2 of
+// docs/designs/merge-queue-design.md, as section 13's checks for a reviewer
+// list it.
 
 import (
 	"context"

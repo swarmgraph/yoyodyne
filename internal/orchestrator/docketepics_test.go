@@ -3,7 +3,7 @@ package orchestrator
 // The list of unpublished pull requests while the decision on what may start
 // under the named epics refuses to bring a change up to date. A change is left
 // off only while its update is due, which the refused start the check kept,
-// naming the run, is what shows (naming-an-epic-again, points 4 to 6).
+// naming the run, is what shows (epic-mode-design, section 2, "What is kept of a refused start").
 
 import (
 	"context"

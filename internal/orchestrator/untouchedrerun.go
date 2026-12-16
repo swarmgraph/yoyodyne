@@ -31,7 +31,7 @@ import (
 // (runstate.CheckStageContinuation): a rerun stopped by its limit is not a
 // check stopped by its limit, so it spends none of those, and they spend none
 // of this. The design is "A check that fails only in tests the change does not
-// touch" in docs/designs/recoverable-and-terminal-failures.md.
+// touch", section 3 of docs/designs/stopped-runs-design.md.
 
 // untouchedRerunStage is the check stage verify is running, as the bound
 // counts it.

@@ -1,8 +1,8 @@
 package orchestrator
 
 // A candidate of several code entries, built, checked, reviewed and landed by
-// the queue's own worker and promotion: "One candidate, checked and reviewed
-// once" in docs/designs/landing-code-changes-together.md. Three waiting code
+// the queue's own worker and promotion: section 6.1, "A
+// candidate of several entries", in docs/designs/merge-queue-design.md. Three waiting code
 // entries changing different files share one candidate; its generation lists
 // the base and every head in order; one review is asked of it with each entry
 // named; and one landing confirms every entry's run and work item by the same

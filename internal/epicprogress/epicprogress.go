@@ -6,7 +6,7 @@
 //
 // epic-progress.json holds one entry for each naming. epic-progress-begun.json
 // lists the namings whose entry was begun, which shows that an entry once existed.
-// docs/designs/epic-mode-second-part.md says what each being missing means.
+// docs/designs/epic-mode-design.md, section 3, says what each being missing means.
 package epicprogress
 
 import (
@@ -133,8 +133,8 @@ func (e Entry) MemberText(epic epicscope.Epic, item string) (text epicscope.Text
 
 // Blocker is an open item outside the epic that a scheduler pass found able to
 // block a member, the member, how it is linked, and the report that asks the
-// Lead Product Manager about it (docs/designs/epic-mode-second-part.md, "An item
-// outside the epic that could block a member", point 5).
+// Lead Product Manager about it (docs/designs/epic-mode-design.md, section 5,
+// "An item outside the epic that could block a member").
 type Blocker struct {
 	WorkItemID string    `json:"work_item_id"`
 	Member     string    `json:"member"`
@@ -168,7 +168,7 @@ const MaxJoined = 12
 
 // Piece is one made by an act that may let it join, and whether it did. Judgment
 // is the reservation of its latest judgment, and Outcome is nil until it is
-// judged. docs/designs/epic-mode-second-part.md says under piece 9 how a piece
+// judged. docs/designs/epic-mode-design.md says in section 5 how a piece
 // edited after it was judged is judged again.
 type Piece struct {
 	WorkItemID string    `json:"work_item_id"`
@@ -242,8 +242,8 @@ type ScopeAnswer struct {
 // identifiers and offers what where the piece stands allows: a piece that never
 // joined is offered the add, and one that joined, whose edited text was judged
 // outside, the add, which keeps it as it now reads, or the remove, which lets the
-// epic be delivered without it. docs/designs/epic-mode-second-part.md, "What
-// records the answer on scope", points 5 to 7, states the rule.
+// epic be delivered without it. docs/designs/epic-mode-design.md, section 7,
+// "What records the answer on scope", states the rule.
 type OperatorQuestion struct {
 	Report string    `json:"report"`
 	At     time.Time `json:"at"`
@@ -788,7 +788,7 @@ type Reservation struct {
 // Report is the report the harness files about a result that cannot be known,
 // written beside it before it is filed: to the development manager the first
 // time and to the Lead Product Manager after that (docs/designs/
-// epic-mode-second-part.md, "Where each step is recorded", step 3).
+// epic-mode-design.md, section 9, step 2 of "The steps that needed a record").
 type Result struct {
 	At      time.Time `json:"at"`
 	Says    string    `json:"says"`
@@ -1108,8 +1108,8 @@ const environmentTestPrefix = "environment-test:"
 // EnvironmentTestRun is the reservation of one environment's test, run by the
 // harness on one commit for the check of the whole epic with the identifier
 // check, where no member's pass of that test stands for the commit
-// (docs/designs/epic-mode-second-part.md, "An environment's test, such as the
-// browser test").
+// (docs/designs/epic-mode-design.md, section 6, "An environment's test, such
+// as the browser test").
 func EnvironmentTestRun(check, commit, environment string) string {
 	return environmentTestPrefix + check + ":" + commit + ":" + environment
 }

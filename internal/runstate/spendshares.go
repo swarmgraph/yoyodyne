@@ -1,8 +1,8 @@
 package runstate
 
 // A provider call made for a merge queue candidate of several entries, such as
-// its review: docs/designs/integration-through-a-merge-queue.md, "A candidate
-// of several entries", the cost rule.
+// its review: docs/designs/merge-queue-design.md, section 6.1,
+// "A candidate of several entries", the cost rule.
 //
 // Such a call keeps one line in the cost log, recorded under the run its
 // candidate's calls are recorded under (MergeQueueGeneration.CallsRecordedUnder),

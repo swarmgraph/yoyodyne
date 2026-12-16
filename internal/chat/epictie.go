@@ -15,8 +15,8 @@ import (
 // "delivered_by" naming that item. The harness checks the item's own landed
 // change is on the target branch, records the tie in the epics' progress, and
 // only then closes the member; on a member already closed it records the tie
-// and closes nothing (docs/designs/when-an-epic-member-is-done.md, "A member
-// whose work landed under another item"). Whether that item's change really did
+// and closes nothing (docs/designs/epic-mode-design.md, section 4, "When a member
+// is done", its point "A member whose work landed under another item"). Whether that item's change really did
 // the member's work is the closing role's judgment, which the check of the whole
 // epic is given; nothing here reads the close reason.
 

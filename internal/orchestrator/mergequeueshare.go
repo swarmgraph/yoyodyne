@@ -1,8 +1,8 @@
 package orchestrator
 
 // Which waiting code entries share a merge queue candidate with the entry the
-// order chose: "Which entries share a code candidate" in
-// docs/designs/landing-code-changes-together.md.
+// order chose: section 5.2, "Code entries land
+// together", in docs/designs/merge-queue-design.md.
 //
 // The order chooses the first entry exactly as it always has (pick). Where that
 // entry is code that may share, further waiting code entries are added in the

@@ -334,8 +334,8 @@ func (c epicCommand) stillOpen(epic string) bool {
 // outsideRefusal is a start or an add refused because open items outside the
 // epic could block a member: each is named with how, and the one command that
 // brings them all in as one act of the operator's
-// (docs/designs/epic-mode-second-part.md, "An item outside the epic that could
-// block a member").
+// (docs/designs/epic-mode-design.md, section 5, "An item outside the epic that
+// could block a member").
 func outsideRefusal(refused, command string, listed []string, blockers []beads.OutsideBlocker) error {
 	var lines strings.Builder
 	fmt.Fprintf(&lines, "%s while open work outside it could block a member, because nothing outside the epics you name starts:", refused)

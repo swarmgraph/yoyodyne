@@ -2,7 +2,7 @@ package orchestrator
 
 // The model a run's first attempt at a small conflict asks for
 // (execution.conflict_resolution_model;
-// docs/designs/approved-changes-that-no-longer-merge.md, decision 5).
+// docs/designs/merge-queue-design.md, section 4.5).
 //
 // Left out, which is the default, nothing here runs and an attempt asks for the
 // model the run would have asked for anyway (developerModel). Named, it is

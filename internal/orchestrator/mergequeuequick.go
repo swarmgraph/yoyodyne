@@ -3,7 +3,7 @@ package orchestrator
 // The merge queue under checks on CI: the quick local checks on this machine,
 // and GitHub's required checks on the candidate's own commit for the rest
 // ("GitHub's required checks as the queue's full check" in
-// docs/designs/integration-through-a-merge-queue.md).
+// docs/designs/merge-queue-landing-through-github.md).
 //
 // Where the project has checks on CI switched on, a code entry's candidate is
 // verified by the checks execution.ci_checks.local names — formatting, vet,
@@ -231,8 +231,8 @@ func (w MergeQueueWorker) failedOnForge(ctx context.Context, generation runstate
 
 // pushBesideQuickChecks pushes the candidate for the forge's checks just as its
 // quick local checks start, so the minutes GitHub takes to start its checks
-// pass while the quick checks run rather than after them (decision 2 of
-// docs/designs/merge-queue-pace.md). Only the push moves: the review still
+// pass while the quick checks run rather than after them (section 7.2 of
+// docs/designs/merge-queue-design.md). Only the push moves: the review still
 // starts once the quick checks pass (verify), a failing quick check refuses the
 // candidate at its gate exactly as before, and nothing lands on GitHub's checks
 // alone, so an early push gives up no check the candidate owes.

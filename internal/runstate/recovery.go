@@ -29,7 +29,7 @@ import (
 
 // RecoveryAction is one action of run.recover. The list is closed, and it is
 // the list of the development manager's decisions in step 3 of
-// docs/designs/stopped-run-recovery.md with the release of a finished run's
+// docs/designs/stopped-runs-design.md (section 6) with the release of a finished run's
 // reservation added, in the design's order.
 type RecoveryAction string
 
