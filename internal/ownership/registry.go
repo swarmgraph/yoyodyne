@@ -140,14 +140,16 @@ type Record struct {
 	// Held work: awaiting the harness carrying out a recorded decision, or
 	// admitted work the development manager decided to wait on, and otherwise
 	// her decision. The groups of not-startable work add what else an item can be
-	// held behind: a parking, the needs-design label, other work landing, or a
-	// reason nothing could read.
-	AwaitingCarryOut bool
-	AwaitingWork     bool
-	Parked           bool
-	NeedsDesign      bool
-	WaitsOnWork      bool
-	Unread           bool
+	// held behind: a parking, the needs-design label, other work landing, a
+	// reason nothing could read, or the epics the operator named keeping ready
+	// work outside them out while nothing in them is ready.
+	AwaitingCarryOut  bool
+	AwaitingWork      bool
+	Parked            bool
+	NeedsDesign       bool
+	WaitsOnWork       bool
+	Unread            bool
+	OutsideNamedEpics bool
 
 	// GateUnreadable is a human gate whose declaration nothing could read.
 	GateUnreadable bool
@@ -609,6 +611,10 @@ func heldWorkRule(r Record) (Answer, bool) {
 		return owned(MoverHarness, "pull each item once the work it waits on lands", "watch session")
 	case r.Unread:
 		return owned(MoverNobody, "nothing here can say; the refusal beside each item says what could not be read", "")
+	case r.OutsideNamedEpics:
+		// Epic mode doing what the operator asked: nothing waits on anybody,
+		// and the work starts once it joins an open epic or epic mode ends.
+		return owned(MoverNobody, "nothing: each starts once it is added to an open epic, or epic mode is turned off", "")
 	}
 	return owned(MoverDevelopmentManager, "decide what becomes of each stopped run", "triage decision")
 }

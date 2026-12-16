@@ -1,10 +1,13 @@
 package readmodel
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
@@ -265,6 +268,152 @@ func TestStatusInEpicModeWithAMemberWaitingOnGitHubSaysNoProblem(t *testing.T) {
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("Render() does not say %q:\n%s", want, rendered)
+		}
+	}
+}
+
+// idleOverOutsideWork is the reading the operator met: epic mode on, the
+// watch session idle, the one member that is not done waiting on GitHub's
+// checks and the other waiting on it, and ready work outside the epic. Where
+// ready is given, that member is ready too, which is a real stall.
+func idleOverOutsideWork(t *testing.T, ready ...string) Standing {
+	t.Helper()
+	b := newStateBench(t)
+	b.status(stateOne, "in_progress")
+	b.inFlight = []runstate.State{{RunID: "run-ci", WorkItemID: stateOne, Status: runstate.StatusRunning, StartedAt: hours(1), UpdatedAt: hours(2),
+		CIWait: &runstate.CIWait{Commit: "afee2181", Branch: "yoyodyne/ep-1", PushedAt: hours(2), Required: []string{"test"}}}}
+	if len(ready) == 0 {
+		b.set(stateTwo, func(item *beads.WorkItem) {
+			item.Dependencies = []beads.Dependency{{ID: stateOne, Type: beads.BlocksDependency}}
+		})
+	}
+	b.ready = append([]string{stateOther}, ready...)
+	b.sources.Sessions = fakeSessions{transitions: []runstate.WatchTransition{
+		{SessionID: "watch-1", State: runstate.WatchWatching, At: moment.Add(-time.Hour)},
+		{SessionID: "watch-1", State: runstate.WatchIdle, At: moment.Add(-30 * time.Minute)},
+	}}
+	return b.standing()
+}
+
+// stallSaid is every list of the standing that can name a stall, each as the
+// words it would show: the not-startable items, their groups, the
+// needs-a-human line, the problems and the Blocked list drawn from it, the
+// owner summary, and the whole of what status prints.
+func stallSaid(standing Standing) map[string]string {
+	said := map[string]string{}
+	var line strings.Builder
+	for _, refused := range standing.NotStartable {
+		fmt.Fprintf(&line, "%s [%s]: %s\n", refused.WorkItemID, refused.Kind, refused.Reason)
+	}
+	said["not startable"] = line.String()
+	line.Reset()
+	for _, group := range standing.NotStartableGroups {
+		fmt.Fprintf(&line, "[%s] %s\n", group.Kind, group.Says())
+	}
+	said["not startable groups"] = line.String()
+	line.Reset()
+	for _, waiting := range standing.NeedsHuman {
+		fmt.Fprintf(&line, "[%s] %s\n", waiting.Kind, waiting.What())
+	}
+	said["needs a human"] = line.String()
+	line.Reset()
+	for _, problem := range standing.Problems {
+		fmt.Fprintf(&line, "[%s %s] %s\n", problem.Kind, problem.Entry.Kind, problem.Entry.What())
+	}
+	said["problems"] = line.String()
+	line.Reset()
+	for _, group := range standing.BlockedGroups {
+		for _, entry := range group.Entries {
+			fmt.Fprintf(&line, "[%s] %s\n", group.Key, entry.Identity)
+		}
+	}
+	said["blocked list"] = line.String()
+	summary, _ := json.Marshal(Summarize(SummaryInputs{Standing: &standing, Now: moment}))
+	said["summary"] = string(summary)
+	said["status"] = standing.Render()
+	return said
+}
+
+// In epic mode with nothing in the named epics ready, an idle watch session is
+// choosing nothing because there is nothing it may start. No list calls that a
+// stall: the ready work outside the epic is said as held by epic mode, in the
+// words the running section uses, and the stall's entry is on no list.
+func TestNoListCallsAnIdleSessionAStallWhileNothingInTheNamedEpicsIsReady(t *testing.T) {
+	t.Parallel()
+
+	standing := idleOverOutsideWork(t)
+	if standing.Epics == nil || len(standing.Epics.Open) != 1 || standing.Epics.Open[0].Ready != 0 {
+		t.Fatalf("Epics = %+v, want one open epic with nothing ready", standing.Epics)
+	}
+	if standing.EmptySlotsForEpics == nil {
+		t.Fatalf("EmptySlotsForEpics is nil, want the running section to say nothing in the epics is ready")
+	}
+	for list, said := range stallSaid(standing) {
+		for _, unwanted := range []string{"nothing is choosing work", "is a stall rather than a rest", "has found nothing it can start", "[stalled]", "[stall]", "work not starting"} {
+			if strings.Contains(said, unwanted) {
+				t.Errorf("%s says %q, want no stall named:\n%s", list, unwanted, said)
+			}
+		}
+	}
+	held := 0
+	for _, refused := range standing.NotStartable {
+		if refused.Kind != backlog.HeldOutsideEpics {
+			continue
+		}
+		held++
+		if refused.WorkItemID != stateOther || !strings.Contains(refused.Reason, nothingInEpicsReady) {
+			t.Errorf("NotStartable has %+v, want only the item outside the epic, held by epic mode", refused)
+		}
+	}
+	if held != 1 {
+		t.Fatalf("NotStartable = %+v, want the item outside the epic held by epic mode", standing.NotStartable)
+	}
+	var outside *WaitGroup
+	for i, group := range standing.NotStartableGroups {
+		if group.Kind == backlog.HeldOutsideEpics {
+			outside = &standing.NotStartableGroups[i]
+		}
+	}
+	if outside == nil || outside.Count != 1 || outside.Mover != MoverNobody || outside.Ownership.Owner != MoverNobody {
+		t.Fatalf("NotStartableGroups = %+v, want one group of the item outside the epic, nobody's", standing.NotStartableGroups)
+	}
+	if want := "1 is ready and held by epic mode: " + nothingInEpicsReady; !strings.HasPrefix(outside.Says(), want) {
+		t.Fatalf("Says() = %q, want it to open %q", outside.Says(), want)
+	}
+	for _, want := range []string{
+		"2 developer slots are free because " + nothingInEpicsReady + ". This is not a problem",
+		"1 is ready and held by epic mode: " + nothingInEpicsReady,
+	} {
+		if !strings.Contains(standing.Render(), want) {
+			t.Fatalf("Render() does not say %q:\n%s", want, standing.Render())
+		}
+	}
+}
+
+// A member ready beside the idle session is a real stall, and every list that
+// can name one still names it.
+func TestAnIdleSessionBesideAReadyMemberIsStillAStallOnEveryList(t *testing.T) {
+	t.Parallel()
+
+	standing := idleOverOutsideWork(t, stateTwo)
+	if standing.Epics == nil || len(standing.Epics.Open) != 1 || standing.Epics.Open[0].Ready != 1 {
+		t.Fatalf("Epics = %+v, want one open epic with a member ready", standing.Epics)
+	}
+	said := stallSaid(standing)
+	for list, want := range map[string]string{
+		"not startable":        "[stalled]: the watch session watch-1 has found nothing it can start",
+		"not startable groups": "[stalled] 2 are ready and nothing is choosing work: the watch session watch-1 has found nothing it can start",
+		"needs a human":        "[stall] ",
+		"problems":             "[stalled stall] ",
+		"status":               "is a stall rather than a rest",
+	} {
+		if !strings.Contains(said[list], want) {
+			t.Errorf("%s does not say %q:\n%s", list, want, said[list])
+		}
+	}
+	for _, refused := range standing.NotStartable {
+		if refused.Kind == backlog.HeldOutsideEpics {
+			t.Errorf("NotStartable = %+v, want nothing said as held by epic mode beside a ready member", standing.NotStartable)
 		}
 	}
 }

@@ -1040,6 +1040,12 @@ const (
 	// machine, or no session pulling. The queue does not make this refusal
 	// either; it is the pass-level stall said once against each item it stops.
 	HeldByStall HoldKind = "stalled"
+	// HeldOutsideEpics is a pullable item outside the epics the operator named,
+	// while epic mode is on and nothing in those epics is ready: the watch
+	// session chooses nothing because nothing it may start is ready, so the
+	// item is held by epic mode rather than by a stall. The queue does not make
+	// this refusal; the standing status makes it from the epics' own reading.
+	HeldOutsideEpics HoldKind = "outside-epics"
 )
 
 // NeedsDesignHold is what holds an item carrying the needs-design label, in the

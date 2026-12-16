@@ -277,6 +277,14 @@ has the rule.
   said as the problem above, counting only the ready members of the open
   epics, never the ready work outside them.
 
+  Every list that could call that quiet a stall asks the same question of the
+  named epics: the not-startable line and its groups below, the needs line, the
+  problems on the dashboard, the Blocked list, and the summary. Where no member
+  is ready, none of them names the idle watch session as a stall, and the ready
+  work outside the epics is said as held by epic mode, in the words this line
+  uses. Where a member is ready and the session chooses nothing, every one of
+  them still says it is a stall.
+
   A member waiting on a step of a role that was woken for it until its passes
   ran out, so that no pass starts for it again, waits on nobody who will move
   it. Then the line says the free slots are a problem, not that they are
@@ -462,7 +470,12 @@ has the rule.
   the reason — the operator for his own hold or a target branch that diverged,
   the harness for a session that is not running, the development manager or the
   harness for a hold the brake placed and the Lead Product Manager once it is
-  escalated, nobody for a usage window); other items
+  escalated, nobody for a usage window), except while epic mode is on and
+  nothing in the epics you named is ready: a watch session idle then has
+  nothing it may start, so the ready work it passes over is counted last, as
+  held by epic mode and nobody's, saying `nothing in the epics you named is
+  ready to start, and while epic mode is on nothing outside them starts`, and
+  the session is named as a stall on no list; other items
   (the harness's, as they land); an item above them in the tracker's tree that
   waits on other work, one group per waiting item, naming it and what it waits
   on (the harness's, as that work lands); a role's conversation, one group per

@@ -13,9 +13,10 @@ import (
 //
 // A change published for a person to merge sits open on the forge, where
 // anybody who can read it can review it or comment on it. Each check of the
-// forge reads what was said after the latest head the harness pushed, leaving
-// out what a factory of this product wrote (PullRequest.Wrote, and the mark
-// factory.Identity.Mark describes), and sorts it by kind:
+// forge reads what a person wrote that no check has acted on, whatever head the
+// harness pushed in between (PullRequestFeedback says where reading starts),
+// leaving out what a factory of this product wrote (PullRequest.Wrote, and the
+// mark factory.Identity.Mark describes), and sorts it by kind:
 //
 //   - A review that requests changes, or a comment on a line of the change, is
 //     somebody asking for the change to be different. It starts a repair round
@@ -89,9 +90,11 @@ const (
 	// one moment its time mark stood at (PullRequestFeedback.Through).
 	maxFeedbackCursorIDs = 50
 	// MaxFeedbackSeen bounds the pieces of feedback a request's record names as
-	// acted on since the latest head was pushed, and those it names as carried
-	// to a later round. A request reviewed past it has its record refused, and
-	// the check that would write it says so, rather than forgetting a piece.
+	// acted on, those it names as carried to a later round, and those it names
+	// at its reading point. A request reviewed past it has its record refused,
+	// and the check that would write it says so, rather than forgetting a piece
+	// and acting on it again; a request gathering a thousand reviews and
+	// comments is one somebody is already looking at.
 	MaxFeedbackSeen = 1000
 	// MaxForgeWrites bounds the identifiers a request's record keeps of what the
 	// harness wrote on it; the oldest goes first. The harness writes a handful of
@@ -255,14 +258,33 @@ func (f ForgeFeedback) Validate() error {
 // own identifier for it, each request for changes read but left for a later
 // repair round, and the approvals people gave, kept as information.
 //
-// A piece counts as handled only when its identifier is in Acted. The forge
-// lists reviews, comments on lines and comments on the request in three
-// separate reads, so a review can reach the harness after a comment written
-// later than it was; a newest time read would hide that review, and the record
-// therefore never stands for anything by a time. Feedback left before the
-// latest head the harness pushed (PullRequest.PushedAt) is about a change that
-// is no longer there, and is never acted on unless it is Carried; Acted drops
-// what is older than that head as it is written, since nothing reads it again.
+// Where reading starts. The record keeps how far the checks have read the
+// request: the forge's own time of the newest piece a check acted on
+// (ReadThrough), and the identifiers of every piece at exactly that time
+// (ReadThroughIDs). A check reads everything a person wrote after that point,
+// whatever happened to the head in between: a person who writes while a repair
+// round works, or while the harness brings the request up to date, writes
+// before that round's push and has not seen its head, and is still owed an
+// answer. Before any feedback has been acted on, a check reads everything a
+// person wrote on the request. The point is kept in the forge's time and never
+// the harness's clock, so a difference between the two clocks can neither
+// hide a piece nor show it twice.
+//
+// A piece counts as handled only when its identifier is in Acted, which is
+// kept for as long as the request is read. The forge lists reviews, comments
+// on lines and comments on the request in three separate reads, and a pending
+// review's comments on lines carry the time they were drafted, so a piece can
+// reach the harness after one written later than it was. Such a piece is older
+// than the reading point and named nowhere in Acted, and it is read too: the
+// point says where reading starts for what is new, never that what lies behind
+// it was handled (decision 5 of
+// docs/decisions/guarantees-checked-where-the-act-happens.md).
+//
+// A record an earlier build wrote shows feedback acted on and keeps no reading
+// point. That build forgot what it acted on before the latest head it pushed,
+// so such a record starts from the time its head was last pushed, and the
+// first check that writes it keeps that time as ReadFrom, where every later
+// check starts too (ReadsFrom).
 type PullRequestFeedback struct {
 	ReadAt    time.Time `json:"read_at"`
 	ReadError string    `json:"read_error,omitempty"`
@@ -278,6 +300,16 @@ type PullRequestFeedback struct {
 	// Acted is every piece a check acted on, by identifier, with the time the
 	// forge gave it.
 	Acted []FeedbackSeen `json:"acted,omitempty"`
+	// ReadThrough is the forge's time of the newest piece a check acted on, and
+	// ReadThroughIDs the identifiers of every piece acted on at exactly that
+	// time. Both are absent until a check acts on something.
+	ReadThrough    *time.Time `json:"read_through,omitempty"`
+	ReadThroughIDs []string   `json:"read_through_ids,omitempty"`
+	// ReadFrom is, on a record an earlier build wrote, the time its head was
+	// last pushed when this build first wrote it: that build forgot what it
+	// had acted on before then, so nothing older is read. Absent on every
+	// record this build began.
+	ReadFrom *time.Time `json:"read_from,omitempty"`
 	// Carried is each request for changes a check read and no round has been
 	// given yet, because a round answers at most MaxForgeFeedbackItems. It is
 	// read again whatever head was pushed since, until a check acts on it.
@@ -297,7 +329,39 @@ func (f *PullRequestFeedback) Handled(item ForgeFeedbackItem) bool {
 	if f == nil {
 		return false
 	}
-	return seenHolds(f.Acted, item.ID) || slices.Contains(f.ThroughIDs, item.ID)
+	return seenHolds(f.Acted, item.ID) || slices.Contains(f.ReadThroughIDs, item.ID) || slices.Contains(f.ThroughIDs, item.ID)
+}
+
+// ReadsFrom is the forge time before which a check reads nothing on the
+// request, given when its head was last pushed: none on a record that has acted
+// on nothing or that keeps a reading point, and the time its head was last
+// pushed on a record an earlier build wrote, which shows feedback acted on and
+// keeps no reading point. A request for changes carried to a later round is
+// read whatever this says.
+func (f *PullRequestFeedback) ReadsFrom(pushed time.Time) time.Time {
+	switch {
+	case f == nil:
+		return time.Time{}
+	case f.ReadFrom != nil:
+		return *f.ReadFrom
+	case f.ReadThrough != nil:
+		return time.Time{}
+	case len(f.Acted) > 0 || f.Through != nil || len(f.ThroughIDs) > 0:
+		return pushed
+	}
+	return time.Time{}
+}
+
+// keepEarlierStart records, on a record an earlier build wrote, the time its
+// reading starts from (ReadsFrom), before the record gains a reading point of
+// its own and so stops reading as one an earlier build wrote.
+func (f *PullRequestFeedback) keepEarlierStart(pushed time.Time) {
+	if f.ReadFrom != nil || f.ReadThrough != nil {
+		return
+	}
+	if from := f.ReadsFrom(pushed); !from.IsZero() {
+		f.ReadFrom = &from
+	}
 }
 
 // adoptEarlierMark records the identifiers an earlier build kept at its time
@@ -324,15 +388,25 @@ func seenHolds(seen []FeedbackSeen, id string) bool {
 	return slices.ContainsFunc(seen, func(s FeedbackSeen) bool { return s.ID == id })
 }
 
-// Act records each piece as acted on, once, and takes it off Carried.
+// Act records each piece as acted on, once, takes it off Carried, and moves the
+// reading point on to the newest of them, by the forge's time.
 func (f *PullRequestFeedback) Act(items []ForgeFeedbackItem) {
 	f.Acted = slices.Clone(f.Acted)
 	f.Carried = slices.Clone(f.Carried)
+	f.ReadThroughIDs = slices.Clone(f.ReadThroughIDs)
 	for _, item := range items {
 		if !seenHolds(f.Acted, item.ID) {
 			f.Acted = append(f.Acted, FeedbackSeen{ID: item.ID, At: item.At})
 		}
 		f.Carried = slices.DeleteFunc(f.Carried, func(s FeedbackSeen) bool { return s.ID == item.ID })
+		switch {
+		case item.At.IsZero():
+		case f.ReadThrough == nil || item.At.After(*f.ReadThrough):
+			at := item.At
+			f.ReadThrough, f.ReadThroughIDs = &at, []string{item.ID}
+		case item.At.Equal(*f.ReadThrough) && !slices.Contains(f.ReadThroughIDs, item.ID):
+			f.ReadThroughIDs = append(f.ReadThroughIDs, item.ID)
+		}
 	}
 	if len(f.Carried) == 0 {
 		f.Carried = nil
@@ -346,18 +420,6 @@ func (f *PullRequestFeedback) Carry(items []ForgeFeedbackItem) {
 		if !seenHolds(f.Carried, item.ID) && !seenHolds(f.Acted, item.ID) {
 			f.Carried = append(f.Carried, FeedbackSeen{ID: item.ID, At: item.At})
 		}
-	}
-}
-
-// forget drops what was acted on before since, the latest head the harness
-// pushed, which no check reads again.
-func (f *PullRequestFeedback) forget(since time.Time) {
-	if since.IsZero() {
-		return
-	}
-	f.Acted = slices.DeleteFunc(slices.Clone(f.Acted), func(s FeedbackSeen) bool { return s.At.Before(since) })
-	if len(f.Acted) == 0 {
-		f.Acted = nil
 	}
 }
 
@@ -397,12 +459,29 @@ func (f PullRequestFeedback) Validate() error {
 			problems = append(problems, fmt.Errorf("through_ids holds %q, which is not a forge review or comment identifier", id))
 		}
 	}
+	if f.ReadThrough != nil && f.ReadThrough.IsZero() {
+		problems = append(problems, errors.New("read_through has no time"))
+	}
+	if f.ReadThrough == nil && len(f.ReadThroughIDs) > 0 {
+		problems = append(problems, errors.New("read_through_ids names feedback with no read_through time"))
+	}
+	if len(f.ReadThroughIDs) > MaxFeedbackSeen {
+		problems = append(problems, fmt.Errorf("read_through_ids holds %d identifiers, and at most %d are kept", len(f.ReadThroughIDs), MaxFeedbackSeen))
+	}
+	for _, id := range f.ReadThroughIDs {
+		if !feedbackIDPattern.MatchString(id) {
+			problems = append(problems, fmt.Errorf("read_through_ids holds %q, which is not a forge review or comment identifier", id))
+		}
+	}
+	if f.ReadFrom != nil && f.ReadFrom.IsZero() {
+		problems = append(problems, errors.New("read_from has no time"))
+	}
 	for _, list := range []struct {
 		name string
 		seen []FeedbackSeen
 	}{{"acted", f.Acted}, {"carried", f.Carried}} {
 		if len(list.seen) > MaxFeedbackSeen {
-			problems = append(problems, fmt.Errorf("%s holds %d pieces of feedback, and at most %d are kept since the latest head was pushed", list.name, len(list.seen), MaxFeedbackSeen))
+			problems = append(problems, fmt.Errorf("%s holds %d pieces of feedback, and at most %d are kept on one pull request", list.name, len(list.seen), MaxFeedbackSeen))
 		}
 		for index, seen := range list.seen {
 			if !feedbackIDPattern.MatchString(seen.ID) {
@@ -536,6 +615,9 @@ func (s *State) readFeedback(read, carried []ForgeFeedbackItem, at time.Time) er
 		feedback = *published.Feedback
 		feedback.Approvals = append([]ForgeFeedbackItem(nil), feedback.Approvals...)
 	}
+	// Where an earlier build's record started reading is kept before the record
+	// gains a reading point of its own, and before its time mark is adopted.
+	feedback.keepEarlierStart(PushedOf(*s))
 	feedback.adoptEarlierMark()
 	feedback.ReadAt = at
 	feedback.ReadError = ""
@@ -544,7 +626,6 @@ func (s *State) readFeedback(read, carried []ForgeFeedbackItem, at time.Time) er
 			feedback.RecordApproval(item)
 		}
 	}
-	feedback.forget(feedbackSinceOf(*s))
 	feedback.Act(read)
 	feedback.Carry(carried)
 	if err := feedback.Validate(); err != nil {
@@ -555,9 +636,11 @@ func (s *State) readFeedback(read, carried []ForgeFeedbackItem, at time.Time) er
 	return nil
 }
 
-// feedbackSinceOf is when the harness last pushed the request's head, or, for a
-// record written before that was kept, when the run that published it ended.
-func feedbackSinceOf(s State) time.Time {
+// PushedOf is when the harness last pushed the request's head, or, for a record
+// written before that was kept, when the run that published it ended. Reading
+// starts there only on a record an earlier build wrote
+// (PullRequestFeedback.ReadsFrom).
+func PushedOf(s State) time.Time {
 	if s.PullRequest != nil && s.PullRequest.PushedAt != nil {
 		return *s.PullRequest.PushedAt
 	}
