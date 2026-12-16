@@ -9,21 +9,21 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: 53666ccf33fb2bee0e8e3e9c23b694fd7a626481
+checked_at: 526f2dc86a9a72cca7fdbd9bc9153026d1c2e133
 parent: checks
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:35:56.4271Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): this design''s two links to integration-through-a-merge-queue, which is being retired, now point at the designs that hold those rules. The second review of a queue candidate points at section 7 of the merged merge queue design. GitHub''s required checks as the queue''s full check point at merge-queue-landing-through-github, and that bullet''s label becomes ''The merge queue''. No rule changes. Read at main 662a02c4.'
+    at: 2026-12-16T08:59:51.138074Z
+    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): the link to main-checks-from-the-forge, which is due to be retired, now points at section 2 of the merged checks design, which holds the same rules. No rule changes. Read at main 526f2dc8.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-16T03:35:56.4271Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6214, for document-6214.1 under the automatic approval policy
+    at: 2026-12-16T08:59:51.138074Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6258, for document-6258.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
 
@@ -49,7 +49,7 @@ Built:
 - each passing result recorded on the run with the commit each required check ran on and the digest of the workflow files at that commit, and shown to the reviewer as counting or as giving no credit;
 - the flow at the merge queue stage;
 - this repository's configuration, with the macOS test list naming a package whole or by its tests that skip inside a sandbox or off macOS, and a check in make test that fails when one is missing (yoyodyne-ifd.429.322, landed November 28 at 21:34 PST);
-- reading the forge's result for main's head in place of the scheduled main checks, built under yoyodyne-ifd.429.306 and described in [Main's checks from the forge](main-checks-from-the-forge.md) rather than here; its code was not read for this revision.
+- reading the forge's result for main's head in place of the scheduled main checks, built under yoyodyne-ifd.429.306 and described in [section 2 of the checks design](checks-design.md#2-mains-checks-on-this-machine-or-read-from-the-forge) rather than here; its code was not read for this revision.
 
 Not built, or not confirmed:
 
