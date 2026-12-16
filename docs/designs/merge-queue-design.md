@@ -19,22 +19,22 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: 23453cbe78bc04a80f605abaa1840494b3c0a193
+checked_at: 4901f73d3a641f8ff9613ce6d83b1774685e64db
 built: partly built
 parent: merge-queue
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-16T02:30:24.119355Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3), its merge queue step. Four designs, integration through a merge queue, merge queue pace, approved changes that no longer merge, and landing code changes together, become this one design under the merge queue part, stating every decision that still applies. Read whole at main 3be6ea04, with no revision of any of them waiting to publish. The document landing route and landing through GitHub are kept, with the reason stated. The test for a document entry now says what the code does at 3be6ea04: the document homes, parts, guides and history folders, and the overview''s file. The four are retired once links point here.'
+    at: 2026-12-16T07:32:15.685347Z
+    reason: 'Retiring the old checks designs once they are merged into one (yoyodyne-lssw.3): the race check paragraph''s link to case 2 of the old ''choosing checks by change'' design now points to the same case 2 in the merged checks design, section 4, checked at main 4901f73d. No rule changes; the rest of the section is copied exactly as on main.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-16T02:30:24.119355Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6191, for document-6191.1 under the automatic approval policy
+    at: 2026-12-16T07:32:15.685347Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6247, for document-6247.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -212,7 +212,7 @@ Before the first part is built, the split is written on the failed candidate's r
 
 The evidence is bound to the exact candidate and to the digest of the check set that ran, so a pass of the document checks never counts for a candidate that changes code.
 
-**The race check.** This repository declares format, vet and `make test` for the queue and leaves the race check out. The race check runs instead in the developer's run on the packages the change touches and those depending on them, recorded against the approved head, and on main every four hours whenever main has moved: both are guarantee 9 of [one owner for each guarantee](one-owner-for-each-guarantee.md), which also says how a failure on main is reported. At admission, where Go code changed and the approved head has no passing race result, the queue adds its narrowed race check, named by `merge_queue_race_check`, to that candidate's run, unless one of GitHub's required checks is the race check and so covers the candidate itself. So no change with Go code lands without a race check on its own code. The risk accepted is that a race appearing only when two changes combine can reach main and sit there until the next run on main. It was accepted because the race failures counted in November looked like timing under load, the race detector cannot see the sharing between processes where the harness's real trouble has been, and the race check cost more than half of each code candidate's time. If a real race is found that only the check on a combined change would have caught, the race check goes back on the queue's list. When the local full race check at landing may be left out is case 2 of [choosing checks by change](choosing-checks-by-change.md); while the queue is on, it is not brought back.
+**The race check.** This repository declares format, vet and `make test` for the queue and leaves the race check out. The race check runs instead in the developer's run on the packages the change touches and those depending on them, recorded against the approved head, and on main every four hours whenever main has moved: both are guarantee 9 of [one owner for each guarantee](one-owner-for-each-guarantee.md), which also says how a failure on main is reported. At admission, where Go code changed and the approved head has no passing race result, the queue adds its narrowed race check, named by `merge_queue_race_check`, to that candidate's run, unless one of GitHub's required checks is the race check and so covers the candidate itself. So no change with Go code lands without a race check on its own code. The risk accepted is that a race appearing only when two changes combine can reach main and sit there until the next run on main. It was accepted because the race failures counted in November looked like timing under load, the race detector cannot see the sharing between processes where the harness's real trouble has been, and the race check cost more than half of each code candidate's time. If a real race is found that only the check on a combined change would have caught, the race check goes back on the queue's list. When the local full race check at landing may be left out is case 2 of [the race check on a merge candidate](checks-design.md#the-race-check-on-a-merge-candidate) in the checks design; while the queue is on, it is not brought back.
 
 ### 7.2 Checks and the review run side by side
 
