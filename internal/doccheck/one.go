@@ -108,6 +108,6 @@ func (c Checker) CheckOne(ctx context.Context, id string) (Check, error) {
 	got := askDocument(ctx, c.Asker, checkID, passSystemPrompt, parts, message, permit, "the check could not be made: ")
 	check.Spent, check.Model, check.CostUSD, check.CostKnown = true, got.Model, got.CostUSD, got.CostKnown
 	check.At = c.now()
-	check.Answer, check.Reason = got.Answer, got.Reason
+	check.Answer, check.Reason, check.Part = got.Answer, got.Reason, got.Part
 	return record()
 }

@@ -275,9 +275,19 @@ says nothing about the contradiction, so the turn is handed both passages as
 what was found wrong, and once it has been taken the document waits for its
 revision to land, which ends the contradiction. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
-document whole, what was found wrong, and the change to its code; a document
-over 64 KiB is not handed to a turn, and stays at needs update for the
-architect. It has no
+document whole, what was found wrong, and the change to its code. A document
+over 64 KiB is revised one section at a time: the turn is handed the part the
+check found untrue, cut at its headings as the check cut it, and writes a
+revision naming one heading in that part, which replaces that section, its
+subsections included, and leaves the rest of the document as it is. A
+document has one waiting revision at a time, so a turn revises one section;
+once the revision lands the document is checked again, and another untrue
+part is found and revised then. A large document found untrue by a check that
+does not say which part is checked again section by section first. One that
+cannot be revised this way, because one of its sections alone is over 64 KiB
+or the part found untrue has no heading whose whole section lies inside it,
+gets no turn: it stays at needs update with that reason, for the architect,
+and is not tried again until the code it covers changes. It has no
 tools; it may ask to read repository paths, as the architect's conversation
 does. It writes through the ordinary document block, so the revision gets the
 same word and link checks, confirmation under `approvals.designs`, and

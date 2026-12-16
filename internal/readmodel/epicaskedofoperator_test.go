@@ -224,7 +224,7 @@ func TestTheFreeSlotsLineSaysAStepAskedOfTheOperator(t *testing.T) {
 	standing := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith(OpenEpic{
 		WorkItemID: "yoyodyne-fh", Waiting: 1, EpicStanding: EpicStanding{State: EpicWaitsOnOperator, Waits: []EpicWait{wait}},
 	})}
-	standing.settleEmptySlotsForEpics(1)
+	standing.settleEmptySlotsForEpics(1, false)
 	if slots := standing.EmptySlotsForEpics; slots == nil || slots.NotTaken != 0 || len(slots.Waits) != 1 || slots.Waits[0].Says != wait.Says {
 		t.Fatalf("EmptySlotsForEpics = %+v, want the wait carried as the operator's", standing.EmptySlotsForEpics)
 	}

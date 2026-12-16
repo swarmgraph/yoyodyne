@@ -1046,6 +1046,13 @@ const (
 	// item is held by epic mode rather than by a stall. The queue does not make
 	// this refusal; the standing status makes it from the epics' own reading.
 	HeldOutsideEpics HoldKind = "outside-epics"
+	// HeldByEpicBudget is a ready member of a named epic whose budget, a limit
+	// the operator set, refuses its start, while nothing else in the named epics
+	// may start: the watch session chooses nothing because the operator's limit
+	// holds the one thing it could choose, which is not a stall. The queue does
+	// not make this refusal; the standing status makes it from the epics' own
+	// reading.
+	HeldByEpicBudget HoldKind = "epic-budget"
 )
 
 // NeedsDesignHold is what holds an item carrying the needs-design label, in the

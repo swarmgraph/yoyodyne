@@ -90,6 +90,10 @@ type EpicStanding struct {
 	Problem string     `json:"state_problem,omitempty"`
 	// Budget is why the next start is refused by the epic's budget, where it is.
 	Budget string `json:"budget,omitempty"`
+	// HeldByBudget is each ready member the epic's budget refuses to start,
+	// with why, whatever the epic's state, so a free slot over them is said as
+	// the operator's limit rather than a stall (emptyslotsepics.go).
+	HeldByBudget *EpicBudgetHold `json:"held_by_budget,omitempty"`
 	// DeliveredBefore is a delivery that no longer counts, because the epic opened
 	// again afterwards.
 	DeliveredBefore *time.Time `json:"delivered_before,omitempty"`
@@ -118,6 +122,13 @@ type EpicStanding struct {
 	// it landed (epicdocuments.go), naming that commit, so a member whose change
 	// no run of it landed itself is seen to be done and why.
 	Landed []EpicLandedCommit `json:"landed_by_commit,omitempty"`
+}
+
+// EpicBudgetHold is the ready members an epic's budget refuses to start, and
+// why the budget refuses them.
+type EpicBudgetHold struct {
+	Why     string   `json:"why"`
+	Members []string `json:"members"`
 }
 
 // EpicLandedCommit is the commit on its target branch that counted a closed
@@ -619,6 +630,12 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		heads = append(heads, member.heads...)
 		underway = underway || member.underway
 		refused = refused || member.refusedByBudget
+		if member.refusedByBudget {
+			if standing.HeldByBudget == nil {
+				standing.HeldByBudget = &EpicBudgetHold{Why: standing.Budget}
+			}
+			standing.HeldByBudget.Members = append(standing.HeldByBudget.Members, id)
+		}
 		onMember = onMember || member.onMember && !member.done
 		if !member.done {
 			member.waits = append(member.waits, s.otherHolds(id)...)
@@ -1201,7 +1218,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 			// step it waits on is named with the pieces asked about (piecesAsked).
 			return epicMember{}, nil
 		case stalled && (group.Mover.IsOperator() || EpicWait{Owner: group.Mover}.outside()):
-			return waits(group.Mover, "is ready, and nothing starts: %s", group.WaitsOn)
+			return waits(group.Mover, "is ready, and nothing starts: %s", strings.TrimPrefix(group.WaitsOn, stalledGroupSays))
 		}
 		return epicMember{underway: true}, nil
 	}

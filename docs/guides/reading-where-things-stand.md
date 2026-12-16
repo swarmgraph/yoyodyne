@@ -277,13 +277,28 @@ has the rule.
   said as the problem above, counting only the ready members of the open
   epics, never the ready work outside them.
 
+  A member that is ready and refused by a limit you set is not one a slot
+  could take either: one whose epic's budget refuses its start, and, while your
+  pause on all harness activity stands, any ready member. Where every ready
+  member is held that way, the line says the slots are free because every
+  member of the epics you named that is ready is held by a limit you set, says
+  this is not a stall, and names each held member with its limit and the
+  command that lifts it: `yoyo epic budget <epic> <dollars>` for a budget,
+  `yoyo resume` for the pause. A parked member is not ready, so it is named
+  among what the members wait on, as the epic's own lines name it. Only a
+  member that is ready and refused by none of these makes the line a problem,
+  and the problem counts only those members.
+
   Every list that could call that quiet a stall asks the same question of the
   named epics: the not-startable line and its groups below, the needs line, the
   problems on the dashboard, the Blocked list, and the summary. Where no member
-  is ready, none of them names the idle watch session as a stall, and the ready
-  work outside the epics is said as held by epic mode, in the words this line
-  uses. Where a member is ready and the session chooses nothing, every one of
-  them still says it is a stall.
+  may start, none of them names the idle watch session as a stall: a member its
+  epic's budget refuses is said as held by the budget you set on that epic,
+  with why and the command that raises it, and the ready work outside the
+  epics is said as held by epic mode, in the words this line uses. Your pause
+  is already said on each of them as your hold, never as the harness's. Where
+  a member nothing refuses is ready and the session chooses nothing, every one
+  of them still says it is a stall.
 
   A member waiting on a step of a role that was woken for it until its passes
   ran out, so that no pass starts for it again, waits on nobody who will move
@@ -471,11 +486,15 @@ has the rule.
   the harness for a session that is not running, the development manager or the
   harness for a hold the brake placed and the Lead Product Manager once it is
   escalated, nobody for a usage window), except while epic mode is on and
-  nothing in the epics you named is ready: a watch session idle then has
-  nothing it may start, so the ready work it passes over is counted last, as
-  held by epic mode and nobody's, saying `nothing in the epics you named is
-  ready to start, and while epic mode is on nothing outside them starts`, and
-  the session is named as a stall on no list; other items
+  nothing in the epics you named may start: a watch session idle then has
+  nothing it may start, so the ready work it passes over is counted near the
+  end and nobody's. A member its epic's budget refuses is counted as held by
+  the budget you set on it, naming `yoyo epic budget`; the work outside the
+  epics is counted last, as held by epic mode, saying `nothing in the epics
+  you named is ready to start, and while epic mode is on nothing outside them
+  starts`, or, where a ready member is held by a limit you set, `every member
+  of the epics you named that is ready is held by a limit you set`; and the
+  session is named as a stall on no list; other items
   (the harness's, as they land); an item above them in the tracker's tree that
   waits on other work, one group per waiting item, naming it and what it waits
   on (the harness's, as that work lands); a role's conversation, one group per

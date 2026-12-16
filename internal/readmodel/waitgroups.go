@@ -96,6 +96,10 @@ func (g WaitGroup) counted() string {
 	return fmt.Sprintf("%d %s", g.Count, g.WaitsOn)
 }
 
+// stalledGroupSays opens the line of the items a stopped choosing of work
+// holds, before what stopped it.
+const stalledGroupSays = "are ready and nothing is choosing work: "
+
 // agree makes a plural phrase's verb agree with a count of one: "wait on" is
 // "waits on", and "are" is "is".
 func agree(number int, phrase string) string {
@@ -126,7 +130,8 @@ var waitGroupRank = map[backlog.HoldKind]int{
 	backlog.HeldParked:         8,
 	backlog.HeldCovered:        9,
 	backlog.HeldUnread:         10,
-	backlog.HeldOutsideEpics:   11,
+	backlog.HeldByEpicBudget:   11,
+	backlog.HeldOutsideEpics:   12,
 }
 
 // waitGroups gathers not-startable items into their groups as the reading
@@ -204,7 +209,7 @@ func (w *waitGroups) shape(entry backlog.Entry, kind backlog.HoldKind) WaitGroup
 			ownership.KindHumanGate, ownership.Record{})
 	case backlog.HeldByStall:
 		return ownedGroup(WaitGroup{Kind: kind,
-			WaitsOn: "are ready and nothing is choosing work: " + w.stall.Says,
+			WaitsOn: stalledGroupSays + w.stall.Says,
 			Next:    stallNext(w.stall)},
 			ownership.KindStall, stallRecord(w.stall, w.held))
 	case backlog.HeldWaitingOn:

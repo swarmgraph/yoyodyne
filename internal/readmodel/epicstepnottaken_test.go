@@ -144,7 +144,7 @@ func TestTheFreeSlotsLineSaysAStepNotTakenIsAProblem(t *testing.T) {
 	standing := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith(OpenEpic{
 		WorkItemID: "yoyodyne-fh", Waiting: 2, EpicStanding: EpicStanding{Waits: waits},
 	})}
-	standing.settleEmptySlotsForEpics(2)
+	standing.settleEmptySlotsForEpics(2, false)
 	slots := standing.EmptySlotsForEpics
 	if slots == nil || slots.NotTaken != 1 {
 		t.Fatalf("EmptySlotsForEpics = %+v, want one step not taken counted", slots)
@@ -171,7 +171,7 @@ func TestTheFreeSlotsLineSaysAStepNotTakenIsAProblem(t *testing.T) {
 	again := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith(OpenEpic{
 		WorkItemID: "yoyodyne-fh", Waiting: 2, EpicStanding: EpicStanding{Waits: waits},
 	})}
-	again.settleEmptySlotsForEpics(2)
+	again.settleEmptySlotsForEpics(2, false)
 	if said := again.EmptySlotsForEpics.Says(); !strings.Contains(said, "This is not a problem") {
 		t.Fatalf("Says() = %q, want the ordinary line with nothing not taken", said)
 	}
