@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 662a02c4166a4c5994dcae095b50c50b90f70ebc
+checked_at: 2ebd9368d5e86b9d62637749f314a611d1466986
 built: partly built
 parent: stopped-runs
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:11:28.209354Z
-    reason: 'Part of merging the merge queue designs into one (yoyodyne-lssw.3): the paragraph on approved changes that conflict when they land pointed to decision 3 of the old design on approved changes that no longer merge, which is being retired. The merged merge queue design says the three-attempt rule is this design''s, so this design now states it as its own and links to section 4 of the merged design for how each attempt runs. Nothing else in the section changes.'
+    at: 2026-12-16T07:19:55.854375Z
+    reason: 'Design merging work (yoyodyne-lssw.3): points the link at the merged checks design''s section on narrowing checks, instead of the choosing-checks-by-change design that is being retired into it. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-16T03:11:28.209354Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6211, for document-6211.1 under the automatic approval policy
+    at: 2026-12-16T07:19:55.854375Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6242, for document-6242.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -144,7 +144,7 @@ Never a silent failure. A window that runs out produces what the boundary would 
 
 Ruled on October 19, 2026 for running such a failure once more before a repair attempt is spent (yoyodyne-ifd.429.86). A test that fails only when the machine is busy is a fault in that test, fixed by its own work; this rule stops it spending a change's repair attempts meanwhile, without ever letting a real failure through.
 
-**Which tests a change touches.** Each failing test must be named with its file, by the reading of the check's output that the project declares. Where any failing test cannot be named with its file, the failure is an ordinary failed check. A failing test is touched when its own file changed, or when any changed path is in its directory; a deleted file counts, and a renamed file counts under both paths. Where the project declares the analyser of [choosing checks by what a change touches](choosing-checks-by-change.md) and it returns complete evidence, a test in a directory it lists as affected is touched too; the analyser only adds. A failure is confined to untouched tests only when every failing test is untouched and there are at most five.
+**Which tests a change touches.** Each failing test must be named with its file, by the reading of the check's output that the project declares. Where any failing test cannot be named with its file, the failure is an ordinary failed check. A failing test is touched when its own file changed, or when any changed path is in its directory; a deleted file counts, and a renamed file counts under both paths. Where the project declares the analyser described in [narrowing a run's checks to what its change touches](checks-design.md#4-narrowing-a-runs-checks-to-what-its-change-touches) and it returns complete evidence, a test in a directory it lists as affected is touched too; the analyser only adds. A failure is confined to untouched tests only when every failing test is untouched and there are at most five.
 
 **What the harness does.**
 
