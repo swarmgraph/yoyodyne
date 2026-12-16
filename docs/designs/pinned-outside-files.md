@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/outsidefile
-checked_at: 1fbae24bb3b3c5dd045bea0bcbe3a995ff290b49
+checked_at: 5706d69e16658d6c099ad1c6513689e674e9eb3a
 built: built
 parent: developer-runs
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T02:58:01.815018Z
-    reason: 'yoyodyne-lssw.3: step 8 linked the old merge queue design, which is being retired into the merged merge queue design. The link now points at sections 6 and 7 of the merged design, which state the checks, review, failure and landing of a candidate; nothing else in the section changes.'
+    at: 2026-12-16T12:06:35.630319Z
+    reason: 'yoyodyne-lssw.3: the chart library link pointed at the old observability-and-dashboard design, which is being retired into the single dashboard design. It now points at that design''s backlog and delivery pages section, which states the chart library; nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-16T02:58:01.815018Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6203, for document-6203.1 under the automatic approval policy
+    at: 2026-12-16T12:06:35.630319Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6277, for document-6277.1 under the automatic approval policy
 ---
 # Pinned outside files
 
@@ -29,7 +29,7 @@ Part of: overview > developer-runs
 
 ## What this is for
 
-Developer runs cannot reach the network: their sandbox refuses every download, from package registries, from GitHub, and from the content delivery networks alike. That is deliberate, and it stays. But some work needs a file nobody in the project wrote. The first case is the chart library the dashboard design chose for the backlog page and the delivery page ([the dashboard design](observability-and-dashboard.md), the chart library under the backlog page). The backlog page (yoyodyne-ifd.432.33) landed without it, and the delivery page (yoyodyne-ifd.432.36) is parked until it is on main. No role can bring such a file in, and a person checking it in by hand is not a step the harness may ask of the operator.
+Developer runs cannot reach the network: their sandbox refuses every download, from package registries, from GitHub, and from the content delivery networks alike. That is deliberate, and it stays. But some work needs a file nobody in the project wrote. The first case is the chart library the dashboard design chose for the backlog page and the delivery page ([the dashboard design](dashboard-design.md#the-backlog-and-delivery-pages), the chart library under the backlog and delivery pages). The backlog page (yoyodyne-ifd.432.33) landed without it, and the delivery page (yoyodyne-ifd.432.36) is parked until it is on main. No role can bring such a file in, and a person checking it in by hand is not a step the harness may ask of the operator.
 
 This design says how a project declares a pinned outside file, and how the harness, not any run's sandbox, brings it into the repository. It serves the goal that implementation tasks are isolated in harness-managed worktrees and integrated automatically. It keeps the goal that safety invariants hold whatever the configuration says, because no developer run gains any reach. It also keeps the goal that any language is supported, because the harness fetches a file at an address and knows nothing about any package manager, which [the v1 non-goals](../product/goals/v1-non-goals.md) rule out.
 
