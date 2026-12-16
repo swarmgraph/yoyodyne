@@ -11,26 +11,26 @@ covers:
     - internal/pricing
     - internal/backend/claudecode
     - internal/backend/codex
-checked_at: f09a906e924d89eaa29460faa7439995aae8ca70
+checked_at: 3cf2b0d8fd20d807bef77a6725ececfbc6680786
 built: partly built
 parent: cost
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:53:50.375439Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): the reading this section names moved from docs/diagnoses to docs/history/diagnoses when history was moved (yoyodyne-ouh4), and the file is present there on main at f09a906e. Only the path changes; the covers list is restated unchanged.'
+    at: 2026-12-16T12:46:08.317409Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the read model link moves from the old observability and dashboard design to the single dashboard design, and ''the dashboard''s spend box'' becomes the page''s Spend section, which is what the new design calls it. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-08T21:53:50.375439Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5732, for document-5732.1 under the automatic approval policy
+    at: 2026-12-16T12:46:08.317409Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6280, for document-6280.1 under the automatic approval policy
 ---
 # Provider usage and cost
 
-Part of: cost
+Part of: overview > cost
 
 **What this is for.** This design serves the goal that the operator can see what the harness spends on their behalf, per work item, per run, and in total, and the goal that spend follows the work. [Provider adapters and execution endpoints](provider-adapters-and-endpoints.md) lists usage and cost reporting as part of the adapter contract; this design says what that reporting means, so that every provider, every compiled adapter, and every way the harness calls a provider report spend the same way into the one spend ledger that already exists. Reading a provider's own events stays in its adapter; everything after that is shared.
 
@@ -107,7 +107,7 @@ An estimate is appended and never rewritten. When a rate entry is corrected, a r
 
 ## What the surfaces show
 
-The read model in [observability and the dashboard](observability-and-dashboard.md) computes every total from the ledger, and `yoyo cost`, `yoyo status`, the dashboard's spend box, and Slack present it. Per work item, per run, and in total, each figure shows its reported subtotal, its estimated subtotal, its comparison figure apart, and its unknown share as a count of calls and a percentage.
+The read model in [the dashboard design](dashboard-design.md#the-read-model) computes every total from the ledger, and `yoyo cost`, `yoyo status`, [the Spend section of the dashboard page](dashboard-design.md#the-sections-in-order), and Slack present it. Per work item, per run, and in total, each figure shows its reported subtotal, its estimated subtotal, its comparison figure apart, and its unknown share as a count of calls and a percentage.
 
 **Until the commands move onto the ledger.** Today the price columns that `yoyo cost` and `yoyo status --spend` print are still added up from the run and conversation event logs, not from the ledger. Cost by kind is added up from the ledger and shown beside those columns, under its own label, until those commands are moved onto the ledger. While both are shown:
 
