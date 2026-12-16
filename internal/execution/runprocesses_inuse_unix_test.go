@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -83,6 +84,37 @@ func waitConnected(t *testing.T, pid, peer int) {
 	}
 }
 
+// waitDisconnected waits until the machine's connections no longer show any
+// of pid's connections leading to peer, or to an end that cannot be read,
+// which is how a connection whose other end has just closed can look until the
+// system has finished closing it. A loaded machine can take a while to get
+// there, so a stop made the moment the other end is gone could still find the
+// process in use; this waits for what the stop will read rather than checking
+// once.
+func waitDisconnected(t *testing.T, pid, peer int) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		connections, err := (systemProcessTable{}).connections()
+		if err != nil {
+			t.Fatalf("this machine's local connections could not be read (%v)", err)
+		}
+		still := false
+		for _, connection := range connections[pid] {
+			if len(connection.Peers) == 0 || slices.Contains(connection.Peers, peer) {
+				still = true
+			}
+		}
+		if !still {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("process %d still shows a connection to process %d or to an end that cannot be read 30s after that end closed (got %+v)", pid, peer, connections[pid])
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // socketPair is two connected socket files, neither of which a helper inherits
 // unless it is handed it: a helper holding both ends would be connected only to
 // itself, and the tests would show nothing.
@@ -132,6 +164,7 @@ func TestRunProcessesLeavesRunningAServerSomethingIsConnectedTo(t *testing.T) {
 	}
 
 	stopAndReap(t, client, reaped)
+	waitDisconnected(t, server, client.Process.Pid)
 	if left := stopper.Stop(context.Background(), RunProcessesRequest{RunID: runID}); len(left) != 0 {
 		t.Fatalf("Stop() after the connection closed left %+v", left)
 	}
@@ -179,6 +212,7 @@ func TestRunProcessesLeavesRunningOneJoinedByASocket(t *testing.T) {
 	}
 
 	stopAndReap(t, person, personReaped)
+	waitDisconnected(t, marked.Process.Pid, person.Process.Pid)
 	if left := stopper.Stop(context.Background(), RunProcessesRequest{RunID: runID}); len(left) != 0 {
 		t.Fatalf("Stop() after the other end closed left %+v", left)
 	}
@@ -200,6 +234,7 @@ func TestRunProcessesStopsOneWhoseSocketsOtherEndHasClosed(t *testing.T) {
 	_ = ours.Close()
 	waitConnected(t, marked.Process.Pid, os.Getpid())
 	_ = theirs.Close()
+	waitDisconnected(t, marked.Process.Pid, os.Getpid())
 
 	stopper := RunProcesses{TermWait: 5 * time.Second, KillWait: 5 * time.Second}
 	if left := stopper.Stop(context.Background(), RunProcessesRequest{RunID: runID}); len(left) != 0 {
