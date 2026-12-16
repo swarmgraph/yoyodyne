@@ -8,22 +8,22 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: fac8b6b063580923b42308d9e7f37e036d53e402
+checked_at: 209bb4b25275247ed64c4d07d99b85c95e600e7e
 built: built
 parent: dashboard
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T16:26:18.311975Z
-    reason: The reviewer of yoyodyne-3l14 reported (report-fe2055c3) that this section still says group 1 holds only entries the operator owns. That change, approved as amendment d8e0e639 on Dec 15, puts a role's document waiting only on his approval there and keeps any other decision needing his hand counted in its owner's group. Checked against the merge-queue change 891bc86e (GroupBlocked and handStep), which does both. Sending waits until yoyodyne-3l14 closes, so the design changes when the code lands.
+    at: 2026-12-16T15:44:20.944561Z
+    reason: 'Merging the designs into one design per subject (yoyodyne-lssw.3): the four old dashboard designs link only to each other, so none can be retired. This drops this design''s links to the observability and dashboard design and the page design pass and points at the single dashboard design instead. With the page design pass''s opening revised the same way next, the four can be retired in the order browser tests, observability and dashboard, page design pass, Blocked list. Checked against main at 209bb4b2.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-15T16:26:18.311975Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6105, for document-6105.1 under the automatic approval policy
+    at: 2026-12-16T15:44:20.944561Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6296, for document-6296.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -37,7 +37,7 @@ On December 3, 2026, at about 18:31 PST, he looked at `Waiting on the developmen
 
 This design serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the important findings stand out, and every distinction survives a terminal. It also serves the measure of useful work per hour of the owner's attention, because a list where his own steps sit among entries he cannot act on, or that nobody will act on, costs him time to read. The first version was built by the item for grouping the Blocked list (yoyodyne-vocj) and was the ruling the ruling item (yoyodyne-sg5o) asked for. The December 3 rules are the ruling the item for listing an entry under a role only when that role will be woken for it (yoyodyne-vq6b) asks for, and the build piece for them (yoyodyne-tg17) built them.
 
-It adds to [the observability and dashboard design](observability-and-dashboard.md) and changes none of its rules. That design's read model builds every list a surface shows, and every surface only presents it. The grouping below is worked out there, once, and the dashboard and `yoyo status` show the same groups in the same order from the same answer. Where the groups sit on the main page, and the one control that folds every list, are [the page design pass](dashboard-page-design-pass.md)'s; this design keeps the groups, their order and their counting.
+Its rules now live in [the dashboard design](dashboard-design.md), under [the Blocked list in groups](dashboard-design.md#the-blocked-list-in-groups), which holds the read model that works the groups out once and the main page that shows them. This design is kept only until it moves to the history folder; where the two differ, the dashboard design decides.
 
 ## What the Blocked list holds
 
