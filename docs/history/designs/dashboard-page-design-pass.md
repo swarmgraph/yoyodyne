@@ -4,31 +4,21 @@ kind: design
 title: 'One design pass over the dashboard''s main page: one home for each figure, one way to fold a list, plain labels, one time format'
 supports:
     - v1-goals
-covers:
-    - internal/dashboard/assets/shell.html
-    - internal/dashboard/assets/dashboard.js
-    - internal/dashboard/assets/dashboard.css
-    - internal/dashboard/browser
-    - internal/readmodel/mergequeues.go
-checked_at: 209bb4b25275247ed64c4d07d99b85c95e600e7e
-parent: dashboard
-status: active
-revision: 4
+status: retired
+revision: 5
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-16T15:46:26.494141Z
-    reason: 'Documents pass, one design for each subject (yoyodyne-lssw.3): the third paragraph linked to three of the four older dashboard designs, which keeps the harness from retiring them. It now points to the single dashboard design, and drops the line saying a revision of the older design was owed, which the merge has made untrue. The first two paragraphs are unchanged.'
+    at: 2026-12-16T17:29:23.470429Z
+    reason: Part of merging the dashboard designs into one (yoyodyne-lssw.3). Its rulings, on what the page puts first, labels in ordinary words, one time format and cards opening on what is recorded, are carried by the single dashboard design (dashboard-design), which replaces it. No document outside the history folder links to it, and none names it as its parent.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-16T15:46:26.494141Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6297, for document-6297.1 under the automatic approval policy
+    at: 2026-12-16T17:29:23.470429Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6303, for document-6303.1 under the automatic approval policy
 ---
 # One design pass over the dashboard's main page
-
-Part of: overview > dashboard
 
 ## What this is for
 
