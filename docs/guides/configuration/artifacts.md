@@ -216,7 +216,8 @@ Lead Product Manager silently stops being given.
 
 **The set has a ceiling, and a margin under it that warns.** The
 documents are carried in full — that is the Lead Product Manager's decision, taken
-when the ceiling was last raised and kept when it was set where it is — and what they add up to is
+the first time the ceiling was raised and kept when the ceiling was set where
+it is — and what they add up to is
 measured against `ShippedDocumentationCeiling` in the same file, which is set
 well above what they are today and marks the point at which the briefing's
 token cost is a product question again; the constant's comment says what that
@@ -224,13 +225,13 @@ cost is. Inside `ShippedDocumentationMargin` of it, `make test` prints a
 `WARNING:` line after the suite — printed there deliberately, since
 `go test ./...` discards what a passing test says — every conversation that
 opens says so on stderr, and the briefing itself says so to the role, naming
-the room left and the reduction that buys more, splitting the long configuration
-guide down to an index; nothing
+the room left and the reduction that buys more: cutting from `README.md` and the
+configuration index the text the split guides also carry; nothing
 fails. Only reaching the ceiling fails the test. The set's size is written down on every pass, whatever
 its standing: the briefing states it, the conversation's record keeps it with
 the picture it was taken for (`yoyo agent list` prints it beside the picture's
 commit), and a refresh records it on the event. Over the three weeks before
-that, the ceiling was a budget the set was always within bytes of, raised
+the ceiling was set where it is, it was a budget the set was always within bytes of, raised
 four times, and every documentation edit failed that test on a sentence
 unrelated to it; a reported margin under a distant ceiling is what replaced
 that.
