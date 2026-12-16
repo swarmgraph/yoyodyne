@@ -4,28 +4,22 @@ kind: design
 title: 'Repeated checks: when two runs are the same run, and the first one removed'
 supports:
     - v1-goals
-covers:
-    - internal/checks
-checked_at: ff7ee5c6299366be2dc243ac7ba190a43fa32a2f
 built: partly built
-parent: checks
-status: active
-revision: 8
+status: retired
+revision: 9
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-14T07:57:48.197258Z
-    reason: 'yoyodyne-ny8m, reviewer finding 4: this section said one rule of this kind is built and then listed two, the rerun of failures in untouched tests and the race check on main rerunning its failing tests. It now says two. Both were checked present at main ff7ee5c6. Nothing else changes.'
+    at: 2026-12-16T10:41:42.526149Z
+    reason: Merged into the checks design (docs/designs/checks-design.md), section 5, 'Runs that repeat an earlier run', under merging the designs into one per subject (yoyodyne-lssw.3). Every rule it held that still applies is stated there, and nothing outside the history folder links to it at main 6f3a06c1.
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-14T07:57:48.197258Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6002, for document-6002.1 under the automatic approval policy
+    at: 2026-12-16T10:41:42.526149Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6266, for document-6266.1 under the automatic approval policy
 ---
 # Repeated checks: when two runs are the same run, and the first one removed
-
-Part of: overview > checks
 
 ## What this is for
 
