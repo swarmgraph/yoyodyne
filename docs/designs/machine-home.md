@@ -9,26 +9,26 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 3172fa666150afa3a279032410a44b114518c961
+checked_at: 77cd7e10e75e7534f521d682a97b83fb8dd83b01
 built: partly built
 parent: configuration
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T01:48:23.189922Z
-    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, the home folder and the state files that resolve the state root, carry the move by hand, and keep the machine''s identity, found by listing those folders at main a19af32e15e6. The supervisor''s own move is not built, so its folder is not listed. The section''s text is unchanged.'
+    at: 2026-12-16T07:29:27.91374Z
+    reason: 'yoyodyne-lssw.3: the link for the heavy-checks folder now points to section 3 of the merged checks design, which holds the same rules, including that the count covers the whole machine (checked at main b502c096), instead of the capacity for heavy checks design, which is being retired. No rule changes, and the rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-08T09:14:52.386733Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5620, for document-5620.1 under the automatic approval policy
+    at: 2026-12-16T07:29:27.91374Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6246, for document-6246.1 under the automatic approval policy
 ---
 # The machine home
 
-Part of: configuration
+Part of: overview > configuration
 
 Serves the configurability goal (roles, policies, and provider selection
 configurable without making safety invariants optional) and the autonomy goal.
@@ -77,7 +77,7 @@ project owns:
 - `heavy-checks/` — the permits for heavy checks and the lock beside them.
   They count the heavy checks running across every project on the machine, so
   no project owns them; see
-  [capacity for heavy checks](heavy-check-capacity.md). The record is one
+  [the checks design's section on heavy checks](checks-design.md#3-heavy-checks-how-many-run-at-once). The record is one
   record with one lock, never split into a part for each project, because a
   count split across projects would need every project's lock for each request
   and would move with a project when it is renamed.

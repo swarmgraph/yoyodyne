@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: b2737dc2a65effc59748cc837d3f414da826837d
+checked_at: 77cd7e10e75e7534f521d682a97b83fb8dd83b01
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:21:55.16048Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): capacity for heavy checks is being retired into the merged checks design, so this list now points at that design''s section on heavy checks. Nothing else changes and no rule changes.'
+    at: 2026-12-16T07:27:53.772989Z
+    reason: 'For the design merge (yoyodyne-lssw.3): the last link from this design to the capacity for heavy checks design, which is to be retired, now points to the heavy checks section of the merged checks design, which says the same thing (a waiting run keeps its developer slot). The words ''the reliability slot and'' are dropped because the operator ended the dedicated reliability seat on November 22; ''any dedicated slot'' still covers every seat. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-16T07:21:55.16048Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6243, for document-6243.1 under the automatic approval policy
+    at: 2026-12-16T07:27:53.772989Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6244, for document-6244.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -147,8 +147,8 @@ How the stall check that runs outside the scheduler learns when the scheduler la
 ### Capacity is counted where it is, and only there
 
 - A slot whose provider cannot be used, by the pause on an exhausted provider endpoint (yoyodyne-ifd.435.10) or a login that has lapsed, is not a free slot. It is shown as a slot without capacity, and the items it would take are waiting for capacity, not neglected.
-- A run waiting for a permit for a heavy check keeps its developer slot, as [capacity for heavy checks](heavy-check-capacity.md) says, and is running rather than waiting for capacity, because its worker is live.
-- **A run waiting only to land holds no developer slot.** That is a run whose change is approved and whose remaining steps are the landing and confirming its merge. Those steps are the harness's own under the target branch's landing lease, and a developer slot taken by them keeps a developer from new work while nothing is being developed. The slot is released when the run reaches that step, as a dependency wait releases it. The item stays reserved against a second run. If the run is sent back to its developer, by a conflict the developer can resolve or by checks before landing failing, it takes a slot again as a decided repair does. Under the [operating rule](../product/operating-rules.md) that work on a change a run has already written and kept goes first, any freed developer slot takes it, the reliability slot and any dedicated slot included, ahead of fresh work of any priority.
+- A run waiting for a permit for a heavy check keeps its developer slot, as [the checks design's section on heavy checks](checks-design.md#3-heavy-checks-how-many-run-at-once) says, and is running rather than waiting for capacity, because its worker is live.
+- **A run waiting only to land holds no developer slot.** That is a run whose change is approved and whose remaining steps are the landing and confirming its merge. Those steps are the harness's own under the target branch's landing lease, and a developer slot taken by them keeps a developer from new work while nothing is being developed. The slot is released when the run reaches that step, as a dependency wait releases it. The item stays reserved against a second run. If the run is sent back to its developer, by a conflict the developer can resolve or by checks before landing failing, it takes a slot again as a decided repair does. Under the [operating rule](../product/operating-rules.md) that work on a change a run has already written and kept goes first, any freed developer slot takes it, any dedicated slot included, ahead of fresh work of any priority.
 
 ### Landing is coordinated, and visible when it is not
 
