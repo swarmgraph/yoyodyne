@@ -56,7 +56,8 @@ type Member struct {
 // Delivered is a member's tie as the check is given it: the item that delivered
 // it, that item's landed change, and the reason the role closing the member gave.
 // That the change did the member's work is that role's judgment, which this check
-// is the one to test (docs/designs/when-an-epic-member-is-done.md).
+// is the one to test (docs/designs/epic-mode-design.md, section 4, "When a
+// member is done").
 type Delivered struct {
 	By       string
 	Commit   string

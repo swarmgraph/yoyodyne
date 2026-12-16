@@ -7,8 +7,8 @@ package readmodel
 // still on its target branch at this reading, by the same test as a member's own
 // change (ownLandedChange); otherwise the member is named as closed without a
 // landed change with the tie beside it
-// (docs/designs/when-an-epic-member-is-done.md). Nothing is read from a close
-// reason or a document's text.
+// (docs/designs/epic-mode-design.md, section 4, "When a member is
+// done"). Nothing is read from a close reason or a document's text.
 
 import (
 	"context"

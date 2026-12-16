@@ -1378,7 +1378,7 @@ func (s *epicStandings) finished(id string) (bool, error) {
 // reads nothing else: not a landing named only by the tracker, a run with no
 // change, a tie, or the item's children, so a tie that names an item is
 // checked against that item's own change alone and ties never chain
-// (docs/designs/when-an-epic-member-is-done.md).
+// (docs/designs/epic-mode-design.md, section 4, "When a member is done").
 func (s *epicStandings) ownLandedChange(id string) (EpicLandedCommit, bool, error) {
 	runs, err := s.runsOf(id)
 	if err != nil {
