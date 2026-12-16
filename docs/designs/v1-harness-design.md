@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 49
+revision: 50
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T05:33:24.269694Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the recovery section''s link to integration-through-a-merge-queue, which is being retired, now points at section 9 of the merged merge queue design, which covers recovery. No other line changes. Read at main d6d42abf.'
+    at: 2026-12-16T12:58:38.069063Z
+    reason: 'One design per subject (yoyodyne-lssw.3): the link to the old observability and dashboard design, which is being retired, now points at the single dashboard design and its read model section. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 49
+    revision: 50
     by: harness
-    at: 2026-12-16T05:33:24.269694Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6232, for document-6232.1 under the automatic approval policy
+    at: 2026-12-16T12:58:38.069063Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6281, for document-6281.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -391,15 +391,15 @@ Each decision should be captured in the owning design artifact and linked from t
 - Worktrees and leases managed across more than one machine.
 - Model integrations through provider APIs rather than a local command line.
 - Rich graphical interfaces beyond the reduced, local dashboard that
-  [observability-and-dashboard](observability-and-dashboard.md) brings into
-  v1. That dashboard projects the shared read model and keeps no work state of
-  its own. Since the operator's decision of October 11, 2026, recorded in
-  [the v1 non-goals](../product/goals/v1-non-goals.md), it may take the
-  operator's own decisions: first approving or declining what waits on him,
-  and later other acts the command line offers, added one at a time. Each act
-  is recorded exactly as the same act from the command line is recorded. The
-  dashboard is never hosted, never a separate store of work state, and no role
-  acts through it.
+  [the dashboard design](dashboard-design.md) brings into v1. That dashboard
+  projects [the shared read model](dashboard-design.md#the-read-model) and
+  keeps no work state of its own. Since the operator's decision of October 11,
+  2026, recorded in [the v1 non-goals](../product/goals/v1-non-goals.md), it
+  may take the operator's own decisions: first approving or declining what
+  waits on him, and later other acts the command line offers, added one at a
+  time. Each act is recorded exactly as the same act from the command line is
+  recorded. The dashboard is never hosted, never a separate store of work
+  state, and no role acts through it.
 - Policy, audit, and access controls for an organization or for several users.
 
 ## References
