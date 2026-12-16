@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 46
+revision: 47
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:38:21.146704Z
-    reason: 'Merging the merge queue designs into one (yoyodyne-lssw.3): the link to integration through a merge queue, which is being retired, now points to the merged merge queue design, which states every rule it held that still applies. No rule changes.'
+    at: 2026-12-16T04:03:09.779184Z
+    reason: 'yoyodyne-lssw.3: the merged merge queue design replaces integration-through-a-merge-queue; this section''s one link to it now points at the merged design''s section on an approved change that no longer merges, so the old design can be retired. No other line changes.'
 approved:
     policy: approvals.designs
-    revision: 46
+    revision: 47
     by: harness
-    at: 2026-12-16T03:38:21.146704Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6216, for document-6216.1 under the automatic approval policy
+    at: 2026-12-16T04:03:09.779184Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6217, for document-6217.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -147,7 +147,7 @@ For each ready development item, the harness:
 
 The harness performs Git lifecycle operations directly; agents do not create, assign, merge, or remove their own worktrees. Before any cleanup, the harness resolves and validates the exact recorded path and refuses broad or unresolved targets.
 
-If integration encounters drift or conflicts, the change is not force-merged. With the merge queue off, the development manager receives a new reconciliation decision with the current target state. With it on, a target that moved sends the candidate back to be rebuilt on the new target, with no repair attempt spent, and what becomes of a candidate that cannot be rebuilt cleanly is [the merge queue design](integration-through-a-merge-queue.md)'s to say. Failed or interrupted worktrees remain discoverable until safely resumed or explicitly retired.
+If integration encounters drift or conflicts, the change is not force-merged. With the merge queue off, the development manager receives a new reconciliation decision with the current target state. With it on, a target that moved sends the candidate back to be rebuilt on the new target, with no repair attempt spent, and what becomes of a candidate that cannot be rebuilt cleanly is [the merge queue design](merge-queue-design.md#4-an-approved-change-that-no-longer-merges)'s to say. Failed or interrupted worktrees remain discoverable until safely resumed or explicitly retired.
 
 ## Git Model
 
