@@ -410,13 +410,13 @@ func TestTheOwnersLineCommentUnderThePublishingAccountStartsARepairRound(t *test
 	}
 }
 
-// Feedback left before the head was pushed is not acted on, and neither is
-// anything a factory of this product wrote, however it reaches the reading: a
+// Nothing a factory of this product wrote is acted on, however it reaches the
+// reading: a
 // marked review and comment the run's record lists, a marked comment whose
 // write the forge took after the harness stopped waiting so the record never
 // listed it, a listed comment whose mark a person edited out, and a comment
 // marked by another factory of the same product on another machine.
-func TestFeedbackOlderThanTheHeadOrAFactorysOwnIsIgnored(t *testing.T) {
+func TestFeedbackAFactoryWroteIsIgnored(t *testing.T) {
 	t.Parallel()
 	fixture := newFeedbackFixture(t)
 	// The harness wrote comment 52, review 53 and comment 54, and the forge
@@ -434,7 +434,6 @@ func TestFeedbackOlderThanTheHeadOrAFactorysOwnIsIgnored(t *testing.T) {
 	elsewhere := factory.Identity{Product: string(fixture.run.ProductID), Machine: "machine-00000000000000000000000000000002", ForgeAccount: "teammate-bot"}
 	reader := &feedbackReader{reading: publish.FeedbackReading{
 		Reviews: []publish.FeedbackReview{
-			{ID: 51, Author: "ada", State: publish.ReviewChangesRequested, Body: "about the old head", At: fixture.after(-10)},
 			{ID: 53, Author: factoryAccount, State: publish.ReviewChangesRequested, Body: fixture.marked("the harness's own review"), At: fixture.after(2)},
 		},
 		LineComments: []publish.FeedbackComment{

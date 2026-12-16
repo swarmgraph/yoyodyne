@@ -2784,7 +2784,7 @@ func resumedDeveloperPrompt(state runstate.State, persona, invariants, bundle, s
 	case len(state.ReviewFindingDetails) > 0:
 		return repairPrompt(invariants, state.ReviewSummary, scratchDirectory, checks, limits, state.ReviewFindingDetails, state.RepairAttempts, limit)
 	case state.ForgeFeedback != nil:
-		return forgeFeedbackRepairPrompt(invariants, scratchDirectory, checks, limits, *state.ForgeFeedback, state.RepairAttempts, limit), nil
+		return forgeFeedbackRepairPrompt(invariants, scratchDirectory, checks, limits, *state.ForgeFeedback, headPushedAt(state), state.RepairAttempts, limit), nil
 	default:
 		return developerPrompt(persona, invariants, liftSection(state)+bundle, scratchDirectory, checks, limits), nil
 	}

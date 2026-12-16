@@ -1,6 +1,7 @@
 package runstate
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -58,8 +59,8 @@ func TestATimeMarkAnEarlierBuildWroteHidesNothingAndIsDroppedOnTheNextWrite(t *t
 	}
 }
 
-// A request for changes a round had no room for is carried, survives the head
-// moving, and leaves the carried list once acted on. Carrying what is not a
+// A request for changes a round had no room for is carried, and leaves the
+// carried list once acted on. Carrying what is not a
 // request for changes, or the same piece as both read and carried, is refused,
 // and so is a record past its bound.
 func TestARequestForChangesIsCarriedUntilARoundActsOnIt(t *testing.T) {
@@ -68,7 +69,6 @@ func TestARequestForChangesIsCarriedUntilARoundActsOnIt(t *testing.T) {
 	says := ForgeFeedbackItem{ID: FeedbackID("comment", 2), Kind: FeedbackComment, Author: "ada", At: at}
 	record := &PullRequestFeedback{}
 	record.Carry([]ForgeFeedbackItem{asks})
-	record.forget(at.Add(time.Hour))
 	if !record.IsCarried(asks) || record.Handled(asks) {
 		t.Fatalf("record %#v, want the request carried and not handled", record)
 	}
@@ -146,5 +146,71 @@ func TestARequestsListOfHarnessWritesKeepsEachIdentifierOnce(t *testing.T) {
 	published.Wrote.IDs = append(published.Wrote.IDs[1:], "pull-7")
 	if err := published.validateWrote(); err == nil {
 		t.Fatal("validateWrote() accepted an identifier that is not a forge comment or review")
+	}
+}
+
+// Acting on feedback moves the reading point to the newest forge time acted
+// on and names every piece at exactly that time; an older piece acted on later,
+// as the forge's three reads can deliver one, is named as acted on and leaves
+// the point where it was.
+func TestActingOnFeedbackKeepsTheForgeTimeOfTheNewestPieceAndEveryIdentifierAtIt(t *testing.T) {
+	at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	piece := func(id string, offset time.Duration) ForgeFeedbackItem {
+		return ForgeFeedbackItem{ID: id, Kind: FeedbackComment, Author: "ada", At: at.Add(offset)}
+	}
+	record := &PullRequestFeedback{}
+	if !record.ReadsFrom(at.Add(time.Hour)).IsZero() {
+		t.Fatal("a record that has acted on nothing does not read everything")
+	}
+	record.Act([]ForgeFeedbackItem{piece("comment-1", 0), piece("comment-2", time.Second), piece("comment-3", time.Second)})
+	if record.ReadThrough == nil || !record.ReadThrough.Equal(at.Add(time.Second)) || !slices.Equal(record.ReadThroughIDs, []string{"comment-2", "comment-3"}) {
+		t.Fatalf("record = %#v, want it read through the newest time, naming both pieces at it", record)
+	}
+	record.Act([]ForgeFeedbackItem{piece("review-4", -time.Minute), piece("comment-3", time.Second)})
+	if !record.ReadThrough.Equal(at.Add(time.Second)) || len(record.ReadThroughIDs) != 2 || !record.Handled(piece("review-4", -time.Minute)) {
+		t.Fatalf("record = %#v, want the older piece acted on and the point unmoved", record)
+	}
+	if !record.ReadsFrom(at.Add(time.Hour)).IsZero() {
+		t.Fatal("a record with a reading point starts from the latest push")
+	}
+	if err := record.Validate(); err != nil {
+		t.Fatalf("Validate() = %v", err)
+	}
+	for _, broken := range []PullRequestFeedback{
+		{ReadThroughIDs: []string{"comment-1"}},
+		{ReadThrough: &time.Time{}},
+		{ReadThrough: &at, ReadThroughIDs: []string{"not-an-id"}},
+		{ReadFrom: &time.Time{}},
+	} {
+		if err := broken.Validate(); err == nil {
+			t.Fatalf("record %#v was accepted", broken)
+		}
+	}
+}
+
+// A record an earlier build wrote, showing feedback acted on and keeping no
+// reading point, starts from the time its head was last pushed; the first
+// write keeps that time, so a later push does not move where it starts, and
+// pieces acted on before it are no longer forgotten.
+func TestAnEarlierBuildsRecordKeepsReadingFromItsLatestPush(t *testing.T) {
+	at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	pushed := at.Add(-time.Hour)
+	state := State{RunID: "run-x", Status: StatusSucceeded, StopClass: StopIntegrationPolicy, WorktreePath: "/w", Branch: "b",
+		PullRequest: &PullRequest{Number: 7, State: "OPEN", PushedAt: &pushed,
+			Feedback: &PullRequestFeedback{Acted: []FeedbackSeen{{ID: "comment-1", At: at}}}}}
+	if from := state.PullRequest.Feedback.ReadsFrom(PushedOf(state)); !from.Equal(pushed) {
+		t.Fatalf("ReadsFrom() = %s, want the push at %s", from, pushed)
+	}
+	approval := ForgeFeedbackItem{ID: "review-2", Kind: FeedbackApproval, Author: "ada", At: at.Add(time.Minute)}
+	if _, err := (FeedbackRead{Number: 7, Read: []ForgeFeedbackItem{approval}, At: at.Add(time.Hour)}).apply(&state); err != nil {
+		t.Fatalf("apply() error = %v", err)
+	}
+	written := state.PullRequest.Feedback
+	if written.ReadFrom == nil || !written.ReadFrom.Equal(pushed) || written.ReadThrough == nil || !written.Handled(ForgeFeedbackItem{ID: "comment-1"}) {
+		t.Fatalf("written record %#v, want it to keep reading from the push, gain a reading point, and keep what it acted on", written)
+	}
+	later := at.Add(time.Hour)
+	if from := written.ReadsFrom(later); !from.Equal(pushed) {
+		t.Fatalf("ReadsFrom() after a later push = %s, want the kept start %s", from, pushed)
 	}
 }

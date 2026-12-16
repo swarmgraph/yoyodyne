@@ -28,7 +28,8 @@ package runstate_test
 // written inside that package because the routed run fixtures it drives are
 // not exported; and
 // internal/orchestrator/publicationtests/forgefeedbackorder_test.go, a change
-// request on a pull request found after a newer comment. In this package,
+// request on a pull request found after a newer comment, and one left while a
+// repair round worked or while the pull request was brought up to date. In this package,
 // orderofevents_accounts_test.go is one run's cost charged to each of the two
 // accounts it ran on, and orderofevents_unreadableaccounts_test.go is account
 // choice read past a run record nobody can read.
