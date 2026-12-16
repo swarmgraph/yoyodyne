@@ -1107,12 +1107,29 @@ func checkRest(epic epicscope.Epic, entry epicprogress.Entry, last epicprogress.
 	case last.Found == epicprogress.FoundNotMet && entry.Rounds(epic) <= epicprogress.MaxRounds:
 		return &EpicWait{Owner: MoverDevelopmentManager, Says: "write the piece that corrects what the check of the whole epic found missing"}
 	case last.Found == epicprogress.FoundNotMet:
-		return &EpicWait{Owner: MoverProductManager, Says: "the check of the whole epic found something missing a third time, after two rounds of correction, so no correction starts by itself: decide on one more round or ask about scope"}
+		return thirdFailed(epic, last)
 	case last.Found == epicprogress.FoundPersonsStep:
 		return nil
 	default:
 		return evidenceAsked(last)
 	}
+}
+
+// thirdFailed is the Lead Product Manager's decision after a check found something
+// missing once the rounds of correction were spent. It names the check, the
+// commit it read and what it found missing, so the decision can be made from the
+// wait alone; every check's findings, the earlier rounds among them, are given
+// whole beside the event in the pass it wakes and with a read of the epic by name
+// (epicprogress.ChecksSaid). The step is the check, so the event keeps its count
+// of passes whatever the words.
+func thirdFailed(epic epicscope.Epic, last epicprogress.Check) *EpicWait {
+	missing := "what it found missing was not kept with it"
+	if said := epicprogress.Missing(last); strings.TrimSpace(said) != "" {
+		missing = "found missing: " + singleLine(said, maxEpicReasonBytes)
+	}
+	return &EpicWait{Owner: MoverProductManager, step: "third-failed:" + last.ID, Says: fmt.Sprintf(
+		"the check of the whole epic found something missing a third time, after two rounds of correction, so no correction starts by itself: decide on one more round or ask about scope. The latest check, %s, read commit %s; %s. What every check of the epic found is given with a read of %s",
+		last.ID, last.Commit, missing, epic.WorkItemID)}
 }
 
 // evidenceAsked is who owes the next step of a check that could not tell and owes

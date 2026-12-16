@@ -28,6 +28,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
@@ -700,6 +701,72 @@ func (e Entry) Rounds(epic epicscope.Epic) int {
 // MaxRounds is how many rounds of correction the harness starts by itself. A
 // check that finds something missing after them goes to the Lead Product Manager.
 const MaxRounds = 2
+
+// Missing is what a check found missing, each thing asked with what is missing.
+func Missing(check Check) string {
+	var said []string
+	for _, finding := range check.Findings {
+		if finding.Answer == NotMet {
+			said = append(said, finding.Asks+": "+finding.Says)
+		}
+	}
+	return strings.Join(said, "; ")
+}
+
+// maxCheckSaidBytes bounds what ChecksSaid gives of one check's findings.
+const maxCheckSaidBytes = 2 << 10
+
+// ChecksSaid is every check of the whole epic made for the naming, oldest first,
+// one line each: its identifier, when it was made in the operator's local time,
+// the commit it read, and what it found, with what was missing for a check that
+// found something missing and which round of correction it was. It is what the
+// role deciding after the rounds of correction reads, whole, rather than the
+// epic's notes, and it is empty where no check was made.
+func ChecksSaid(epic epicscope.Epic, entry Entry) string {
+	var lines []string
+	round := 0
+	for _, check := range entry.Checks {
+		line := fmt.Sprintf("- %s, made %s, read commit %s and ", check.ID, check.At.Local().Format("2006-01-02 15:04 MST"), check.Commit)
+		switch {
+		case check.Passed():
+			line += "found everything the description asks met or taken out by the operator"
+		case check.Found == FoundNotMet && !check.Again && !entry.Superseded(epic, check):
+			round++
+			line += fmt.Sprintf("found something missing, round %d of correction: %s", round, oneline.Fold(Missing(check), maxCheckSaidBytes))
+		case check.Found == FoundNotMet:
+			line += "found something missing, and is not a round of correction because it was made again after a repair or after the operator took an item out: " + oneline.Fold(Missing(check), maxCheckSaidBytes)
+		case check.Found == FoundCannotTell:
+			line += "could not tell: " + oneline.Fold(CouldNotTell(check), maxCheckSaidBytes)
+		default:
+			var steps []string
+			for _, step := range PersonsSteps(check) {
+				steps = append(steps, step.Asks+": "+step.Says)
+			}
+			line += "found a step the description reserves for a person: " + oneline.Fold(strings.Join(steps, "; "), maxCheckSaidBytes)
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// ChecksOf is ChecksSaid for the epic with the work item epic, as it was last
+// named, open or ended, and empty where the operator never named it.
+func (s *Store) ChecksOf(epic string) (string, error) {
+	record, err := epicscope.Read(s.stateRoot, s.product)
+	if err != nil {
+		return "", err
+	}
+	named, found := record.Named(epic)
+	if !found {
+		return "", nil
+	}
+	view, err := Read(s.stateRoot, s.product, record)
+	if err != nil {
+		return "", err
+	}
+	entry, _ := view.Entry(Of(named))
+	return ChecksSaid(named, entry), nil
+}
 
 // CorrectionNote is the note of fixed form written on a correcting piece, for
 // people to read. Nothing reads it to decide anything.

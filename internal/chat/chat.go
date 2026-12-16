@@ -365,6 +365,10 @@ type Options struct {
 	// been answered by a judgment made once more (epicprogress), so the pile marks
 	// them. It is optional, and a conversation without one marks none.
 	EpicAnswers EpicAnswers
+	// EpicChecks is what each check of the whole epic found, given after a read of
+	// an epic the operator named (epicchecks.go). It is optional, and a read in a
+	// conversation without one says the checks could not be given.
+	EpicChecks EpicChecks
 	// EpicFeedback is the feedback left on members' merged pull requests once their
 	// epic was delivered, each the item it became, put at the head of every turn of
 	// the role that handles the reports. It is optional, and a conversation without

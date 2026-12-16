@@ -448,7 +448,12 @@ owed correction names makes nothing join. The piece then joins only once a revie
 session that did not write it judges it inside the epic's description, and the check
 is owed again once it lands. Two rounds of correction start this way. A third answer
 of not met owes no correction: it waits on the Lead Product Manager, who decides on
-one more round or asks you about scope. An answer of cannot be told waits on you
+one more round or asks you about scope. What status says she owes names that check,
+the commit it read and what it found missing. The pass that wakes her for it is given,
+under the epic, every check made of it with the commit each read and what each found,
+so the two earlier rounds are there too; the same list follows any role's read of the
+epic by name, apart from the epic's notes, so how long the notes have grown never hides
+it. An answer of cannot be told waits on you
 where the description reserves the step for a person, and status and `yoyo epic list`
 name each such step and what the check said of it. For anything else it could not
 tell, the harness files the
