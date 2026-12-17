@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 53666ccf33fb2bee0e8e3e9c23b694fd7a626481
+checked_at: ede6a2ab81869028d3b0b30ff20bf3c3c946373c
 built: partly built
 parent: documents
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T03:37:11.485658Z
-    reason: 'yoyodyne-lssw.3, merging the merge queue designs into one: the paragraph on documents not taking code''s turns linked to the order section of the old merge queue design, which is being retired. It now links to section 3 of the merged merge queue design, which states the same order and names this section as the source of the document rule. No rule changes. Checked against main at cce1f9ae. Only this section changes.'
+    at: 2026-12-17T06:52:44.359276Z
+    reason: 'Reviewer''s note on yoyodyne-iv8p: section 5 said each writing turn is handed the document whole. After that change, a document over 64 KiB is handed the part found untrue and one section of it is revised per turn; one that cannot be revised so is left for the architect. Read from the change at commit b589a925, which is not yet on main (bd834da9), and matches the corrected guide keeping-documents-true.md. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-16T03:37:11.485658Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6215, for document-6215.1 under the automatic approval policy
+    at: 2026-12-17T06:52:44.359276Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6311, for document-6311.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -161,7 +161,9 @@ Status shows how many documents are in each of the first two states and the olde
 
 **The run.** Once a day, the harness takes documents due, needs update first, then needs review, the longest waiting first in each, and works them in a conversation of the architect's own kept for document upkeep, apart from the conversation where she does her other work. Each document is one turn of that conversation, started afresh, on the model configured for document upkeep, defaulting to the standard model and never the strongest.
 
-- **No tools.** The provider adapters refuse every tool to a role that only reads, and this design does not change that. The turn reads the repository the way the architect's conversation already does: it names paths, and the harness reads them at the current commit of main and hands them back. It is handed the document whole, what the last check found, and the change to its covered paths since it was last checked.
+- **No tools.** The provider adapters refuse every tool to a role that only reads, and this design does not change that. The turn reads the repository the way the architect's conversation already does: it names paths, and the harness reads them at the current commit of main and hands them back. It is handed what the last check found, the change to its covered paths since it was last checked, and the document: whole where it is at most 64 KiB, and otherwise one part of it, as the next point says.
+- **A document over 64 KiB is revised one section at a time (yoyodyne-iv8p).** The turn is handed the part the check found untrue, cut at its headings exactly as the check cut it (section 4), and the headings in that part it may name: those whose whole section, subsections included, lies inside the part, and which the document has only once. It writes a revision naming one of those headings, which replaces that section and leaves the rest of the document as it is. For a document found to contradict another, the part handed is the one holding the passage quoted from this document. A document has one waiting revision at a time, so a turn revises one section; once that revision lands the document is checked again, and another untrue part is found and revised then. A large document found untrue by a check that did not say which part is checked again section by section first, so that it does.
+- **A large document that cannot be revised this way gets no turn.** That is one with a section alone over 64 KiB, one where the part found untrue has no heading whose whole section lies inside it, and one whose part as recorded is no longer a part of the document. It is recorded as untrue with that reason, nothing is spent, it stays at needs update for the architect, and it is not tried again until the code it covers changes. The run's log names each one.
 - **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, which clears it from the list.
 - **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the documents still due stay on the list and the run stops for the day, saying so on status. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
 - **One document per turn.** A second document written in the same turn is refused and stays due.
@@ -169,7 +171,7 @@ Status shows how many documents are in each of the first two states and the olde
 
 The run is the architect's: what it writes is recorded under the architect, and a document it cannot settle from the code is left on the list as needs update with what it found, for the architect's next pass. It never takes a developer seat. A turn stopped by a restart leaves its document due.
 
-**The command that writes one document.** `yoyo document update` (section 8) is one turn of the same upkeep conversation on the one document named, through the same route and the same budget. It is built with the revision writing, in the second half of piece 4 (yoyodyne-ihd7.5.1), not in the epic mode piece (yoyodyne-ihd7.7), which lands without it; nothing waits for it. Until it is built, the command is not offered.
+**The command that writes one document.** `yoyo document update` (section 8) is one turn of the same upkeep conversation on the one document named, through the same route and the same budget, and revises a large document one section at a time the same way. It is built with the revision writing, in the second half of piece 4 (yoyodyne-ihd7.5.1), not in the epic mode piece (yoyodyne-ihd7.7), which lands without it; nothing waits for it. Until it is built, the command is not offered.
 
 **The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost, and so does the command that writes one document. The run checks the budget before each document and stops when what is left would not cover the larger of that document's last upkeep cost or one dollar. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
 
@@ -179,7 +181,7 @@ The run is the architect's: what it writes is recorded under the architect, and 
 - **Still reviewed.** It goes through the route for landing documents and runs the document checks. Its reviewer is told that only `checked_at` may change, and refuses the landing if anything else did.
 - **Handed back.** Every header stays as it was. The record of document checks still says what was checked when, so nothing is lost, and the next week's landing tries again.
 
-**Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing.
+**Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing. For large documents: raising the 64 KiB a turn is handed, because the limit is what keeps a turn on the standard model within its window, and the largest designs would outgrow any fixed figure; and revising every untrue part in one turn, because a document has one waiting revision at a time, and one section per landing keeps each revision small enough to review against the part the check named.
 
 **Documents do not take code's turns.** A document landing runs the project's document checks only, on its own count of landings, never on a developer seat, as the route for landing documents already says. Where the merge queue is on, a document entry never starts ahead of a code entry that was already waiting when the document joined the queue, and priority 0 code goes ahead of a document whenever it joined; code of any other priority that joins after a document does not hold the document back. The whole order is stated in one place, [the merge queue design's section on the order the queue takes entries in](merge-queue-design.md#3-the-order-the-queue-takes-entries-in), and the decision record on documents and code in one merge queue points to it rather than restating it. This was checked on December 4, 2026, against main at commit 7398b1fe: the queue's order code (`internal/orchestrator/mergequeueorder.go`) already keeps this rule, and its tests show it (`TestADocumentNeverStartsAheadOfCodeAlreadyWaiting` in `internal/orchestrator/mergequeueorder_test.go`), so piece 4 changes nothing in the order.
 
