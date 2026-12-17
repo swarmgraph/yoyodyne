@@ -103,7 +103,7 @@ decision that was made, and it is unaffected by either setting.
 item a red landing files.** When the [landing checks](where-checks-run.md#where-the-whole-suite-runs)
 fail over a commit that passed every check and review before it landed, the harness files a bug for it
 directly, at priority 0, under either `work_items` setting — the operator's
-standing order of 2026-09-19, that a red landing files its own item. No role
+standing order that a red landing files its own item. No role
 asks for it and no proposal is put to you: it is the harness reporting that
 the target branch is broken, in the one form that stops the next run being cut
 from it unnoticed. Its notes record that basis — filed by the harness for the
@@ -391,7 +391,7 @@ losses on record were on items that had already closed.
 **The audit reads as far as the sweep does.** `attribution` walks every status
 the tracker holds — `open`, `in_progress`, `blocked`, and `closed` — so a
 witnessed loss is a `lost` state it reports and exits non-zero for wherever the
-item sits. It read the backlog alone until yoyodyne-ifd.276, and what that cost
+item sits. It once read the backlog alone, and what that cost
 is the reason it does not now: nine of the twelve recorded losses were on closed
 items, so the slice the audit could not see is the slice the losses were actually
 in, and two diagnoses of the same destruction were made wrong against a report
@@ -432,7 +432,7 @@ every earlier note and add a correction with `--append-notes`. It decides from
 the command line alone and never reads the item or opens the tracker. It
 also refuses `bd update <id> --status=...` with no `--append-notes` on the same
 command: a status set with no note saying what moved it is the other silent
-rewrite, the one that on 2026-09-18 reopened two items closed on confirmed merges
+rewrite, the one that once reopened two items in a single day closed on confirmed merges
 and released two escalations with nothing on any of them saying so. The
 direction of a move is not readable from the line, so a note is asked for on
 every status set there; `--claim` is not a status set and passes. The
@@ -645,13 +645,13 @@ id: one-writer-per-item
 title: One process at a time acts on an in-flight work item
 status: active
 established_by:
-    - yoyodyne-ifd.2.7
+    - <item-id>
 scope:
     - internal/runstate
 revisions:
     - action: created
       by: architect
-      at: 2026-08-17T12:00:00Z
+      at: <date>T<hh:mm:ss>Z
       reason: extracted from the decision that added the reservation
 ---
 

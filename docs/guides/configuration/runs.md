@@ -395,7 +395,7 @@ check that exits with a failure is never run again by any of this.
 
 The budget above bounds one check and says nothing about the list. Four checks
 each inside a thirty-minute budget are a check stage that may run for two hours,
-and on 2026-09-19 one did: a run on this repository sat in its checks for over
+and one did: a run on this repository sat in its checks for over
 two hours under load, with `make race` alone past ninety minutes, holding its
 developer seat and the watch session's drain for the whole of it. So the stage
 has a bound of its own, beside the per-check one. A session
@@ -415,7 +415,7 @@ and where the one-minute load average is above the number of cores it is
 multiplied by how far above — twice the cores is twice the bound — up to ten
 times the configured figure. It is the same reading and the same cap the Git
 budget uses (one function, `gitworktree.ScaleForLoad`), because the two were
-stopping working commands under the same load: on 2026-09-26 a stage with the
+stopping working commands under the same load: a stage with the
 checks already narrowed to three packages was stopped in `make race` at a load
 average of 40 to 55 on 16 cores. The load is read as each check begins rather
 than once, because the load a stage starts under is not the load three suites
@@ -455,8 +455,8 @@ bare phase, with the configured figure beside a bound the load raised:
 
 ```text
 Running (1 developer run):
-  yoyodyne-ifd.389 (Timing-bound tests do not fail the checks under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
-  yoyodyne-ifd.432.13 (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
+  <item-id> (Timing-bound tests do not fail the checks under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
+  <item-id> (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
 ```
 
 The same figures reach the item: the run's notes carry `Check stage: 14m0s of

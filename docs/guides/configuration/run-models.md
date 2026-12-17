@@ -234,7 +234,7 @@ event log again.
   routing: developer slot 2
     developer pinned to claude-code model opus on account default, alternate codex model gpt-6.1-sol on account codex-account, from configuration cfg-0123abcd
       configured now, for new runs only: codex model gpt-6.1-sol on account codex-account, alternate claude-code model opus on account default
-    develop op-… on its alternate, completed at 2026-12-13 09:40 PST, $3.00 reported; …; no cost reported for 1 turn
+    develop op-… on its alternate, completed at <date> 09:40 PST, $3.00 reported; …; no cost reported for 1 turn
       switched from its primary to its alternate after attempt att-… reached a usage limit: the provider reported the plan's usage limit
       attempt att-… on the primary: asked for claude-code model opus on account default; served on claude-code, the provider reporting model claude-opus-4 where opus was asked for; ended usage_limit; $3.00
       attempt att-… on the alternate: asked for codex model gpt-6.1-sol on account codex-account; served on codex, the provider named no model; ended served; token usage not reported; no cost reported for 1 turn
@@ -314,7 +314,7 @@ execution:
 With that block, a run over an item labelled `docs` asks for `sonnet`, and an
 item carrying none of the three labels asks for the developer agent's own
 `model` exactly as every run did before the mapping existed. It is the
-operator's direction of 2026-09-19, taken off a seven-day reading in which
+operator's direction, taken off a seven-day reading in which
 developer runs on Opus were 64% of $1,431: the largest spend line is developer
 runs that do not all need the developer's model, and the label already says
 which do. The block is the operator's to paste into the project's own

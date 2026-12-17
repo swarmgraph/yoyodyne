@@ -500,7 +500,7 @@ leaves your local target ahead of the remote:
 **Why.** On a protected target, promoting locally first strands commits. A
 merge the forge refuses or holds leaves the local target ahead of the remote,
 and every later run that has to bring the target onto the remote collides with
-it. That happened on 2026-09-20 and again on 2026-09-24, and both times every
+it. That happened twice in one week, and both times every
 run stalled until the checkout was reset by hand.
 
 **A forge that cannot be asked is treated as protecting the branch**, and the
