@@ -48,7 +48,7 @@ of the sentence beside it. The words are what you read and what a work item
 displays; they are not what the match depends on, so amending a goal is editing
 a sentence rather than renaming a thing — no item attributed by identity is
 orphaned, and no admission naming that identity is refused. That was not true until
-yoyodyne-ifd.344: attribution matched on the exact prose, and three amendments
+goals were given identifiers: attribution matched on the exact prose, and three amendments
 in three weeks orphaned items or refused admissions, the last of them found
 because four admissions failed at intake in front of the operator.
 
@@ -129,10 +129,10 @@ earlier note and add a correction with `--append-notes`. It decides from the
 command line alone and never reads the item, which is what keeps it from waiting
 on a locked tracker in front of every command an agent runs. The same guard refuses
 `bd update <id> --status=...` with no `--append-notes` on the same command: a
-status set with no note saying what moved it is the other silent rewrite, and on
-2026-09-18 it moved four items backwards — two closed on confirmed merges, two
+status set with no note saying what moved it is the other silent rewrite, and in
+one day it moved four items backwards — two closed on confirmed merges, two
 escalated to a person — with nothing on any of them saying so
-(`docs/history/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
+([the diagnosis of those status rewrites](../../history/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md)).
 The direction of a move is not readable from the command line, so a note is asked
 for on every status set there; `--claim` is not a status set and passes. The
 harness's own writers already carry the account on the same invocation, so the
@@ -338,7 +338,7 @@ authority and recording that it did, and it is the only way to retire one:
   --title "One process at a time acts on an in-flight work item" \
   --statement "Every entry into an in-flight run takes the run's exclusive lease first." \
   --rationale "The lease is the only thing keeping two developers off one item." \
-  --established-by yoyodyne-ifd.2.7 \
+  --established-by <item-id> \
   --scope internal/runstate,internal/orchestrator \
   --reason "extracted from the decision that added the reservation" \
   one-writer-per-item

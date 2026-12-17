@@ -64,7 +64,11 @@ from before the correction would publish the draft.
 
 ## The shape
 
-Three sections, in this order, because it is the order a reader needs them in:
+A file opens, under its title, with a short summary of what the release
+brought, under about 2 KB, so a reader who stops there still knows. The draft
+does not write it; whoever curates the notes does.
+
+Then three sections, in this order, because it is the order a reader needs them in:
 
 1. **Key functionality** — what the release is *for*. A newcomer reading only
    this heading should be able to say what changed.
