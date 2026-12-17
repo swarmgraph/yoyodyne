@@ -191,7 +191,7 @@ func (p OSServerProbe) Listening(ctx context.Context, pid int) ([]string, error)
 	result, err := p.Runner.Run(ctx, execution.Command{
 		Name:    "lsof",
 		Args:    []string{"-w", "-n", "-P", "-a", "-p", strconv.Itoa(pid), "-iTCP", "-sTCP:LISTEN", "-F", "n"},
-		Timeout: holderLookupTimeout,
+		Timeout: HolderLookupLimit(nil),
 	}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("lsof could not be run: %w", err)
@@ -315,7 +315,7 @@ func (c Client) measureServer(ctx context.Context, work *repowrite.PinnedRoot, p
 		return server
 	}
 	probe := c.serverProbe()
-	lookup, cancel := context.WithTimeout(ctx, holderLookupTimeout)
+	lookup, cancel := context.WithTimeout(ctx, c.holderLookupLimit())
 	listening, err := probe.Listening(lookup, server.PID)
 	cancel()
 	server.Listening = listening

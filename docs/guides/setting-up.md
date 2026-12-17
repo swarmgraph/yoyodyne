@@ -198,6 +198,14 @@ installed, the supervisor starts none and records why.
   reach a server. The lines are taken out when the server stops.
 - The maintenance rebuild of the store stops the server once it has checked for
   outside processes, and starts it again before letting other commands in.
+- Whether the server holds the store, and whether another server nobody
+  recorded holds it, is asked of `lsof`, given five seconds on an idle machine
+  and more as the machine gets busier, up to ten times. A server just started
+  that takes connections on its port is kept, and recorded running, even where
+  `lsof` never answered within the thirty seconds it is given to become ready;
+  the supervisor says so in its log. Before a stop, a lookup that does not
+  answer is asked again, for up to four lookups' time, and the stop is refused
+  only if none answers.
 
 `yoyo status` (the `Tracker:` line) and the dashboard's header say how the store is
 reached: through its server and since when, opened directly and why, or waiting

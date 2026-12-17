@@ -3,6 +3,7 @@ package supervise
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -91,7 +92,7 @@ func (s *servingProcess) Holders(context.Context, string) ([]beads.StoreHolder, 
 	defer s.mu.Unlock()
 	if s.untold > 0 {
 		s.untold--
-		return nil, errors.New("lsof did not answer: it ended timed_out with exit code -1 and said nothing")
+		return nil, fmt.Errorf("%w: lsof did not answer: it ended timed_out with exit code -1 and said nothing", beads.ErrHolderUnknown)
 	}
 	var holders []beads.StoreHolder
 	for _, pid := range s.pids {
@@ -333,6 +334,65 @@ func TestAServerWhoseHoldingCouldNotBeToldAtFirstIsAskedAgain(t *testing.T) {
 	server.Look(t.Context(), time.Now())
 	if record := recordOf(t, store); record.State != beads.ServerRunning || len(process.launched) != 1 || process.untold != 0 {
 		t.Fatalf("record = %#v after %d launches, %d unanswered left", record, len(process.launched), process.untold)
+	}
+}
+
+// A server whose holding of the database lsof never manages to tell within the
+// wait, as on a machine too busy for even the load-scaled lookup, is kept
+// running and recorded, because a lookup that cannot answer says nothing
+// against the server it has just started.
+func TestAServerWhoseHoldingIsNeverToldIsKeptRunning(t *testing.T) {
+	server, process, store := newTrackerServer(t)
+	process.untold, server.readyLimit = 1<<20, 200*time.Millisecond
+	var said []string
+	server.Log = func(format string, args ...any) { said = append(said, fmt.Sprintf(format, args...)) }
+	server.Look(t.Context(), time.Now())
+	record := recordOf(t, store)
+	if record.State != beads.ServerRunning || len(process.launched) != 1 || record.PID != process.pids[0] {
+		t.Fatalf("record = %#v after %d launches, want the launched server recorded running", record, len(process.launched))
+	}
+	if look, err := lookProcess(record.PID); err != nil || !look.Running() {
+		t.Fatalf("the server it started, process %d, was ended: %v", record.PID, err)
+	}
+	if !slices.ContainsFunc(said, func(line string) bool {
+		return strings.Contains(line, "is kept running") && strings.Contains(line, "which process holds it is not known")
+	}) {
+		t.Errorf("the supervisor said %q, want it to say the holder was not known and the server was kept", said)
+	}
+}
+
+// The check before a stop asks again when its first lookup of what holds the
+// store does not answer, and the stop goes through on a later answer.
+func TestAStopWhoseFirstLookupDoesNotAnswerAsksAgain(t *testing.T) {
+	server, process, store := newTrackerServer(t)
+	server.Look(t.Context(), time.Now())
+	pid := recordOf(t, store).PID
+	process.mu.Lock()
+	process.untold = 2
+	process.mu.Unlock()
+	if said, err := server.Stop(t.Context(), "the store is being rebuilt"); err != nil || said == "" {
+		t.Fatalf("Stop() = %q, %v, want the server stopped", said, err)
+	}
+	if record := recordOf(t, store); record.State != beads.ServerStopped || record.PID != pid || process.untold != 0 {
+		t.Fatalf("record = %#v with %d unanswered lookups left, want stopped naming process %d", record, process.untold, pid)
+	}
+}
+
+// A check before a stop whose lookups never answer within its limit refuses the
+// stop, saying how many times it asked, and leaves the record as it was.
+func TestAStopWhoseLookupsNeverAnswerIsRefused(t *testing.T) {
+	server, process, store := newTrackerServer(t)
+	server.Look(t.Context(), time.Now())
+	server.otherServerLimit = 100 * time.Millisecond
+	process.mu.Lock()
+	process.untold = 1 << 20
+	process.mu.Unlock()
+	_, err := server.Stop(t.Context(), "the store is being rebuilt")
+	if err == nil || !errors.Is(err, beads.ErrHolderUnknown) || !strings.Contains(err.Error(), "tries within 100ms") {
+		t.Fatalf("Stop() error = %v, want it refused for want of an answer after asking again", err)
+	}
+	if record := recordOf(t, store); record.State == beads.ServerStopped {
+		t.Fatalf("record = %#v, want it not recorded stopped", record)
 	}
 }
 
