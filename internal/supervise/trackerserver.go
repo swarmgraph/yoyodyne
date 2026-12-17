@@ -420,25 +420,30 @@ func (t *TrackerServer) StartHeld(ctx context.Context) (err error) {
 }
 
 // ready waits for the server to take connections while holding the database.
+// Whether it holds the database is asked of lsof, which on a busy machine can
+// run past its own limit while it reads every process's open files; that is not
+// yet knowing, so it is asked again until this wait's own limit, and the last
+// such failure is said with the refusal.
 func (t *TrackerServer) ready(ctx context.Context, pid, port int, database string) error {
 	limit := t.readyLimit
 	if limit <= 0 {
 		limit = trackerServerReady
 	}
 	deadline := time.Now().Add(limit)
+	var untold error
 	for {
 		if beads.ServerAnswers(ctx, port) {
 			runs, err := t.Tracker.ServerProcessRuns(ctx, pid, database)
-			switch {
-			case err != nil:
-				return err
-			case runs:
+			if err == nil && runs {
 				return nil
 			}
-			// Another program took the port first, or the server has just died.
+			// Otherwise another program took the port first, the server has just
+			// died, or what holds the database could not be told this time.
+			untold = err
 		}
 		if collectExited(pid) || ctx.Err() != nil || !time.Now().Before(deadline) {
-			return fmt.Errorf("process %d ended, or did not take connections on port %d within %s; what it said is in %s in its folder under the services folder", pid, port, limit, trackerServerLog)
+			refused := fmt.Errorf("process %d ended, or did not take connections on port %d within %s; what it said is in %s in its folder under the services folder", pid, port, limit, trackerServerLog)
+			return errors.Join(refused, untold)
 		}
 		time.Sleep(stopInterval)
 	}
