@@ -2,13 +2,18 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
 // driftingProject is a project whose template has since improved one value it
@@ -639,14 +644,21 @@ func driftClassOf(drift config.Drift, key string) config.Class {
 //
 // The same project answers both times and only the baseline moves between them,
 // so nothing but the notice differs: any change in the code would be the notice
-// having moved it.
+// having moved it. That holds only if the machine answers the same both times,
+// so doctor is handed stand-ins for the tools it would run (unchangingProbes):
+// a real `claude auth status` asked twice on a busy machine can answer once and
+// come back empty the second time, and the two reports would then differ by a
+// finding the notice had nothing to do with.
 func TestDoctorsExitCodeIsTheSameWithAndWithoutANotice(t *testing.T) {
 	t.Parallel()
 
 	path := driftingProject(t, "agents.developer.model")
+	doctorRun := func(stdout, stderr *bytes.Buffer) int {
+		return runDoctorWith(context.Background(), []string{"--config", path, "--quiet"}, stdout, stderr, "test", unchangingProbes())
+	}
 
 	var withOut, withErr bytes.Buffer
-	speaking := Run([]string{"doctor", "--config", path, "--quiet"}, &withOut, &withErr, "test")
+	speaking := doctorRun(&withOut, &withErr)
 	if !strings.Contains(withErr.String(), "agents.developer.model") {
 		t.Fatalf("doctor said nothing about the improvement (stderr = %q), so the comparison below is empty", withErr.String())
 	}
@@ -662,7 +674,7 @@ func TestDoctorsExitCodeIsTheSameWithAndWithoutANotice(t *testing.T) {
 		t.Fatalf("write the levelled baseline: %v", err)
 	}
 	var silentOut, silentErr bytes.Buffer
-	silent := Run([]string{"doctor", "--config", path, "--quiet"}, &silentOut, &silentErr, "test")
+	silent := doctorRun(&silentOut, &silentErr)
 	if strings.Contains(silentErr.String(), "agents.developer.model") {
 		t.Fatalf("doctor still speaks with nothing available (stderr = %q)", silentErr.String())
 	}
@@ -675,6 +687,34 @@ func TestDoctorsExitCodeIsTheSameWithAndWithoutANotice(t *testing.T) {
 	if withOut.String() != silentOut.String() {
 		t.Errorf("doctor's report differs with a notice present:\nwith:\n%s\nwithout:\n%s", withOut.String(), silentOut.String())
 	}
+}
+
+// unchangingProbes answers every question doctor puts to the machine the same
+// way each time: no tool is installed, nothing holds the tracker's store, and no
+// recorded process is running. Each probe then becomes a fixed finding, so two
+// diagnoses of one project differ only where the project does.
+func unchangingProbes() doctorProbes {
+	return doctorProbes{
+		Runner: refusingRunner{},
+		LookPath: func(program string) (string, error) {
+			return "", &exec.Error{Name: program, Err: exec.ErrNotFound}
+		},
+		StoreHolders:   noStoreHolders{},
+		ProcessRunning: func(int) (bool, error) { return false, nil },
+	}
+}
+
+// refusingRunner runs nothing and says so the same way every time.
+type refusingRunner struct{}
+
+func (refusingRunner) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
+	return execution.ProcessResult{}, fmt.Errorf("%s was not run: this test asks no real tool", command.Name)
+}
+
+type noStoreHolders struct{}
+
+func (noStoreHolders) Holders(context.Context, string) ([]beads.StoreHolder, error) {
+	return nil, nil
 }
 
 // The report the notice points at shows both classes the notice stays quiet
