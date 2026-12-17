@@ -233,7 +233,13 @@ func (l *limitsAsked) Run(ctx context.Context, command execution.Command, _ exec
 	return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "p812\ncbd\n"}, nil
 }
 
-// The questions about who holds the store are given five seconds each, and a
+// idleMachine and busyMachine are load readings: one load per core, and four
+// times that.
+func idleMachine() (float64, int, bool) { return 8, 8, true }
+func busyMachine() (float64, int, bool) { return 32, 8, true }
+
+// The questions about who holds the store are given five seconds each on an
+// idle machine, four times that on a machine four times past its cores, and a
 // client given a longer bound for them gives it to both lsof and ps and to the
 // context they are asked under.
 func TestTheHolderLookupIsGivenTheClientsBound(t *testing.T) {
@@ -244,7 +250,9 @@ func TestTheHolderLookupIsGivenTheClientsBound(t *testing.T) {
 		client Client
 		want   time.Duration
 	}{
-		{"the default", Client{}, holderLookupTimeout},
+		{"the default", Client{machineLoad: idleMachine}, holderLookupTimeout},
+		{"the default on a busy machine", Client{machineLoad: busyMachine}, 4 * holderLookupTimeout},
+		{"the default where the load cannot be read", Client{machineLoad: func() (float64, int, bool) { return 0, 0, false }}, holderLookupTimeout},
 		{"a longer bound", Client{holderLookup: time.Minute}, time.Minute},
 	} {
 		asked := &limitsAsked{limits: map[string]time.Duration{}, deadlines: map[string]time.Duration{}}
@@ -295,5 +303,44 @@ func TestHoldersAreSaidInWords(t *testing.T) {
 	}
 	if said := (StoreHolder{PID: os.Getpid()}).Says(); !strings.Contains(said, "(this one)") {
 		t.Errorf("Says() = %q, want this process marked", said)
+	}
+}
+
+// slowLsof stands in for lsof and ps on a busy machine: each takes took to
+// answer, and is stopped as the runner would stop it where its limit is
+// shorter.
+type slowLsof struct{ took time.Duration }
+
+func (s slowLsof) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
+	if command.Timeout < s.took {
+		return execution.ProcessResult{Status: execution.ProcessTimedOut, ExitCode: -1}, nil
+	}
+	if command.Name == "ps" {
+		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "  812 Thu Oct 16 05:41:25 2026 bd list\n"}, nil
+	}
+	return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "p812\ncbd\n"}, nil
+}
+
+// A lookup that takes twelve seconds, past the idle five, answers on a machine
+// busy enough that its limit has grown past twelve, and on an idle machine is
+// said to have left the holder unknown, naming the limit it had.
+func TestASlowLookupOnABusyMachineAnswers(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	slow := slowLsof{took: 12 * time.Second}
+
+	busy := OSHolderFinder{Runner: slow, MachineLoad: busyMachine}
+	holders, err := busy.Holders(t.Context(), dir)
+	if err != nil || len(holders) != 1 || holders[0].PID != 812 || holders[0].Since.IsZero() {
+		t.Fatalf("Holders() on a busy machine = %+v, %v, want process 812 with its start", holders, err)
+	}
+
+	idle := OSHolderFinder{Runner: slow, MachineLoad: idleMachine}
+	holders, err = idle.Holders(t.Context(), dir)
+	if !errors.Is(err, ErrHolderUnknown) || len(holders) != 0 {
+		t.Fatalf("Holders() on an idle machine = %+v, %v, want the holder unknown", holders, err)
+	}
+	if !strings.Contains(err.Error(), "which process holds it is not known") || !strings.Contains(err.Error(), "its limit was 5s") {
+		t.Errorf("Holders() error = %q, want it to say the holder is unknown and the limit", err)
 	}
 }

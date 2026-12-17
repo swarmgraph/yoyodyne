@@ -378,10 +378,14 @@ tracker call is given; when it was stopped, the tracker's store was held open
 by process 4242 (bd export -o .beads/issues.jsonl), running since 2026-10-16
 05:41:25 PDT; the tracker's store was 885 MB on disk`; that is the store being
 slow, and the process named is what it was waiting on. The holder is read from
-`lsof` and its start from `ps` at the moment the call is stopped; where neither
-can say, the account says so and why (`which process held the tracker's store
-could not be told: lsof could not be run: …`, or `since when could not be read:
-ps did not answer: …`), and where nothing had the store open it says that. The
+`lsof` and its start from `ps` at the moment the call is stopped. Each of the
+two is given five seconds on an idle machine, grown with the machine's load as
+a local Git command's limit is, up to ten times. Where neither can say, the
+account says so and why (`which process held the tracker's store could not be
+told: which process holds it is not known: lsof could not be run: …`, or
+`since when could not be read: ps did not answer: …`), and an `lsof` stopped at
+its limit names the limit it had; where nothing had the store open it says
+that. The
 store's size is the size of its database directory on disk at the same moment,
 or why it could not be measured.
 
