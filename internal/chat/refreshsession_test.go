@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -216,5 +217,64 @@ func TestARebuiltTurnWithNoRefreshKeepsThePictureItCarried(t *testing.T) {
 	if kept != want || recorded.DeliveredPictureForm != runstate.DeliveredPictureRebuilt {
 		t.Fatalf("after the rebuilt turn the kept picture is %d bytes in form %q, want the %d bytes the rebuild carried in the rebuilt form",
 			len(kept), recorded.DeliveredPictureForm, len(want))
+	}
+}
+
+// Decision 2's other side: a picture with nothing for a rebuild to leave out,
+// whose raw changes are larger than the whole picture. The refresh sends the
+// whole picture rather than the changes, and that is no larger than what a
+// rebuild would carry, so the turn resumes its session and is not compacted.
+// Comparing the raw changes instead would rebuild this session for nothing.
+func TestATurnWhoseWholePictureIsNoLargerThanARebuildResumesAndSendsIt(t *testing.T) {
+	t.Parallel()
+
+	itemsPicture := func(status string) string {
+		var picture strings.Builder
+		picture.WriteString("# Product context\n\nThe sections below are the product as this repository records it today.\n\n## Beads work items\n\n")
+		for item := 0; item < 200; item++ {
+			fmt.Fprintf(&picture, "- yoyodyne-ifd.%d [%s, p2] Item %d\n", item, status, item)
+		}
+		return picture.String()
+	}
+	root := t.TempDir()
+	first := itemsPicture("open")
+	second := itemsPicture("closed")
+	whole := strings.TrimSpace(second)
+	if start := contextbundle.RebuildContext(whole, 0).Text; start != whole {
+		t.Fatalf("a rebuild leaves %d of the picture's %d bytes, want nothing left out", len(start), len(whole))
+	}
+	if changes := pictureChanges(first, second); len(changes) <= len(second) {
+		t.Fatalf("the changes are %d bytes against a picture of %d, want them larger", len(changes), len(second))
+	}
+	provider := &speakingBackend{results: []backendapi.RunResult{
+		{SessionID: "kept", ResolvedModel: "claude-opus-5", FinalText: "Briefed."},
+		{SessionID: "kept", ResolvedModel: "claude-opus-5", FinalText: "Everything closed."},
+	}}
+	ground := &fakeGround{}
+	options := compactingOptions(t, root, provider, 64<<20)
+	options.Ground = ground
+	options.Briefing = Briefing{Text: first, GatheredAt: gatheredAt, Commit: "a1a1a1a1a1a1a1a1"}
+	session := openTestSession(t, options)
+	ctx := context.Background()
+	if _, err := session.Send(ctx, "first"); err != nil {
+		t.Fatalf("first Send() error = %v", err)
+	}
+	ground.movement = Movement{Commits: 30}
+	ground.briefing = Briefing{Text: second, GatheredAt: fixedClock{}.Now(), Commit: "b2b2b2b2b2b2b2b2"}
+	if _, err := session.Send(ctx, "second"); err != nil {
+		t.Fatalf("second Send() error = %v", err)
+	}
+	if len(provider.requests) != 2 {
+		t.Fatalf("the provider was asked %d time(s), want the two turns and no save before a compaction", len(provider.requests))
+	}
+	asked := provider.requests[1]
+	if asked.SessionID != "kept" || strings.HasPrefix(asked.Prompt, rebuiltContextHeader) {
+		t.Fatalf("the typed turn resumed %q, want the existing session resumed rather than rebuilt", asked.SessionID)
+	}
+	if !strings.Contains(asked.Prompt, whole) || strings.Contains(asked.Prompt, changesLead) {
+		t.Fatal("the typed turn does not send the whole picture, or sends the changes")
+	}
+	if counted := countEvents(t, root, session); counted[execution.EventSessionCompacted] != 0 {
+		t.Fatalf("the typed turn recorded %d compaction(s), want none", counted[execution.EventSessionCompacted])
 	}
 }
