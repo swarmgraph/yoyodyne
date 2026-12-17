@@ -86,7 +86,7 @@ Your approval of one of these documents lives in the same frontmatter, and it is
 recorded against the revision it was given for:
 
 ```sh
-./bin/yoyo artifact approve v1-goals --reason "approved in conversation on 2026-08-17"
+./bin/yoyo artifact approve v1-goals --reason "approved in conversation on <date>"
 ```
 
 That is what makes an approved goal and a draft one different things to
@@ -106,7 +106,7 @@ is the owning role's write and needs nothing from you:
 
 ```sh
 ./bin/yoyo artifact identify v1-goals --body-file v1-goals-body.md \
-  --reason "yoyodyne-ifd.344 - goal identifiers recorded"
+  --reason "<item-id> - goal identifiers recorded"
 ```
 
 The body is the document below its frontmatter as it should now read, and it is
@@ -129,7 +129,7 @@ other document filed there — and to a creation as well as a revision. Which on
 a change is, is said on the revision itself: one the Lead Product Manager
 records as `intent: consistent`, with a reason that opens with the work item
 that directed it —
-`yoyodyne-ifd.437.11 - the autonomy goal names the Lead Product Manager` — leaves
+`<item-id> - the autonomy goal names the Lead Product Manager` — leaves
 the document approved, leaves admissions against its goals exactly as they
 were, and is listed by [`yoyo stale`](goals-and-staleness.md#what-a-change-upstream-leaves-stale) as a
 rewording rather than an amendment. Written from her conversation, it is
@@ -227,7 +227,7 @@ A revision's reason is also read back to the tracker, in one narrow way. A work
 item a role's conversation carries — admitted with `executor:
 conversation:architect`, say — is closed by the harness when a document that
 role owns records a revision, by that role, whose reason *opens* with the
-item's identifier: `yoyodyne-ifd.330 - side conversations designed`. A reason
+item's identifier: `<item-id> - side conversations designed`. A reason
 that mentions an item further in is about something else and closes nothing.
 Where the item's text names documents that role owns, by path or identifier,
 it closes only once each of them has such a revision; one in a document it does

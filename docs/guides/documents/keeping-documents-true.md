@@ -386,8 +386,8 @@ headers of documents inside an open epic, as the pass settles only those. It is
 not made where the project keeps its documents in a companion intent
 repository, or where the project does not integrate automatically.
 
-The first list starts from the review of every design against the code
-(yoyodyne-ifd.437.84): each design its summary's verdict table calls partly
+The first list starts from the review that read every design against the
+code: each design its summary's verdict table calls partly
 stale or mostly a plan is **needs update**, each it calls current is
 **current**, and every other design is **needs review**, until it is revised
 or checked.
