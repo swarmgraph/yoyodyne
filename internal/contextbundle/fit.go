@@ -42,6 +42,10 @@ const FittedHeading = "## Left out of this briefing to fit the provider"
 // leaves out; see PassContext.
 const PassHeading = "## Left out of what a recurring turn starts from"
 
+// RebuildHeading opens the list of the documents a conversation rebuilt from
+// its record leaves out; see RebuildContext.
+const RebuildHeading = "## Left out of what a rebuilt conversation starts from"
+
 // fitWording is what a briefing that gave way says about it: the heading of
 // the list at its end, the sentence opening that list, and why a section in
 // place says it is missing.
@@ -61,6 +65,11 @@ var (
 		heading: PassHeading,
 		lead:    "A recurring turn starts from your instructions, your memories, the product intent whole, the work items and docket, your previous recurring turn's account and this turn's message. The documents below are left out of it, and are there to read when the turn needs one:",
 		why:     "of what a recurring turn starts from",
+	}
+	rebuildWording = fitWording{
+		heading: RebuildHeading,
+		lead:    "A conversation rebuilt from its record starts from your instructions, your memories, the product intent whole, the work items and docket, what has been said and this turn's message. The documents below are left out of it, and are there to read when the turn needs one:",
+		why:     "of what a rebuilt conversation starts from",
 	}
 )
 
@@ -160,6 +169,24 @@ func PassContext(text string) Fit {
 	return fitKeeping(text, 0, map[string]bool{IntentHeading: true, "Directory index": true}, passWording)
 }
 
+// RebuildContext is the briefing a conversation rebuilt from its record starts
+// from: what PassContext keeps, the product intent and the directory indexes
+// whole and every other document left out and listed, in the rebuild's own
+// words. A rebuild replaces a provider session that held the whole picture, and
+// a role reads the documents it needs on demand there exactly as a recurring
+// turn does. Where target is above zero and that briefing is still past it,
+// the product intent and the directory indexes give way too, in GiveWayOrder,
+// and are listed with the rest; only the fixed sections and the standing goals
+// never give way. A target of zero or less bounds nothing beyond leaving the
+// other documents out.
+func RebuildContext(text string, target int) Fit {
+	kept := map[string]bool{IntentHeading: true, "Directory index": true}
+	if target <= 0 {
+		return fitKeeping(text, 0, kept, rebuildWording)
+	}
+	return giveWay(text, target, nil, func(kind string) bool { return !kept[kind] }, rebuildWording)
+}
+
 // EventPassHeading opens the list of what a pass an event of a named epic
 // started is not given; see EventPassContext.
 const EventPassHeading = "## Left out of a pass an epic's event started"
@@ -223,6 +250,13 @@ func fitKeeping(text string, target int, kept map[string]bool, wording fitWordin
 	if len(text) <= target {
 		return Fit{Text: text, Fits: true}
 	}
+	return giveWay(text, target, kept, nil, wording)
+}
+
+// giveWay lets sections give way in GiveWayOrder until the text is within
+// target, every kind but the kinds kept offered, and a kind always says gives
+// way whole whether or not the text is already within target.
+func giveWay(text string, target int, kept map[string]bool, always func(kind string) bool, wording fitWording) Fit {
 	segments := splitBriefing(text)
 	candidates := make([]int, 0, len(segments))
 	for index, segment := range segments {
@@ -240,11 +274,15 @@ func fitKeeping(text string, target int, kept map[string]bool, wording fitWordin
 	given := 0
 	fit := Fit{Text: text}
 	for _, index := range candidates {
+		segment := &segments[index]
+		whole := always != nil && always(segment.kind)
 		excess := len(fit.Text) - target
-		if excess <= 0 {
+		if excess <= 0 && always == nil {
 			break
 		}
-		segment := &segments[index]
+		if excess <= 0 && !whole {
+			continue
+		}
 		// Charged at its longest, so a section that keeps part of itself always
 		// saves what it was cut for.
 		overhead := len(shortenedNote(wording, len(segment.text), len(segment.text))) +
@@ -253,7 +291,7 @@ func fitKeeping(text string, target int, kept map[string]bool, wording fitWordin
 			overhead += len(renderFittedList(wording, nil))
 		}
 		keep := len(segment.text) - len(segment.heading) - excess - overhead
-		if keep < minShortenedBytes {
+		if keep < minShortenedBytes || whole {
 			keep = 0
 		}
 		given++

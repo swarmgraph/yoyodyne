@@ -978,8 +978,12 @@ type Session struct {
 	// the picture the agent last received and the one it is delivering, rather
 	// than the whole of it. A turn rebuilt for a provider holding no session has
 	// no earlier picture for those changes to apply to, so the rebuild carries the
-	// whole picture in front of them.
+	// new picture in front of them, and takes the changes out of the turn's
+	// prompt; see withoutCarriedChanges.
 	carriedChanges bool
+	// carriedChangesPrompt is the refresh carried as changes, as the turn's
+	// prompt holds it, so a rebuild can find it there and take it out.
+	carriedChangesPrompt string
 	// epicCovering is, for the block being recorded, the members of an open epic
 	// whose code each document covers, by document identifier; see
 	// refuseOutsideEpics.
@@ -3490,7 +3494,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 			return result.FinalText, errors.Join(fmt.Errorf("keep the picture this turn delivered: %w", err), s.record())
 		}
 		s.carried = nil
-		s.carriedChanges = false
+		s.carriedChanges, s.carriedChangesPrompt = false, ""
 		s.refresh = nil
 	}
 	if err := s.record(); err != nil {
@@ -5806,7 +5810,7 @@ func (s *Session) pendingCards() []card {
 // as its age instead, so the role can say which of its advice rests on it.
 func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	var prompt strings.Builder
-	s.carriedChanges = false
+	s.carriedChanges, s.carriedChangesPrompt = false, ""
 	s.passAccountInPrompt = false
 	switch {
 	case s.freshPass && s.refresh != nil:

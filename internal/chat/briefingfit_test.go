@@ -217,7 +217,12 @@ func TestBriefingThatCannotFitFailsOnceNamingTheSizes(t *testing.T) {
 	}
 }
 
-func TestRebuiltConversationDropsOldMessagesBeforeTheBriefingGivesWay(t *testing.T) {
+// A rebuilt conversation starts from the product intent, with the other
+// documents left out and listed (contextbundle.RebuildContext), so the room the
+// whole picture took is left to what has been said: on an endpoint that took
+// only part of a rebuild carrying the whole picture, the newest messages are
+// carried.
+func TestARebuiltConversationStartsFromTheIntentAndKeepsRecentMessages(t *testing.T) {
 	t.Parallel()
 	briefing := assembledBriefing(t, 300<<10, 600<<10, 200<<10)
 	provider := &sizedConversationBackend{speakingBackend: &speakingBackend{}}
@@ -233,12 +238,14 @@ func TestRebuiltConversationDropsOldMessagesBeforeTheBriefingGivesWay(t *testing
 	if size, limit := provider.RequestSize(sent); size > limit-limit/20 {
 		t.Fatalf("sent %d bytes against %d", size, limit)
 	}
-	for _, want := range []string{rebuiltContextHeader, "earlier message(s) are not carried here.", contextbundle.FittedHeading, "- docs/guide.md (shipped documentation, ", standingGoalsLine, "Current evidence stays."} {
+	for _, want := range []string{rebuiltContextHeader, contextbundle.RebuildHeading, "- docs/guide.md (shipped documentation, ", "- docs/designs/large-design.md (", standingGoalsLine, "Current work stays in the briefing", "old-answer-9", "Current evidence stays."} {
 		if !strings.Contains(sent.Prompt, want) {
 			t.Fatalf("rebuilt request does not carry %q", want)
 		}
 	}
-	if strings.Contains(sent.Prompt, "old-answer-9") {
-		t.Fatal("an old message was kept while the briefing gave way")
+	for _, leftOut := range []string{"guide guide guide", "design design design", contextbundle.FittedHeading, rebuiltPictureShortened} {
+		if strings.Contains(sent.Prompt, leftOut) {
+			t.Fatalf("rebuilt request carries %q, want the documents left out from the start and nothing shortened to fit", leftOut)
+		}
 	}
 }
