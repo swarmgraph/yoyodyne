@@ -1053,6 +1053,7 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// Where a piece correcting a check of a named epic is linked to that check.
 		EpicCorrections: conversationEpicCorrections(parts),
 		EpicAnswers:     conversationEpicAnswers(parts),
+		EpicChecks:      conversationEpicChecks(parts),
 		EpicLinks:       conversationEpicLinks(parts),
 		// Where a finding the Lead Product Manager admits naming an open epic is
 		// recorded for its judgment.
@@ -2249,6 +2250,17 @@ func conversationEpicFindings(parts components) chat.EpicFindings {
 // item that delivered it is written, or nil where it cannot be opened, which
 // refuses every close naming one.
 func conversationEpicTies(parts components) chat.EpicTies {
+	store, err := parts.epicProgress()
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// conversationEpicChecks is the epics' progress, read for what each check of the
+// whole epic found when a role reads an epic by name, or nil where it cannot be
+// opened, which gives no checks.
+func conversationEpicChecks(parts components) chat.EpicChecks {
 	store, err := parts.epicProgress()
 	if err != nil {
 		return nil

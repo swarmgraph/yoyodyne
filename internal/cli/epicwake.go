@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/chat"
@@ -93,9 +94,9 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 }
 
 // epicBriefs is what a pass an event started is told of each open epic: its
-// title, its description as copied when the operator named it, and the title
-// of each item, from the copy the operator's act kept or, for a piece that
-// joined, as the read model names it.
+// title, its description as copied when the operator named it, the title of
+// each item, from the copy the operator's act kept or, for a piece that joined,
+// as the read model names it, and what its checks found once one has not passed.
 func epicBriefs(record epicscope.Record, view epicprogress.View, standing *readmodel.Epics) map[string]orchestrator.EpicBrief {
 	titles := map[string]string{}
 	for _, open := range standing.Open {
@@ -113,6 +114,13 @@ func epicBriefs(record epicscope.Record, view epicprogress.View, standing *readm
 			if _, named := brief.Items[item]; !named {
 				brief.Items[item] = ""
 			}
+		}
+		// Once a check has not passed, every check's findings go with the epic, so
+		// a role woken to decide after one reads what each found and the commit it
+		// read rather than the epic's notes.
+		entry, _ := view.Entry(epicprogress.Of(epic))
+		if slices.ContainsFunc(entry.Checks, func(check epicprogress.Check) bool { return !check.Passed() }) {
+			brief.Checks = epicprogress.ChecksSaid(epic, entry)
 		}
 		briefs[epic.WorkItemID] = brief
 	}

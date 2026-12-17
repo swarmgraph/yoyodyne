@@ -867,7 +867,7 @@ func (s *Store) Checked(naming Naming, check Check) (Check, error) {
 			// Something missing owes one correction, for the first rounds only. After
 			// them the Lead Product Manager decides, and nothing is owed.
 			if check.Found == FoundNotMet && entry.Rounds(epic) < MaxRounds {
-				check.Owed = &Correction{Missing: missing(check.Findings), At: check.At}
+				check.Owed = &Correction{Missing: Missing(check), At: check.At}
 			}
 			entry.Checks = append(entry.Checks, check)
 			if check.Passed() {
@@ -922,17 +922,6 @@ func (s *Store) refuse(naming Naming, id, why string) error {
 		entry.Reservations[at].Result = &Result{At: s.now().UTC(), Says: RefusedSays + strings.TrimSpace(why), Unknown: true}
 		return nil
 	})
-}
-
-// missing is what a check found missing, each thing asked with what is missing.
-func missing(findings []Finding) string {
-	var said []string
-	for _, finding := range findings {
-		if finding.Answer == NotMet {
-			said = append(said, finding.Asks+": "+finding.Says)
-		}
-	}
-	return strings.Join(said, "; ")
 }
 
 // AskEvidence writes the identifier of the report asking the Lead Product Manager
