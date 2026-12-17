@@ -561,6 +561,11 @@ type Client struct {
 	// store open, so its account can name them (storeholders.go). Nil asks the
 	// operating system.
 	Holders HolderFinder
+	// holderLookup bounds each question asked to name those processes, where it
+	// is longer than zero; zero is holderLookupTimeout. It is set only by this
+	// package's tests that run the real lsof, which a machine busy with the
+	// whole race suite can keep from answering inside the production bound.
+	holderLookup time.Duration
 	// SlowCalls is handed every call stopped at a limit, with how long it ran,
 	// the store's size, and what held the store (slowcall.go). Nil keeps
 	// nothing beyond the call's own failure. A record that cannot be written is

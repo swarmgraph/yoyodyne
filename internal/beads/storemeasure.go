@@ -212,7 +212,7 @@ func (c Client) MeasureStore(ctx context.Context, work *repowrite.PinnedRoot) (m
 	if err := work.RemoveAll(measuredCopyName); err != nil {
 		return measurement, fmt.Errorf("remove the copy of the tracker's store an earlier measurement left in %s: %w", work.Path(), err)
 	}
-	lookup, cancel := context.WithTimeout(ctx, holderLookupTimeout)
+	lookup, cancel := context.WithTimeout(ctx, c.holderLookupLimit())
 	holders, holdersErr := c.holdersFinder().Holders(lookup, databaseDirectory(store))
 	cancel()
 	// The tracker's server always has it open; a write it makes while the store
