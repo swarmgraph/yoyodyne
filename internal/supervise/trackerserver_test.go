@@ -37,6 +37,9 @@ type servingProcess struct {
 	// silent launches a process that never listens and never holds the database.
 	silent    bool
 	silentPID int
+	// untold is how many times Holders answers that it could not tell, as lsof
+	// does when it runs past its limit on a busy machine.
+	untold int
 }
 
 func (s *servingProcess) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
@@ -86,6 +89,10 @@ func (s *servingProcess) launch(_ string, args []string, _ string, environ []str
 func (s *servingProcess) Holders(context.Context, string) ([]beads.StoreHolder, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.untold > 0 {
+		s.untold--
+		return nil, errors.New("lsof did not answer: it ended timed_out with exit code -1 and said nothing")
+	}
 	var holders []beads.StoreHolder
 	for _, pid := range s.pids {
 		if look, err := lookProcess(pid); err == nil && look.Exists && !look.Exited {
@@ -318,6 +325,17 @@ func TestAServerThatNeverBecomesReadyIsEnded(t *testing.T) {
 	}
 }
 
+// A server whose holding of the database lsof could not tell at first, as on a
+// busy machine, is asked about again rather than ended, and is recorded running.
+func TestAServerWhoseHoldingCouldNotBeToldAtFirstIsAskedAgain(t *testing.T) {
+	server, process, store := newTrackerServer(t)
+	process.untold = 2
+	server.Look(t.Context(), time.Now())
+	if record := recordOf(t, store); record.State != beads.ServerRunning || len(process.launched) != 1 || process.untold != 0 {
+		t.Fatalf("record = %#v after %d launches, %d unanswered left", record, len(process.launched), process.untold)
+	}
+}
+
 // A server whose process will not end is not recorded as stopped, nothing of
 // its is cleared away, and no other is started beside it.
 func TestAServerThatWillNotEndIsNeverRecordedStoppedOrStartedOver(t *testing.T) {
@@ -451,6 +469,24 @@ func TestAServerLeftUnrecordedIsStoppedFirst(t *testing.T) {
 	}
 }
 
+// untimed is the limit given to every wait in TestTheServerConformance that the
+// server or the tracker client would otherwise bound: longer than go test's own
+// -timeout, which is what bounds the test instead
+// (docs/guides/developing-yoyo/what-the-checks-hold.md, "A test never bounds a
+// wait in wall-clock time").
+const untimed = 24 * time.Hour
+
+// untimedRunner runs real programs with no time limit of their own. lsof reads
+// every process's open files, and under a loaded race run it, bd and dolt each
+// ran past the few seconds or the minute they were given while working, which
+// failed the test with the server working.
+type untimedRunner struct{}
+
+func (untimedRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	command.Timeout = 0
+	return execution.OSProcessRunner{}.Run(context.WithoutCancel(ctx), command, observer)
+}
+
 // With the real dolt and bd: the server refuses a connection without its
 // password, bd reads through it by the local setting alone, nothing in the store
 // holds a secret, and the store opens directly again once it is stopped.
@@ -466,9 +502,7 @@ func TestTheServerConformance(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(environ []string, name string, args ...string) (string, error) {
-		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-		defer cancel()
-		command := exec.CommandContext(ctx, name, args...)
+		command := exec.CommandContext(t.Context(), name, args...)
 		command.Dir, command.Env = repository, append(os.Environ(), environ...)
 		said, err := command.CombinedOutput()
 		return string(said), err
@@ -478,9 +512,9 @@ func TestTheServerConformance(t *testing.T) {
 			t.Fatalf("%v: %v: %s", args, err, said)
 		}
 	}
-	runner := execution.OSProcessRunner{}
+	runner := untimedRunner{}
 	server := &TrackerServer{
-		Tracker:    beads.Client{Runner: runner, Dir: repository, Timeout: 30 * time.Second},
+		Tracker:    beads.Client{Runner: runner, Dir: repository, Timeout: untimed, Holders: beads.OSHolderFinder{Runner: runner}},
 		Repository: repository, StateRoot: t.TempDir(), Product: "calc", Build: "b", Runner: runner,
 		Program: func() (string, error) { return dolt, nil },
 		Launch: func(program string, args []string, dir string, environ []string, logRoot, log string) (int, error) {
@@ -498,7 +532,9 @@ func TestTheServerConformance(t *testing.T) {
 			t.Cleanup(func() { _ = command.Process.Kill() })
 			return command.Process.Pid, nil
 		},
-		Log: t.Logf,
+		Log:        t.Logf,
+		readyLimit: untimed,
+		stopLimit:  untimed,
 	}
 	server.Look(t.Context(), time.Now())
 	store, database := server.Tracker.LiveStore()
