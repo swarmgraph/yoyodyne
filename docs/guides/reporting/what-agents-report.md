@@ -201,9 +201,9 @@ Every listing prints the build beside the run, and says how far it is behind the
 target branch's tip:
 
 ```text
-  !  report-… [warning] 2026-09-22T09:14:02Z from the developer on <item-1> (No run's invariant delivery names the invariants README as an unreadable invariant) (run-…, build 0123456789ab, 31 change(s) behind the target branch)
-     report-… [note] 2026-09-22T11:02:41Z from the reviewer on <item-2> (A docket entry names the open publication and how to arm it, …) (run-…, build fedcba987654, the target branch's tip)
-     report-… [note] 2026-08-25T18:30:00Z from the developer on <item-3> (The invariant loader skips the directory README, as everything else already documents) (run-…, no build recorded)
+  !  report-… [warning] <time> from the developer on <item-1> (No run's invariant delivery names the invariants README as an unreadable invariant) (run-…, build 0123456789ab, 31 change(s) behind the target branch)
+     report-… [note] <time> from the reviewer on <item-2> (A docket entry names the open publication and how to arm it, …) (run-…, build fedcba987654, the target branch's tip)
+     report-… [note] <time> from the developer on <item-3> (The invariant loader skips the directory README, as everything else already documents) (run-…, no build recorded)
 ```
 
 `yoyo reports` and `/reports` print it that way, each item
@@ -511,7 +511,7 @@ The pile shows it as text, so `yoyo reports`, `/reports`, and the walk read it
 without knowing it is a digest:
 
 ```text
-  !  report-… [warning] 2026-09-28T16:00:00Z from the factory-flow (program-manager) (…)
+  !  report-… [warning] <time> from the factory-flow (program-manager) (…)
       Digest of the lane "factory-flow", from pass factory-flow#12.
       Admitted in the lane this pass: <item-1>.
       Requests outside the lane:

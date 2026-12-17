@@ -353,7 +353,7 @@ them.
   (`TestPerformingIntegrateRefusesAChangeTheRecordDoesNotShowPassedItsGate`)
   and held by no trace here.
 - A replay that conflicts, which is handed back to a developer on top of the
-  target (yoyodyne-ifd.132): the first conflict as the run's one
+  target: the first conflict as the run's one
   reconciliation attempt, made in a new session, which spends no repair attempt, and a later one as a
   repair attempt, blocking with both sides intact only once the repair budget is
   spent.
