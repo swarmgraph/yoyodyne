@@ -98,6 +98,36 @@ since changes mean nothing to a provider that never held what they changed. The
 turn then carries only a short note saying the picture in front of it is the
 re-read, so the picture is sent once rather than once and again as changes.
 
+**A session too far behind is started afresh rather than sent what moved.**
+Before a turn you open that owes a refresh is sent, the harness compares what
+it would carry — the changes, or the whole picture where that is smaller —
+with the picture a rebuilt conversation starts from (described below). Where
+the changes are larger, resuming the old session costs more than starting a
+new one, so the turn is compacted exactly as a session over its size budget
+is: a role that keeps memory is given its save turn first, and the turn is then
+served in a fresh session rebuilt from the record. The `session.compacted`
+event gives the reason as `picture_moved`, with the size of the changes
+(`changes_bytes`) and of the rebuild's picture (`rebuild_picture_bytes`). Where
+the changes are smaller, the turn resumes and carries them, as above. There is
+no threshold to set: the two sizes are compared as they are. A conversation
+that mostly runs recurring turns, whose session last received a picture weeks
+ago, meets this on its next turn you open.
+
+**A rebuilt turn records the picture it carried.** After a turn served in a
+fresh session rebuilt from the record succeeds — for a provider holding no
+session, a compaction, or a picture too far behind — what is kept as the
+picture the agent last received is the picture that rebuild actually carried:
+the product intent, the directory indexes, the work items and the docket, with
+the other documents listed, shortened further where the rebuild had to be. The
+record says it is kept in that form (`delivered_picture_form` is `rebuilt`),
+whether or not the turn carried a refresh. A later refresh is then measured in
+the same form: the new picture is cut to what a rebuild starts from before the
+two are compared, so the changes name what moved in what the session holds and
+never documents it only saw listed. A turn that resumes and carries those
+changes keeps the new picture in the same form. A first turn and any other
+resumed turn keep the whole picture, and a record kept before the form was
+recorded is read as the whole picture.
+
 **A rebuilt conversation starts small.** A conversation rebuilt from its
 record — for a provider holding no session, or because its session was
 compacted — starts from what a recurring turn starts from: the product intent,
@@ -173,8 +203,10 @@ While the recurring turn runs, the conversation's own session is set aside on
 the record (`session_aside_for_pass`). It is put back when the turn ends, so
 the next turn you open resumes the session it always has. If the process dies
 mid-turn, the next process to open the conversation puts it back. The picture
-the recurring turn carried went to its own session, so a refresh it carried is
-still given to your next turn. What it starts from is held to a
+the recurring turn carried went to its own session, so it is not recorded as
+the one the conversation's session last received, and a refresh it carried is
+still given to your next turn — as changes, or in a fresh session where the
+changes are larger than a rebuild, as described above. What it starts from is held to a
 third of the serving provider's context window, at about four bytes a token,
 so the rest is left for the turn's own work; a start over that is refused before
 the provider is asked, and the error names the size of each part.

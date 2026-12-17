@@ -214,6 +214,13 @@ const (
 	// rather than assumed small: the conversation this was built for was one of
 	// them, and it was already past the ceiling.
 	compactionUnmeasured = "unmeasured"
+	// compactionPictureMoved is a session whose next turn owes a refresh larger
+	// than the picture a rebuild starts from: the picture it holds has moved
+	// further than starting afresh costs, so the turn is served in a fresh
+	// session rather than carrying the changes (refreshPrompt). It applies only
+	// to a turn of the conversation's own session; a recurring turn starts a
+	// session of its own and carries no refresh as changes.
+	compactionPictureMoved = "picture_moved"
 )
 
 // compaction is the decision to compact the session a turn would resume.
@@ -226,6 +233,10 @@ type compaction struct {
 	sessionBytes int
 	turnBytes    int
 	budget       int
+	// moved is, for a session compacted because its picture moved too far, the
+	// size of the changes it would have carried and of the picture the rebuild
+	// starts from instead.
+	moved *pictureMove
 }
 
 // sessionBudget is the budget this conversation compacts on.
@@ -237,7 +248,8 @@ func (o Options) sessionBudget() int {
 }
 
 // compactionDue decides whether the turn about to be taken would take the session
-// it resumes past the budget, and so has to be sent without it. It is nil where
+// it resumes past the budget, or would carry a refresh larger than a rebuild
+// (compactionPictureMoved), and so has to be sent without it. It is nil where
 // there is no session to resume, because a turn with none starts a session
 // rather than growing one, and nil where the session has room.
 func (s *Session) compactionDue(systemPrompt, prompt string) *compaction {
@@ -254,6 +266,9 @@ func (s *Session) compactionDue(systemPrompt, prompt string) *compaction {
 		due.reason = compactionUnmeasured
 	case due.sessionBytes+due.turnBytes > due.budget:
 		due.reason = compactionOverBudget
+	case s.pictureMoved != nil && s.carriedChanges && s.pass == "":
+		due.reason = compactionPictureMoved
+		due.moved = s.pictureMoved
 	default:
 		return nil
 	}
@@ -277,8 +292,14 @@ func (s *Session) compact(systemPrompt, prompt string, due compaction) (string, 
 		"turn_bytes":    due.turnBytes,
 		"budget_bytes":  due.budget,
 	}
+	why := sessionCompacted
+	if due.moved != nil {
+		why = pictureMovedTooFar
+		payload["changes_bytes"] = due.moved.changesBytes
+		payload["rebuild_picture_bytes"] = due.moved.rebuildBytes
+	}
 	s.compacting = true
-	rebuilt, err := s.rebuiltPrompt(systemPrompt, prompt, sessionCompacted)
+	rebuilt, err := s.rebuiltPrompt(systemPrompt, prompt, why)
 	if err != nil {
 		s.compacting = false
 		payload["error"] = singleLine(err.Error(), maxTrackerFailureBytes)

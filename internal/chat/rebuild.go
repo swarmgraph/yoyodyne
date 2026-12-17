@@ -465,10 +465,11 @@ func (s *Session) shrinkRebuild(request backend.RunRequest) (backend.RunRequest,
 // knows the earliest of what it said is gone for good, which is different from
 // knowing another provider was holding it.
 const (
-	crossedProviders = "The provider that was holding it is not the one serving this turn, so none of its session reaches you."
-	sessionSetAside  = "The provider session that was holding it was refused as too long to continue, or could not be compacted, so this turn is served in a fresh session and none of the old one reaches you."
-	noSessionHeld    = "No provider session is held for it, so none of an earlier one reaches you."
-	sessionCompacted = "Its provider session had grown too large to keep sending, so the harness compacted it: this turn is served in a fresh session and none of the old one reaches you."
+	crossedProviders   = "The provider that was holding it is not the one serving this turn, so none of its session reaches you."
+	sessionSetAside    = "The provider session that was holding it was refused as too long to continue, or could not be compacted, so this turn is served in a fresh session and none of the old one reaches you."
+	noSessionHeld      = "No provider session is held for it, so none of an earlier one reaches you."
+	sessionCompacted   = "Its provider session had grown too large to keep sending, so the harness compacted it: this turn is served in a fresh session and none of the old one reaches you."
+	pictureMovedTooFar = "The picture its provider session held had fallen so far behind that sending what moved would cost more than starting afresh, so the harness compacted it: this turn is served in a fresh session and none of the old one reaches you."
 )
 
 // rebuiltPictureShortened is what a rebuild says where its picture was cut to

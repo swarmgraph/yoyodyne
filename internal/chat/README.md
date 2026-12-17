@@ -216,6 +216,12 @@ waiting on the role and its handed-over reports.
 `compact.go`: `compactionDue`, `saveBeforeCompaction` (one turn for the
 role to save memories first, built by `memorySaveRequest` and
 `compactionSavePrompt`), `compact`, `measureSession`, `sessionBudget`.
+A session is compacted when it is unmeasured, over its budget, or owes a
+refresh larger than a rebuild's picture (`compactionPictureMoved`, set by
+`refreshPrompt` in `refresh.go`). After a turn succeeds, `deliveredPicture`
+(`refresh.go`) says what is kept as the picture the agent last received and in
+which form: the picture a rebuild carried, in the rebuilt form, or the whole
+picture; a recurring pass keeps nothing.
 `memory.go`: `extractMemoryBlock` (the writes and, apart from them, the
 memories a block asks to load; `extractMemoryWrites`, which the save turn reads,
 keeps only the writes), `performMemoryWrites`,

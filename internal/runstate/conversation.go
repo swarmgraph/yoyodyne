@@ -271,6 +271,14 @@ type Conversation struct {
 	// the record and this says which picture that text is; see
 	// SavePendingPictureText.
 	PendingPicture *PendingPicture `json:"pending_picture,omitempty"`
+	// DeliveredPictureForm says which form the text of the picture the agent
+	// last received is kept in (SaveDeliveredPictureText): empty for the whole
+	// picture, or DeliveredPictureRebuilt for the picture as a rebuilt
+	// conversation starts from it, with most documents left out and listed. A
+	// later refresh measures its changes in the same form, so it never names
+	// changes to documents the session only ever saw listed. A record written
+	// before the form was kept names none, and is read as the whole picture.
+	DeliveredPictureForm string `json:"delivered_picture_form,omitempty"`
 	// LastRunWorkItemID is the work item of the run this conversation started
 	// most recently. It is durable for the same reason the rest of this is: the
 	// process that started the run is often not the one the operator comes back
@@ -2041,6 +2049,11 @@ func (s *ConversationStore) SavePendingPictureText(identity ConversationIdentity
 	}
 	return s.writePictureText(path, text)
 }
+
+// DeliveredPictureRebuilt is the form of a delivered picture kept as a rebuilt
+// conversation starts from it (contextbundle.RebuildContext), possibly
+// shortened further to fit; see Conversation.DeliveredPictureForm.
+const DeliveredPictureRebuilt = "rebuilt"
 
 // SaveDeliveredPictureText writes the text of the picture the agent last
 // received, beside the conversation it belongs to. It is what a later refresh is
