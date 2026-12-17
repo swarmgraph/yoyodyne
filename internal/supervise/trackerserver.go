@@ -53,7 +53,11 @@ const (
 	TrackerServerLockWait = 30 * time.Second
 	trackerServerReady    = 30 * time.Second
 	trackerServerStop     = 15 * time.Second
-	trackerServerCommand  = 30 * time.Second
+	// otherServerLookups is how many holder lookups long the check before a stop
+	// may wait for lsof to answer, so the wait grows with the machine's load as
+	// each lookup's limit does (beads.HolderLookupLimit).
+	otherServerLookups   = 4
+	trackerServerCommand = 30 * time.Second
 	// The wait after a start that failed doubles from the first to the last.
 	trackerServerFirstWait = 5 * time.Second
 	trackerServerLastWait  = 5 * time.Minute
@@ -96,6 +100,10 @@ type TrackerServer struct {
 	// by this package's tests.
 	readyLimit time.Duration
 	stopLimit  time.Duration
+	// otherServerLimit bounds asking again whether another server holds the
+	// store, before a stop; zero is otherServerLookups lookups. It is set only
+	// by this package's tests.
+	otherServerLimit time.Duration
 
 	failures int
 	nextTry  time.Time
@@ -257,11 +265,26 @@ func (t *TrackerServer) leftPID() int {
 
 // noOtherServer refuses a database some dolt server nobody recorded holds: one
 // launched by a supervisor that died before it could record it. It is named
-// rather than ended, since it may be a person's.
+// rather than ended, since it may be a person's. A lookup that does not answer,
+// as lsof does not on a busy machine, is not yet knowing: it is asked again
+// until this check's own limit, and only the last failure is refused.
 func (t *TrackerServer) noOtherServer(ctx context.Context, database string) error {
-	holders, err := t.Tracker.StoreHolders(ctx, database)
-	if err != nil {
-		return fmt.Errorf("whether another server holds the tracker's store could not be told: %w", err)
+	limit := t.otherServerLimit
+	if limit <= 0 {
+		limit = otherServerLookups * beads.HolderLookupLimit(nil)
+	}
+	deadline := time.Now().Add(limit)
+	var holders []beads.StoreHolder
+	for tries := 1; ; tries++ {
+		var err error
+		holders, err = t.Tracker.StoreHolders(ctx, database)
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil || !time.Now().Before(deadline) {
+			return fmt.Errorf("whether another server holds the tracker's store could not be told in %d tries within %s: %w", tries, limit, err)
+		}
+		time.Sleep(stopInterval)
 	}
 	for _, holder := range holders {
 		if words := strings.Fields(holder.Command); len(words) > 1 && words[0] == "dolt" && words[1] == "sql-server" {
@@ -409,8 +432,12 @@ func (t *TrackerServer) StartHeld(ctx context.Context) (err error) {
 	// Only a record with its start time lets a later stop end it before it holds
 	// the database.
 	recorded = !record.ProcessStarted.IsZero()
-	if err := t.ready(ctx, pid, port, database); err != nil {
+	untold, err := t.ready(ctx, pid, port, database)
+	if err != nil {
 		return err
+	}
+	if untold != nil && t.Log != nil {
+		t.Log("the tracker's server, process %d, takes connections on port %d and is kept running, though whether it holds the store could not be told within %s: %v", pid, port, t.readyWait(), untold)
 	}
 	if err := beads.WriteLocalSetting(store, record); err != nil {
 		return err
@@ -421,32 +448,48 @@ func (t *TrackerServer) StartHeld(ctx context.Context) (err error) {
 
 // ready waits for the server to take connections while holding the database.
 // Whether it holds the database is asked of lsof, which on a busy machine can
-// run past its own limit while it reads every process's open files; that is not
-// yet knowing, so it is asked again until this wait's own limit, and the last
-// such failure is said with the refusal.
-func (t *TrackerServer) ready(ctx context.Context, pid, port int, database string) error {
-	limit := t.readyLimit
-	if limit <= 0 {
-		limit = trackerServerReady
-	}
+// run past even its load-scaled limit while it reads every process's open
+// files; that is not yet knowing, so it is asked again until this wait's own
+// limit. A server still running that takes connections on its port by then,
+// whose holding was never told, is kept and returned as ready with the last
+// such failure as untold: a lookup that cannot answer says nothing against the
+// server, and ending it for that would leave the store with no server on every
+// busy pass. Another program on the port would have kept dolt from listening,
+// so dolt would have ended. A process that ended, or a port nothing answers
+// on, is refused.
+func (t *TrackerServer) ready(ctx context.Context, pid, port int, database string) (untold error, err error) {
+	limit := t.readyWait()
 	deadline := time.Now().Add(limit)
-	var untold error
 	for {
-		if beads.ServerAnswers(ctx, port) {
+		answers := beads.ServerAnswers(ctx, port)
+		untold = nil
+		if answers {
 			runs, err := t.Tracker.ServerProcessRuns(ctx, pid, database)
 			if err == nil && runs {
-				return nil
+				return nil, nil
 			}
 			// Otherwise another program took the port first, the server has just
 			// died, or what holds the database could not be told this time.
 			untold = err
 		}
-		if collectExited(pid) || ctx.Err() != nil || !time.Now().Before(deadline) {
+		exited := collectExited(pid)
+		if !exited && answers && untold != nil && errors.Is(untold, beads.ErrHolderUnknown) && ctx.Err() == nil && !time.Now().Before(deadline) {
+			return untold, nil
+		}
+		if exited || ctx.Err() != nil || !time.Now().Before(deadline) {
 			refused := fmt.Errorf("process %d ended, or did not take connections on port %d within %s; what it said is in %s in its folder under the services folder", pid, port, limit, trackerServerLog)
-			return errors.Join(refused, untold)
+			return nil, errors.Join(refused, untold)
 		}
 		time.Sleep(stopInterval)
 	}
+}
+
+// readyWait is how long a started server is given to take connections.
+func (t *TrackerServer) readyWait() time.Duration {
+	if t.readyLimit > 0 {
+		return t.readyLimit
+	}
+	return trackerServerReady
 }
 
 // directory is the server's own folder under the services folder.

@@ -566,6 +566,10 @@ type Client struct {
 	// package's tests that run the real lsof, which a machine busy with the
 	// whole race suite can keep from answering inside the production bound.
 	holderLookup time.Duration
+	// machineLoad is read for the load the holder lookup's limit is scaled by
+	// (HolderLookupLimit). Nil reads this machine; it is set only by this
+	// package's tests, which simulate a busy machine.
+	machineLoad MachineLoadReader
 	// SlowCalls is handed every call stopped at a limit, with how long it ran,
 	// the store's size, and what held the store (slowcall.go). Nil keeps
 	// nothing beyond the call's own failure. A record that cannot be written is

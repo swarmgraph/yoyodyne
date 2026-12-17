@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
@@ -78,14 +79,24 @@ func SayHolders(holders []StoreHolder) string {
 
 // HolderFinder names the processes holding files under a path open: every file
 // under it where the path is a directory, and the file itself otherwise. An
-// error is the finder unable to tell, said in words a reader acts on.
+// error is the finder unable to tell, said in words a reader acts on; the
+// operating system's finder wraps every such error in ErrHolderUnknown.
 type HolderFinder interface {
 	Holders(ctx context.Context, path string) ([]StoreHolder, error)
 }
 
+// ErrHolderUnknown is a lookup that could not tell which processes hold a
+// path, most often lsof running past its limit on a busy machine. It says
+// nothing about whether any process holds it: a caller treats the holder as
+// unknown, never as absent and never as a reason to end what it started.
+var ErrHolderUnknown = errors.New("which process holds it is not known")
+
 const (
-	// holderLookupTimeout bounds each question put to lsof and ps, which answer
-	// at once on a store of a few dozen files.
+	// holderLookupTimeout bounds each question put to lsof and ps on an idle
+	// machine, where they answer at once on a store of a few dozen files. It is
+	// scaled for the machine's load as a local Git command's limit is
+	// (HolderLookupLimit), because lsof reads every process's open files and
+	// slows with everything else on a busy machine.
 	holderLookupTimeout = 5 * time.Second
 	// maxHoldersSaid is how many holders one account names. A store open in more
 	// processes than this is a queue, and the first few say what it is a queue of.
@@ -95,13 +106,38 @@ const (
 	maxHolderCommandBytes = 160
 )
 
+// MachineLoadReader reads the machine's one-minute load average and the cores
+// it is read against, and whether the platform could report the load at all,
+// as gitworktree.MachineLoad does.
+type MachineLoadReader func() (load float64, cores int, ok bool)
+
+// HolderLookupLimit is how long one question about who holds a path may take
+// now: holderLookupTimeout scaled by the machine's load by the same rule and
+// ceiling a local Git command's limit is (gitworktree.ScaleForLoad: unchanged
+// up to one load per core, in proportion past that, at most ten times). A nil
+// reader reads this machine; a load the platform cannot report leaves the idle
+// figure. It is read for each question, because the load moves.
+func HolderLookupLimit(read MachineLoadReader) time.Duration {
+	if read == nil {
+		read = gitworktree.MachineLoad
+	}
+	load, cores, ok := read()
+	if !ok {
+		return holderLookupTimeout
+	}
+	return gitworktree.ScaleForLoad(holderLookupTimeout, load, cores)
+}
+
 // OSHolderFinder asks lsof which processes have the path open, and ps when each
 // started and what it was started as.
 type OSHolderFinder struct {
 	Runner execution.ProcessRunner
-	// limit bounds each question put to lsof and ps. Zero is
-	// holderLookupTimeout; it is set only through the client's own
-	// holderLookup, by this package's tests.
+	// MachineLoad is read for the load each question's limit is scaled by. Nil
+	// reads this machine.
+	MachineLoad MachineLoadReader
+	// limit bounds each question put to lsof and ps, unscaled. Zero is
+	// HolderLookupLimit; it is set only through the client's own holderLookup,
+	// by this package's tests.
 	limit time.Duration
 }
 
@@ -110,10 +146,20 @@ func (f OSHolderFinder) lookupLimit() time.Duration {
 	if f.limit > 0 {
 		return f.limit
 	}
-	return holderLookupTimeout
+	return HolderLookupLimit(f.MachineLoad)
 }
 
+// Holders names the processes holding path open. Every error it returns wraps
+// ErrHolderUnknown, and one from lsof not answering says the limit it had.
 func (f OSHolderFinder) Holders(ctx context.Context, path string) ([]StoreHolder, error) {
+	holders, err := f.holders(ctx, path)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrHolderUnknown, err)
+	}
+	return holders, nil
+}
+
+func (f OSHolderFinder) holders(ctx context.Context, path string) ([]StoreHolder, error) {
 	if f.Runner == nil {
 		return nil, errors.New("no process runner is wired to ask lsof")
 	}
@@ -131,13 +177,20 @@ func (f OSHolderFinder) Holders(ctx context.Context, path string) ([]StoreHolder
 	} else {
 		args = append(args, "--", path)
 	}
-	result, err := f.Runner.Run(ctx, execution.Command{Name: "lsof", Args: args, Timeout: f.lookupLimit()}, nil)
+	limit := f.lookupLimit()
+	result, err := f.Runner.Run(ctx, execution.Command{Name: "lsof", Args: args, Timeout: limit}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("lsof could not be run: %w", err)
 	}
 	holders, err := lsofProcesses(result)
-	if err != nil || len(holders) == 0 {
+	if err != nil {
+		if result.Status == execution.ProcessTimedOut {
+			return nil, fmt.Errorf("%w (its limit was %s)", err, limit)
+		}
 		return nil, err
+	}
+	if len(holders) == 0 {
+		return nil, nil
 	}
 	return f.describe(ctx, holders), nil
 }
@@ -297,16 +350,17 @@ func (c Client) holdersFinder() HolderFinder {
 	if c.Holders != nil {
 		return c.Holders
 	}
-	return OSHolderFinder{Runner: execution.OSProcessRunner{}, limit: c.holderLookup}
+	return OSHolderFinder{Runner: execution.OSProcessRunner{}, MachineLoad: c.machineLoad, limit: c.holderLookup}
 }
 
 // holderLookupLimit bounds one question about who holds a path: the client's
-// holderLookup where a test set one, and holderLookupTimeout otherwise.
+// holderLookup where a test set one, and HolderLookupLimit otherwise, scaled
+// for the machine's load now.
 func (c Client) holderLookupLimit() time.Duration {
 	if c.holderLookup > 0 {
 		return c.holderLookup
 	}
-	return holderLookupTimeout
+	return HolderLookupLimit(c.machineLoad)
 }
 
 // whoHeld says which processes held path open, for an account of a call that
