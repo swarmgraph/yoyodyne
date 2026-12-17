@@ -23,10 +23,40 @@ import (
 
 // endsOnItsOwn runs the program it is given in its own place, with a deadline
 // set first: the launch takes the server out of this test's process group, so a
-// test that dies would otherwise leave it running.
+// test that dies would otherwise leave it running. The deadline is ten minutes,
+// well past the longest the test can take with every lookup given its whole
+// patience below.
 const endsOnItsOwn = `server=$$
-( for i in $(seq 120); do sleep 1; kill -0 $server 2>/dev/null || exit; done; kill -9 $server ) >/dev/null 2>&1 &
+( end=$(( $(date +%s) + 600 )); while [ "$(date +%s)" -lt "$end" ]; do sleep 1; kill -0 $server 2>/dev/null || exit; done; kill -9 $server ) >/dev/null 2>&1 &
 exec "$@"`
+
+// holderPatience is how long this test lets lsof and ps take to say which
+// processes hold the store. The product allows them five seconds, because on an
+// idle machine they answer at once and its supervisor looks again a minute
+// later. Under a loaded race run lsof can take longer than that, and this test
+// looks only once, so the product's limit made it fail on a busy machine for a
+// reason that has nothing to do with the password or the secrets.
+const holderPatience = 2 * time.Minute
+
+// patientHolders asks the operating system which processes hold the store, as
+// the product does, with holderPatience in place of the product's own limit on
+// each lookup.
+type patientHolders struct{}
+
+func (patientHolders) Holders(ctx context.Context, path string) ([]beads.StoreHolder, error) {
+	waiting, cancel := context.WithTimeout(context.WithoutCancel(ctx), holderPatience)
+	defer cancel()
+	return beads.OSHolderFinder{Runner: patientRunner{}}.Holders(waiting, path)
+}
+
+// patientRunner runs each command as the operating system's runner does, with
+// holderPatience as its time limit.
+type patientRunner struct{}
+
+func (patientRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	command.Timeout = holderPatience
+	return execution.OSProcessRunner{}.Run(ctx, command, observer)
+}
 
 // The tracker's server, started on a scratch store by the supervisor's own code
 // with a real dolt and the launcher the product uses, refuses a connection
@@ -82,7 +112,7 @@ func TestARealDoltServerRefusesAConnectionWithoutItsPasswordAndLeavesNoSecret(t 
 
 	runner := execution.OSProcessRunner{}
 	server := &supervise.TrackerServer{
-		Tracker:    beads.Client{Runner: runner, Dir: repository, Timeout: 30 * time.Second},
+		Tracker:    beads.Client{Runner: runner, Dir: repository, Timeout: 30 * time.Second, Holders: patientHolders{}},
 		Repository: repository, StateRoot: filepath.Join(scratch, "state"), Product: "calc", Build: "b", Runner: runner,
 		Program: func() (string, error) { return dolt, nil },
 		Launch: func(program string, args []string, dir string, environ []string, logRoot, log string) (int, error) {
@@ -126,7 +156,16 @@ func TestARealDoltServerRefusesAConnectionWithoutItsPasswordAndLeavesNoSecret(t 
 		t.Fatal(err)
 	}
 	_, password, _ := strings.Cut(strings.TrimSpace(string(credentials)), "password=")
-	info, err := os.ReadFile(filepath.Join(filepath.Dir(record.Credentials), "local", "sql-server.info"))
+	// dolt writes its own secret to sql-server.info as it starts, and on a busy
+	// machine the file can still be on its way when the server already answers.
+	infoPath := filepath.Join(filepath.Dir(record.Credentials), "local", "sql-server.info")
+	var info []byte
+	for waited := time.Now(); ; time.Sleep(100 * time.Millisecond) {
+		info, err = os.ReadFile(infoPath)
+		if err == nil && bytes.LastIndexByte(info, ':') >= 0 || time.Since(waited) > time.Minute {
+			break
+		}
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
