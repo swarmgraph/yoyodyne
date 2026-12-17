@@ -191,10 +191,9 @@ counts, even when the note saying so on its work item could not be written:
 the session says the note failed instead. That is
 [a wait](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) no run can end,
 and a brake tripped on it prescribes a decision about a change nobody judged —
-which is what happened on 2026-09-17 over an expired login, again on
-2026-09-19 when two of the three stops that tripped it came from outside the
-work, and
-again on 2026-09-21 when all three were one diverged target.
+which is what happened three times in five days: once over an expired login,
+once when two of the three stops that tripped it came from outside the work,
+and once when all three were one diverged target.
 
 **The brake's hold does not wait on you while the harness is still working
 it.** She decides what happens to it — to
@@ -220,7 +219,7 @@ put to her each time, and a machine that was fine is choosing again within a
 cooldown of the trip whether or not anybody answered. Thirty minutes is the
 default: a summoned turn is minutes, so that is several answers' worth of
 slack, and a summons the provider refused costs the line half an hour rather
-than the two hours the 2026-09-19 trip cost it. Zero waits for her summoned
+than the two hours one trip once cost it. Zero waits for her summoned
 turn and no longer.
 
 **And the loop that makes has a bound.** On a machine that stays broken, each
@@ -362,7 +361,7 @@ on to its review or a repair, where the next look stops it. A run that has
 already landed and is running its
 [landing checks](where-checks-run.md#where-the-whole-suite-runs) is stopped too: nothing about the
 run is at stake by then, and the landing is recorded as unverified and files
-nothing. The bound is minutes rather than hours on purpose: on 2026-09-19 a
+nothing. The bound is minutes rather than hours on purpose: once a
 session waited two hours on one run's race suite under load, with its second
 seat empty and two recurring passes missed — a wait the restart drain limit
 caps at fifteen minutes by default, independently of load, apart from the one

@@ -57,7 +57,7 @@ first.
 ## 2. Start it
 
 ```bash
-yoyo epic start yoyodyne-ab1 --words "finish this first"
+yoyo epic start <epic-id> --words "finish this first"
 ```
 
 This names the epic and turns epic mode on. It prints the items it recorded: every
@@ -71,7 +71,7 @@ is refused, and the refusal names that epic.
 ## 3. Add an item
 
 ```bash
-yoyo epic add yoyodyne-ab1 yoyodyne-ab1.9
+yoyo epic add <epic-id> <item-id>
 ```
 
 You can add several items in one command. `add` is refused in the same way `start`
@@ -102,7 +102,7 @@ reason, and how many of the twelve are used. See
 To take an item out, or to keep out one you were asked about, give your reason:
 
 ```bash
-yoyo epic remove yoyodyne-ab1 yoyodyne-ab1.9 --words "not needed now"
+yoyo epic remove <epic-id> <item-id> --words "not needed now"
 ```
 
 ## 4. See where it stands
@@ -135,7 +135,7 @@ marks the epic delivered.
 ## 5. Set its budget
 
 ```bash
-yoyo epic budget yoyodyne-ab1 40
+yoyo epic budget <epic-id> 40
 ```
 
 This sets the most the epic may spend, in US dollars of the cost the provider
@@ -149,7 +149,7 @@ See [the budget](../choosing-what-the-factory-works-on.md#working-only-on-the-ep
 ## 6. End it
 
 ```bash
-yoyo epic end yoyodyne-ab1   # ends this epic; its record is kept
+yoyo epic end <epic-id>   # ends this epic; its record is kept
 yoyo epic off                # turns epic mode off; no epic is ended
 ```
 

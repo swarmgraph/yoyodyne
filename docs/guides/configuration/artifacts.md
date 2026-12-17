@@ -42,7 +42,7 @@ change to a document it does not own.
 ## Product specifications
 
 **Every role reads the specifications directory as authoritative product
-intent, and reads all of it.** That is the operator's direction of 2026-09-27 —
+intent, and reads all of it.** That is the operator's direction —
 "everything in docs/product is authoritative" — and it is what the directory is
 for: one configured place the product's intent is written down in, near the top
 of the configuration, directly under `version`.
@@ -216,7 +216,8 @@ Lead Product Manager silently stops being given.
 
 **The set has a ceiling, and a margin under it that warns.** The
 documents are carried in full — that is the Lead Product Manager's decision, taken
-on yoyodyne-ifd.240 and kept on yoyodyne-ifd.403 — and what they add up to is
+the first time the limit was raised and kept when the fixed budget was replaced
+by this ceiling — and what they add up to is
 measured against `ShippedDocumentationCeiling` in the same file, which is set
 well above what they are today and marks the point at which the briefing's
 token cost is a product question again; the constant's comment says what that
@@ -224,12 +225,13 @@ cost is. Inside `ShippedDocumentationMargin` of it, `make test` prints a
 `WARNING:` line after the suite — printed there deliberately, since
 `go test ./...` discards what a passing test says — every conversation that
 opens says so on stderr, and the briefing itself says so to the role, naming
-the room left and the reduction (yoyodyne-ifd.117.4) that buys more; nothing
+the room left and the reduction that buys more: cutting from `README.md` and the
+configuration index the text the split guides also carry; nothing
 fails. Only reaching the ceiling fails the test. The set's size is written down on every pass, whatever
 its standing: the briefing states it, the conversation's record keeps it with
 the picture it was taken for (`yoyo agent list` prints it beside the picture's
-commit), and a refresh records it on the event. Over the three weeks to
-2026-09-19 the ceiling was a budget the set was always within bytes of, raised
+commit), and a refresh records it on the event. Over the three weeks before
+the ceiling replaced it, the limit was a budget the set was always within bytes of, raised
 four times, and every documentation edit failed that test on a sentence
 unrelated to it; a reported margin under a distant ceiling is what replaced
 that.
@@ -242,12 +244,12 @@ resolving it silently or repeating either side as settled product fact. That is
 what makes documentation safe to hand to the role that is authoritative about
 intent: it arrives as an answer to *what exists*, never to *what is wanted*.
 
-**This reverses half of an earlier trade, openly.** Until 2026-08-18 the Lead Product
-Manager saw the specifications and the tracker and nothing else, narrowed on
-2026-08-16 after a stale sentence in `README.md` reached the operator as a
+**This reverses half of an earlier trade, openly.** Before it, the Lead Product
+Manager saw the specifications and the tracker and nothing else, narrowed
+after a stale sentence in `README.md` reached the operator as a
 statement about the product. What that bought is real and is kept: description
 does not arrive labeled as intent, and it never will again while the section
-carries its label. What it cost was underestimated. On 2026-08-18 the Lead Product
+carries its label. What it cost was underestimated. In a single day the Lead Product
 Manager did not know bin/yoyo-status or `yoyo cost` existed until the operator
 described them, drafted a work item that mis-assumed which surfaces existed, and
 could not evaluate a formatting question about two real outputs it had never
@@ -378,7 +380,7 @@ revision: 0
 changed:
     action: created
     by: product-manager
-    at: 2026-08-17T00:00:00Z
+    at: <date>T<hh:mm:ss>Z
     reason: identity added with the artifact metadata schema
 ---
 
@@ -458,7 +460,7 @@ you said it — which leaves an approved goal and a draft one indistinguishable 
 everything downstream. `yoyo artifact approve` records it in the document:
 
 ```sh
-yoyo artifact approve brief --reason "approved in conversation on 2026-08-17"
+yoyo artifact approve brief --reason "approved in conversation"
 yoyo artifact approve v1-goals --reason "approved with the adoption goal added"
 ```
 
@@ -466,7 +468,7 @@ yoyo artifact approve v1-goals --reason "approved with the adoption goal added"
 approved:
     revision: 1
     by: operator
-    at: 2026-08-18T09:00:00Z
+    at: <date>T<hh:mm:ss>Z
     reason: approved in conversation, with the adoption goal added
 ```
 
@@ -554,7 +556,7 @@ an approval is refused. `yoyo artifact list` and `show` say which:
 v1-goals [goals, active] V1 goals
   file: docs/product/goals/v1-goals.md
   supports: brief
-  approval: approved and amended since — given by the operator 2026-08-18T09:00:00Z,
+  approval: approved and amended since — given by the operator <date>T<hh:mm:ss>Z,
             for revision 1, and one revision was recorded after it, so the document
             as it now reads is not what was approved
 ```
@@ -574,8 +576,8 @@ inferred from it:
 changed:
     action: amended
     by: product-manager
-    at: 2026-09-26T20:00:00Z
-    reason: yoyodyne-ifd.437.11 - the autonomy goal names the Lead Product Manager
+    at: <date>T<hh:mm:ss>Z
+    reason: <item-id> - the autonomy goal names the Lead Product Manager
     intent: consistent
 ```
 
@@ -592,8 +594,8 @@ recorded as approved by her, not by you and not by a setting:
 approved:
     revision: 0
     by: product-manager
-    at: 2026-10-20T19:00:00Z
-    reason: yoyodyne-ifd.433.17 - approved by the Lead Product Manager, who recorded this creation as consistent with intent; ...
+    at: <date>T<hh:mm:ss>Z
+    reason: <item-id> - approved by the Lead Product Manager, who recorded this creation as consistent with intent; ...
 ```
 
 The approval names her and opens with the directing item, and it is refused
@@ -607,8 +609,8 @@ is not the product's intent, or with no item named. The last of
 those is said on `show` with what it is missing, so the label does not read as
 ignored. What is checked is the shape of the identifier the reason opens with and
 not that the tracker holds it; the reason is the record you follow to the
-decision. An identifier with a digit in it, such as `yoyodyne-ifd.437.11`, counts
-however the reason goes on. One with none, such as `yoyodyne-utbi`, counts where
+decision. An identifier with a digit in it, such as `example-a1b.4.2`, counts
+however the reason goes on. One with none, such as `example-abcd`, counts where
 its second part is three to eight lower-case letters and it is followed by a
 colon, a spaced dash, or a closing bracket, so that a reason opening with an
 ordinary hyphenated word, such as "re-worded for clarity", names no item.

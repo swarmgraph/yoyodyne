@@ -198,7 +198,7 @@ For the technical-health program manager, configure `backend: codex`,
 `model: gpt-6-astra`, `effort: high`, with failover disabled and no model-version
 fallback. Deploy a build carrying this support before activating that live
 configuration; activation and the first-pass proof belong to delivering the
-technical-health program manager (yoyodyne-ifd.430.13.20). This change adds no
+technical-health program manager. This change adds no
 configuration key: it extends the existing `agents.*.effort` key.
 
 **Every record says what was asked.** A run records the developer's level at
@@ -375,7 +375,7 @@ not wait and does not move to its alternate endpoint: the developer carries on
 the work itself, and the run's later attempts go without sub-agents until the
 limit resets. Its record and status say so, for example `sub-agents off for
 this run: the sub-agents' model has reached the provider's Sonnet weekly limit,
-so the developer works without them until it resets at Jan 23 09:00 PST`; a
+so the developer works without them until it resets at <date> 09:00 PST`; a
 limit that names no reset time keeps them off for the rest of the run. A limit
 the harness does not recognize is called an unrecognized usage limit, with the
 provider's own name for it after those words. A limit on the whole account, or on the developer's own model, is the

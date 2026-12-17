@@ -229,7 +229,7 @@ recurring_tasks:
       ...
 ```
 
-It is the operator's direction of 2026-09-19, off the same seven-day reading as
+It is the operator's direction, taken off the same seven-day reading as
 [the developer mapping](run-models.md#a-developer-model-chosen-by-the-items-label): the
 management roles on their own model were $317 of $1,431, and most of it was
 routine sweep passes. The lines are the operator's to paste into the project's
@@ -294,12 +294,12 @@ waited longest since it fell due goes next, whatever kind it is; a [critical
 report's delivery](#working-the-report-pile-on-a-cadence) waits by when the
 oldest report it carries was filed, so it never takes a firing from another
 role that fell due before it. [`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
-says how long each pass waited after it fell due. Before 2026-09-30 a pull made
-one firing, tasks first, and took its turns inside the pull: on 2026-09-29 the
+says how long each pass waited after it fell due. Before this, a pull made
+one firing, tasks first, and took its turns inside the pull: in one day the
 Lead Product Manager's several-turn sweep kept the development manager's sweep
 and a program manager's pass unfired for more than an hour, four times, and the
 critical reports of those misses woke her into the one firing they were waiting
-for; on 2026-09-30 one pass that spanned a machine sleep held every pull for
+for; the next day one pass that spanned a machine sleep held every pull for
 three and a half hours.
 
 **What bounds that spend is the session's own
@@ -400,7 +400,7 @@ something you can find.
 **A run in flight does not hold the cadence.** A watching session waiting on a
 run of its own goes back round to the schedule when the next task falls due,
 fires it, and returns to waiting. Before this, the wait ended only when the run
-did: on 2026-09-13 one run took twenty hours and the development manager's hourly
+did: once one run took twenty hours and the development manager's hourly
 task fired nothing in all of them. A session waiting out a redeploy goes on
 firing its tasks on their cadence for as long as it still hosts a run, because
 the [drain](watching-and-waiting.md#watching-instead-of-draining) is about the runs it hosts and not

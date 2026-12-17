@@ -655,8 +655,8 @@ reads is the file its agent binds — under `.yoyodyne/personas/` — and never 
 template the executable ships, which only `init` reads. Yoyodyne's own
 repository is where the two sit side by side: `internal/config/builtin/v1/personas/`
 is what a new project is given, `.yoyodyne/personas/` is what this repository's
-roles read, and a change made to the first alone reaches no role here. On
-2026-09-27 two rules — that no role routes an approval to the operator, and that
+roles read, and a change made to the first alone reaches no role here. Once,
+two rules — that no role routes an approval to the operator, and that
 a work item is named by what it is — landed in the template alone and closed as
 done while every role ran without them. So the developer contract says a run
 whose deliverable is a persona or contract change is done only when the copy

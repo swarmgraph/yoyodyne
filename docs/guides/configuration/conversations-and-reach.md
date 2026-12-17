@@ -581,7 +581,7 @@ paused run spends nothing.
 - **A run reads one time window to a call**, from the time the query has read
   up to and never closer than ten minutes to now. The harness fills
   `since_argument` and `until_argument` with the window's start and end, as
-  times in RFC 3339, in UTC, to the second (`2026-11-19T09:00:00Z`).
+  times in RFC 3339, in UTC, to the second (`<date>T<hh:mm:ss>Z`).
 - **An answer that is cut** — more than the 32 KiB one call may return, or
   `more_field` true — writes nothing down and halves the window. **An answer
   that fits** has every message in it written down, then moves the time read up
