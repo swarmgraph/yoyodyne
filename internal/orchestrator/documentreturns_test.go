@@ -217,9 +217,7 @@ func TestADecisionAboutAHeldDocumentIsRefusedWhereItCannotBeRecorded(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	short, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	if err := decide(short, conversation, write); !errors.Is(err, runstate.ErrConversationHeld) || !strings.Contains(err.Error(), "nothing was recorded") {
+	if err := decideMidTurn(func(ctx context.Context) error { return decide(ctx, conversation, write) }); !errors.Is(err, runstate.ErrConversationHeld) || !strings.Contains(err.Error(), "nothing was recorded") {
 		t.Errorf("a conversation mid-turn: %v", err)
 	}
 	hold.Release()
@@ -229,5 +227,28 @@ func TestADecisionAboutAHeldDocumentIsRefusedWhereItCannotBeRecorded(t *testing.
 	}
 	if err := decide(context.Background(), conversation, write); err == nil || !strings.Contains(err.Error(), "already decided") {
 		t.Errorf("a second decision: %v", err)
+	}
+}
+
+// decideMidTurn makes a decision while the writer's conversation is held, with
+// a short deadline so the test does not wait out the store's own minute. The
+// deadline is what ends the wait, so it has to outlast the reading the store
+// does before it tries the conversation: on a loaded machine that reading alone
+// can take longer than a short deadline, and the decision then ends with the
+// bare deadline before it ever found the conversation held. Such an attempt
+// reached nothing and recorded nothing, so it is made again with twice the
+// deadline; any other answer, the refusal for a held conversation included, is
+// returned as it came.
+func decideMidTurn(decide func(context.Context) error) error {
+	wait := 50 * time.Millisecond
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
+		err := decide(ctx)
+		cancel()
+		reachedNothing := errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, runstate.ErrConversationHeld)
+		if !reachedNothing || wait >= 10*time.Second {
+			return err
+		}
+		wait *= 2
 	}
 }
