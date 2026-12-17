@@ -28,8 +28,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // changesLead tells the role how to read a refresh carried as changes. It is
@@ -50,18 +52,84 @@ const changeContextLines = 2
 // refreshPrompt is the refresh this turn delivers: as the changes from the
 // picture the role was last given, where that picture's text was kept and the
 // changes are the smaller of the two, and whole otherwise.
+//
+// The changes are measured in the form the kept picture is in: where it is the
+// picture a rebuilt conversation started from, the new picture is passed
+// through contextbundle.RebuildContext first, so the changes are those to what
+// the session actually holds and not to documents it only saw listed.
+//
+// Where what the resumed turn would carry — the changes, or the whole picture
+// where that is smaller — is larger than the picture a rebuild would start
+// from, resuming the session costs more than starting afresh, so the turn is
+// marked to be served in a fresh session rebuilt from the record
+// (pictureMoved, compactionDue). The changes are still put in the prompt,
+// where the rebuild replaces them with a short note (withoutCarriedChanges). A
+// picture with nothing for a rebuild to leave out is never rebuilt for this,
+// because the rebuild's picture is then the whole picture.
 func (s *Session) refreshPrompt() string {
 	delivered, err := s.options.Store.DeliveredPictureText(s.options.identity())
 	if err != nil || strings.TrimSpace(delivered) == "" {
 		return s.refresh.prompt()
 	}
-	changes := pictureChanges(delivered, s.refresh.briefing.Text)
-	if len(changes) >= len(s.refresh.briefing.Text) {
+	whole := strings.TrimSpace(s.refresh.briefing.Text)
+	start := contextbundle.RebuildContext(whole, 0).Text
+	now := s.refresh.briefing.Text
+	rebuiltForm := s.state.DeliveredPictureForm == runstate.DeliveredPictureRebuilt
+	if rebuiltForm {
+		now = start
+	}
+	changes := pictureChanges(delivered, now)
+	switch carried := min(len(changes), len(whole)); {
+	case carried > len(start):
+		s.pictureMoved = &pictureMove{changesBytes: len(changes), rebuildBytes: len(start)}
+	case len(changes) >= len(s.refresh.briefing.Text):
 		return s.refresh.prompt()
 	}
 	s.carriedChanges = true
+	s.carriedChangesRebuilt = rebuiltForm
 	s.carriedChangesPrompt = s.refresh.changesPrompt(changes)
 	return s.carriedChangesPrompt
+}
+
+// pictureMove is what a refresh's changes were measured at against the picture
+// a rebuild would start from, where they were the larger.
+type pictureMove struct {
+	changesBytes int
+	rebuildBytes int
+}
+
+// clearCarriedChanges forgets what the turn last built carried as changes,
+// before a turn is built again or once it has delivered them.
+func (s *Session) clearCarriedChanges() {
+	s.carriedChanges, s.carriedChangesPrompt, s.carriedChangesRebuilt = false, "", false
+	s.pictureMoved = nil
+}
+
+// deliveredPicture is the picture text a turn that succeeded leaves its
+// session holding, and the form it is in, which is what the next refresh is
+// measured against. It is false where the turn leaves nothing new to keep: a
+// save turn, a recurring turn, whose session is its own and is discarded, and
+// a resumed turn that carried no picture.
+//
+// A turn served in a fresh session rebuilt from the record holds what the
+// rebuild carried: the picture as a rebuild starts from it, shortened further
+// where it had to be to fit. Any other turn that carried a picture holds the
+// whole of it, except one that carried changes measured in the rebuilt form,
+// whose session now holds the new picture in that form.
+func (s *Session) deliveredPicture(sent backend.RunRequest, savingMemory bool) (string, string, bool) {
+	if savingMemory || s.pass != "" {
+		return "", "", false
+	}
+	if from := s.rebuiltFrom; from != nil && from.fitted != nil && from.fitted.rebuilt && strings.HasPrefix(sent.Prompt, rebuiltContextHeader) {
+		return from.fitted.text, runstate.DeliveredPictureRebuilt, true
+	}
+	if s.carried == nil {
+		return "", "", false
+	}
+	if s.carriedChangesRebuilt {
+		return contextbundle.RebuildContext(strings.TrimSpace(s.carried.Text), 0).Text, runstate.DeliveredPictureRebuilt, true
+	}
+	return s.carried.Text, "", true
 }
 
 // withoutCarriedChanges is the turn's prompt as a rebuild sends it: where the
