@@ -25,13 +25,33 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doctor"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
+// doctorProbes are what the diagnosis asks the machine through: the tools it
+// runs, how it finds them, who holds the tracker's store open, and whether a
+// recorded process is still there. The command asks the real machine; a test
+// that has to compare two diagnoses hands it answers that cannot change between
+// them, because a real tool asked twice on a busy machine can answer differently.
+type doctorProbes struct {
+	Runner         execution.ProcessRunner
+	LookPath       func(string) (string, error)
+	StoreHolders   beads.HolderFinder
+	ProcessRunning func(pid int) (bool, error)
+}
+
 func runDoctor(ctx context.Context, args []string, stdout, stderr io.Writer, version string) int {
+	return runDoctorWith(ctx, args, stdout, stderr, version, doctorProbes{
+		Runner:   execution.OSProcessRunner{},
+		LookPath: exec.LookPath,
+	})
+}
+
+func runDoctorWith(ctx context.Context, args []string, stdout, stderr io.Writer, version string, probes doctorProbes) int {
 	flags := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
@@ -48,15 +68,17 @@ func runDoctor(ctx context.Context, args []string, stdout, stderr io.Writer, ver
 	}
 
 	report := doctor.Diagnose(ctx, doctor.Environment{
-		Runner:      execution.OSProcessRunner{},
-		LookPath:    exec.LookPath,
-		Getenv:      os.Getenv,
-		UserHomeDir: os.UserHomeDir,
-		GOOS:        runtime.GOOS,
-		Version:     version,
-		Build:       buildinfo.Commit(),
-		Load:        func() (config.Resolved, error) { return loadConfiguration(*configPath) },
-		Locate:      func() (string, error) { return configurationPath(*configPath) },
+		Runner:         probes.Runner,
+		LookPath:       probes.LookPath,
+		StoreHolders:   probes.StoreHolders,
+		ProcessRunning: probes.ProcessRunning,
+		Getenv:         os.Getenv,
+		UserHomeDir:    os.UserHomeDir,
+		GOOS:           runtime.GOOS,
+		Version:        version,
+		Build:          buildinfo.Commit(),
+		Load:           func() (config.Resolved, error) { return loadConfiguration(*configPath) },
+		Locate:         func() (string, error) { return configurationPath(*configPath) },
 	})
 
 	if *jsonOutput {
