@@ -184,7 +184,7 @@ and pull request, and since when. Its list of waiting documents says the same,
 and so do `yoyo status` and the dashboard, under the not-startable line.
 
 Every publication is recorded against a work item: the one the revision's
-reason names first ("yoyodyne-ifd.433.11: ..."), or, where it names none, an
+reason names first ("<item-id>: ..."), or, where it names none, an
 item the harness files when the publication's first run starts. That item names
 the document and the role that wrote it, is marked as that role's
 conversation's work so no developer run is started for it, gets the run's
