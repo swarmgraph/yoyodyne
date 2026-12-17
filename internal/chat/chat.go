@@ -984,6 +984,15 @@ type Session struct {
 	// carriedChangesPrompt is the refresh carried as changes, as the turn's
 	// prompt holds it, so a rebuild can find it there and take it out.
 	carriedChangesPrompt string
+	// carriedChangesRebuilt says those changes were measured against a picture
+	// kept in the form a rebuilt conversation starts from, so what the session
+	// holds once the turn lands is the new picture in that form; see
+	// refreshPrompt.
+	carriedChangesRebuilt bool
+	// pictureMoved is set where the changes this turn would carry are larger
+	// than the picture a rebuild starts from, so the turn is served in a fresh
+	// session rather than on the one it would resume; see compactionDue.
+	pictureMoved *pictureMove
 	// epicCovering is, for the block being recorded, the members of an open epic
 	// whose code each document covers, by document identifier; see
 	// refuseOutsideEpics.
@@ -3481,20 +3490,32 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	if !savingMemory && s.pass != "" {
 		s.carried = nil
 	}
+	// A turn served in a fresh session rebuilt from the record holds the picture
+	// the rebuild carried, which is what is kept as received, in its form,
+	// whether or not the turn carried a refresh; see deliveredPicture.
+	keptText, keptForm, keep := s.deliveredPicture(request, savingMemory)
 	if delivered {
 		s.state.ContextGatheredAt = s.carried.GatheredAt
 		s.state.ContextCommit = s.carried.Commit
 		s.state.ContextShippedDocumentationBytes = s.carried.ShippedDocumentationBytes
+	}
+	if keep {
 		// Kept before the record stops naming the picture as owed. A process
 		// interrupted between the two delivers it again, as changes against itself,
 		// which says nothing moved; the other order would leave the next refresh
 		// measured against a picture older than the one the agent holds, which says
-		// again what it was already told.
-		if err := s.options.Store.SaveDeliveredPictureText(s.options.identity(), s.carried.Text); err != nil {
+		// again what it was already told. The form is written with the record, so
+		// an interruption between the two can leave text in the rebuilt form read
+		// as the whole picture: its next refresh then names the left-out documents
+		// as new, which is larger than a rebuild and so is served by one.
+		if err := s.options.Store.SaveDeliveredPictureText(s.options.identity(), keptText); err != nil {
 			return result.FinalText, errors.Join(fmt.Errorf("keep the picture this turn delivered: %w", err), s.record())
 		}
+		s.state.DeliveredPictureForm = keptForm
+	}
+	if delivered {
 		s.carried = nil
-		s.carriedChanges, s.carriedChangesPrompt = false, ""
+		s.clearCarriedChanges()
 		s.refresh = nil
 	}
 	if err := s.record(); err != nil {
@@ -5810,7 +5831,7 @@ func (s *Session) pendingCards() []card {
 // as its age instead, so the role can say which of its advice rests on it.
 func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	var prompt strings.Builder
-	s.carriedChanges, s.carriedChangesPrompt = false, ""
+	s.clearCarriedChanges()
 	s.passAccountInPrompt = false
 	switch {
 	case s.freshPass && s.refresh != nil:

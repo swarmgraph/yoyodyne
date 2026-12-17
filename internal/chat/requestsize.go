@@ -131,6 +131,11 @@ func (s *Session) fitRequest(adapter Backend, request backend.RunRequest) (backe
 			})
 		}
 		request, fitted = shorter, &fit
+		if fit.rebuilt && s.rebuiltFrom != nil {
+			// The rebuild now carries this shorter picture, which is what the
+			// turn leaves its session holding (deliveredPicture).
+			s.rebuiltFrom.fitted = fitted
+		}
 		size, _ = sizer.RequestSize(request)
 	}
 	if size != before {
