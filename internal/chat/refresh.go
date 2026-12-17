@@ -65,10 +65,11 @@ func (s *Session) refreshPrompt() string {
 }
 
 // withoutCarriedChanges is the turn's prompt as a rebuild sends it: where the
-// turn carries a refresh as changes, the rebuild in front of it carries the
-// whole of the new picture (workingBriefing), so the changes are replaced by a
-// short note saying so. Sending both puts the picture in one request nearly
-// twice over, because changes measured against a picture many landings old are
+// turn carries a refresh as changes, the rebuild in front of it carries the new
+// picture itself, as a rebuilt conversation starts from it (workingBriefing,
+// contextbundle.RebuildContext), so the changes are replaced by a short note
+// saying so. Changes describe the whole picture, documents the rebuild leaves
+// out included, and measured against a picture many landings old they are
 // nearly as large as the picture itself. The prompt was redacted before
 // it reached the rebuild, so the changes are looked for as they were written and
 // as redaction left them; a prompt holding neither is sent as it is.

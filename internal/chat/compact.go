@@ -68,7 +68,7 @@ type CompactionSave struct {
 func compactionSavePrompt() string {
 	return fmt.Sprintf(`# Save memories before compaction
 
-The harness will compact this provider session next. The new session will keep the conversation's current repository and tracker picture, your recorded memories, and the newest %d messages within %d KiB. Older messages remain in the durable conversation log but will not reach the new session; conclusions you have not recorded as memory may be lost.
+The harness will compact this provider session next. The new session will start from the product intent, the work items and the docket, with the conversation's other documents listed for you to read when you need one, your recorded memories, and the newest %d messages within %d KiB. Older messages remain in the durable conversation log but will not reach the new session; conclusions you have not recorded as memory may be lost.
 
 Use this turn to save what you have learned through your yoyodyne-memory block. Use the usual memory limits and compact or retire outdated memories where needed to make room. This turn is only for memory writes; carry no other harness block and do not answer the waiting message yet. If you have nothing to save, reply exactly "Nothing to save." without a memory block.
 `, maxRebuiltMessages, maxRebuiltContextBytes>>10)
@@ -290,7 +290,7 @@ func (s *Session) compact(systemPrompt, prompt string, due compaction) (string, 
 	payload["rebuilt_bytes"] = len(rebuilt) - len(prompt)
 	if from := s.rebuiltFrom; from != nil {
 		// The turn follows the rebuild without a refresh's changes where the
-		// rebuild carries the whole picture; see withoutCarriedChanges.
+		// rebuild carries the new picture; see withoutCarriedChanges.
 		payload["rebuilt_bytes"] = len(rebuilt) - len(from.sent)
 	}
 	if from := s.rebuiltFrom; from != nil && from.fitted != nil {

@@ -978,7 +978,7 @@ type Session struct {
 	// the picture the agent last received and the one it is delivering, rather
 	// than the whole of it. A turn rebuilt for a provider holding no session has
 	// no earlier picture for those changes to apply to, so the rebuild carries the
-	// whole picture in front of them, and takes the changes out of the turn's
+	// new picture in front of them, and takes the changes out of the turn's
 	// prompt; see withoutCarriedChanges.
 	carriedChanges bool
 	// carriedChangesPrompt is the refresh carried as changes, as the turn's

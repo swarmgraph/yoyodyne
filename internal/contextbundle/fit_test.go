@@ -151,6 +151,44 @@ func TestBriefingSectionsNamesWhatGivesWay(t *testing.T) {
 // the header, the recorded-intent section and the product intent whole — and
 // the split ends exactly there, so two turns with the same intent are given the
 // same opening byte for byte while every section that moves is in the rest.
+//
+// A conversation rebuilt from its record starts from what a recurring turn
+// keeps, every other document left out whatever the bound and listed once in
+// the rebuild's own words. Only a bound the start does not fit lets the product
+// intent give way as well, and the standing goals, the fixed sections and the
+// work items never do.
+func TestARebuildStartsFromTheIntentAndShortensItOnlyPastItsBound(t *testing.T) {
+	t.Parallel()
+	text := sizedBriefing()
+	start := RebuildContext(text, 0)
+	for _, want := range []string{"Fixed header.", "The plain-language goal.", "brief line of text", "- current work", RebuildHeading, "- docs/guide.md (", "- docs/designs/one.md (", "- docs/decisions/old.md ("} {
+		if !strings.Contains(start.Text, want) {
+			t.Fatalf("a rebuild's start lacks %q", want)
+		}
+	}
+	for _, leftOut := range []string{"guide line of text", "design line of text", "decision line of text", PassHeading, FittedHeading} {
+		if strings.Contains(start.Text, leftOut) {
+			t.Fatalf("a rebuild's start carries %q", leftOut)
+		}
+	}
+	if within := RebuildContext(text, len(text)); within.Text != start.Text || !within.Fits {
+		t.Fatal("a bound the whole picture fits within kept the documents a rebuild leaves out")
+	}
+
+	bounded := RebuildContext(text, len(start.Text)-10<<10)
+	if !bounded.Fits || len(bounded.Text) > len(start.Text)-10<<10 {
+		t.Fatalf("bounded rebuild is %d bytes, fits=%v", len(bounded.Text), bounded.Fits)
+	}
+	for _, want := range []string{"The plain-language goal.", "- current work", "Fixed header.", "- docs/product/brief.md ("} {
+		if !strings.Contains(bounded.Text, want) {
+			t.Fatalf("bounded rebuild lost %q", want)
+		}
+	}
+	if strings.Count(bounded.Text, RebuildHeading) != 1 {
+		t.Fatalf("bounded rebuild lists what it left out %d times, want once", strings.Count(bounded.Text, RebuildHeading))
+	}
+}
+
 func TestSplitUnchangingEndsAfterTheProductIntent(t *testing.T) {
 	t.Parallel()
 	kept := PassContext(sizedBriefing()).Text

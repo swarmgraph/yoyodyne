@@ -93,11 +93,20 @@ and the framing tells it so. The turn after a refresh is as large as what moved
 rather than as large as the product. A conversation that has nothing to compare
 against — one begun before the text was kept — gets the whole picture once, and
 changes after that; and a turn rebuilt for a provider holding no session, or
-for a compacted session, is given the whole new picture instead of the changes,
+for a compacted session, is given the new picture instead of the changes,
 since changes mean nothing to a provider that never held what they changed. The
 turn then carries only a short note saying the picture in front of it is the
-re-read, so the picture is sent once rather than once whole and again as
-changes.
+re-read, so the picture is sent once rather than once and again as changes.
+
+**A rebuilt conversation starts small.** A conversation rebuilt from its
+record — for a provider holding no session, or because its session was
+compacted — starts from what a recurring turn starts from: the product intent,
+the directory indexes, the work items and the docket whole, with every other
+document (designs, decision records, invariants, shipped documentation and the
+command help) left out and listed at the picture's end, under "Left out of what
+a rebuilt conversation starts from", with how to read each one. The role reads
+the documents it needs when it needs them, as a recurring turn does. A
+conversation's first turn is unchanged and carries the whole picture.
 
 **A session is compacted before it outgrows the request.** Smaller turns slow a
 session's growth without bounding it, and the provider's own compaction triggers
@@ -117,10 +126,10 @@ session, and the provider's answer starts a new session the measure starts again
 from. That is recorded as a `session.compacted` event naming the old session,
 its size, and the budget. One turn may carry at most 4 MiB of input, the
 role's instructions included, and a rebuild that would take the turn past that
-is made smaller rather than refused: the picture's sections give way first, in
-the order a briefing fitted to a provider gives way, and only where its fixed
-sections alone still do not fit does what has been said give way too, oldest
-first. The rebuild says it was shortened and lists each section that gave way
+is made smaller rather than refused: what is left of the picture — the product
+intent and the directory indexes — gives way first, and only where its fixed
+sections and the standing goals alone still do not fit does what has been said
+give way too, oldest first. The rebuild says it was shortened and lists each section that gave way
 with how to read it in full, and the `session.compacted` event records the
 picture's size before and after and the sections that gave way. Only the
 request is shortened: the conversation's record, the role's memories, its held

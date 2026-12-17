@@ -798,12 +798,12 @@ func (p pendingRefresh) changesPrompt(changes string) string {
 }
 
 // rebuiltLead stands in for the changes of a refresh in a turn rebuilt from the
-// record, whose rebuild already carries the whole of the new picture; see
+// record, whose rebuild already carries the new picture; see
 // withoutCarriedChanges.
-const rebuiltLead = "The picture this conversation is rebuilt with, above, is that re-read, given whole, so what changed in it is not repeated here."
+const rebuiltLead = "The picture this conversation is rebuilt with, above, is taken from that re-read, with the documents it leaves out listed at its end, so what changed in it is not repeated here."
 
 // rebuiltPrompt frames a refresh whose picture the rebuild in front of the
-// turn already carries whole.
+// turn already carries.
 func (p pendingRefresh) rebuiltPrompt() string {
 	return p.framed(rebuiltLead, "")
 }
