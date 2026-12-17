@@ -220,23 +220,34 @@ func (s *Session) rebuiltPrompt(systemPrompt, prompt, why string) (string, error
 	// sensitive leaves the harness once per invocation, and a crossing is one more
 	// invocation to a provider that has never seen any of it.
 	redactor := execution.NewRedactor(s.options.RedactValues...)
-	briefing := s.workingBriefing()
-	rebuilt := redactor.Redact(s.rebuiltContext(events, why, briefing, s.rebuildMessageBudget(), false))
+	working := s.workingBriefing()
+	var fitted *briefingFit
+	if working != "" {
+		start := contextbundle.RebuildContext(working, 0)
+		fitted = &briefingFit{full: working, text: start.Text, sections: start.Sections, rebuilt: true}
+	}
+	rebuilt := redactor.Redact(s.rebuiltContext(events, why, fitted.carried(), s.rebuildMessageBudget(), false))
 	if rebuilt == "" {
 		// A conversation with nothing recorded is one whose first turn is being
 		// taken, and its prompt already carries the briefing. There is nothing to
 		// rebuild and nothing missing, so the request stands as it is.
 		return prompt, nil
 	}
-	var fitted *briefingFit
-	if room := MaxTurnInputBytes - len(systemPrompt) - len(prompt); len(rebuilt) > room {
-		rebuilt, fitted, err = s.fitRebuild(events, why, briefing, room, redactor)
+	// The rebuild carries what it starts from of a refreshed picture, so the turn
+	// does not carry the changes to the whole of it as well.
+	sent := s.withoutCarriedChanges(prompt, redactor)
+	if room := MaxTurnInputBytes - len(systemPrompt) - len(sent); len(rebuilt) > room {
+		var shortened *briefingFit
+		rebuilt, shortened, err = s.fitRebuild(events, why, working, room, redactor)
+		if shortened != nil {
+			fitted = shortened
+		}
 		if err != nil {
 			return prompt, err
 		}
 	}
-	s.rebuiltFrom = &rebuildInput{systemPrompt: systemPrompt, prompt: prompt, why: why, fitted: fitted}
-	return rebuilt + prompt, nil
+	s.rebuiltFrom = &rebuildInput{systemPrompt: systemPrompt, prompt: prompt, sent: sent, why: why, fitted: fitted}
+	return rebuilt + sent, nil
 }
 
 // fitRebuild makes a rebuild that does not fit beside the turn within
@@ -244,8 +255,10 @@ func (s *Session) rebuiltPrompt(systemPrompt, prompt, why string) (string, error
 // refusal here is met again by every later turn, because each rebuilds the same
 // record, so it would leave the conversation unable to take a turn at all.
 //
-// The picture gives way first, section by section in contextbundle.GiveWayOrder,
-// because nearly all of a rebuild is the picture: what has been said is already
+// The picture a rebuild starts from already leaves out every document but the
+// product intent and the directory indexes (contextbundle.RebuildContext). Where
+// that is still too large, those give way too, section by section in
+// contextbundle.GiveWayOrder, because the picture is most of a rebuild: what has been said is already
 // held to maxRebuiltContextBytes, so dropping it frees little and costs the role
 // the thread of its own conversation. Only where the picture's fixed sections
 // alone still do not fit does what has been said give way too, oldest first.
@@ -255,33 +268,35 @@ func (s *Session) rebuiltPrompt(systemPrompt, prompt, why string) (string, error
 //
 // Where nothing left may give way, the turn is refused with a RebuildTooLarge
 // naming the size of each part.
-func (s *Session) fitRebuild(events []execution.Event, why, briefing string, room int, redactor execution.Redactor) (string, *briefingFit, error) {
+func (s *Session) fitRebuild(events []execution.Event, why, working string, room int, redactor execution.Redactor) (string, *briefingFit, error) {
 	messages := s.rebuildMessageBudget()
 	render := func(picture string, budget int, shortened bool) string {
 		return redactor.Redact(s.rebuiltContext(events, why, picture, budget, shortened))
 	}
-	rebuilt := render(briefing, messages, false)
-	shortest := briefing
 	var fitted *briefingFit
-	if briefing != "" {
-		target := len(briefing) - (len(rebuilt) - room)
+	shortest := ""
+	if working != "" {
+		start := contextbundle.RebuildContext(working, 0)
+		rebuilt := render(start.Text, messages, false)
+		target := len(start.Text) - (len(rebuilt) - room)
 		for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
-			fit := contextbundle.FitProductContext(briefing, target)
+			fit := contextbundle.RebuildContext(working, target)
 			if !fit.Fits {
 				break
 			}
 			rebuilt = render(fit.Text, messages, true)
 			if len(rebuilt) <= room {
-				return rebuilt, &briefingFit{full: briefing, text: fit.Text, sections: fit.Sections}, nil
+				return rebuilt, &briefingFit{full: working, text: fit.Text, sections: fit.Sections, rebuilt: true}, nil
 			}
 			// Redaction can make the text longer than its bytes before it; take
 			// off what is left over and fit again.
 			target -= len(rebuilt) - room
 		}
-		fit := contextbundle.FitProductContext(briefing, 0)
+		fit := shortestPicture(working, true)
 		shortest = fit.Text
-		fitted = &briefingFit{full: briefing, text: fit.Text, sections: fit.Sections}
+		fitted = &briefingFit{full: working, text: fit.Text, sections: fit.Sections, rebuilt: true}
 	}
+	var rebuilt string
 	for {
 		rebuilt = render(shortest, messages, fitted != nil)
 		if len(rebuilt) <= room {
@@ -302,7 +317,7 @@ func (s *Session) fitRebuild(events []execution.Event, why, briefing string, roo
 	}
 	return "", nil, &RebuildTooLarge{
 		TotalBytes: len(rebuilt) + MaxTurnInputBytes - room, LimitBytes: MaxTurnInputBytes,
-		RebuiltBytes: len(rebuilt), PictureBytes: len(shortest), FullPictureBytes: len(briefing),
+		RebuiltBytes: len(rebuilt), PictureBytes: len(shortest), FullPictureBytes: len(working),
 		TurnBytes: MaxTurnInputBytes - room,
 	}
 }
@@ -323,26 +338,46 @@ func (s *Session) fitTurnBriefing(systemPrompt, prompt string) string {
 	if len(prompt) <= room {
 		return prompt
 	}
-	found, full := s.briefingIn(prompt)
+	found, full, rebuilt := s.briefingIn(prompt)
 	if found == "" {
 		return prompt
 	}
 	at := strings.Index(prompt, found)
 	target := len(found) - (len(prompt) - room)
 	for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
-		fit := contextbundle.FitProductContext(full, target)
+		fit := fitPicture(full, target, rebuilt)
 		if !fit.Fits {
 			break
 		}
 		fitted := prompt[:at] + fit.Text + prompt[at+len(found):]
 		if len(fitted) <= room {
-			s.turnFitted = &briefingFit{full: full, text: fit.Text, sections: fit.Sections}
+			s.turnFitted = &briefingFit{full: full, text: fit.Text, sections: fit.Sections, rebuilt: rebuilt}
 			return fitted
 		}
 		target -= len(fitted) - room
 	}
-	shortest := contextbundle.FitProductContext(full, 0)
+	shortest := shortestPicture(full, rebuilt)
 	return prompt[:at] + shortest.Text + prompt[at+len(found):]
+}
+
+// fitPicture is a picture shortened to target bytes: from what a rebuilt
+// conversation starts from where rebuilt is set, so shortening a rebuild never
+// hands back documents it had left out, and from the whole picture otherwise.
+func fitPicture(full string, target int, rebuilt bool) contextbundle.Fit {
+	if rebuilt {
+		return contextbundle.RebuildContext(full, target)
+	}
+	return contextbundle.FitProductContext(full, target)
+}
+
+// shortestPicture is a picture with every section that may give way given way.
+func shortestPicture(full string, rebuilt bool) contextbundle.Fit {
+	if rebuilt {
+		// Any bound above zero lets the product intent give way as well; one byte
+		// lets everything that may.
+		return contextbundle.RebuildContext(full, 1)
+	}
+	return contextbundle.FitProductContext(full, 0)
 }
 
 // RebuildTooLarge is a turn whose rebuilt conversation does not fit beside the
@@ -372,9 +407,14 @@ func (e *RebuildTooLarge) Error() string {
 type rebuildInput struct {
 	systemPrompt string
 	prompt       string
-	why          string
+	// sent is the turn's prompt as it follows the rebuild: prompt, with a
+	// refresh carried as changes taken out (withoutCarriedChanges).
+	sent string
+	why  string
 	// fitted is the picture as the rebuild carried it, where the rebuild had
 	// to shorten it to fit beside the turn; nil where it carried it whole.
+	// A rebuild records here the picture it carried, which starts from
+	// contextbundle.RebuildContext.
 	fitted *briefingFit
 }
 
@@ -408,7 +448,7 @@ func (s *Session) rebuildMessageBudget() int {
 // way.
 func (s *Session) shrinkRebuild(request backend.RunRequest) (backend.RunRequest, bool) {
 	from := s.rebuiltFrom
-	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.prompt) {
+	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.sent) {
 		return request, false
 	}
 	s.rebuiltMessageBytes = s.rebuildMessageBudget() / 2
@@ -510,7 +550,8 @@ const (
 //
 // A refresh carried as changes is the exception: what moved means nothing to a
 // provider that never held the picture it moved from, so the rebuild carries the
-// whole of the new picture and the turn's own prompt says what in it is new.
+// new picture, starting from what contextbundle.RebuildContext keeps of it, and
+// the changes are taken out of the turn's own prompt (withoutCarriedChanges).
 func (s *Session) workingBriefing() string {
 	if s.refresh != nil && s.carriedChanges {
 		return strings.TrimSpace(s.refresh.briefing.Text)

@@ -19,22 +19,31 @@ import (
 )
 
 // overLimitBriefing is a picture that does not fit within MaxTurnInputBytes on
-// its own, made of documents that may give way around fixed sections and the
-// standing goals, which may not.
+// its own, made of product intent that may give way around fixed sections and
+// the standing goals, which may not. It is product intent because that is what
+// a rebuilt conversation keeps of a picture; every other document it leaves
+// out from the start (contextbundle.RebuildContext).
 func overLimitBriefing(t *testing.T) string {
 	t.Helper()
-	return largeBriefing(t, MaxTurnInputBytes+(1<<20))
+	return largeBriefingOf(t, MaxTurnInputBytes+(1<<20), "## "+contextbundle.IntentHeading+": docs/product/large-")
 }
 
 // largeBriefing is a picture carrying at least size bytes of designs that may
 // give way, beside fixed sections and the standing goals, which may not.
 func largeBriefing(t *testing.T, size int) string {
 	t.Helper()
+	return largeBriefingOf(t, size, "## Design: docs/designs/large-")
+}
+
+// largeBriefingOf is largeBriefing with sections opened by heading, followed
+// by a name of their own.
+func largeBriefingOf(t *testing.T, size int, heading string) string {
+	t.Helper()
 	briefing := assembledBriefing(t, 0, 0, 0)
 	filler := strings.Repeat("a design paragraph that may give way when the picture is too large\n", 1<<10)
 	var designs strings.Builder
 	for index := 0; designs.Len() < size; index++ {
-		designs.WriteString("## Design: docs/designs/large-" + string(rune('a'+index%26)) + string(rune('a'+index/26)) + ".md\n\n")
+		designs.WriteString(heading + string(rune('a'+index%26)) + string(rune('a'+index/26)) + ".md\n\n")
 		designs.WriteString(filler)
 		designs.WriteString("\n")
 	}
@@ -87,7 +96,7 @@ func TestARebuildOverTheTurnLimitIsShortenedAndTheTurnIsSent(t *testing.T) {
 	if size := len(asked.SystemPrompt) + len(asked.Prompt); size > MaxTurnInputBytes {
 		t.Fatalf("the turn sent is %d bytes, want it within %d", size, MaxTurnInputBytes)
 	}
-	for _, want := range []string{rebuiltPictureShortened, contextbundle.FittedHeading, standingGoalsLine,
+	for _, want := range []string{rebuiltPictureShortened, contextbundle.RebuildHeading, standingGoalsLine,
 		"Current work stays in the briefing", "Two goals, then.", "and after that?"} {
 		if !strings.Contains(asked.Prompt, want) {
 			t.Fatalf("the rebuilt turn lacks %q", want)

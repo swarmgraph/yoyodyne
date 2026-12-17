@@ -797,6 +797,17 @@ func (p pendingRefresh) changesPrompt(changes string) string {
 	return p.framed(changesLead, changes)
 }
 
+// rebuiltLead stands in for the changes of a refresh in a turn rebuilt from the
+// record, whose rebuild already carries the new picture; see
+// withoutCarriedChanges.
+const rebuiltLead = "The picture this conversation is rebuilt with, above, is taken from that re-read, with the documents it leaves out listed at its end, so what changed in it is not repeated here."
+
+// rebuiltPrompt frames a refresh whose picture the rebuild in front of the
+// turn already carries.
+func (p pendingRefresh) rebuiltPrompt() string {
+	return p.framed(rebuiltLead, "")
+}
+
 func (p pendingRefresh) framed(lead, body string) string {
 	var prompt strings.Builder
 	prompt.WriteString("# Refreshed product context\n\n")

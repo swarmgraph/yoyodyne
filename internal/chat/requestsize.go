@@ -181,6 +181,18 @@ type briefingFit struct {
 	full     string
 	text     string
 	sections []contextbundle.FittedSection
+	// rebuilt says text is what a rebuilt conversation carries, which starts
+	// from contextbundle.RebuildContext rather than from the whole picture, and
+	// is shortened again from there.
+	rebuilt bool
+}
+
+// carried is the picture text a request carries, and empty for none.
+func (f *briefingFit) carried() string {
+	if f == nil {
+		return ""
+	}
+	return f.text
 }
 
 // maxBriefingFitAttempts bounds how often a fitted briefing is measured again.
@@ -193,14 +205,14 @@ const maxBriefingFitAttempts = 4
 // briefing or where the briefing's fixed sections alone do not fit; the fit is
 // then the shortest briefing there is, for naming sizes.
 func (s *Session) fitBriefing(sizer backend.RequestSizer, request backend.RunRequest, size, budget int) (backend.RunRequest, briefingFit, bool) {
-	found, full := s.briefingIn(request.Prompt)
+	found, full, rebuilt := s.briefingIn(request.Prompt)
 	if found == "" {
 		return request, briefingFit{}, false
 	}
 	at := strings.Index(request.Prompt, found)
 	target := len(found) - (size - budget)
 	for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
-		fit := contextbundle.FitProductContext(full, target)
+		fit := fitPicture(full, target, rebuilt)
 		if !fit.Fits {
 			break
 		}
@@ -208,11 +220,11 @@ func (s *Session) fitBriefing(sizer backend.RequestSizer, request backend.RunReq
 		candidate.Prompt = request.Prompt[:at] + fit.Text + request.Prompt[at+len(found):]
 		measured, _ := sizer.RequestSize(candidate)
 		if measured <= budget {
-			return candidate, briefingFit{full: full, text: fit.Text, sections: fit.Sections}, true
+			return candidate, briefingFit{full: full, text: fit.Text, sections: fit.Sections, rebuilt: rebuilt}, true
 		}
 		target -= measured - budget
 	}
-	return request, briefingFit{full: full, text: contextbundle.FitProductContext(full, 0).Text}, false
+	return request, briefingFit{full: full, text: shortestPicture(full, rebuilt).Text, rebuilt: rebuilt}, false
 }
 
 // briefingIn is the picture a request's prompt carries, as it appears there,
@@ -222,7 +234,7 @@ func (s *Session) fitBriefing(sizer backend.RequestSizer, request backend.RunReq
 // the one fitted, so a picture is never mistaken for part of a longer one, and
 // a shortened one is fitted again from the whole picture rather than from
 // itself, so its list of what gave way is written once.
-func (s *Session) briefingIn(prompt string) (found, full string) {
+func (s *Session) briefingIn(prompt string) (found, full string, rebuilt bool) {
 	candidates := []string{s.options.Briefing.Text}
 	if s.carried != nil {
 		candidates = append(candidates, s.carried.Text)
@@ -238,12 +250,12 @@ func (s *Session) briefingIn(prompt string) (found, full string) {
 		}
 	}
 	if from := s.rebuiltFrom; found == "" && from != nil && from.fitted != nil && strings.Contains(prompt, from.fitted.text) {
-		found, full = from.fitted.text, from.fitted.full
+		found, full, rebuilt = from.fitted.text, from.fitted.full, from.fitted.rebuilt
 	}
 	if fitted := s.turnFitted; found == "" && fitted != nil && strings.Contains(prompt, fitted.text) {
-		found, full = fitted.text, fitted.full
+		found, full, rebuilt = fitted.text, fitted.full, fitted.rebuilt
 	}
-	return found, full
+	return found, full, rebuilt
 }
 
 // shortenRequest uses the existing reconstruction, oldest messages first. Keep
@@ -252,7 +264,7 @@ func (s *Session) briefingIn(prompt string) (found, full string) {
 // messages; zero retains the existing default for turns not shortened here.
 func (s *Session) shortenRequest(request backend.RunRequest) (backend.RunRequest, bool, error) {
 	from := s.rebuiltFrom
-	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.prompt) {
+	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.sent) {
 		return request, false, nil
 	}
 	for s.rebuildMessageBudget() > 0 {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -319,6 +320,99 @@ func TestARebuiltTurnCarriesTheWholePictureAChangeRefersTo(t *testing.T) {
 	}
 	if got := session.workingBriefing(); got != strings.TrimSpace(second) {
 		t.Fatalf("the rebuilt briefing = %d bytes, want the whole of the new picture", len(got))
+	}
+}
+
+// changedPicture is an assembled product context of about 2.6 MB whose first
+// changed shipped documents carry version on every line, so a refresh from one
+// version to another moves most of the picture: what a picture many landings
+// old looks like beside the one that replaces it.
+func changedPicture(version string, changed int) string {
+	var picture strings.Builder
+	picture.WriteString("# Product context\n\nThe sections below are the product as this repository records it today.\n")
+	picture.WriteString("\n## Specification: docs/product/brief.md\n\n# Brief\n\n## Goals\n\nRun development nearly autonomously.\n")
+	for document := 0; document < 100; document++ {
+		fmt.Fprintf(&picture, "\n### Shipped documentation: docs/shipped-%03d.md\n\n# Shipped %d\n\n", document, document)
+		stamp := "today"
+		if document < changed {
+			stamp = version
+		}
+		for line := 0; line < 380; line++ {
+			fmt.Fprintf(&picture, "Line %d of shipped document %d, which says what the product does %s.\n", line, document, stamp)
+		}
+	}
+	picture.WriteString("\n## Beads work items\n\n- yoyodyne-ifd.1 [open, p1] One\n")
+	return picture.String()
+}
+
+// A turn carrying a refresh as changes whose session has to be compacted is
+// rebuilt from the new picture and carries the changes no longer. The rebuild
+// starts from what a recurring pass starts from: the product intent and the
+// work items whole, and the other documents left out and listed. The
+// conversation's first turn still carries the whole picture. Sending the whole
+// picture and the changes to it together is what put the architect's compacted
+// turn past the limit on one turn's input.
+func TestACompactedTurnAfterARefreshCarriesThePictureOnce(t *testing.T) {
+	t.Parallel()
+
+	first := changedPicture("on the first reading", 60)
+	second := changedPicture("on the second reading", 60)
+	changes := pictureChanges(first, second)
+	if len(changes) >= len(second) || len(second)+len(changes) <= MaxTurnInputBytes || len(second)+maxRebuiltContextBytes >= MaxTurnInputBytes-(256<<10) {
+		t.Fatalf("pictures of %d bytes with %d bytes of changes, want the two together past the limit of %d and the picture alone well within it",
+			len(second), len(changes), MaxTurnInputBytes)
+	}
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "old", ResolvedModel: "claude-opus-5", FinalText: "Briefed."},
+		{SessionID: "old", ResolvedModel: "claude-opus-5", FinalText: "Nothing to save."},
+		{SessionID: "new", ResolvedModel: "claude-opus-5", FinalText: "Reconciled."},
+	}}
+	ground := &fakeGround{}
+	options := compactingOptions(t, t.TempDir(), provider, 1)
+	options.Ground = ground
+	options.Briefing = Briefing{Text: first, GatheredAt: gatheredAt, Commit: "a1a1a1a1a1a1a1a1"}
+	session := openTestSession(t, options)
+	if _, err := session.Send(context.Background(), "first"); err != nil {
+		t.Fatalf("first Send() error = %v", err)
+	}
+	if !strings.Contains(provider.requests[0].Prompt, first) {
+		t.Fatal("the conversation's first turn does not carry the whole picture")
+	}
+	ground.movement = Movement{Commits: 30}
+	ground.briefing = Briefing{Text: second, GatheredAt: fixedClock{}.Now(), Commit: "b2b2b2b2b2b2b2b2"}
+	if _, err := session.Send(context.Background(), "second"); err != nil {
+		t.Fatalf("second Send() error = %v, want the compacted turn sent", err)
+	}
+	if len(provider.requests) != 3 {
+		t.Fatalf("the provider was asked %d time(s), want the first turn, the save, and the compacted turn", len(provider.requests))
+	}
+	asked := provider.requests[2]
+	if asked.SessionID != "" || !strings.HasPrefix(asked.Prompt, rebuiltContextHeader) {
+		t.Fatalf("the second turn resumed %q, want it compacted and rebuilt from the record", asked.SessionID)
+	}
+	start := contextbundle.RebuildContext(strings.TrimSpace(second), 0).Text
+	if !strings.Contains(asked.Prompt, start) || !strings.Contains(asked.Prompt, contextbundle.RebuildHeading) {
+		t.Fatal("the compacted turn does not start from the new picture with the documents it leaves out listed")
+	}
+	for _, want := range []string{"Run development nearly autonomously.", "yoyodyne-ifd.1 [open, p1] One", "- docs/shipped-000.md (shipped documentation, ", "- docs/shipped-099.md (shipped documentation, "} {
+		if !strings.Contains(asked.Prompt, want) {
+			t.Fatalf("the compacted turn lacks %q", want)
+		}
+	}
+	if strings.Contains(asked.Prompt, "on the second reading.") || strings.Contains(asked.Prompt, "Line 0 of shipped document 70") {
+		t.Fatal("the compacted turn carries the shipped documentation, want it left out and listed")
+	}
+	if strings.Contains(asked.Prompt, changesLead) || strings.Contains(asked.Prompt, "## Changed") {
+		t.Fatal("the compacted turn carries the refresh's changes beside the whole picture they describe")
+	}
+	if !strings.Contains(asked.Prompt, rebuiltLead) || !strings.Contains(asked.Prompt, "second") {
+		t.Fatal("the compacted turn does not say the picture above is the re-read, or lost the message it answers")
+	}
+	if strings.Contains(asked.Prompt, rebuiltPictureShortened) {
+		t.Fatal("the compacted turn's picture was shortened, want it to fit whole")
+	}
+	if size := len(asked.SystemPrompt) + len(asked.Prompt); size > len(start)+maxRebuiltContextBytes+(64<<10) {
+		t.Fatalf("the compacted turn is %d bytes, want about what a rebuild starts from (%d) and what was said", size, len(start))
 	}
 }
 
