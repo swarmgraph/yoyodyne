@@ -322,6 +322,85 @@ func TestARebuiltTurnCarriesTheWholePictureAChangeRefersTo(t *testing.T) {
 	}
 }
 
+// changedPicture is an assembled product context of about 2.6 MB whose first
+// changed shipped documents carry version on every line, so a refresh from one
+// version to another moves most of the picture: what a picture many landings
+// old looks like beside the one that replaces it.
+func changedPicture(version string, changed int) string {
+	var picture strings.Builder
+	picture.WriteString("# Product context\n\nThe sections below are the product as this repository records it today.\n")
+	picture.WriteString("\n## Specification: docs/product/brief.md\n\n# Brief\n\n## Goals\n\nRun development nearly autonomously.\n")
+	for document := 0; document < 100; document++ {
+		fmt.Fprintf(&picture, "\n### Shipped documentation: docs/shipped-%03d.md\n\n# Shipped %d\n\n", document, document)
+		stamp := "today"
+		if document < changed {
+			stamp = version
+		}
+		for line := 0; line < 380; line++ {
+			fmt.Fprintf(&picture, "Line %d of shipped document %d, which says what the product does %s.\n", line, document, stamp)
+		}
+	}
+	picture.WriteString("\n## Beads work items\n\n- yoyodyne-ifd.1 [open, p1] One\n")
+	return picture.String()
+}
+
+// A turn carrying a refresh as changes whose session has to be compacted is
+// rebuilt with the whole of the new picture in front of it, and carries the
+// changes no longer: the provider is handed the picture once. Sending both is
+// what put the architect's compacted turn past the limit on one turn's input,
+// where the picture alone fits beside the turn without being shortened.
+func TestACompactedTurnAfterARefreshCarriesThePictureOnce(t *testing.T) {
+	t.Parallel()
+
+	first := changedPicture("on the first reading", 60)
+	second := changedPicture("on the second reading", 60)
+	changes := pictureChanges(first, second)
+	if len(changes) >= len(second) || len(second)+len(changes) <= MaxTurnInputBytes || len(second)+maxRebuiltContextBytes >= MaxTurnInputBytes-(256<<10) {
+		t.Fatalf("pictures of %d bytes with %d bytes of changes, want the two together past the limit of %d and the picture alone well within it",
+			len(second), len(changes), MaxTurnInputBytes)
+	}
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "old", ResolvedModel: "claude-opus-5", FinalText: "Briefed."},
+		{SessionID: "old", ResolvedModel: "claude-opus-5", FinalText: "Nothing to save."},
+		{SessionID: "new", ResolvedModel: "claude-opus-5", FinalText: "Reconciled."},
+	}}
+	ground := &fakeGround{}
+	options := compactingOptions(t, t.TempDir(), provider, 1)
+	options.Ground = ground
+	options.Briefing = Briefing{Text: first, GatheredAt: gatheredAt, Commit: "a1a1a1a1a1a1a1a1"}
+	session := openTestSession(t, options)
+	if _, err := session.Send(context.Background(), "first"); err != nil {
+		t.Fatalf("first Send() error = %v", err)
+	}
+	ground.movement = Movement{Commits: 30}
+	ground.briefing = Briefing{Text: second, GatheredAt: fixedClock{}.Now(), Commit: "b2b2b2b2b2b2b2b2"}
+	if _, err := session.Send(context.Background(), "second"); err != nil {
+		t.Fatalf("second Send() error = %v, want the compacted turn sent", err)
+	}
+	if len(provider.requests) != 3 {
+		t.Fatalf("the provider was asked %d time(s), want the first turn, the save, and the compacted turn", len(provider.requests))
+	}
+	asked := provider.requests[2]
+	if asked.SessionID != "" || !strings.HasPrefix(asked.Prompt, rebuiltContextHeader) {
+		t.Fatalf("the second turn resumed %q, want it compacted and rebuilt from the record", asked.SessionID)
+	}
+	if !strings.Contains(asked.Prompt, strings.TrimSpace(second)) {
+		t.Fatal("the compacted turn does not carry the whole of the new picture")
+	}
+	if strings.Contains(asked.Prompt, changesLead) || strings.Contains(asked.Prompt, "## Changed") {
+		t.Fatal("the compacted turn carries the refresh's changes beside the whole picture they describe")
+	}
+	if !strings.Contains(asked.Prompt, rebuiltLead) || !strings.Contains(asked.Prompt, "second") {
+		t.Fatal("the compacted turn does not say the picture above is the re-read, or lost the message it answers")
+	}
+	if strings.Contains(asked.Prompt, rebuiltPictureShortened) {
+		t.Fatal("the compacted turn's picture was shortened, want it to fit whole")
+	}
+	if size := len(asked.SystemPrompt) + len(asked.Prompt); size > len(second)+maxRebuiltContextBytes+(64<<10) {
+		t.Fatalf("the compacted turn is %d bytes, want about the picture and what was said (%d)", size, len(second))
+	}
+}
+
 func TestPictureChangesNameWhatMovedAndNothingElse(t *testing.T) {
 	t.Parallel()
 

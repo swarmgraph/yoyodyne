@@ -92,9 +92,12 @@ that is gone by name. Every section not named is as the agent was last given it,
 and the framing tells it so. The turn after a refresh is as large as what moved
 rather than as large as the product. A conversation that has nothing to compare
 against — one begun before the text was kept — gets the whole picture once, and
-changes after that; and a turn rebuilt for a provider holding no session is
-given the whole picture in front of the changes, since changes mean nothing to a
-provider that never held what they changed.
+changes after that; and a turn rebuilt for a provider holding no session, or
+for a compacted session, is given the whole new picture instead of the changes,
+since changes mean nothing to a provider that never held what they changed. The
+turn then carries only a short note saying the picture in front of it is the
+re-read, so the picture is sent once rather than once whole and again as
+changes.
 
 **A session is compacted before it outgrows the request.** Smaller turns slow a
 session's growth without bounding it, and the provider's own compaction triggers

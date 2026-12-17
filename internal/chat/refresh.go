@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
 // changesLead tells the role how to read a refresh carried as changes. It is
@@ -59,7 +60,28 @@ func (s *Session) refreshPrompt() string {
 		return s.refresh.prompt()
 	}
 	s.carriedChanges = true
-	return s.refresh.changesPrompt(changes)
+	s.carriedChangesPrompt = s.refresh.changesPrompt(changes)
+	return s.carriedChangesPrompt
+}
+
+// withoutCarriedChanges is the turn's prompt as a rebuild sends it: where the
+// turn carries a refresh as changes, the rebuild in front of it carries the
+// whole of the new picture (workingBriefing), so the changes are replaced by a
+// short note saying so. Sending both puts the picture in one request nearly
+// twice over, because changes measured against a picture many landings old are
+// nearly as large as the picture itself. The prompt was redacted before
+// it reached the rebuild, so the changes are looked for as they were written and
+// as redaction left them; a prompt holding neither is sent as it is.
+func (s *Session) withoutCarriedChanges(prompt string, redactor execution.Redactor) string {
+	if !s.carriedChanges || s.carriedChangesPrompt == "" || s.refresh == nil {
+		return prompt
+	}
+	for _, changes := range []string{s.carriedChangesPrompt, redactor.Redact(s.carriedChangesPrompt)} {
+		if at := strings.Index(prompt, changes); at >= 0 {
+			return prompt[:at] + s.refresh.rebuiltPrompt() + prompt[at+len(changes):]
+		}
+	}
+	return prompt
 }
 
 // pictureSection is one section of an assembled product context: the heading

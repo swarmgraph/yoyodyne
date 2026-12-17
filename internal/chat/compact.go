@@ -288,6 +288,11 @@ func (s *Session) compact(systemPrompt, prompt string, due compaction) (string, 
 		)
 	}
 	payload["rebuilt_bytes"] = len(rebuilt) - len(prompt)
+	if from := s.rebuiltFrom; from != nil {
+		// The turn follows the rebuild without a refresh's changes where the
+		// rebuild carries the whole picture; see withoutCarriedChanges.
+		payload["rebuilt_bytes"] = len(rebuilt) - len(from.sent)
+	}
 	if from := s.rebuiltFrom; from != nil && from.fitted != nil {
 		payload["briefing_bytes"] = len(from.fitted.full)
 		payload["briefing_fitted_bytes"] = len(from.fitted.text)

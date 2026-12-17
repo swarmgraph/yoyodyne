@@ -252,7 +252,7 @@ func (s *Session) briefingIn(prompt string) (found, full string) {
 // messages; zero retains the existing default for turns not shortened here.
 func (s *Session) shortenRequest(request backend.RunRequest) (backend.RunRequest, bool, error) {
 	from := s.rebuiltFrom
-	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.prompt) {
+	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.sent) {
 		return request, false, nil
 	}
 	for s.rebuildMessageBudget() > 0 {

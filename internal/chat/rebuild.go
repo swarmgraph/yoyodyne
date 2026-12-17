@@ -228,15 +228,18 @@ func (s *Session) rebuiltPrompt(systemPrompt, prompt, why string) (string, error
 		// rebuild and nothing missing, so the request stands as it is.
 		return prompt, nil
 	}
+	// The rebuild carries the whole of a refreshed picture, so the turn does not
+	// carry its changes as well.
+	sent := s.withoutCarriedChanges(prompt, redactor)
 	var fitted *briefingFit
-	if room := MaxTurnInputBytes - len(systemPrompt) - len(prompt); len(rebuilt) > room {
+	if room := MaxTurnInputBytes - len(systemPrompt) - len(sent); len(rebuilt) > room {
 		rebuilt, fitted, err = s.fitRebuild(events, why, briefing, room, redactor)
 		if err != nil {
 			return prompt, err
 		}
 	}
-	s.rebuiltFrom = &rebuildInput{systemPrompt: systemPrompt, prompt: prompt, why: why, fitted: fitted}
-	return rebuilt + prompt, nil
+	s.rebuiltFrom = &rebuildInput{systemPrompt: systemPrompt, prompt: prompt, sent: sent, why: why, fitted: fitted}
+	return rebuilt + sent, nil
 }
 
 // fitRebuild makes a rebuild that does not fit beside the turn within
@@ -372,7 +375,10 @@ func (e *RebuildTooLarge) Error() string {
 type rebuildInput struct {
 	systemPrompt string
 	prompt       string
-	why          string
+	// sent is the turn's prompt as it follows the rebuild: prompt, with a
+	// refresh carried as changes taken out (withoutCarriedChanges).
+	sent string
+	why  string
 	// fitted is the picture as the rebuild carried it, where the rebuild had
 	// to shorten it to fit beside the turn; nil where it carried it whole.
 	fitted *briefingFit
@@ -408,7 +414,7 @@ func (s *Session) rebuildMessageBudget() int {
 // way.
 func (s *Session) shrinkRebuild(request backend.RunRequest) (backend.RunRequest, bool) {
 	from := s.rebuiltFrom
-	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.prompt) {
+	if from == nil || !strings.HasPrefix(request.Prompt, rebuiltContextHeader) || !strings.HasSuffix(request.Prompt, from.sent) {
 		return request, false
 	}
 	s.rebuiltMessageBytes = s.rebuildMessageBudget() / 2
@@ -510,7 +516,8 @@ const (
 //
 // A refresh carried as changes is the exception: what moved means nothing to a
 // provider that never held the picture it moved from, so the rebuild carries the
-// whole of the new picture and the turn's own prompt says what in it is new.
+// whole of the new picture and the changes are taken out of the turn's own
+// prompt (withoutCarriedChanges).
 func (s *Session) workingBriefing() string {
 	if s.refresh != nil && s.carriedChanges {
 		return strings.TrimSpace(s.refresh.briefing.Text)
