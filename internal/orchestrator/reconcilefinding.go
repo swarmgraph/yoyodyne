@@ -200,6 +200,9 @@ func (r Reconciler) maintainRunFindings(ctx context.Context, recorded runstate.S
 		return result, true
 	}
 	defer lease.Release()
+	// What the run still holds once maintained is what the sweep's count of
+	// failing cleanups reads for a refusal no step tried (maintenancetasks.go).
+	defer func() { r.noteStanding(state) }()
 	r = r.forDocument(state)
 	result.WorkItemID = state.WorkItemID
 	result.WorkItemTitle = state.WorkItemTitle

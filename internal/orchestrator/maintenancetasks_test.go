@@ -2,6 +2,8 @@ package orchestrator
 
 import (
 	"context"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -193,5 +195,156 @@ func TestTheDevelopmentManagersDecisionsDecideWhetherAHandedOnCleanUpIsTried(t *
 	}
 	if pass := stopped.FinishMaintenanceTasks(context.Background()); len(pass.Stopped) != 1 || len(pass.PutOff) != 0 {
 		t.Fatalf("the stopped clean-up's pass = %+v, want it listed as stopped", pass)
+	}
+}
+
+// standingRuns is the run store as the count reads every recorded run: the
+// runs it holds are what Recorded and Read answer, as they stand when asked.
+type standingRuns struct {
+	ReconcileStore
+	runs []runstate.State
+}
+
+func (s *standingRuns) Recorded() ([]runstate.State, error) { return slices.Clone(s.runs), nil }
+
+func (s *standingRuns) Read(runID string) (runstate.State, error) {
+	for _, run := range s.runs {
+		if run.RunID == runID {
+			return run, nil
+		}
+	}
+	return runstate.State{}, os.ErrNotExist
+}
+
+func (s *standingRuns) AdoptRun(_ context.Context, runID string) (runstate.State, *runstate.Lease, error) {
+	state, err := s.Read(runID)
+	return state, nil, err
+}
+
+// closedItems lists the given items as the tracker's closed work.
+type closedItems struct{ ids []string }
+
+func (c closedItems) List(_ context.Context, status string) ([]beads.WorkItem, error) {
+	var items []beads.WorkItem
+	if status == "closed" {
+		for _, id := range c.ids {
+			items = append(items, beads.WorkItem{ID: id, Status: "closed"})
+		}
+	}
+	return items, nil
+}
+
+func (closedItems) Show(_ context.Context, id string) (beads.WorkItem, error) {
+	return beads.WorkItem{ID: id, Status: "closed"}, nil
+}
+
+// standingPass is one maintenance pass in which no step tries any run: only the
+// findings' own maintenance, which visits every run holding one, sees them.
+func standingPass(t *testing.T, store *runstate.MaintenanceTaskStore, runs *standingRuns, tracker *maintenanceTracker, reports *maintenanceReports, at time.Time) MaintenanceTaskPass {
+	t.Helper()
+	reconciler := Reconciler{
+		Tracker: tracker, Store: runs, Worktrees: maintenanceWorktrees{}, Clock: fixedClock{at: at},
+		ClosedListing:    &ClosedListing{Tracker: closedItems{ids: []string{"yoyodyne-ifd.435.10"}}},
+		MaintenanceTasks: &MaintenanceTasks{Record: store, Reports: reports, Build: "0364141b2c3d", Attribution: report.Attribution{ProductID: "yoyodyne", RepositoryID: "yoyodyne"}},
+	}
+	reconciler.BeginMaintenanceTasks(context.Background())
+	if _, err := reconciler.maintainReconcileFindings(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	pass := reconciler.FinishMaintenanceTasks(context.Background())
+	if pass.Problem != "" {
+		t.Fatalf("the pass at %s: %s", at, pass.Problem)
+	}
+	return pass
+}
+
+// A refusal on an ended run of a closed item that no step of the sweep tries
+// any more is counted as it stands: the third pass hands it to the development
+// manager in one report naming the run, the item, and the refusal, later passes
+// within the day do not count it again, and her "stop-cleanup" is recorded
+// saying what it leaves in place, after which no pass counts it. The same
+// refusal on an open item's run is never counted, since its item's own
+// settlement is still to come.
+func TestARefusalNoStepTriesOnAClosedItemIsHandedOnAndStoppedByDecision(t *testing.T) {
+	t.Parallel()
+	store, err := runstate.NewMaintenanceTaskStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusal := "read yoyodyne-ifd.435.10 to learn whether its escalation has ended: bd show failed with status timed_out and exit code -1: "
+	runs := &standingRuns{runs: []runstate.State{
+		{RunID: "run-07feebbec78b3ecfad49142cfcfc4853", WorkItemID: "yoyodyne-ifd.435.10", Status: runstate.StatusFailed,
+			ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileEscalation, Problem: refusal}}},
+		{RunID: "run-0123abcd", WorkItemID: "yoyodyne-ifd.430.99", Status: runstate.StatusFailed,
+			ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed"}}},
+	}}
+	tracker, reports := &maintenanceTracker{}, &maintenanceReports{}
+	start := time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)
+	for index := range runstate.MaintenanceTaskPassesBeforeHandOff {
+		pass := standingPass(t, store, runs, tracker, reports, start.Add(time.Duration(index)*time.Hour))
+		if want := index == runstate.MaintenanceTaskPassesBeforeHandOff-1; (len(pass.HandedOn) == 1) != want || (len(reports.filed) == 1) != want {
+			t.Fatalf("pass %d handed on %v with %d reports, want a hand-off only on the third", index+1, pass.HandedOn, len(reports.filed))
+		}
+		if pass.Failing != 1 {
+			t.Fatalf("pass %d counts %d failing cleanups, want only the closed item's", index+1, pass.Failing)
+		}
+	}
+	filed := reports.filed[0]
+	if filed.For != domain.RoleDevelopmentManager || filed.RunID != "run-07feebbec78b3ecfad49142cfcfc4853" || filed.WorkItemID != "yoyodyne-ifd.435.10" ||
+		!strings.Contains(filed.Message, "bd show failed with status timed_out") || !strings.Contains(filed.Message, "no step of the maintenance pass tries this again") {
+		t.Fatalf("the hand-off = %+v, want one report to the development manager naming the run, the item, and the refusal as it stands", filed)
+	}
+
+	later := standingPass(t, store, runs, tracker, reports, start.Add(4*time.Hour))
+	record, err := store.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(later.PutOff) != 1 || len(record.Tasks) != 1 || record.Tasks[0].Passes != runstate.MaintenanceTaskPassesBeforeHandOff || len(reports.filed) != 1 {
+		t.Fatalf("the pass after the hand-off = %+v with %+v, want it put off and not counted again", later, record.Tasks)
+	}
+
+	decided, err := store.Decide("run-07feebbec78b3ecfad49142cfcfc4853", runstate.MaintenanceTaskDecision{
+		Decision: runstate.MaintenanceDecisionStop, Reason: "the item closed long ago; nothing is owed", DecidedBy: "the development manager", At: start.Add(5 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decided) != 1 || decided[0].Decision == nil ||
+		!strings.Contains(decided[0].Decision.LeftInPlace, "the item is not told that the escalation of its run ended") ||
+		!strings.Contains(decided[0].Decision.LeftInPlace, "bd show failed") {
+		t.Fatalf("the stop = %+v, want it to say what it leaves in place", decided)
+	}
+	if says := decided[0].Says(); !strings.Contains(says, "left in place:") {
+		t.Fatalf("a stopped clean-up says %q, want what it left in place", says)
+	}
+	stopped := standingPass(t, store, runs, tracker, reports, start.Add(5*24*time.Hour))
+	if record, _ = store.Read(); len(stopped.Stopped) != 1 || record.Tasks[0].Passes != runstate.MaintenanceTaskPassesBeforeHandOff || len(reports.filed) != 1 {
+		t.Fatalf("five days after the stop the pass = %+v with %+v, want it stopped and never counted again", stopped, record.Tasks)
+	}
+}
+
+// A refusal counted as it stands that later settles — its run's record no
+// longer holding it — is cleared, and where it had been handed on its item is
+// told it no longer fails.
+func TestARefusalCountedAsItStandsClearsOnceItsSettlementSucceeds(t *testing.T) {
+	t.Parallel()
+	store, err := runstate.NewMaintenanceTaskStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := &standingRuns{runs: []runstate.State{{RunID: "run-07feebbec78b3ecfad49142cfcfc4853", WorkItemID: "yoyodyne-ifd.435.10", Status: runstate.StatusFailed,
+		ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed with exit code -1"}}}}}
+	tracker, reports := &maintenanceTracker{}, &maintenanceReports{}
+	start := time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)
+	for index := range runstate.MaintenanceTaskPassesBeforeHandOff {
+		standingPass(t, store, runs, tracker, reports, start.Add(time.Duration(index)*time.Hour))
+	}
+	if len(reports.filed) != 1 {
+		t.Fatalf("%d reports filed, want the hand-off", len(reports.filed))
+	}
+	runs.runs[0].ReconcileFindings = nil
+	pass := standingPass(t, store, runs, tracker, reports, start.Add(4*time.Hour))
+	if len(pass.Cleared) != 1 || pass.Failing != 0 || len(tracker.notes) != 1 || !strings.Contains(tracker.notes[0], "no longer fails") {
+		t.Fatalf("the pass after it settled = %+v, notes %v, want it cleared and its item told", pass, tracker.notes)
 	}
 }
