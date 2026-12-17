@@ -73,12 +73,12 @@ func runDoctorWith(ctx context.Context, args []string, stdout, stderr io.Writer,
 		StoreHolders:   probes.StoreHolders,
 		ProcessRunning: probes.ProcessRunning,
 		Getenv:         os.Getenv,
-		UserHomeDir: os.UserHomeDir,
-		GOOS:        runtime.GOOS,
-		Version:     version,
-		Build:       buildinfo.Commit(),
-		Load:        func() (config.Resolved, error) { return loadConfiguration(*configPath) },
-		Locate:      func() (string, error) { return configurationPath(*configPath) },
+		UserHomeDir:    os.UserHomeDir,
+		GOOS:           runtime.GOOS,
+		Version:        version,
+		Build:          buildinfo.Commit(),
+		Load:           func() (config.Resolved, error) { return loadConfiguration(*configPath) },
+		Locate:         func() (string, error) { return configurationPath(*configPath) },
 	})
 
 	if *jsonOutput {
