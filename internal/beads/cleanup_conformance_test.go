@@ -319,7 +319,14 @@ func TestTimeoutHolderConformance(t *testing.T) {
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
 
-	caller := Client{Runner: execution.OSProcessRunner{}, Dir: project, Timeout: 3 * time.Second, listingPause: func(context.Context, time.Duration) bool { return false }}
+	// What is held to here is the account naming the holder, not how fast lsof
+	// answers. lsof looks through every process's open files, and on a machine
+	// busy with the whole race suite it has taken longer than the five seconds
+	// the harness gives it, so the account said lsof did not answer instead.
+	// The question is given the tracker's own limit here, which no lsof on a
+	// store this small comes near.
+	caller := Client{Runner: execution.OSProcessRunner{}, Dir: project, Timeout: 3 * time.Second, holderLookup: DefaultTimeout,
+		listingPause: func(context.Context, time.Duration) bool { return false }}
 	_, err = caller.Show(context.Background(), ids[0])
 	if err == nil || !timedOut(err) {
 		t.Fatalf("Show() behind a held lock error = %v, want it stopped at its limit", err)

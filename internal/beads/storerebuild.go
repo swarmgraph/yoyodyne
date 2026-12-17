@@ -486,7 +486,7 @@ func issuePrefix(records map[string]string) (string, error) {
 // store open, and why
 // that could not be told where it could not.
 func (c Client) storeHolders(ctx context.Context, database string) ([]StoreHolder, string) {
-	lookup, cancel := context.WithTimeout(ctx, holderLookupTimeout)
+	lookup, cancel := context.WithTimeout(ctx, c.holderLookupLimit())
 	defer cancel()
 	holders, err := c.holdersFinder().Holders(lookup, database)
 	if err != nil {

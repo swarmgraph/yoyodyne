@@ -205,7 +205,7 @@ func (c Client) ServerProcessRuns(ctx context.Context, pid int, database string)
 
 // StoreHolders is every process that has database open.
 func (c Client) StoreHolders(ctx context.Context, database string) ([]StoreHolder, error) {
-	lookup, cancel := context.WithTimeout(ctx, holderLookupTimeout)
+	lookup, cancel := context.WithTimeout(ctx, c.holderLookupLimit())
 	defer cancel()
 	return c.holdersFinder().Holders(lookup, database)
 }

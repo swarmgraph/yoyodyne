@@ -99,6 +99,18 @@ const (
 // started and what it was started as.
 type OSHolderFinder struct {
 	Runner execution.ProcessRunner
+	// limit bounds each question put to lsof and ps. Zero is
+	// holderLookupTimeout; it is set only through the client's own
+	// holderLookup, by this package's tests.
+	limit time.Duration
+}
+
+// lookupLimit is how long each question put to lsof and ps may take.
+func (f OSHolderFinder) lookupLimit() time.Duration {
+	if f.limit > 0 {
+		return f.limit
+	}
+	return holderLookupTimeout
 }
 
 func (f OSHolderFinder) Holders(ctx context.Context, path string) ([]StoreHolder, error) {
@@ -119,7 +131,7 @@ func (f OSHolderFinder) Holders(ctx context.Context, path string) ([]StoreHolder
 	} else {
 		args = append(args, "--", path)
 	}
-	result, err := f.Runner.Run(ctx, execution.Command{Name: "lsof", Args: args, Timeout: holderLookupTimeout}, nil)
+	result, err := f.Runner.Run(ctx, execution.Command{Name: "lsof", Args: args, Timeout: f.lookupLimit()}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("lsof could not be run: %w", err)
 	}
@@ -190,7 +202,7 @@ func (f OSHolderFinder) describe(ctx context.Context, holders []StoreHolder) []S
 		// lstart is printed in the C locale's words whatever the machine's
 		// language, which is what parsing it below needs.
 		Env:     append(os.Environ(), "LC_ALL=C"),
-		Timeout: holderLookupTimeout,
+		Timeout: f.lookupLimit(),
 	}, nil)
 	unread := ""
 	switch {
@@ -285,7 +297,16 @@ func (c Client) holdersFinder() HolderFinder {
 	if c.Holders != nil {
 		return c.Holders
 	}
-	return OSHolderFinder{Runner: execution.OSProcessRunner{}}
+	return OSHolderFinder{Runner: execution.OSProcessRunner{}, limit: c.holderLookup}
+}
+
+// holderLookupLimit bounds one question about who holds a path: the client's
+// holderLookup where a test set one, and holderLookupTimeout otherwise.
+func (c Client) holderLookupLimit() time.Duration {
+	if c.holderLookup > 0 {
+		return c.holderLookup
+	}
+	return holderLookupTimeout
 }
 
 // whoHeld says which processes held path open, for an account of a call that
@@ -311,7 +332,7 @@ func (c Client) whoHeld(what, path string) string {
 // findHolders asks the client's finder which processes hold path open, within
 // the bound each such question is given.
 func (c Client) findHolders(path string) ([]StoreHolder, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), holderLookupTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), c.holderLookupLimit())
 	defer cancel()
 	return c.holdersFinder().Holders(ctx, path)
 }

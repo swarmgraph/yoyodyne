@@ -215,6 +215,56 @@ func TestAHolderSaysWhyItsStartIsNotKnown(t *testing.T) {
 	}
 }
 
+// limitsAsked records the time limit each question to lsof and ps was given,
+// and the deadline of the context it was asked under.
+type limitsAsked struct {
+	limits    map[string]time.Duration
+	deadlines map[string]time.Duration
+}
+
+func (l *limitsAsked) Run(ctx context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
+	l.limits[command.Name] = command.Timeout
+	if deadline, ok := ctx.Deadline(); ok {
+		l.deadlines[command.Name] = time.Until(deadline)
+	}
+	if command.Name == "ps" {
+		return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
+	}
+	return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "p812\ncbd\n"}, nil
+}
+
+// The questions about who holds the store are given five seconds each, and a
+// client given a longer bound for them gives it to both lsof and ps and to the
+// context they are asked under.
+func TestTheHolderLookupIsGivenTheClientsBound(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name   string
+		client Client
+		want   time.Duration
+	}{
+		{"the default", Client{}, holderLookupTimeout},
+		{"a longer bound", Client{holderLookup: time.Minute}, time.Minute},
+	} {
+		asked := &limitsAsked{limits: map[string]time.Duration{}, deadlines: map[string]time.Duration{}}
+		finder := tc.client.holdersFinder().(OSHolderFinder)
+		finder.Runner = asked
+		tc.client.Holders = finder
+		if _, err := tc.client.findHolders(dir); err != nil {
+			t.Fatalf("%s: findHolders() error = %v", tc.name, err)
+		}
+		for _, name := range []string{"lsof", "ps"} {
+			if asked.limits[name] != tc.want {
+				t.Errorf("%s: %s was given %s, want %s", tc.name, name, asked.limits[name], tc.want)
+			}
+			if got := asked.deadlines[name]; got <= tc.want-time.Second || got > tc.want {
+				t.Errorf("%s: %s was asked with %s left, want about %s", tc.name, name, got, tc.want)
+			}
+		}
+	}
+}
+
 // ps's answer is read for when each process started and what it was started
 // as, with the program named by its base name.
 func TestPsAnswersAreReadForStartAndCommand(t *testing.T) {
