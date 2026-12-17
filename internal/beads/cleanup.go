@@ -139,7 +139,7 @@ func (c Client) cleanUpStore(ctx context.Context, hold time.Duration, beside boo
 	if err != nil {
 		return cleanup, err
 	}
-	lookup, cancel := context.WithTimeout(ctx, holderLookupTimeout)
+	lookup, cancel := context.WithTimeout(ctx, c.holderLookupLimit())
 	holders, holdersErr := c.holdersFinder().Holders(lookup, store)
 	cancel()
 	holders = c.withoutServer(holders)
