@@ -155,9 +155,9 @@ invites:
 
 ```text
 cost: at least $27.93 across 3 run(s)
-  run-0123…  started 2026-08-10T09:14:02Z [stopped, reviewing] $8.91 from 3 invocation(s)
-  run-89ab…  started 2026-08-10T11:02:41Z [succeeded, complete, integrated] $19.02 from 2 invocation(s)
-  run-cdef…  started 2026-08-09T18:30:00Z [failed, developing] unknown: the run's event log is no longer recorded
+  run-0123…  started <start time> [stopped, reviewing] $8.91 from 3 invocation(s)
+  run-89ab…  started <start time> [succeeded, complete, integrated] $19.02 from 2 invocation(s)
+  run-cdef…  started <start time> [failed, developing] unknown: the run's event log is no longer recorded
 ```
 
 The word in the brackets is the same fixed vocabulary
@@ -364,7 +364,7 @@ Naming an item says the same thing per run, under each attempt:
   development $29.18 from 4 invocation(s), review $5.78 from 4, repair $14.47 from 3; waited 3h37m for the provider
   cache-read share 68.4% of 41905311 input token(s) over 11 invocation(s): 28663234 cached, 12984077 fresh, 258000 written to the cache; 194422 output
   cache-read share by phase: development 71.2% over 4 invocation(s), review 0.0% over 4 invocation(s), repair 69.8% over 3 invocation(s)
-  run-c25525d6…  started 2026-08-18T14:31:34Z [cancelled, developing] $26.93 from 3 invocation(s)
+  run-c25525d6…  started <start time> [cancelled, developing] $26.93 from 3 invocation(s)
     development $22.84 from 1 invocation(s), review $0.96 from 1, repair $3.13 from 1; waited 3h37m for the provider
     cache-read share 71.0% of 19218662 input token(s) over 3 invocation(s): 13645250 cached, 5461412 fresh, 112000 written to the cache; 88104 output
     cache-read share by phase: development 74.1% over 1 invocation(s), review 0.0% over 1 invocation(s), repair 66.3% over 1 invocation(s)
@@ -481,11 +481,11 @@ same split by role:
 
 ```text
 Weekly cost, Monday to Sunday in America/Los_Angeles:
-  This week, from 2026-11-16: $412.30 known spend across 380 provider calls; 9 items closed, $45.81 per item; 7 code changes landed, $58.90 per change; management roles 38% of known spend
+  This week, from <week start>: $412.30 known spend across 380 provider calls; 9 items closed, $45.81 per item; 7 code changes landed, $58.90 per change; management roles 38% of known spend
     by role: developer runs $200.00 ($22.22 per closed item, $28.57 per landed change); reviewers $55.00 (...); Lead Product Manager $90.00 (...)
     conflicts cost at least $21.00 across 6 provider calls, at least $3.00 per landed code change; 2 calls after a conflict ($4.10 known) cannot be told apart from other work
     files in conflict: changes handed back for a conflict 3 times, 41 conflicting lines; files named most: internal/cli/status.go in 2, from Show the conflict figures (<item-1>), Shorten the status (<item-2>)
-  Last week, 2026-11-09 to 2026-11-15: ...
+  Last week, <week start> to <week end>: ...
 ```
 
 `yoyo status --json` carries the current week and the three before it under
