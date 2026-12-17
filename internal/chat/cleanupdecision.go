@@ -62,12 +62,19 @@ func (s *Session) carryOutCleanupDecision(outcome *TrackerOutcome, decision, run
 		return
 	}
 	purposes := make([]string, 0, len(decided))
+	var left []string
 	for _, task := range decided {
 		purposes = append(purposes, runstate.MaintenanceTaskPurpose(task.Step))
+		if task.Decision != nil && task.Decision.LeftInPlace != "" {
+			left = append(left, task.Decision.LeftInPlace)
+		}
 	}
 	said := "the next maintenance pass tries it again"
 	if decision == decisionStopCleanup {
 		said = "the harness never tries it again, and the run is no longer listed among the leftovers of finished work"
+		if len(left) > 0 {
+			said += "; left in place: " + strings.Join(left, "; and ")
+		}
 	}
 	outcome.applied("recorded %q on run %s's clean-up to %s: %s", decision, runID, strings.Join(purposes, ", and to "), said)
 }
