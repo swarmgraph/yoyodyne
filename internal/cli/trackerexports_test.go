@@ -113,6 +113,16 @@ func (timedOutRunner) Run(context.Context, execution.Command, execution.OutputOb
 	return execution.ProcessResult{Status: execution.ProcessTimedOut, ExitCode: -1}, nil
 }
 
+// timedOutThenGiveUp answers every call as bd stopped at its limit, and gives
+// up on the caller's behalf as it answers, as a caller does whose own wait is
+// over.
+type timedOutThenGiveUp struct{ giveUp context.CancelFunc }
+
+func (r timedOutThenGiveUp) Run(context.Context, execution.Command, execution.OutputObserver) (execution.ProcessResult, error) {
+	r.giveUp()
+	return execution.ProcessResult{Status: execution.ProcessTimedOut, ExitCode: -1}, nil
+}
+
 // holdersAre is a finder that names the holders it was given.
 type holdersAre []beads.StoreHolder
 
@@ -149,13 +159,17 @@ func TestABriefingsListingThatRanOutOfTimeIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A call whose deadline has passed before it starts is not kept
-	// (runWithInput in internal/beads/client.go), so the bound leaves room for a loaded
-	// machine to reach the listing; the listing's first pause ends with it.
-	ground := conversationGround{runner: timedOutRunner{}, repository: project, gitBinary: "git", timeout: 2 * time.Second, slowCalls: slowCalls}
+	// (runWithInput in internal/beads/client.go), so the briefing's bound is far
+	// longer than a loaded machine takes to reach the listing. What ends the
+	// listing is the caller giving up once its first call has run out of time,
+	// which stops the listing asking again without waiting out any pause.
+	ctx, giveUp := context.WithCancel(context.Background())
+	defer giveUp()
+	ground := conversationGround{runner: timedOutThenGiveUp{giveUp: giveUp}, repository: project, gitBinary: "git", timeout: time.Hour, slowCalls: slowCalls}
 
 	// The rest of the picture is not this test's: a project with no
 	// specifications may fail to assemble one after the listing has been made.
-	_, _ = ground.Gather(context.Background())
+	_, _ = ground.Gather(ctx)
 	calls, err := slowCalls.Read()
 	if err != nil || len(calls) == 0 {
 		t.Fatalf("slow calls = %+v, %v; want the briefing's listing kept", calls, err)
