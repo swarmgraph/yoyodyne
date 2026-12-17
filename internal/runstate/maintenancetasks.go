@@ -163,6 +163,29 @@ type MaintenanceTaskDecision struct {
 	Reason    string    `json:"reason"`
 	DecidedBy string    `json:"decided_by"`
 	At        time.Time `json:"at"`
+	// LeftInPlace is, on a stop, what the clean-up never done leaves as it is
+	// (MaintenanceTaskLeftInPlace), written as the decision is recorded so the
+	// decision itself says it. Absent on a retry.
+	LeftInPlace string `json:"left_in_place,omitempty"`
+}
+
+// MaintenanceTaskLeftInPlace is what stopping a clean-up leaves as it is: the
+// thing the clean-up was to change, and the refusal the run's record keeps.
+func MaintenanceTaskLeftInPlace(task MaintenanceTask) string {
+	var left string
+	switch task.Step {
+	case ReconcileRun:
+		left = "whatever the run left when it ended stays as it is, its branch, checkout folder and pull request included"
+	case ReconcileWorktree:
+		left = "the run's checkout folder stays on disk"
+	case ReconcileBranch:
+		left = "the run's branch stays"
+	case ReconcileEscalation:
+		left = "the item is not told that the escalation of its run ended"
+	default:
+		left = "what the run's " + string(task.Step) + " settlement was to change stays as it is"
+	}
+	return oneline.Fold(left+"; the run's record keeps the refusal: "+task.Problem, maxMaintenanceProblemBytes)
 }
 
 // Stopped reports a clean-up the development manager decided is never to be
@@ -207,7 +230,11 @@ func (t MaintenanceTask) Says() string {
 	says += fmt.Sprintf("; it was handed to the development manager in report %s", t.ReportID)
 	switch {
 	case t.Stopped():
-		return says + fmt.Sprintf(", who stopped it, so the harness never tries it again: %s", t.Decision.Reason)
+		says += fmt.Sprintf(", who stopped it, so the harness never tries it again: %s", t.Decision.Reason)
+		if t.Decision.LeftInPlace != "" {
+			says += "; left in place: " + t.Decision.LeftInPlace
+		}
+		return says
 	case t.RetryAsked():
 		return says + fmt.Sprintf(", who asked for it to be tried again at the next pass: %s", t.Decision.Reason)
 	}
@@ -250,6 +277,10 @@ func (m *MaintenanceTasks) Decide(runID string, decision MaintenanceTaskDecision
 	for index := range m.Tasks {
 		if m.Tasks[index].RunID == runID && m.Tasks[index].HandedOn() {
 			recorded := decision
+			recorded.LeftInPlace = ""
+			if recorded.Decision == MaintenanceDecisionStop {
+				recorded.LeftInPlace = MaintenanceTaskLeftInPlace(m.Tasks[index])
+			}
 			m.Tasks[index].Decision = &recorded
 			decided = append(decided, m.Tasks[index])
 		}

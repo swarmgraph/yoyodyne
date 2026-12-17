@@ -17,6 +17,9 @@ package orchestrator
 // report to the development manager, and a success removes the clean-up and,
 // where it had been handed on, tells its item. A clean-up already done — its
 // run's finding gone without the sweep trying it — is removed the same way.
+// A refusal still on an ended run of a closed item that no step tried this pass
+// is counted as failing as it stands (noteStandingFindings), so a settlement no
+// step reaches any more is handed on too rather than named on status for ever.
 // A clean-up the development manager stopped ("stop-cleanup") is put off on
 // every pass, and one she asked to have tried again ("retry-cleanup") is due
 // at the next pass (runstate's MaintenanceTask.Due).
@@ -57,11 +60,15 @@ type MaintenanceTasks struct {
 	Build       string
 	Attribution report.Attribution
 
-	mu       sync.Mutex
-	tasks    runstate.MaintenanceTasks
-	read     bool
-	putOff   map[string]runstate.MaintenanceTask
-	tried    map[string]maintenanceTry
+	mu     sync.Mutex
+	tasks  runstate.MaintenanceTasks
+	read   bool
+	putOff map[string]runstate.MaintenanceTask
+	tried  map[string]maintenanceTry
+	// standing is each refusal an ended run's record still held once the
+	// sweep's findings were maintained (noteStanding), counted at the end of
+	// the sweep where nothing tried it (noteStandingFindings).
+	standing map[string]maintenanceTry
 	finished bool
 	problem  string
 }
@@ -110,6 +117,7 @@ func (r Reconciler) BeginMaintenanceTasks(ctx context.Context) {
 	defer tasks.mu.Unlock()
 	tasks.putOff = map[string]runstate.MaintenanceTask{}
 	tasks.tried = map[string]maintenanceTry{}
+	tasks.standing = map[string]maintenanceTry{}
 	record, err := tasks.Record.Read()
 	if err != nil {
 		tasks.problem = err.Error()
@@ -220,6 +228,7 @@ func (r Reconciler) FinishMaintenanceTasks(ctx context.Context) MaintenanceTaskP
 	now := r.clock().Now()
 	closed := r.closedItemSet(ctx)
 	var problems []string
+	noteStandingFindings(tasks, closed)
 	keys := make([]string, 0, len(tasks.tried))
 	for key := range tasks.tried {
 		keys = append(keys, key)
@@ -290,6 +299,66 @@ func (r Reconciler) FinishMaintenanceTasks(ctx context.Context) MaintenanceTaskP
 	pass.Failing = len(tasks.tasks.Tasks)
 	pass.Problem = strings.Join(problems, "; ")
 	return pass
+}
+
+// standingFindingProblem is how a pass counts a refusal no step of it tried
+// again: the refusal the run's record still holds, said as standing. It is the
+// same words on every pass while the record holds the same refusal, so the
+// count adds up to a hand-off.
+func standingFindingProblem(problem string) string {
+	return "no step of the maintenance pass tries this again, and the run's record still holds its refusal: " + problem
+}
+
+// noteStanding keeps, for this sweep's count, each refusal an ended run's
+// record still holds at a counted step. The findings' own maintenance visits
+// every run that holds one (maintainRunFindings) and calls it with the run as
+// it left it, so nothing else reads every run record for it.
+func (r Reconciler) noteStanding(state runstate.State) {
+	tasks := r.MaintenanceTasks
+	if tasks == nil || !state.Status.Terminal() {
+		return
+	}
+	tasks.mu.Lock()
+	defer tasks.mu.Unlock()
+	if tasks.finished || tasks.standing == nil {
+		return
+	}
+	for _, finding := range state.ReconcileFindings {
+		if finding.Resolved || !runstate.CountsAsMaintenanceTask(finding.Step) {
+			continue
+		}
+		tasks.standing[maintenanceKey(state.RunID, finding.Step)] = maintenanceTry{runID: state.RunID, workItemID: state.WorkItemID, step: finding.Step, problem: standingFindingProblem(finding.Problem)}
+	}
+}
+
+// noteStandingFindings counts, as one failed pass each, the refusals that no
+// step of this sweep tried again: an unresolved finding at a counted step on an
+// ended run whose item the sweep's listing holds as closed. Such a run is in no
+// step's candidates any more — its settlement, its escalation's ending, or its
+// clean-up has nothing that reaches it — so without this its refusal would be
+// named on status on every pass with nothing counting it, handing it on, or
+// clearing it. Counted, it is handed to the development manager on the third
+// pass like any other failing clean-up, and her "stop-cleanup" takes it off the
+// leftovers of finished work. A clean-up put off or stopped this pass is not
+// counted, so a handed-on one is counted again only when it is due. Where the
+// closed listing cannot be read nothing is counted, and the next pass decides.
+// The caller holds tasks.mu.
+func noteStandingFindings(tasks *MaintenanceTasks, closed map[string]bool) {
+	if closed == nil {
+		return
+	}
+	for key, try := range tasks.standing {
+		if !closed[strings.TrimSpace(try.workItemID)] {
+			continue
+		}
+		if _, tried := tasks.tried[key]; tried {
+			continue
+		}
+		if _, putOff := tasks.putOff[key]; putOff {
+			continue
+		}
+		tasks.tried[key] = try
+	}
 }
 
 func describeTask(task runstate.MaintenanceTask) string {

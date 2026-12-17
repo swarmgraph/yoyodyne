@@ -65,7 +65,7 @@ of a finished run that the maintenance pass handed her, after it failed the same
 way on three passes in a row, is decided on its run too: `retry-cleanup` has the
 next pass try it again rather than wait out its day, and `stop-cleanup` has the
 harness never try it again and takes the run off the dashboard's leftovers of
-finished work, each naming the run the report names, with her reason, and no
+finished work, recording and saying what it leaves in place, each naming the run the report names, with her reason, and no
 `id` — see [the maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass).
 One more, `stop`, is about a run that has not stopped yet: it names a run still in flight
 whose work is superseded, narrowed, or mis-launched, with the item doing the work
