@@ -14,22 +14,22 @@ covers:
     - internal/readmodel/mergequeueforgechecks.go
     - internal/publish/queuecapability.go
     - internal/queuemode
-checked_at: 0062d3594ad7ccd5c3a9ed9344638c9770221add
+checked_at: 3bb0b635ba2dcbfb035730e988a95d2ee40c004e
 built: partly built
 parent: merge-queue
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:35:23.090062Z
-    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): the three links in this section to checks on CI and to choosing checks by change, both being retired, now point to the matching sections of the merged checks design, and the two mentions of build piece 8 of checks on CI, which the merged design does not number, now say what that piece was: turning checks on CI on in this repository''s configuration. No rule changes.'
+    at: 2026-12-18T23:22:00.667554Z
+    reason: 'Report 7c9b42ea from the Lead Product Manager, on the operator''s assistant''s December 15 code review: a pull request of only governed documents passed every required CI job without the document tests running, so a contributor''s pull request, a person''s merge, or a queue candidate of separately checked document entries could reach main with those tests never passed. Ruled: the required test job runs make doccheck on such a change, and the other jobs still pass at once. Adds build piece 6 (not built) and its reviewer check. No other rule in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-16T07:35:23.090062Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6248, for document-6248.1 under the automatic approval policy
+    at: 2026-12-18T23:22:00.667554Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6326, for document-6326.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -106,19 +106,22 @@ The review runs beside the wait for GitHub's checks, and a failing required chec
 
 After the merge, the harness confirms that the merge commit's first parent is the recorded base and that its files are exactly the candidate's. If either is not so, it files a critical report naming the merge, because the landed revision is then not the one that was checked.
 
-This repository's CI jobs pass at once for a pull request that changes only documents: each job's first step checks the changed paths and ends the job as passed. A path filter on the workflow is not used, because GitHub then leaves a required check missing and the pull request can never merge.
+This repository's CI jobs treat a pull request that changes only governed documents, Markdown under `docs/product`, `docs/designs`, `docs/decisions` or `docs/parts`, in one way: each job's first step checks the changed paths, the `race`, `vet`, `build` and `getting-started` jobs then end as passed, and the `test` job checks out the whole history, sets up Go and runs `make doccheck`, the tests the Makefile names as the ones that read the governed documents. A path filter on the workflow is not used, because GitHub then leaves a required check missing and the pull request can never merge.
+
+On December 15, 2026 the operator's assistant asked whether a pull request of only documents could merge without the document tests ever passing (report 7c9b42ea). Until this rule it could. The harness runs `make doccheck` on a document's own run before pushing it, but that binds only changes the harness makes: a contributor's pull request, a person's merge of one, and a queue candidate whose document entries were each checked alone all passed every required job without the document tests running. Running `make doccheck` in the required `test` job closes every path at once, because every merge to `main` needs that job to pass on the commit being merged. It costs a clone and a Go setup on a change of only documents, far less than the full jobs.
 
 The evidence stays bound to one exact commit, so [integration requires revision-bound evidence](../decisions/invariants/integration-requires-revision-bound-evidence.md) holds unchanged.
 
-Alternatives rejected: accepting the checks on the pull request's head, because that head is not the candidate; keeping the full local run as well, because it checks the same commit twice and holds the queue for it; trusting a check GitHub skipped, because a skipped check proves nothing about the candidate.
+Alternatives rejected: accepting the checks on the pull request's head, because that head is not the candidate; keeping the full local run as well, because it checks the same commit twice and holds the queue for it; trusting a check GitHub skipped, because a skipped check proves nothing about the candidate. For changes of only documents: a separate required job for the document tests, because adding a required check is a repository setting only a person can change, and every candidate would wait while it was missing; relying on `make doccheck` on this machine alone, because it binds no change the harness did not make; running the whole of `make test` on documents, because the Makefile's doccheck target already names the tests that read them.
 
-Build work: five pieces, each built and checked on its own, and all on main, as the last section of this design says:
+Build work: six pieces, each built and checked on its own. The first five are on main, as the last section of this design says; the sixth is not yet built.
 
 1. Reading GitHub's required checks for the exact candidate commit, with the workflow file digests and the base recorded, and counting them as the full check only when every condition above holds.
 2. Under checks on CI, the local run dropping to the quick checks, the review running beside the wait, and a failing required check stopping the review.
 3. A required check never started, cancelled or skipped: one request to run it again, then the full local checks, with the reason recorded and no repair spent.
 4. After a merge, confirming the first parent and the files, and the critical report when either differs.
-5. This repository's CI workflow: each job's first step passing at once for a pull request that changes only documents, with no path filter.
+5. This repository's CI workflow: each job's first step recognising a pull request that changes only documents, with no path filter.
+6. This repository's `test` job, where its first step found a change of only documents, checking out the whole history, setting up Go and running `make doccheck` instead of passing at once; the other jobs still pass at once.
 
 A reviewer can check:
 
@@ -126,7 +129,7 @@ A reviewer can check:
 - a check read for the pull request's head, a missing, pending, failed or neutral required check, or a target that moved, does not count;
 - a required check never started, cancelled or skipped is asked to run once more, then the full local checks run, the reason is recorded and no repair is spent;
 - a merge whose first parent is not the recorded base, or whose files differ from the candidate's, files a critical report;
-- a pull request changing only documents passes this repository's CI jobs at once and is never left with a required check missing.
+- a pull request changing only documents runs `make doccheck` in the `test` job and fails that job when a document test fails, passes the other jobs at once, and is never left with a required check missing.
 
 ## Why this way out of the slow queue
 
