@@ -125,7 +125,7 @@ account, the goals its items served, and every item's identifier, so nothing
 that shipped goes unnamed and the tracker still holds each item's own text.
 [`v0.7.0.md`](v0.7.0.md), from 988, does the same, carrying v0.6.0's entries
 and folding what merged since into them or beside them. [`v0.8.0.md`](v0.8.0.md),
-from 392, groups its own the same way.
+from 393, groups its own the same way.
 
 A release the Lead Product Manager decides has a work item of its own, titled
 for its version, and drafting and curating its notes is that item's reviewed
