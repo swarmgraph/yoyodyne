@@ -18,6 +18,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
@@ -121,7 +122,7 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			continue
 		}
 		event := epicwake.Event{Key: "report:" + reported.ID, Role: role, Report: reported.ID,
-			Says: fmt.Sprintf("report %s (%s): %s", reported.ID, reported.Severity, singleLine(reported.Message, maxEpicReasonBytes))}
+			Says: fmt.Sprintf("report %s (%s): %s", reported.ID, reported.Severity, reportSays(reported))}
 		if member {
 			event.Namings = []epicprogress.Naming{epicprogress.Of(holder)}
 			if reported.WorkItemID != holder.WorkItemID {
@@ -132,6 +133,19 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 		events = append(events, event)
 	}
 	return events
+}
+
+// reportSays is a report's message as its event says it: one line, cut where it
+// is long, and then saying so and naming the report, which keeps the whole of it.
+// A report the harness files when a check of the whole epic could not tell is one
+// of these, so its question never stops partway without saying where the rest is.
+func reportSays(reported report.Report) string {
+	whole := strings.Join(strings.Fields(reported.Message), " ")
+	said := oneline.Bound(whole, maxEpicReasonBytes)
+	if len(said) == len(whole) {
+		return said
+	}
+	return fmt.Sprintf("%s… [cut here; report %s keeps the whole of it]", said, reported.ID)
 }
 
 // stepEventKey is the key of the event a step an open epic waits on is. A

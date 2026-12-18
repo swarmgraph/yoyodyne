@@ -69,10 +69,15 @@ type EpicBrief struct {
 // epicWakeSource names the events among the things that can start a pass.
 const epicWakeSource = "epic-events"
 
-// maxEpicEventsListed and maxEpicEventBytes bound what one pass is told.
+// maxEpicEventsListed and maxEpicEventBytes bound what one pass is told:
+// maxEpicEventBytes a title or a reason given beside an event, and
+// maxEpicEventSaysBytes what one event says, which for a correction a check of
+// the whole epic owes carries the whole of what the check found missing or the
+// evidence it lacked.
 const (
-	maxEpicEventsListed = 20
-	maxEpicEventBytes   = 400
+	maxEpicEventsListed   = 20
+	maxEpicEventBytes     = 400
+	maxEpicEventSaysBytes = 2 << 10
 )
 
 // epicWakeCandidates is a firing for each role an event owes a pass, and whether
@@ -211,7 +216,7 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 		if i > maxEpicEventsListed {
 			continue
 		}
-		said := singleLine(event.Says, maxEpicEventBytes)
+		said := eventSays(event, maxEpicEventSaysBytes)
 		if event.From != "" {
 			said += fmt.Sprintf(" (it waited on the %s through %d passes that did not settle it, so it is yours now", event.From.Title(), epicwake.PassesBeforeMoving)
 			if item := event.Item(); item != "" {
@@ -247,6 +252,37 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 	lines = append(lines, eventReportLines(reports, owed.Reports)...)
 	lines = append(lines, "", sweep.Contract())
 	return strings.Join(lines, "\n")
+}
+
+// eventSays is what one event says, folded to one line of at most bytes. A line
+// that had to be cut says that it was, how much of it is given, and where the
+// whole of it is kept, so a pass never reads a sentence that stops partway as if
+// it were finished: a report is given whole under the reports below, and what
+// each check of the whole epic found, with the evidence a correction owes, is
+// given whole under its epic below and with a read of the epic by name.
+func eventSays(event epicwake.Kept, bytes int) string {
+	whole := strings.Join(strings.Fields(event.Says), " ")
+	said := singleLine(whole, bytes)
+	if len(said) == len(whole) {
+		return said
+	}
+	var where []string
+	if event.Report != "" {
+		where = append(where, fmt.Sprintf("report %s is given whole under the reports below", event.Report))
+	}
+	var epics []string
+	for _, naming := range event.Namings {
+		if !slices.Contains(epics, naming.WorkItemID) {
+			epics = append(epics, naming.WorkItemID)
+		}
+	}
+	if len(epics) > 0 {
+		where = append(where, fmt.Sprintf("where it is about a check of the whole epic, what each check found and the evidence a correction owes are given whole under the epic below and with a read of %s by name", strings.Join(epics, " or ")))
+	}
+	if len(where) == 0 {
+		where = append(where, "the rest is not given here")
+	}
+	return fmt.Sprintf("%s [cut here: this line gives %d of its %d bytes; %s]", said, len(said), len(whole), strings.Join(where, "; "))
 }
 
 // namedFirstOf is the items a pass of role was woken for because they were
