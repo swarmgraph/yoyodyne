@@ -1,0 +1,97 @@
+---
+id: block-sent-as-a-tool-call
+kind: design
+title: A block a role sent as a tool call is kept until the role writes it or drops it
+supports:
+    - v1-goals
+covers:
+    - internal/chat/blockcalls.go
+    - internal/backend/toolcalls.go
+    - internal/tooluse/tooluse.go
+checked_at: 45fd7813a11b821eb254ce916d7c8ff64ef507d3
+built: proposed
+parent: conversations
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-18T23:37:53.881579Z
+    reason: 'Answers the bug about writes lost when a role sends a block as a tool call (yoyodyne-xwkz), held for a design. Decides that the role is asked once in the same message, as already built, and is then shown the kept content at every later turn until it writes or drops it; that a grant''s name is read as its block; and that only a write really lost is reported as critical. Read at main 45fd7813: internal/chat/blockcalls.go, internal/backend/toolcalls.go, internal/tooluse/tooluse.go, internal/runstate/conversation.go. Second send: the first was refused for two hyphenated words, now written in plain words.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-18T23:37:53.881579Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6333, for document-6333.1 under the automatic approval policy
+---
+# A block a role sent as a tool call is kept until the role writes it or drops it
+
+Part of: overview > conversations
+
+## What this is for
+
+A management role asks the harness for things by writing fenced blocks as text at the end of its reply. Sometimes the role's session calls a tool instead, named after the block (`yoyodyne-artifact`) or after the grant the block carries (`artifact.design.mutate`). The harness applies nothing from such a call, because only a block written as text passes the checks on what the role may write. That part is right and stays.
+
+What goes wrong is what happens next. The harness already hands the call's content back to the role in a further round of the same message (`internal/chat/blockcalls.go`, read at main 45fd7813). Writes are still lost in two ways: the role's next reply ends without the block, or the turn fails after the call and the content is thrown away with it. The architect lost a document both ways, on December 8 at 21:37 PST and on December 12 at 00:53 PST. A third case lost nothing but was reported as a critical error. On December 16, at 00:57 and 02:28 PST, the architect called `artifact.design.mutate` and also wrote the block as text. The harness does not recognise a grant's name as a block, so each call was filed as a critical error and woke the Lead Product Manager's pass for no work. On December 18 the architect sent a document block as a tool call once more while writing this design.
+
+This design serves the goal of keeping the chain from the brief to the code traceable: a document a role decided to write must reach the repository or be visibly withdrawn, never silently vanish. It also serves the goal of running development nearly autonomously, because a critical report about something already corrected spends a person's attention on nothing.
+
+It answers the bug about writes lost this way (yoyodyne-xwkz).
+
+## The decision
+
+**Both.** The role is asked once more in the same message, as it is today. If the content still does not arrive as text, it is kept on the conversation's record and shown at the start of every later turn of that conversation, until the role writes it or drops it.
+
+Rejected:
+
+- **Asking again only, in the same message.** That is what is built, and it is how the December 8 write was lost: the role was asked and still ended without the block. Asking a second or third time inside the same message spends turns and still loses the write when the message ends or a turn fails.
+- **Keeping it only, with no ask in the same message.** That gives up the cheap case, where the role writes the block one round later and nothing waits at all.
+- **Applying the call's content as if it had been written as text.** Refused outright. The checks on what a role may write, and the record that the role wrote it, are tied to the reply's text. A call is the provider's channel, not the reply, and treating it as one would open a second way in for every write.
+
+The constraint that decided it: nothing is applied that the role did not write as text, so the only safe repair is to put the content back in front of the role until the role acts on it.
+
+## Rules
+
+1. **A grant's name is read as its block.** A tool call named after a tool the harness's catalog lists (`artifact.design.mutate`, `work-item.read`, `report.file`, and every other) is treated exactly as a call named after that tool's block. The name is compared in lower case, with underscores and hyphens in place of dots also matching, since a provider may change the dots. The table from grant to block lives beside the block name check in `internal/backend`, and a test in `internal/toolcatalog` holds every catalog entry's grant and block to that table, so the two cannot drift.
+2. **The same message asks once.** A call the reply did not also write as text is handed back in the next round of the same message, as today. A call whose block the same reply also wrote as text is not handed back, as today.
+3. **What is kept.** A call is kept on the conversation's record when any of these happens: the round that was handed it ended without the block; the turn that made it failed; the message ended, or its budget allowed no further turn, before it could be handed back. What is kept is the call's content as the harness already holds it (redacted, at most 64 KiB), the block it belongs to, the turn and time it was made, and a short identifier for the kept call.
+4. **At most four kept calls per conversation.** A fifth replaces the oldest. The one replaced is lost, and that is reported as critical, naming the block, the turn it was made in, and its first line.
+5. **Shown at every turn until settled.** Every turn of the conversation, recurring or typed, opens with a section saying which writes the role sent as tool calls and has not written yet, each with its identifier, when it was made, and its content whole. It goes where results not yet delivered already go, and like them it never gives way when a turn is fitted to its size. A recurring pass starting in a provider session of its own is shown it too, because it lives on the conversation's record and not in the session.
+6. **Settled by writing it.** A kept call is settled when a later reply of that conversation writes it as text and the harness reads it, even if what the block asked for is then refused for its own reasons. For a document block, writing it means writing a document with the same id as the kept content names. For every other block, any block of that kind in a turn where the kept call was shown counts, because the role has seen the content and chosen what to send.
+7. **Settled by dropping it.** A role drops a kept call with one tracker action, `{"action":"drop-unsent","unsent":"identifier","reason":"why"}`, held by every role whose conversation hands calls back. The reason is required and recorded. Dropping applies nothing and changes nothing in the tracker.
+8. **What is reported, and how loudly.** Nothing here wakes a pass unless something was really lost:
+   - a call whose block the same reply also wrote as text, or that the role wrote one round later: a warning, saying it was corrected and nothing was lost (as today, now also for a grant's name);
+   - a call kept for a later turn: a warning, saying it is kept and that nothing is lost yet;
+   - a kept call written or dropped later: no new report; the conversation's log records which, with the turn and, for a drop, the reason;
+   - a kept call replaced past the limit, or one the harness could not save to the record: critical, because that write is gone.
+9. **The conversation's log says what happened in plain words.** Beside the existing records of a call handed back and settled, the log records a call kept, a kept call written, a kept call dropped with its reason, and a kept call replaced. Each record names the block and the turn.
+
+## Why roles make these calls, and the wording change
+
+The evidence is six calls, all by the architect, all with a document block: four named after the block and two after the grant. The likely cause is the section of every role's instructions generated from the tool catalog. It lists each tool under a heading that opens with the grant's name, such as `artifact.design.mutate (makes a change)`, which reads like the name of something to call. This design does not treat that as proven. It changes the wording and counts what follows:
+
+- each entry in that section opens with what it does and the block it is written in, and names the grant after it, for example: Writing a document you own, with the yoyodyne-artifact block (grant: artifact.design.mutate);
+- the section opens with one sentence saying none of these is a tool to call, and each is a block written as text at the end of a reply.
+
+The warnings in rule 8 are the count. If such calls go on after the wording lands, that is a finding for the architect, not a reason to apply calls.
+
+## Restarts and failures
+
+The conversation's record is the only owner of a kept call. A process that dies after keeping one leaves it there, and the next process to open the conversation shows it. A process that dies before keeping it loses it, and the harness reports that as critical: the call is kept before the turn's failure is handled, so this window is the time it takes to save one record. Nothing is mended after the fact: the past calls were reported, and those that lost a write were rewritten or are owed by their role through its own record.
+
+## Build pieces
+
+Two pieces, each within the usual size for a work item.
+
+1. **Keeping, showing and settling.** Rules 2 to 9: the kept calls on the conversation record, keeping them on the three paths in rule 3, the section that opens each turn, settling by writing, the drop action, the warnings and the log records. About 450 to 550 changed lines with tests. Tests cover: a reply that calls a block as a tool, is handed it back, and ends without writing it, after which the next turn shows it and a write settles it; a turn that fails after such a call, after which the next turn shows it; a drop with its reason; and a fifth kept call replacing the oldest with a critical report.
+2. **Recognising a grant's name, and the wording.** Rule 1 and the wording change. About 200 to 300 changed lines with tests. Tests cover: a reply that calls `artifact.design.mutate` and also writes the document block as text is reported as a corrected mistake at warning and never as critical; the table test against the catalog; and the generated section's new headings.
+
+The second piece is small, but it touches the tool catalog and the generated instructions rather than the conversation record, so it stays apart for review. Either may land first.
+
+## How to tell it is done
+
+- A role that sends a document block as a tool call and never writes it is shown the content at every later turn, until a document with that id is written or the role drops it with a reason.
+- No report about a block sent as a tool call is critical unless a write was really lost.
+- A call named after a grant is handled exactly as one named after its block.
+- Nothing from a tool call is ever applied.
