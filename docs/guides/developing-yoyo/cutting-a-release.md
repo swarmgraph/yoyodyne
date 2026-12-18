@@ -176,6 +176,13 @@ spending the walkthrough. Merge it and cut again; the second cut finds the
 result current and goes through. A cut run again before the merge finds the
 branch and says so rather than pushing over it.
 
+The section lists at most twenty notes for each check and counts the rest,
+because notes refuse nothing and the staleness survey's can name nearly every
+admitted item once a goals document is reworded: unbounded, that list alone
+ran past what [a release page accepts](#what-a-release-page-carries).
+Mismatches, which do refuse, are listed to the same number and counted the
+same way. `yoyo conformance` without `--notes` lists every note.
+
 "Current" is the verdict and the pinned definition, not the whole section: the
 counts in a reading move with the tracker every day, and a harness running
 beside the cut moves them between the merge and the next cut, so a stamp held
