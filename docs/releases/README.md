@@ -124,7 +124,8 @@ groups its items into entries by what they changed, each with a short
 account, the goals its items served, and every item's identifier, so nothing
 that shipped goes unnamed and the tracker still holds each item's own text.
 [`v0.7.0.md`](v0.7.0.md), from 988, does the same, carrying v0.6.0's entries
-and folding what merged since into them or beside them.
+and folding what merged since into them or beside them. [`v0.8.0.md`](v0.8.0.md),
+from 392, groups its own the same way.
 
 A release the Lead Product Manager decides has a work item of its own, titled
 for its version, and drafting and curating its notes is that item's reviewed
@@ -154,7 +155,10 @@ at the end of the file. It is what
 found when the cut ran ahead of the tag — the artifacts, the references, the
 links, the invariants, the goal every admitted item serves, and what a change
 upstream left unanswered downstream — so a published release says what was
-true when the notes were stamped, rather than only that its tests passed.
+true when the notes were stamped, rather than only that its tests passed. It
+lists at most twenty findings under each check and says how many more there
+are, so it stays a small part of the release page; `yoyo conformance` in a
+terminal lists every one.
 
 For a release the Lead Product Manager decided, the release item's reviewed run
 writes it: it puts the section `yoyo conformance --notes --from-export` prints
