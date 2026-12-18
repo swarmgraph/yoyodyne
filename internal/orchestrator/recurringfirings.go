@@ -398,19 +398,40 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 			},
 		})
 	}
-	// The daily unmet-goal review is a pass of the Lead Product Manager's task,
-	// so it holds her conversation as her task does. It is a candidate only
-	// while today's is owed, and not while the provider is answering nobody: a
-	// review whose pass would be refused waits for the provider rather than
-	// spending the day's review on a refusal.
+	// The daily unmet-goal review is a pass of the architect's task and then of
+	// the Lead Product Manager's, so each holds that role's conversation as its
+	// task does. It is a candidate only while the review owes a step, and not
+	// while the provider is answering nobody: a review whose pass would be
+	// refused waits for the provider rather than spending the day's review on a
+	// refusal (goalreview.go).
 	if name, task, wired := t.goalReviewWired(); wired && !away {
-		due, owed, err := t.goalReviewOwed(now)
+		step, err := t.goalReviewOwed(now)
 		if err != nil {
 			problems = append(problems, err)
 		}
-		if owed {
+		switch {
+		case step.lead:
+			review := step.review
 			candidates = append(candidates, candidate{
 				name: name, role: task.Role, conversation: roleConversationKey(task.Role), kind: firingTask,
+				due: step.due, known: true,
+				find: func(context.Context) (passDue, error) {
+					return passDue{start: maystart.GoalReview(), claim: func(ctx context.Context) (claimedFiring, bool, error) {
+						return t.goalReviewLead(ctx, name, task, review)
+					}}, nil
+				},
+			})
+		case step.begin:
+			// The review's first pass is the architect's where she has a task,
+			// so it holds her conversation rather than the Lead Product
+			// Manager's.
+			first, role := name, task.Role
+			if architect, architectTask, found := t.architectTask(); found {
+				first, role = architect, architectTask.Role
+			}
+			due := step.due
+			candidates = append(candidates, candidate{
+				name: first, role: role, conversation: roleConversationKey(role), kind: firingTask,
 				due: due, known: true,
 				find: func(context.Context) (passDue, error) {
 					return passDue{start: maystart.GoalReview(), claim: func(ctx context.Context) (claimedFiring, bool, error) {

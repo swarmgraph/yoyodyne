@@ -17,9 +17,12 @@
 // leaving that window changes its goal's fingerprint once, which is the review
 // noticing that the goal's recent history moved on.
 //
-// The architect's entry is what her pass wrote about the goal in the review
-// that read it. Until her pass writes one (piece 3 of the design) every goal's
-// entry is empty, which fingerprints the same every time.
+// The architect's entry is what her pass last wrote about the goal, in the
+// review that last went through it. The fingerprint is taken in two steps for
+// that reason: the basis, from the goal and its work, is read as a review
+// starts, and the entry her pass writes during the review is folded into it
+// when the review completes (WithEntry). A goal with no entry has the basis
+// as its fingerprint, which is what every goal had before her pass wrote any.
 //
 // Nothing here reads the tracker, the goals documents, or the clock: the
 // caller hands in what it read and when, so what is decided is decided the same
@@ -94,8 +97,9 @@ func (i Item) Closed() bool {
 type Reading struct {
 	Goals []Goal
 	Items []Item
-	// ArchitectEntries is the architect's entry for each goal, by reference.
-	// Empty until her pass writes them.
+	// ArchitectEntries is the architect's last entry for each goal, by
+	// reference, as the record of reviews keeps it. Empty for a goal her pass
+	// has written nothing about.
 	ArchitectEntries map[string]string
 }
 
@@ -108,7 +112,9 @@ type Prior struct {
 // Outcome is one goal at one review: what it read, and whether that is the
 // same as what the last review that went through it read.
 type Outcome struct {
-	Goal        Goal
+	Goal Goal
+	// Basis is the fingerprint without the architect's entry; see WithEntry.
+	Basis       string
 	Fingerprint string
 	// Serving is the open and recently closed items counted in the fingerprint.
 	Serving []Item
@@ -161,9 +167,15 @@ func Serving(goal Goal, items []Item, now time.Time) []Item {
 	return serving
 }
 
-// Fingerprint is the digest of what the review read for one goal. Titles are
-// left out: retitling an item is not something that moves a goal.
+// Fingerprint is the digest of what the review read for one goal: its basis
+// with the architect's entry folded in.
 func Fingerprint(goal Goal, serving []Item, architectEntry string) string {
+	return WithEntry(Basis(goal, serving), architectEntry)
+}
+
+// Basis is the digest of the goal and the work serving it. Titles are left
+// out: retitling an item is not something that moves a goal.
+func Basis(goal Goal, serving []Item) string {
 	var canonical strings.Builder
 	fmt.Fprintf(&canonical, "goal\x00%s\x00%s\n", goal.Reference, strings.Join(strings.Fields(goal.Statement), " "))
 	ordered := append([]Item(nil), serving...)
@@ -171,8 +183,19 @@ func Fingerprint(goal Goal, serving []Item, architectEntry string) string {
 	for _, item := range ordered {
 		fmt.Fprintf(&canonical, "item\x00%s\x00%s\x00%d\n", item.ID, strings.TrimSpace(item.Status), item.Priority)
 	}
-	fmt.Fprintf(&canonical, "architect\x00%s\n", strings.TrimSpace(architectEntry))
+	fmt.Fprintf(&canonical, "architect\x00\n")
 	sum := sha256.Sum256([]byte(canonical.String()))
+	return hex.EncodeToString(sum[:])
+}
+
+// WithEntry folds the architect's entry for a goal into its basis. An empty
+// entry leaves the basis as it is.
+func WithEntry(basis, architectEntry string) string {
+	entry := strings.Join(strings.Fields(architectEntry), " ")
+	if entry == "" {
+		return basis
+	}
+	sum := sha256.Sum256([]byte("architect-entry\x00" + basis + "\x00" + entry))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -183,10 +206,11 @@ func Compare(reading Reading, prior map[string]Prior, now time.Time) []Outcome {
 	for _, goal := range reading.Goals {
 		serving := Serving(goal, reading.Items, now)
 		outcome := Outcome{
-			Goal:        goal,
-			Serving:     serving,
-			Fingerprint: Fingerprint(goal, serving, reading.ArchitectEntries[goal.Reference]),
+			Goal:    goal,
+			Serving: serving,
+			Basis:   Basis(goal, serving),
 		}
+		outcome.Fingerprint = WithEntry(outcome.Basis, reading.ArchitectEntries[goal.Reference])
 		if earlier, found := prior[goal.Reference]; found && earlier.Fingerprint == outcome.Fingerprint && !earlier.ReviewedAt.IsZero() {
 			outcome.Unchanged = true
 			outcome.Since = earlier.ReviewedAt
@@ -372,4 +396,74 @@ func itemLine(item Item) string {
 		line += ": " + shorten(title, maxTitleBytes)
 	}
 	return line
+}
+
+// MaxArchitectSectionBytes is what the architect's account is kept to in the
+// Lead Product Manager's message, beside the report's MaxReportBytes, so the
+// two together stay well under the bound on a pass's message however many
+// goals the review goes through.
+const MaxArchitectSectionBytes = 16 << 10
+
+// maxEntryShown is the most of one entry the section says; the whole entry is
+// on the architect's pass's record.
+const maxEntryShown = 700
+
+// ArchitectSection is the architect's account as the Lead Product Manager's
+// review is handed it: her entry under each goal the review goes through, and
+// the goals she gave none for, which the review goes through without it.
+// absent is why there is no account at all — no pass of hers configured, her
+// pass not completed, or not finished within the hour — and empty where her
+// pass completed. without is every goal gone through with no entry from her,
+// whether or not the section had room to list it.
+//
+// Where the section would pass MaxArchitectSectionBytes the later goals are
+// not listed, and the section says how many, which of them she gave no entry
+// for, and where her entries are read in full.
+func ArchitectSection(goals []string, entry func(goal string) (string, bool), absent, task string) (text string, without []string) {
+	lines := []string{"## The architect's account of each goal", ""}
+	if absent != "" {
+		lines = append(lines, "There is no account from the architect for this review: "+absent+". Go through every goal below without it, and say in your account that you did.")
+	} else {
+		lines = append(lines, "Her entry for each goal to go through says which holds it back from the designs' side. A goal she gave no entry for is gone through without it; say in your account which those were.")
+	}
+	// Room is kept for the closing line that says what was not listed.
+	const closing = 1 << 10
+	size := len(strings.Join(lines, "\n"))
+	var unlisted, unlistedWithout []string
+	for _, goal := range goals {
+		said, found := "", false
+		if absent == "" {
+			said, found = entry(goal)
+		}
+		line := "- " + goal
+		switch {
+		case !found:
+			without = append(without, goal)
+			if absent == "" {
+				line += ": the architect's account says nothing about this goal"
+			}
+		default:
+			line += ": " + shorten(strings.Join(strings.Fields(said), " "), maxEntryShown)
+		}
+		if len(unlisted) > 0 || size+len(line)+1 > MaxArchitectSectionBytes-closing {
+			unlisted = append(unlisted, goal)
+			if !found {
+				unlistedWithout = append(unlistedWithout, goal)
+			}
+			continue
+		}
+		lines = append(lines, line)
+		size += len(line) + 1
+	}
+	if len(unlisted) > 0 {
+		said := fmt.Sprintf("%d more goal(s) are not listed here, to keep this message within its size", len(unlisted))
+		if absent == "" {
+			said += fmt.Sprintf("; read her entries for them with `yoyo sweeps --task %s`", task)
+		}
+		if len(unlistedWithout) > 0 {
+			said += fmt.Sprintf(". Of them, %d have no entry from her: %s", len(unlistedWithout), strings.Join(unlistedWithout, ", "))
+		}
+		lines = append(lines, shorten(said+".", closing))
+	}
+	return strings.Join(lines, "\n"), without
 }

@@ -15,6 +15,16 @@ package runstate
 // locked across every Yoyodyne process, and a second daily review for a day
 // already recorded is refused, so two sessions pulling at 09:00 start one.
 //
+// A review goes through two passes in turn: the architect's, which writes one
+// entry for each goal it goes through, and the Lead Product Manager's, which is
+// handed those entries. The record says which stage a review is at, and what the
+// architect's pass came to, so the second pass is started once, by whichever
+// process reaches it first, after the first ends or an hour has passed.
+//
+// The record is read at every pull, so only the newest few finished reviews
+// keep what they said in full; older ones keep when they ran and what became of
+// them (MaxGoalReviewsInFull).
+//
 // It lives under the state root beside the other passes' bookkeeping, never in
 // the repository: it is the harness's record, not anything a person edits.
 
@@ -30,6 +40,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/goalreview"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
@@ -40,6 +51,19 @@ const GoalReviewsSchemaVersion = 1
 // MaxGoalReviewsKept bounds how many reviews the record keeps, newest last. The
 // record is read at every pull, and each review carries its report.
 const MaxGoalReviewsKept = 30
+
+// MaxGoalReviewsInFull is how many of the newest finished reviews keep their
+// report, their goals and the architect's entries. An older finished review
+// keeps when it ran, why, and what became of it, and is marked trimmed, so the
+// record read at every pull stays small however many goals and items a review
+// read. A review not yet finished is always kept in full, because finishing it
+// reads its goals.
+const MaxGoalReviewsInFull = 3
+
+// GoalReviewArchitectWait is how long the Lead Product Manager's pass waits on
+// the architect's before it goes on without her account
+// (docs/designs/unmet-goal-review.md, section 2).
+const GoalReviewArchitectWait = time.Hour
 
 const (
 	goalReviewsDirectory = "product-manager"
@@ -52,8 +76,11 @@ const GoalReviewDaily = "daily"
 
 // What became of a review.
 const (
-	// GoalReviewStarted is a review whose pass has been started and has not
-	// finished.
+	// GoalReviewWaitingOnArchitect is a review whose architect's pass has been
+	// started and whose Lead Product Manager's pass has not.
+	GoalReviewWaitingOnArchitect = "waiting on the architect"
+	// GoalReviewStarted is a review whose Lead Product Manager's pass has been
+	// started and has not finished.
 	GoalReviewStarted = "started"
 	// GoalReviewCompleted is a review whose pass completed.
 	GoalReviewCompleted = "completed"
@@ -68,20 +95,57 @@ const (
 // already has one unwraps to.
 var ErrGoalReviewRecorded = errors.New("a daily review is already recorded for that day")
 
+// ErrGoalReviewLeadStarted is what starting the Lead Product Manager's pass of
+// a review that is no longer waiting on the architect unwraps to: another
+// process started it first.
+var ErrGoalReviewLeadStarted = errors.New("the review's Lead Product Manager's pass has already been started")
+
 // GoalReviewed is what the last completed review that went through a goal
 // read, and when that review started.
 type GoalReviewed struct {
 	Fingerprint string    `json:"fingerprint"`
 	ReviewedAt  time.Time `json:"reviewed_at"`
+	// ArchitectEntry is the architect's last entry for the goal, which the
+	// next review's fingerprint reads.
+	ArchitectEntry string `json:"architect_entry,omitempty"`
 }
 
 // GoalReviewEntry is one goal in one review.
 type GoalReviewEntry struct {
 	Goal        string `json:"goal"`
 	Fingerprint string `json:"fingerprint"`
+	// Basis is the fingerprint without the architect's entry, which her entry
+	// written during the review is folded into as it completes.
+	Basis string `json:"basis,omitempty"`
 	// Since is, on an unchanged goal, when the review that last went through it
 	// started.
 	Since time.Time `json:"since,omitempty"`
+}
+
+// GoalArchitectEntry is the architect's entry for one goal, in words.
+type GoalArchitectEntry struct {
+	Goal  string `json:"goal"`
+	Entry string `json:"entry"`
+}
+
+// GoalReviewArchitect is the architect's pass of one review.
+type GoalReviewArchitect struct {
+	// Task is the recurring task of hers the pass was taken as.
+	Task      string    `json:"task"`
+	StartedAt time.Time `json:"started_at"`
+	// Outcome is GoalReviewStarted, GoalReviewCompleted, or
+	// GoalReviewNotCompleted.
+	Outcome    string    `json:"outcome"`
+	Problem    string    `json:"problem,omitempty"`
+	FinishedAt time.Time `json:"finished_at,omitempty"`
+	// Entries are her entries for the goals the review goes through, in the
+	// order her account gave them.
+	Entries []GoalArchitectEntry `json:"entries,omitempty"`
+}
+
+// Running reports an architect's pass that has started and not ended.
+func (a *GoalReviewArchitect) Running() bool {
+	return a != nil && a.Outcome == GoalReviewStarted
 }
 
 // GoalReview is one review.
@@ -100,10 +164,52 @@ type GoalReview struct {
 	Raised []string `json:"raised,omitempty"`
 	// Report is what the review said, as its pass was handed it or, where no
 	// pass was needed, as it stands.
-	Report     string    `json:"report,omitempty"`
-	Outcome    string    `json:"outcome"`
-	Problem    string    `json:"problem,omitempty"`
-	FinishedAt time.Time `json:"finished_at,omitempty"`
+	Report string `json:"report,omitempty"`
+	// Architect is the architect's pass, which goes first, and nil where no
+	// recurring task of hers is configured.
+	Architect *GoalReviewArchitect `json:"architect,omitempty"`
+	// LeadStartedAt is when the Lead Product Manager's pass was started.
+	LeadStartedAt time.Time `json:"lead_started_at,omitempty"`
+	// WithoutArchitect is the goals her pass went through without an entry
+	// from the architect.
+	WithoutArchitect []string  `json:"without_architect,omitempty"`
+	Outcome          string    `json:"outcome"`
+	Problem          string    `json:"problem,omitempty"`
+	FinishedAt       time.Time `json:"finished_at,omitempty"`
+	// WarnedAt is when the warning that the review could not run was filed.
+	// One review files it once.
+	WarnedAt time.Time `json:"warned_at,omitempty"`
+	// Trimmed marks an older review whose report, goals, and entries have been
+	// dropped; see MaxGoalReviewsInFull.
+	Trimmed bool `json:"trimmed,omitempty"`
+}
+
+// Finished reports a review whose passes are over, or that needed none.
+func (r GoalReview) Finished() bool {
+	return r.Outcome != GoalReviewStarted && r.Outcome != GoalReviewWaitingOnArchitect
+}
+
+// LeadDue reports whether the Lead Product Manager's pass of a review waiting
+// on the architect may start at now: once the architect's pass has ended, or
+// GoalReviewArchitectWait after the review started.
+func (r GoalReview) LeadDue(now time.Time) bool {
+	if r.Outcome != GoalReviewWaitingOnArchitect {
+		return false
+	}
+	return !r.Architect.Running() || !now.Before(r.StartedAt.Add(GoalReviewArchitectWait))
+}
+
+// ArchitectEntry is the architect's entry for a goal in this review.
+func (r GoalReview) ArchitectEntry(goal string) (string, bool) {
+	if r.Architect == nil {
+		return "", false
+	}
+	for _, entry := range r.Architect.Entries {
+		if entry.Goal == goal {
+			return entry.Entry, true
+		}
+	}
+	return "", false
 }
 
 // GoalReviews is the record.
@@ -156,6 +262,9 @@ func (r GoalReviews) Validate() error {
 		}
 		if review.Trigger == GoalReviewDaily && review.Day == "" {
 			problems = append(problems, fmt.Errorf("reviews[%d] is a daily review with no day", index))
+		}
+		if architect := review.Architect; architect != nil && (architect.Task == "" || architect.Outcome == "") {
+			problems = append(problems, fmt.Errorf("reviews[%d] has an architect's pass that does not say which task it was or what became of it", index))
 		}
 	}
 	if len(r.Reviews) > MaxGoalReviewsKept {
@@ -240,9 +349,24 @@ func (s *GoalReviewStore) Begin(ctx context.Context, review GoalReview, goals []
 		}
 		review.StartedAt = review.StartedAt.UTC()
 		review.Outcome = GoalReviewStarted
-		if len(review.GoneThrough) == 0 {
+		switch {
+		case len(review.GoneThrough) == 0:
 			review.Outcome = GoalReviewNothingChanged
 			review.FinishedAt = review.StartedAt
+			review.Architect = nil
+		case review.Architect != nil:
+			review.Outcome = GoalReviewWaitingOnArchitect
+			review.Architect.Outcome = GoalReviewStarted
+			review.Architect.StartedAt = review.Architect.StartedAt.UTC()
+		}
+		// A review still waiting on the architect when the next one starts never
+		// reached its second pass, and is said so rather than left waiting.
+		for index := range record.Reviews {
+			if earlier := &record.Reviews[index]; earlier.Outcome == GoalReviewWaitingOnArchitect {
+				earlier.Outcome = GoalReviewNotCompleted
+				earlier.Problem = "the next review started before the Lead Product Manager's pass of this one did"
+				earlier.FinishedAt = review.StartedAt
+			}
 		}
 		record.Reviews = append(record.Reviews, review)
 		if extra := len(record.Reviews) - MaxGoalReviewsKept; extra > 0 {
@@ -283,12 +407,110 @@ func (s *GoalReviewStore) Finish(ctx context.Context, startedAt time.Time, compl
 				record.Goals = map[string]GoalReviewed{}
 			}
 			for _, entry := range review.GoneThrough {
-				record.Goals[entry.Goal] = GoalReviewed{Fingerprint: entry.Fingerprint, ReviewedAt: review.StartedAt}
+				// The architect's entry from this review stands where she wrote
+				// one; otherwise the one the review's fingerprint already read.
+				reviewed := GoalReviewed{Fingerprint: entry.Fingerprint, ReviewedAt: review.StartedAt, ArchitectEntry: record.Goals[entry.Goal].ArchitectEntry}
+				if written, found := review.ArchitectEntry(entry.Goal); found && entry.Basis != "" {
+					reviewed.ArchitectEntry = written
+					reviewed.Fingerprint = goalreview.WithEntry(entry.Basis, written)
+				}
+				record.Goals[entry.Goal] = reviewed
 			}
 			return nil
 		}
 		return fmt.Errorf("no review that started at %s is recorded", startedAt.UTC().Format(time.RFC3339))
 	})
+}
+
+// ArchitectDone records what the architect's pass of the review that started
+// at startedAt came to, with her entries for its goals.
+func (s *GoalReviewStore) ArchitectDone(ctx context.Context, startedAt time.Time, completed bool, problem string, entries []GoalArchitectEntry, at time.Time) (GoalReviews, error) {
+	return s.update(ctx, at, func(record *GoalReviews) error {
+		review, err := record.started(startedAt)
+		if err != nil {
+			return err
+		}
+		if review.Architect == nil {
+			return fmt.Errorf("the review that started at %s has no architect's pass", startedAt.UTC().Format(time.RFC3339))
+		}
+		review.Architect.FinishedAt = at.UTC()
+		review.Architect.Entries = entries
+		review.Architect.Outcome = GoalReviewCompleted
+		if !completed {
+			review.Architect.Outcome = GoalReviewNotCompleted
+			review.Architect.Problem = boundedSweepText(problem)
+		}
+		return nil
+	})
+}
+
+// Lead records the Lead Product Manager's pass of the review that started at
+// startedAt as started, with the goals it goes through without an entry from
+// the architect. A review no longer waiting on the architect is refused with
+// ErrGoalReviewLeadStarted, which is what makes the pass start once across
+// every process.
+func (s *GoalReviewStore) Lead(ctx context.Context, startedAt time.Time, without []string, at time.Time) (GoalReviews, error) {
+	return s.update(ctx, at, func(record *GoalReviews) error {
+		review, err := record.started(startedAt)
+		if err != nil {
+			return err
+		}
+		if review.Outcome != GoalReviewWaitingOnArchitect {
+			return fmt.Errorf("%w: the review that started at %s is %s", ErrGoalReviewLeadStarted, startedAt.UTC().Format(time.RFC3339), review.Outcome)
+		}
+		review.Outcome = GoalReviewStarted
+		review.LeadStartedAt = at.UTC()
+		review.WithoutArchitect = without
+		return nil
+	})
+}
+
+// Warned records that the warning that the review could not run was filed,
+// and reports false where it already had been, so it is filed once.
+func (s *GoalReviewStore) Warned(ctx context.Context, startedAt time.Time, at time.Time) (bool, error) {
+	first := false
+	_, err := s.update(ctx, at, func(record *GoalReviews) error {
+		review, err := record.started(startedAt)
+		if err != nil {
+			return err
+		}
+		if review.WarnedAt.IsZero() {
+			review.WarnedAt, first = at.UTC(), true
+		}
+		return nil
+	})
+	return first, err
+}
+
+// started is the review that started at startedAt.
+func (r *GoalReviews) started(startedAt time.Time) (*GoalReview, error) {
+	for index := len(r.Reviews) - 1; index >= 0; index-- {
+		if r.Reviews[index].StartedAt.Equal(startedAt.UTC()) {
+			return &r.Reviews[index], nil
+		}
+	}
+	return nil, fmt.Errorf("no review that started at %s is recorded", startedAt.UTC().Format(time.RFC3339))
+}
+
+// trim drops what older finished reviews said, keeping the newest
+// MaxGoalReviewsInFull finished ones and every unfinished one in full.
+func (r *GoalReviews) trim() {
+	full := 0
+	for index := len(r.Reviews) - 1; index >= 0; index-- {
+		review := &r.Reviews[index]
+		if !review.Finished() || review.Trimmed {
+			continue
+		}
+		if full < MaxGoalReviewsInFull {
+			full++
+			continue
+		}
+		review.Report, review.GoneThrough, review.Unchanged, review.Raised, review.WithoutArchitect = "", nil, nil, nil, nil
+		if review.Architect != nil {
+			review.Architect.Entries = nil
+		}
+		review.Trimmed = true
+	}
 }
 
 func (s *GoalReviewStore) update(ctx context.Context, at time.Time, change func(*GoalReviews) error) (GoalReviews, error) {
@@ -308,6 +530,7 @@ func (s *GoalReviewStore) update(ctx context.Context, at time.Time, change func(
 	if len(record.Goals) == 0 {
 		record.Goals = nil
 	}
+	record.trim()
 	if at.IsZero() {
 		at = time.Now()
 	}

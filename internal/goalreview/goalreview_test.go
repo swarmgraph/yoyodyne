@@ -203,3 +203,64 @@ func TestAReportOverALongBacklogStaysWithinItsLimit(t *testing.T) {
 		t.Error("an unlisted item's priority changed and the fingerprint did not")
 	}
 }
+
+// The architect's entry is folded into a goal's basis: no entry leaves the
+// basis as the fingerprint, so goals recorded before her pass wrote any still
+// compare equal, and an entry changes it only by what it says, not by how it is
+// spaced.
+func TestTheArchitectsEntryIsFoldedIntoTheBasis(t *testing.T) {
+	t.Parallel()
+
+	goal := Goal{Reference: "nearly-autonomous", Statement: "Run development nearly autonomously."}
+	items := []Item{{ID: "a", Status: "open", Priority: 1}}
+	basis := Basis(goal, items)
+	if Fingerprint(goal, items, "") != basis || WithEntry(basis, "  ") != basis {
+		t.Fatal("a goal with no entry does not have its basis as its fingerprint")
+	}
+	with := Fingerprint(goal, items, "nothing-in-the-designs: the designs are sound")
+	if with == basis || WithEntry(basis, "nothing-in-the-designs:  the designs\nare sound") != with {
+		t.Fatalf("the entry is not folded in by what it says: %s against %s", with, basis)
+	}
+	outcome := Compare(Reading{Goals: []Goal{goal}, Items: []Item{{ID: "a", Status: "open", Priority: 1, Serves: goal.Reference}}, ArchitectEntries: map[string]string{goal.Reference: "x"}}, nil, time.Now())[0]
+	if outcome.Basis != basis || outcome.Fingerprint != WithEntry(basis, "x") {
+		t.Errorf("outcome = %+v, want its basis and the entry folded into it", outcome)
+	}
+}
+
+// The architect's account handed to the Lead Product Manager stays within its
+// limit however many goals and however long her entries, names every goal,
+// says how many entries it left out, and lists the goals with no entry as gone
+// through without her.
+func TestTheArchitectSectionStaysWithinItsLimit(t *testing.T) {
+	t.Parallel()
+
+	var goals []string
+	for index := range 120 {
+		goals = append(goals, fmt.Sprintf("goal-%03d", index))
+	}
+	entry := func(goal string) (string, bool) {
+		if goal == "goal-001" {
+			return "", false
+		}
+		return "design-wrong-or-missing: " + strings.Repeat("é the design is wrong ", 60), true
+	}
+	section, without := ArchitectSection(goals, entry, "", "architect-sweep")
+	if len(section) > MaxArchitectSectionBytes || !utf8.ValidString(section) {
+		t.Fatalf("section is %d bytes (valid text %v), limit %d", len(section), utf8.ValidString(section), MaxArchitectSectionBytes)
+	}
+	listed := strings.Count(section, "\n- goal-")
+	if listed == 0 || listed == len(goals) {
+		t.Fatalf("%d goals listed, want some and not all", listed)
+	}
+	if want := fmt.Sprintf("%d more goal(s) are not listed here", len(goals)-listed); !strings.Contains(section, want) || !strings.Contains(section, "yoyo sweeps --task architect-sweep") {
+		t.Errorf("section does not say %q and where her entries are:\n%s", want, section[len(section)-400:])
+	}
+	if len(without) != 1 || without[0] != "goal-001" || !strings.Contains(section, "- goal-001: the architect's account says nothing about this goal") {
+		t.Errorf("without = %v, want goal-001 gone through without her", without)
+	}
+
+	section, without = ArchitectSection(goals[:2], entry, "her pass did not complete", "architect-sweep")
+	if len(without) != 2 || !strings.Contains(section, "There is no account from the architect for this review: her pass did not complete") {
+		t.Errorf("section = %q, without = %v, want every goal gone through without her", section, without)
+	}
+}

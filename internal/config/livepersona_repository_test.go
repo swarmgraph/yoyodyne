@@ -22,6 +22,10 @@ import (
 	"testing"
 )
 
+// unmetGoalReviewNotLive is why the two passes of the review of unmet goals are
+// in the template and not yet in this repository's copies.
+const unmetGoalReviewNotLive = "the live copy is under .yoyodyne/personas, which the work item adding this passage (the unmet-goal review's two passes) did not grant; carry the passage into the live copy and remove this declaration"
+
 // templateOnlyPassages is where a template passage this repository's copy
 // deliberately does not carry says so. Each entry names a persona file and the
 // opening of the template passage, with the reason. Adding to it is the decision
@@ -29,6 +33,16 @@ import (
 // an entry that no longer matches a missing passage fails the test, so the list
 // cannot outlive what it declares.
 var templateOnlyPassages = map[string]map[string]string{
+	"architect.md": {
+		"## The review of unmet goals":                   unmetGoalReviewNotLive,
+		"When the harness wakes your recurring pass for": unmetGoalReviewNotLive,
+		"The Lead Product Manager's review of the same":  unmetGoalReviewNotLive,
+	},
+	"product-manager.md": {
+		"## The review of unmet goals":                    unmetGoalReviewNotLive,
+		"When the harness puts the daily review of unmet": unmetGoalReviewNotLive,
+		"Leave the items the operator raised on purpose":  unmetGoalReviewNotLive,
+	},
 	"program-manager.md": {
 		"You own one outcome": "the live copy also names docs/designs/program-manager.md, this repository's own design for the role, which a new project does not have",
 	},
