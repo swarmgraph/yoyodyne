@@ -253,8 +253,15 @@ func conformanceNotes(result conformance.Result) string {
 		if finding.Truncated > 0 {
 			fmt.Fprintf(&rendered, "  - and %d more, not listed\n", finding.Truncated)
 		}
-		for _, note := range finding.Notes {
+		listed := finding.Notes
+		if len(listed) > maxNotesListedInReleaseNotes {
+			listed = listed[:maxNotesListedInReleaseNotes]
+		}
+		for _, note := range listed {
 			fmt.Fprintf(&rendered, "  - %s\n", note)
+		}
+		if unlisted := len(finding.Notes) - len(listed); unlisted > 0 {
+			fmt.Fprintf(&rendered, "  - and %d more, not listed here; `yoyo conformance` lists every one\n", unlisted)
 		}
 	}
 	fmt.Fprintf(&rendered, "\nPinned to `%s`.\n", result.Digest)
@@ -267,6 +274,13 @@ func conformanceNotes(result conformance.Result) string {
 // rendered output itself rather than duplicated in shell: the script looks for
 // these lines and replaces what is between them, so a result stamped twice
 // leaves one section rather than two.
+// maxNotesListedInReleaseNotes bounds how many of one check's notes the release
+// notes' section lists. Notes refuse nothing, and the staleness survey's can name
+// nearly every admitted item once a goals document is reworded, which alone ran
+// past the 125,000 characters a GitHub release page accepts. The count of the
+// rest is kept, and the terminal reading still lists every one.
+const maxNotesListedInReleaseNotes = 20
+
 const (
 	conformanceNotesBegin = "<!-- yoyodyne:release-readiness -->"
 	conformanceNotesEnd   = "<!-- /yoyodyne:release-readiness -->"

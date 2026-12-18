@@ -2,10 +2,14 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/conformance"
 )
 
 func TestConformanceRefusesTheTagAndNamesWhatDiverged(t *testing.T) {
@@ -346,4 +350,43 @@ func directoryNames(t *testing.T, directory string) []string {
 		names = append(names, entry.Name())
 	}
 	return names
+}
+
+func TestConformanceNotesListABoundedNumberOfNotesAndCountTheRest(t *testing.T) {
+	t.Parallel()
+	notes := make([]string, maxNotesListedInReleaseNotes+7)
+	for i := range notes {
+		notes[i] = fmt.Sprintf("item-%02d was admitted under wording that has moved since", i)
+	}
+	result := conformance.Result{
+		Workflow: "release-readiness", Schema: 1, Definition: "built in", Digest: "wf-test",
+		Terminal: "ready", Conforms: true, At: time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC),
+		Findings: []conformance.Finding{
+			{Step: "goals", Check: "goals", Outcome: conformance.OutcomeConforms, Summary: "fine", Notes: notes[:2]},
+			{Step: "staleness", Check: "staleness", Outcome: "noted", Summary: "surveyed", Notes: notes},
+		},
+	}
+
+	rendered := conformanceNotes(result)
+
+	for _, listed := range notes[:maxNotesListedInReleaseNotes] {
+		if !strings.Contains(rendered, "  - "+listed+"\n") {
+			t.Fatalf("notes section should list %q:\n%s", listed, rendered)
+		}
+	}
+	for _, unlisted := range notes[maxNotesListedInReleaseNotes:] {
+		if strings.Contains(rendered, unlisted) {
+			t.Fatalf("notes section lists %q past the bound:\n%s", unlisted, rendered)
+		}
+	}
+	if !strings.Contains(rendered, "  - and 7 more, not listed here; `yoyo conformance` lists every one\n") {
+		t.Fatalf("notes section should count the notes it leaves out:\n%s", rendered)
+	}
+	if strings.Count(rendered, "more, not listed here") != 1 {
+		t.Fatalf("a check with notes within the bound should say nothing is left out:\n%s", rendered)
+	}
+	// What the cut reads back is untouched by the bound.
+	if !strings.Contains(rendered, "ended in **ready**") || !strings.Contains(rendered, "Pinned to `wf-test`.") {
+		t.Fatalf("notes section lost the verdict or the pinned definition:\n%s", rendered)
+	}
 }
