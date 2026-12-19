@@ -488,7 +488,9 @@ agents:
   thousands of files on every call
   ([the decision](../../decisions/shared-build-cache-outside-git.md)). A cache
   an earlier build left at `yoyodyne/go-build` under `.git` is no longer
-  written, but it is still read on every call until somebody removes it.
+  written, and the maintenance pass's `scratch` step removes it once no run
+  still going and no `GOCACHE` setting can still point at it
+  ([the maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)).
 - `yoyo config show` reports each agent's MCP tools beside its other tools, and
   `yoyo doctor` reports each server whose credential is missing, naming the
   server and the command to run. A missing credential stops nothing else.

@@ -1,6 +1,7 @@
 package maintain
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,14 +13,17 @@ import (
 
 // StepOldScratch is the step that clears the scratch folders runs were given
 // under the repository's .git directory before scratch moved to the state
-// directory.
+// directory, and the build cache kept there before it moved too
+// (removeOldBuildCache).
 const StepOldScratch = "scratch"
 
 // RunRecords reads one run's record, for the step that has to know whether
-// the run an old scratch folder was cut for has ended. It is satisfied by
-// *runstate.Store.
+// the run an old scratch folder was cut for has ended, and lists the runs still
+// going, for the same step to know whether any may still hold the old build
+// cache's path. It is satisfied by *runstate.Store.
 type RunRecords interface {
 	Read(runID string) (runstate.State, error)
+	Incomplete() ([]runstate.State, error)
 }
 
 // clearOldScratch removes the scratch folders that runs which have ended left
@@ -38,23 +42,38 @@ type RunRecords interface {
 // has no record, because neither can be shown to have ended. It runs off the
 // supervisor's goroutine, after reconcile, so a run reconcile has just settled
 // is read as settled.
-func (p *Pass) clearOldScratch() runstate.SweepStep {
+//
+// The same step removes the old build cache under .git once nothing points at
+// it (removeOldBuildCache), so the one clearing of what the harness left there
+// is one step.
+func (p *Pass) clearOldScratch(ctx context.Context) runstate.SweepStep {
 	step := runstate.SweepStep{Name: StepOldScratch}
 	if p.Runs == nil {
-		step.Outcome, step.Detail = runstate.StepSkipped, "no run store is wired, so no old scratch folder under the repository's .git directory can be shown to belong to a run that has ended, and none is removed"
+		step.Outcome, step.Detail = runstate.StepSkipped, "no run store is wired, so no old scratch folder under the repository's .git directory can be shown to belong to a run that has ended, and neither it nor the old build cache there is removed"
 		return step
 	}
 	clearing, err := execution.ClearOldScratchFolders(p.Repository, p.oldScratchEnded)
 	said := saysOldScratch(clearing)
+	cacheSaid, cacheErr := p.removeOldBuildCache(ctx)
+	if cacheSaid != "" {
+		if said != "" {
+			said += "; "
+		}
+		said += cacheSaid
+	}
+	if cacheErr != nil {
+		cacheErr = fmt.Errorf("the old build cache: %w", cacheErr)
+	}
+	err = errors.Join(err, cacheErr)
 	switch {
 	case err != nil:
 		step.Outcome = runstate.StepFailed
-		step.Detail = fmt.Sprintf("old scratch folders under the repository's .git directory could not all be cleared: %v", err)
+		step.Detail = fmt.Sprintf("what is left under the repository's .git directory could not all be cleared: %v", err)
 		if said != "" {
 			step.Detail += "; " + said
 		}
 	case said == "":
-		step.Outcome, step.Detail = runstate.StepSkipped, "no scratch folder is left under the repository's .git directory"
+		step.Outcome, step.Detail = runstate.StepSkipped, "no scratch folder is left under the repository's .git directory, and no old build cache either"
 	default:
 		step.Outcome, step.Detail = runstate.StepRan, said
 	}
