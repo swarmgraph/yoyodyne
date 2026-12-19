@@ -2327,6 +2327,11 @@ func (c Client) runWithInput(ctx context.Context, limit time.Duration, input io.
 		Stdin:          input,
 		Timeout:        limit,
 		MaxOutputBytes: maxBDOutputBytes,
+		// bd holds the store for as long as it runs, so its limit is carried by
+		// its own process group and holds after this process has gone
+		// (execution's owndeadline.go), so a call whose caller has gone cannot
+		// hold the store with nothing left to stop it.
+		EndsOnItsOwn: true,
 	}
 	// A command that may change an item drops what is held of it before it
 	// runs, so a read after it asks the tracker (itemreads.go).
