@@ -680,7 +680,7 @@ func (q *queuePromotion) verified(ctx context.Context, target string) (runstate.
 		return generation, err.Error(), nil
 	}
 	if generation.TargetBase != target {
-		return generation, "", q.drift(generation, target, nil)
+		return generation, "", q.drift(ctx, generation, target, nil)
 	}
 	return generation, "", nil
 }
@@ -757,8 +757,16 @@ func (q *queuePromotion) forgeQueueQualifies(ctx context.Context) (string, error
 
 // drift invalidates a generation the target moved off and, where an attempt
 // was intended for it and has moved nothing, sets that attempt aside. It is
-// charged to nothing.
-func (q *queuePromotion) drift(generation runstate.MergeQueueGeneration, target string, attempt *runstate.MergeQueuePromotionAttempt) error {
+// charged to nothing. An attempt whose candidate was sent to GitHub has its
+// pull request returned to draft, and any merging when ready turned off, before
+// anything is written down (withdrawSent), so a GitHub that cannot be reached
+// leaves the attempt standing for the next pass to withdraw again.
+func (q *queuePromotion) drift(ctx context.Context, generation runstate.MergeQueueGeneration, target string, attempt *runstate.MergeQueuePromotionAttempt) error {
+	if attempt != nil {
+		if err := q.withdrawSent(ctx, *attempt); err != nil {
+			return err
+		}
+	}
 	q.outcome.Drift = true
 	if generation.Invalidated == nil {
 		// A candidate built ahead on another entry's candidate is off its base
@@ -1074,10 +1082,13 @@ func (q *queuePromotion) mutateTarget(ctx context.Context, mutation runstate.Mer
 		if settleErr := q.settle(runstate.MergeQueueMutationNotMade, err.Error(), false); settleErr != nil {
 			return settleErr
 		}
-		if direct && refused.Behind && !attempt.Path.MovesLocalTargetFirst() {
+		isRefused := errors.As(err, &refused)
+		if direct && isRefused && !attempt.Path.MovesLocalTargetFirst() && (refused.Behind || (!refused.QueueRequired && q.remoteMovedOff(ctx))) {
 			// GitHub refusing a head behind the target is the target having moved
-			// between the read above and the merge: the candidate is built again
-			// on the target as it stands, charged to nothing.
+			// between the read above and the merge, and so is any other refusal,
+			// a conflict among them, where the remote target is found off the
+			// candidate's base: the candidate is built again on the target as it
+			// stands, charged to nothing.
 			return q.driftFrom(ctx)
 		}
 		return nil
@@ -1191,7 +1202,7 @@ func (q *queuePromotion) fresh(ctx context.Context, mutation runstate.MergeQueue
 			return false, err
 		}
 		if target != attempt.TargetBase {
-			return false, q.drift(generation, target, attempt)
+			return false, q.drift(ctx, generation, target, attempt)
 		}
 		// A review that is an earlier approval of identical files answers for
 		// the candidate only while Git still reads the two trees as one, so they
@@ -1298,8 +1309,15 @@ func (q *queuePromotion) mergeReadiness(ctx context.Context, moved bool) (bool, 
 		}
 		return false, q.driftFrom(ctx)
 	case strings.EqualFold(strings.TrimSpace(status), "DIRTY"):
-		// A conflict is not something a later pass waits out: the merge is asked
-		// for and GitHub's refusal is recorded and reported.
+		// The candidate was built on the base the remote target was just read
+		// at, so GitHub reading it as conflicting is the target having moved
+		// since, with a change the candidate conflicts with: that is drift, as a
+		// pull request behind the target is. Where the target still stands at
+		// the base, a conflict is not something a later pass waits out: the
+		// merge is asked for and GitHub's refusal is recorded and reported.
+		if !moved && q.remoteMovedOff(ctx) {
+			return false, q.driftFrom(ctx)
+		}
 		return true, nil
 	}
 	q.outcome.Waiting = fmt.Sprintf("GitHub would not merge pull request %d yet (%s), so no merge is asked for; the next pass reads %s and the pull request again",
@@ -1454,7 +1472,7 @@ func (q *queuePromotion) driftFrom(ctx context.Context) error {
 		q.outcome.Drift = true
 		return q.setAside(attempt, fmt.Sprintf("%s moved off the base %s", q.key.TargetBranch, attempt.TargetBase), true)
 	}
-	return q.drift(generations[attempt.Generation-1], target, attempt)
+	return q.drift(ctx, generations[attempt.Generation-1], target, attempt)
 }
 
 // awaitForge asks the forge once about a merge it holds queued. The wait is
@@ -1915,6 +1933,11 @@ func (q *queuePromotion) notMade(ctx context.Context, last runstate.MergeQueueMu
 		}
 		return q.driftUnderLease(ctx)
 	case !interrupted && last.Mutation == runstate.MergeQueueMoveTarget:
+		return q.driftUnderLease(ctx)
+	case !interrupted && last.Mutation == runstate.MergeQueueRequestMerge && attempt.Path == runstate.MergeQueueLandThroughPullRequest && q.remoteMovedOff(ctx):
+		// A direct merge GitHub refused, such as for a conflict, with the remote
+		// target since found off the candidate's base: the target moved, and the
+		// candidate is built again on it rather than kept for somebody to retry.
 		return q.driftUnderLease(ctx)
 	case interrupted && (last.Mutation == runstate.MergeQueuePushCandidate || last.Mutation == runstate.MergeQueueOpenPullRequest):
 		if !attempt.MovedTarget() {

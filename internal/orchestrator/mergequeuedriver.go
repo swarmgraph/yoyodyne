@@ -325,6 +325,16 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 	// notLoggedIn is the pass ending on the GitHub command line tool answering
 	// that it is not logged in, which the next pass is told (Logins).
 	notLoggedIn := false
+	// moved is each candidate sent to GitHub that this pass withdrew because
+	// main moved off its base, or had to leave (mergequeuemovedmain.go).
+	var moved []string
+	sayMoved := func(said []string) {
+		for _, one := range said {
+			if !slices.Contains(moved, one) {
+				moved = append(moved, one)
+			}
+		}
+	}
 	done := func(outcome runstate.MergeQueuePassOutcome, entry runstate.MergeQueueEntry, says string) runstate.MergeQueuePass {
 		d.Logins.remember(key, notLoggedIn)
 		if outcome == runstate.MergeQueuePassStopped && ctx.Err() != nil {
@@ -353,6 +363,9 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 		}
 		if len(retried) > 0 {
 			says = fmt.Sprintf("%s; %s", says, strings.Join(retried, "; "))
+		}
+		if len(moved) > 0 {
+			says = fmt.Sprintf("%s; %s", says, strings.Join(moved, "; "))
 		}
 		pass := runstate.MergeQueuePass{Outcome: outcome, EntryID: entry.EntryID, WorkItemID: entry.WorkItemID, Says: says}
 		if outcome == runstate.MergeQueuePassWaiting {
@@ -414,8 +427,16 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 	// watched is what was found while the worker verified a candidate. The
 	// worker waits for its last look before it returns, so it is read unlocked.
 	var watched mergeQueueConflictsFound
+	var watchedMoved []string
 	d.Worker.TargetMoved = func(ctx context.Context, lease *runstate.Lease, working string) {
 		watched.add(d.Promoter.handBackConflictsUnder(ctx, lease, key, working, tests))
+		// Seeing the target move while an entry is verified is when candidates
+		// sent to GitHub that it moved off are withdrawn, as on every pass.
+		said, err := d.Promoter.withdrawMovedUnder(ctx, lease, key, working)
+		watchedMoved = append(watchedMoved, said...)
+		if err != nil {
+			watchedMoved = append(watchedMoved, "looking for candidates on GitHub that main moved off failed: "+err.Error())
+		}
 	}
 	repeated := ""
 	// looked is the entries this pass has looked at for a change that reached
@@ -463,6 +484,13 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 				handedBack++
 			}
 			continue
+		}
+		// A candidate sent to GitHub that main moved off is withdrawn and built
+		// again before anything is landed (mergequeuemovedmain.go).
+		said, err := d.Promoter.withdrawMovedCandidates(ctx, key)
+		sayMoved(said)
+		if err != nil {
+			return stopped(runstate.MergeQueueEntry{}, err)
 		}
 		found, err := d.Promoter.handBackConflicts(ctx, key, tests)
 		if err != nil {
@@ -571,6 +599,8 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 		verified, err := d.Worker.Work(ctx, key)
 		conflicts(watched)
 		watched = mergeQueueConflictsFound{}
+		sayMoved(watchedMoved)
+		watchedMoved = nil
 		retried = append(retried, verified.CheckoutRetries...)
 		retried = append(retried, verified.Resumed...)
 		if verified.Ahead != nil {

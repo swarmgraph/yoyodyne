@@ -211,8 +211,10 @@ func TestACandidatePullRequestGoesBackToDraftBeforeANewCommitIsPushedToIt(t *tes
 	if drifted, err := f.promote(); err != nil || !drifted.Drift {
 		t.Fatalf("Promote() = %#v, %v; want a moved main", drifted, err)
 	}
-	if d.draft {
-		t.Fatal("the request is a draft after the harness marked it ready for its merge")
+	// It was marked ready for its merge, and the moved main returned it to
+	// draft at once (mergequeuemovedmain.go).
+	if d.readied != 1 || !d.draft {
+		t.Fatalf("marked ready %d times, draft = %v; want it marked ready once and returned to draft when main moved", d.readied, d.draft)
 	}
 	d.forge.MergeErr = nil
 	second := f.verify()
