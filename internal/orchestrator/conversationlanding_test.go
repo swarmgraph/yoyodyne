@@ -538,33 +538,162 @@ func TestAReopenedItemNamingDocumentsClosesAgainOnALaterRevisionOfOneOfThem(t *t
 	}
 }
 
-// A document is named by its path or by its identifier as a whole word, and an
-// identifier inside a longer word names nothing.
+// A document is named by its path, by its file name, or by an identifier prose
+// does not write — three or more words, or a digit among them — and an
+// identifier of one or two words written alone is the ordinary word it also is.
 func TestNamesDocument(t *testing.T) {
 	t.Parallel()
 
 	document := artifact.Artifact{ID: "artifact-contract", Path: "docs/designs/artifact-contract.md"}
+	long := artifact.Artifact{ID: "v1-harness-design", Path: "docs/designs/v1-harness-design.md"}
+	threeWords := artifact.Artifact{ID: "portable-agent-configuration", Path: "docs/designs/portable-agent-configuration.md"}
+	brief := artifact.Artifact{ID: "brief", Path: "docs/product/brief.md"}
+	dashboard := artifact.Artifact{ID: "dashboard", Path: "docs/parts/dashboard.md"}
+	followUps := artifact.Artifact{ID: "follow-ups", Path: "docs/designs/follow-ups.md"}
 	for name, test := range map[string]struct {
 		text     string
 		document artifact.Artifact
 		want     bool
 	}{
-		"path":                  {"Amend docs/designs/artifact-contract.md today", document, true},
-		"identifier":            {"Amend the artifact-contract design", document, true},
-		"identifier at the end": {"the artifact-contract", document, true},
-		"identifier alone":      {"artifact-contract", document, true},
-		"longer hyphenated":     {"see artifact-contract-notes for more", document, false},
-		"prefixed hyphenated":   {"see old-artifact-contract for more", document, false},
-		"underscore continues":  {"artifact-contract_v2", document, false},
-		"trailing full stop":    {"Amend artifact-contract.", document, true},
-		"trailing parenthesis":  {"(the artifact-contract)", document, true},
-		"second occurrence":     {"artifact-contract-notes and artifact-contract", document, true},
-		"empty identifier":      {"anything at all", artifact.Artifact{}, false},
-		"other document":        {"Amend the v1-harness-design", document, false},
+		"path":                        {"Amend docs/designs/artifact-contract.md today", document, true},
+		"file name":                   {"Amend artifact-contract.md today", document, true},
+		"file name after a folder":    {"see designs/artifact-contract.md", document, true},
+		"file name inside a longer":   {"see old-artifact-contract.md", document, false},
+		"two-word identifier":         {"Amend the artifact-contract design", document, false},
+		"two-word identifier alone":   {"artifact-contract", document, false},
+		"identifier with a digit":     {"Amend the v1-harness-design", long, true},
+		"three-word identifier":       {"Amend portable-agent-configuration.", threeWords, true},
+		"three words inside a longer": {"see portable-agent-configuration-notes", threeWords, false},
+		"three words, underscore":     {"portable-agent-configuration_v2", threeWords, false},
+		"three words, second":         {"portable-agent-configuration-notes and (portable-agent-configuration)", threeWords, true},
+		"ordinary word brief":         {"Write a brief note on the stall", brief, false},
+		"brief by path":               {"Amend docs/product/brief.md", brief, true},
+		"ordinary word dashboard":     {"Rule on what the dashboard shows", dashboard, false},
+		"dashboard by file name":      {"Correct dashboard.md where it is wrong", dashboard, true},
+		"ordinary word follow-ups":    {"File follow-ups for anything left", followUps, false},
+		"follow-ups by path":          {"Amend docs/designs/follow-ups.md", followUps, true},
+		"empty identifier":            {"anything at all", artifact.Artifact{}, false},
+		"other document":              {"Amend the v1-harness-design", document, false},
+		"other document by file name": {"Amend v1-harness-design.md", document, false},
 	} {
 		if got := namesDocument(test.text, test.document); got != test.want {
 			t.Errorf("%s: namesDocument(%q) = %v, want %v", name, test.text, got, test.want)
 		}
+	}
+}
+
+// writeArchitectDocuments writes one design for each identifier under root,
+// each with the revisions given for it after its creation, replacing what was
+// there.
+func writeArchitectDocuments(t *testing.T, root string, ids []string, revisions map[string][]designRevision) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(root, "docs", "designs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		var content strings.Builder
+		content.WriteString("---\nid: " + id + "\nkind: design\ntitle: " + id + "\nstatus: active\nsupports: []\nrevisions:\n")
+		content.WriteString("    - action: created\n      by: architect\n      at: 2026-09-01T12:00:00Z\n      reason: yoyodyne-ifd.1 - " + id + " created\n")
+		for _, revision := range revisions[id] {
+			content.WriteString("    - action: amended\n      by: architect\n      at: " + revision.at + "\n      reason: " + revision.reason + "\n")
+		}
+		content.WriteString("---\n# " + id + "\n")
+		if err := os.WriteFile(filepath.Join(root, "docs", "designs", id+".md"), []byte(content.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// ordinaryWordDocuments are architect designs whose identifiers are ordinary
+// words, beside the design the ruling item is for.
+var ordinaryWordDocuments = []string{"dashboard", "brief", "follow-ups", "fifth-act-ruling"}
+
+const rulingItem = "yoyodyne-n5hn"
+
+// The fifth-act ruling item, replayed: its prose uses "dashboard", "brief" and
+// "follow-ups" as ordinary words, and documents with those identifiers exist.
+// None of them is named, so the item closes once its own document lands, with
+// no wait on a revision of the others.
+func TestAnItemUsingADocumentsIdentifierAsAnOrdinaryWordClosesOnItsOwnLanding(t *testing.T) {
+	t.Parallel()
+
+	tracker := &orchestratortest.LandingTracker{}
+	root := t.TempDir()
+	writeArchitectDocuments(t, root, ordinaryWordDocuments, nil)
+	lander := ConversationLander{Tracker: tracker, Repository: root, Product: landingProduct()}
+	entries := []backlog.Entry{architectEntry(rulingItem)}
+	items := map[string]beads.WorkItem{rulingItem: {
+		ID: rulingItem, Title: "Rule on the fifth act", Status: "open", Executor: domain.ConversationWith(domain.RoleArchitect),
+		Description: "Record a brief ruling on what the dashboard shows for the fifth act, and file follow-ups for anything left.",
+	}}
+
+	before, err := lander.Settle(context.Background(), entries, items)
+	if err != nil || len(before.Landed) != 0 || len(tracker.Closed) != 0 {
+		t.Fatalf("Settle() before any landing = %#v, %v, closed %v; want the item open", before, err, tracker.Closed)
+	}
+
+	writeArchitectDocuments(t, root, ordinaryWordDocuments, map[string][]designRevision{
+		"fifth-act-ruling": {{"2026-12-04T10:00:00Z", rulingItem + " - the fifth-act ruling recorded"}},
+	})
+	sweep, err := lander.Settle(context.Background(), entries, items)
+	if err != nil {
+		t.Fatalf("Settle() error = %v", err)
+	}
+	if len(sweep.Landed) != 1 || tracker.Closed[rulingItem] == "" {
+		t.Fatalf("sweep = %#v, closed %v; want the item closed on its own document's landing", sweep, tracker.Closed)
+	}
+	if len(sweep.Landed[0].Named) != 0 {
+		t.Fatalf("named = %#v, want no document counted as named by an ordinary word", sweep.Landed[0].Named)
+	}
+	if got := tracker.Current(rulingItem); got != "docs/designs/fifth-act-ruling.md@2026-12-04T10:00:00Z" {
+		t.Fatalf("landing recorded = %q, want the ruling's own revision", got)
+	}
+}
+
+// An item that names a document by its path, or by its file name, still waits
+// for a revision of that document: a revision opening with its identifier
+// elsewhere is noted as related and closes nothing.
+func TestAnItemNamingADocumentByPathStillWaitsForItsRevision(t *testing.T) {
+	t.Parallel()
+
+	for name, named := range map[string]string{
+		"path":      "docs/designs/follow-ups.md",
+		"file name": "follow-ups.md",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tracker := &orchestratortest.LandingTracker{}
+			root := t.TempDir()
+			revisions := map[string][]designRevision{
+				"fifth-act-ruling": {{"2026-12-04T10:00:00Z", rulingItem + " - the fifth-act ruling recorded"}},
+			}
+			writeArchitectDocuments(t, root, ordinaryWordDocuments, revisions)
+			lander := ConversationLander{Tracker: tracker, Repository: root, Product: landingProduct()}
+			entries := []backlog.Entry{architectEntry(rulingItem)}
+			items := map[string]beads.WorkItem{rulingItem: {
+				ID: rulingItem, Title: "Rule on the fifth act", Status: "open", Executor: domain.ConversationWith(domain.RoleArchitect),
+				Description: "Record the ruling and amend " + named + " to point at it.",
+			}}
+
+			waiting, err := lander.Settle(context.Background(), entries, items)
+			if err != nil || len(waiting.Landed) != 0 || len(tracker.Closed) != 0 {
+				t.Fatalf("Settle() with only another document revised = %#v, %v, closed %v; want the item waiting", waiting, err, tracker.Closed)
+			}
+			if len(tracker.Notes[rulingItem]) != 1 || !strings.Contains(tracker.Notes[rulingItem][0], "Still without one: docs/designs/follow-ups.md") {
+				t.Fatalf("notes = %v, want the named document said to be still without a revision", tracker.Notes[rulingItem])
+			}
+
+			revisions["follow-ups"] = []designRevision{{"2026-12-05T10:00:00Z", rulingItem + " - points at the ruling"}}
+			writeArchitectDocuments(t, root, ordinaryWordDocuments, revisions)
+			done, err := lander.Settle(context.Background(), entries, items)
+			if err != nil || len(done.Landed) != 1 {
+				t.Fatalf("Settle() with the named document revised = %#v, %v; want the item closed", done, err)
+			}
+			if got := tracker.Current(rulingItem); got != "docs/designs/follow-ups.md@2026-12-05T10:00:00Z" {
+				t.Fatalf("landing recorded = %q, want the named document's revision", got)
+			}
+		})
 	}
 }
 
