@@ -285,9 +285,9 @@ func pathspecs(paths []string) []string {
 	return out
 }
 
-// FolderEdit is one change to a file under a folder that is not adding it: a
-// change of content or type, or a deletion, made by a commit or, with Commit
-// empty, waiting uncommitted in the checkout.
+// FolderEdit is one file under a folder that is not as it was added: changed
+// in content or type, or deleted. Commit names the commit that added the file
+// (DriftUnder); empty, the change is waiting uncommitted in the checkout.
 type FolderEdit struct {
 	Commit string `json:"commit,omitempty"`
 	// Change is Git's letter for it: M, T or D.
@@ -313,26 +313,69 @@ func (g Git) FolderCreated(ctx context.Context, folder string) (string, bool, er
 	return fields[0], len(fields) > 1, nil
 }
 
-// EditsUnder lists, newest first, every change a commit made to a file under
-// folder other than adding it. Renames are read as a deletion and an addition,
-// so a file renamed out of the folder, or within it, is a deletion.
-func (g Git) EditsUnder(ctx context.Context, folder string) ([]FolderEdit, error) {
-	out, err := g.run(ctx, "log", "--no-renames", "--diff-filter=DMT", "--format=commit %H", "--name-status", "--", folder)
+// DriftUnder lists every file ever added under folder that HEAD no longer
+// holds as the commit that first added it put it there: gone (D), with other
+// content (M), or with another file type (T). Commit names that adding commit.
+// It judges what the folder holds rather than each commit, so a file edited and
+// later put back exactly is not listed. Renames are read as a deletion and an
+// addition, so a file renamed out of the folder, or within it, is a deletion.
+func (g Git) DriftUnder(ctx context.Context, folder string) ([]FolderEdit, error) {
+	added, err := g.run(ctx, "-c", "core.quotePath=off", "log", "--no-renames", "--diff-filter=A", "--reverse", "--no-abbrev",
+		"--format=commit %H", "--raw", "--", folder)
 	if err != nil {
 		return nil, err
 	}
-	var edits []FolderEdit
+	type addition struct{ commit, mode, blob string }
+	first := map[string]addition{}
+	var order []string
 	commit := ""
-	for _, line := range strings.Split(out, "\n") {
+	for _, line := range strings.Split(added, "\n") {
 		if id, found := strings.CutPrefix(line, "commit "); found {
 			commit = strings.TrimSpace(id)
 			continue
 		}
-		change, file, found := strings.Cut(line, "\t")
-		if !found || commit == "" {
+		// A raw line reads ":<old mode> <new mode> <old blob> <new blob> A\t<path>".
+		meta, file, found := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		if !found || commit == "" || len(fields) < 5 || !strings.HasPrefix(fields[0], ":") {
 			continue
 		}
-		edits = append(edits, FolderEdit{Commit: commit, Change: strings.TrimSpace(change), Path: file})
+		if _, seen := first[file]; seen {
+			continue
+		}
+		first[file] = addition{commit: commit, mode: fields[1], blob: fields[3]}
+		order = append(order, file)
+	}
+	if len(order) == 0 {
+		return nil, nil
+	}
+	listed, err := g.run(ctx, "-c", "core.quotePath=off", "ls-tree", "-r", "--full-tree", "HEAD", "--", folder)
+	if err != nil && !errors.Is(err, errNotFound) {
+		return nil, err
+	}
+	type entry struct{ mode, blob string }
+	held := map[string]entry{}
+	for _, line := range strings.Split(listed, "\n") {
+		// An ls-tree line reads "<mode> <type> <object>\t<path>".
+		meta, file, found := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		if !found || len(fields) < 3 {
+			continue
+		}
+		held[file] = entry{mode: fields[0], blob: fields[2]}
+	}
+	var edits []FolderEdit
+	for _, file := range order {
+		was := first[file]
+		now, present := held[file]
+		switch {
+		case !present:
+			edits = append(edits, FolderEdit{Commit: was.commit, Change: "D", Path: file})
+		case now.mode != was.mode:
+			edits = append(edits, FolderEdit{Commit: was.commit, Change: "T", Path: file})
+		case now.blob != was.blob:
+			edits = append(edits, FolderEdit{Commit: was.commit, Change: "M", Path: file})
+		}
 	}
 	return edits, nil
 }

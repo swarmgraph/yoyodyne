@@ -346,6 +346,34 @@ func TestAddingToTheHistoryFolderPassesAndEditingOrDeletingFailsFromTheStart(t *
 	}
 }
 
+// The rule judges what the folder holds, not each commit: a history file
+// edited by one commit and put back exactly by a later one passes, because a
+// merged commit can never be taken out of the target's history and judging
+// commits would fail the check there for every later change. The edit is
+// caught while it stands, naming the commit that added the file.
+func TestAHistoryFileEditedAndPutBackExactlyPasses(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	writeFile(t, root, "docs/history/old.md", "what was true\nand a line added\n")
+	run("commit", "-q", "-am", "edit history by mistake")
+	edited := historyOf(t, root)
+	if len(edited.Edits) != 1 || edited.Edits[0].Path != "docs/history/old.md" || edited.Edits[0].Commit == "" {
+		t.Fatalf("edits while the edit stands = %+v, want old.md named with the commit that added it", edited.Edits)
+	}
+	report := Check(newFixture(t).tree(t), tracked, edited)
+	if failing := report.Failing(); len(failing) != 1 || !strings.Contains(failing[0].Detail, "differs from what commit") {
+		t.Fatalf("failing = %v", failing)
+	}
+
+	writeFile(t, root, "docs/history/old.md", "what was true\n")
+	run("commit", "-q", "-am", "put it back")
+	if history := historyOf(t, root); len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("a file put back exactly was read as edited: %+v", history)
+	}
+}
+
 func TestAShallowCloneWithoutTheStartingCommitSaysItCouldNotTell(t *testing.T) {
 	t.Parallel()
 
