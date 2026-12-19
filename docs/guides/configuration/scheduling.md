@@ -130,8 +130,9 @@ thirteen in the same order, and a test fails when the two lists differ:
 10. **A label another slot prefers** withholds an item every free developer slot
     walked past for its preferred label, and the next slot with no preference to
     come free — or the preferring slot, once its label's work is exhausted —
-    releases it. A priority-0 item is never walked past for a label, except by
-    a slot marked dedicated to its label, which leaves it to the other slots.
+    releases it. A priority-0 item carrying none of a slot's labels is walked
+    past like any other while that slot has its own labelled work ready,
+    whether or not the slot is marked dedicated, with no exception after a wait.
 11. **The tracker not calling it ready** withholds an item with unfinished
     dependencies or a status that is not open, and the tracker's own readiness
     releases it.
@@ -388,10 +389,13 @@ label's work is exhausted.
 
 ### A slot dedicated to its label
 
-A slot that prefers a label may also be marked `dedicated: true`. It is
-ordered exactly as any slot that prefers a label: its label's ready work ahead
-of priority 0 work that does not carry it, as above. What the mark still
-changes is how the slot is named: the recorded reason and the running line of
+A slot that prefers a label may also be marked `dedicated: true`. The mark adds
+nothing to the order. A preference alone already holds against priority 0
+work: any slot that prefers a label takes its label's ready work ahead of
+priority 0 work that does not carry it, as above, and there is no time-based
+exception — no setting or wait after which a priority 0 item that no slot's
+labels cover goes ahead of a slot's own labelled work. What the mark changes is
+only how the slot is named: the recorded reason and the running line of
 `yoyo status` say it is kept for its label rather than that it prefers it.
 Preferring a label is how a slot is given to one kind of work whose items sit
 below priority 0 — how teams share one repository, say — without raising those
@@ -434,11 +438,15 @@ a developer slot with none of its own labelled work ready, naming the item and
 what the slot took instead, each by its title with its identifier after it;
 status adds how long it has waited, and sets no limit on the wait.
 
-Two configurations are refused when the file is read, naming the slot and
-why: a slot marked dedicated that names no label under `prefer`, and every
-developer slot dedicated. A list shorter than `max_concurrent_developers` always leaves a slot
-undedicated. `dedicated` is a new key, so every running part of the product
-has to be moved onto a build that reads it before a project's file carries it.
+A slot marked dedicated that names no label under `prefer` is refused when the
+file is read, naming the slot and why: there is no work it is kept for. Every
+developer slot may be dedicated: each still falls back to the ordinary order
+once none of its own work is ready, so a priority 0 item no slot's labels cover
+starts when some slot has none of its own work ready. Where such an item should
+move sooner, the Lead Product Manager tells the operator, as the operating
+rule on developer seats says, and may give it a slot's label. `dedicated` is a key a build
+reads, so every running part of the product has to be moved onto a build that
+reads it before a project's file carries it.
 
 The same slot entries may also carry a `routing` endpoint pair and an optional
 `number` confirming their position. [Developer slot endpoints](run-models.md#developer-slot-endpoints)
