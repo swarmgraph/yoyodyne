@@ -39,6 +39,14 @@ const TerminalRoleSchemaVersion = 2
 // it share nothing else.
 const DuplicateTerminalAnomaly = "duplicate_terminal_result"
 
+// UndecodableLineAnomaly is the value of the "anomaly" key on the
+// process.output event a backend records for a line of the provider's stream
+// it could not decode. The event keeps the line's text (masked and bounded),
+// its position in the stream as "line" (the first line is 1), the reason it
+// could not be decoded as "error", and "changed_by_harness", which says the
+// harness's secret masking had changed the line before it was decoded.
+const UndecodableLineAnomaly = "undecodable_stream_line"
+
 type EventType string
 
 const (

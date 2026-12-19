@@ -90,6 +90,14 @@ line that was cut happened to be the invocation's terminal, the invocation ends
 without one and is answered the way any other lost terminal is — the anomaly in
 the log is what says why it is missing.
 
+A line that arrived whole and still cannot be decoded is kept in the event log
+too, as an `undecodable_stream_line` anomaly giving its position in the stream
+and the reason. If the harness's own secret masking had changed that line, the
+log says so, and a Claude Code run that stops on it is recorded as stopped by
+the harness rather than by the provider. A call that fails this way still
+records its cost: the provider's price where it gave one, and otherwise an
+estimate from the usage it reported before it failed, marked as a failed call.
+
 This used to end the run too, in the harder way: the process was killed on the
 spot with `token too long`, so the work in the worktree and the invocation's cost
 went with it.

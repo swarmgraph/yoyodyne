@@ -6092,7 +6092,7 @@ func (a *activeRun) recordDevelopment(ctx context.Context, providerResult backen
 		if last := sessionLastLines(providerResult.Process.Stderr, execution.NewRedactor(p.RedactValues...).WithSecretShapes()); last != "" {
 			err = fmt.Errorf("%w; the last lines the session wrote to standard error were:\n%s", err, last)
 		}
-		cause := stoppedBy(runstate.StopProvider, fmt.Errorf("developer backend failed: %w", err))
+		cause := stoppedBy(providerFailureStop(err), fmt.Errorf("developer backend failed: %w", err))
 		summaryCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		changeSummary, summaryErr := p.Worktrees.SummarizeChanges(summaryCtx, a.worktree)
 		cancel()
@@ -10610,7 +10610,7 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 			return "", stoppedBy(runstate.StopReviewAccount, fmt.Errorf("the reviewer was asked twice and neither reply could be accepted as a verdict; the second%s: %w", freshly, err))
 		}
 		if reask != nil && err != nil && freshly != "" {
-			return "", stoppedBy(runstate.StopProvider, fmt.Errorf("the reviewer's first reply could not be accepted as a verdict, and the second ask%s failed too: %w", freshly, err))
+			return "", stoppedBy(providerFailureStop(err), fmt.Errorf("the reviewer's first reply could not be accepted as a verdict, and the second ask%s failed too: %w", freshly, err))
 		}
 		// A verdict that was actually reached is recorded against the work item
 		// before it is acted on, and what it costs depends on which way it went.
@@ -11183,7 +11183,7 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 			processStatus:    result.ProcessStatus,
 			reviewBackend:    attribution.Backend,
 			reviewAccount:    account.Alias,
-		}, stoppedBy(runstate.StopProvider, fmt.Errorf("independent review failed: %w", reviewErr))
+		}, stoppedBy(providerFailureStop(reviewErr), fmt.Errorf("independent review failed: %w", reviewErr))
 	}
 	// The reviewer reports the selector it actually ran with. Auditing that
 	// against configuration here keeps the recorded evidence a fact rather than
@@ -11473,6 +11473,17 @@ func stoppedBy(class runstate.StopClass, cause error) error {
 		return nil
 	}
 	return classifiedStop{class: class, cause: cause}
+}
+
+// providerFailureStop is the class of a stop on a failed provider invocation:
+// the provider's, unless the invocation failed on a stream line the harness's
+// own secret masking had changed (backend.HarnessChangedLine). The provider may
+// have written that line correctly, so the stop is the harness's.
+func providerFailureStop(err error) runstate.StopClass {
+	if backend.HarnessChangedLine(err) {
+		return runstate.StopHarness
+	}
+	return runstate.StopProvider
 }
 
 // classifyStop decides the class fail records. The environment and a

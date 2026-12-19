@@ -55,6 +55,9 @@ const maxEncodedSpendBytes = 8 << 10
 // would be.
 const MaxSpendUnknownBytes = 1 << 10
 
+// MaxSpendFailureBytes bounds what a line says about why its call failed.
+const MaxSpendFailureBytes = 512
+
 // SpendPhase names the part of the work one invocation served. The three a run
 // splits into are the same three a run's own event log is split by, so a line
 // and the run it came from say the same thing about where the money went; the
@@ -182,6 +185,14 @@ type Spend struct {
 	// Unknown says why nobody knows what this invocation cost, and is empty on a
 	// line that names an amount.
 	Unknown string `json:"unknown,omitempty"`
+	// Failed marks a call that failed: the adapter returned an error, or the
+	// provider ended it as an error. Its cost is recorded all the same, as the
+	// provider priced it or from the usage it reported before it failed, because
+	// a failed call is still billed. Failure says why it failed, bounded. Both
+	// are absent on a call that succeeded and on every line written before they
+	// were carried, which therefore says nothing either way.
+	Failed  bool   `json:"failed,omitempty"`
+	Failure string `json:"failure,omitempty"`
 	// The account the invocation ran on and the configuration in force when it
 	// did. Both are required: what a spend is attributable to is an account and a
 	// set of effective values, and a line that named neither would be a number
@@ -431,6 +442,12 @@ func (s Spend) Validate() error {
 	// less than one naming none, because it reads as evidence.
 	if s.Build != "" && !buildPattern.MatchString(s.Build) {
 		problems = append(problems, errors.New("build is not a revision"))
+	}
+	if s.Failure != "" && !s.Failed {
+		problems = append(problems, errors.New("only a failed call says why it failed"))
+	}
+	if len(s.Failure) > MaxSpendFailureBytes {
+		problems = append(problems, fmt.Errorf("failure is %d bytes, limit is %d", len(s.Failure), MaxSpendFailureBytes))
 	}
 	problems = append(problems, s.subjectProblem(), s.sharesProblem(), s.conflictProblem(), s.amountProblem(), s.costProblem())
 	if err := errors.Join(problems...); err != nil {
