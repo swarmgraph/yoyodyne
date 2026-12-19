@@ -421,7 +421,7 @@ func (a *activeRun) pauseForRedeploy(ctx context.Context, drained RedeployDrain,
 		stopped.Checks = stoppedChecks(drained, a.outcome.Checks)
 	}
 	if a.state.Integration != nil {
-		return a.leaveLandedForSweep(stopped)
+		return a.leaveLandedForSweep(ctx, stopped)
 	}
 	a.state.RedeployStop = &stopped
 	if !stoppedForRedeployIsResumable(a.state) {
@@ -589,15 +589,12 @@ func promotionTakenUpAfterRestart(state runstate.State) bool {
 // so the run is left in flight for it, recorded as stopped after its landing,
 // rather than cancelled for a decision nobody has to make or taken up by the
 // session that comes back to make a landing again.
-func (a *activeRun) leaveLandedForSweep(stopped runstate.RedeployStop) (Outcome, error) {
-	a.state.LandedBeforeRestart = &stopped
-	a.state.UpdatedAt = stopped.At
-	if err := a.pipeline.Store.Save(a.state); err != nil {
-		// The landing is on the record already, so the sweep finishes the run
-		// whether or not this note of why reached it.
-		a.state.LandedBeforeRestart = nil
+func (a *activeRun) leaveLandedForSweep(ctx context.Context, stopped runstate.RedeployStop) (Outcome, error) {
+	written, err := a.pipeline.Store.Update(context.WithoutCancel(ctx), a.state.RunID, runstate.StoppedAfterLanding{Stop: stopped, Landing: *a.state.Integration})
+	if err != nil {
 		return a.outcome, fmt.Errorf("record that the restart stopped run %s after its change landed: %w", a.state.RunID, err)
 	}
+	a.state = written
 	a.outcome.Status = runstate.StatusRunning
 	a.outcome.Phase = a.state.Phase
 	a.outcome.Paused = true
@@ -634,11 +631,12 @@ func (a *activeRun) landedUnrecorded(ctx context.Context) bool {
 // target moved and replay a change that is already there. The restart that
 // stopped it is kept on the record as the stop the run was taken up from
 // (Readopted).
-func (a *activeRun) leaveUnrecordedLandingForSweep() (Outcome, error) {
-	a.state.UpdatedAt = a.pipeline.clock().Now()
-	if err := a.pipeline.Store.Save(a.state); err != nil {
+func (a *activeRun) leaveUnrecordedLandingForSweep(ctx context.Context) (Outcome, error) {
+	written, err := a.pipeline.Store.Update(context.WithoutCancel(ctx), a.state.RunID, runstate.RestartStopTakenUp{At: a.pipeline.clock().Now()})
+	if err != nil {
 		return a.outcome, fmt.Errorf("leave run %s, whose change is already on %s, to the sweep: %w", a.state.RunID, a.state.TargetBranch, err)
 	}
+	a.state = written
 	a.outcome.Status = runstate.StatusRunning
 	a.outcome.Phase = a.state.Phase
 	a.outcome.Paused = true

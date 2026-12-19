@@ -930,3 +930,57 @@ func forcedHostWorked(worker *WorkerIdentity, host WorkerIdentity) bool {
 	}
 	return sameStart(worker.StartedAt, host.StartedAt)
 }
+
+// StoppedAfterLanding records that a restart onto a new build stopped the run
+// after its change landed (State.LandedBeforeRestart), so the maintenance sweep
+// finishes it rather than anything cancelling it or taking it up again. The
+// landing is written with it where the stored record does not carry it yet: a
+// promotion onto a local target records its landing only once its publication
+// is done, and the run stopped in between holds it in memory alone. It changes
+// nothing on a run that is no longer running or already carries the mark.
+type StoppedAfterLanding struct {
+	Stop    RedeployStop
+	Landing Integration
+}
+
+func (u StoppedAfterLanding) apply(state *State) (bool, error) {
+	if state.Status != StatusRunning || state.LandedBeforeRestart != nil {
+		return false, nil
+	}
+	stop := u.Stop
+	if err := stop.Validate(); err != nil {
+		return false, fmt.Errorf("stop after a landing: %w", err)
+	}
+	if state.Integration == nil {
+		landing := u.Landing
+		state.Integration = &landing
+	}
+	state.LandedBeforeRestart = &stop
+	if stop.At.After(state.UpdatedAt) {
+		state.UpdatedAt = stop.At
+	}
+	return true, nil
+}
+
+// RestartStopTakenUp spends a restart's stop on a run taken up after it,
+// keeping the stop as the one the run was taken up from (State.Readopted), for
+// a run that is then left as it stands rather than carried on: one whose
+// promotion the repository shows already landed, left to the maintenance sweep
+// to record and finish. Left standing, the stop would have the next session take
+// the run up again for a promotion that is already made.
+type RestartStopTakenUp struct {
+	At time.Time
+}
+
+func (u RestartStopTakenUp) apply(state *State) (bool, error) {
+	if state.Status != StatusRunning || state.RedeployStop == nil {
+		return false, nil
+	}
+	taken := *state.RedeployStop
+	state.Readopted = &taken
+	state.RedeployStop = nil
+	if u.At.After(state.UpdatedAt) {
+		state.UpdatedAt = u.At
+	}
+	return true, nil
+}

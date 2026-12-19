@@ -2686,7 +2686,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		// target; the sweep records that landing and finishes the run
 		// (landedUnrecorded).
 		if restartedAtPromotion && run.landedUnrecorded(ctx) {
-			return run.leaveUnrecordedLandingForSweep()
+			return run.leaveUnrecordedLandingForSweep(ctx)
 		}
 		run.resumedAtPromotion = resumedAfterLostRace(state)
 		outcome, replayed, err := run.promoteApproved(ctx)
