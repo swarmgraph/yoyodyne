@@ -81,8 +81,10 @@ records how it was stopped — unless one of its document landing runs is
 still going, which is waited for first. Only a run at its promotion, a run with
 a check running, a document landing run, or a check stage a moment from
 recording its verdict is still hosted past the bound — and, while a promotion
-or a document landing is still being waited out, a run at its developer
-attempt, as the point on promotions below says:
+or a document landing is still being waited out, or a merge queue candidate's
+check is still running, a run at its developer attempt, the ones the session
+starts meanwhile included, as the points on promotions and on running checks
+below say:
 
 - Each run it still hosts at its developer attempt, its checks, or its review is
   stopped where it is and **preserved whole** — worktree, branch, claim,
@@ -148,8 +150,8 @@ attempt, as the point on promotions below says:
   still at that check past then is stopped. And no wait on a running check, in
   a run or in a merge queue, lasts more than ten minutes past the drain bound:
   a check still going then is stopped and runs again on the new build, because
-  nothing is pulled into a free seat while the session waits, and a check limit
-  of an hour would leave every seat the drain emptied empty for that hour.
+  a check limit of an hour would keep the scheduler on the old build for that
+  hour.
   While the session waits on a running check, its other runs are not stopped
   yet: the restart cannot come before the check ends, so a run stopped then
   would only sit idle in its seat. They go on working, the session's line
@@ -179,8 +181,16 @@ attempt, as the point on promotions below says:
   review or a repair; the next look stops it there. This brief wait uses the
   ordinary loop too, so pulls and recurring tasks continue.
 
-  The wait for a running check, in a run or in a merge queue candidate (next
-  point), is given up as soon as another developer slot is sitting empty with
+  While the restart waits for a merge queue candidate's check (next point),
+  new work goes on starting as usual: the old build pulls ready work into its
+  free seats, decided repairs and continuations first as ever, and leaves each
+  run it starts working beside the others until that check ends, when they are
+  stopped and preserved together and the restart follows. New starts are held
+  only from then, so the time the move holds work back, which the factory
+  health check shows, covers the restart and not the wait for the check.
+
+  The wait for a check running in a run is given up as soon as another
+  developer slot is sitting empty with
   work for it: a free slot while work waits for it and neither the intake hold
   nor the operator's pause stops it starting, or a slot still held by a run
   already stopped for this restart. The work a free slot counts for is ready
@@ -190,13 +200,13 @@ attempt, as the point on promotions below says:
   to wait for, the old build starts nothing new, so while it waits on a check
   no other slot can be filled, and a check's limit can be most of an hour. So
   the session stops the run part-way through its check instead, preserved at
-  its checks like any stopped run, stops the queue pass part-way through its
-  candidate's checks, and restarts at the next look; the session that comes
-  back fills the empty slot, runs a stopped run's check again from its start,
-  keeping the results of the checks the run had already passed, and runs a
-  queue candidate's checks again whole. The session's line says which runs'
-  and queues' checks were stopped and why. A free slot with nothing waiting
-  for it does not count. While the restart waits past the bound, the
+  its checks like any stopped run, and restarts at the next look; the session
+  that comes back fills the empty slot and runs the stopped check again from
+  its start, keeping the results of the checks the run had already passed. The
+  session's line says which runs' checks were stopped and why. A free slot with
+  nothing waiting for it does not count, and nothing is given up while a merge
+  queue candidate's check is waited for, since the restart could not follow
+  before it ends and the free slot is filled meanwhile. While the restart waits past the bound, the
   session's line names what it is waiting for: each run finishing a check, by
   run and check, and how many runs are landing on the target branch, landing a
   document, not yet at a step they can be continued from, or stopped and still
@@ -222,10 +232,9 @@ attempt, as the point on promotions below says:
   candidate's checks only to rebuild it afterwards. The queue's pass record
   says which of the two it did, where it read the target, and why. Past the
   bound no queue pass
-  starts, and none starts a check stage or a review. The exception to the wait
-  is a developer slot sitting empty with work for it, as the point above says:
-  then the pass is stopped part-way at once, keeping what had passed as
-  described. Every other pass is left to end the step it is in — reading where
+  starts, and none starts a check stage or a review. A developer slot sitting
+  empty with work for it does not cut the candidate's checks short: the old
+  build fills it, as the point above says. Every other pass is left to end the step it is in — reading where
   the target stands, building a candidate, asking the forge about a merge — and
   is stopped only if it is still going thirty seconds into the restart. A pass
   its session stops part-way is recorded as waiting on the next pass, never as

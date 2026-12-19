@@ -433,6 +433,30 @@ type Observation struct {
 	// MaxQueueEntries, and QueueEntriesLeftOut how many past that.
 	MergeQueues         []QueueEntry `json:"merge_queues,omitempty"`
 	QueueEntriesLeftOut int          `json:"merge_queue_entries_left_out,omitempty"`
+	// BuildMoves is how long each move onto a new build since midnight held
+	// new work back, and the day's total, where the watch log was read.
+	BuildMoves *BuildMoves `json:"build_moves_today,omitempty"`
+}
+
+// BuildMoves is the day's moves onto a new build, each with the time its
+// restart held new work back, counted from the moment the restart began, and
+// the day's total against the thirty minutes a day may spend on them
+// (runstate.MovesToday reads them; runstate.BuildMoveBudget is the limit).
+type BuildMoves struct {
+	// Says is the day in one sentence, in plain words.
+	Says         string        `json:"says"`
+	TotalMinutes int           `json:"total_minutes"`
+	LimitMinutes int           `json:"limit_minutes"`
+	Moves        []MoveHeldFor `json:"moves,omitempty"`
+}
+
+// MoveHeldFor is one move: when its restart began holding new work back, when
+// the session on the new build was working again, and how long that was.
+type MoveHeldFor struct {
+	Says        string    `json:"says"`
+	HeldFrom    time.Time `json:"held_from"`
+	WorkingFrom time.Time `json:"working_again_at,omitzero"`
+	Minutes     int       `json:"minutes"`
 }
 
 // Part is what health.follow hands back: the next conditions an observation

@@ -37,6 +37,7 @@ const (
 	SourceSlots       = "what holds each developer slot"
 	SourceEmptySlots  = "why a developer slot stands empty"
 	SourceMergeQueues = "the merge queues' records"
+	SourceBuildMoves  = "the watch log's moves onto new builds today"
 )
 
 // launchesRoles is the parts that launch a provider's command: the scheduler,
@@ -166,6 +167,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 	o.readEmptySlots(r, standing)
 	o.readServices(r, standing)
 	queues, leftOut := o.readMergeQueues(r, standing)
+	moves := o.readBuildMoves(r)
 	passes := o.readPasses(r)
 	maintenance, since := o.readMaintenance(r, caller, passes)
 
@@ -176,6 +178,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 		Sources: r.sources, Failures: r.failures, Services: r.services, Slots: r.slots,
 		Maintenance: maintenance, MaintenanceSince: since,
 		MergeQueues: queues, QueueEntriesLeftOut: leftOut,
+		BuildMoves: moves,
 	}
 	if len(runs) > 0 {
 		observation.RestrictedTo = append([]string(nil), runs...)
@@ -524,6 +527,101 @@ func (o Observer) readMergeQueues(r *reading, standing readmodel.Standing) ([]Qu
 		}
 	}
 	return listed, leftOut
+}
+
+// readBuildMoves is how long each move onto a new build since midnight, in
+// this machine's zone, held new work back, and the day's total against the
+// thirty minutes a day may spend on them. A move holds work from the moment
+// its restart begins until the session on the new build is working (and any
+// merge queue the restart set aside is working again), so the wait while new
+// work still starts is not counted (runstate.MovesToday). A queue whose
+// passes cannot be read only leaves a move short, so it is said as a source
+// not read whole rather than dropping the day.
+func (o Observer) readBuildMoves(r *reading) *BuildMoves {
+	// An observer given no watch log, as a test of another reading is, says
+	// nothing about moves rather than naming a source it was never meant to
+	// read; every observer the command line builds is given one.
+	if o.Sources.Sessions == nil {
+		return nil
+	}
+	transitions, err := o.Sources.Sessions.List()
+	if err != nil {
+		r.source(SourceBuildMoves, fmt.Sprintf("the watch log could not be read, so how long moves onto new builds held work back today is not known: %v", err))
+		return nil
+	}
+	queues, problem := o.queuePasses()
+	r.source(SourceBuildMoves, problem)
+	today := runstate.MovesToday(transitions, queues, r.now.Local())
+	limit := runstate.BuildMoveBudget
+	moves := &BuildMoves{TotalMinutes: wholeMinutes(today.Total), LimitMinutes: wholeMinutes(limit)}
+	if len(today.Moves) == 0 {
+		moves.Says = fmt.Sprintf("No move onto a new build since midnight (%s), so none has held new work back today.", today.Midnight.Format("2006-01-02 15:04 MST"))
+		return moves
+	}
+	verdict := "within"
+	if today.Total > limit {
+		verdict = "over"
+	}
+	moves.Says = fmt.Sprintf("%d move(s) onto a new build since midnight held new work back for %s in all today, %s the %s a day may spend on them. Each is counted from the moment its restart began holding new work back, not from when the build was found.",
+		len(today.Moves), minutesSaid(today.Total), verdict, minutesSaid(limit))
+	for _, move := range today.Moves {
+		held := move.Cost(r.now)
+		shown := MoveHeldFor{HeldFrom: move.HeldBack, WorkingFrom: move.End(), Minutes: wholeMinutes(held)}
+		says := fmt.Sprintf("held new work back for %s, from %s", minutesSaid(held), move.HeldBack.Local().Format("15:04 MST"))
+		switch {
+		case move.End().IsZero():
+			says += ", and is still holding it: the session on the new build is not working yet"
+		default:
+			says += " until " + move.End().Local().Format("15:04 MST") + ", when work started again on the new build"
+		}
+		if move.Ended {
+			says += "; the session winding down for it ended without recording its restart"
+		}
+		shown.Says = says
+		moves.Moves = append(moves.Moves, shown)
+	}
+	return moves
+}
+
+// queuePasses is every merge queue's recent passes by target branch, read to
+// say when a queue a restart set aside was working again, and what could not
+// be read.
+func (o Observer) queuePasses() (map[string][]runstate.MergeQueuePass, string) {
+	if o.Sources.MergeQueues == nil {
+		return nil, ""
+	}
+	keys, err := o.Sources.MergeQueues.Keys()
+	if err != nil {
+		return nil, fmt.Sprintf("the merge queues could not be read, so the time a queue took to work again after a move is left out: %v", err)
+	}
+	passes := map[string][]runstate.MergeQueuePass{}
+	var unread []string
+	for _, key := range keys {
+		history, err := o.Sources.MergeQueues.PassHistory(key)
+		if err != nil {
+			unread = append(unread, key.TargetBranch)
+			continue
+		}
+		passes[key.TargetBranch] = history
+	}
+	if len(unread) > 0 {
+		return passes, "the recent passes of the merge queue for " + strings.Join(unread, ", ") + " could not be read, so the time that queue took to work again after a move is left out"
+	}
+	return passes, ""
+}
+
+func wholeMinutes(d time.Duration) int { return int(d.Round(time.Minute) / time.Minute) }
+
+// minutesSaid is a duration in whole minutes, or under a minute.
+func minutesSaid(d time.Duration) string {
+	switch m := wholeMinutes(d); {
+	case d < time.Minute:
+		return "under a minute"
+	case m == 1:
+		return "1 minute"
+	default:
+		return fmt.Sprintf("%d minutes", m)
+	}
 }
 
 // readEmptySlots says a developer slot the scheduler left empty while ready

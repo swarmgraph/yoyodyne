@@ -333,9 +333,8 @@ func (r Reader) Read(ctx context.Context) Reading {
 }
 
 // BuildMoveBudget is how much time moves onto new builds may cost in one day
-// before this reading says the day is over it: thirty minutes, the most a day
-// of ten landings, each of which deploys a build, may spend on them.
-const BuildMoveBudget = 30 * time.Minute
+// before this reading says the day is over it (runstate.BuildMoveBudget).
+const BuildMoveBudget = runstate.BuildMoveBudget
 
 // writeBuildMoves writes what moving onto new builds cost today, in this
 // machine's day: each move, when it began holding work back and when the
@@ -353,36 +352,21 @@ func (r Reader) writeBuildMoves(section *strings.Builder, now time.Time) string 
 		section.WriteString(cutLine(problem, 2*maxLineBytes) + "\n")
 		return problem
 	}
-	local := now.Local()
-	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
-	var today []runstate.BuildMove
 	queues, problem := r.queuePasses()
 	if problem != "" {
 		section.WriteString(cutLine(problem, 2*maxLineBytes) + "\n")
 	}
-	for _, move := range runstate.BuildMoves(transitions, queues) {
-		if move.Restarted.Before(midnight) {
-			continue
-		}
-		// Only the part of a move after midnight is today's.
-		if move.HeldBack.Before(midnight) {
-			move.HeldBack = midnight
-		}
-		today = append(today, move)
-	}
+	moves := runstate.MovesToday(transitions, queues, now.Local())
+	today, total := moves.Moves, moves.Total
 	if len(today) == 0 {
-		fmt.Fprintf(section, "None: no watch session has moved onto a new build since midnight (%s).\n", localMoment(midnight))
+		fmt.Fprintf(section, "None: no watch session has moved onto a new build since midnight (%s).\n", localMoment(moves.Midnight))
 		return ""
-	}
-	var total time.Duration
-	for _, move := range today {
-		total += move.Cost(now)
 	}
 	verdict := "within"
 	if total > BuildMoveBudget {
 		verdict = "over"
 	}
-	fmt.Fprintf(section, "%d move(s) onto a new build since midnight, which together held back pulling new work, starting recurring passes, or working the merge queues for %s in all; that is %s the %s a day may spend on them. A move holds work back from the moment the session first declines a pull into a free seat, does not start a recurring pass or a merge queue pass, or stops a run for it, until the session on the new build writes its first line and every merge queue whose work the restart set aside is working again: a pass on the new build has started a candidate's checks or review, landed or handed back an entry, or found nothing to move.\n\n",
+	fmt.Fprintf(section, "%d move(s) onto a new build since midnight, which together held back pulling new work, starting recurring passes, or working the merge queues for %s in all; that is %s the %s a day may spend on them. A move holds work back from the moment its restart begins — the session declines a pull into a free seat, does not start a recurring pass or a merge queue pass, or stops a run for it, and does not go on pulling into free seats afterwards — until the session on the new build writes its first line and every merge queue whose work the restart set aside is working again: a pass on the new build has started a candidate's checks or review, landed or handed back an entry, or found nothing to move. The time a move waits for a merge queue check while new work still starts is not counted.\n\n",
 		len(today), minutes(total), verdict, minutes(BuildMoveBudget))
 	for _, move := range today {
 		resumed := "the session on the new build has not written a line yet"
@@ -397,7 +381,11 @@ func (r Reader) writeBuildMoves(section *strings.Builder, now time.Time) string 
 				resumed += fmt.Sprintf("; the merge queue for %s, whose work the restart set aside, was working again at %s", queues, localTime(move.QueuesMoving))
 			}
 		}
-		line := fmt.Sprintf("- %s: held work back from %s, restarted at %s, %s", minutes(move.Cost(now)), localTime(move.HeldBack), localTime(move.Restarted), resumed)
+		restarted := "restarted at " + localTime(move.Restarted)
+		if move.Ended {
+			restarted = "ended without recording its restart after its last line at " + localTime(move.Restarted)
+		}
+		line := fmt.Sprintf("- %s: held work back from %s, %s, %s", minutes(move.Cost(now)), localTime(move.HeldBack), restarted, resumed)
 		if !move.Found.IsZero() {
 			line += "; it found the new build at " + localTime(move.Found)
 		}
