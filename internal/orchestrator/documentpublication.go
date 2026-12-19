@@ -1534,21 +1534,33 @@ func documentFiledMarker(document runstate.DocumentPublication) string {
 
 const documentFiledPrefix = "Document publication: "
 
-// DocumentFiledWrite is the write an item the harness filed for a publication
-// names in its marker line (documentFiledMarker), and false for an item that
+// DocumentFiled is what an item the harness filed for a publication names in
+// its marker line (documentFiledMarker): the write it publishes, and the
+// conversation that wrote it, empty where an approval of the operator's did.
+type DocumentFiled struct {
+	Write        string
+	Conversation string
+}
+
+// DocumentFiledWrite is what the marker line names, and false for an item that
 // carries none. The last such line stands.
-func DocumentFiledWrite(notes string) (string, bool) {
-	write := ""
+func DocumentFiledWrite(notes string) (DocumentFiled, bool) {
+	var filed DocumentFiled
 	for _, line := range strings.Split(notes, "\n") {
 		rest, found := strings.CutPrefix(strings.TrimSpace(line), documentFiledPrefix)
 		if !found {
 			continue
 		}
-		if fields := strings.Fields(rest); len(fields) > 0 {
-			write = fields[0]
+		write, from, _ := strings.Cut(rest, " from ")
+		if write = strings.TrimSpace(write); write == "" || strings.ContainsAny(write, " \t") {
+			continue
+		}
+		filed = DocumentFiled{Write: write}
+		if from = strings.TrimSpace(from); from != "" && !strings.ContainsAny(from, " \t") {
+			filed.Conversation = from
 		}
 	}
-	return write, write != ""
+	return filed, filed.Write != ""
 }
 
 // file records the work item a publication whose revision names none is

@@ -1514,6 +1514,8 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// The open child items of each item the latest reading listed, which says
 	// whether a "left" entry's word that an item waits on them is kept.
 	var openChildren map[string][]string
+	// The items whose dropped word a later turn of this pass was told of.
+	toldDropped := map[string]bool{}
 	// How many passes in a row have left the item first in the order, and
 	// whether this one is told to decide it or ask (repeatleave.go). A pass sent
 	// back to do that is given one turn past the task's bound where it needs it.
@@ -1538,6 +1540,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		// account must hold.
 		if turn > 0 {
 			message += "\n\n" + closingContract(f, len(delivered) > 0)
+			if said := droppedInPass(merged, openChildren, delivered, toldDropped); said != "" {
+				message += "\n\n" + said
+			}
 			if overdue.any() {
 				message += "\n\n" + sweep.OverdueContract()
 			}
@@ -1925,7 +1930,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// What the pass was handed and which of it it took, and the note on the item
 	// first in its order where it did not take that one.
 	recorded.Delivered = judgeDelivered(delivered, actedOn, heldForSending, merged)
-	recorded.Delivered = keepWaitsOnChildren(recorded.Delivered, merged, pass, openChildren)
+	recorded.Delivered = keepWaitsOnChildren(recorded.Delivered, merged, pass, openChildren, toldDropped)
 	problems = append(problems, streak.record(&recorded, name))
 	problems = append(problems, overdue.record(name, actedOn, merged))
 	problems = append(problems, t.notePassedOver(ctx, pass, task.Role, &recorded, earlier))

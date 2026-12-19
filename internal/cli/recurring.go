@@ -82,10 +82,11 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 		Roles:              roleConversation{configPath: configPath, stderr: stderr, config: parts.config},
 		MissingReportLimit: parts.config.Execution.MissingReportLimit(),
 		ConversationWork: sweepConversationWork{
-			items: withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls),
-			roots: documentRoots(parts.config.Product, parts.repository),
-			homes: documentHomes(parts.config.Product),
-			runs:  parts.store,
+			items:         withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls),
+			roots:         documentRoots(parts.config.Product, parts.repository),
+			homes:         documentHomes(parts.config.Product),
+			runs:          parts.store,
+			conversations: publicationConversations(parts),
 		},
 		// Where the note goes on an item first in a pass's order that the pass
 		// did not take, so the item itself says it was passed over.
@@ -347,6 +348,20 @@ type sweepConversationWork struct {
 	// being sent is read (orchestrator.PublicationHeld); without it every
 	// publication item is listed as work to take.
 	runs orchestrator.PublicationRuns
+	// conversations is where a document its role holds until a named item
+	// closes, or kept until a waiting place frees, is read; nil asks neither.
+	conversations orchestrator.PublicationConversations
+}
+
+// publicationConversations is the conversations' records, read for a
+// publication item's document held on one, and nil where they cannot be
+// opened, which leaves those holds unasked and the item listed as work.
+func publicationConversations(parts components) orchestrator.PublicationConversations {
+	store, err := runstate.NewConversationStore(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	return store
 }
 
 // documentRoots is where an item's cited documents may be: the project's
@@ -458,8 +473,8 @@ func (w sweepConversationWork) apart(role domain.AgentRole, waiting []beads.Work
 			}
 			says[item.ID] = orchestrator.ChildrenClosedSays(word)
 		}
-		if write, filed := orchestrator.DocumentFiledWrite(item.Notes); filed && w.runs != nil {
-			held, err := orchestrator.PublicationHeld(w.runs, item.ID, write)
+		if filed, found := orchestrator.DocumentFiledWrite(item.Notes); found && w.runs != nil {
+			held, err := orchestrator.PublicationHeld(w.runs, w.conversations, item.ID, filed)
 			switch {
 			case err != nil:
 				says[item.ID] = strings.TrimSpace(says[item.ID] + " Whether the harness holds its document from being sent could not be read, so it is listed here: " + err.Error())

@@ -697,25 +697,28 @@ const MaxSweepDelivered = 200
 // MoreOpenChildren counting the rest. The harness carries the word to the next
 // pass's entry while any child is open. WaitsOnDropped marks a "left" entry that
 // said so of an item with no open child: the word was dropped, the entry stands
-// as an ordinary left entry, and the next pass is told.
+// as an ordinary left entry, and the role is told at its next turn: a further
+// turn of the same pass where it had one (WaitsOnDroppedTold), and the task's
+// next pass otherwise.
 type DeliveredWork struct {
-	ID               string `json:"id"`
-	Priority         int    `json:"priority"`
-	Taken            bool   `json:"taken,omitempty"`
-	Reason           string `json:"reason,omitempty"`
-	HeldForSending   string `json:"held_for_sending,omitempty"`
-	HeldOutside      string `json:"held_outside,omitempty"`
-	Settled          string `json:"settled,omitempty"`
-	LeftInARow       int    `json:"left_in_a_row,omitempty"`
-	SentBack         bool   `json:"sent_back,omitempty"`
-	NoteRepeated     bool   `json:"note_repeated,omitempty"`
-	NoteUnwritten    bool   `json:"note_unwritten,omitempty"`
-	NamedFirst       string `json:"named_first,omitempty"`
-	Apart            bool   `json:"apart,omitempty"`
-	WaitsOnChildren  string `json:"waits_on_children,omitempty"`
-	OpenChildren     string `json:"open_children,omitempty"`
-	MoreOpenChildren int    `json:"more_open_children,omitempty"`
-	WaitsOnDropped   bool   `json:"waits_on_dropped,omitempty"`
+	ID                 string `json:"id"`
+	Priority           int    `json:"priority"`
+	Taken              bool   `json:"taken,omitempty"`
+	Reason             string `json:"reason,omitempty"`
+	HeldForSending     string `json:"held_for_sending,omitempty"`
+	HeldOutside        string `json:"held_outside,omitempty"`
+	Settled            string `json:"settled,omitempty"`
+	LeftInARow         int    `json:"left_in_a_row,omitempty"`
+	SentBack           bool   `json:"sent_back,omitempty"`
+	NoteRepeated       bool   `json:"note_repeated,omitempty"`
+	NoteUnwritten      bool   `json:"note_unwritten,omitempty"`
+	NamedFirst         string `json:"named_first,omitempty"`
+	Apart              bool   `json:"apart,omitempty"`
+	WaitsOnChildren    string `json:"waits_on_children,omitempty"`
+	OpenChildren       string `json:"open_children,omitempty"`
+	MoreOpenChildren   int    `json:"more_open_children,omitempty"`
+	WaitsOnDropped     bool   `json:"waits_on_dropped,omitempty"`
+	WaitsOnDroppedTold bool   `json:"waits_on_dropped_told,omitempty"`
 }
 
 // MaxOpenChildren bounds how many open child items one delivered entry names.

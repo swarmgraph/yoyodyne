@@ -17,6 +17,7 @@ package orchestrator
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -61,7 +62,7 @@ func latestAnsweredPass(earlier []runstate.Sweep) (runstate.Sweep, bool) {
 // own open child items onto that item's entry, naming this pass and the
 // children open now, or marks it dropped where the item has none open. An item
 // listed apart keeps what the reading carried forward.
-func keepWaitsOnChildren(delivered []runstate.DeliveredWork, account *sweep.Result, pass string, openChildren map[string][]string) []runstate.DeliveredWork {
+func keepWaitsOnChildren(delivered []runstate.DeliveredWork, account *sweep.Result, pass string, openChildren map[string][]string, told map[string]bool) []runstate.DeliveredWork {
 	if account == nil {
 		return delivered
 	}
@@ -72,7 +73,7 @@ func keepWaitsOnChildren(delivered []runstate.DeliveredWork, account *sweep.Resu
 		}
 		children := openChildren[item.ID]
 		if len(children) == 0 {
-			item.WaitsOnDropped = true
+			item.WaitsOnDropped, item.WaitsOnDroppedTold = true, told[item.ID]
 			continue
 		}
 		item.WaitsOnChildren = pass
@@ -91,15 +92,46 @@ func droppedWaitsSaid(earlier []runstate.Sweep) string {
 	}
 	var items []string
 	for _, item := range pass.Delivered {
-		if item.WaitsOnDropped {
+		if item.WaitsOnDropped && !item.WaitsOnDroppedTold {
 			items = append(items, item.ID)
 		}
 	}
 	if len(items) == 0 {
 		return ""
 	}
-	return fmt.Sprintf(`Your pass at %s said in its "left" entry that %s waits on its own child items, but no child item of it was open, so the harness kept the entry as an ordinary left entry and does not list it apart. Say "waits_on":"children" only of an item with at least one open child item.`,
-		pass.StartedAt.Local().Format("15:04 MST on January 2, 2006"), strings.Join(items, ", "))
+	return droppedSays("Your pass at "+pass.StartedAt.Local().Format("15:04 MST on January 2, 2006"), items)
+}
+
+// droppedInPass is what a further turn of a pass is told of the items its
+// account so far said wait on their own child items where none was open, each
+// once, and empty where there is nothing new to tell. told records the items
+// told, so the pass's record does not have the next pass told again.
+func droppedInPass(account *sweep.Result, openChildren map[string][]string, delivered []runstate.DeliveredWork, told map[string]bool) string {
+	if account == nil {
+		return ""
+	}
+	apart := map[string]bool{}
+	for _, item := range delivered {
+		apart[item.ID] = item.Apart
+	}
+	var items []string
+	for _, left := range account.Left {
+		id := strings.TrimSpace(left.Item)
+		if told[id] || apart[id] || !account.LeftWaitingOnChildren(id) || len(openChildren[id]) > 0 {
+			continue
+		}
+		told[id] = true
+		items = append(items, id)
+	}
+	if len(items) == 0 {
+		return ""
+	}
+	return droppedSays("Your last turn", items)
+}
+
+func droppedSays(who string, items []string) string {
+	return fmt.Sprintf(`%s said in its "left" entry that %s waits on its own child items, but no child item of it was open, so the harness kept the entry as an ordinary left entry and does not list it apart. Say "waits_on":"children" only of an item with at least one open child item.`,
+		who, strings.Join(items, ", "))
 }
 
 // WaitsOnChildrenSays is what an item listed apart for its open child items is
@@ -145,11 +177,21 @@ type PublicationRuns interface {
 	DocumentWaits() ([]runstate.DocumentWait, error)
 }
 
+// PublicationConversations is the conversations' records, read for a document
+// their role holds from being sent until a named item closes, or that the
+// harness keeps until a waiting place frees (runstate.PendingWrite.Held). It
+// is satisfied by *runstate.ConversationStore.
+type PublicationConversations interface {
+	Recorded() ([]runstate.Conversation, error)
+}
+
 // PublicationHeld is what the harness's own sending holds the document of a
 // publication item on, in words, and empty where nothing holds it: its run was
 // handed back or ended, or none is recorded. A record that cannot be read is
-// the error, and the item is then listed as work to take.
-func PublicationHeld(runs PublicationRuns, item, write string) (string, error) {
+// the error, and the item is then listed as work to take. conversations may be
+// nil, and then the holds kept on a conversation's record are not asked.
+func PublicationHeld(runs PublicationRuns, conversations PublicationConversations, item string, filed DocumentFiled) (string, error) {
+	write := filed.Write
 	waits, err := runs.DocumentWaits()
 	if err != nil {
 		return "", fmt.Errorf("the documents waiting for their publishing run could not be read: %w", err)
@@ -163,6 +205,24 @@ func PublicationHeld(runs PublicationRuns, item, write string) (string, error) {
 	states, err := runs.Runs(item)
 	if err != nil {
 		return "", fmt.Errorf("the runs publishing its document could not be read: %w", err)
+	}
+	// The document is known by its id too, so a revision written after a run
+	// handed it back is found on the conversation's record under its own write.
+	artifactID := ""
+	for _, state := range states {
+		if state.Document != nil && state.Document.WriteID == write {
+			artifactID = strings.TrimSpace(state.Document.Candidate.Artifact.ID)
+			break
+		}
+	}
+	if conversations != nil {
+		recorded, err := conversations.Recorded()
+		if err != nil {
+			return "", fmt.Errorf("the documents the conversations keep held could not be read: %w", err)
+		}
+		if said := conversationHeld(recorded, item, filed, artifactID); said != "" {
+			return said, nil
+		}
 	}
 	for _, state := range states {
 		if state.Document == nil || state.Document.WriteID != write {
@@ -187,4 +247,30 @@ func PublicationHeld(runs PublicationRuns, item, write string) (string, error) {
 		return "", nil
 	}
 	return "", nil
+}
+
+// conversationHeld is what holds the item's document on a conversation's
+// record: held by its role until a named item closes, or kept until a waiting
+// place frees. The document is the filed write in the conversation that wrote
+// it, a revision of the same document, or a write answering the item.
+func conversationHeld(conversations []runstate.Conversation, item string, filed DocumentFiled, artifactID string) string {
+	for _, conversation := range conversations {
+		for _, write := range conversation.PendingWrites {
+			if !write.Held() {
+				continue
+			}
+			same := write.ID == filed.Write && (filed.Conversation == "" || conversation.ConversationID == filed.Conversation)
+			if !same && !(artifactID != "" && strings.TrimSpace(write.Artifact) == artifactID) && !slices.Contains(write.Answers, item) {
+				continue
+			}
+			if write.Hold != nil && strings.TrimSpace(write.Hold.UntilClosed) != "" {
+				return fmt.Sprintf("its document %s is held from sending by its role until %s closes", write.ID, strings.TrimSpace(write.Hold.UntilClosed))
+			}
+			if write.WaitsForRoom {
+				return fmt.Sprintf("its document %s is kept by the harness until a waiting place frees in conversation %s", write.ID, conversation.ConversationID)
+			}
+			return fmt.Sprintf("its document %s is held from sending by its role", write.ID)
+		}
+	}
+	return ""
 }

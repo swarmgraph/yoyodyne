@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -116,6 +117,11 @@ func TestACoordinatorItsRoleSaysWaitsOnItsChildrenIsListedApartUntilTheLastClose
 	notes := notesByItem{}
 	closeChild := func() { listing.items[1].Status = "closed" }
 	recorded := firePasses(t, listing, nil, role, notes, nil, nil, nil, closeChild)
+	// Listing apart adds no tracker read: one listing for each pass's one turn,
+	// which is what the reading made before.
+	if listing.reads != 4 {
+		t.Fatalf("tracker listings = %d, want 4, one for each pass", listing.reads)
+	}
 
 	said := entryFor(t, recorded[0], coordinator)
 	if said.WaitsOnChildren == "" || said.OpenChildren != coordinatorKid || said.Apart {
@@ -212,6 +218,17 @@ func (p *publicationRuns) DocumentWaits() ([]runstate.DocumentWait, error) {
 
 const publicationItem = "yoyodyne-ysap"
 
+// heldConversations is the conversations' records as a held document is read
+// from them.
+type heldConversations struct {
+	conversations []runstate.Conversation
+	err           error
+}
+
+func (h *heldConversations) Recorded() ([]runstate.Conversation, error) {
+	return h.conversations, h.err
+}
+
 func publicationListing() *passWorkListing {
 	return &passWorkListing{items: []beads.WorkItem{{
 		ID: publicationItem, Title: "Publish the scheduled message intake design", Status: "open", Priority: 1,
@@ -264,12 +281,27 @@ func TestWhatHoldsAPublicationItemIsSaidAndAnUnreadableRecordListsItAsWork(t *te
 	running := runstate.State{RunID: "run-1", Status: runstate.StatusRunning, Document: &runstate.DocumentPublication{WriteID: "document-5.1"},
 		StartedAt: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)}
 	waiting := runstate.DocumentWait{Document: runstate.DocumentPublication{WriteID: "document-5.1"}, Since: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)}
+	handedBack := runstate.State{RunID: "run-1", Status: runstate.StatusFailed, Document: &runstate.DocumentPublication{WriteID: "document-5.1",
+		Candidate: artifact.ConfirmedDocument{Artifact: artifact.Artifact{ID: "scheduled-message-intake"}}}}
+	heldUntil := &heldConversations{conversations: []runstate.Conversation{{ConversationID: "chat-1", PendingWrites: []runstate.PendingWrite{
+		{ID: "document-5.1", Artifact: "scheduled-message-intake", Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-x", Reason: "it waits on x"}}}}}}
+	keptForRoom := &heldConversations{conversations: []runstate.Conversation{{ConversationID: "chat-1", PendingWrites: []runstate.PendingWrite{
+		{ID: "document-7.1", Artifact: "scheduled-message-intake", WaitsForRoom: true}}}}}
+	otherConversation := &heldConversations{conversations: []runstate.Conversation{{ConversationID: "chat-2", PendingWrites: []runstate.PendingWrite{
+		{ID: "document-5.1", Artifact: "another-document", Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-x", Reason: "r"}}}}}}
 	for _, test := range []struct {
-		name  string
-		runs  *publicationRuns
-		apart string
-		said  string
+		name          string
+		runs          *publicationRuns
+		conversations *heldConversations
+		apart         string
+		said          string
 	}{
+		{name: "held until an item closes", runs: &publicationRuns{}, conversations: heldUntil, apart: "its document document-5.1 is held from sending by its role until yoyodyne-x closes"},
+		{name: "a revision kept for want of a waiting place", runs: &publicationRuns{runs: []runstate.State{handedBack}}, conversations: keptForRoom,
+			apart: "its document document-7.1 is kept by the harness until a waiting place frees in conversation chat-1"},
+		{name: "the same write in another conversation", runs: &publicationRuns{}, conversations: otherConversation},
+		{name: "conversations unreadable", runs: &publicationRuns{}, conversations: &heldConversations{err: errors.New("record torn")},
+			said: "the documents the conversations keep held could not be read: record torn"},
 		{name: "publishing", runs: &publicationRuns{runs: []runstate.State{running}}, apart: "run run-1 is publishing its document document-5.1"},
 		{name: "waiting to start", runs: &publicationRuns{waits: []runstate.DocumentWait{waiting}}, apart: "for the harness to start its publishing run, attempt 1 of at most 3"},
 		{name: "in the merge queue", runs: &publicationRuns{runs: []runstate.State{queuedPublication()}}, apart: "waits in the merge queue"},
@@ -278,7 +310,11 @@ func TestWhatHoldsAPublicationItemIsSaidAndAnUnreadableRecordListsItAsWork(t *te
 		{name: "unreadable", runs: &publicationRuns{err: errors.New("disk on fire")}, said: "could not be read, so it is listed here"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			reading, err := (sweepConversationWork{items: publicationListing(), runs: test.runs}).Read(context.Background(), domain.RoleDevelopmentManager, nil, nil)
+			work := sweepConversationWork{items: publicationListing(), runs: test.runs}
+			if test.conversations != nil {
+				work.conversations = test.conversations
+			}
+			reading, err := work.Read(context.Background(), domain.RoleDevelopmentManager, nil, nil)
 			if err != nil || len(reading.Items) != 1 {
 				t.Fatalf("Read() = %+v, %v", reading, err)
 			}
@@ -292,5 +328,45 @@ func TestWhatHoldsAPublicationItemIsSaidAndAnUnreadableRecordListsItAsWork(t *te
 				t.Fatalf("not listed as work to take with %q:\n%s", test.said, reading.Section)
 			}
 		})
+	}
+}
+
+func TestADroppedWordIsToldInTheNextTurnOfTheSamePassAndNotAgain(t *testing.T) {
+	t.Parallel()
+	listing := coordinatorListing()
+	listing.items = []beads.WorkItem{listing.items[2]}
+	first := leaves(sweep.Left{Item: otherWork, Reason: "it waits on its pieces", WaitsOn: sweep.LeftWaitsOnChildren})
+	first.Status = sweep.StatusMore
+	role := &scriptedPasses{accounts: []sweep.Result{first}}
+	store, err := runstate.NewSweepStore(t.TempDir(), "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	trigger := orchestrator.Trigger{
+		Tasks: map[string]config.RecurringTask{"dm-pass": {
+			Role: domain.RoleDevelopmentManager, Every: config.Duration(45 * time.Minute), Enabled: true, Prompt: "Move the work.", MaxTurns: 2,
+		}},
+		Claims: store, Reports: store, Roles: role, ItemNotes: notesByItem{}, Clock: settableClock{at: &at},
+		ConversationWork: sweepConversationWork{items: listing},
+	}
+	for range 2 {
+		if _, err := trigger.Fire(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(time.Hour)
+	}
+	if len(role.messages) != 3 || !strings.Contains(role.messages[1], "Your last turn said") || !strings.Contains(role.messages[1], "does not list it apart") {
+		t.Fatalf("the second turn of the pass was not told the word was dropped: %q", role.messages)
+	}
+	if strings.Contains(role.messages[2], "does not list it apart") {
+		t.Fatalf("the next pass was told again:\n%s", role.messages[2])
+	}
+	recorded, _, err := store.List()
+	if err != nil || len(recorded) != 2 {
+		t.Fatalf("recorded = %d (%v)", len(recorded), err)
+	}
+	if entry := entryFor(t, recorded[0], otherWork); !entry.WaitsOnDropped || !entry.WaitsOnDroppedTold {
+		t.Fatalf("entry = %+v, want the word dropped and told within the pass", entry)
 	}
 }
