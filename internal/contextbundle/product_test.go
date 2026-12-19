@@ -964,6 +964,7 @@ func TestShippedDocumentationNamesDocumentsThisRepositoryHas(t *testing.T) {
 	t.Parallel()
 
 	total := 0
+	var sizes []ShippedDocumentSize
 	for _, documentPath := range HarnessShippedDocumentation {
 		information, err := os.Stat(filepath.Join("../..", documentPath))
 		if err != nil {
@@ -971,6 +972,13 @@ func TestShippedDocumentationNamesDocumentsThisRepositoryHas(t *testing.T) {
 			continue
 		}
 		total += int(information.Size())
+		sizes = append(sizes, ShippedDocumentSize{Path: documentPath, Bytes: int(information.Size())})
+	}
+	// make test keeps these lines and prints them on every run, so the size,
+	// the room left, and the largest documents are read without running
+	// anything (ShippedDocumentationReadout).
+	for _, line := range ShippedDocumentationReadout(sizes) {
+		t.Log(line)
 	}
 	// The set is measured against a ceiling with a margin under it, and only
 	// the ceiling fails. A budget the set was always within bytes of made every
@@ -978,14 +986,54 @@ func TestShippedDocumentationNamesDocumentsThisRepositoryHas(t *testing.T) {
 	// three weeks, and a report per run asking the same product question — so
 	// the question is asked once, in the constant's comment, and the gate warns
 	// for the length of the margin before it fails. The size is logged either
-	// way: what yoyodyne-ifd.117.4's reduction buys is only visible as a number.
-	t.Logf("shipped documentation is %d bytes across %d documents; the ceiling is %d bytes and the warning starts %d bytes under it",
-		total, len(HarnessShippedDocumentation), ShippedDocumentationCeiling, ShippedDocumentationMargin)
+	// way, above: what yoyodyne-ifd.117.4's reduction buys is only visible as a
+	// number.
 	switch standing := ShippedDocumentationStanding(total); {
 	case total >= ShippedDocumentationCeiling:
 		t.Error(standing)
 	case standing != "":
 		t.Logf("WARNING: %s", standing)
+	}
+}
+
+// The readout make test prints names the total, the room left, and the five
+// largest documents largest first, and says plainly when there is no room.
+func TestShippedDocumentationReadoutNamesTheSizeTheRoomAndTheFiveLargest(t *testing.T) {
+	t.Parallel()
+
+	documents := []ShippedDocumentSize{
+		{Path: "docs/small.md", Bytes: 10},
+		{Path: "README.md", Bytes: 400_000},
+		{Path: "docs/b.md", Bytes: 1_200},
+		{Path: "docs/a.md", Bytes: 1_200},
+		{Path: "docs/configuration.md", Bytes: 250_000},
+		{Path: "docs/guides/runs.md", Bytes: 90_000},
+		{Path: "docs/tiny.md", Bytes: 5},
+	}
+	total := 400_000 + 250_000 + 90_000 + 1_200 + 1_200 + 10 + 5
+	want := []string{
+		fmt.Sprintf("the shipped documentation is 742,415 bytes across 7 documents; the limit is 3,145,728 bytes, so %s bytes of room are left before make test fails",
+			groupedBytes(ShippedDocumentationCeiling-total)),
+		"largest shipped document 1 of 5: README.md, 400,000 bytes",
+		"largest shipped document 2 of 5: docs/configuration.md, 250,000 bytes",
+		"largest shipped document 3 of 5: docs/guides/runs.md, 90,000 bytes",
+		"largest shipped document 4 of 5: docs/a.md, 1,200 bytes",
+		"largest shipped document 5 of 5: docs/b.md, 1,200 bytes",
+	}
+	if got := ShippedDocumentationReadout(documents); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("ShippedDocumentationReadout() =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if documents[0].Path != "docs/small.md" {
+		t.Fatalf("ShippedDocumentationReadout() reordered its caller's list: %v", documents)
+	}
+
+	few := ShippedDocumentationReadout([]ShippedDocumentSize{{Path: "README.md", Bytes: ShippedDocumentationCeiling}})
+	if len(few) != 2 || !strings.HasSuffix(few[0], "so no room is left and make test fails") || few[1] != "largest shipped document 1 of 1: README.md, 3,145,728 bytes" {
+		t.Fatalf("a set at the limit read %q", few)
+	}
+	over := ShippedDocumentationReadout([]ShippedDocumentSize{{Path: "README.md", Bytes: ShippedDocumentationCeiling + 1_234}})
+	if !strings.HasSuffix(over[0], "so it is 1,234 bytes over the limit and make test fails") {
+		t.Fatalf("a set over the limit read %q", over[0])
 	}
 }
 

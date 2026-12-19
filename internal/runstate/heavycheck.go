@@ -336,12 +336,19 @@ type HeavyCheckAsk struct {
 	Command string
 	// Limit is how many of Check may run at once, as the asking run's
 	// configuration says. The record keeps the last one asked with.
-	Limit    int
+	Limit int
+	// Total is how many heavy checks of every kind may run at once, as the
+	// asking run's configuration says (execution.heavy_checks_total): a place is
+	// given only while fewer than this many hold one. Zero limits nothing beyond
+	// the check's own count. It is not written to the record, because only the
+	// asker's own grant is decided by it.
+	Total    int
 	Priority domain.HeavyCheckPriority
 	// LandingNeeds, where set, is the heavy checks, by their execution.heavy_checks
 	// names, that an entry still in the harness's merge queue has yet to pass.
 	// While it names Check, a place for Check is kept free of ordinary and
-	// preserved-work asks (grantable), so a landing check never waits for a whole
+	// preserved-work asks (grantable), and while it names any check, a place in
+	// the Total is kept the same way, so a landing check never waits for a whole
 	// developer check to finish. It is read on every poll, before the record's
 	// lock is taken, from the queue's own record, so nothing is stored here and
 	// nothing is left behind when the entry lands or leaves. An error or a nil
@@ -368,6 +375,9 @@ func (a HeavyCheckAsk) validate() error {
 	}
 	if a.Limit < 1 {
 		problems = append(problems, fmt.Errorf("heavy check %q is asked for with %d places", a.Check, a.Limit))
+	}
+	if a.Total < 0 {
+		problems = append(problems, fmt.Errorf("heavy check %q is asked for with %d places in all", a.Check, a.Total))
 	}
 	if !a.Priority.Valid() {
 		problems = append(problems, fmt.Errorf("heavy check %q is asked for with priority %q", a.Check, a.Priority))
@@ -623,7 +633,12 @@ func (h *heavyCheckSession) settle() {
 // for the landing check. Where the check has one place nothing is kept, because
 // keeping it would stop every ordinary copy of the check whenever the queue held
 // an entry; the landing check is still first in the line.
-func (h *heavyCheckSession) grantable(permit HeavyCheckPermit, keeping bool) bool {
+//
+// total, where above zero, is how many heavy checks of every kind may hold a
+// place at once, and it is applied by totalGrantable once the check's own count
+// has room; keepingTotal keeps one place in it the way keeping does in the
+// count.
+func (h *heavyCheckSession) grantable(permit HeavyCheckPermit, keeping bool, total int, keepingTotal bool) bool {
 	limit := h.record.Limits[permit.Check]
 	if limit < 1 {
 		limit = 1
@@ -658,7 +673,61 @@ func (h *heavyCheckSession) grantable(permit HeavyCheckPermit, keeping bool) boo
 			return false
 		}
 	}
-	return true
+	return h.totalGrantable(permit, total, keepingTotal)
+}
+
+// totalGrantable reports whether the total across every heavy check has a free
+// place for permit. A permit for a landing may take every place in it; any
+// other, while keepingTotal, only while the others number at most one fewer
+// than the total, and where the total is one nothing is kept, for the reason
+// grantable keeps nothing in a count of one.
+//
+// The order of granting holds across the total as it does within one check: a
+// place freed in the total goes to the first in the order that can use it. So
+// each live permit before this one, waiting on another check whose own count
+// still has room, is counted as taking a place in the total ahead of it, up to
+// the free places in that check's count. A permit waiting only on its own
+// check's count is not counted, so it never holds up a check of another kind.
+func (h *heavyCheckSession) totalGrantable(permit HeavyCheckPermit, total int, keepingTotal bool) bool {
+	if total < 1 {
+		return true
+	}
+	holding := h.record.Holding("")
+	if len(holding) >= total {
+		return false
+	}
+	if keepingTotal && total > 1 && permit.Priority != domain.HeavyCheckForLanding {
+		others := 0
+		for _, other := range holding {
+			if other.Priority != domain.HeavyCheckForLanding {
+				others++
+			}
+		}
+		if others >= total-1 {
+			return false
+		}
+	}
+	free := map[string]int{}
+	ahead := 0
+	for _, other := range h.record.Waiting() {
+		if other.ID == permit.ID || other.Check == permit.Check || !h.alive[other.ID] || !heavyCheckBefore(other, permit) {
+			continue
+		}
+		room, counted := free[other.Check]
+		if !counted {
+			limit := h.record.Limits[other.Check]
+			if limit < 1 {
+				limit = 1
+			}
+			room = limit - len(h.record.Holding(other.Check))
+		}
+		if room > 0 {
+			ahead++
+			room--
+		}
+		free[other.Check] = room
+	}
+	return len(holding)+ahead < total
 }
 
 // HeavyCheckGrant is a place given to one run for one launch of a check. The
@@ -735,9 +804,13 @@ func (s *HeavyCheckStore) Acquire(ctx context.Context, ask HeavyCheckAsk, waitin
 		if err := ctx.Err(); err != nil {
 			return nil, giveUp(err)
 		}
-		keeping := false
-		if ask.LandingNeeds != nil && ask.Priority != domain.HeavyCheckForLanding && ask.Limit > 1 {
-			keeping = ask.LandingNeeds()[ask.Check]
+		keeping, keepingTotal := false, false
+		if ask.LandingNeeds != nil && ask.Priority != domain.HeavyCheckForLanding && (ask.Limit > 1 || ask.Total > 1) {
+			needs := ask.LandingNeeds()
+			keeping = ask.Limit > 1 && needs[ask.Check]
+			for _, needed := range needs {
+				keepingTotal = keepingTotal || (ask.Total > 1 && needed)
+			}
 		}
 		session, err := s.open(ctx)
 		if err != nil {
@@ -794,7 +867,7 @@ func (s *HeavyCheckStore) Acquire(ctx context.Context, ask HeavyCheckAsk, waitin
 			_ = releaseStateFile(hold)
 			return nil, fmt.Errorf("the permit run %s was waiting on for %s was taken out of the record", ask.RunID, ask.Command)
 		}
-		if session.grantable(*permit, keeping) {
+		if session.grantable(*permit, keeping, ask.Total, keepingTotal) {
 			now := s.clock()
 			permit.State = HeavyCheckRunning
 			permit.GrantedAt = &now

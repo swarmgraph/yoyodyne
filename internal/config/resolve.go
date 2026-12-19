@@ -587,6 +587,11 @@ func (r *resolution) apply(applied layer) error {
 			}
 			r.origins["execution.heavy_checks"] = applied.origin
 		}
+		if execution.HeavyChecksTotal != nil {
+			total := *execution.HeavyChecksTotal
+			r.config.Execution.HeavyChecksTotal = &total
+			r.origins["execution.heavy_checks_total"] = applied.origin
+		}
 		// Checks on CI inherits key by key; its two lists are replaced and copied
 		// like the check lists, for the same two reasons.
 		if ci := execution.CIChecks; ci != nil {

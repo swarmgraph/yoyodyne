@@ -81,3 +81,64 @@ func resolveFixtureErr(t *testing.T, body string) (Resolved, error) {
 	t.Helper()
 	return loadProjectError(t, minimalProjectConfig+body, nil)
 }
+
+func TestTheHeavyCheckTotalIsTheSumOfTheCountsWhenNotSet(t *testing.T) {
+	resolved := resolveFixture(t, `
+checks:
+  - make test
+  - make race
+execution:
+  heavy_checks:
+    make race: 2
+    make test:
+`)
+	if resolved.Config.Execution.HeavyChecksTotal != nil {
+		t.Fatalf("heavy_checks_total = %d, want it left unset", *resolved.Config.Execution.HeavyChecksTotal)
+	}
+	if got := resolved.Config.Execution.HeavyCheckTotal(); got != 3 {
+		t.Fatalf("HeavyCheckTotal() = %d, want 3, the sum of two race places and one test place", got)
+	}
+	if got := (Execution{}).HeavyCheckTotal(); got != 0 {
+		t.Fatalf("HeavyCheckTotal() with no heavy checks = %d, want 0", got)
+	}
+}
+
+func TestASetHeavyCheckTotalIsRead(t *testing.T) {
+	resolved := resolveFixture(t, `
+checks:
+  - make test
+  - make race
+execution:
+  heavy_checks:
+    make race: 2
+    make test: 2
+  heavy_checks_total: 3
+`)
+	if got := resolved.Config.Execution.HeavyCheckTotal(); got != 3 {
+		t.Fatalf("HeavyCheckTotal() = %d, want 3", got)
+	}
+	if origin := resolved.Origins["execution.heavy_checks_total"]; !strings.Contains(origin, "config.yaml") {
+		t.Fatalf("heavy_checks_total origin = %q, want the project file", origin)
+	}
+}
+
+func TestAHeavyCheckTotalThatLetsNoneRunOrLimitsNothingIsRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{"zero", "  heavy_checks:\n    make race: 2\n  heavy_checks_total: 0\n", "execution.heavy_checks_total is 0; at least one heavy check has to be able to run"},
+		{"negative", "  heavy_checks:\n    make race: 2\n  heavy_checks_total: -1\n", "execution.heavy_checks_total is -1; at least one"},
+		{"above the sum", "  heavy_checks:\n    make race: 2\n    make test: 1\n  heavy_checks_total: 4\n", "execution.heavy_checks_total is 4, more than the 3 places"},
+		{"no heavy checks", "  heavy_checks_total: 2\n", "execution.heavy_checks_total is 2, but execution.heavy_checks names no check"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := resolveFixtureErr(t, "\nchecks:\n  - make test\n  - make race\nexecution:\n"+tc.body)
+			if err == nil {
+				t.Fatal("the total was accepted")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want it to say %q", err, tc.want)
+			}
+		})
+	}
+}

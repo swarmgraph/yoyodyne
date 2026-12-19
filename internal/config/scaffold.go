@@ -277,6 +277,10 @@ execution:
   # leading "# " to limit your own.
   # heavy_checks:
   #   make race: 1
+  # How many heavy checks of every kind may run at once together; a check
+  # starts only when its own number and this total both have a free place.
+  # Left out, it is the sum of the numbers above, and it may not be more.
+  # heavy_checks_total: 1
   # A promotion that loses a race -- to another run, or to whoever moved the
   # target branch while this one was working -- is replayed onto where the
   # target went and tried again. Every replay re-runs the checks and asks for a
