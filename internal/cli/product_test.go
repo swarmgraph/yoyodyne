@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend/codex/codextest"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -55,7 +56,13 @@ func TestMain(m *testing.M) {
 	if os.Getenv(productHelperVariable) == "" {
 		// No test here leaves a record in the machine's live home, whatever
 		// the private default store below misses (hometest).
-		os.Exit(hometest.GuardLiveHomes(func() int { return runCLITests(m) }, os.Stderr))
+		// Nor does any reach the Codex home of whoever runs the suite: every
+		// test, and every process one starts, is given an empty one
+		// (codextest). It is made inside the guard, under the temporary
+		// directory the guard gives the tests.
+		os.Exit(hometest.GuardLiveHomes(func() int {
+			return codextest.Run(func() int { return runCLITests(m) }, os.Stderr)
+		}, os.Stderr))
 	}
 	// The process answers a stop signal exactly as the real binary does, and it
 	// carries a bound of its own: a helper the test failed to stop ends itself
