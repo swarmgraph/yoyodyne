@@ -466,16 +466,19 @@ func TestAnEntryThatWaitedInTheQueueLongerThanTheStuckMergeLimitIsNotWithdrawnFo
 		f.promoter.Repair = &recordingRepair{}
 		f.forge.QueueMerge = true
 		f.worker.Pipeline.Config.Triage.StuckMergeAge = config.Duration(time.Hour)
-		// The entry was admitted now; its turn comes three hours later, three
-		// times the limit, which is when its merge is asked for.
+		// Its turn comes three hours after it was admitted, three times the
+		// limit, which is when its merge is asked for. Both clocks are fixed
+		// from the recorded admission, so the spans the withdrawal reports do
+		// not grow with however long the test itself takes to run.
+		admitted := f.entry.AdmittedAt
 		turn := 3 * time.Hour
-		f.worker.Pipeline.Clock = aheadClock{by: turn}
+		f.worker.Pipeline.Clock = fixedClock{at: admitted.Add(turn)}
 		driver := f.driver()
 		held := 30 * time.Minute
 		if heldTooLong {
 			held = 90 * time.Minute
 		}
-		driver.Now = func() time.Time { return time.Now().Add(turn + held) }
+		driver.Now = func() time.Time { return admitted.Add(turn + held) }
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		pass := driver.Pass(ctx, queueKey)
