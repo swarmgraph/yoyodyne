@@ -1052,9 +1052,10 @@ func renderScaffoldRecurring(builder *strings.Builder) {
 #       Third, audit the work closed since your last pass, which the pass
 #       carries with what landed for each, against every standing goal.
 #       Record each item in your block's audits: the goals you checked and
-#       what you found. For an item that breaks one, admit a correction at
-#       priority 0 naming the closed items it corrects in "corrects", or
-#       widen the open correction the duplicate check names. At most three
+#       what you found. For an item that breaks one, admit a correction
+#       naming the closed items it corrects in "corrects", at the priority
+#       the operating rules give the defect (1 unless it meets the rule for
+#       priority 0), or widen the open correction the duplicate check names. At most three
 #       corrections a pass, taking the violation shared by the most closed
 #       items first; mark the rest deferred. Where a program manager whose
 #       lane is a standing goal already audited an item, the pass carries

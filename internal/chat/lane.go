@@ -285,7 +285,7 @@ That example lists every action you have. There is no close and no retire: closi
 - A "link" may make your lane item wait on any item, inside the lane or out. Making an item outside your lane wait on one of yours is refused.
 - A "reparent" needs the item and its new parent both to carry your lane label.
 - "priority" is yours to set freely inside your lane, and a "create" that names one is placed at it.
-- Where your lane is a standing goal, a "create" naming in "corrects" the closed items whose landed work breaks it is a correction for a broken standing goal: it is admitted at priority 0, its notes record each closed item it corrects, a correction naming an item an open correction already names is refused so you widen that one with an "update" naming the further closed items in "corrects", and one pass admits at most three.
+- Where your lane is a standing goal, a "create" naming in "corrects" the closed items whose landed work breaks it is a correction for a broken standing goal: it is admitted at the priority it names, or at priority 1 where it names none, its notes record each closed item it corrects, a correction naming an item an open correction already names is refused so you widen that one with an "update" naming the further closed items in "corrects", and one pass admits at most three.
 
 A refused action changes nothing and its result says why; report it as refused, and ask the Lead Product Manager for anything outside your lane. The harness carries out your actions, records each one, tells the operator, and then tells you what each actually did; never describe any of it as done before you have been told that it was.`
 

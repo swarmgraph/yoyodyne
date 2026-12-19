@@ -42,9 +42,9 @@ cadence and one record.
 
 An instance whose lane is a standing goal audits the work that closed in its
 lane against that goal on its passes, records each item it checked under
-`audits` in its account, and admits a priority 0 correction for a violation
-under the same bound and duplicate check the Lead Product Manager's sweep
-works under; her sweep is handed those audits rather than repeating them
+`audits` in its account, and admits a correction for a violation, at the
+priority it gives or at priority 1 where it gives none, under the same bound and
+duplicate check the Lead Product Manager's sweep works under; her sweep is handed those audits rather than repeating them
 ([the guide on reading what the recurring tasks found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)).
 Which lanes are standing goals is the instance's remit to say: every instance's
 pass message carries the audit's contract and tells an instance in such a lane

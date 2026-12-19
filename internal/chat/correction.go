@@ -9,8 +9,11 @@ package chat
 // what the duplicate check matches the next correction against, so one
 // violation across several closed items or several passes is one item, widened
 // rather than filed again; one pass admits at most maxPassCorrections of them,
-// and names the rest in its account as deferred; and it is admitted at
-// priority 0, which is what the operator's direction asked for.
+// and names the rest in its account as deferred. Its priority is the one the
+// creation gives it, because whether a defect is priority 0 is the operating
+// rules' question for the role admitting it, and most corrections are rewordings
+// that do not meet it; a creation that gives none is admitted at
+// correctionDefaultPriority.
 
 import (
 	"context"
@@ -30,13 +33,14 @@ const maxPassCorrections = sweep.MaxPassCorrections
 // maxCorrectedItems bounds how many closed items one action names.
 const maxCorrectedItems = 10
 
-// correctionPriority is the priority a correction is admitted at.
-const correctionPriority = 0
+// correctionDefaultPriority is the priority a correction is admitted at when
+// its creation names none.
+const correctionDefaultPriority = 1
 
 // correctionProblems checks a correction as far as one action can: the closed
-// items it names are identifiers, named once each, and not too many; a creation
-// naming them asks for no priority but 0. Whether each one is closed needs the
-// tracker, so that is asked as the action is carried out.
+// items it names are identifiers, named once each, and not too many. Whether
+// each one is closed needs the tracker, so that is asked as the action is
+// carried out.
 func (a TrackerAction) correctionProblems() []error {
 	if len(a.Corrects) == 0 {
 		return nil
@@ -56,9 +60,6 @@ func (a TrackerAction) correctionProblems() []error {
 			problems = append(problems, fmt.Errorf("corrects names %s twice", id))
 		}
 		seen[id] = true
-	}
-	if a.Action == actionCreate && a.Priority != nil && *a.Priority != correctionPriority {
-		problems = append(problems, fmt.Errorf("a correction for a broken standing goal is admitted at priority %d, and this one asks for %d; leave the priority out or give %d", correctionPriority, *a.Priority, correctionPriority))
 	}
 	return problems
 }
