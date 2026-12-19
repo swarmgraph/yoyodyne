@@ -1610,7 +1610,7 @@ func describeForcedRuns(done orchestrator.ForcedHostRuns) string {
 		said = append(said, fmt.Sprintf("the %d runs it was carrying (%s) keep what they wrote and are continued by the scheduler started in its place", len(done.Preserved), strings.Join(done.Preserved, ", ")))
 	}
 	if len(done.Left) > 0 {
-		said = append(said, fmt.Sprintf("%s, at a promotion or a cleanup, is left to the maintenance sweep, which finishes it from the repository", strings.Join(done.Left, ", ")))
+		said = append(said, fmt.Sprintf("%s, whose change had already landed or which was at a step nothing takes up again, is left to the maintenance sweep, which finishes it from the repository", strings.Join(done.Left, ", ")))
 	}
 	return strings.Join(said, "; ")
 }
