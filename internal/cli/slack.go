@@ -478,6 +478,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		NeedsDesignLabelled: runs.NeedsDesignLabelled(),
 		Sessions:            watch,
 		WatchHolding:        watch,
+		WatchPulls:          watch,
 		Reports:             reports,
 		Interventions:       interventions,
 		// The triage docket, so the channel names an unanswered product decision
@@ -518,6 +519,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		CouldNotRunBeforeStatus:    resolved.Config.Execution.CouldNotRunBeforeStatus,
 		GateChecks:                 resolved.Config.GateCheckCommands(),
 		Capacity:                   resolved.Config.Execution.MaxConcurrentDevelopers,
+		WorkPoll:                   resolved.Config.Execution.WorkPoll.Duration(),
 		Slots:                      resolved.Config.Execution.DeveloperSlots,
 		SchedulingWaitProblemAfter: resolved.Config.Execution.SchedulingWaitProblemAfter.Duration(),
 		MergeQueueStepOverdueAfter: resolved.Config.Execution.MergeQueueStepOverdueAfter.Duration(),

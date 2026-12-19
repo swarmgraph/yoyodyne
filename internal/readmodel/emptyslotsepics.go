@@ -15,9 +15,9 @@ package readmodel
 // (epicstepnottaken.go).
 //
 // Both accounts of an empty slot are settled here, after the epics are read:
-// the scheduler's own, and the one the read model makes while runs wait on
-// GitHub's checks (forgeWaitSlots), which counts every startable item because
-// it is made before the epics are read.
+// the scheduler's own, and the one the read model makes where the scheduler
+// has reported no slot empty (ownSlotsAccount), which counts every startable
+// item because it is made before the epics are read.
 //
 // The same judgment settles every other list that can call the quiet a stall
 // (settleStallForEpics): a watch session idle over ready work is choosing

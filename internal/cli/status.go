@@ -881,6 +881,7 @@ func standingSources(configPath string) readmodel.Sources {
 	cfg := resolved.Config
 	sources.TrackerPrefixes = []string{string(cfg.Product.ID)}
 	sources.Capacity = cfg.Execution.MaxConcurrentDevelopers
+	sources.WorkPoll = cfg.Execution.WorkPoll.Duration()
 	sources.Slots = cfg.Execution.DeveloperSlots
 	sources.BrakeProbeOverdueAfter = cfg.Execution.BrakeProbeOverdueAfter.Duration()
 	sources.SchedulingWaitProblemAfter = cfg.Execution.SchedulingWaitProblemAfter.Duration()
@@ -954,6 +955,7 @@ func standingSources(configPath string) readmodel.Sources {
 	if store, err := runstate.NewWatchStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Sessions = store
 		sources.WatchHolding = store
+		sources.WatchPulls = store
 	}
 	if store, err := runstate.NewReportStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Reports = store

@@ -34,22 +34,24 @@ const countedGrace = 2 * time.Minute
 
 // slotAccount is what one pull says about its empty slots. free is how many
 // slots it found free, or -1 before it counted them, and slots their numbers;
-// taken is what it counted against the slots; account is the reason a site in
-// the pull set, where one did.
+// taken is what it counted against the slots, and takingUp which of those are
+// runs being taken up again into their own slot; account is the reason a site
+// in the pull set, where one did.
 type slotAccount struct {
-	free    int
-	slots   []int
-	taken   map[string]runstate.State
-	account *runstate.EmptySlots
-	set     bool
+	free     int
+	slots    []int
+	taken    map[string]runstate.State
+	takingUp map[string]bool
+	account  *runstate.EmptySlots
+	set      bool
 }
 
 func newSlotAccount() slotAccount { return slotAccount{free: -1} }
 
 // counted records the free slots this pull found, and what it counted against
 // the rest.
-func (a *slotAccount) counted(free int, slots []int, taken map[string]runstate.State) {
-	a.taken = taken
+func (a *slotAccount) counted(free int, slots []int, taken map[string]runstate.State, takingUp map[string]bool) {
+	a.taken, a.takingUp = taken, takingUp
 	a.free = max(free, 0)
 	a.slots = append([]int(nil), slots...)
 	if len(a.slots) > a.free {
@@ -73,7 +75,7 @@ func (a slotAccount) orElse(state runstate.WatchState, said string, provider boo
 		return a.account
 	}
 	if a.free == 0 {
-		return everyTaken(a.taken)
+		return everyTaken(a.taken, a.takingUp)
 	}
 	cause := ownership.EmptySlotNotKnown
 	reason := "the scheduler left the slot empty and could not name why"
@@ -136,7 +138,7 @@ func countedAccount(occupied map[string]runstate.State, gone map[string]bool, mi
 	first := started[mine[ids[0]]]
 	account := &runstate.EmptySlots{
 		Cause: ownership.EmptySlotStillCounted,
-		Reason: fmt.Sprintf("the slot is still counted as taken for %s, which this session started at %s and which has no run in flight on record",
+		Reason: fmt.Sprintf("the slot is held for %s, which this session started at %s and whose run is still starting, with no run in flight on record yet",
 			ids[0], first.began.Local().Format("15:04 MST")),
 		ReadyUnread: true,
 	}
@@ -158,11 +160,12 @@ func countedAccount(occupied map[string]runstate.State, gone map[string]bool, mi
 // everyTaken ends an account where the pull counted every developer slot
 // taken, naming the first of what it counted against them, the item and its
 // run, or the item alone for a start of this session's with no run on record
-// yet. A line that only said no slot stood empty could not be told from one
+// yet; a run being taken up again into its own slot (takingUp) is marked so,
+// because its slot is kept for it rather than worked in. A line that only said no slot stood empty could not be told from one
 // that found no ready work, and the stall it hid was a count of starts that
 // held no slot. An id the record would refuse is counted and not named, so the
 // account is never lost over one name.
-func everyTaken(taken map[string]runstate.State) *runstate.EmptySlots {
+func everyTaken(taken map[string]runstate.State, takingUp map[string]bool) *runstate.EmptySlots {
 	account := &runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsEveryTaken, Taken: len(taken)}
 	ids := make([]string, 0, len(taken))
 	for id := range taken {
@@ -174,6 +177,7 @@ func everyTaken(taken map[string]runstate.State) *runstate.EmptySlots {
 			break
 		}
 		holder := runstate.EmptySlotHolder{WorkItemID: id, RunID: taken[id].RunID}
+		holder.TakingUp = takingUp[id] && holder.RunID != ""
 		if !beads.ValidIssueID(holder.WorkItemID) || (holder.RunID != "" && !beads.ValidIssueID(holder.RunID)) {
 			continue
 		}
@@ -190,6 +194,43 @@ func slotsFilled() *runstate.EmptySlots {
 
 func noReadyWork() *runstate.EmptySlots {
 	return &runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsNoReadyWork}
+}
+
+// fewerFilled is the account of a pull that started work and left left of the
+// slots it counted free unfilled, where the walk over the numbered free slots
+// found every one of them filled: the walk is given the numbered slots after
+// some are kept back, so it cannot see those. Such a pull did not fill every
+// free slot, and its record must not say it did. The slots kept for changes
+// the merge queue handed back (returned) are said as that rule, and any left
+// beyond them as a reason the scheduler could not name. ready is how many
+// ready items the pull left waiting. Any other account is returned as it is.
+func fewerFilled(account *runstate.EmptySlots, left, returned, ready int) *runstate.EmptySlots {
+	if account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsFilled || left < 1 {
+		return account
+	}
+	if ready < 1 {
+		return noReadyWork()
+	}
+	said := &runstate.EmptySlots{FreeSlots: left, Ready: ready}
+	if returned > 0 {
+		said.Cause, said.Reason = ownership.EmptySlotRule,
+			fmt.Sprintf("this pull filled fewer slots than it counted free: %d of them are left for a change the merge queue handed back, which is brought up to date ahead of fresh work", min(returned, left))
+		return said
+	}
+	said.Cause, said.Reason = ownership.EmptySlotNotKnown,
+		fmt.Sprintf("this pull filled fewer slots than it counted free and left %d of them empty without naming why", left)
+	return said
+}
+
+// readyLeft is how many of the queue's ready items this pull did not start.
+func readyLeft(queue backlog.Queue, started map[string]bool) int {
+	left := 0
+	for _, entry := range queue.Entries {
+		if entry.Ready && !started[entry.ID] {
+			left++
+		}
+	}
+	return left
 }
 
 // keptOutByRule is the classes a ready item is passed over in for a rule of

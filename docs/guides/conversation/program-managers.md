@@ -187,8 +187,9 @@ A developer slot the scheduler left empty while ready work waited is a
 condition too, needing an action: it carries the reason the scheduler recorded
 — a hold on new work and who placed it, a rule keeping work out and which item
 it kept out, a slot still counted as taken and for what, no eligible item and
-why the first ready items were passed over, or that the reason is not known —
-with since when and who moves it. Its identity is the reason's kind, so the same
+why the first ready items were passed over, a pull still running and for how
+long, a free slot the scheduler has not reported, or that the reason is not
+known — with since when and who moves it. Its identity is the reason's kind, so the same
 reason recurs across passes and a different one is a new condition.
 [The running line](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines) says the same.
 

@@ -155,6 +155,17 @@ func TestASlotStillCountedForAFinishedStartIsRecordedWithWhatItIsCountedFor(t *t
 	if !strings.Contains(account.Reason, "yoyodyne-done") || len(account.Slots) != 1 || account.Slots[0] != 2 {
 		t.Fatalf("account = %+v, want slot 2 named as counted for yoyodyne-done", account)
 	}
+	// The slot is held for a run that is starting, so it is said as held for
+	// it, never as left empty.
+	says := account.Says()
+	for _, want := range []string{"developer slot 2 held rather than filled", "the slot is held for yoyodyne-done", "whose run is still starting"} {
+		if !strings.Contains(says, want) {
+			t.Errorf("says %q, want it to say %q", says, want)
+		}
+	}
+	if strings.Contains(says, "left empty") {
+		t.Errorf("says %q, want a slot held for a start not said as left empty", says)
+	}
 	started[0].began = now.Add(-30 * time.Second)
 	if account := countedAccount(occupied, nil, mine, started, now); account != nil {
 		t.Fatalf("account = %+v, want a start still reserving its run left alone", account)
@@ -167,7 +178,7 @@ func TestAnEmptySlotNobodyNamedIsRecordedAsNotKnown(t *testing.T) {
 	t.Parallel()
 
 	slots := newSlotAccount()
-	slots.counted(1, []int{2}, nil)
+	slots.counted(1, []int{2}, nil, nil)
 	account := slots.orElse(runstate.WatchIdle, "something nobody classified", false)
 	if account == nil || account.Cause != ownership.EmptySlotNotKnown || strings.TrimSpace(account.Reason) == "" {
 		t.Fatalf("account = %+v, want a reason recorded as not known", account)
@@ -179,7 +190,7 @@ func TestAnEmptySlotNobodyNamedIsRecordedAsNotKnown(t *testing.T) {
 	full.counted(0, nil, map[string]runstate.State{
 		"yoyodyne-ifd.428.99.27": {WorkItemID: "yoyodyne-ifd.428.99.27", RunID: "run-6768ca4fa272988b78495592bf66c31e"},
 		"yoyodyne-ifd.309":       {WorkItemID: "yoyodyne-ifd.309"},
-	})
+	}, nil)
 	account = full.orElse(runstate.WatchIdle, "", false)
 	if account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsEveryTaken || account.Taken != 2 {
 		t.Fatalf("account = %+v, want every slot said as taken where none is free", account)
@@ -320,5 +331,56 @@ func TestWorkOutsideTheNamedEpicsIsNotReadyWorkAnEmptySlotWaitsOn(t *testing.T) 
 	}
 	if len(account.Passed) != 1 || account.Passed[0].WorkItemID != member.ID || !strings.Contains(account.Reason, member.ID) {
 		t.Fatalf("account = %+v, want only the member named as passed over", account)
+	}
+}
+
+// A run being taken up again whose dispatch has not yet taken its slot back is
+// counted against that slot, and the record of every slot taken says the slot
+// is kept for it rather than calling it occupied by work in flight.
+func TestASlotKeptForARunBeingTakenUpIsSaidAsKeptForIt(t *testing.T) {
+	t.Parallel()
+
+	taken := map[string]runstate.State{
+		"yoyodyne-again":   {WorkItemID: "yoyodyne-again", RunID: "run-again"},
+		"yoyodyne-working": {WorkItemID: "yoyodyne-working", RunID: "run-working"},
+	}
+	account := everyTaken(taken, map[string]bool{"yoyodyne-again": true})
+	says := account.Says()
+	for _, want := range []string{"yoyodyne-again (run run-again, being taken up again, so its slot is kept for it)", "yoyodyne-working (run run-working)"} {
+		if !strings.Contains(says, want) {
+			t.Errorf("says %q, want it to say %q", says, want)
+		}
+	}
+	if strings.Contains(says, "yoyodyne-working (run run-working, being taken up") {
+		t.Errorf("says %q, want only the run being taken up said so", says)
+	}
+}
+
+// A pull that started work and kept a slot back before its walk did not fill
+// every free slot, and its record says why it left the rest rather than that
+// it filled them all.
+func TestAPullThatFillsFewerSlotsThanItCountedFreeDoesNotSayItFilledThemAll(t *testing.T) {
+	t.Parallel()
+
+	if account := fewerFilled(slotsFilled(), 0, 0, 349); account == nil || account.Ended != runstate.EmptySlotsFilled {
+		t.Fatalf("account = %+v, want a pull that filled every slot it counted free said so", account)
+	}
+	returned := fewerFilled(slotsFilled(), 1, 1, 348)
+	if returned == nil || returned.Cleared || returned.Cause != ownership.EmptySlotRule || returned.FreeSlots != 1 || returned.Ready != 348 {
+		t.Fatalf("account = %+v, want the slot left for a handed-back change said as that rule", returned)
+	}
+	if !strings.Contains(returned.Says(), "left for a change the merge queue handed back") {
+		t.Fatalf("says %q", returned.Says())
+	}
+	unnamed := fewerFilled(slotsFilled(), 1, 0, 348)
+	if unnamed == nil || unnamed.Cleared || unnamed.Cause != ownership.EmptySlotNotKnown || !strings.Contains(unnamed.Says(), "1 developer slot left empty with 348 ready items waiting") {
+		t.Fatalf("account = %+v, want the slot left said as not known", unnamed)
+	}
+	if account := fewerFilled(slotsFilled(), 1, 0, 0); account == nil || account.Ended != runstate.EmptySlotsNoReadyWork {
+		t.Fatalf("account = %+v, want no ready work said where none was left", account)
+	}
+	rule := &runstate.EmptySlots{Cause: ownership.EmptySlotRule, Reason: "a rule", Slots: []int{2}}
+	if account := fewerFilled(rule, 1, 0, 3); account != rule {
+		t.Fatalf("account = %+v, want an account that already names a reason kept", account)
 	}
 }
