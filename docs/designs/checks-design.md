@@ -17,22 +17,22 @@ covers:
     - internal/orchestrator/ciconflict.go
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
-checked_at: 2339f29f7a89f60a5a585bf5bdf308cc53535391
+checked_at: 2a63080afd4d595cd429f4b0182ff89775393a0f
 built: partly built
 parent: checks
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-16T02:38:07.484781Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3), its checks step. Five designs, checks on CI, main''s checks from the forge, capacity for heavy checks, choosing checks by what a change touches, and repeated checks, become this one design under the checks part, stating every decision that still applies. All five were read whole at main fdb7c07c, with no revision of any waiting to publish. Corrected from the code and configuration at fdb7c07c: a failure on CI keeps the last 200 lines and at most 16 KiB of each check''s output, not 8 KiB across all; the scheduled race check on main runs every 24 hours, not four; and main''s checks from the forge are built but not yet named in this repository''s configuration. One owner for each guarantee stays separate because it covers every guarantee. The five are retired once links point here.'
+    at: 2026-12-19T03:28:09.899763Z
+    reason: 'The total across heavy checks (yoyodyne-ifd.429.227) landed on main at 8f4c6ac7. Read at 4898111a: execution.heavy_checks_total defaults to the sum of the counts, is refused below one, above the sum, or with no heavy check named, gives a place only while the total has room, and keeps a place in the total for a landing check. This section moved it from not built to built and says this repository''s two, two and three may now be set. Section 3''s sentence ''It is not built'' and build piece 3 follow in the next revisions.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-16T02:38:07.484781Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6195, for document-6195.1 under the automatic approval policy
+    at: 2026-12-19T03:28:09.899763Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6370, for document-6370.1 under the automatic approval policy
 ---
 # Checks: what runs where, when a check waits, and when one may be narrowed or kept
 
@@ -271,11 +271,11 @@ Every decision to leave a run out falls back to running the check when anything 
 
 ## What is built and what is not
 
-Checked at main fdb7c07c by reading this repository's configuration and the forge reading's limits; the rest is carried from the five merged designs, each of which says which code it read.
+The total across heavy checks was checked at main 4898111a by reading `internal/config/heavychecks.go` and `internal/runstate/heavycheck.go`. The rest was checked at main fdb7c07c by reading this repository's configuration and the forge reading's limits, and is otherwise carried from the five merged designs, each of which says which code it read.
 
-Built: the switch for checks on CI with its refusals, the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
+Built: the switch for checks on CI with its refusals, the push, the draft pull request and reading results for a commit, the wait as a recorded state with the slot given back, the conflict check during the wait, a CI failure handed back with its output, an unreadable log handed back with a warning, the fallback and the later reading for the same commit, passing results recorded with their workflow digest, the queue stage with the narrowed race check where owed, this repository's settings for it; the run of main's checks here with its second run of failing tests; the forge reading of main's checks, its record fields and its status lines; places for heavy checks with their own record and lock, the release rule, the order of granting, the kept place for a landing check in each check's own count, limits measured from launch, recovery after a restart and the waiting state on surfaces; `execution.heavy_checks_total`, which is the sum of the counts when unset, is refused below one, above that sum, or when no heavy check is named, gives a place only while fewer than the total hold one, and keeps a place in the total free for a landing check while an entry in the merge queue still has a heavy check to pass; the Go narrowing and the path checks as separate filters; the merge candidate's cases 1, 2 and 4 and the `checks_passed.whole_by` record; and the second run of a failure in untouched tests.
 
-Not built: the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; `execution.heavy_checks_total` and the kept place in it; places held in the shared reservation store; listing a long wait for a place as a problem; this repository's counts of two, two and three; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal. Main's checks from the forge are built but not applied in this repository's configuration.
+Not built: the warning for a required check that never starts on three runs; whether integration outside the merge queue relies on the recorded CI evidence; the flow at the replay stage with the queue off; places held in the shared reservation store; listing a long wait for a place as a problem; this repository's counts of two, two and three, which the development manager may now set (yoyodyne-ifd.429.228) since the total they rely on is built; the one narrowing policy, the analyser interface, the path rule for `internal/runstate`, the record for each check, the rollout and its switch; case 3's declarations; keeping a result for a later commit; and the first removal. Main's checks from the forge are built but not applied in this repository's configuration.
 
 ## Build pieces still owed
 
