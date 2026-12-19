@@ -28,6 +28,10 @@ const (
 )
 
 func TestMain(m *testing.M) {
+	if directory := os.Getenv(leftCallerVariable); directory != "" {
+		callAndLeave(directory)
+		return
+	}
 	if lock := os.Getenv(storeHolderVariable); lock != "" {
 		// The cleanup counts the store's items either side of bd's cleanup, and
 		// the stand-in answers that count with an empty store at once.
