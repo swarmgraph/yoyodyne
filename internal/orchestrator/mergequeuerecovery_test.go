@@ -24,6 +24,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
@@ -547,6 +548,110 @@ func TestARepairOfAQueueReviewIsGivenEveryFindingWhole(t *testing.T) {
 	run := &activeRun{state: saved}
 	if before := run.reviewBeforeCheck(); before == nil || len(before.Findings) != 2 {
 		t.Fatalf("review before the failed check = %#v, want the queue's findings kept", before)
+	}
+}
+
+// A send-back over a review keeps every finding whole on the run, and each place
+// that cannot hold them all — the hand-back's reason, the item's note, the
+// development manager's list — says so between words and names where they are.
+func TestASentBackReviewsLongFindingsCanEachBeReadWholeFromTheRun(t *testing.T) {
+	t.Parallel()
+
+	multiPart := "finding a: " + strings.Repeat("the guide docs/guides/work/landing-a-change.md says the queue waits; ", 90) +
+		"finding b: " + strings.Repeat("the design docs/designs/merge-queue-design.md says it does not; ", 20) + "the end of finding b"
+	second := strings.Repeat("the part description contradicts the change; ", 120) + "the end of the second finding"
+	third := "the third finding"
+	summary := strings.Repeat("finding a and finding b are both about one contradicted document. ", 40) + "the end of the summary"
+	verdict := fmt.Sprintf(`{"decision":"repair","summary":%q,"findings":[{"severity":"major","message":%q,"location":{"file":"docs/guides/work/landing-a-change.md","line":12}},{"severity":"major","message":%q},{"severity":"minor","message":%q,"location":{"file":"feature.txt","line":1}}]}`,
+		summary, multiPart, second, third)
+	f := newPromotionFixture(t, landLocally, verdict)
+	f.run.admittedRun.state.Branch = "change"
+	f.run.admittedRun.state.Status = runstate.StatusSucceeded
+	f.run.admittedRun.state.ProductID = "yoyodyne"
+	f.run.admittedRun.state.TargetBranch = "main"
+	f.run.admittedRun.state.WorktreePath = f.repository
+	f.run.admittedRun.state.BaseCommit = f.local("main")
+	// The run's own approving review had a finding of its own, which is not the
+	// one the send-back is about.
+	f.run.admittedRun.state.ReviewFindingDetails = []runstate.Finding{{Severity: runstate.SeverityMinor, Message: "the approval's own remark"}}
+	f.worker.Pipeline.Config.Execution.RepairAttemptsBeforeReplan = 2
+	f.promoter.Repair = MergeQueueRunHandback{Store: f.run, Tracker: f.tracker}
+	if verification, err := f.work(); err != nil || verification.Verified {
+		t.Fatalf("Work() = %#v, %v; want the repair verdict refused", verification, err)
+	}
+	recovered, err := f.recover()
+	if err != nil || recovered.Handback == nil {
+		t.Fatalf("Recover() = %#v, %v; want a hand-back", recovered, err)
+	}
+	item, run := f.entry.WorkItemID, f.entry.RunID
+	where := queueReviewReadAt(item, run)
+
+	// The reason is shortened between words and names where the rest is.
+	reason := recovered.Handback.Reason
+	if len(reason) > maxHandbackReasonBytes || !strings.HasSuffix(reason, oneline.Shortened+where+"]") {
+		t.Fatalf("hand-back reason = %q, want it shortened and ending on where the whole review is", reason)
+	}
+	kept := strings.TrimSpace(strings.TrimSuffix(reason, oneline.Shortened+where+"]"))
+	if last := kept[strings.LastIndexByte(kept, ' ')+1:]; !strings.Contains(" "+summary+" ", " "+last+" ") {
+		t.Fatalf("hand-back reason is cut inside a word, ending on %q", last)
+	}
+
+	// Each finding is read whole from the run's record, as it is saved.
+	encoded, err := json.Marshal(f.run.latest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved runstate.State
+	if err := json.Unmarshal(encoded, &saved); err != nil {
+		t.Fatal(err)
+	}
+	queued := saved.CheckFailure.QueueReview
+	if queued == nil || len(queued.Findings) != 3 || queued.Summary != summary {
+		t.Fatalf("queue review on the run = %#v, want the summary and all three findings", queued)
+	}
+	for index, want := range []string{multiPart, second, third} {
+		if queued.Findings[index].Message != want {
+			t.Fatalf("finding %d on the run is %d bytes, want the %d the reviewer wrote", index+1, len(queued.Findings[index].Message), len(want))
+		}
+	}
+
+	// The item's note carries what fits whole, never a part of a finding, and
+	// says where the rest is.
+	notes := f.tracker.BlockReason + f.tracker.Notes
+	if !strings.Contains(notes, multiPart) || !strings.Contains(notes, "the end of finding b") {
+		t.Fatalf("the item's note does not carry the first finding whole:\n%s", notes)
+	}
+	if strings.Contains(notes, "the end of the second finding") || strings.Contains(notes, third) {
+		t.Fatalf("the item's note carries findings past the first that does not fit:\n%s", notes)
+	}
+	if !strings.Contains(notes, "The reviewer's summary and 2 of the 3 findings do not fit in this note and are not written here; "+where) {
+		t.Fatalf("the item's note does not say what it left out and where it is:\n%s", notes)
+	}
+	if blocker := saved.Blocker; strings.Contains(blocker, multiPart) || !strings.Contains(blocker, "written whole on the work item's note; "+where) {
+		t.Fatalf("the run's blocker = %q, want it to point at the note and the record rather than repeat the findings", blocker)
+	}
+
+	// The development manager's list takes the queue's review, not the approval's,
+	// and a finding longer than an entry carries is shortened between words with
+	// where it is whole.
+	docketed := docketFindings(stopFindings(saved), saved)
+	if len(docketed) != 3 || docketed[2].Message != third {
+		t.Fatalf("docket findings = %#v, want the queue review's three", docketed)
+	}
+	for index, want := range []string{multiPart, second} {
+		got := docketed[index].Message
+		if len(got) > triage.MaxMessageBytes || !strings.HasSuffix(got, oneline.Shortened+where+"]") ||
+			!strings.HasPrefix(want, strings.TrimSuffix(got, " "+oneline.Shortened+where+"]")) {
+			t.Fatalf("docket finding %d = %q, want the start of the finding and where it is whole", index+1, got)
+		}
+	}
+	if got := docketSummary(saved); got != summary {
+		t.Fatalf("docket summary = %q, want the queue reviewer's", got)
+	}
+	entry := triage.Entry{SchemaVersion: triage.SchemaVersion, Key: triage.Key(triage.ClassStoppedRun, run), Class: triage.ClassStoppedRun,
+		ProductID: "yoyodyne", RunID: run, WorkItemID: item, RecordedAt: time.Now().UTC(), Blocker: saved.Blocker, Summary: docketSummary(saved), Findings: docketed}
+	if err := entry.Validate(); err != nil {
+		t.Fatalf("a docket entry carrying the findings is refused: %v", err)
 	}
 }
 
