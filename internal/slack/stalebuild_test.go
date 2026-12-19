@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/notify"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -70,6 +71,64 @@ func TestANewerBuildWaitingInsideTheMoveIntervalSaysNothing(t *testing.T) {
 	cursors := harness.poll(t, harness.start())
 	harness.now = harness.now.Add(10 * time.Minute)
 	harness.poll(t, cursors)
+}
+
+// The sink's hourly check counted from just after the last move falls in the
+// first minute after the next move comes due, before the session has even begun
+// winding down: the move is the harness's own and well inside the supervisor's
+// deadline, so nothing is posted or sent.
+func TestAnHourlyCheckInTheFirstMinuteAfterAMoveFallsDueSaysNothing(t *testing.T) {
+	t.Parallel()
+	harness := newTestHarness(t, time.Time{})
+	harness.ready(1)
+	harness.deployed(3)
+	harness.feed.Installation = &fakeInstallation{installed: Installed{
+		Supervised: true,
+		Build:      currentResidentBuild,
+		MoveDue:    harness.now.Add(-53 * time.Second),
+		MoveBy:     harness.now.Add(15*time.Minute - 53*time.Second),
+	}}
+	harness.watchedBuild(t, runstate.WatchWatching, "watching the backlog until stopped", moment, staleResidentBuild)
+
+	harness.poll(t, harness.start())
+}
+
+// A session that began winding down a little after the supervisor first
+// recorded it behind is still inside its own bounded wind-down when the
+// supervisor's fifteen minutes from that first record run out. The supervisor
+// leaves such a session to finish, so the move is not said until the
+// supervisor's own deadline for the wind-down has passed: then it is a note
+// that the supervisor restarts the session.
+func TestAWindDownInsideItsBoundSaysNothingUntilTheSupervisorsDeadlinePasses(t *testing.T) {
+	t.Parallel()
+	harness := newTestHarness(t, time.Time{})
+	harness.ready(1)
+	harness.deployed(3)
+	harness.feed.Installation = &fakeInstallation{installed: Installed{
+		Supervised: true,
+		Build:      currentResidentBuild,
+		MoveDue:    harness.now.Add(-16 * time.Minute),
+		MoveBy:     harness.now.Add(-time.Minute),
+		MoveHeld:   "its own winding down, which has not yet reached a point where nothing is in flight",
+	}}
+	began := harness.now.Add(-14 * time.Minute)
+	harness.windingDown(t, began, 15*time.Minute, staleResidentBuild)
+
+	harness.poll(t, harness.start())
+
+	// A check a second before the supervisor's deadline for the wind-down —
+	// the session's own limit and the time the supervisor waits beyond it — is
+	// still silent. Each check here starts from no record of an earlier one,
+	// as a sink's first check after it starts does, so the hourly spacing does
+	// not decide what is read.
+	deadline := began.Add(15*time.Minute + readmodel.DrainRestartAfter)
+	harness.now = deadline.Add(-time.Second)
+	harness.poll(t, harness.start())
+
+	// At that deadline the move has outlasted the bound the harness gives it,
+	// and is said.
+	harness.now = deadline
+	assertStaleBuild(t, harness.resident(t, harness.start()), report.SeverityNote, "the harness's", "supervisor restarts")
 }
 
 // A landing left unbuilt past the time a build takes is a build that cannot be
@@ -228,4 +287,22 @@ func (f *fakeInstallation) Installed(context.Context) (Installed, error) { retur
 
 func (f *fakeInstallation) Unbuilt(context.Context, string) (Unbuilt, error) {
 	return f.unbuilt, f.err
+}
+
+// windingDown records the watch session on build beginning to wind down to move
+// onto a newer one, bounded at bound from began.
+func (h *testHarness) windingDown(t *testing.T, began time.Time, bound time.Duration, build string) {
+	t.Helper()
+	if err := h.watch.Record(runstate.WatchTransition{
+		SchemaVersion: runstate.WatchSchemaVersion,
+		ProductID:     "yoyodyne",
+		SessionID:     "watch-0123456789abcdef0123456789abcdef",
+		State:         runstate.WatchWatching,
+		At:            began,
+		Reason:        "winding down to move onto the newest installed build",
+		Build:         build,
+		Draining:      &runstate.WatchDrain{Since: began, BoundSeconds: int64(bound / time.Second), Until: began.Add(bound), Hosting: 1},
+	}); err != nil {
+		t.Fatalf("Record() error = %v", err)
+	}
 }

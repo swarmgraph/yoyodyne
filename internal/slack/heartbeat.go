@@ -152,7 +152,8 @@ type Installed struct {
 	MoveBy   time.Time
 	MoveHeld string
 	// Moving is the session already winding down to move, or being restarted
-	// onto Build by the supervisor.
+	// onto Build by the supervisor. The sink also sets it itself from the watch
+	// log, for a session winding down inside its bound (windingDown).
 	Moving bool
 }
 
@@ -541,7 +542,7 @@ func (f *HarnessFeed) residentDeliveries(ctx context.Context, cursor Cursor, ses
 		return []Delivery{{Stream: residentStream, Cursor: armed}}, nil
 	}
 
-	severity, mover, tell, silent, err := f.staleBuild(ctx, build, behind, now)
+	severity, mover, tell, silent, err := f.staleBuild(ctx, build, behind, windingDown(sessions, now), now)
 	if err != nil {
 		// The supervisor's record or the repository would not answer, so the
 		// sink cannot tell a session behind by design from one that is stuck. It
@@ -584,7 +585,14 @@ func (f *HarnessFeed) residentDeliveries(ctx context.Context, cursor Cursor, ses
 // what has stopped: a landing left unbuilt past the time a build takes, a move
 // past its limit, or no supervisor at all. Who moves each is the ownership registry's
 // answer (ownership.ResolveStaleBuild), never this sink's.
-func (f *HarnessFeed) staleBuild(ctx context.Context, build string, behind int, now time.Time) (report.Severity, string, bool, bool, error) {
+//
+// winding is the session winding down for the move inside the bound the harness
+// gives that wind-down (windingDown). It is silent whatever the supervisor's
+// record says about the move's limit: a wind-down that began a little after the
+// supervisor first recorded the session behind runs past that limit by as much,
+// and the supervisor itself leaves such a session to finish rather than restart
+// it, so the move is said only once the supervisor's deadline for it has passed.
+func (f *HarnessFeed) staleBuild(ctx context.Context, build string, behind int, winding bool, now time.Time) (report.Severity, string, bool, bool, error) {
 	if f.Installation == nil {
 		// Nothing tells the sink why, so it is said by the count alone, in the
 		// channel, under the voice's own clause.
@@ -597,6 +605,7 @@ func (f *HarnessFeed) staleBuild(ctx context.Context, build string, behind int, 
 	if err != nil {
 		return "", "", false, false, err
 	}
+	installed.Moving = installed.Moving || winding
 	var cause ownership.StaleBuildCause
 	severity := report.SeverityWarning
 	switch {
@@ -639,6 +648,22 @@ func (f *HarnessFeed) staleBuild(ctx context.Context, build string, behind int, 
 	answer := ownership.ResolveStaleBuild(cause)
 	mover := answer.Owner.Possessive() + " — " + answer.Remedy
 	return severity, mover, answer.Owner.IsOperator(), false, nil
+}
+
+// windingDown is the newest live watch session winding down to move onto a
+// new build, and not yet past the supervisor's deadline for that wind-down:
+// its own limit, and the time past it the supervisor waits before restarting
+// it (readmodel.DrainRestartDue, the reading the supervisor restarts it on).
+// Until then the move is the harness's own and under way, and nothing about it
+// is for the channel. Past it the session is one the supervisor restarts, and
+// the supervisor's record says what holds it if anything does.
+func windingDown(sessions []runstate.WatchTransition, now time.Time) bool {
+	live := readmodel.Live(sessions)
+	if len(live) == 0 || live[0].Draining == nil || live[0].Draining.Until.IsZero() {
+		return false
+	}
+	_, overdue := readmodel.DrainRestartDue(sessions, now)
+	return !overdue
 }
 
 // residentBuild is the build the harness is choosing and dispatching work with,

@@ -238,7 +238,12 @@ between the runs it is carrying, within 15 minutes of falling behind or past
 the time limit of a merge queue check it waits out. So the sink reads the
 supervisor's record beside the count, and is silent while the session runs the
 installed build (the next one being made, if any), and while it moves onto a
-newer installed build within that limit. It says something, every `--heartbeat` while it
+newer installed build within that limit. It is silent too while the session is
+winding down for the move inside the time the harness gives it to wind down —
+its own limit, and the five minutes past it the supervisor waits before
+restarting it — even where a session that began winding down a little late runs
+past the 15 minutes. The move is said only once the supervisor's own deadline for it has
+passed without the move happening. It says something, every `--heartbeat` while it
 stands, only where something has stopped:
 
 - a landing that changes the build has stood unbuilt and uninstalled for twenty
