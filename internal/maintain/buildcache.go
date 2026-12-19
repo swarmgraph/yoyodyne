@@ -43,7 +43,9 @@ type BuildCacheClaims interface {
 // with a record of its own, whenever BuildCacheEvery has passed since the last:
 // where the pass is off or runs less often than that, or one pass has run long.
 type BuildCache struct {
-	Repository string
+	// StateRoot is the harness's state directory, whose cache/go-build/ is the
+	// shared build cache (execution.GoBuildCacheDirectory).
+	StateRoot string
 	// Limit is the size in bytes the cache is held to.
 	Limit        int64
 	Product      domain.ProductID
@@ -157,7 +159,7 @@ func (b *BuildCache) Trim(ctx context.Context) runstate.SweepStep {
 		b.mu.Unlock()
 	}()
 
-	trim, err := execution.TrimBuildCache(ctx, b.Repository, b.Limit, now)
+	trim, err := execution.TrimBuildCache(ctx, b.StateRoot, b.Limit, now)
 	if err != nil {
 		step.Outcome, step.Detail = runstate.StepFailed, fmt.Sprintf("the shared build cache could not be held to its limit: %v", err)
 		if trim.Trimmed {

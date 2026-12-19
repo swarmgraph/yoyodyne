@@ -711,14 +711,21 @@ anywhere in the message — which reads as a broken toolchain rather than as a
 directory nobody granted. An agent sandbox is exactly such an environment: a
 writable worktree and `TMPDIR` do not grant a cache under the user's home.
 
-The harness sets `GOCACHE` for every run it makes, to the folder
-`yoyodyne/go-build` inside the Git directory of the repository the run works in. It is outside the working tree so it is not
-untracked content in anybody's checkout, and every
-worktree of one repository shares it — so a run's own execution probe and the
-checks the harness then applies to its change compile against one cache rather
-than two. `internal/execution/gocache.go` names that path without creating it,
-and the supervisor holds the folder under `execution.build_cache_limit_gib`
-([the design](../../designs/shared-build-cache-size.md)).
+The harness sets `GOCACHE` for every run it makes, and for every check it runs
+itself, to the folder `cache/go-build/` in the harness's state directory, the
+same directory that holds each run's `scratch/<run id>/` folder. It is outside
+every working tree, so it is never untracked content in anybody's checkout, and
+outside the repository's `.git` directory, so a git server a project declares,
+which reads the whole of `.git` before it answers each call, does not read the
+cache ([the decision](../../decisions/shared-build-cache-outside-git.md)).
+Every worktree shares it, so a run's own execution probe and the checks the
+harness then applies to its change compile against one cache rather than two.
+`internal/execution/gocache.go` names the folder and makes it through the
+confined writer before a developer is granted it or a check is run, and the
+supervisor holds it under `execution.build_cache_limit_gib`
+([the design](../../designs/shared-build-cache-size.md)). A folder the harness
+used to name, `yoyodyne/go-build` inside the repository's `.git` directory, is
+no longer written by anything; removing what is left there is separate work.
 
 Sharing one cache saves work only where the cache's entries do not name the
 folder they were compiled in. Go keys a package's entry on its absolute source
@@ -741,18 +748,20 @@ For Codex developers, the adapter creates and explicitly admits only that cache,
 through the confined filesystem writer, and the run's own scratch folder,
 `scratch/<run id>/` in the harness's state directory, which the harness cut
 before the run started, on initial launch and native resume. It sets `GOCACHE` to the resolved path it
-admits; it grants no write to the rest of `.git`. See
+admits; it grants no write to `.git` or to anything else in the state directory. See
 [the environment a check runs in](../configuration/check-environment.md#the-environment-a-check-runs-in)
 for the native sandbox regression and its execution requirements.
 
-For Claude Code developers the harness grants one write path, the run's own
-scratch folder in the state directory, as the sandbox's
-`filesystem.allowWrite`; a developer with it is probed against the installed CLI
-by `TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory`,
+For Claude Code developers the harness grants two write paths, the shared build
+cache and the run's own scratch folder, both in the state directory, as the
+sandbox's `filesystem.allowWrite`, and sets `GOCACHE` to that cache; a developer
+with them is probed against the installed CLI by
+`TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory`,
 which also fails if another run's folder, a run record's folder, or the state
-directory itself is writable. Nothing in the harness grants the write to the
-build cache: the CLI's own sandbox admits the repository's Git directory, and yoyo
-depends on it without controlling it. It depends on a second thing the same way — that a
+directory itself is writable. The CLI's own sandbox also admits the
+repository's Git directory, which the Git commands a developer runs in its
+worktree write to, and yoyo depends on it without controlling it. It depends on
+a second thing the same way — that a
 developer run can read absolute paths outside its worktree (`services/` in the
 state directory is the exception the harness makes), the primary
 checkout's tracker export among them. A Claude Code release that took either

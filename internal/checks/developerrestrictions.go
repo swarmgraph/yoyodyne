@@ -126,11 +126,13 @@ type DeveloperRestrictions struct {
 	// Worktree is the run's worktree, which the command may write.
 	Worktree string
 	// Temporary is the session's temporary directory, GitDirectory the
-	// repository's Git directory, and Scratch the run's scratch folder; the
-	// command may write each that is set.
+	// repository's Git directory, Scratch the run's scratch folder, and
+	// BuildCache the shared Go build cache in the state directory; the command
+	// may write each that is set.
 	Temporary    string
 	GitDirectory string
 	Scratch      string
+	BuildCache   string
 	// Unreadable are folders the command may not read, such as the harness's
 	// services folder.
 	Unreadable []string
@@ -148,7 +150,7 @@ func (r DeveloperRestrictions) Profile() (string, error) {
 		return "", errors.New("the developer's restrictions are stated for a worktree, and none was given")
 	}
 	var writable []string
-	for _, folder := range []string{r.Worktree, r.Temporary, r.GitDirectory, r.Scratch} {
+	for _, folder := range []string{r.Worktree, r.Temporary, r.GitDirectory, r.Scratch, r.BuildCache} {
 		if strings.TrimSpace(folder) == "" {
 			continue
 		}

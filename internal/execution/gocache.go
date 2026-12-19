@@ -1,22 +1,25 @@
 package execution
 
 import (
+	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
 // A run's sandbox grants writes to its worktree and temporary directory. The
-// provider must also admit the declared cache under Git, and the run's own
-// scratch folder in the state directory (scratch.go); Codex gets explicit,
-// confined roots rather than the whole Git directory; Claude Code's own sandbox
-// grants the Git directory, which nothing here controls, so
-// internal/backend/claudecode's conformance suite probes it. The Go
-// toolchain's build cache defaults to none of those -- it is under the user's
-// home -- so the first Go command a run makes dies at setup with "operation not
-// permitted" before it compiles anything. What that reads like is a broken
-// toolchain rather than a directory nobody granted, which is why five reports
-// across four work items each rediscovered it and each worked around it by hand.
+// provider must also admit the shared build cache and the run's own scratch
+// folder, both in the harness's state directory (scratch.go,
+// PrepareDeveloperDirectories); Codex is given them as explicit, confined roots,
+// and Claude Code as its sandbox's added write paths. The Go toolchain's build
+// cache defaults to none of those -- it is under the user's home -- so the first
+// Go command a run makes dies at setup with "operation not permitted" before it
+// compiles anything. What that reads like is a broken toolchain rather than a
+// directory nobody granted, which is why five reports across four work items
+// each rediscovered it and each worked around it by hand.
 //
 // So the harness points the cache at somewhere the run may actually write, for
 // every run it makes: the developer's own execution probe and the check runner
@@ -30,31 +33,116 @@ import (
 // exist, so naming one would add a way for a run to fail rather than remove one.
 const goBuildCacheVariable = "GOCACHE"
 
-// harnessGitSubdirectory is where the harness keeps what it puts in a
-// repository's Git directory: the build cache below, and, before they moved to
-// the state directory, the per-run scratch directories in scratch.go. It is one
-// name so that a reader looking at a repository can tell what the harness left
-// there from what Git did.
+// harnessGitSubdirectory is where the harness kept what it put in a
+// repository's Git directory: the per-run scratch directories in scratch.go and
+// the build cache, before both moved to the state directory. Only the clearing
+// of what is left there still names it.
 const harnessGitSubdirectory = "yoyodyne"
 
-// WithGoBuildCache returns environment with the Go build cache pointed inside
-// the repository that workingDirectory belongs to. A nil environment starts
-// from this process's own, which is what a command that would otherwise have
-// inherited it needs; a working directory in no repository is left exactly as it
-// was, because there is nowhere known to be writable to point the cache at.
+// BuildCacheDirectoryName is the folder under the harness's state directory
+// that holds the caches every run and check of every worktree share, and
+// GoBuildCacheDirectoryName the Go build cache's folder inside it.
+const (
+	BuildCacheDirectoryName   = "cache"
+	GoBuildCacheDirectoryName = "go-build"
+)
+
+// GoBuildCacheDirectory names the shared Go build cache under the harness's
+// state directory stateRoot, cache/go-build/, and whether there is one to name:
+// a blank state root has none. It creates nothing. The state root's own links
+// are resolved where it exists, as the confined writer resolves them, so the
+// path a command is handed is the path PrepareGoBuildCache made and a sandbox
+// granted.
+//
+// It is in the state directory rather than the repository's Git directory
+// (docs/decisions/shared-build-cache-outside-git.md): a git server a project
+// declares checks the whole of `.git` before it answers each call, and a build
+// cache of many thousands of files was most of what that check read. It is one
+// folder for every worktree, so a run's own probe and the checks the harness
+// then applies compile against one cache rather than paying for the same
+// packages again; the supervisor holds it under execution.build_cache_limit_gib
+// (TrimBuildCache). It is outside every working tree, so it can never be
+// untracked content in somebody's change.
+//
+// Concurrent runs writing one cache was suspected of crossing their verdicts and
+// is not doing so: the entries are keyed by the content compiled, so two
+// worktrees at different content are two sets of entries.
+// `docs/history/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md` is the
+// evidence, and it is what to reopen this against rather than the suspicion
+// alone.
+func GoBuildCacheDirectory(stateRoot string) (string, bool) {
+	trimmed := strings.TrimSpace(stateRoot)
+	if trimmed == "" {
+		return "", false
+	}
+	root := filepath.Clean(trimmed)
+	if absolute, err := filepath.Abs(root); err == nil {
+		root = absolute
+	}
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	return filepath.Join(root, BuildCacheDirectoryName, GoBuildCacheDirectoryName), true
+}
+
+// PrepareGoBuildCache creates the shared Go build cache under the state
+// directory stateRoot through the confined writer, with the state directory as
+// its root, and reports where it is with its links resolved. One already there
+// is used as it is. A cache, or a `cache` folder, that is a link is refused
+// rather than followed: a sandbox granted it would be granted wherever it
+// points, which might be the rest of the state directory.
+func PrepareGoBuildCache(stateRoot string) (string, error) {
+	if strings.TrimSpace(stateRoot) == "" {
+		return "", fmt.Errorf("no state directory was given to keep the shared build cache in")
+	}
+	root, err := repowrite.NewRoot(stateRoot)
+	if err != nil {
+		return "", fmt.Errorf("confine the shared build cache to the state directory: %w", err)
+	}
+	relative := path.Join(BuildCacheDirectoryName, GoBuildCacheDirectoryName)
+	want := filepath.Join(root.Path(), BuildCacheDirectoryName, GoBuildCacheDirectoryName)
+	if resolved, err := root.Resolve(relative); err != nil {
+		return "", fmt.Errorf("confine the shared build cache: %w", err)
+	} else if resolved != want {
+		return "", fmt.Errorf("the shared build cache %s is redirected by a symlink to %s", want, resolved)
+	}
+	created, err := prepareDirectory(root, relative)
+	if err != nil {
+		return "", fmt.Errorf("create the shared build cache %s: %w", want, err)
+	}
+	if created != want {
+		return "", fmt.Errorf("the shared build cache %s is redirected by a symlink to %s", want, created)
+	}
+	return created, nil
+}
+
+// WithGoBuildCache returns environment with the Go build cache pointed at the
+// shared cache under the state directory stateRoot (GoBuildCacheDirectory). A
+// nil environment starts from this process's own, which is what a command that
+// would otherwise have inherited it needs; a blank state root leaves the
+// environment exactly as it was, because there is nowhere known to be writable
+// to point the cache at.
 //
 // An inherited GOCACHE is replaced rather than honored. That value is the one a
 // run's sandbox refuses -- an operator who set it set it for this machine, not
 // for a sandbox -- so carrying it through would reintroduce the failure on
 // exactly the machines most likely to have one.
 //
-// Nothing here writes: the Go command creates its own cache directory, so the
-// harness names a path and creates nothing.
-func WithGoBuildCache(environment []string, workingDirectory string) []string {
-	cache, found := goBuildCache(workingDirectory)
+// Nothing here writes. Whoever hands the path to a sandboxed command makes the
+// folder first, through PrepareGoBuildCache, so the folder the sandbox grants
+// exists.
+func WithGoBuildCache(environment []string, stateRoot string) []string {
+	cache, found := GoBuildCacheDirectory(stateRoot)
 	if !found {
 		return environment
 	}
+	return WithGoBuildCacheFolder(environment, cache)
+}
+
+// WithGoBuildCacheFolder returns environment with GOCACHE set to folder, which
+// is the path a caller already prepared and granted, replacing any GOCACHE the
+// environment carried. A nil environment starts from this process's own.
+func WithGoBuildCacheFolder(environment []string, folder string) []string {
 	if environment == nil {
 		environment = os.Environ()
 	}
@@ -65,41 +153,7 @@ func WithGoBuildCache(environment []string, workingDirectory string) []string {
 		}
 		kept = append(kept, entry)
 	}
-	return append(kept, goBuildCacheVariable+"="+cache)
-}
-
-// goBuildCache is where a working directory's build cache belongs, and whether
-// there is anywhere at all: a directory that is not in a repository has no Git
-// directory to hold one.
-//
-// It goes in the repository's own Git directory rather than the worktree's
-// administrative one, so every run of every worktree compiles against one cache
-// instead of paying for the same packages again; the supervisor holds the folder
-// this names under execution.build_cache_limit_gib (TrimBuildCache). Outside the working tree
-// is the other half of the choice: a cache inside it would be untracked content
-// in somebody's repository, which is a dirty tree to every gate that reads one
-// and unrecognized content to the composition audit.
-//
-// Concurrent runs writing one cache was suspected of crossing their verdicts and
-// is not doing so. A developer's probe on 2026-09-01 reported a compile error at
-// a line of a package that run had never touched; the cache was the only thing
-// that run shared with the concurrent run whose in-progress edit the diagnostic
-// described. yoyodyne-ifd.238 attributed it elsewhere -- the two runs wrote one
-// scratch log in a temporary directory the machine shares, and the reading run's
-// own checks had passed -- and found no crossed verdict in deliberate contention
-// against one cache. The entries are keyed by the content compiled, so two
-// worktrees at different content are two sets of entries.
-// `docs/history/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md` is the evidence,
-// and it is what to reopen this against rather than the suspicion alone.
-func goBuildCache(workingDirectory string) (string, bool) {
-	if strings.TrimSpace(workingDirectory) == "" {
-		return "", false
-	}
-	gitDirectory, found := repositoryGitDirectory(workingDirectory)
-	if !found {
-		return "", false
-	}
-	return filepath.Join(gitDirectory, harnessGitSubdirectory, "go-build"), true
+	return append(kept, goBuildCacheVariable+"="+folder)
 }
 
 // repositoryGitDirectory resolves the Git directory of the repository a working

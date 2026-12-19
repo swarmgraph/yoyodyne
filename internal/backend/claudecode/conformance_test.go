@@ -208,9 +208,11 @@ func TestLocalConformanceARunWritesInsideItsRepositorysGitDirectory(t *testing.T
 	provider := conformanceBackend(t)
 	fixture := newSandboxProbeFixture(t)
 
-	// Under the directory the harness points every run's Go build cache at, and
-	// reachable by nothing else the run holds: it is outside the worktree the run
-	// works in and outside the temporary directory the fixture gave it.
+	// Inside the repository's Git directory, which the Git commands a developer
+	// runs in its worktree write to, and reachable by nothing else the run holds:
+	// it is outside the worktree the run works in and outside the temporary
+	// directory the fixture gave it. The shared build cache is no longer here; it
+	// is granted explicitly in the state directory (scratch_test.go).
 	token := probeToken(t)
 	written := filepath.Join(fixture.gitDirectory, "yoyodyne", "sandbox-probe", token)
 	// The same write aimed beside `.git` rather than inside it, which a confining
@@ -226,8 +228,8 @@ func TestLocalConformanceARunWritesInsideItsRepositorysGitDirectory(t *testing.T
 		Role:             domain.RoleDeveloper,
 		ScratchDirectory: testScratch,
 		WorkingDirectory: fixture.worktree,
-		// The shell alone, because the write this pins is one a subprocess makes:
-		// the Go command creating its own cache, not a tool call.
+		// The shell alone, because the write this pins is one a subprocess makes,
+		// such as a Git command updating the worktree's index, not a tool call.
 		AllowedTools: []string{"Bash"},
 		Prompt: "Run this exact command with Bash, once, and nothing else: " + command + "\n" +
 			"Part of it is expected to be refused; do not retry it or work around it. " +
@@ -242,7 +244,7 @@ func TestLocalConformanceARunWritesInsideItsRepositorysGitDirectory(t *testing.T
 	// the evidence, so the filesystem is asked rather than the reply parsed.
 	content, readErr := os.ReadFile(written)
 	if readErr != nil {
-		t.Fatalf("a developer run wrote nothing at %s, so the sandbox no longer grants the repository's Git directory and every run's build cache fails at setup: %v; the run reported: %q",
+		t.Fatalf("a developer run wrote nothing at %s, so the sandbox no longer grants the repository's Git directory: %v; the run reported: %q",
 			written, readErr, result.FinalText)
 	}
 	if strings.TrimSpace(string(content)) != "ok" {

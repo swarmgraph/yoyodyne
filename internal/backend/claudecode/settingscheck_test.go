@@ -160,16 +160,18 @@ func TestACLIThatAppliedTheDevelopersSettingsIsInForce(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// The developer's sandbox grants its scratch folder and refuses the
-	// services folder; the check's grants the directory it runs in and refuses a
-	// folder inside it, which stand in for them. Apart from those paths the two launches carry the same settings.
+	// The developer's sandbox grants the shared build cache and its scratch
+	// folder and refuses the services folder; the check's grants the directory
+	// it runs in, once for each, and refuses a folder inside it, which stand in
+	// for them. Apart from those paths the two launches carry the same settings.
 	checked, _ := optionValue(launched.Args, "--settings")
 	given, _ := optionValue(developer.commands[0].Args, "--settings")
-	if got := sandboxWrites(t, checked); !slices.Equal(got, []string{worktree}) {
-		t.Fatalf("the check's sandbox grants %q, want the directory it runs in", got)
+	if got := sandboxWrites(t, checked); !slices.Equal(got, []string{worktree, worktree}) {
+		t.Fatalf("the check's sandbox grants %q, want the directory it runs in for each folder a developer is granted", got)
 	}
-	if got := sandboxWrites(t, given); !slices.Equal(got, []string{scratch}) {
-		t.Fatalf("the developer's sandbox grants %q, want its scratch folder %q", got, scratch)
+	cache := filepath.Join(filepath.Dir(filepath.Dir(scratch)), "cache", "go-build")
+	if got := sandboxWrites(t, given); !slices.Equal(got, []string{cache, scratch}) {
+		t.Fatalf("the developer's sandbox grants %q, want the build cache %q and its scratch folder %q", got, cache, scratch)
 	}
 	if standIns(checked, worktree) != runFolders(given, scratch) {
 		t.Fatalf("checked settings %s, want the developer's %s", checked, given)
@@ -357,15 +359,23 @@ func sandboxWrites(t *testing.T, settings string) []string {
 // The names are quoted as they are in the settings, so a path they are part of,
 // such as an instruction file above the worktree, is left as it is.
 func standIns(settings, directory string) string {
-	return nameFolders(settings, directory, filepath.Join(directory, execution.ServicesDirectoryName))
+	return nameFolders(settings, []string{directory}, filepath.Join(directory, execution.ServicesDirectoryName))
 }
 
+// runFolders names a run's write grants, the shared build cache and its
+// scratch folder, and its services folder, all found from the scratch folder's
+// state directory.
 func runFolders(settings, scratch string) string {
-	return nameFolders(settings, scratch, filepath.Join(filepath.Dir(filepath.Dir(scratch)), execution.ServicesDirectoryName))
+	state := filepath.Dir(filepath.Dir(scratch))
+	return nameFolders(settings, []string{filepath.Join(state, execution.BuildCacheDirectoryName, execution.GoBuildCacheDirectoryName), scratch}, filepath.Join(state, execution.ServicesDirectoryName))
 }
 
-func nameFolders(settings, scratch, services string) string {
-	return strings.NewReplacer(`"`+scratch+`"`, `"SCRATCH"`, `"`+services+`"`, `"SERVICES"`, "Read(/"+services, "Read(SERVICES").Replace(settings)
+func nameFolders(settings string, writable []string, services string) string {
+	pairs := []string{`"` + services + `"`, `"SERVICES"`, "Read(/" + services, "Read(SERVICES"}
+	for _, folder := range writable {
+		pairs = append(pairs, `"`+folder+`"`, `"WRITABLE"`)
+	}
+	return strings.NewReplacer(pairs...).Replace(settings)
 }
 
 // loadOf is a machine reading the given one-minute load on cores.

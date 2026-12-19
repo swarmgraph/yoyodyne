@@ -16,15 +16,12 @@ import (
 
 var trimNow = time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 
-// trimFixture is a repository whose cache folder is the one a run's own
+// trimFixture is a state directory whose cache folder is the one a run's own
 // environment names.
-func trimFixture(t *testing.T) (repository, cache string) {
+func trimFixture(t *testing.T) (state, cache string) {
 	t.Helper()
-	repository = t.TempDir()
-	if err := os.Mkdir(filepath.Join(repository, ".git"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range WithGoBuildCache([]string{}, repository) {
+	state = t.TempDir()
+	for _, entry := range WithGoBuildCache([]string{}, state) {
 		if named, found := strings.CutPrefix(entry, goBuildCacheVariable+"="); found {
 			cache = named
 		}
@@ -32,7 +29,7 @@ func trimFixture(t *testing.T) (repository, cache string) {
 	if cache == "" {
 		t.Fatal("a run's environment names no build cache")
 	}
-	return repository, cache
+	return state, cache
 }
 
 func cacheFile(t *testing.T, cache, name string, size int, age time.Duration) string {
@@ -60,9 +57,9 @@ func here(t *testing.T, path string) bool {
 	return err == nil
 }
 
-func trimmed(t *testing.T, repository string, limit int64) BuildCacheTrim {
+func trimmed(t *testing.T, state string, limit int64) BuildCacheTrim {
 	t.Helper()
-	trim, err := TrimBuildCache(context.Background(), repository, limit, trimNow)
+	trim, err := TrimBuildCache(context.Background(), state, limit, trimNow)
 	if err != nil {
 		t.Fatalf("TrimBuildCache() error = %v", err)
 	}
@@ -74,15 +71,15 @@ func trimmed(t *testing.T, repository string, limit int64) BuildCacheTrim {
 // further.
 func TestABuildCacheOverItsLimitIsTrimmedOldestFirstToEightyPercent(t *testing.T) {
 	t.Parallel()
-	repository, cache := trimFixture(t)
+	state, cache := trimFixture(t)
 	var files []string
 	for i := 0; i < 12; i++ {
 		// Names run against ages, so an order by name would fail.
 		files = append(files, cacheFile(t, cache, fmt.Sprintf("%02d/entry", 50-i), 100, time.Duration(30-i)*time.Hour))
 	}
-	elsewhere := cacheFile(t, repository, ".git/objects/ab/old", 100000, 1000*time.Hour)
+	elsewhere := cacheFile(t, state, ".git/objects/ab/old", 100000, 1000*time.Hour)
 
-	trim := trimmed(t, repository, 1000)
+	trim := trimmed(t, state, 1000)
 	if !trim.Trimmed || trim.Before != 1200 || trim.After != 800 || trim.Removed != 4 {
 		t.Fatalf("trim = %+v, want 1200 down to 800 by 4 files", trim)
 	}
@@ -97,16 +94,16 @@ func TestABuildCacheOverItsLimitIsTrimmedOldestFirstToEightyPercent(t *testing.T
 	if !here(t, elsewhere) {
 		t.Error("a file outside the cache was removed")
 	}
-	if again := trimmed(t, repository, 1000); again.Trimmed || again.Removed != 0 {
+	if again := trimmed(t, state, 1000); again.Trimmed || again.Removed != 0 {
 		t.Errorf("a folder within its limit was trimmed: %+v", again)
 	}
 }
 
 func TestABuildCacheAtItsLimitIsNotTrimmed(t *testing.T) {
 	t.Parallel()
-	repository, cache := trimFixture(t)
+	state, cache := trimFixture(t)
 	file := cacheFile(t, cache, "00/entry", 1000, 50*time.Hour)
-	if trim := trimmed(t, repository, 1000); trim.Trimmed || !here(t, file) {
+	if trim := trimmed(t, state, 1000); trim.Trimmed || !here(t, file) {
 		t.Fatalf("trim = %+v, want nothing removed", trim)
 	}
 }
@@ -115,7 +112,7 @@ func TestABuildCacheAtItsLimitIsNotTrimmed(t *testing.T) {
 // hours stays, and so does one stamped in the future.
 func TestATrimNeverRemovesAFileChangedInTheLastTwoHours(t *testing.T) {
 	t.Parallel()
-	repository, cache := trimFixture(t)
+	state, cache := trimFixture(t)
 	kept := []string{
 		cacheFile(t, cache, "00/now", 1000, 0),
 		cacheFile(t, cache, "00/almost", 1000, 2*time.Hour-time.Second),
@@ -123,7 +120,7 @@ func TestATrimNeverRemovesAFileChangedInTheLastTwoHours(t *testing.T) {
 	}
 	old := cacheFile(t, cache, "00/old", 1000, 2*time.Hour+time.Second)
 
-	trim := trimmed(t, repository, 100)
+	trim := trimmed(t, state, 100)
 	if trim.Removed != 1 || trim.After != 3000 || here(t, old) {
 		t.Fatalf("trim = %+v, want the one old file removed", trim)
 	}
@@ -157,13 +154,13 @@ func TestATrimLeavesAFileChangedSinceItWasMeasured(t *testing.T) {
 
 func TestATrimLeavesTheBookkeepingFiles(t *testing.T) {
 	t.Parallel()
-	repository, cache := trimFixture(t)
+	state, cache := trimFixture(t)
 	var kept []string
 	for _, name := range []string{"README", "trim.txt", "testexpire.txt"} {
 		kept = append(kept, cacheFile(t, cache, name, 100, 500*time.Hour))
 	}
 	entry := cacheFile(t, cache, "00/entry", 1000, 50*time.Hour)
-	trim := trimmed(t, repository, 10)
+	trim := trimmed(t, state, 10)
 	if trim.Removed != 1 || trim.After != 300 || here(t, entry) {
 		t.Fatalf("trim = %+v, want only the entry removed", trim)
 	}
@@ -178,7 +175,7 @@ func TestATrimLeavesTheBookkeepingFiles(t *testing.T) {
 // touched, read, or counted.
 func TestATrimRemovesALinkAndNeverFollowsIt(t *testing.T) {
 	t.Parallel()
-	repository, cache := trimFixture(t)
+	state, cache := trimFixture(t)
 	outside := t.TempDir()
 	target := cacheFile(t, outside, "folder/target", 5000, 500*time.Hour)
 	cacheFile(t, cache, "00/entry", 1000, 50*time.Hour)
@@ -191,7 +188,7 @@ func TestATrimRemovesALinkAndNeverFollowsIt(t *testing.T) {
 	// A link's own time cannot be set portably, so the trim is taken long after
 	// the links were made.
 	later := time.Now().Add(1000 * time.Hour)
-	trim, err := TrimBuildCache(context.Background(), repository, 10, later)
+	trim, err := TrimBuildCache(context.Background(), state, 10, later)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +203,7 @@ func TestATrimRemovesALinkAndNeverFollowsIt(t *testing.T) {
 // A cache folder that is itself a link is refused, and what it points at stays.
 func TestATrimRefusesACacheFolderThatIsALink(t *testing.T) {
 	t.Parallel()
-	repository, cache := trimFixture(t)
+	state, cache := trimFixture(t)
 	outside := t.TempDir()
 	target := cacheFile(t, outside, "00/entry", 5000, 500*time.Hour)
 	if err := os.MkdirAll(filepath.Dir(cache), 0o755); err != nil {
@@ -215,15 +212,15 @@ func TestATrimRefusesACacheFolderThatIsALink(t *testing.T) {
 	if err := os.Symlink(outside, cache); err != nil {
 		t.Skipf("this filesystem does not support symlinks: %v", err)
 	}
-	if _, err := TrimBuildCache(context.Background(), repository, 10, trimNow); err == nil || !here(t, target) {
+	if _, err := TrimBuildCache(context.Background(), state, 10, trimNow); err == nil || !here(t, target) {
 		t.Fatalf("err = %v, want the link refused and its target left", err)
 	}
 }
 
 func TestATrimOfNoCacheIsNothing(t *testing.T) {
 	t.Parallel()
-	repository, _ := trimFixture(t)
-	for _, directory := range []string{repository, t.TempDir(), ""} {
+	state, _ := trimFixture(t)
+	for _, directory := range []string{state, t.TempDir(), ""} {
 		if trim := trimmed(t, directory, 10); trim != (BuildCacheTrim{}) {
 			t.Errorf("%q: trim = %+v, want nothing", directory, trim)
 		}

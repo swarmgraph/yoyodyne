@@ -15,6 +15,10 @@ var testScratch string
 // testState is the state directory it is cut in, for a session of any other role.
 var testState string
 
+// testCache is the shared build cache in that state directory, which every
+// developer invocation is granted beside its scratch folder.
+var testCache string
+
 // TestMain gives every test that names no provider home an empty user home, so
 // the Codex home such a test falls back to is an empty one of its own. An
 // invocation whose account home holds an instruction file keeps the home it
@@ -31,6 +35,9 @@ func TestMain(m *testing.M) {
 	if err == nil {
 		testState = home
 		testScratch, err = execution.PrepareScratchDirectory(home, testRunID)
+	}
+	if err == nil {
+		testCache, err = execution.PrepareGoBuildCache(home)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

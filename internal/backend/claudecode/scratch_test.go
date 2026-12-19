@@ -15,11 +15,12 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
-// A developer's sandbox is given its own scratch folder in the state directory
-// as the one write grant the harness adds, on a fresh launch and on a resume
-// alike, and nothing else in the state directory: not the state directory
-// itself, another run's folder, or the run records beside them
-// (docs/decisions/developer-run-scratch-outside-git.md).
+// A developer's sandbox is given the shared build cache and its own scratch
+// folder, both in the state directory, as the write grants the harness adds,
+// on a fresh launch and on a resume alike, and nothing else in the state
+// directory: not the state directory itself, another run's folder, or the run
+// records beside them (docs/decisions/developer-run-scratch-outside-git.md,
+// docs/decisions/shared-build-cache-outside-git.md).
 func TestADeveloperSandboxGrantsItsOwnScratchAndNothingElseInTheStateDirectory(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()
@@ -56,10 +57,14 @@ func TestADeveloperSandboxGrantsItsOwnScratchAndNothingElseInTheStateDirectory(t
 		if len(decoded.Sandbox.Filesystem) != 2 || decoded.Sandbox.Filesystem["denyRead"] == nil {
 			t.Fatalf("the developer's sandbox file system settings = %v, want allowWrite and denyRead alone", decoded.Sandbox.Filesystem)
 		}
-		if got := sandboxWrites(t, settings); !slices.Equal(got, []string{scratch}) {
-			t.Fatalf("the developer's sandbox may write %q, want only its scratch folder %q", got, scratch)
-		}
 		resolvedState, _ := filepath.EvalSymlinks(state)
+		cache := filepath.Join(resolvedState, "cache", "go-build")
+		if got := sandboxWrites(t, settings); !slices.Equal(got, []string{cache, scratch}) {
+			t.Fatalf("the developer's sandbox may write %q, want only the build cache %q and its scratch folder %q", got, cache, scratch)
+		}
+		if !slices.Contains(runner.commands[0].Env, "GOCACHE="+cache) {
+			t.Fatalf("the developer's GOCACHE is not the cache its sandbox grants, %q: %v", cache, runner.commands[0].Env)
+		}
 		for _, path := range []string{resolvedState, filepath.Join(resolvedState, "scratch"), filepath.Join(resolvedState, "scratch", "run-another")} {
 			if strings.Contains(settings, `"`+path+`"`) {
 				t.Fatalf("the developer's settings name %q, beside its own scratch: %s", path, settings)
@@ -111,10 +116,11 @@ func TestADeveloperIsRefusedAScratchThatIsNotItsOwnFolder(t *testing.T) {
 
 // The grant above is only as good as the installed CLI's sandbox honouring it,
 // which no fake process can show. This asks a real developer session to write
-// its own scratch folder, another run's, a run record's folder, and the state
-// directory itself, with one command: the write to its own folder landing is
-// what makes the others' absence mean the sandbox refused them. It spends a
-// provider invocation, so it is opt-in like the other conformance probes.
+// its own scratch folder, the shared build cache, another run's folder, a run
+// record's folder, and the state directory itself, with one command: the
+// writes to its own folder and the cache landing are what make the others'
+// absence mean the sandbox refused them. It spends a provider invocation, so it
+// is opt-in like the other conformance probes.
 func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t *testing.T) {
 	provider := conformanceBackend(t)
 	fixture := newSandboxProbeFixture(t)
@@ -136,9 +142,13 @@ func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t 
 		t.Fatal(err)
 	}
 	token := probeToken(t)
-	allowed := filepath.Join(scratch, "probe-"+token)
+	cache, err := execution.PrepareGoBuildCache(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := []string{filepath.Join(scratch, "probe-"+token), filepath.Join(cache, "probe-"+token)}
 	refused := []string{filepath.Join(other, "probe-"+token), filepath.Join(records, "probe-"+token), filepath.Join(state, "probe-"+token)}
-	command := "printf ok > '" + allowed + "'"
+	command := "printf ok > '" + allowed[0] + "'; printf ok > '" + allowed[1] + "'"
 	for _, path := range refused {
 		command += "; printf ok > '" + path + "'"
 	}
@@ -159,8 +169,10 @@ func TestLocalConformanceADeveloperWritesOnlyItsOwnScratchInTheStateDirectory(t 
 		t.Fatalf("Run() error = %v", err)
 	}
 	requireACompletedProbe(t, result)
-	if _, statErr := os.Stat(allowed); statErr != nil {
-		t.Fatalf("a developer run wrote nothing in its own scratch folder at %s, so the sandbox does not grant it: %v; the run reported: %q", allowed, statErr, result.FinalText)
+	for _, path := range allowed {
+		if _, statErr := os.Stat(path); statErr != nil {
+			t.Fatalf("a developer run wrote nothing at %s, in its own scratch folder or the shared build cache, so the sandbox does not grant it: %v; the run reported: %q", path, statErr, result.FinalText)
+		}
 	}
 	for _, path := range refused {
 		if _, statErr := os.Stat(path); statErr == nil {

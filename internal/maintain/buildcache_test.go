@@ -28,12 +28,12 @@ func (p *reportPile) Append(filed report.Report) error {
 	return nil
 }
 
-// cacheFixture is a trim of a repository whose cache folder holds one file of
-// size bytes for each age given.
+// cacheFixture is a trim of a state directory whose cache folder holds one
+// file of size bytes for each age given.
 func cacheFixture(t *testing.T, f *fixture, limit int64, size int, ages ...time.Duration) (*BuildCache, *reportPile) {
 	t.Helper()
-	repository := t.TempDir()
-	folder := filepath.Join(repository, ".git", "yoyodyne", "go-build", "00")
+	state := t.TempDir()
+	folder := filepath.Join(state, "cache", "go-build", "00")
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func cacheFixture(t *testing.T, f *fixture, limit int64, size int, ages ...time.
 	}
 	pile := &reportPile{}
 	return &BuildCache{
-		Repository: repository, Limit: limit, Product: "calc", RepositoryID: "calc",
+		StateRoot: state, Limit: limit, Product: "calc", RepositoryID: "calc",
 		Claims: f.sweeps, Reports: pile, Now: func() time.Time { return f.now },
 	}, pile
 }
@@ -93,7 +93,7 @@ func TestABuildCacheStillOverItsLimitWarnsAtMostOnceADay(t *testing.T) {
 		t.Fatalf("filed = %+v", filed)
 	}
 	restarted := &BuildCache{
-		Repository: trim.Repository, Limit: trim.Limit, Product: "calc", RepositoryID: "calc",
+		StateRoot: trim.StateRoot, Limit: trim.Limit, Product: "calc", RepositoryID: "calc",
 		Claims: f.sweeps, Reports: pile, Now: trim.Now,
 	}
 	f.now = f.now.Add(23 * time.Hour)
@@ -155,7 +155,7 @@ func TestTheBuildCacheIsTrimmedHourlyWithoutTheMaintenancePass(t *testing.T) {
 	}
 	f.now = f.now.Add(59 * time.Minute)
 	look(trim)
-	restarted := &BuildCache{Repository: trim.Repository, Limit: trim.Limit, Product: "calc", Claims: f.sweeps, Now: trim.Now}
+	restarted := &BuildCache{StateRoot: trim.StateRoot, Limit: trim.Limit, Product: "calc", Claims: f.sweeps, Now: trim.Now}
 	look(restarted)
 	if turns := buildCacheTurns(t, f); len(turns) != 1 {
 		t.Fatalf("%d trims inside an hour, want 1", len(turns))

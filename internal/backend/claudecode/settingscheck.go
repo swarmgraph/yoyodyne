@@ -290,7 +290,7 @@ func (b Backend) checkLaunchSettingsOnce(ctx context.Context, directory string) 
 		Name:    b.binary(),
 		Args:    settingsCheckArgs(settings),
 		Dir:     directory,
-		Env:     execution.WithGoBuildCache(environment, directory),
+		Env:     execution.WithGoBuildCache(environment, b.StateRoot),
 		Stdin:   strings.NewReader(settingsQuestions),
 		Timeout: limit.Limit,
 		// The check is over once all three answers are in. What the CLI goes on
@@ -349,12 +349,13 @@ func (b Backend) checkLaunchSettingsOnce(ctx context.Context, directory string) 
 // checkedDeveloperSettings is developerSettingsFor with folders that stand in
 // for a run's own, so a check is launched with every key a developer is, or a
 // CLI that rejected one would drop every developer's settings with the check
-// still passing. The directory the check runs in stands in for the scratch
-// folder: it is writable as the working directory already, so the grant widens
-// nothing, and it exists, which a sandbox may require of a grant. A folder
+// still passing. The directory the check runs in stands in for both the build
+// cache and the scratch folder, so the check is given two write grants as a
+// developer is: it is writable as the working directory already, so the grants
+// widen nothing, and it exists, which a sandbox may require of a grant. A folder
 // inside it stands in for the services folder.
 func checkedDeveloperSettings(directory string) (string, error) {
-	return withSandboxFolders(developerSettings, directory, filepath.Join(directory, execution.ServicesDirectoryName))
+	return withSandboxFolders(developerSettings, []string{directory, directory}, filepath.Join(directory, execution.ServicesDirectoryName))
 }
 
 // settingsCheckArgs is the developer's launch with its questions in place of a

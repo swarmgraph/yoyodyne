@@ -15,6 +15,10 @@ var testScratch string
 // testState is the state directory it is cut in, for a session of any other role.
 var testState string
 
+// testCache is the shared build cache in that state directory, which every
+// developer invocation is granted beside its scratch folder.
+var testCache string
+
 func TestMain(m *testing.M) {
 	if handled := actAsLocalServiceProbe(); handled {
 		return
@@ -31,6 +35,9 @@ func TestMain(m *testing.M) {
 	if err == nil {
 		testState = state
 		testScratch, err = execution.PrepareScratchDirectory(state, testRunID)
+	}
+	if err == nil {
+		testCache, err = execution.PrepareGoBuildCache(state)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
