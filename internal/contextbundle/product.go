@@ -1576,6 +1576,69 @@ func ShippedDocumentationStanding(bytes int) string {
 	}
 }
 
+// ShippedDocumentSize is one shipped document and its size on disk.
+type ShippedDocumentSize struct {
+	Path  string
+	Bytes int
+}
+
+// shippedDocumentationLargest is how many of the largest documents the size
+// readout names.
+const shippedDocumentationLargest = 5
+
+// ShippedDocumentationReadout is what make test prints about the shipped set on
+// every run, passing or failing: its total size, the room left under the
+// ceiling, and the largest documents with their sizes. Whether to raise the
+// ceiling or trim documents is decided from these figures, and no role can run
+// a command to measure them, so they are printed where every check's output is
+// read rather than only once the warning margin is reached.
+func ShippedDocumentationReadout(documents []ShippedDocumentSize) []string {
+	total := 0
+	for _, document := range documents {
+		total += document.Bytes
+	}
+	headline := fmt.Sprintf("the shipped documentation is %s bytes across %d documents; the limit is %s bytes, ",
+		groupedBytes(total), len(documents), groupedBytes(ShippedDocumentationCeiling))
+	switch room := ShippedDocumentationCeiling - total; {
+	case room > 0:
+		headline += fmt.Sprintf("so %s bytes of room are left before make test fails", groupedBytes(room))
+	case room == 0:
+		headline += "so no room is left and make test fails"
+	default:
+		headline += fmt.Sprintf("so it is %s bytes over the limit and make test fails", groupedBytes(-room))
+	}
+	lines := []string{headline}
+	largest := append([]ShippedDocumentSize(nil), documents...)
+	sort.SliceStable(largest, func(i, j int) bool {
+		if largest[i].Bytes != largest[j].Bytes {
+			return largest[i].Bytes > largest[j].Bytes
+		}
+		return largest[i].Path < largest[j].Path
+	})
+	if len(largest) > shippedDocumentationLargest {
+		largest = largest[:shippedDocumentationLargest]
+	}
+	for index, document := range largest {
+		lines = append(lines, fmt.Sprintf("largest shipped document %d of %d: %s, %s bytes",
+			index+1, len(largest), document.Path, groupedBytes(document.Bytes)))
+	}
+	return lines
+}
+
+// groupedBytes writes a byte count with a comma between each group of three
+// digits, so a seven-digit size reads at a glance.
+func groupedBytes(count int) string {
+	digits := fmt.Sprint(count)
+	var grouped strings.Builder
+	for index, digit := range digits {
+		if index > 0 && (len(digits)-index)%3 == 0 {
+			grouped.WriteByte(',')
+		}
+		grouped.WriteRune(digit)
+	}
+	return grouped.String()
+}
+
 // renderShippedSurface opens the section that describes what the product ships,
 // and carries the command help inside it. The label is the point of the section
 // as much as its content is: the same documentation read as authority about

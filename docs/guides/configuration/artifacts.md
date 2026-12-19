@@ -221,9 +221,11 @@ by this ceiling — and what they add up to is
 measured against `ShippedDocumentationCeiling` in the same file, which is set
 well above what they are today and marks the point at which the briefing's
 token cost is a product question again; the constant's comment says what that
-cost is. Inside `ShippedDocumentationMargin` of it, `make test` prints a
-`WARNING:` line after the suite — printed there deliberately, since
-`go test ./...` discards what a passing test says — every conversation that
+cost is. On every run, whether the suite passed or failed, `make test` prints
+after the suite the set's total size, the room left under the ceiling, and the
+five largest documents with their sizes — printed there deliberately, since
+`go test ./...` discards what a passing test says. Inside
+`ShippedDocumentationMargin` of the ceiling it adds a `WARNING:` line, every conversation that
 opens says so on stderr, and the briefing itself says so to the role, naming
 the room left and the reduction that buys more: cutting from `README.md` and the
 configuration index the text the split guides also carry; nothing

@@ -172,9 +172,12 @@ GOVERNED_DOCUMENT_PREFIX = defect in a governed document (escalated;
 #
 # The shipped-documentation gate warns for the length of a margin before it
 # fails, and `go test ./...` discards everything a passing test says -- so the
-# gate's size line and its warning are printed here, after the suite that
-# judges the set, where a person running the checks can read them. The grep
-# keeps the one or two lines that matter; the suite above is still the verdict.
+# gate's readout -- its total size, the room left under the limit, and the five
+# largest documents -- and its warning are printed here, after the suite that
+# judges the set, where a person running the checks can read them. They are
+# printed whether the suite passed or failed, before the exit that carries its
+# result; the grep keeps the lines that matter and the sed drops the test's
+# file-and-line prefix. The suite above is still the verdict.
 test: cachecheck
 	@if [ -n "$$YOYODYNE_FAILING_TESTS" ]; then \
 		sh scripts/rerun-failing.sh '$(GO)' '$(TEST_TIMEOUT)'; \
@@ -216,9 +219,12 @@ test: cachecheck
 		echo "$(GO) test -timeout $(TEST_TIMEOUT) -run '$$pattern' $$named"; \
 		$(GO) test -timeout $(TEST_TIMEOUT) -run "$$pattern" $$named || failed=1; \
 	fi; \
+	readout=$$($(GO) test -v -run '^TestShippedDocumentationNamesDocumentsThisRepositoryHas$$' ./internal/contextbundle 2>&1 \
+		| grep -E 'shipped documentation is|largest shipped document|WARNING:' \
+		| sed -E 's/^ *[A-Za-z0-9_]+\.go:[0-9]+: //'); \
+	if [ -n "$$readout" ]; then printf '%s\n' "$$readout"; \
+	else echo "the shipped documentation's size could not be measured: the test that measures it printed nothing"; fi; \
 	exit $$failed
-	@[ -n "$$YOYODYNE_FAILING_TESTS" ] || $(GO) test -v -run '^TestShippedDocumentationNamesDocumentsThisRepositoryHas$$' ./internal/contextbundle \
-		| grep -E 'shipped documentation is|WARNING:'
 	@# The dashboard page's only behavioural evidence is its render comparison,
 	@# and `go test ./...` prints one line per package -- so a run that compared
 	@# every render and a run where the render test skipped for want of Node read
