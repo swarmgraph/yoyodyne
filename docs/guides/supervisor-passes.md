@@ -126,6 +126,17 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   `.git` any more, so after the first pass on a build that carries the move
   the step finds nothing and says so, unless it left a folder for a run still
   going, which the first pass after that run ends removes.
+  The same step removes the shared Go build cache an earlier build kept at
+  `yoyodyne/go-build` under the repository's `.git` directory, before it moved
+  to `cache/go-build/` in the state directory
+  ([the decision](../decisions/shared-build-cache-outside-git.md)), and says
+  how large it was. It is left, with the reason named, while anything may
+  still point at it: a run still going whose record says another build
+  started it or last worked it, or says no build at all; any run still going,
+  where the supervisor's own build records no revision; `GOCACHE` in the
+  environment the supervisor was started with; or `GOCACHE` in the Go
+  command's settings file (`go env -w`). A link there is removed as a link.
+  Once it is gone the step says nothing more about it.
 - **leftovers** — every process that started with a run's identifier
   (`YOYODYNE_RUN_ID`), for any run of this product, stopped where nothing holds
   that run, so none of its sessions or checks is going; the processes of a run

@@ -118,6 +118,8 @@ var starts = map[string]launch{
 	"internal/cli/dashboard.go serveDashboard Serve":                                                    because("serves the dashboard's pages"),
 	"internal/cli/dashboardacts.go decideInConversation conversation open":                              because("the operator's own decision, recorded in the conversation it is about; a document it publishes asks as a document"),
 	"internal/cli/dashboardacts.go decideInConversation prepareChat":                                    because("the operator's own decision, recorded in the conversation it is about; a document it publishes asks as a document"),
+	"internal/cli/documentoffers.go conversationOffers.Offer conversation open":                         because("opens a conversation with no turn to run its document step; a document it publishes asks as a document"),
+	"internal/cli/documentoffers.go conversationOffers.prepare prepareChat":                             because("opens a conversation with no turn to run its document step; a document it publishes asks as a document"),
 	"internal/cli/exchange.go conversationExchanges Conductor{}":                                        because(roleAsks),
 	"internal/cli/exchange.go conversationExchanges exchangeVoice{}":                                    because(roleAsks),
 	"internal/cli/exchange.go exchangeVoice.Answer RunRequest{}":                                        because(roleAsks),

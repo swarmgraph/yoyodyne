@@ -1028,6 +1028,14 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 		// next message. The run store holds the wait, and the pipeline built from
 		// this pull's configuration lands it exactly as the conversation would.
 		Documents: waitingDocuments{parts: parts},
+		// A document write a conversation holds back, offered at most every five
+		// minutes so one nothing holds back any more is confirmed and sent
+		// without its writer's next message. Each conversation is opened as
+		// `yoyo chat` opens it, under its own hold, with no turn taken
+		// (docs/designs/confirming-waiting-documents.md). What opening one warns
+		// about is the conversation's own to say at its next message, so it is
+		// not repeated into the watch log every five minutes; a failure is.
+		Offers: conversationOffers{parts: parts},
 		// A pinned outside file whose record on the target branch is due, fetched
 		// by the harness in this process and landed through a reviewed run of its
 		// own (docs/designs/pinned-outside-files.md). With no host listed under
