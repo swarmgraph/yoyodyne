@@ -2074,6 +2074,9 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 			if err := refuseUnauthorizedAsk(authority, parsed); err != nil {
 				refusedAsk, askRefusal = parsed.Ask, err
 				parsed.Ask = nil
+			} else if err := s.refuseOperatorAskStep(parsed.Ask); err != nil {
+				refusedAsk, askRefusal = parsed.Ask, err
+				parsed.Ask = nil
 			}
 		}
 		// What this role has no authority for is refused before any of it is
@@ -2584,7 +2587,7 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 			}
 		}
 		if refusedAsk != nil {
-			said := refusedAskSays(s.state.Role, *refusedAsk)
+			said := refusedAskSays(s.state.Role, *refusedAsk, askRefusal)
 			reply.RefusedAsks = append(reply.RefusedAsks, said)
 			reply.Exchanges = append(reply.Exchanges, ExchangeRound{Asked: refusedAsk.Role, Question: oneLineAsk(*refusedAsk), Problem: said})
 			// The refusal is handed back as a further round, counted against the
