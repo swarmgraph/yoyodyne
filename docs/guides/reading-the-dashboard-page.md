@@ -134,8 +134,18 @@ slowly or not at all`.
    developer slot with no run in it is listed with what it prefers,
    `Developer slot 2 is free and prefers the usability label.`, so a slot
    standing idle stays in view; with every slot idle the section lists them
-   rather than saying it is empty. The list of runs by work item, opened under
-   the cards, and an item's card name the slot beside a run in flight the same way. A
+   rather than saying it is empty. Under them the section says the running
+   figure in the terminal's words, `Running: 3 of 3 developer slots taken: 2
+   developing, 1 in its checks; 1 document publication.` A document
+   publication's card is titled `document publication`, names the document,
+   and says it holds no developer slot; a run with no phase recorded says
+   `starting`. A run waiting on GitHub's checks is drawn once, after the runs
+   and turns, as `waiting on GitHub` with `no developer working`, the commit
+   and the time waited, on a dotted rule and never as a run with no process;
+   only one whose commit GitHub has decided, with nothing taking it up, says so
+   as a problem on a dashed rule. The list of developer runs by work item,
+   opened under the cards, leaves publications and waits out, and it and an
+   item's card name the slot beside a run in flight the same way. A
    conversation card says the agent, its role, how long the turn has been in
    flight, and how many turns are recorded before it.
 4. **Where the work stands** — admitted items; how many are held back — not
