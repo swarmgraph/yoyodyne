@@ -26,7 +26,7 @@ package intake
 // written in RFC 3339, in UTC, to the second.
 //
 // No provider is called here at all: what is written down waits for the
-// message reader, which is a later piece of the design. A message from a
+// message reader (reader.go). A message from a
 // sender the query does not list is ignored here, before any reader could see
 // it, and its text is written nowhere.
 

@@ -554,6 +554,12 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	if strings.TrimSpace(request.Prompt) == "" {
 		return backend.RunResult{}, errors.New("prompt is required")
 	}
+	// Codex has no way to start a session with no tools at all, so it cannot
+	// launch the message reader, and its descriptor says so; a query naming it
+	// is refused when the configuration loads, and this refuses the rest.
+	if request.MessageReader {
+		return backend.RunResult{}, errors.New("Codex cannot start the message reader: it has no way to start a session with no tools at all")
+	}
 	if err := backend.CheckRequestSize(b, request); err != nil {
 		return backend.RunResult{}, err
 	}

@@ -67,6 +67,10 @@ const (
 	// among the kinds that report prices: its calls are counted from the cost
 	// log alone, by any query of the log that names no kind (SpendQuery.Covers).
 	StreamDocumentCheck StreamKind = "document-check"
+	// StreamMessageReader is a reading of an intake message by the message
+	// reader. Like a document check it has no event stream, and its calls are
+	// counted from the cost log alone, by any query that names no kind.
+	StreamMessageReader StreamKind = "message-reader"
 )
 
 // EveryStreamKind is the kinds that record a stream, which is what a query that
@@ -79,7 +83,9 @@ var EveryStreamKind = []StreamKind{StreamRun, StreamConversation, StreamReview, 
 var EveryPricedKind = append(append([]StreamKind{}, EveryStreamKind...), StreamExchange)
 
 // Followable reports a kind that records an event stream.
-func (k StreamKind) Followable() bool { return k != StreamExchange && k != StreamDocumentCheck }
+func (k StreamKind) Followable() bool {
+	return k != StreamExchange && k != StreamDocumentCheck && k != StreamMessageReader
+}
 
 // The statuses derived for the two kinds that keep no status of their own. A
 // run records its own and is reported by it; these say what an operator is

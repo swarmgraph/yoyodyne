@@ -35,11 +35,14 @@ const intakeQuery = `    slack-bugs:
       items: messages
       fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}
       senders: [U123, U456]
-      reader: message-reader
+      reader: {provider: claude-code, model: claude-haiku-5-5}
       rules: docs/intake/rules.md
       questions: lead-product-manager
       limits: {messages_per_run: 20, messages_per_day: 100, starts_per_day: 5, questions_per_day: 5, text_bytes: 4096}
 `
+
+// readerLine is the example query's reader setting.
+const readerLine = "reader: {provider: claude-code, model: claude-haiku-5-5}"
 
 const intakeProject = validBootstrapConfig + intakeServers + "intake:\n  queries:\n" + intakeQuery
 
@@ -80,22 +83,21 @@ func TestTheIntakeSectionLoadsEveryPartOfAQuery(t *testing.T) {
 	if strings.Join(query.Senders, ",") != "U123,U456" || query.Anyone {
 		t.Errorf("senders = %v, anyone = %v", query.Senders, query.Anyone)
 	}
-	if query.Reader != IntakeMessageReader || query.Rules != "docs/intake/rules.md" || query.Questions != IntakeQuestionsLeadProductManager {
-		t.Errorf("reader, rules, questions = %q, %q, %q", query.Reader, query.Rules, query.Questions)
+	if query.Reader != (IntakeReader{Provider: "claude-code", Model: "claude-haiku-5-5"}) || query.Rules != "docs/intake/rules.md" || query.Questions != IntakeQuestionsLeadProductManager {
+		t.Errorf("reader, rules, questions = %v, %q, %q", query.Reader, query.Rules, query.Questions)
 	}
 	if query.Limits != (IntakeLimits{MessagesPerRun: 20, MessagesPerDay: 100, StartsPerDay: 5, QuestionsPerDay: 5, TextBytes: 4096}) {
 		t.Errorf("limits = %#v", query.Limits)
 	}
 }
 
-// A query that leaves out what has a default runs every hour, is read by the
-// message reader, sends its questions to the Lead Product Manager, and runs
+// A query that leaves out what has a default runs every hour, sends its questions to the Lead Product Manager, and runs
 // under the design's limits; a limit it does set is kept and the rest default.
 func TestAnIntakeQueryTakesTheDefaultsItLeavesOut(t *testing.T) {
 	t.Parallel()
 
 	input := intakeProject
-	for _, line := range []string{"every: 1h", "reader: message-reader", "questions: lead-product-manager", "more_field: has_more", "fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}"} {
+	for _, line := range []string{"every: 1h", "questions: lead-product-manager", "more_field: has_more", "fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}"} {
 		with := ""
 		if strings.HasPrefix(line, "fields:") {
 			with = "      fields: {id: ts, sender: user, text: text, sent_at: ts}\n"
@@ -110,7 +112,7 @@ func TestAnIntakeQueryTakesTheDefaultsItLeavesOut(t *testing.T) {
 	query := cfg.Intake.Queries["slack-bugs"]
 	want := DefaultIntakeLimits
 	want.StartsPerDay = 2
-	if query.Every != DefaultIntakeEvery || query.Reader != IntakeMessageReader || query.Questions != IntakeQuestionsLeadProductManager || query.Limits != want || query.MoreField != "" || query.Fields.Link != "" {
+	if query.Every != DefaultIntakeEvery || query.Questions != IntakeQuestionsLeadProductManager || query.Limits != want || query.MoreField != "" || query.Fields.Link != "" {
 		t.Fatalf("query = %#v, want the defaults with starts_per_day 2", query)
 	}
 }
@@ -150,12 +152,19 @@ func TestTheIntakeSectionIsRefusedInPlainWords(t *testing.T) {
 		{"no senders and no anyone", intakeWith(t, "senders: [U123, U456]", ""), []string{"lists no senders and does not say anyone: true"}},
 		{"an empty senders list", intakeWith(t, "senders: [U123, U456]", "senders: []"), []string{"lists no senders and does not say anyone: true"}},
 		{"anyone: false and no senders", intakeWith(t, "senders: [U123, U456]", "anyone: false"), []string{"lists no senders and does not say anyone: true"}},
-		{"senders and anyone", intakeWith(t, "reader: message-reader", "anyone: true"), []string{"sets both senders and anyone: true"}},
+		{"senders and anyone", intakeWith(t, "items: messages", "items: messages\n      anyone: true"), []string{"sets both senders and anyone: true"}},
 		{"a sender twice", intakeWith(t, "senders: [U123, U456]", "senders: [U123, U123]"), []string{`lists "U123" twice`}},
 		{"a schedule under five minutes", intakeWith(t, "every: 1h", "every: 4m59s"), []string{"intake.queries.slack-bugs.every is 4m59s", "at most every 5m0s"}},
 		{"no items", intakeWith(t, "items: messages", ""), []string{"names no items"}},
 		{"a missing field", intakeWith(t, "fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}", "fields: {id: ts, text: text, sent_at: ts}"), []string{"fields names no sender"}},
-		{"another reader", intakeWith(t, "reader: message-reader", "reader: pm"), []string{`reader is "pm"`, `"message-reader"`}},
+		{"a plain reader name", intakeWith(t, readerLine, "reader: message-reader"), []string{`reader is the plain name message-reader`, "not an agent or a role", "exactly two fields, provider and model"}},
+		{"an agent's name as reader", intakeWith(t, readerLine, "reader: pm"), []string{`plain name pm`, "exactly two fields, provider and model"}},
+		{"no reader", intakeWith(t, readerLine, ""), []string{"names no reader", "exactly two fields, provider and model"}},
+		{"a reader with no model", intakeWith(t, readerLine, "reader: {provider: claude-code}"), []string{"reader names no model", "exactly two fields"}},
+		{"a reader with no provider", intakeWith(t, readerLine, "reader: {model: claude-haiku-5-5}"), []string{"reader names no provider", "exactly two fields"}},
+		{"a reader with a persona", intakeWith(t, readerLine, "reader: {provider: claude-code, model: claude-haiku-5-5, persona: p.md, tools: [Bash]}"), []string{"reader also sets persona, tools", "exactly two fields"}},
+		{"a reader on an undeclared provider", intakeWith(t, readerLine, "reader: {provider: gemini, model: g}"), []string{`reader.provider "gemini" is not a provider`, "claude-code, codex"}},
+		{"a reader on a provider that cannot start it", intakeWith(t, readerLine, "reader: {provider: codex, model: gpt-6.1-sol}"), []string{"intake query slack-bugs names the provider codex for its reader", "cannot start the message reader", "no tools at all"}},
 		{"no rules", intakeWith(t, "rules: docs/intake/rules.md", ""), []string{"names no rules", "the path of the rules document"}},
 		{"rules outside the repository", intakeWith(t, "rules: docs/intake/rules.md", "rules: ../rules.md"), []string{`intake.queries.slack-bugs.rules "../rules.md" climbs out of the repository`}},
 		{"rules by an absolute path", intakeWith(t, "rules: docs/intake/rules.md", "rules: /etc/rules.md"), []string{`"/etc/rules.md" is absolute`}},
@@ -302,7 +311,13 @@ func TestARoleMayNotApplyTheIntakeSection(t *testing.T) {
 // runs nothing and writes no record (TestAQueryWithNoIntakeSectionIsNeverDue in
 // internal/intake); internal/mcpcall/path.go reads a query's one tool to build
 // the caller whose call record keeps no result.
+//
+// The message reader reads it in one more: internal/intake/reader.go reads a
+// query's limits and its reader's provider and model, and writes only the
+// intake record; the reader's launch, built in internal/cli/intakequeries.go,
+// is no role's launch and holds no tools.
 var intakeReaders = map[string]bool{
+	"internal/intake/reader.go":                 true,
 	"internal/config/config.go":                 true,
 	"internal/config/document.go":               true,
 	"internal/config/intake.go":                 true,
@@ -321,7 +336,7 @@ var intakeReaders = map[string]bool{
 // intakeNames is every exported name the section's types and values go by.
 var intakeNames = map[string]bool{
 	"Intake": true, "IntakeQuery": true, "IntakeFields": true, "IntakeQuestions": true, "IntakeLimits": true,
-	"IntakeQuestionsLeadProductManager": true, "IntakeQuestionsPerson": true, "IntakeMessageReader": true,
+	"IntakeQuestionsLeadProductManager": true, "IntakeQuestionsPerson": true, "IntakeReader": true,
 	"DefaultIntakeEvery": true, "MinimumIntakeEvery": true, "DefaultIntakeLimits": true,
 }
 

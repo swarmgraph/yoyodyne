@@ -77,6 +77,8 @@ var starts = map[string]launch{
 	"internal/orchestrator/redtarget.go Reconciler.resumeRedTarget AdoptRun":                starting(UpdateQueued),
 	"internal/orchestrator/repaircontinue.go RepairContinuer.Continue AdoptRun":             starting(DecidedRepair),
 	"internal/orchestrator/schedule.go Scheduler.Schedule startIntakeRuns":                  starting(MessagesForWork),
+	"internal/cli/intakequeries.go messageReaderLaunch RunRequest{}":                        starting(MessagesForWork),
+	"internal/cli/intakequeries.go messageReaderLaunch provider.Run":                        starting(MessagesForWork),
 	"internal/orchestrator/stallcontinue.go StallContinuer.Continue AdoptRun":               starting(ContinueRun),
 	"internal/orchestrator/teambranchupdate.go teamBranchRun.review ReviewCandidate":        starting(TeamBranchUpdate),
 
@@ -101,6 +103,7 @@ var starts = map[string]launch{
 	"internal/chat/chat.go Session.takeTurn RunRequest{}":                                               because(insideASession),
 	"internal/chat/chat.go Session.takeTurn Serve":                                                      because(insideASession),
 	"internal/chat/hold.go PauseChecked.Run provider.Run":                                               because(insideASession),
+	"internal/intake/reader.go readerPass.do Judge":                                                     because("judges whether a rules document can be read, from what was read, with no session"),
 	"internal/chat/repair.go Session.carryOutRepair Judge":                                              because("judges a repair of the backlog from records, with no session"),
 	"internal/chat/repositoryask.go usageLimitNoting.Run provider.Run":                                  because(insideASession),
 	"internal/chat/requestsize.go requestBounded.Run provider.Run (2)":                                  because(insideASession),

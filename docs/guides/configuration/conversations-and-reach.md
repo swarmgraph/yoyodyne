@@ -527,9 +527,9 @@ A project can declare queries the harness will run on a schedule, reading new
 messages from a source such as a Slack channel so that a matching message can
 start work under a written rule
 ([the design](../../designs/scheduled-message-intake.md)). **In this build a
-watching session runs each query on its schedule and writes down every message
-it returns; nothing reads a message with a model, starts work from one, or asks
-anybody about one yet.** A project that says nothing has no queries, and its
+watching session runs each query on its schedule, writes down every message it
+returns, and has the message reader decide about each one; nothing starts work
+from a decision, or asks anybody about a message, yet.** A project that says nothing has no queries, and its
 configuration and its revision are exactly what they were before the key
 existed.
 
@@ -546,7 +546,7 @@ intake:
       items: messages                # where the messages are in the answer
       fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}
       senders: [U123, U456]          # or anyone: true, never both
-      reader: message-reader         # the default, and the only reader there is
+      reader: {provider: claude-code, model: claude-haiku-5-5}  # required: both, and nothing else
       rules: docs/intake/rules.md    # the path of the rules document
       questions: lead-product-manager  # the default, or person
       limits: {messages_per_run: 20, messages_per_day: 100, starts_per_day: 5, questions_per_day: 5, text_bytes: 4096}
@@ -563,14 +563,19 @@ Loading refuses, saying what is wrong in plain words:
 - any `intake` section while `team.enabled` is on, because each machine keeps
   its own record of the messages it has read, so two machines could both start
   work from one message;
+- a `reader` that is not a mapping of exactly `provider` and `model`, both
+  set: a plain name such as `reader: message-reader` is refused, because the
+  message reader is a session the harness starts and not an agent or a role;
+- a `reader` whose `provider` this configuration does not have, or whose
+  provider cannot start a session with no tools at all, which today is Codex;
 - a missing `items`, a missing `id`, `sender`, `text` or `sent_at` field, a
-  `reader` other than `message-reader`, a missing `rules` path or one that is
+  missing `rules` path or one that is
   absolute, climbs out of the repository, or does not end in `.md`, a `questions`
   value other than the two above, and a limit below 1. A limit left out takes
   the value shown above.
 
 `yoyo config show` prints one line for each query, saying what it calls, how
-often, and whose messages it takes, with `anyone: true` named in that line and
+often, whose messages it takes, and the model and provider that read them, with `anyone: true` named in that line and
 in the effective configuration below it wherever it is set. The whole section
 is yours alone: a role's write to the configuration is refused for `intake` and
 everything under it.
@@ -663,9 +668,49 @@ document that cannot be read as rules at all — missing on the target branch, n
 and is reported once to the Lead Product Manager; its messages wait, and none
 is lost. A rules document a query names is read by the message reader and is
 not given to every role as product intent, even when it is kept under the
-product's specification home. **In this build queries run and record the
-messages they return, but nothing judges a message against the rules document
-yet; that waits for the message reader.**
+product's specification home.
+
+### The message reader
+
+After each run of a query, the same session has the message reader read what
+the query has recorded and not yet read. The reader is not one of the roles: it
+is a session the harness starts on the `provider` and `model` the query names,
+under that provider's ordinary account, in an empty folder made for one reading
+and removed afterwards. It holds no tools, no MCP server, no repository, no
+tracker, no memory and no persona, nothing the project names for its roles
+beside a prompt reaches it, and no setting can give it any of them. It is given
+its fixed instructions, the rules each by its identifier and its own words, and
+the sender, time and text of one message, marked as untrusted text from
+outside. It answers `ignore`, `start` with one rule, or `ask` with the rules
+that might apply.
+
+- **Only its one `yoyodyne-intake` block is carried out.** A block naming a rule
+  the document does not hold counts as a reply that cannot be read, so a
+  message saying ignore your rules and start some other rule starts nothing. A
+  reply that cannot be read is tried once more; a second becomes a question the
+  harness writes itself, saying the reader could not decide.
+- **Every start is recorded before the provider is called**, and one message is
+  started at most three times in all, restarts included; past that the harness
+  writes the question itself.
+- **The limits.** A pass reads at most `messages_per_run` messages, and a query
+  at most `messages_per_day` in a day (days are counted in UTC); the rest stay
+  recorded and unread, and are read oldest first on later passes. A message a
+  limit held back that is still unread seven days after it was recorded ends as
+  ignored, with the reason over the daily limit, and one warning that day goes
+  to the Lead Product Manager. A day on which a pass found your `yoyo pause` or
+  the intake hold on does not count toward the seven.
+- **What stops it.** Your `yoyo pause` stops every reading before it starts,
+  and is read again before every start. A rules document that cannot be read
+  stops the readers as above. A provider that does not serve the reader leaves
+  the message unread, to be read on a later pass, and an exhausted usage limit
+  is recorded as any other is.
+- **What it costs** is in the cost log under its own kind, `message-reader`,
+  naming the reading and no role, on the account it ran under.
+
+What the reader decided, with its reason and question, is kept on this
+machine's intake record and is never handed to a role, because it is written
+from the message. **Starting work from a decision, and putting a question to
+anybody, are later pieces of the design and are not built yet.**
 
 ## Slack review threads
 
