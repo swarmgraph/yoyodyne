@@ -118,10 +118,14 @@ agents:
 	}
 }
 
-func TestEverySlotDedicatedIsRefused(t *testing.T) {
+// Every developer slot may be dedicated: a dedicated slot orders work as any
+// preferring slot does and falls back to the ordinary order once none of its
+// own work is ready, so no slot needs to be left undedicated for priority 0
+// work.
+func TestEverySlotDedicatedLoads(t *testing.T) {
 	t.Parallel()
 
-	_, err := loadProjectError(t, minimalProjectConfig+`execution:
+	resolved := loadProject(t, minimalProjectConfig+`execution:
   max_concurrent_developers: 2
   developer_slots:
     - prefer: [reliability]
@@ -132,23 +136,35 @@ agents:
   developer:
     instances: 2
 `, nil)
-	if err == nil {
-		t.Fatal("every slot dedicated loaded")
+	want := []domain.DeveloperSlot{
+		{Prefer: []string{"reliability"}, Dedicated: true},
+		{Prefer: []string{"team-development"}, Dedicated: true},
 	}
-	if want := "execution.developer_slots marks every developer slot dedicated (slot 1, slot 2, with max_concurrent_developers 2)"; !strings.Contains(err.Error(), want) {
-		t.Fatalf("refusal = %v, want it to say %q", err, want)
+	if got := resolved.Config.Execution.DeveloperSlots; !reflect.DeepEqual(got, want) {
+		t.Fatalf("developer_slots = %+v, want %+v", got, want)
 	}
 
-	// One slot of two left undedicated, or named at all, is enough.
-	loadProject(t, minimalProjectConfig+`execution:
+	// A dedicated slot naming no label is still refused when every slot is
+	// dedicated, so lifting the refusal above did not lift that one.
+	_, err := loadProjectError(t, minimalProjectConfig+`execution:
   max_concurrent_developers: 2
   developer_slots:
-    - prefer: [team-development]
+    - prefer: [reliability]
       dedicated: true
+    - dedicated: true
 agents:
   developer:
     instances: 2
 `, nil)
+	if err == nil {
+		t.Fatal("a dedicated slot naming no label loaded")
+	}
+	if want := "execution.developer_slots slot 2: it is marked dedicated and names no label under prefer"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("refusal = %v, want it to say %q", err, want)
+	}
+	if strings.Contains(err.Error(), "every developer slot dedicated") {
+		t.Fatalf("refusal = %v, want no refusal of every slot being dedicated", err)
+	}
 }
 
 func TestASlotListInALaterLayerReplacesTheInheritedOneWhole(t *testing.T) {
