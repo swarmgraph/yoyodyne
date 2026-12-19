@@ -713,13 +713,20 @@ func Missing(check Check) string {
 	return strings.Join(said, "; ")
 }
 
-// maxCheckSaidBytes bounds what ChecksSaid gives of one check's findings.
-const maxCheckSaidBytes = 2 << 10
+// maxCheckSaidBytes bounds what ChecksSaid gives of one check's findings, and
+// maxCheckOwedBytes the evidence a correction owes, which is the reason of a
+// report's handling and so can be as long as a report.
+const (
+	maxCheckSaidBytes = 2 << 10
+	maxCheckOwedBytes = 4 << 10
+)
 
 // ChecksSaid is every check of the whole epic made for the naming, oldest first,
 // one line each: its identifier, when it was made in the operator's local time,
 // the commit it read, and what it found, with what was missing for a check that
-// found something missing and which round of correction it was. It is what the
+// found something missing and which round of correction it was, and, for a check
+// that could not tell and owes a correction, the evidence the Lead Product
+// Manager named for it. Where a part is cut, it ends with oneline.Marker. It is what the
 // role deciding after the rounds of correction reads, whole, rather than the
 // epic's notes, and it is empty where no check was made.
 func ChecksSaid(epic epicscope.Epic, entry Entry) string {
@@ -737,6 +744,11 @@ func ChecksSaid(epic epicscope.Epic, entry Entry) string {
 			line += "found something missing, and is not a round of correction because it was made again after a repair or after the operator took an item out: " + oneline.Fold(Missing(check), maxCheckSaidBytes)
 		case check.Found == FoundCannotTell:
 			line += "could not tell: " + oneline.Fold(CouldNotTell(check), maxCheckSaidBytes)
+			if check.Owed != nil {
+				// The evidence the Lead Product Manager named is kept nowhere else a
+				// role reads, so it is given here whole up to its own bound.
+				line += ". The correction it owes has to give this evidence, as the Lead Product Manager named it: " + oneline.Fold(check.Owed.Missing, maxCheckOwedBytes)
+			}
 		default:
 			var steps []string
 			for _, step := range PersonsSteps(check) {
