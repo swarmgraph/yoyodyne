@@ -81,6 +81,12 @@ var ErrRemoteTargetDrift = errors.New("remote target branch moved away from the 
 // be.
 var ErrRemoteTargetMismatch = errors.New("remote target branch does not carry the promoted commit")
 
+// ErrRemoteTargetUnread reports a remote target branch that could not be
+// resolved or fetched, so whether it carries the promoted commit is not known.
+// It is never a mismatch: a fetch that failed or was cut short says nothing
+// about what the branch holds, and is asked again rather than concluded from.
+var ErrRemoteTargetUnread = errors.New("remote target branch could not be read")
+
 // ErrRemoteAuthRefused reports a remote that turned away the credential the
 // harness presented: an SSH key the server would not take, or a forge login over
 // HTTPS that was refused or missing. It is told apart from every other failed
@@ -477,6 +483,9 @@ func (m *Manager) VerifyRemoteTarget(ctx context.Context, integration Integratio
 // itself is on the remote target, unrewritten. A forge that replayed the
 // commits instead of merging them fails that, and it is reported rather than
 // reconciled: which history is right is a person's decision, not a harness's.
+// The remote target has to be read before either answer is given, and a read
+// that keeps failing is ErrRemoteTargetUnread, never a mismatch
+// (readRemoteTarget).
 //
 // What is deliberately not checked is that the remote target carries exactly
 // the promotion's content. That was the rule until yoyodyne-ifd.357, and it is
@@ -509,17 +518,9 @@ func (m *Manager) ConfirmRemoteTarget(ctx context.Context, integration Integrati
 	if mergeCommit != "" && !commitPattern.MatchString(mergeCommit) {
 		return "", fmt.Errorf("forge merge commit %q is invalid", mergeCommit)
 	}
-	published, exists, err := m.remoteCommit(ctx, m.remote, integration.TargetBranch)
+	published, err := m.readRemoteTarget(ctx, integration.TargetBranch, integration.TargetCommit)
 	if err != nil {
 		return "", err
-	}
-	if !exists {
-		return "", fmt.Errorf("%w: %s does not exist on %s after the merge", ErrRemoteTargetMismatch, integration.TargetBranch, m.remote)
-	}
-	if published != integration.TargetCommit {
-		if err := m.fetchRemoteBranch(ctx, integration.TargetBranch, published); err != nil {
-			return "", fmt.Errorf("%w: %w", ErrRemoteTargetMismatch, err)
-		}
 	}
 	promoted, err := m.descendsFrom(ctx, integration.TargetCommit, published)
 	if err != nil {
@@ -539,6 +540,46 @@ func (m *Manager) ConfirmRemoteTarget(ctx context.Context, integration Integrati
 		}
 	}
 	return m.mergeOf(ctx, integration.TargetCommit, published)
+}
+
+// confirmReads is how many times ConfirmRemoteTarget resolves and fetches the
+// remote target before it says the target could not be read.
+const confirmReads = 3
+
+// readRemoteTarget resolves the remote target and fetches it, so that what it
+// holds can be asked of this repository, and returns the tip it read. Only a
+// branch the remote answered does not exist is a mismatch. A resolve or fetch
+// that failed, was cut short, or met a branch that moved between the two is
+// tried again from the resolve, since any later tip answers the question as well
+// as the first; one that fails every time is ErrRemoteTargetUnread, which says
+// nothing about whether the target holds the promotion.
+func (m *Manager) readRemoteTarget(ctx context.Context, branch, promoted string) (string, error) {
+	var failure error
+	for read := 1; read <= confirmReads; read++ {
+		if ctx.Err() != nil {
+			break
+		}
+		published, exists, err := m.remoteCommit(ctx, m.remote, branch)
+		if err != nil {
+			failure = err
+			continue
+		}
+		if !exists {
+			return "", fmt.Errorf("%w: %s does not exist on %s after the merge", ErrRemoteTargetMismatch, branch, m.remote)
+		}
+		if published == promoted {
+			return published, nil
+		}
+		if err := m.fetchRemoteBranch(ctx, branch, published); err != nil {
+			failure = err
+			continue
+		}
+		return published, nil
+	}
+	if failure == nil {
+		failure = ctx.Err()
+	}
+	return "", fmt.Errorf("%w: %s on %s was not read after %d tries, the last: %w", ErrRemoteTargetUnread, branch, m.remote, confirmReads, failure)
 }
 
 // TargetReading is what one read of a remote target branch found: where the
@@ -682,7 +723,11 @@ func (m *Manager) fetchRemoteBranch(ctx context.Context, branch, commit string) 
 	if err != nil {
 		return err
 	}
-	if result.Status != execution.ProcessSucceeded {
+	switch result.Status {
+	case execution.ProcessSucceeded:
+	case execution.ProcessCancelled, execution.ProcessTimedOut:
+		return fmt.Errorf("fetch %s from %s was cut short (%s) before it finished: %s", branch, m.remote, result.Status, strings.TrimSpace(result.Stderr))
+	default:
 		return fmt.Errorf("fetch %s from %s failed with exit code %d: %s", branch, m.remote, result.ExitCode, strings.TrimSpace(result.Stderr))
 	}
 	fetched, err := m.resolveCommit(ctx, "refs/"+fetchedRemoteTarget)

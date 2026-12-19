@@ -356,13 +356,29 @@ func (h MergeQueueHeldEntry) Says() string {
 // mergeQueuePassHistory is how many of a queue's passes its history keeps,
 // newest last: about twelve hours of a queue going round once a minute while
 // it waits, which reaches back past the longest a move onto a new build has
-// held a queue. Each is bounded (historySaysBytes), so the record stays far
+// held a queue. Each is bounded (historySaysBytes, historyWholeStops), so the record stays far
 // inside the bound on one state record and costs little to write again at
 // every pass.
 const mergeQueuePassHistory = 720
 
-// historySaysBytes bounds what one pass in the history says.
+// historySaysBytes bounds what one pass in the history says, except for the
+// newest historyWholeStops stopped passes, which keep what they said whole
+// (within BoundedMergeQueueText): a stop is what somebody reads the history to
+// understand, and a stop cut part way through its reason hides the reason.
 const historySaysBytes = 200
+
+// historyWholeStops is how many of the newest stopped passes the history keeps
+// whole. At the longest a pass may say, they take about a quarter of the bound
+// on the history's file, so the history still reads back however its passes
+// are mixed.
+const historyWholeStops = 64
+
+// SamePassSays reports whether two passes said the same thing, as the history
+// can tell: a stop older than the newest historyWholeStops is kept cut to
+// historySaysBytes, so two passes are compared as far as that cut.
+func SamePassSays(one, other string) bool {
+	return oneline.Bound(one, historySaysBytes) == oneline.Bound(other, historySaysBytes)
+}
 
 // RecordPass writes what a queue's worker last found.
 func (s *MergeQueueStore) RecordPass(ctx context.Context, key MergeQueueKey, pass MergeQueuePass) error {
@@ -427,7 +443,6 @@ func (s *MergeQueueStore) recordPassHistory(ctx context.Context, key MergeQueueK
 		// refuse every pass that follows: it is an account, not a gate.
 		_ = json.Unmarshal(encoded, &history)
 	}
-	pass.Says = oneline.Bound(pass.Says, historySaysBytes)
 	pass.Order = nil
 	pass.GitHubWait = nil
 	history = append(history, pass)
@@ -437,6 +452,14 @@ func (s *MergeQueueStore) recordPassHistory(ctx context.Context, key MergeQueueK
 	}
 	if len(history) > keep {
 		history = history[len(history)-keep:]
+	}
+	whole := 0
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Outcome == MergeQueuePassStopped && whole < historyWholeStops {
+			whole++
+			continue
+		}
+		history[i].Says = oneline.Bound(history[i].Says, historySaysBytes)
 	}
 	written, err := encodeRecord("merge queue pass history", history)
 	if err != nil {

@@ -408,6 +408,18 @@ branch as rejected, hands that one entry back to its run, with the refusal in it
 development manager to decide on, and the queue goes on to the entries behind
 it.
 
+**Confirming a merge GitHub reports.** Once GitHub says a candidate's pull
+request merged, the queue fetches the target from the remote and confirms the
+landing by the target holding the candidate. A fetch that fails, is cut short,
+or meets a target another merge moved a moment earlier is made again, up to
+three times in the pass. One that still fails stops nothing: where GitHub could
+not be reached it is waited out like any other step that cannot reach GitHub,
+and otherwise the pass ends waiting, saying the fetch failed and why, and the
+next pass fetches again. Only a target that was fetched and read, and does not
+hold the candidate, stops the queue, and the stop says so. The queue's record
+of its recent passes keeps a stop's whole reason, so the reason is never cut
+part way through.
+
 **An entry the queue stopped on** is taken up again, or handed back, with a
 command rather than by editing records:
 
