@@ -308,9 +308,45 @@ func askRefused(cause error) string {
 		". Everything else your reply asked for was carried out as usual.\n\nCarry on without an answer, and say plainly that the question was not put. Do not ask the same role again in this reply.\n"
 }
 
+// OperatorAskStepError is an ask naming the operator, for a reason on his
+// closed list, whose question asks him for a step that cannot be taken or is
+// not his (ownership.CheckOperatorStep).
+type OperatorAskStepError struct {
+	Cause error
+}
+
+func (e *OperatorAskStepError) Error() string {
+	return "the step it asks of the operator does not hold: " + e.Cause.Error()
+}
+
+func (e *OperatorAskStepError) Unwrap() error { return e.Cause }
+
+// refuseOperatorAskStep checks the step an ask naming the operator asks of
+// him, as a report handling or an escalation naming him is checked, before the
+// ask is put to him: a "protected-file" question has to name a file or a
+// configuration section beyond every grant that exists, an "own-hold" question
+// a hold of his that still stands, and no question may ask him to restart part
+// of the product. The question is the step, because it is what he is asked.
+// refuseUnauthorizedAsk has already held the ask to his closed list; this needs
+// the repository and his holds, which only the session reads.
+func (s *Session) refuseOperatorAskStep(ask *exchange.Ask) error {
+	if ask == nil || !ask.AsksOperator() || ask.Closing() {
+		return nil
+	}
+	if err := ownership.CheckOperatorStep(ask.OperatorReason, ask.Question, nil, s.stepWorld()); err != nil {
+		return &OperatorAskStepError{Cause: err}
+	}
+	return nil
+}
+
 // refusedAskSays is a refused ask in ordinary words, for the operator and for
-// the record of a pass.
-func refusedAskSays(asker domain.AgentRole, ask exchange.Ask) string {
+// the record of a pass. cause is why it was refused, where it is known.
+func refusedAskSays(asker domain.AgentRole, ask exchange.Ask, cause error) string {
+	var step *OperatorAskStepError
+	if errors.As(cause, &step) {
+		return fmt.Sprintf("the %s asked the operator a question whose step does not hold, so the question was handed back and the rest of that reply was carried out: %s",
+			RoleTitle(asker), singleLine(step.Cause.Error(), maxTrackerFailureBytes))
+	}
 	if ask.AsksOperator() && ask.OperatorReason.Valid() && ownership.CheckCredential(ask.OperatorReason, ask.Credential) != nil {
 		if ask.OperatorReason != ownership.OperatorCredential {
 			return fmt.Sprintf("the %s asked the operator a question for %q with a \"credential\" field, which only a question under \"credential\" takes, so the question was handed back and the rest of that reply was carried out", RoleTitle(asker), ask.OperatorReason)

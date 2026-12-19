@@ -1,6 +1,7 @@
 package ownership_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
@@ -31,6 +32,23 @@ func TestPersonOnlyReasonsAndStepsAreClosedAndRequired(t *testing.T) {
 	} {
 		if err := remedy.Validate(); err == nil {
 			t.Fatalf("unpermitted remedy accepted: %+v", remedy)
+		}
+	}
+}
+
+// The configuration sections counted as only a person's are exactly the ones
+// the protected-path check refuses whatever a grant says, read from the same
+// files.
+func TestPersonOnlyConfigurationSectionsAreTheOnesNoGrantReaches(t *testing.T) {
+	if got, want := ownership.PersonOnlyConfigurationSections, []string{protectedpath.IntakeSection}; !slices.Equal(got, want) {
+		t.Fatalf("PersonOnlyConfigurationSections = %q, want %q, the sections the protected-path check refuses", got, want)
+	}
+	if got, want := ownership.ConfigurationFiles, protectedpath.IntakeConfigurationFiles; !slices.Equal(got, want) {
+		t.Fatalf("ConfigurationFiles = %q, want %q, the files the protected-path check reads the section from", got, want)
+	}
+	for _, section := range ownership.PersonOnlyConfigurationSections {
+		if !slices.Contains(ownership.ConfigurationSections, section) {
+			t.Fatalf("%s is counted as only a person's but is not a configuration section", section)
 		}
 	}
 }

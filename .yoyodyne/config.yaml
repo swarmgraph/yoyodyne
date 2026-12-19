@@ -278,6 +278,9 @@ execution:
   # may run at once".
   heavy_checks:
     make race: 1
+    # make race-macos does not count under make race (a name matches only
+    # where a space follows it), so it is named with one place of its own.
+    make race-macos: 1
     make test: 2
     # One browser suite at a time (docs/designs/dashboard-design.md, under
     # "Browser tests"):
@@ -500,7 +503,7 @@ checks:
 # the record says so. docs/guides/configuration/runs.md, "Naming a failed
 # check's failing tests", says how a reading is written.
 failing_tests:
-  - checks: [make test, make race, make test-macos]
+  - checks: [make test, make race, make race-macos, make test-macos]
     test: '^\s*--- FAIL: (?P<test>[^\s/]+)'
     file: '^\s+(?P<file>[^\s/:]+_test\.go):[0-9]+: '
     group: '^FAIL\s+(?P<directory>\S+)'
@@ -513,8 +516,9 @@ failing_tests:
 # yoyodyne-ifd.429.190), under the queue-speed fixes the operator agreed on
 # 2026-11-15. docs/guides/configuration/where-checks-run.md, "The checks run on
 # main", says how it runs.
+main_forge_checks: [race, test, vet]
 main_checks:
-  - make race
+  - make race-macos
 
 # What the merge queue runs on a candidate: the checks above without the race
 # check, each whole on the candidate commit, and the race check told only the Go

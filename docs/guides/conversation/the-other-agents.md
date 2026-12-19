@@ -357,7 +357,14 @@ with a report at `warning` severity or above in the same
 reply, addressed to no role, asking it. Under `credential` the ask also names
 the secret or account only you hold, in `"credential"`; one that does not, or
 whose step needs only read access to an outside system, is refused with the
-rung to use instead. That report is what reaches you, in [the
+rung to use instead. The question is also checked for a step you can take,
+as a handling or an escalation naming you is
+([steps only you can take](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes)):
+under `protected-file` it has to name a file, or the `intake` section of the
+project's configuration, that exists and is beyond every grant; under
+`own-hold` a hold of yours that still stands; and under no reason may it ask
+you to restart part of the product. One that fails is handed back to the role
+saying why, and is not put to you. That report is what reaches you, in [the
 pile you read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you) and the
 summaries built from it; the ask opens no exchange, the question is listed with
 the reply as well, and the role carries on without an answer. An ask of you with

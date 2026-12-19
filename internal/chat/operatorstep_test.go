@@ -339,3 +339,89 @@ func TestAnEscalationNamingEpicModeIsCheckedAgainstIt(t *testing.T) {
 		})
 	}
 }
+
+// An ask naming the operator is checked the same way before it is put to him:
+// a question naming a file that does not exist, a file or a configuration
+// section a developer run may change, a hold of his that is gone, or a restart
+// the product does itself is handed back to the asking role saying why, and
+// nothing is put to him. A question naming a settings file that is there, the
+// intake section every role's write refuses, or a hold that stands is put to
+// him through the report carrying it.
+func TestAnAskNamingTheOperatorIsRefusedWhereItsStepDoesNotHold(t *testing.T) {
+	t.Parallel()
+	carried := `{"severity":"warning","message":"only the operator can make this change; may the architect go ahead once he has?"}`
+	for _, tc := range []struct {
+		name, ask string
+		intake    *fakeIntake
+		refusal   string
+	}{
+		{name: "a folder that does not exist",
+			ask:     `"operator_reason":"protected-file","question":"will you change .yoyodyne/roles/developer/ by hand to grant the path?"`,
+			refusal: ".yoyodyne/roles/developer/ does not exist in the repository"},
+		{name: "a file a developer run may change",
+			ask:     `"operator_reason":"protected-file","question":"will you change internal/config/grants.go by hand?"`,
+			refusal: "internal/config/grants.go is a file a developer run may change"},
+		{name: "a configuration section a role may write",
+			ask:     `"operator_reason":"protected-file","question":"will you set execution.merge_queue in .yoyodyne/config.yaml?"`,
+			refusal: "the configuration section execution, which a developer run may change"},
+		{name: "a hold that is gone",
+			ask:     `"operator_reason":"own-hold","question":"will you lift your hold on new work?"`,
+			intake:  &fakeIntake{},
+			refusal: "none stands now"},
+		{name: "a restart the product does itself",
+			ask:     `"operator_reason":"credential","credential":{"needs":"account","what":"the Slack login"},"question":"will you log in again and restart Slack?"`,
+			refusal: "operating rule 6de828a8"},
+		{name: "a settings file that is there",
+			ask: `"operator_reason":"protected-file","question":"will you add the PreToolUse hook to .claude/settings.json?"`},
+		{name: "the intake section",
+			ask: `"operator_reason":"protected-file","question":"will you set intake.queries.slack-bugs.fields in .yoyodyne/config.yaml to the new shape?"`},
+		{name: "a hold that stands",
+			ask:    `"operator_reason":"own-hold","question":"will you lift your hold on new work?"`,
+			intake: &fakeIntake{held: true, heldBy: runstate.IntakeHolderOperator}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			answer := reportReply("Asking.\n\n"+askBlock(`{"ask":{"role":"operator",`+tc.ask+`}}`), carried)
+			provider := &fakeBackend{results: []backendapi.RunResult{
+				{SessionID: "session-1", FinalText: answer},
+				{SessionID: "session-1", FinalText: "Carrying on."},
+			}}
+			channel := &fakeExchanges{answers: []string{"never reached"}}
+			options := testOptions(t, provider)
+			options.Role, options.Agent = domain.RoleArchitect, string(domain.RoleArchitect)
+			options.Exchanges, options.Reports = channel, &fakeReports{}
+			if tc.intake != nil {
+				options.Intake = tc.intake
+			}
+			writeRepositoryFile(t, options.Repository, ".claude/settings.json")
+			writeRepositoryFile(t, options.Repository, ".yoyodyne/config.yaml")
+			writeRepositoryFile(t, options.Repository, "internal/config/grants.go")
+			reply, err := openTestSession(t, options).Send(context.Background(), "Carry on.")
+			if err != nil {
+				t.Fatalf("Send() error = %v", err)
+			}
+			if len(channel.conducted) != 0 || channel.open != nil {
+				t.Fatalf("an ask naming the operator opened an exchange: %+v", channel.conducted)
+			}
+			if len(provider.requests) != 2 {
+				t.Fatalf("provider invocations = %d, want what became of the ask handed back as a second round", len(provider.requests))
+			}
+			handedBack := provider.requests[1].Prompt
+			if tc.refusal == "" {
+				if len(reply.RefusedAsks) != 0 || len(reply.Exchanges) != 1 || !strings.Contains(reply.Exchanges[0].State, "put to the operator") {
+					t.Fatalf("refused asks = %q, exchanges = %+v, want the question put to the operator", reply.RefusedAsks, reply.Exchanges)
+				}
+				return
+			}
+			if len(reply.RefusedAsks) != 1 || !strings.Contains(reply.RefusedAsks[0], "whose step does not hold") || !strings.Contains(reply.RefusedAsks[0], tc.refusal) {
+				t.Fatalf("refused asks = %q, want the ask refused saying %q", reply.RefusedAsks, tc.refusal)
+			}
+			if len(reply.Exchanges) != 1 || strings.Contains(reply.Exchanges[0].State, "put to the operator") {
+				t.Fatalf("exchanges = %+v, want nothing put to the operator", reply.Exchanges)
+			}
+			if !strings.Contains(handedBack, "was not put to anybody") || !strings.Contains(handedBack, tc.refusal) {
+				t.Fatalf("the hand-back does not say why the question was not put:\n%s", handedBack)
+			}
+		})
+	}
+}

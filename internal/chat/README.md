@@ -314,7 +314,8 @@ which homes the role may write.
 Per-action checks: `TrackerAction.Validate` and `applyTrackerAction` /
 `carryOutTrackerAction` (`tracker.go`); lanes in `lane.go`
 (`refuseOutsideLane`); asks to other roles in `exchange.go`
-(`refuseUnauthorizedAsk`); development manager decisions in `triage.go`
+(`refuseUnauthorizedAsk`, and `refuseOperatorAskStep` for the step an ask
+naming the operator asks of him); development manager decisions in `triage.go`
 (`carryOutTriage`) and `triagestop.go`.
 
 ### Which model, effort and account does a turn use?
