@@ -45,7 +45,10 @@ const (
 	HandOperationalConfiguration HandNeed = "operational-configuration"
 	// HandDocumentConfirmation is confirming a document a role wrote from a
 	// conversation, where the project's approval setting for its kind asks for a
-	// person.
+	// person. No work item ends this need: the harness already confirms such a
+	// document by itself where the setting lets it, so the setting asking for a
+	// person is the whole reason it waits, and changing the setting is what ends
+	// the wait (see BySetting).
 	HandDocumentConfirmation HandNeed = "document-confirmation"
 	// HandDocumentPlacement is putting a document its owning role finished, and
 	// the harness confirmed, into the repository it is kept in, where the harness
@@ -66,10 +69,13 @@ const (
 // handGap is what the registry knows of one gap: what the harness cannot yet
 // do, what a person types meanwhile where the record names nothing more
 // exact, and the work item that closes it, empty where none is admitted yet.
+// bySetting marks a gap the project's own configuration makes rather than one
+// the harness lacks: no work item closes it, and changing the setting does.
 type handGap struct {
-	missing  string
-	types    string
-	closedBy string
+	missing   string
+	types     string
+	closedBy  string
+	bySetting bool
 }
 
 var handGaps = map[HandNeed]handGap{
@@ -84,9 +90,9 @@ var handGaps = map[HandNeed]handGap{
 		closedBy: "yoyodyne-ifd.434.8",
 	},
 	HandDocumentConfirmation: {
-		missing:  "confirming a document written from a conversation as its kind's approval setting says, without a person",
-		types:    "yoyo agent chat <agent> --message \"approve <document>\"",
-		closedBy: "yoyodyne-ifd.433.21",
+		missing:   "confirming a document written from a conversation without a person, because this project's approval setting for its kind asks for one",
+		types:     "yoyo agent chat <agent> --message \"approve <document>\"",
+		bySetting: true,
 	},
 	HandDocumentPlacement: {
 		missing:  "landing a finished document in a repository it cannot reach",
@@ -154,6 +160,13 @@ func (n HandNeed) ClosedBy() string {
 	return handGaps[n].closedBy
 }
 
+// BySetting reports a need the project's approval setting makes rather than a
+// capability the harness lacks: it names no work item, because none would end
+// it, and is no defect for the Lead Product Manager to admit.
+func (n HandNeed) BySetting() bool {
+	return handGaps[n].bySetting
+}
+
 // Hand is the operator's hand on a role's decision: the person whose keyboard
 // it needs, the capability the harness lacks, what he types, and the work item
 // whose landing ends the need.
@@ -186,6 +199,10 @@ func handFor(need HandNeed, command string) *Hand {
 // Says is the hand as the line under its head prints it, after the entry:
 // whose decision it is, what to type, and what ends the need.
 func (h Hand) Says(decidedBy Mover) string {
+	if h.Need.BySetting() {
+		return fmt.Sprintf("%s decision, which needs your hand because this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator: type `%s`; changing that setting so the harness confirms such documents itself is what stops them waiting on you",
+			decidedBy.Possessive(), h.Types)
+	}
 	ends := "no work item is admitted yet to give the harness that capability, which is the harness's defect to fix"
 	if h.ClosedBy != "" {
 		ends = "the need ends once " + h.ClosedBy + " lands"

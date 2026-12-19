@@ -42,7 +42,7 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
     Yours to decide (1):
       intake is held, since …: the operator placed it — … — the operator's
     A role's decision that needs your hand (1), each the harness's missing capability rather than yours to decide:
-      document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a065…, waits for the operator's approval, … — the architect's decision, which needs your hand because the harness has no way yet of confirming a document written from a conversation as its kind's approval setting says, without a person: type `yoyo agent chat architect --message "approve document-412.1"`; the need ends once <item-id> (P1: …) lands
+      document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a065…, waits for the operator's approval, … — the architect's decision, which needs your hand because this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator: type `yoyo agent chat architect --message "approve document-412.1"`; changing that setting so the harness confirms such documents itself is what stops them waiting on you
   ```
 
   **Yours to decide** is what you own: an entry the
@@ -52,7 +52,7 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   decision that needs your hand** is what a role decided and owns, where the
   harness has no way yet of carrying the decision out for it, so your keyboard
   has to: each names the role that decided, what to type, and the work item
-  whose landing ends the need — named, like every other item on the line, with its priority, labels, and title — or says no item is admitted yet. Those are the
+  whose landing ends the need — named, like every other item on the line, with its priority, labels, and title — or says no item is admitted yet; a document waiting on its kind's approval setting names the setting instead, below. Those are the
   harness's missing capability rather than your queue: they are counted apart
   from your count, in the line's head, never under *Yours to decide*, and not
   again under the deciding role's own head below. The head is printed only
@@ -66,7 +66,11 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   `.yoyodyne/config.yaml` (`operational-configuration`, until
   the harness can write such a value itself), a document a role wrote from a
   conversation whose kind's approval setting asks for a person
-  (`document-confirmation`, until the harness can confirm one without a person), and a document a role
+  (`document-confirmation`; no work item ends this one, because the harness
+  already confirms such a document by itself where the setting lets it: the
+  entry says the setting asks for you, and changing the setting under
+  `approvals` in `.yoyodyne/config.yaml` is what stops the wait, so it is not
+  told to the Lead Product Manager as a missing capability), and a document a role
   finished and the harness confirmed that waits only for a person to put it in
   a repository the harness cannot reach, such as a companion intent repository
   missing from its configured path (`document-placement`; no item is admitted
@@ -177,8 +181,9 @@ rules — is under **Waiting on the operator**, for a change of fundamental
 intent. Any other document waits on you only because the project's approval
 setting for its kind asks for a person, which is no reason on the operator's
 closed list, so it stays its owning role's and is listed under **A role's
-decision that needs your hand** — the architect's, for a design — naming
-the work item whose landing ends the need. For either of
+decision that needs your hand** — the architect's, for a design — saying
+that the setting asks for you and that changing it is what stops such
+documents waiting on you; it names no work item. For either of
 those that wait for you, the entry names the command that decides
 it, `yoyo agent chat <agent> --message "approve document-<turn>.<n>"` or
 `"decline document-<turn>.<n> <reason>"` (`yoyo chat` for the Lead Product

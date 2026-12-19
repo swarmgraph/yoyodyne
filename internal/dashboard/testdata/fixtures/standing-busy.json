@@ -495,9 +495,8 @@
         "hand": {
           "who": "operator",
           "need": "document-confirmation",
-          "missing": "confirming a document written from a conversation as its kind's approval setting says, without a person",
-          "types": "yoyo agent chat architect --message \"approve document-412.1\"",
-          "closed_by": "yoyodyne-ifd.433.21"
+          "missing": "confirming a document written from a conversation without a person, because this project's approval setting for its kind asks for one",
+          "types": "yoyo agent chat architect --message \"approve document-412.1\""
         }
       },
       "document_approval": {
@@ -513,9 +512,7 @@
       "label": "document waiting for approval",
       "what": "document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold",
       "whose": "the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message \"approve document-412.1\"` approves it and `yoyo agent chat architect --message \"decline document-412.1 <reason>\"` declines it, and it leaves this line once he has",
-      "hand_says": "the architect's decision, which needs your hand because the harness has no way yet of confirming a document written from a conversation as its kind's approval setting says, without a person: type `yoyo agent chat architect --message \"approve document-412.1\"`; the need ends once yoyodyne-ifd.433.21 lands",
-      "said_hand": "the architect's decision, which needs your hand because the harness has no way yet of confirming a document written from a conversation as its kind's approval setting says, without a person: type `yoyo agent chat architect --message \"approve document-412.1\"`; the need ends once yoyodyne-ifd.433.21 (P1: Confirm a conversation's document as its kind's approval setting says) lands",
-      "hand_ends": "(P1) Confirm a conversation's document as its kind's approval setting says (yoyodyne-ifd.433.21)"
+      "hand_says": "the architect's decision, which needs your hand because this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator: type `yoyo agent chat architect --message \"approve document-412.1\"`; changing that setting so the harness confirms such documents itself is what stops them waiting on you"
     }
   ],
   "reports": {
@@ -905,7 +902,7 @@
           "turn": 412,
           "write_id": "document-412.1"
         },
-        "hand_says": "the architect's decision, which needs your hand because the harness has no way yet of confirming a document written from a conversation as its kind's approval setting says, without a person: type `yoyo agent chat architect --message \"approve document-412.1\"`; the need ends once yoyodyne-ifd.433.21 lands",
+        "hand_says": "the architect's decision, which needs your hand because this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator: type `yoyo agent chat architect --message \"approve document-412.1\"`; changing that setting so the harness confirms such documents itself is what stops them waiting on you",
         "id": "chat-a06587022b9caf04cbbb20d8f6fe8c13/document-412.1",
         "kind": "document-approval",
         "label": "document waiting for approval",
@@ -913,8 +910,7 @@
         "ownership": {
           "capability": "yoyo agent chat \u003cagent\u003e --message \"approve \u003cdocument\u003e\" or --message \"decline \u003cdocument\u003e \u003creason\u003e\"",
           "hand": {
-            "closed_by": "yoyodyne-ifd.433.21",
-            "missing": "confirming a document written from a conversation as its kind's approval setting says, without a person",
+            "missing": "confirming a document written from a conversation without a person, because this project's approval setting for its kind asks for one",
             "need": "document-confirmation",
             "types": "yoyo agent chat architect --message \"approve document-412.1\"",
             "who": "operator"
@@ -925,8 +921,6 @@
         "what": "document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold",
         "whose": "the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message \"approve document-412.1\"` approves it and `yoyo agent chat architect --message \"decline document-412.1 \u003creason\u003e\"` declines it, and it leaves this line once he has"
       },
-      "fixed_by": "yoyodyne-ifd.433.21",
-      "fixed_by_says": "yoyodyne-ifd.433.21",
       "identity": "blocked:document-approval:chat-a06587022b9caf04cbbb20d8f6fe8c13/document-412.1:",
       "kind": "blocked",
       "sources": [

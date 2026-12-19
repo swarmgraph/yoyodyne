@@ -1456,8 +1456,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	if yours < 0 || hand < yours || handEntry < hand {
 		t.Errorf("the attention render does not put the hand entry under its own head after the operator's")
 	}
-	if !strings.Contains(page("attention-hand"), "(P1) Confirm a conversation's document as its kind's approval setting says (yoyodyne-ifd.433.21)") || !strings.Contains(page("attention-hand"), "What to type") {
-		t.Errorf("the hand entry's card does not say what to type and the item that ends the need")
+	// The document waits because the project's approval setting for its kind
+	// asks for a person, so its card names that setting and no work item.
+	if handCard := page("attention-hand"); !strings.Contains(handCard, "approval setting for that kind of document") || !strings.Contains(handCard, "What to type") || strings.Contains(handCard, "yoyodyne-ifd.433.21") {
+		t.Errorf("the hand entry's card does not say what to type and the approval setting it waits on, naming no work item")
 	}
 	// A finished document to be put in place says where it goes, and waits since
 	// it waited for that rather than since it was written.
