@@ -23,11 +23,8 @@ type KeptCheckoutError struct {
 	Files []string
 	// Commits are the one-line accounts of commits on the checkout's branch
 	// whose change is not in the target branch, which a catch-up of a change a
-	// person was merging leaves behind.
+	// person was merging can leave behind.
 	Commits []string
-	// Reason says why the checkout stays where neither files nor unmerged
-	// commits do: its branch was moved to a commit other than the integrated one.
-	Reason string
 }
 
 func (e *KeptCheckoutError) Error() string {
@@ -37,9 +34,6 @@ func (e *KeptCheckoutError) Error() string {
 	}
 	if len(e.Commits) > 0 {
 		holds = append(holds, "commits not in the target branch: "+strings.Join(e.Commits, "; "))
-	}
-	if e.Reason != "" {
-		holds = append(holds, e.Reason)
 	}
 	return fmt.Sprintf("refusing to remove a dirty worktree: %s holds %s", e.Path, strings.Join(holds, " and "))
 }
@@ -52,9 +46,9 @@ type dirtyPath struct {
 }
 
 // removable reports whether losing this change loses nothing that is not
-// already recorded. The caller has proven the checkout is at the integrated
-// commit, so a tracked file that is merely missing from disk is still in that
-// commit, which is what an interrupted removal leaves behind. A current export
+// already recorded. The caller has proven the target carries every commit the
+// checkout is at, so a tracked file that is merely missing from disk is still
+// recorded there, which is what an interrupted removal leaves behind. A current export
 // is the other case: the harness wrote that copy itself from the primary
 // checkout and the branch carries the original.
 //
@@ -102,7 +96,7 @@ func (m *Manager) dirtyPaths(ctx context.Context, path string) ([]dirtyPath, err
 // leftoversOnly says whether a checkout's uncommitted paths are all ones the
 // harness may discard, and otherwise returns the error naming the files that
 // make it stay. Nothing is deleted here.
-func (m *Manager) leftoversOnly(ctx context.Context, path string, commits []string, reason string) (bool, error) {
+func (m *Manager) leftoversOnly(ctx context.Context, path string, commits []string) (bool, error) {
 	paths, err := m.dirtyPaths(ctx, path)
 	if err != nil {
 		return false, err
@@ -117,8 +111,8 @@ func (m *Manager) leftoversOnly(ctx context.Context, path string, commits []stri
 			kept = append(kept, entry.path)
 		}
 	}
-	if len(kept) > 0 || len(commits) > 0 || reason != "" {
-		return false, &KeptCheckoutError{Path: path, Files: kept, Commits: commits, Reason: reason}
+	if len(kept) > 0 || len(commits) > 0 {
+		return false, &KeptCheckoutError{Path: path, Files: kept, Commits: commits}
 	}
 	return len(paths) > 0, nil
 }
@@ -133,10 +127,17 @@ func IsKeptCheckout(err error) (*KeptCheckoutError, bool) {
 }
 
 // unmergedCommits lists, one line each, the commits reachable from commit
-// whose change the target branch does not already carry. A commit is carried
-// when the target contains it or contains a commit with the same patch, which is
-// what bringing a change up to date onto a newer target leaves behind once the
-// original is merged.
+// whose change the target branch does not already carry, and nothing where the
+// target carries all of them.
+//
+// A commit is carried when the target contains it or contains a commit with the
+// same patch, which is what bringing a change up to date onto a newer target
+// leaves behind once the original is merged. A replayed commit's patch differs
+// from the merged original's wherever the target moved near the lines it
+// changes, or where a conflict was settled in the replay, so where any commit is
+// left over the whole of commit is merged into the target in memory: a merge
+// that leaves every file on the target as it is holds nothing the target lacks
+// (carriesChange, in changelanded.go).
 func (m *Manager) unmergedCommits(ctx context.Context, commit, target string) ([]string, error) {
 	contained, err := m.run(ctx, "-C", m.repositoryRoot, "merge-base", "--is-ancestor", commit, "refs/heads/"+target)
 	if err != nil {
@@ -160,6 +161,20 @@ func (m *Manager) unmergedCommits(ctx context.Context, commit, target string) ([
 		if strings.HasPrefix(line, "+ ") {
 			unmerged = append(unmerged, strings.TrimSpace(line[2:]))
 		}
+	}
+	if len(unmerged) == 0 {
+		return nil, nil
+	}
+	tip, err := m.resolveCommit(ctx, "refs/heads/"+target)
+	if err != nil {
+		return nil, err
+	}
+	carried, err := m.carriesChange(ctx, tip, commit)
+	if err != nil {
+		return nil, err
+	}
+	if carried.landed || carried.empty {
+		return nil, nil
 	}
 	return unmerged, nil
 }

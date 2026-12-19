@@ -449,10 +449,12 @@ func TestManagerCleanupRefusesUnprovenOrForeignArtifacts(t *testing.T) {
 		t.Fatalf("foreign target cleanup removed the worktree: %v", err)
 	}
 
-	// A branch that moved off the integrated commit is not the branch we
-	// integrated, so it survives even though the worktree is removed.
+	// A branch moved on to a commit whose change the target lacks holds work
+	// nothing else has, so it survives even though the worktree is removed.
+	writeFile(t, worktree.Path, "later.txt", "not merged\n")
+	runGit(t, worktree.Path, "add", "later.txt")
+	runGit(t, worktree.Path, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--no-verify", "-m", "work the target lacks")
 	runGit(t, repository, "worktree", "remove", worktree.Path)
-	runGit(t, repository, "branch", "-f", worktree.Branch, worktree.BaseCommit)
 	cleanup, err := manager.CleanupIntegrated(context.Background(), request)
 	if err == nil || !strings.Contains(err.Error(), "want the integrated commit") {
 		t.Fatalf("CleanupIntegrated() moved branch error = %v", err)
@@ -461,7 +463,7 @@ func TestManagerCleanupRefusesUnprovenOrForeignArtifacts(t *testing.T) {
 		t.Fatalf("partial cleanup = %#v, want the worktree absent and the branch kept", cleanup)
 	}
 	if branches := gitOutput(t, repository, "branch", "--list", worktree.Branch); strings.TrimSpace(branches) == "" {
-		t.Fatal("a branch that moved off the integrated commit was deleted")
+		t.Fatal("a branch holding a commit the target lacks was deleted")
 	}
 }
 
@@ -2035,25 +2037,83 @@ func TestManagerCleanupKeepsAWorktreeHoldingACommitTheTargetLacks(t *testing.T) 
 	}
 }
 
-// A checkout moved back to a commit the target already contains is kept and
-// named, so the checkout and the branch are not left in disagreement.
-func TestManagerCleanupKeepsAWorktreeMovedBackToACommitTheTargetContains(t *testing.T) {
+// When a person merges a change while the harness is bringing it up to date,
+// the replay finds the change already on the target and leaves the checkout at
+// the target's own commit. Every commit it holds is on the target, so the
+// checkout and the branch are both removed.
+func TestManagerCleanupRemovesAWorktreeLeftAtACommitTheTargetContains(t *testing.T) {
 	t.Parallel()
 
 	repository := newRepository(t)
 	manager := newManager(t, repository, filepath.Join(t.TempDir(), "worktrees"))
-	worktree, request := integratedWorktree(t, repository, manager, "yoyodyne-movedback")
+	worktree, request := integratedWorktree(t, repository, manager, "yoyodyne-attarget")
+	later := strings.TrimSpace(gitOutput(t, repository, "commit-tree", "main^{tree}", "-p", "main", "-m", "another contributor's change"))
+	runGit(t, repository, "update-ref", "refs/heads/main", later)
+	runGit(t, worktree.Path, "reset", "--hard", later)
+
+	cleanup, err := manager.CleanupIntegrated(context.Background(), request)
+	if err != nil {
+		t.Fatalf("CleanupIntegrated() error = %v", err)
+	}
+	if !cleanup.Complete() {
+		t.Fatalf("cleanup = %#v, want the worktree and branch removed", cleanup)
+	}
+	if _, err := os.Lstat(worktree.Path); !os.IsNotExist(err) {
+		t.Fatalf("worktree directory still there: %v", err)
+	}
+	if branches := gitOutput(t, repository, "branch", "--list", worktree.Branch); strings.TrimSpace(branches) != "" {
+		t.Fatalf("branch %s is still there", worktree.Branch)
+	}
+}
+
+// A replay whose commits differ from the merged original, as one onto a target
+// that moved beside the changed lines does, has patches the target does not
+// carry commit for commit. The target still holds every change on it, so the
+// checkout and the branch are removed.
+func TestManagerCleanupRemovesAWorktreeWhoseChangeTheTargetCarriesInOtherCommits(t *testing.T) {
+	t.Parallel()
+
+	repository := newRepository(t)
+	manager := newManager(t, repository, filepath.Join(t.TempDir(), "worktrees"))
+	worktree, request := integratedWorktree(t, repository, manager, "yoyodyne-resplit")
 	runGit(t, worktree.Path, "reset", "--hard", worktree.BaseCommit)
+	for _, content := range []string{"implem\n", "implemented\n"} {
+		writeFile(t, worktree.Path, "feature.txt", content)
+		runGit(t, worktree.Path, "add", "feature.txt")
+		runGit(t, worktree.Path, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--no-verify", "-m", "part of the same change")
+	}
+
+	cleanup, err := manager.CleanupIntegrated(context.Background(), request)
+	if err != nil {
+		t.Fatalf("CleanupIntegrated() error = %v", err)
+	}
+	if !cleanup.Complete() {
+		t.Fatalf("cleanup = %#v, want the worktree and branch removed", cleanup)
+	}
+}
+
+// The same replay with any change the target lacks keeps the checkout, and
+// names its commits.
+func TestManagerCleanupKeepsAReplayCarryingMoreThanTheTarget(t *testing.T) {
+	t.Parallel()
+
+	repository := newRepository(t)
+	manager := newManager(t, repository, filepath.Join(t.TempDir(), "worktrees"))
+	worktree, request := integratedWorktree(t, repository, manager, "yoyodyne-replaymore")
+	runGit(t, worktree.Path, "reset", "--hard", worktree.BaseCommit)
+	writeFile(t, worktree.Path, "feature.txt", "implemented, and more\n")
+	runGit(t, worktree.Path, "add", "feature.txt")
+	runGit(t, worktree.Path, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--no-verify", "-m", "the change settled differently")
 
 	cleanup, err := manager.CleanupIntegrated(context.Background(), request)
 	kept, ok := IsKeptCheckout(err)
-	if !ok || kept.Reason == "" {
-		t.Fatalf("CleanupIntegrated() error = %v, want a kept checkout with a reason", err)
+	if !ok || len(kept.Commits) != 1 || !strings.Contains(kept.Commits[0], "the change settled differently") {
+		t.Fatalf("CleanupIntegrated() error = %v, want a kept checkout naming the commit", err)
 	}
-	if cleanup.WorktreeRemoved {
-		t.Fatalf("cleanup = %#v, want the worktree kept", cleanup)
+	if cleanup.WorktreeRemoved || cleanup.BranchRemoved {
+		t.Fatalf("cleanup = %#v, want nothing removed", cleanup)
 	}
-	if _, err := os.Stat(worktree.Path); err != nil {
-		t.Fatalf("the worktree is gone: %v", err)
+	if content := readFile(t, worktree.Path, "feature.txt"); content != "implemented, and more\n" {
+		t.Fatalf("feature.txt = %q, want the replayed change untouched", content)
 	}
 }
