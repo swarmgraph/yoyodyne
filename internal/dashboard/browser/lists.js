@@ -104,6 +104,7 @@ const lists = [
   blockedGroup("Waiting on the development manager", "development-manager", 50),
   problemKind("Slowed", "degraded", 12),
   panelList("Program managers", "managers-list", 50),
+  panelList("Items the operator raised on purpose", "raised-items", 50),
   heldEntry("Merge queue for main", "queues-list", 63),
   heldEntry("MCP calls by tool", "mcp-list", 51),
 ];

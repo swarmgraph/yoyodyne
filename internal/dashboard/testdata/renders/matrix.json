@@ -360,7 +360,8 @@
       "throughput": "empty",
       "managers": "empty",
       "reports": "ready",
-      "interventions": "ready"
+      "interventions": "ready",
+      "raised": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -945,6 +946,50 @@
       "managers": "ready",
       "reports": "ready",
       "interventions": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "raised": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready",
+      "raised": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "raised-unreadable": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready",
+      "raised": "error"
     },
     "popups": {
       "grouping": "closed",

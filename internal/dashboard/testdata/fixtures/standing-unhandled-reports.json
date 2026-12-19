@@ -37,6 +37,12 @@
     "recorded": true,
     "floor": "a floor: only what the harness recorded"
   },
+  "raised_items": {
+    "items": [
+      { "work_item_id": "yoyodyne-ifd.435.40", "title": "MCP calls through the harness", "status": "open", "priority": 1, "raised_at": "2026-09-10T15:57:00Z", "words": "speed up the MCP pieces", "conversation": "chat-91253e0e", "after_turn": 5464, "ahead": ["yoyodyne-ifd.210", "yoyodyne-ifd.222"], "ahead_count": 2, "last_word": "2026-09-10T15:57:00Z", "silent": 771489000000000, "says": "(P1, raised-by-operator) MCP calls through the harness (yoyodyne-ifd.435.40); raised by him at 2026-09-10 08:57 PDT, saying \"speed up the MCP pieces\"; it stands ahead of 2 items waiting in the queue now; his last word on it was 8 days ago" },
+      { "work_item_id": "yoyodyne-ifd.188", "title": "The goals document gains a legibility clause", "status": "in_progress", "priority": 0, "ahead_count": 0, "says": "(P0, raised-by-operator) The goals document gains a legibility clause (yoyodyne-ifd.188), being worked on; it carries the raised-by-operator label but no note saying when he raised it or in what words could be read; it stands ahead of nothing waiting in the queue now" }
+    ]
+  },
   "startable": 0,
   "admitted_items": [],
   "startable_items": [],
