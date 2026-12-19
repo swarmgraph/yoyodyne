@@ -4112,8 +4112,14 @@ pulling:
 		// because the two are otherwise the same silence — and marked on the
 		// drain as well as said, so the read model names the poll as the session
 		// restarting rather than as an idle session over a queue with work in it.
+		// A pull that goes on into its free seats ends any hold on them, so the
+		// move's held time is counted from the hold that leads to the restart.
 		noticeMove()
-		if remaining, declined := drain.declinesDeveloperStarts(pull.Poll, s.now()); declined {
+		boundIn, declined := drain.declinesDeveloperStarts(pull.Poll, s.now())
+		if !declined {
+			drain.pulling()
+		}
+		if remaining := boundIn; declined {
 			drain.paused(s.now())
 			pullSlots.say(pullSlots.ruleAccount("the session is restarting onto a newly deployed build, so it starts nothing new into a free slot and the session that comes back fills it"))
 			schedule.Drain.Skipped++
@@ -8206,14 +8212,39 @@ func (d redeployDrain) checksCeiling() time.Time {
 // reached marks the bound as having run out, however that was found.
 func (d *redeployDrain) reached() { d.boundReached = true }
 
-// paused marks the first moment the session held anything back for the move:
+// paused marks the moment the restart began holding work back for the move:
 // a pull into a free seat it declined, a recurring pass or merge queue pass it
-// did not start, or a run it stopped. What the move cost is reckoned from it
-// (runstate.BuildMoves), so later moments leave it as it is.
+// did not start, or a run it stopped. What the move held is reckoned from it
+// (runstate.BuildMoves), so later moments of the same hold leave it as it is.
 func (d *redeployDrain) paused(now time.Time) {
 	if d.active && d.pausedSince.IsZero() {
 		d.pausedSince = now
 	}
+}
+
+// pulling is the session going on pulling into a free seat while it drains,
+// which ends any hold paused marked: starts are not held, so the move is not
+// holding work back, and the hold that leads to the restart is counted from
+// when it begins again rather than from a hold that ended. A seat left empty a
+// poll before the bound and then filled again while the move waits for a
+// merge queue check is the case this keeps out of the count.
+func (d *redeployDrain) pulling() { d.pausedSince = time.Time{} }
+
+// waitingOnQueue reports the restart, past the bound, waiting for a merge
+// queue candidate's check to finish. The restart cannot come before that
+// check ends, and the move never cuts it off for a free seat, so a seat left
+// empty meanwhile would only be idle: developer runs go on starting, and the
+// hold on new starts begins with the restart itself.
+func (d redeployDrain) waitingOnQueue() bool {
+	if !d.boundReached {
+		return false
+	}
+	for _, wait := range d.checkWaits {
+		if wait.Queue != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // promoted records how many hosted runs a look past the bound left going at
@@ -8278,9 +8309,12 @@ func (d redeployDrain) declinesStarts(poll time.Duration, now time.Time) (time.D
 // meanwhile is a slot idle with work waiting. A run started then is at its
 // developer attempt, which the session leaves going until nothing of that
 // kind is left and then stops for the session that comes back to continue
-// (stopHosted).
+// (stopHosted). The same holds while the restart waits for a merge queue
+// candidate's check (waitingOnQueue): the runs started then are left working
+// beside the session's others until that check ends, and are stopped with
+// them for the restart.
 func (d redeployDrain) declinesDeveloperStarts(poll time.Duration, now time.Time) (time.Duration, bool) {
-	if d.boundReached && d.unstoppable > 0 {
+	if d.boundReached && (d.unstoppable > 0 || d.waitingOnQueue()) {
 		return 0, false
 	}
 	return d.declinesStarts(poll, now)
@@ -8757,10 +8791,9 @@ func (s Scheduler) waitForRunningCheck(state runstate.State, index int, landings
 }
 
 // idleBesideCheckWaits is how many developer slots are sitting empty with work
-// for them while the session, past its drain bound, waits for a running check:
-// one in a run it hosts, or a merge queue candidate's. It is nothing where no
-// such wait is going on, and nothing where giving the wait up would not let
-// the restart follow at the next look.
+// for them while the session, past its drain bound, waits for a check running
+// in a run it hosts. It is nothing where no such wait is going on, and nothing
+// where giving the wait up would not let the restart follow at the next look.
 //
 // Two kinds of slot count. One is a free slot while work waits for it and
 // nothing — the intake hold or the operator's pause — stops it being started:
@@ -8777,17 +8810,17 @@ func (s Scheduler) waitForRunningCheck(state runstate.State, index int, landings
 // hour, and past the bound nothing new is started while it runs, so no other
 // slot can be filled. That trade is the wrong way round whenever a slot is
 // empty with work for it, so the wait is given up and the new build fills the
-// slot. For a merge queue candidate the cost is higher — its checks count only
-// whole, so every check in its stage runs again — and it is paid for the same
-// reason.
+// slot.
 //
 // Giving the wait up gains nothing while the restart is held by something else
 // too: a promotion or a document landing still going, which is never stopped
 // part-way, or a hosted run not yet at a phase it can be stopped at. In that
 // case the check is left to finish, and a free slot is filled meanwhile by the
 // old build (redeployDrain.declinesDeveloperStarts) rather than by cutting it.
+// The same is true while a merge queue candidate's check is waited for: the
+// move never cuts that check off, and the old build fills free seats meanwhile.
 func (s Scheduler) idleBesideCheckWaits(ctx context.Context, drain *redeployDrain, pull Pull, occupied map[string]runstate.State, gone map[string]bool, mine map[string]int, hosted map[int]context.CancelCauseFunc, free int, closed bool, claimed []beads.WorkItem, claimedRead bool, keptDue func() bool) int {
-	if len(drain.checkWaits) == 0 || drain.unstoppable > 0 {
+	if len(drain.checkWaits) == 0 || drain.unstoppable > 0 || drain.waitingOnQueue() {
 		return 0
 	}
 	if drain.unready > 0 {
