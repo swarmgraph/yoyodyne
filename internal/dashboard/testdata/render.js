@@ -452,6 +452,22 @@ outsideReports.blocked_groups.filter((group) => group.key === "harness-fault").f
 // the one fixture that records any, which the long sample borrows too.
 const interventions = fixture("standing-unhandled-reports").owner_interventions;
 
+// Two items the operator raised, in the words the read model gives them.
+const raisedItems = {
+  items: [
+    {
+      work_item_id: "yoyodyne-ifd.435.40", title: "MCP calls through the harness", status: "open", priority: 1,
+      raised_at: "2026-11-10T15:57:00Z", words: "speed up the MCP pieces", conversation: "chat-91253e0e", after_turn: 5464,
+      ahead: ["yoyodyne-ifd.210", "yoyodyne-ifd.222"], ahead_count: 2, last_word: "2026-11-10T15:57:00Z",
+      says: "yoyodyne-ifd.435.40 (P1, open) MCP calls through the harness; raised by him at 2026-11-10 15:57 UTC, saying \"speed up the MCP pieces\"; ahead of 2 items now: yoyodyne-ifd.210, yoyodyne-ifd.222; his last word on it was 8 days ago",
+    },
+    {
+      work_item_id: "yoyodyne-ifd.188", title: "The goals document gains a legibility clause", status: "in_progress", priority: 0, ahead_count: 0,
+      says: "yoyodyne-ifd.188 (P0, in_progress) The goals document gains a legibility clause; it carries the raised-by-operator label but no note saying when he raised it or in what words could be read; ahead of nothing in the queue now",
+    },
+  ],
+};
+
 const pages = [
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
@@ -532,6 +548,11 @@ const pages = [
   // log could not be read: the day and four weeks as the model words them,
   // and a log that could not be read.
   { name: "interventions", token: "t", standing: ok(Object.assign(fixture("standing-busy"), { owner_interventions: interventions })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  // The items the operator raised on purpose, shown only where an item
+  // carries the label or the work items could not be read: one line each as
+  // the model words it, and a tracker that could not be read.
+  { name: "raised", token: "t", standing: ok(Object.assign(fixture("standing-busy"), { raised_items: raisedItems })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "raised-unreadable", token: "t", standing: ok(Object.assign(fixture("standing-busy"), { raised_items: { items: [], problem: "the items the operator raised could not be read: list open work items: bd timed out" } })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "interventions-unreadable", token: "t", standing: ok(Object.assign(fixture("standing-busy"), { owner_interventions: { day: {}, weeks: [], entries: [], recorded: false, floor: "", problem: "the intervention log could not be read: open interventions.jsonl: permission denied" } })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
 ];
 
@@ -874,7 +895,7 @@ async function run(scenario, shared) {
   // A section shown only where the product has what it lists is dropped from
   // the render and the matrix while it is hidden, so a page without it renders
   // exactly as it did before the section existed.
-  const shownWhenPresent = ["reports", "queues", "interventions", "mcp"];
+  const shownWhenPresent = ["reports", "queues", "interventions", "raised", "mcp"];
   const popups = ["grouping", "card", "report", "decide"];
   sections.forEach((id) => {
     matrix.sections[id] = document.getElementById(id).getAttribute("data-state");
@@ -1056,8 +1077,8 @@ async function main() {
     if (scenario.name === "summary-hidden" || scenario.name === "busy") {
       const hidden = scenario.name === "summary-hidden";
       const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
-      const optional = ["reports", "queues", "interventions", "mcp"];
-      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "mcp"]
+      const optional = ["reports", "queues", "interventions", "raised", "mcp"];
+      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp"]
         .filter((id) => !(hidden && id === "summary"))
         .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);

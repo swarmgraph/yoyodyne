@@ -54,13 +54,13 @@ var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "fact
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
 // was before they existed: the reports not yet handled, the merge queues, the
-// operator's interventions, and the MCP calls. Each opens hidden in its loading
+// operator's interventions, the items he raised on purpose, and the MCP calls. Each opens hidden in its loading
 // state, carries the same four states as the rest, and is left out of a
 // scenario's render and matrix while it is hidden.
-var shownWhenPresent = []string{"reports", "queues", "interventions", "mcp"}
+var shownWhenPresent = []string{"reports", "queues", "interventions", "raised", "mcp"}
 
 // pageOrder is every section in the order the page carries them.
-var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "mcp"}
+var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -1318,6 +1318,17 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"last 24 hours: 1 ask, 1 message, no hand steps",
 			"two weeks before: 1 ask, no messages, no hand steps",
 		},
+		// The items the operator raised on purpose, in their own section where
+		// any carries the label: one line each, with his words and what it
+		// stands ahead of, as the model words it; and a tracker that could not
+		// be read, said as that.
+		"raised": {
+			`<h2 id="raised-heading">Items the operator raised on purpose</h2>`,
+			"Raised items (2)",
+			`saying "speed up the MCP pieces"; ahead of 2 items now: yoyodyne-ifd.210, yoyodyne-ifd.222; his last word on it was 8 days ago`,
+			"it carries the raised-by-operator label but no note saying when he raised it",
+		},
+		"raised-unreadable":        {`<p id="raised-problem" class="problem">Could not be read: the items the operator raised could not be read: list open work items: bd timed out</p>`},
 		"interventions-unreadable": {`<p id="interventions-problem" class="problem">Could not be read: the intervention log could not be read: open interventions.jsonl: permission denied</p>`},
 		"outside-epics-reports": {
 			"Reports not yet handled: 1, not counting 1 outside the open epics",

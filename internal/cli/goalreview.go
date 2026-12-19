@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
@@ -38,7 +39,8 @@ func (s goalReviewSource) Read(ctx context.Context) (goalreview.Reading, error) 
 }
 
 // goalReviewReading is the goals in force and every item, each carrying the
-// goal its attribution resolves to.
+// goal its attribution resolves to, and each item the operator raised carrying
+// its raising as backlog.Raised reads it for every view of raised items.
 func goalReviewReading(goals goal.Set, items []beads.WorkItem) goalreview.Reading {
 	var reading goalreview.Reading
 	for _, stated := range goals.Goals {
@@ -46,6 +48,10 @@ func goalReviewReading(goals goal.Set, items []beads.WorkItem) goalreview.Readin
 			continue
 		}
 		reading.Goals = append(reading.Goals, goalreview.Goal{Reference: stated.Reference(), Statement: stated.Statement})
+	}
+	raised := make(map[string]backlog.RaisedItem)
+	for _, item := range backlog.Raised(items) {
+		raised[item.ID] = item
 	}
 	for _, item := range items {
 		read := goalreview.Item{
@@ -58,6 +64,15 @@ func goalReviewReading(goals goal.Set, items []beads.WorkItem) goalreview.Readin
 		}
 		if attribution := goals.AttributionOf(item.Notes, item.GoalWitness); attribution.Resolved() {
 			read.Serves = attribution.Goal.Reference()
+		}
+		if raising, found := raised[item.ID]; found {
+			read.Raising = &goalreview.Raising{
+				NoteRead: raising.NoteRead,
+				At:       raising.Raising.At,
+				Words:    raising.Raising.Words,
+				Ahead:    raising.AheadCount(),
+				Named:    append([]string(nil), raising.Ahead...),
+			}
 		}
 		reading.Items = append(reading.Items, read)
 	}
