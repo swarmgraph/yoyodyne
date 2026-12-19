@@ -551,12 +551,16 @@ This repository's `make race` and `make race-macos` read it
 (`scripts/rerun-failing.sh`). Where that
 second run passes, the tests fail under load rather than on the commit: the run
 is recorded as passed, `yoyo status` names them, and a warning names them with
-both runs' results. Such a run is not a clean run: the last clean commit that
+both runs' results. Where the same test did that in another run on this machine
+within the seven days before, the report is critical instead, naming both
+commits and when each run started. Such a run is not a clean run: the last clean commit that
 `yoyo status` and a later failure's report name stays the last commit whose run
-passed on its first try. Where it fails again, or where the failure named no test and
-so is not run again, the run files a critical report naming the commit, both
+passed on its first try. Where it fails again, where the failure named no test and
+so is not run again, or where the second run could not be made, the run files a
+critical report saying which of these happened and naming the commit, both
 runs' failing tests, the last commit the checks passed on at the first try, and the commits that
-landed between them. Either way the next run waits for the branch to move. A check that could not run is recorded as
+landed between them. It calls the failure reliability work and leaves its
+priority to the Lead Product Manager. Either way the next run waits for the branch to move. A check that could not run is recorded as
 such, files a warning naming the commit and the reason (once for a stretch of
 tries on one commit), and is tried again ten minutes later rather than at the
 next interval; the regular schedule is unchanged. Before each run, anything an

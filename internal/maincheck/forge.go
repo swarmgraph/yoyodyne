@@ -427,7 +427,7 @@ func (c *Check) reportForgeFailure(ctx context.Context, run runstate.MainCheckRu
 			message += " " + between
 		}
 	}
-	message += " The forge runs each check on a machine of its own, so this is not a test failing under load here. It blocks reliable execution, so it is reliability work at priority 0, and more work landing on this branch lands on it."
+	message += " The forge runs each check on a machine of its own, so this is not a test failing under load here. It blocks reliable execution, so it is reliability work; its priority is the Lead Product Manager's to set under the operating rules. More work landing on this branch lands on it."
 	id, err := report.NewID()
 	if err != nil {
 		return "", err
