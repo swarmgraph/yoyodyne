@@ -334,6 +334,13 @@ func (m Metered) line(request backend.RunRequest, result backend.RunResult, err 
 	if result.ModelUsageReported {
 		line.Models = append([]backend.ModelUsage(nil), result.ModelUsage...)
 	}
+	// A call that failed is marked as one, whatever it cost: the money below is
+	// recorded the same way either way, and the mark is what lets a reader count
+	// what failed calls cost.
+	if err != nil || result.IsError {
+		line.Failed = true
+		line.Failure = failureReason(result, err)
+	}
 	// The provider names the backend that served the invocation, which is the
 	// same one the configuration named. It is preferred where it is there because
 	// it is what actually ran, and the configured one is what a result that never
@@ -460,6 +467,16 @@ func unknownReason(err error) string {
 	// The bound cuts the tail of a message, and never a rune in half: a line the
 	// store would refuse for being unreadable is a spend lost to a long error.
 	return oneline.Bound("the invocation failed before the provider reported what it cost: "+err.Error(), runstate.MaxSpendUnknownBytes)
+}
+
+// failureReason says why a call failed, in the adapter's error where there is
+// one and the provider's own account of the ending otherwise.
+func failureReason(result backend.RunResult, err error) string {
+	said := result.DescribeFailure()
+	if err != nil {
+		said = err.Error()
+	}
+	return oneline.Bound(said, runstate.MaxSpendFailureBytes)
 }
 
 func (m Metered) clock() execution.Clock {

@@ -397,6 +397,12 @@ type streamParser struct {
 	// could read as an event. An unreadable line before that is held as plain
 	// stdout above as well as recorded; one after it is only recorded.
 	sawEnvelope bool
+	// lines counts the stdout lines handed to the parser, cut ones included, so
+	// a line it cannot read is recorded with its place in the stream, and
+	// lineMasked says the harness's secret masking changed the line being parsed
+	// (execution.Output.Masked).
+	lines      int
+	lineMasked bool
 	// unrecognized is the type of the first event this parser read and did not
 	// know, ahead of any terminal. A stream that then ends with no terminal is
 	// most likely one written in a vocabulary this adapter does not speak, and
@@ -428,6 +434,14 @@ func newStreamParser(runID string, role domain.AgentRole, lastSequence uint64, c
 	}
 }
 
+// ParseOutput parses one stdout line as the runner handed it over, which says
+// whether the harness's masking changed it on the way.
+func (p *streamParser) ParseOutput(output execution.Output) error {
+	p.lineMasked = output.Masked
+	defer func() { p.lineMasked = false }()
+	return p.ParseLine(output.Text)
+}
+
 // ParseLine reads one line of the provider's stream.
 //
 // A line this parser cannot read is recorded rather than fatal, which is where
@@ -441,20 +455,31 @@ func newStreamParser(runID string, role domain.AgentRole, lastSequence uint64, c
 // same reason stderr is held: a CLI that refuses an expired login before it
 // writes anything structured may say so there, and what it said is read once
 // the stream has ended without a terminal — see ObservePlainOutput.
+//
+// Every unreadable line is recorded with its place in the stream. One after an
+// event is also marked as the anomaly it is, with the reason and whether the
+// harness's masking had changed it, as the Claude Code adapter records one.
 func (p *streamParser) ParseLine(line string) error {
+	p.lines++
 	if strings.TrimSpace(line) == "" {
 		return nil
 	}
 	message, readable := decodeMessage(line)
 	if !readable {
 		text := p.redactor.Redact(line)
+		payload := map[string]any{
+			"stream": execution.StreamStdout,
+			"line":   p.lines,
+			"text":   truncate(text),
+		}
 		if !p.sawEnvelope {
 			keepPlain(&p.stdout, text)
+		} else {
+			payload["anomaly"] = execution.UndecodableLineAnomaly
+			payload["error"] = "the line is not an event this adapter can read"
+			payload["changed_by_harness"] = p.lineMasked
 		}
-		return p.emit(execution.EventProcessOutput, map[string]any{
-			"stream": execution.StreamStdout,
-			"text":   truncate(text),
-		})
+		return p.emit(execution.EventProcessOutput, payload)
 	}
 	p.sawEnvelope = true
 	p.redactMessage(&message)
@@ -643,9 +668,11 @@ func (p *streamParser) SawUsageLimit() bool {
 // and the invocation is answered the way every other lost terminal already is;
 // the anomaly in the log is what says why the terminal is missing.
 func (p *streamParser) RecordTruncatedLine(output execution.Output) error {
+	p.lines++
 	return p.emit(execution.EventProcessOutput, map[string]any{
 		"stream":  output.Stream,
 		"anomaly": truncatedStreamLine,
+		"line":    p.lines,
 		"text":    truncate(p.redactor.Redact(output.Text)),
 	})
 }

@@ -1356,7 +1356,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 				}
 				return
 			}
-			if parseErr := parser.ParseLine(output.Text); parseErr != nil {
+			if parseErr := parser.ParseOutput(output); parseErr != nil {
 				parseErrors = append(parseErrors, parseErr)
 			}
 			return
@@ -1401,7 +1401,10 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		if outage, missing := backend.ProgramMissingOutage(err); missing {
 			return backend.RunResult{Backend: b.provider(), IsError: true, ProviderOutage: outage, LastEvent: request.LastSequence}, fmt.Errorf("run Claude Code: %w", err)
 		}
-		if parser.SawResult() {
+		// A process that already reported what it used, priced at its terminal
+		// or on its model responses before one, is handed back with that usage,
+		// so a failed call still records what it cost.
+		if parser.SawResult() || parser.ReportedUsage() {
 			return failed(), fmt.Errorf("run Claude Code: %w", err)
 		}
 		return backend.RunResult{}, fmt.Errorf("run Claude Code: %w", err)
