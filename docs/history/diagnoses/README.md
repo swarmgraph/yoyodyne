@@ -59,6 +59,7 @@ intent or as a description of how the product works now.
 - [Decided entries filled the list's window](yoyodyne-ifd-428-38-decided-entries-filled-the-docket-window.md)
 - [Re-runs that named stoppages already re-run](yoyodyne-ifd-428-39-unattempted-carry-outs.md)
 - [A re-run refused thirty-nine times with nothing saying so](yoyodyne-ifd-428-52-decision-on-an-undocketed-run.md)
+- [Landed changes that came back to the list undecided](yoyodyne-ifd-429-287-landed-entries-came-back.md)
 - [A decided re-run that read as refused for full slots](yoyodyne-ifd-428-99-36-decided-rerun-refused-for-slots.md)
 - [What starts the development manager's sessions and what fills them](yoyodyne-ifd-430-93-development-manager-sessions.md)
 - [Check timeout recovery needs an architectural decision](yoyodyne-ifd-429-41-check-timeout-policy-prerequisite.md)
