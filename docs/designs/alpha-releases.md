@@ -10,27 +10,30 @@ covers:
     - scripts/cut-release.sh
     - scripts/cut-release-test.sh
     - scripts/release-body.sh
-checked_at: 3117a9627569914262a3dba28b361be4967b8436
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+built: proposed
 parent: releases
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T17:07:58.183101Z
-    reason: 'yoyodyne-ihd7.8: records the code this design covers, the three release scripts it rests on and the tests beside two of them, listed at main e7a1195edec4. The section is resent word for word; nothing the design says changes. The release workflow and the harness''s cut code are left out until read.'
+    at: 2026-12-19T01:08:03.176393Z
+    reason: The design said the tag pattern in all three scripts widens to accept an alpha suffix, which reads against the releases part's rule that a release tag is vMAJOR.MINOR.PATCH and nothing else. At main cb643b7468cd the scripts still accept only final tags and nothing is built. The design now says plainly that it is proposed, that it changes that rule, and that the part is revised with the build. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-08T11:25:46.539587Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5635, for document-5635.1 under the automatic approval policy
+    at: 2026-12-19T01:08:03.176393Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 34, for document-34.1 under the automatic approval policy
 ---
 # Releases go out first as alphas
 
-Part of: releases
+Part of: overview > releases
 
 Today every release tag is a final version, `vX.Y.Z`, and the next release's notes are drafted once and then go stale: `docs/releases/v0.6.0.md` was drafted on September 23 and never refreshed while hundreds of items closed after it. The operator asked on November 9 for a clear list of changes to try by hand before a release goes from alpha to its final tag. This design says how releases are numbered, how their notes stay current without a role spending a turn on it, where the review list lives and who writes it, how the operator marks it done, and how the release cut reads that mark.
+
+None of it is built yet. The scripts at main cb643b7468cd accept only final tags, and the releases part's rule that a release tag is `vMAJOR.MINOR.PATCH` and nothing else still holds until the first build piece lands. That piece changes the rule, so the releases part is revised in the same change as the scripts.
 
 It serves the goal of a traceable chain from the brief to verification: the final tag of a release names a commit somebody tried by hand, and the notes say which changes were tried. It is held to the standing goals of plain language and near autonomy: everything here runs without a person except the one step the operator keeps for himself on purpose.
 
@@ -41,7 +44,7 @@ It rests on the release scripts as they stand at main 451a37d7: `scripts/release
 - A release is still decided by the Lead Product Manager and still has a version, `vX.Y.Z`, which she chooses as she does today.
 - Before its final tag, a release is cut as one or more alphas: `vX.Y.Z-alpha.1`, `vX.Y.Z-alpha.2`, and so on, numbered from 1 with no gaps. The next alpha number is the highest alpha tag of that version on origin plus one.
 - The final tag is `vX.Y.Z`, as today.
-- The tag pattern in all three scripts widens to accept exactly one suffix: a literal `-alpha.` followed by a number with no leading zero. Nothing else is accepted, so the output of `git describe`, which the narrow pattern exists to refuse, is still refused.
+- Today the tag pattern in the notes script and the cut script accepts a final tag only. Once built, the pattern in all three scripts accepts exactly one suffix: a literal `-alpha.` followed by a number with no leading zero. Nothing else is accepted, so the output of `git describe`, which the narrow pattern exists to refuse, is still refused. The releases part's rule on the tag format is revised to say this when the scripts change, so the part and the scripts never disagree.
 - The previous release, which bounds what the notes cover, is the newest final tag the range can reach. Alpha tags are skipped when finding it, so every alpha's notes and the final notes cover everything since the last final release.
 - The release workflow publishes an alpha's page marked as a prerelease, so the forge does not offer it as the latest release.
 
@@ -110,7 +113,7 @@ The releases guide, `docs/releases/README.md`, changes to say:
 
 ## Build pieces
 
-1. The three release scripts accept an alpha tag in exactly the shape of section 1, skip alpha tags when finding the previous release, and the release workflow publishes an alpha page as a prerelease. Tests cover an alpha tag, a refused version from `git describe`, and a range that skips alphas.
+1. The three release scripts accept an alpha tag in exactly the shape of section 1, skip alpha tags when finding the previous release, and the release workflow publishes an alpha page as a prerelease. Tests cover an alpha tag, a refused version from `git describe`, and a range that skips alphas. The same change revises the releases part's rule on how a release tag is spelled.
 2. The drafting script renders one line per item when asked, and renders the review list from the three fixed notes of section 4, marking entries with no line on how to try them. A test holds the three note openings against what the harness's writers produce, as the test for the admission lines does today.
 3. After each confirmed landing, the harness redraws the next release's notes into its state directory with no provider call. `yoyo release notes` prints them and the dashboard shows them, with the time drawn and the commit covered.
 4. The operator's mark: the command and dashboard button of section 5, recorded as his act, refused while an entry lacks its line, and listed with the alpha and its entries on what waits on him.
