@@ -10,10 +10,13 @@
 // skipped. A message from a sender the query does not list is recorded as
 // ignored, with its key and sender and nothing of its text.
 //
-// Nothing here reads a message's text with a model, starts work, or asks
-// anybody anything: those are later pieces of the same design. What this
-// package settles is that every message a query returns is written down once,
-// and that the query keeps moving forward whatever its source does.
+// The message reader then reads what a query recorded (reader.go): a session
+// the harness starts outside the six roles, whose one decision about each
+// message is recorded here. Nothing here starts work or asks anybody anything:
+// those are later pieces of the same design. What this package settles is that
+// every message a query returns is written down once, that the query keeps
+// moving forward whatever its source does, and that each message is read
+// within the query's limits and decided once.
 package intake
 
 // The intake record (record.go). Everything is one stream of lines, appended
@@ -40,6 +43,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -83,6 +87,32 @@ const (
 	KindWindow Kind = "window"
 	// KindNarrowed is an answer that was cut, halving the next window.
 	KindNarrowed Kind = "narrowed"
+
+	// The message reader's lines (reader.go).
+
+	// KindReaderStarted is one start of the message reader on a message,
+	// written before the provider is called, so every start is counted even
+	// where the process dies during the call.
+	KindReaderStarted Kind = "reader_started"
+	// KindDecided is the decision a reading came to: the reader's own block,
+	// or a question the harness wrote itself because the reader's replies
+	// could not be read.
+	KindDecided Kind = "decided"
+	// KindEnded is a message whose handling ended without a decision, such as
+	// one that waited seven counted days past the query's daily limits.
+	KindEnded Kind = "ended"
+	// KindReaderHeld is a day on which a reading pass found the operator's
+	// pause or the intake hold on; such a day does not count toward the seven.
+	KindReaderHeld Kind = "reader_held"
+	// KindLimited is a day on which a reading pass left messages unread
+	// because the query's limit for a run or a day was reached.
+	KindLimited Kind = "limited"
+	// KindLimitWarned is the one warning of the day that messages ended as
+	// ignored over the daily limit.
+	KindLimitWarned Kind = "limit_warned"
+	// KindRules is a change in whether the query's rules document stands
+	// reported as unreadable, with the commit it was reported at.
+	KindRules Kind = "rules"
 )
 
 // Phase is which of a run's two lines a run line is.
@@ -136,6 +166,10 @@ const (
 // is ignored.
 const ReasonSenderNotListed = "sender not listed"
 
+// ReasonOverDailyLimit is why a message that waited seven counted days past
+// the query's daily limits is ignored.
+const ReasonOverDailyLimit = "over the daily limit"
+
 // Line is one line of the record. Which fields are set depends on its kind.
 type Line struct {
 	SchemaVersion int              `json:"schema_version"`
@@ -167,8 +201,23 @@ type Line struct {
 	Skipped    bool      `json:"skipped,omitempty"`
 
 	// A message line holds the message; a returned line holds its key, its
-	// number, and the digest of its text where that changed.
+	// number, and the digest of its text where that changed. A reader's line
+	// and an ended line hold its key and number, and an ended line its ending.
 	Message *Message `json:"message,omitempty"`
+
+	// A reader_started or decided line: the reading it belongs to, which start
+	// of the reader on the message this is, and the rules commit, provider and
+	// model it was read under.
+	Reading  string `json:"reading,omitempty"`
+	Attempt  int    `json:"attempt,omitempty"`
+	Commit   string `json:"commit,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
+	// Decided is what a decided line decided.
+	Decided *Decided `json:"decided,omitempty"`
+	// RulesReported is, on a rules line, the commit the query's rules document
+	// was reported unreadable at, and empty once it reads again.
+	RulesReported string `json:"rules_reported,omitempty"`
 }
 
 // Seconds is a duration kept as whole seconds.
@@ -232,7 +281,23 @@ type Recorded struct {
 	// which differs from Digest when it was edited after it was recorded. It is
 	// noted and nothing more: an edited message is not read again.
 	LatestDigest string
+	// Starts is how many times the message reader was started on it, and
+	// StartDays the days, by Day, it was started on.
+	Starts    int
+	StartDays []string
+	// Decided is the decision its reading came to, and nil while it has none.
+	Decided *Decided
 }
+
+// Waiting reports a message still to be read: one from a listed sender whose
+// handling has neither ended nor come to a decision.
+func (r Recorded) Waiting() bool {
+	return r.Ending == "" && r.Decided == nil
+}
+
+// Day is the day a moment falls on, as the daily limits count days: the date
+// in UTC.
+func Day(at time.Time) string { return at.UTC().Format("2006-01-02") }
 
 // QueryState is what one query's lines come to.
 type QueryState struct {
@@ -258,6 +323,16 @@ type QueryState struct {
 	// many of those were ignored because their sender is not listed.
 	Messages int
 	Ignored  int
+	// HeldDays are the days a reading pass found the operator's pause or the
+	// intake hold on, LimitedDays the days one left messages unread for the
+	// query's limits, and LimitWarned the last day the warning about messages
+	// ended over the daily limit was filed.
+	HeldDays    map[string]bool
+	LimitedDays map[string]bool
+	LimitWarned string
+	// RulesReported is the commit the rules document stands reported
+	// unreadable at, and empty while no such report stands.
+	RulesReported string
 }
 
 // Window is a stretch of time a query asked for.
@@ -356,6 +431,44 @@ func (s *State) apply(line Line) {
 		if line.Message.Ending == EndingIgnored && line.Message.EndingReason == ReasonSenderNotListed {
 			query.Ignored++
 		}
+	case KindReaderStarted, KindDecided, KindEnded:
+		if line.Message == nil {
+			return
+		}
+		existing, ok := s.Messages[line.Message.Key()]
+		if !ok {
+			return
+		}
+		switch line.Kind {
+		case KindReaderStarted:
+			existing.Starts++
+			if day := Day(line.At); !slices.Contains(existing.StartDays, day) {
+				existing.StartDays = append(existing.StartDays, day)
+			}
+		case KindDecided:
+			if existing.Decided == nil && line.Decided != nil {
+				decided := *line.Decided
+				existing.Decided = &decided
+			}
+		case KindEnded:
+			if existing.Ending == "" {
+				existing.Ending, existing.EndingReason = line.Message.Ending, line.Message.EndingReason
+			}
+		}
+	case KindReaderHeld:
+		if query.HeldDays == nil {
+			query.HeldDays = map[string]bool{}
+		}
+		query.HeldDays[Day(line.At)] = true
+	case KindLimited:
+		if query.LimitedDays == nil {
+			query.LimitedDays = map[string]bool{}
+		}
+		query.LimitedDays[Day(line.At)] = true
+	case KindLimitWarned:
+		query.LimitWarned = Day(line.At)
+	case KindRules:
+		query.RulesReported = line.RulesReported
 	case KindReturned:
 		if line.Message == nil {
 			return
