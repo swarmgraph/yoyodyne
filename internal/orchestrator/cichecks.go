@@ -547,11 +547,11 @@ func frontLines(text string, limit int) (string, bool) {
 		return text, false
 	}
 	cut := limit
-	if newline := strings.LastIndexByte(text[:limit], '\n'); newline > 0 {
-		cut = newline
-	}
 	for cut > 0 && !utf8.RuneStart(text[cut]) {
 		cut--
+	}
+	if newline := strings.LastIndexByte(text[:cut], '\n'); newline > 0 {
+		cut = newline
 	}
 	return text[:cut], true
 }
