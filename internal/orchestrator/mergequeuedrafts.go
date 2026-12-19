@@ -172,16 +172,9 @@ func (q *queuePromotion) markReady(ctx context.Context) (bool, error) {
 // harness's own is, and recorded as the person's (land).
 func (q *queuePromotion) mergedByAPerson(ctx context.Context, state publish.DraftState) error {
 	attempt := q.attempt()
-	if attempt.MarkedReady == nil && attempt.UnreadyMergeReported == nil {
-		if q.reportUnreadyMerge(state, attempt.Candidate) {
-			at := q.now()
-			attempt.UnreadyMergeReported = &at
-			if err := q.save(); err != nil {
-				return err
-			}
-		} else {
-			q.outcome.Unreported = fmt.Sprintf("pull request %d was merged by %s before the harness marked it ready, and the critical report saying so could not be kept",
-				state.Number, mergedByWords(state.MergedBy))
+	if attempt.MarkedReady == nil {
+		if err := q.reportUnreadyMergeOnce(state, attempt.Candidate); err != nil {
+			return err
 		}
 	}
 	q.personMerge = &state
@@ -212,33 +205,43 @@ func (q *queuePromotion) personMerged(ctx context.Context) (publish.DraftState, 
 	return state, true
 }
 
-// candidateMergedOutside ends the turn of an entry with no promotion under way
-// whose candidate pull request was merged anyway, as landed outside the queue.
-// A merge of a request the harness never marked ready is reported. It reports
-// whether it ended the turn. A GitHub that cannot be read holds nothing up.
-func (q *queuePromotion) candidateMergedOutside(ctx context.Context) (bool, error) {
-	if q.p.Drafts == nil {
-		return false, nil
-	}
-	number, markedReady := 0, false
+// candidatePullRequest is the entry's candidate pull request, if one was ever
+// opened for it on its candidate branch: by a landing attempt, or by the
+// worker's push for GitHub's checks. markedReady says the newest attempt
+// that opened it marked it ready. Zero is none.
+func (q *queuePromotion) candidatePullRequest() (number int, markedReady bool, err error) {
 	for _, attempt := range q.landing.Attempts {
 		if attempt.PullRequest > 0 && attempt.Path != runstate.MergeQueueLandThroughForgeQueue {
 			number = attempt.PullRequest
 			markedReady = attempt.MarkedReady != nil
 		}
 	}
-	if number == 0 {
-		generations, err := q.p.Queue.Generations(q.key, q.entry.EntryID)
-		if err != nil {
-			return false, nil
-		}
-		for _, generation := range generations {
-			if generation.ForgePush != nil && generation.ForgePush.PullRequest > 0 {
-				number = generation.ForgePush.PullRequest
-			}
+	if number > 0 {
+		return number, markedReady, nil
+	}
+	generations, err := q.p.Queue.Generations(q.key, q.entry.EntryID)
+	if err != nil {
+		return 0, false, fmt.Errorf("read the generations of merge queue entry %d for its pull request: %w", q.entry.Order, err)
+	}
+	for _, generation := range generations {
+		if generation.ForgePush != nil && generation.ForgePush.PullRequest > 0 {
+			number = generation.ForgePush.PullRequest
 		}
 	}
-	if number == 0 {
+	return number, false, nil
+}
+
+// candidateMergedOutside ends the turn of an entry with no promotion under way
+// whose candidate pull request was merged anyway, as landed outside the queue.
+// A merge of a request the harness never marked ready is reported, once. It
+// reports whether it ended the turn. A GitHub or a record that cannot be read
+// holds nothing up.
+func (q *queuePromotion) candidateMergedOutside(ctx context.Context) (bool, error) {
+	if q.p.Drafts == nil {
+		return false, nil
+	}
+	number, markedReady, err := q.candidatePullRequest()
+	if err != nil || number == 0 {
 		return false, nil
 	}
 	state, err := q.p.Drafts.DraftState(ctx, number)
@@ -248,11 +251,61 @@ func (q *queuePromotion) candidateMergedOutside(ctx context.Context) (bool, erro
 	how := fmt.Sprintf("the queue's own pull request #%d for this change was merged on GitHub by %s", number, mergedByWords(state.MergedBy))
 	if !markedReady {
 		how += " before the harness marked it ready"
-		if !q.reportUnreadyMerge(state, state.HeadCommit) {
-			how += " (the critical report saying so could not be kept)"
+		if err := q.reportUnreadyMergeOnce(state, state.HeadCommit); err != nil {
+			return false, err
 		}
 	}
 	return true, q.landedOutside(ctx, strings.TrimSpace(state.MergeCommit), how)
+}
+
+// entryBackToDraft returns the candidate pull request of an entry with no
+// landing attempt standing to draft, and has GitHub confirm it, as the entry
+// is withdrawn: the worker may have opened it for GitHub's checks, and a
+// person may have marked it ready since. It reports whether the entry may be
+// called withdrawn; where it may not, the outcome says why.
+func (q *queuePromotion) entryBackToDraft(ctx context.Context) (bool, error) {
+	if q.p.Drafts == nil {
+		return true, nil
+	}
+	number, _, err := q.candidatePullRequest()
+	if err != nil {
+		return false, err
+	}
+	if number == 0 {
+		return true, nil
+	}
+	branch := runstate.MergeQueueCandidateBranch(q.entry.EntryID)
+	if err := q.p.Drafts.ReturnToDraft(ctx, branch); err != nil {
+		if away, ok := gitHubAwayOK("returning the pull request carrying "+branch+" to draft", err); ok {
+			return false, away
+		}
+		q.outcome.Unresolved = fmt.Sprintf("the entry is being withdrawn and its pull request #%d could not be returned to draft, so it is not handed back yet: %v", number, err)
+		q.outcome.UnresolvedBy = err
+		return false, nil
+	}
+	return true, nil
+}
+
+// reportUnreadyMergeOnce files the critical report on a merge the harness had
+// not marked ready, unless the entry's landing record says one was filed, and
+// writes down that it was. A report that could not be kept is said on the
+// outcome and tried again by a later pass that meets the merge.
+func (q *queuePromotion) reportUnreadyMergeOnce(state publish.DraftState, candidate string) error {
+	if q.landing.UnreadyMergeReported != nil {
+		return nil
+	}
+	if !q.reportUnreadyMerge(state, candidate) {
+		q.outcome.Unreported = fmt.Sprintf("pull request %d was merged by %s before the harness marked it ready, and the critical report saying so could not be kept",
+			state.Number, mergedByWords(state.MergedBy))
+		return nil
+	}
+	at := q.now()
+	q.landing.UnreadyMergeReported = &at
+	if err := q.save(); err != nil {
+		q.landing.UnreadyMergeReported = nil
+		return err
+	}
+	return nil
 }
 
 // reportUnreadyMerge files the critical report on a candidate pull request

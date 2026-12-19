@@ -529,6 +529,12 @@ func (q *queuePromotion) withdraw(ctx context.Context, reason string, mover owne
 		}
 		attempt := q.attempt()
 		if attempt == nil || attempt.SetAside != nil {
+			// A pull request the worker opened for GitHub's checks, or one an
+			// attempt set aside left, goes back to draft too (mergequeuedrafts.go).
+			ready, err := q.entryBackToDraft(ctx)
+			if err != nil || !ready {
+				return err
+			}
 			q.outcome.Withdrawn = true
 			return nil
 		}

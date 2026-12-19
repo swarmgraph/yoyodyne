@@ -9,7 +9,9 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -301,7 +303,7 @@ func TestAPersonsMergeOfACandidateTheHarnessHadNotMarkedReadyFilesACriticalRepor
 		t.Fatalf("Promote() after the merge = %#v, %v; want the landing confirmed", landed, err)
 	}
 	attempt := f.currentAttempt()
-	if attempt.Landed == nil || !attempt.Landed.ByPerson || !attempt.Landed.NotMarkedReady || attempt.UnreadyMergeReported == nil {
+	if attempt.Landed == nil || !attempt.Landed.ByPerson || !attempt.Landed.NotMarkedReady || f.landing().UnreadyMergeReported == nil {
 		t.Fatalf("attempt = %#v, want a person's landing the harness had not marked ready, reported", attempt)
 	}
 	if len(reports.appended) != 1 {
@@ -311,5 +313,186 @@ func TestAPersonsMergeOfACandidateTheHarnessHadNotMarkedReadyFilesACriticalRepor
 	if filed.Severity != report.SeverityCritical || filed.For != domain.RoleDevelopmentManager ||
 		!strings.Contains(filed.Message, "octo") || !strings.Contains(filed.Message, "before the harness marked it ready") {
 		t.Fatalf("report = %#v, want a critical report naming the merge and octo", filed)
+	}
+}
+
+// workerDrafts is the drafts side of GitHub for the worker's push for GitHub's
+// checks: it counts the drafts it opens and the returns to draft, notes what
+// the forge had been pushed when each return came, and drops the first resets
+// returns as a lost connection would.
+type workerDrafts struct {
+	mu       sync.Mutex
+	forge    *queueForge
+	opened   []publish.Request
+	returned []int
+	resets   int
+}
+
+func (d *workerDrafts) EnsureDraft(_ context.Context, request publish.Request) (publish.PullRequest, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.opened = append(d.opened, request)
+	return publish.PullRequest{Number: 41, URL: "https://forge.example/pull/41", State: "OPEN"}, nil
+}
+
+func (d *workerDrafts) DraftState(_ context.Context, number int) (publish.DraftState, error) {
+	return publish.DraftState{Number: number, State: "OPEN", Draft: true}, nil
+}
+
+func (d *workerDrafts) MarkReady(context.Context, int) error {
+	return errors.New("the worker never marks a pull request ready")
+}
+
+func (d *workerDrafts) ReturnToDraft(context.Context, string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.returned = append(d.returned, len(d.forge.pushed()))
+	if d.resets > 0 {
+		d.resets--
+		return orchestratortest.ConnectionReset("return pull request 41 to draft")
+	}
+	return nil
+}
+
+// reusedBranchForge is the forge with the candidate branch already holding an
+// earlier candidate, as after a candidate is built again.
+type reusedBranchForge struct{ *queueForge }
+
+func (f reusedBranchForge) QueueCandidateBranchCommit(context.Context, string) (string, bool, error) {
+	return strings.Repeat("e", 40), true, nil
+}
+
+func workerDraftFixture(t *testing.T, reused bool) (*queueFixture, *queueForge, *workerDrafts) {
+	t.Helper()
+	f, forge := quickFixture(t, func(string, string, int) publish.CheckResult { return publish.CheckPassed })
+	drafts := &workerDrafts{forge: forge}
+	f.worker.Drafts = drafts
+	if reused {
+		f.worker.Publish = reusedBranchForge{forge}
+	}
+	return f, forge, drafts
+}
+
+func TestTheWorkersPushForGitHubsChecksOpensTheCandidatePullRequestAsADraft(t *testing.T) {
+	t.Parallel()
+
+	f, forge, drafts := workerDraftFixture(t, false)
+	if verification, err := f.work(); err != nil || !verification.Verified {
+		t.Fatalf("Work() = %#v, %v; want the candidate verified", verification, err)
+	}
+	forge.mu.Lock()
+	ordinary := len(forge.ensured)
+	forge.mu.Unlock()
+	if len(drafts.opened) != 1 || ordinary != 0 {
+		t.Fatalf("drafts opened = %d, ordinary pull requests opened = %d; want the one opened as a draft", len(drafts.opened), ordinary)
+	}
+	if len(drafts.returned) != 0 {
+		t.Fatalf("returns to draft = %v, want none for a branch pushed the first time", drafts.returned)
+	}
+}
+
+func TestTheWorkerReturnsThePullRequestToDraftBeforePushingANewCandidateToIt(t *testing.T) {
+	t.Parallel()
+
+	f, forge, drafts := workerDraftFixture(t, true)
+	if verification, err := f.work(); err != nil || !verification.Verified {
+		t.Fatalf("Work() = %#v, %v; want the candidate verified", verification, err)
+	}
+	if len(drafts.returned) != 1 || drafts.returned[0] != 0 {
+		t.Fatalf("returns to draft = %v (pushes made before each), want one before any push", drafts.returned)
+	}
+	if pushed := forge.pushed(); len(pushed) != 1 {
+		t.Fatalf("pushes = %v, want the new candidate pushed once", pushed)
+	}
+}
+
+func TestTheWorkerWaitsOutGitHubWhenItCannotReturnThePullRequestToDraft(t *testing.T) {
+	t.Parallel()
+
+	f, forge, drafts := workerDraftFixture(t, true)
+	drafts.resets = 1
+	verification, err := f.work()
+	if err != nil {
+		t.Fatalf("Work() error = %v, want GitHub being away waited out rather than failed", err)
+	}
+	if !verification.Verified {
+		t.Fatalf("Work() = %#v, want the candidate verified once GitHub answered", verification)
+	}
+	if len(drafts.returned) != 2 || drafts.returned[0] != 0 || drafts.returned[1] != 0 {
+		t.Fatalf("returns to draft = %v (pushes made before each), want the dropped one and a second, both before any push", drafts.returned)
+	}
+	if pushed := forge.pushed(); len(pushed) != 1 {
+		t.Fatalf("pushes = %v, want the candidate pushed once, after it was a draft again", pushed)
+	}
+}
+
+func TestWithdrawingAnEntryWithNoLandingAttemptReturnsItsPullRequestToDraft(t *testing.T) {
+	t.Parallel()
+
+	f, d, _ := newDraftFixture(t)
+	f.verify()
+	// The worker's push for GitHub's checks opened the request; no landing
+	// attempt has begun. Record that push on the entry's generation.
+	generations := f.generations()
+	generation := generations[len(generations)-1]
+	generation.ForgePush = &runstate.MergeQueueForgePush{Binding: generation.Binding(), Branch: runstate.MergeQueueCandidateBranch(f.entry.EntryID),
+		Commit: generation.Candidate, PushedAt: time.Now().UTC(), PullRequest: 1}
+	worker, held, err := f.queue.LeaseWorker(context.Background(), queueKey)
+	if err != nil || !held {
+		t.Fatalf("LeaseWorker() = %t, %v", held, err)
+	}
+	if err := f.queue.RecordGeneration(worker, queueKey, generation); err != nil {
+		t.Fatalf("record the worker's push: %v", err)
+	}
+	_ = worker.Release()
+	d.setReady()
+
+	withdrawn, err := f.promoter.Withdraw(context.Background(), queueKey, f.entry.EntryID, "its head is to be rewritten")
+	if err != nil || !withdrawn.Withdrawn {
+		t.Fatalf("Withdraw() = %#v, %v; want it withdrawn", withdrawn, err)
+	}
+	if d.returned != 1 || !d.draft {
+		t.Fatalf("returned to draft %d times, draft = %v; want the worker's pull request returned to draft once", d.returned, d.draft)
+	}
+}
+
+func TestACandidatePullRequestMergedBeforeAnyLandingAttemptIsReportedOnceAndLandsOutsideTheQueue(t *testing.T) {
+	t.Parallel()
+
+	f, d, _ := newDraftFixture(t)
+	reports := &fakeReports{}
+	f.promoter.Pipeline.Reports = reports
+	f.verify()
+	generations := f.generations()
+	generation := generations[len(generations)-1]
+	generation.ForgePush = &runstate.MergeQueueForgePush{Binding: generation.Binding(), Branch: runstate.MergeQueueCandidateBranch(f.entry.EntryID),
+		Commit: generation.Candidate, PushedAt: time.Now().UTC(), PullRequest: 1}
+	worker, held, err := f.queue.LeaseWorker(context.Background(), queueKey)
+	if err != nil || !held {
+		t.Fatalf("LeaseWorker() = %t, %v", held, err)
+	}
+	if err := f.queue.RecordGeneration(worker, queueKey, generation); err != nil {
+		t.Fatalf("record the worker's push: %v", err)
+	}
+	_ = worker.Release()
+	// The worker pushed the candidate, and a person marks its draft ready and
+	// merges it while its review runs.
+	gitLine(t, f.repository, "push", f.remote, generation.Candidate+":refs/heads/"+generation.ForgePush.Branch)
+	if err := d.forge.MergeIntoRemote("main", generation.Candidate); err != nil {
+		t.Fatal(err)
+	}
+	d.forge.Merged, d.mergedBy = true, "octo"
+
+	for pass := 0; pass < 2; pass++ {
+		if _, err := f.promoter.SettleOutside(context.Background(), queueKey); err != nil {
+			t.Fatalf("SettleOutside() pass %d error = %v", pass+1, err)
+		}
+	}
+	landing := f.landing()
+	if landing.Handback == nil || landing.Handback.Continuation != runstate.MergeQueueLandedOutside || landing.UnreadyMergeReported == nil {
+		t.Fatalf("landing = %#v, want it landed outside the queue with the report written down", landing)
+	}
+	if len(reports.appended) != 1 || reports.appended[0].Severity != report.SeverityCritical || !strings.Contains(reports.appended[0].Message, "octo") {
+		t.Fatalf("reports = %#v, want one critical report naming octo", reports.appended)
 	}
 }

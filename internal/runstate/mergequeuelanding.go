@@ -387,10 +387,6 @@ type MergeQueuePromotionAttempt struct {
 	// written before GitHub is asked, so a merge a person makes after it is
 	// one the harness allowed.
 	MarkedReady *time.Time `json:"marked_ready,omitempty"`
-	// UnreadyMergeReported is when the critical report on a merge of the
-	// candidate's pull request the harness had not marked ready was filed, so
-	// a later pass that meets the same merge files none again.
-	UnreadyMergeReported *time.Time `json:"unready_merge_reported,omitempty"`
 }
 
 // Mutation is the attempt's newest record of one mutation, if it has one.
@@ -873,6 +869,10 @@ type MergeQueueLanding struct {
 	// after its merge was withdrawn for something else, or found to have landed
 	// outside the queue; each ends its turn in the queue as a completion does.
 	Handback *MergeQueueHandback `json:"handback,omitempty"`
+	// UnreadyMergeReported is when the critical report on a merge of the
+	// entry's candidate pull request the harness had not marked ready was
+	// filed, so a later pass that meets the same merge files none again.
+	UnreadyMergeReported *time.Time `json:"unready_merge_reported,omitempty"`
 	// LandedWith is the entry having landed in another entry's candidate, which
 	// ends its turn in the queue as a completion does. Its run and its work item
 	// are recorded on that entry's completion.
