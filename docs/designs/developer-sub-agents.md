@@ -9,26 +9,26 @@ covers:
     - internal/backend/subagents.go
     - internal/config/subagents.go
     - internal/backend/claudecode
-checked_at: f8a23a55aad914b72d841368e1783b9fd727a7ac
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: provider-adapters
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T15:33:26.670365Z
-    reason: 'Design headers item (yoyodyne-ihd7.8), sent again: the earlier copy was kept while every place was full and reached review without its covers list, so the reviewer rightly refused it. This copy records the code this design covers: the provider''s sub-agent declaration, the sub-agent settings, and the Claude Code adapter. The section is resent word for word; nothing the design says changes.'
+    at: 2026-12-19T01:01:10.328844Z
+    reason: 'Document upkeep against provider-adapters: the design said a fallback endpoint without sub-agents goes on without them, which read as the adapter dropping a request, where provider-adapters says the adapter refuses one. The code decides above the adapter and never sends the request, so the section now says that and names the adapter''s refusal as the backstop. The installed-provider confirmation is also named as a reason sub-agents go off. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-08T06:55:38.021958Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5600, for document-5600.1 under the automatic approval policy
+    at: 2026-12-19T01:01:10.328844Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 30, for document-30.1 under the automatic approval policy
 ---
 # Developer runs that hand coding to sub-agents on a cheaper model
 
-Part of: provider-adapters
+Part of: overview > provider-adapters
 
 yoyodyne-t4w. A developer run today is one session on one model. The operator directed on October 14 that a run should plan on the main model and hand the writing of code to sub-agents on a cheaper model, configurably. This design says how, so that the build (yoyodyne-23o) can be implemented and reviewed against it. Revised for yoyodyne-wj4l.2: a run with sub-agents on is told to delegate, rather than left to decide whether to. Revised for yoyodyne-wj4l.3: the instruction a run receives fits the models it runs on, because the trial found that about 95% of an Opus run's cost was the main session reading its own context again, and the operator agreed on November 14 to fit the instruction to each arrangement of models. Revised for the review of every design against the code (yoyodyne-ifd.437.84), from the second reading of the execution, providers and cost designs taken against main at 848d86190: the choice of instruction now says how the built code reads model families, the containment rule says repository definitions are refused when used, and the trial section records the trial's result.
 
@@ -125,10 +125,12 @@ The two other instructions start from the wording their build (yoyodyne-wj4l.3) 
 
 An adapter declares whether it offers sub-agents, and for each adapter version, three facts the harness checks with a probe before relying on them: sub-agents run inside the invocation's own process and sandbox; their tool use and messages are streamed on the invocation's event stream; and usage is reported for each model, or only as a total.
 
-- An endpoint whose adapter does not offer sub-agents, or fails any of those three checks, serves the run without them, and the run receives no sub-agent instruction. The run record and status say so in plain words, for example "sub-agents off for this run: Codex does not offer them".
+Whether an invocation gets sub-agents is decided by the run, above the adapter, before each invocation that would have them, so the run's record can say why in plain words. The adapter is never handed a request for sub-agents that it cannot honour: an adapter whose provider does not offer them refuses a request carrying them, as [provider adapters and execution endpoints](provider-adapters-and-endpoints.md) says, rather than dropping it. The run asks first, so that refusal is the backstop and not the usual path.
+
+- An endpoint whose adapter does not offer sub-agents, or fails any of those three checks, serves the run without them, and the run receives no sub-agent instruction. The run record and status say so in plain words, for example "sub-agents off for this run: Codex does not offer them". The same holds where the installed provider cannot be confirmed to apply what sub-agents are launched with; that is asked before every invocation that would have them, because the provider can be upgraded under a running harness.
 - Configuration load warns once, naming every endpoint the agent could use that will run without sub-agents.
 - Configuration load refuses the setting only where no endpoint the agent or slot could use offers sub-agents, because the setting could then never take effect.
-- A run that falls back from its primary to its alternate under the execution routing design takes the sub-agent setting with it where the alternate offers sub-agents, and receives the instruction for the alternate's models. Where the alternate does not offer them, the run goes on without sub-agents and without an instruction, and says so. Falling back never depends on sub-agents.
+- A run that falls back from its primary to its alternate under the execution routing design takes the sub-agent setting with it, and the same question is asked of the alternate. Where the alternate offers sub-agents, the run receives the instruction for the alternate's models. Where it does not, the invocation is made without sub-agents and without an instruction, the request is not passed to the adapter, and the record says so. Falling back never depends on sub-agents.
 
 Claude Code offers sub-agents today. Codex does not.
 
