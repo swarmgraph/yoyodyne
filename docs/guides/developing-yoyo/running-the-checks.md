@@ -160,12 +160,16 @@ required checks cover the rest; CI runs on Ubuntu and cannot stand in for these.
 Off macOS it says so and passes.
 
 `make race-macos` runs the race detector over exactly the packages
-`make test-macos` runs whole, the Makefile's `MACOS_TEST_PACKAGES`. It is meant
-for the checks on main, which run it only once `.yoyodyne/config.yaml` names it
-there: GitHub's required race job already runs the whole `make race` on Ubuntu
-for every commit that lands, so what only this machine can add is the race
-detector over the code built only on macOS (race point 4 of
+`make test-macos` runs whole, the Makefile's `MACOS_TEST_PACKAGES`. It is the
+one check `.yoyodyne/config.yaml` runs on main here, in `main_checks`, while
+`main_forge_checks` reads GitHub's `race`, `test` and `vet` jobs for main's head
+instead of running them on this machine: GitHub's race job already runs the
+whole `make race` on Ubuntu for every commit that lands, so what only this
+machine can add is the race detector over the code built only on macOS (race
+point 4 of
 [one owner for each guarantee](../../designs/one-owner-for-each-guarantee.md)).
+`execution.heavy_checks` gives it one place of its own to run in, because
+`make race-macos` does not count under the name `make race`.
 Off macOS it says so and passes, and told `YOYODYNE_FAILING_TESTS` it runs only
 those tests, as `make race` does. A test in `internal/composition` fails if its
 packages stop being that list.
