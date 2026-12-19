@@ -164,6 +164,11 @@ type Output struct {
 	// and a parse failure on an intact line still means the stream itself is
 	// unreadable.
 	LineTruncated bool
+	// Masked reports a line whose text the runner's secret masking changed, so
+	// Text is not what the process wrote. An observer that cannot decode a
+	// masked line cannot say the process wrote something unreadable: the
+	// harness may have broken it (backend.HarnessChangedLineError).
+	Masked bool
 }
 
 type ProcessResult struct {
@@ -765,6 +770,7 @@ func scanOutput(reader io.Reader, stream Stream, clock Clock, redactor Redactor,
 				}
 			}
 			text := redactor.Redact(string(line))
+			masked := text != string(line)
 			if dropped > 0 {
 				text += lineTruncationMarker(maxLineBytes, dropped)
 			}
@@ -774,6 +780,7 @@ func scanOutput(reader io.Reader, stream Stream, clock Clock, redactor Redactor,
 				Text:          text,
 				Timestamp:     clock.Now(),
 				LineTruncated: dropped > 0,
+				Masked:        masked,
 			}
 		}
 		switch {

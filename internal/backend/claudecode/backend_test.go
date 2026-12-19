@@ -1833,6 +1833,10 @@ type fakeRunner struct {
 	// per-line bound. It is how a test drives that path without a fixture a
 	// megabyte long, and it is empty for every stream that was read whole.
 	cutLine string
+	// maskedLine is the stdout line this runner reports as one its secret
+	// masking changed (execution.Output.Masked), and empty for a stream it
+	// changed nothing in.
+	maskedLine string
 	// readingCheck is what the check made before a reading session starts is
 	// answered with. Nil answers it as a CLI that runs the guard, and the
 	// check is neither recorded among commands nor given a result, so a test
@@ -1870,6 +1874,7 @@ func (f *fakeRunner) Run(_ context.Context, command execution.Command, observer 
 					Text:          line,
 					Timestamp:     time.Now(),
 					LineTruncated: f.cutLine != "" && line == f.cutLine,
+					Masked:        f.maskedLine != "" && line == f.maskedLine,
 				})
 			}
 		}

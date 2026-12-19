@@ -99,6 +99,15 @@ type streamParser struct {
 	// family only the sub-agents use is the sub-agents' rather than the
 	// invocation's (backend.SubagentsOnlyLimit).
 	model, subagentModel string
+	// lines counts the stdout lines handed to the parser, cut ones included, so
+	// a line it cannot decode is recorded with its place in the stream.
+	lines int
+	// lineMasked says the line being parsed was changed by the harness's secret
+	// masking before it arrived (execution.Output.Masked).
+	lineMasked bool
+	// messageUsage is what each assistant message reported using, read only
+	// when the invocation never reaches its terminal. See partialusage.go.
+	messageUsage messageUsage
 }
 
 type streamEnvelope struct {
@@ -171,7 +180,9 @@ const compactBoundarySubtype = "compact_boundary"
 // dialect's, and what to do about it is the harness's.
 
 type message struct {
-	Content []contentBlock `json:"content"`
+	ID      string          `json:"id"`
+	Usage   json.RawMessage `json:"usage"`
+	Content []contentBlock  `json:"content"`
 }
 
 type contentBlock struct {
@@ -208,7 +219,16 @@ func newStreamParser(runID string, role domain.AgentRole, lastSequence uint64, c
 	}
 }
 
+// ParseOutput parses one stdout line as the runner handed it over, which says
+// whether the harness's masking changed it on the way.
+func (p *streamParser) ParseOutput(output execution.Output) error {
+	p.lineMasked = output.Masked
+	defer func() { p.lineMasked = false }()
+	return p.ParseLine(output.Text)
+}
+
 func (p *streamParser) ParseLine(line string) error {
+	p.lines++
 	if strings.TrimSpace(line) == "" {
 		return nil
 	}
@@ -319,8 +339,28 @@ func (p *streamParser) RecordAfterReply(account execution.AfterReply) error {
 // with the parse error it always did. After an envelope nothing is held: the
 // provider was writing its stream, and a line in it that cannot be read is the
 // decode error it always was.
+//
+// A line that cannot be decoded after an envelope is kept in the event log as
+// an anomaly, with its position in the stream and the reason, rather than
+// dropped, so whoever reads the run can see what it said. Where the harness's
+// masking had changed the line, the error says so (backend.HarnessChangedLineError):
+// the provider may have written a line that decodes, so the failure is the
+// harness's rather than the provider's.
 func (p *streamParser) plainLine(line string, decodeErr error) error {
+	if p.lineMasked {
+		decodeErr = backend.HarnessChangedLineError{Line: p.lines, Err: decodeErr}
+	}
 	if p.sawEnvelope {
+		if err := p.emit(execution.EventProcessOutput, map[string]any{
+			"stream":             execution.StreamStdout,
+			"anomaly":            execution.UndecodableLineAnomaly,
+			"line":               p.lines,
+			"error":              truncate(decodeErr.Error()),
+			"changed_by_harness": p.lineMasked,
+			"text":               truncate(p.redactor.Redact(line)),
+		}); err != nil {
+			return errors.Join(decodeErr, err)
+		}
 		return decodeErr
 	}
 	text := p.redactor.Redact(line)
@@ -417,9 +457,11 @@ const truncatedStreamLine = "truncated_stream_line"
 // every other lost terminal already is; that is the existing answer rather than
 // a new one, and the anomaly in the log is what says why the terminal is missing.
 func (p *streamParser) RecordTruncatedLine(output execution.Output) error {
+	p.lines++
 	return p.emit(execution.EventProcessOutput, map[string]any{
 		"stream":  output.Stream,
 		"anomaly": truncatedStreamLine,
+		"line":    p.lines,
 		"text":    truncate(p.redactor.Redact(output.Text)),
 	})
 }
@@ -588,6 +630,9 @@ func (p *streamParser) parseMessage(messageType string, raw json.RawMessage, par
 	var value message
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return fmt.Errorf("decode %s message: %w", messageType, err)
+	}
+	if messageType == "assistant" && !p.sawResult {
+		p.messageUsage.observe(value.ID, parent, value.Usage)
 	}
 	for _, block := range value.Content {
 		block.Text = p.redactor.Redact(block.Text)
@@ -1203,6 +1248,15 @@ func (p *streamParser) Result() backend.RunResult {
 	// last terminal's figure, so the session's next invocation is priced against
 	// the total the provider last reported.
 	result.CostUSD += p.duplicateCostUSD
+	// An invocation that never reached its terminal is still billed for the
+	// model responses it had, so their usage is handed over as partial for the
+	// meter to price (partialusage.go).
+	if !p.sawResult && result.UsageReading == nil {
+		if reading := p.messageUsage.reading(result.SessionID); reading != nil {
+			result.UsageReading = reading
+			result.UsagePartial = true
+		}
+	}
 	if p.duplicateTerminal == "" {
 		return result
 	}
@@ -1248,6 +1302,12 @@ func claudeReading(session string, raw json.RawMessage) *usage.Reading {
 
 func (p *streamParser) SawResult() bool {
 	return p.sawResult
+}
+
+// ReportedUsage says the provider reported usage on some model response before
+// any terminal, so an invocation that fails has usage to record.
+func (p *streamParser) ReportedUsage() bool {
+	return p.messageUsage.reported()
 }
 
 // SawUsageLimit reports a stream that told the dialect a limit is refusing

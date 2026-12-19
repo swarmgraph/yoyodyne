@@ -803,7 +803,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 				}
 				return
 			}
-			if parseErr := parser.ParseLine(output.Text); parseErr != nil {
+			if parseErr := parser.ParseOutput(output); parseErr != nil {
 				parseErrors = append(parseErrors, parseErr)
 			}
 			return
