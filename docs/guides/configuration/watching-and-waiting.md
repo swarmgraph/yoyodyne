@@ -347,9 +347,13 @@ is not started over on the new build; a check still running ten minutes past
 the bound is stopped and runs again on the new build. The exception is a
 developer slot sitting empty meanwhile: a free one while ready work waits, or
 one still held by a run stopped for the restart, with nothing else holding the
-restart back. Then the run is stopped part-way through its check, and a merge
-queue candidate's checks likewise, and the session restarts at its next look,
-so the new build fills that slot and runs the check again; see
+restart back. Then the run is stopped part-way through its check, and the
+session restarts at its next look, so the new build fills that slot and runs
+the check again. A merge queue candidate's checks are not held to the ten
+minutes and are never stopped for an empty slot: a check running when the move
+fell due runs to its own end or its own limit, whichever comes first, the move
+never cuts it off, and from the moment the move falls due no queue starts a new
+check stage, so that wait always ends; see
 [a session draining to restart into a deployed build](../restarting-into-a-deployed-build.md). A run waiting for a heavy check's place or
 between checks is stopped at the bound. Every check that
 passed before the stop keeps its result, so the session that comes back runs

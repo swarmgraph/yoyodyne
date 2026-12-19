@@ -766,9 +766,6 @@ type mergeQueuePasses struct {
 	// is the check stages the passes have going (queueCheckStages).
 	stops  map[runstate.MergeQueueKey]context.CancelFunc
 	checks *queueCheckStages
-	// checksCut is the restart having given up waiting on the passes' check
-	// stages (cutChecks).
-	checksCut bool
 }
 
 type mergeQueuePassDone struct {
@@ -841,16 +838,15 @@ func nextPassIn(pass runstate.MergeQueuePass, again time.Duration) time.Duration
 
 // stopForRestart is a session past its drain bound closing its queue passes to
 // new work: none starts a new check stage or review from here, and none goes
-// round again (settle). A pass whose candidate's checks are running within
-// their limits is left to finish them, and it returns those check stages,
-// which the restart waits for. Every other pass is left to end the step it is
-// in, which takes seconds and ends it waiting, rather than being cut off
-// part-way: the restart gives each queueStepGrace for that (endQueuePasses).
-// Past ceiling nothing is waited for (redeployCheckWaitCeiling), and every
-// pass is stopped.
-func (m *mergeQueuePasses) stopForRestart(now, ceiling time.Time) []runstate.WatchCheckWait {
+// round again (settle). A pass whose candidate's checks are running is left to
+// finish them, each check to its own limit, and it returns those check stages,
+// which the restart waits for; a move never cuts a queue check off. Every
+// other pass is left to end the step it is in, which takes seconds and ends it
+// waiting, rather than being cut off part-way: the restart gives each
+// queueStepGrace for that (endQueuePasses).
+func (m *mergeQueuePasses) stopForRestart(now time.Time) []runstate.WatchCheckWait {
 	m.settle()
-	return m.checkWaits(now, ceiling)
+	return m.checkWaits(now)
 }
 
 // queueStepGrace is how long a restart past its drain bound gives the merge
@@ -867,42 +863,15 @@ const queueStepGrace = 30 * time.Second
 // stopping its passes for a restart.
 func (m *mergeQueuePasses) accepting() bool { return m.checks.accepting() }
 
-// cutChecks is a session past its drain bound giving up its wait on the queue
-// passes whose candidates' checks are running, because a developer slot sits
-// empty with work for it: each such pass is stopped part-way through its
-// stage, which the session that comes back runs again whole, and the restart
-// waits on no queue's checks from here. It returns the queues it stopped.
-func (m *mergeQueuePasses) cutChecks(now, ceiling time.Time) []runstate.MergeQueueKey {
-	m.checks.close()
-	m.checksCut = true
-	var keys []runstate.MergeQueueKey
-	for key := range m.checks.waiting(now, ceiling) {
-		if stop, ok := m.stops[key]; ok && m.inFlight[key] {
-			stop()
-			keys = append(keys, key)
-		}
-	}
-	slices.SortFunc(keys, func(a, b runstate.MergeQueueKey) int { return strings.Compare(a.TargetBranch, b.TargetBranch) })
-	return keys
-}
-
 // checkWaits is the check stages of the passes in flight the restart waits
 // for, in the order of their queues, past the drain bound. Reading it closes
-// the passes to new check stages, since only a session past its bound asks.
-// Past ceiling it is nothing, and every pass is stopped, so a candidate going
-// on from one check to the next holds the restart no longer than that. Once
-// the waits have been given up (cutChecks) there are none.
-func (m *mergeQueuePasses) checkWaits(now, ceiling time.Time) []runstate.WatchCheckWait {
+// the passes to new check stages and reviews, since only a session past its
+// bound asks. Each stage is waited for to its own end, each check to its own
+// limit, and no new one has started since the move fell due, so the wait ends.
+func (m *mergeQueuePasses) checkWaits(now time.Time) []runstate.WatchCheckWait {
 	m.checks.close()
-	if m.checksCut {
-		return nil
-	}
-	if !now.Before(ceiling) {
-		m.cancel()
-		return nil
-	}
 	var waits []runstate.WatchCheckWait
-	for key, wait := range m.checks.waiting(now, ceiling) {
+	for key, wait := range m.checks.waiting(now) {
 		if m.inFlight[key] {
 			waits = append(waits, wait)
 		}

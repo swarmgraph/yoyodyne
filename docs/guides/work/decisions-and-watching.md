@@ -583,7 +583,10 @@ stops before its next one; a check still running ten minutes past the bound is
 stopped and runs again on the new build — unless another developer
 slot is sitting empty with work for it, when the run is stopped part-way through
 its check and the restart goes ahead, so the session that comes back fills that
-slot; a merge queue candidate's checks are treated the same way. Each check that passed before
+slot. A merge queue candidate's checks running when the move fell due are never
+cut off: each runs to its own end or its own limit, whichever comes first, and
+from the moment the move falls due no queue starts a new check stage, so that
+wait always ends. Each check that passed before
 the stop keeps its result: the session that comes back runs only the checks
 that had not finished, and only when the change is exactly the one they passed
 on — a changed change runs every check again. A stage that has already finished gets a brief grace
