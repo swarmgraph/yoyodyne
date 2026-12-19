@@ -21,7 +21,8 @@ import (
 // HeavyCheckPermits is the check runner's way to the record of places for the
 // machine's heavy checks (runstate's heavycheck.go): a command the project's
 // execution.heavy_checks names asks the record for a place and waits for it,
-// and any other command is launched at once. It is what the runner is wired
+// and any other command is launched at once. A place is given only while both
+// the check's own count and execution.heavy_checks_total have room. It is what the runner is wired
 // with only where the project names a heavy check, so a project that names
 // none never opens the record.
 type HeavyCheckPermits struct {
@@ -48,7 +49,7 @@ func (h HeavyCheckPermits) Acquire(ctx context.Context, ask checks.PermitAsk, wa
 	}
 	grant, err := h.Store.Acquire(ctx, runstate.HeavyCheckAsk{
 		Product: string(h.Product), RunID: ask.RunID, WorkItemID: ask.WorkItemID, Commit: ask.Commit,
-		Check: name, Command: ask.Command, Limit: limit, Priority: priority, Read: h.Machine, LandingNeeds: h.LandingNeeds,
+		Check: name, Command: ask.Command, Limit: limit, Total: h.Execution.HeavyCheckTotal(), Priority: priority, Read: h.Machine, LandingNeeds: h.LandingNeeds,
 	}, func(permit runstate.HeavyCheckPermit) {
 		if waiting != nil {
 			waiting(permit.Check, permit.AskedAt)

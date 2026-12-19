@@ -8,7 +8,8 @@ import (
 )
 
 // Heavy checks: the configured checks only so many of may run at once on one
-// machine, execution.heavy_checks.
+// machine, execution.heavy_checks, and how many of them all together may,
+// execution.heavy_checks_total.
 //
 // A heavy check is named the way the check lists name it — "make race" — and
 // a configured command is that check where it is the name, or begins with the
@@ -43,6 +44,28 @@ func (e Execution) HeavyCheck(command string) (name string, limit int, heavy boo
 	return name, limit, heavy
 }
 
+// HeavyCheckTotal is how many heavy checks, of every kind together, may run at
+// once on this machine: execution.heavy_checks_total where it is set, and
+// otherwise the sum of the counts under execution.heavy_checks, which limits
+// nothing the counts did not already. It is zero where no check is heavy.
+func (e Execution) HeavyCheckTotal() int {
+	if e.HeavyChecksTotal != nil {
+		return *e.HeavyChecksTotal
+	}
+	return e.heavyCheckCountSum()
+}
+
+func (e Execution) heavyCheckCountSum() int {
+	sum := 0
+	for _, places := range e.HeavyChecks {
+		if places < 1 {
+			places = DefaultHeavyCheckLimit
+		}
+		sum += places
+	}
+	return sum
+}
+
 func heavyCheckMatches(name, command string) bool {
 	if name == "" || !strings.HasPrefix(command, name) {
 		return false
@@ -51,9 +74,11 @@ func heavyCheckMatches(name, command string) bool {
 	return rest == "" || unicode.IsSpace(rune(rest[0]))
 }
 
-// heavyCheckProblems refuses a heavy check that names no configured check, and
-// a number of places that would let none run. A name nothing matches would
-// limit nothing and read as though it did.
+// heavyCheckProblems refuses a heavy check that names no configured check, a
+// number of places that would let none run, and a total that would let none run
+// or that is more than the counts together allow. A name nothing matches would
+// limit nothing and read as though it did, and so would a total above the sum
+// of the counts.
 func heavyCheckProblems(c Config) []string {
 	var commands []string
 	commands = append(commands, c.Checks...)
@@ -91,6 +116,17 @@ func heavyCheckProblems(c Config) []string {
 		}
 		if !matched {
 			problems = append(problems, fmt.Sprintf("execution.heavy_checks names %q, which is no configured check: name a check the way checks, landing_checks, document_checks, main_checks, intent.checks, path_checks, or install write it, such as %q for \"make race RACE_PACKAGES=...\"", key, "make race"))
+		}
+	}
+	if total := c.Execution.HeavyChecksTotal; total != nil {
+		sum := c.Execution.heavyCheckCountSum()
+		switch {
+		case *total < 1:
+			problems = append(problems, fmt.Sprintf("execution.heavy_checks_total is %d; at least one heavy check has to be able to run, and leaving it out allows the sum of the counts under execution.heavy_checks", *total))
+		case sum == 0:
+			problems = append(problems, fmt.Sprintf("execution.heavy_checks_total is %d, but execution.heavy_checks names no check, so it would limit nothing: name the heavy checks, or leave the total out", *total))
+		case *total > sum:
+			problems = append(problems, fmt.Sprintf("execution.heavy_checks_total is %d, more than the %d places the counts under execution.heavy_checks give together, so it would limit nothing: make it at most %d, or leave it out to allow the sum", *total, sum, sum))
 		}
 	}
 	return problems

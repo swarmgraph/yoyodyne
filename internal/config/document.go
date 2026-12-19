@@ -185,6 +185,9 @@ type executionDocument struct {
 	// map replaces an inherited one wholesale, the way the check list does:
 	// which checks are heavy is one statement.
 	HeavyChecks *map[string]*int `yaml:"heavy_checks"`
+	// HeavyChecksTotal is how many heavy checks of every kind may run at once.
+	// Absent is the sum of the counts, whatever layer supplied them.
+	HeavyChecksTotal *int `yaml:"heavy_checks_total"`
 	// DeveloperModels is the label-to-model mapping a run's developer invocations
 	// are resolved against. A supplied list replaces an inherited one wholesale
 	// for the reason the slot list does: the order is what decides which of an
