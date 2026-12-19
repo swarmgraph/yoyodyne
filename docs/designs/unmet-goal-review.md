@@ -12,26 +12,28 @@ covers:
     - internal/cli/goalreview.go
     - internal/domain/operatorraising.go
     - internal/chat/raised.go
-checked_at: 80e84103583c10237568e9f3c70d6705514b794c
+    - internal/backlog/raised.go
+    - internal/readmodel/raiseditems.go
+checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
 built: partly built
 parent: backlog-order-and-scheduler
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T01:41:24.608129Z
-    reason: 'yoyodyne-ihd7.8: names the code this design describes, checked at main 06b04e05, where each listed file names the design in its opening comment. The section''s text is unchanged.'
+    at: 2026-12-19T04:51:40.614894Z
+    reason: Adds internal/backlog/raised.go and internal/readmodel/raiseditems.go to the code this design covers, checked at main 981b735c, where both name this design in their opening comments; the section says what was read for it. No ruling changes.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-08T05:24:17.878974Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5590, for document-5590.1 under the automatic approval policy
+    at: 2026-12-19T04:51:40.614894Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6393, for document-6393.1 under the automatic approval policy
 ---
 # Reviewing unmet goals
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 ## What this is for
 
@@ -48,6 +50,8 @@ The operator directed on November 10, about 07:57 PST, that work priority be che
 Read: the item asking for this design (yoyodyne-mis9) with its notes, the goals documents, and the operating rules, all at main 0c4273a0. Read as delivered in this conversation's briefing: the titles of [the design for holding work that needs design](needs-design-gate.md), [placing an item first](placing-an-item-first.md), and [ownership and the operator](ownership-and-the-operator.md).
 
 Read for this revision, at main dc3d4036: the code in internal/slack that says the alarm that work has stopped, and the listing of internal/watchdog, which takes the reading that alarm reports. The first revision of this design had not read them and said the review replaced the notice; the developer building the first piece pointed that out, and section 4 now says what the code does and what this design leaves alone.
+
+Read for the list of code this design covers, at main 981b735c: every file whose opening comment names this design. Two that had been built since the list was first written, the record of items the operator raised in internal/backlog/raised.go and the standing list of them in internal/readmodel/raiseditems.go, are now on it.
 
 Not read: the one-label design, the text of the three designs just named, and the dashboard design past its first part. Each build piece reads the code and designs it changes first. Where they say something this design does not account for, the piece stops and asks the architect.
 
