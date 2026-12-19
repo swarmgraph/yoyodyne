@@ -312,6 +312,11 @@ other than the change is wrong.
 The listing folds each reason onto one line and bounds it at 160 bytes with
 an ellipsis, never cutting mid-character, so a reviewer's whole verdict does not become the listing;
 `--json` carries what the record holds in full, along with the same figures.
+The one exception is a run whose change the merge queue's reviewer sent back:
+`yoyo status <item>`, naming the item, prints that reviewer's summary and every
+finding whole under the run's reasons, each on lines of its own, because the
+item's note and the development manager's list point there for findings they
+could not hold. The listing that names no item keeps it to the one-line reason.
 
 Cost comes from the same recorded evidence [`yoyo cost`](reporting/what-the-work-cost.md#what-the-work-cost)
 prices from, so a run still going reports what it has spent so far, and one

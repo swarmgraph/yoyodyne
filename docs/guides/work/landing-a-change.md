@@ -510,6 +510,18 @@ What can happen to a queued change instead:
   used that attempt, it is handed back as a replay conflict is, with the item
   saying why, so a repair moves it onto the target and asks its developer to
   reconcile it.
+- **The candidate's reviewer asks for a repair.** The change is handed back to
+  its run with every finding the reviewer wrote, which its repair is given
+  whole. The run's record keeps the reviewer's summary and each finding whole:
+  `yoyo status <item>` prints each one on lines of its own, and
+  `yoyo status <item> --json` carries them under
+  `failing_check.queue_review`. The item's note carries each finding whole, and
+  where they do not all fit it says how many it left out and names that
+  command; the reason the queue records for the hand-back is cut between
+  words, never inside one, and ends saying where the whole review is. The
+  development manager's list shows the queue reviewer's findings, not those of
+  the review that approved the change before it was queued, and shortens a
+  finding too long for it in the same way.
 - **The candidate touches a protected path its item does not grant.** It is
   handed back before any check runs on it.
 - **A person merges the candidate's pull request on GitHub.** The pull request
