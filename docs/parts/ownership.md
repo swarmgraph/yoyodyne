@@ -71,7 +71,7 @@ Two things the part keeps beside the folder follow from the same rule. The recor
 ## Where its code is
 
 - The ownership folder: the kinds of waiting entry, the table of rules and the function every surface calls, the closed list of reasons and the words for each, who moves an entry and how each is named in a sentence, the order of escalation, the checks on a request's step and on a credential, the capabilities the harness lacks, and the causes of a stall, an empty developer slot, a stale build, a failing pass and a document kept waiting.
-- In the run state folder, the log of proposed changes and the decisions on them.
+- In the run state folder, the log of proposed changes, the decisions on them, and the landings of revisions that name an approved one as carried, which is the only thing that takes an approved change off the list of those not yet written.
 - In the conversations folder, the owning role's decision on a proposed change.
 - In the folder that assembles what status and the dashboard show, what needs the operator's hand and how the queue of proposed changes stands.
 

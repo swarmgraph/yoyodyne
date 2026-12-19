@@ -41,7 +41,16 @@ type amendmentOutput struct {
 	// proposal id, so a machine-readable listing says which of them is still
 	// waiting without the reader having to join two lists.
 	Decided map[string]amendment.Decision `json:"decided,omitempty"`
-	Error   string                        `json:"error,omitempty"`
+	// Unlanded is every approved proposal no landed revision names as carried,
+	// with its approval: the changes still owed to their documents, oldest
+	// approval first. Only a landing that names a proposal takes it off
+	// (amendment.Unlanded); a revision of the same document that does not name
+	// it leaves it here.
+	Unlanded []amendment.Approved `json:"unlanded,omitempty"`
+	// Landed pairs a shown proposal with the landed revision that carries it,
+	// where one does.
+	Landed map[string]amendment.Landing `json:"landed,omitempty"`
+	Error  string                       `json:"error,omitempty"`
 }
 
 func runAmendment(args []string, stdout, stderr io.Writer) int {
@@ -94,13 +103,16 @@ func listAmendments(args []string, stdout, stderr io.Writer) int {
 		}
 		listed = ownedBy(listed, domain.AgentRole(named))
 	}
+	unlanded := amendment.Unlanded(records)
+	if named := strings.TrimSpace(*owner); named != "" {
+		unlanded = unlandedFor(unlanded, domain.AgentRole(named))
+	}
 	decided := decisionsOn(records, listed)
 	if *flags.jsonOutput {
-		return writeJSON(stdout, stderr, amendmentOutput{Proposals: listed, Decided: decided})
+		return writeJSON(stdout, stderr, amendmentOutput{Proposals: listed, Decided: decided, Unlanded: unlanded})
 	}
 	if len(listed) == 0 {
 		fmt.Fprintln(stdout, "no proposed changes are waiting to be decided")
-		return 0
 	}
 	for _, proposal := range listed {
 		fmt.Fprint(stdout, proposal.Render())
@@ -108,7 +120,33 @@ func listAmendments(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprint(stdout, decision.Render())
 		}
 	}
+	renderUnlanded(stdout, unlanded)
 	return 0
+}
+
+// renderUnlanded says which approved changes no landed revision carries yet.
+// It is said beside the undecided ones because an approval writes nothing:
+// each of these is still owed to its document by the role that owns it.
+func renderUnlanded(stdout io.Writer, unlanded []amendment.Approved) {
+	if len(unlanded) == 0 {
+		fmt.Fprintln(stdout, "no approved change is waiting to be written into its document")
+		return
+	}
+	fmt.Fprintf(stdout, "\n%d approved change(s) are not yet written into their documents: no landed revision names them as carried.\n", len(unlanded))
+	for _, approved := range unlanded {
+		fmt.Fprint(stdout, approved.RenderUnlanded())
+	}
+}
+
+// unlandedFor narrows the approved changes not yet written to one owner's.
+func unlandedFor(unlanded []amendment.Approved, owner domain.AgentRole) []amendment.Approved {
+	var matched []amendment.Approved
+	for _, approved := range unlanded {
+		if approved.Proposal.Owner == owner {
+			matched = append(matched, approved)
+		}
+	}
+	return matched
 }
 
 func showAmendment(args []string, stdout, stderr io.Writer) int {
@@ -130,12 +168,25 @@ func showAmendment(args []string, stdout, stderr io.Writer) int {
 			fmt.Errorf("no proposed change %q was raised for this product", flags.id()))
 	}
 	decided := decisionsOn(records, []amendment.Proposal{found})
+	var landed map[string]amendment.Landing
+	landing, carried := amendment.LandingOn(records, found.ID)
+	if carried {
+		landed = map[string]amendment.Landing{found.ID: landing}
+	}
 	if *flags.jsonOutput {
-		return writeJSON(stdout, stderr, amendmentOutput{Proposals: []amendment.Proposal{found}, Decided: decided})
+		return writeJSON(stdout, stderr, amendmentOutput{Proposals: []amendment.Proposal{found}, Decided: decided, Landed: landed})
 	}
 	fmt.Fprint(stdout, found.Render())
 	if decision, settled := decided[found.ID]; settled {
 		fmt.Fprint(stdout, decision.Render())
+		if decision.Verdict == amendment.VerdictApproved {
+			if carried {
+				fmt.Fprintf(stdout, "      written: revision %d of %s carries it, landed in commit %s by run %s\n",
+					landing.Revision, landing.Artifact, landing.Commit, landing.Run)
+			} else {
+				fmt.Fprintf(stdout, "      not yet written: no landed revision of %s names it as carried\n", found.Artifact)
+			}
+		}
 		return 0
 	}
 	// Who it is waiting on is said in so many words, because a pending proposal
@@ -369,11 +420,16 @@ afterwards and are not asked. What waits on you is a change to the brief or the 
 it does, because a change of fundamental intent is yours. Each proposal says
 which it is.
 
+An approved change counts as written only once a landed revision of its
+document names it as carried. A revision of the same document that does not
+name it leaves it listed as not yet written, whenever it lands.
+
 A decision recorded here is yours, under the authority of the role that owns
 the document. You may record one on any proposal still undecided, which is how
 you override the owner; the record says you exercised that role's authority.
 
-  list [--all] [--owner <role>]   what is waiting to be decided
+  list [--all] [--owner <role>]   what is waiting to be decided, and every
+                                  approved change no landed revision carries yet
   show <id>                       one proposal and what became of it
   approve <id> [--reason <why>]   record the change as authorized
   decline <id> --reason <why>     turn it down, keeping why

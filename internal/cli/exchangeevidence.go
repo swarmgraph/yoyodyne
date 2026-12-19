@@ -20,7 +20,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -169,9 +168,8 @@ func (r exchangeEvidenceReaders) conversationsOf(role domain.AgentRole) []string
 }
 
 // readAmendment is an amendment's proposal, decision and publication, each
-// read from where it is recorded: the proposal and the decision from the
-// amendment log, and the publication from the document runs and waits for the
-// document the proposal names, started after it was approved.
+// read from the amendment log, where the proposal, its decision, and the
+// landing of a revision naming it as carried are each recorded.
 func (r exchangeEvidenceReaders) readAmendment(_ context.Context, id string) (exchange.EvidenceRecord, error) {
 	if !amendment.ValidID(id) {
 		return exchange.EvidenceRecord{}, exchange.ErrNoRecord
@@ -214,12 +212,7 @@ func (r exchangeEvidenceReaders) readAmendment(_ context.Context, id string) (ex
 			evidence.Decision.Decider = decision.Authority.Title()
 		}
 		if decision.Verdict == amendment.VerdictApproved {
-			publication, err := r.publication(proposal.Artifact, decision.DecidedAt)
-			if err != nil {
-				return exchange.EvidenceRecord{}, err
-			}
-			publication.Matched = publicationMatched
-			evidence.Publication = publication
+			evidence.Publication = publication(records, id)
 		}
 	}
 	record := evidence.Record("the amendment log")
@@ -227,69 +220,18 @@ func (r exchangeEvidenceReaders) readAmendment(_ context.Context, id string) (ex
 	return record, nil
 }
 
-// publicationMatched is what an amendment's attachment says about how its
-// publication was found; see publication.
-const publicationMatched = "matched by the document and by starting after the approval, since nothing records which run carries which amendment; a run publishing another revision of the same document would read the same"
-
-// publication is how far a document's approved change has got: the latest
-// document run for it started after the approval, or a document waiting for a
-// run, or nothing. Nothing records which run carries which amendment, so the
-// match is by document and time: a later run publishing some other revision of
-// the same document reads as this amendment's publication. The attachment says
-// so (exchange.AmendmentPublication.Matched).
-func (r exchangeEvidenceReaders) publication(document string, approved time.Time) (exchange.AmendmentPublication, error) {
-	if r.runs == nil {
-		return exchange.AmendmentPublication{}, errors.New("the run store is not available, so whether the change was published cannot be told")
+// publication is how far an approved change has got into its document, read
+// off the amendment log alone: landed where a landed revision names it as
+// carried, and not written otherwise. A document run of the same document is
+// never taken as this change's publication by its document and its time,
+// because a revision that does not name the change carries something else
+// (amendment.LandingOn).
+func publication(records []amendment.Record, id string) exchange.AmendmentPublication {
+	landing, landed := amendment.LandingOn(records, id)
+	if !landed {
+		return exchange.AmendmentPublication{State: exchange.AmendmentNotWritten}
 	}
-	states, err := r.runs.Recorded()
-	if err != nil {
-		return exchange.AmendmentPublication{}, fmt.Errorf("read the document runs: %w", err)
-	}
-	var runs []runstate.State
-	for _, state := range states {
-		if state.Document != nil && state.Document.Candidate.Artifact.ID == document && !state.StartedAt.Before(approved) {
-			runs = append(runs, state)
-		}
-	}
-	sort.SliceStable(runs, func(i, j int) bool { return runs[i].StartedAt.After(runs[j].StartedAt) })
-	for _, state := range runs {
-		if state.RecordedAsMerged() {
-			landed := exchange.AmendmentPublication{State: exchange.AmendmentLanded, Run: state.RunID, Commit: state.Integration.TargetCommit}
-			if state.CompletedAt != nil {
-				landed.At = *state.CompletedAt
-			}
-			return landed, nil
-		}
-	}
-	if len(runs) > 0 {
-		latest := runs[0]
-		if !latest.Status.Terminal() {
-			return exchange.AmendmentPublication{State: exchange.AmendmentInRun, Run: latest.RunID}, nil
-		}
-		returned := exchange.AmendmentPublication{State: exchange.AmendmentReturned, Run: latest.RunID}
-		switch {
-		case strings.TrimSpace(latest.ReviewSummary) != "" && latest.ReviewDecision != "":
-			returned.Reason = fmt.Sprintf("the reviewer %s it: %s", latest.ReviewDecision, singleLineText(latest.ReviewSummary))
-			if decision := string(latest.ReviewDecision); latest.ValueShown("review_decision", decision) != decision {
-				returned.Reason = fmt.Sprintf("the reviewer gave a verdict %s: %s", latest.ValueShown("review_decision", decision), singleLineText(latest.ReviewSummary))
-			}
-		case latest.RecordedStopClass() != "":
-			returned.Reason = fmt.Sprintf("it stopped (%s)", runstate.StopCauseShown(latest.RecordedStopClass()))
-		default:
-			returned.Reason = fmt.Sprintf("it ended %s", latest.Status)
-		}
-		return returned, nil
-	}
-	waits, err := r.runs.DocumentWaits()
-	if err != nil {
-		return exchange.AmendmentPublication{}, fmt.Errorf("read the documents waiting for a run: %w", err)
-	}
-	for _, wait := range waits {
-		if wait.Document.Candidate.Artifact.ID == document && !wait.Since.Before(approved) {
-			return exchange.AmendmentPublication{State: exchange.AmendmentWaiting}, nil
-		}
-	}
-	return exchange.AmendmentPublication{State: exchange.AmendmentNotWritten}, nil
+	return exchange.AmendmentPublication{State: exchange.AmendmentLanded, Run: landing.Run, Commit: landing.Commit, At: landing.LandedAt}
 }
 
 // readWorkItem is what the tracker read returns for one item, with its notes

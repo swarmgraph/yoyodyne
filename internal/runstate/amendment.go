@@ -106,6 +106,24 @@ func (s *AmendmentStore) Decide(decision amendment.Decision) error {
 	return s.write(amendment.Record{Decision: &decision})
 }
 
+// Land records that a landed revision carries an approved proposal, which is
+// what takes the proposal off the list of approved changes not yet written. It
+// is refused unless the revision is of the proposal's own document and the
+// proposal is approved and not already landed (amendment.MayLand), so the only
+// way a proposal leaves that list is a landing that names it. The race two
+// writers could run is the one Decide describes, settled the same way: the
+// reader takes the first.
+func (s *AmendmentStore) Land(landing amendment.Landing) error {
+	records, err := s.List()
+	if err != nil {
+		return err
+	}
+	if err := amendment.MayLand(records, landing); err != nil {
+		return err
+	}
+	return s.write(amendment.Record{Landing: &landing})
+}
+
 // List returns every record in the order it was written. A log that does not
 // exist yet is a product nobody has proposed anything about, which is not a
 // failure to read. A line that will not decode is, for the reason it is on the

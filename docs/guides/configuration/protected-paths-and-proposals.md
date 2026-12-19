@@ -326,7 +326,7 @@ account, and could no longer be diagnosed when they were. Nothing spends these
 record stays for whoever audits later.
 
 ```sh
-yoyo amendment list                       # what is waiting to be decided
+yoyo amendment list                       # what is waiting to be decided, and approved changes not yet written
 yoyo amendment list --owner architect     # one owner's queue
 yoyo amendment show <id>                  # one proposal and what became of it
 yoyo amendment approve <id> --reason ...  # record the change as authorized
