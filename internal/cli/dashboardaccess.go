@@ -30,7 +30,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -211,7 +210,8 @@ func dashboardPeople(ctx context.Context, server *dashboard.Server, cfg config.C
 // asked to make by hand: a fresh token, readable and writable by the user the
 // harness runs as alone. A file that is there is left byte for byte as it is,
 // whatever it holds, so this never replaces or rotates a token somebody is
-// using; one that holds nothing usable is still refused by the read that
+// using, and one an earlier build kept in the product's state directory is
+// moved into the services folder rather than replaced; one that holds nothing usable is still refused by the read that
 // follows, with its own reason. The line it returns says where a file it made
 // is, so the operator can paste the token from it into the page, and is empty
 // where it made none.
@@ -220,7 +220,11 @@ func createPersonTokenFile(stateRoot string, productID domain.ProductID, operato
 	if err != nil {
 		return "", fmt.Errorf("%w: their token file %s could not be created: %v", dashboard.ErrTokenUnavailable, dashboard.PersonTokenFile(stateRoot, productID, operator), err)
 	}
-	file, created, err := runstate.CreateProductSecret(stateRoot, productID, filepath.Base(dashboard.PersonTokenFile(stateRoot, productID, operator)), []byte(token+"\n"))
+	store, err := runstate.NewDashboardStore(stateRoot, productID)
+	if err != nil {
+		return "", fmt.Errorf("%w: their token file %s could not be created: %v", dashboard.ErrTokenUnavailable, dashboard.PersonTokenFile(stateRoot, productID, operator), err)
+	}
+	file, created, err := store.CreateSecret(dashboard.PersonTokenFileName(operator), []byte(token+"\n"))
 	if err != nil {
 		return "", fmt.Errorf("%w: their token file %s was not there and could not be created: %v", dashboard.ErrTokenUnavailable, file, err)
 	}
