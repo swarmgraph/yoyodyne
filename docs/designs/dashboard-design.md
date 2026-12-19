@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: d94e2adcb717819173f892a9b5d26ffccce34127
+checked_at: b3cb719c5cca216260133296279bac32364c4c72
 built: partly built
 parent: dashboard
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-16T11:39:55.832997Z
-    reason: 'The documents pass''s rule of one design for each subject (yoyodyne-lssw.3, subject 5): the four dashboard designs, about 125 KB together, become one under 60 KB, placed under the dashboard part. It keeps the decisions that still apply and states what is built, checked against main at e757c583. It also brings in three things the old designs did not say: the token is taken only from the Authorization header, never a cookie (server.go); a document decision names its conversation and a digest of the text shown (acts.go, from yoyodyne-dy31p); and the rule approved Dec 15 that decisions needing the operator''s hand are placed before any test about epics or passes (yoyodyne-3l14). The work queue page is marked not built, because server.go serves no /api/queue. The four older designs are retired once every link to them points here.'
+    at: 2026-12-19T04:19:05.551753Z
+    reason: 'Approved amendment-0cbabf33: piece 5 of the review of goals not yet met (yoyodyne-ifd.430.80) adds the standing section for items the operator raised on purpose, which that review''s design already rules, so the list grows from thirteen sections to fourteen, the new one between the operator''s interventions and MCP calls.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-16T11:39:55.832997Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6274, for document-6274.1 under the automatic approval policy
+    at: 2026-12-19T04:19:05.551753Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6362, for document-6362.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -110,11 +110,8 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 10. **What finished:** the same two windows, giving endings only in the run history's own words, with cost left to Spend.
 11. **Program managers:** each instance with its full name, lane, status and a link to its lane report.
 12. **The operator's interventions:** today and the last four weeks.
-13. **MCP calls,** only where the product has made some.
-
-The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. There is no band of figures at the top.
-
-Further pages sit beside the main page: the backlog page, the delivery page, the Design Documents page that [design document upkeep](design-document-upkeep.md) describes, a page for each document, and, once it is built, the work queue page. Each is linked from the header and links back. They are separate pages so the main page stays one screen of what is happening now.
+13. **Items the operator raised on purpose,** only where an item carries the raised-by-operator label, or where the work items could not be read, in which case the section says so rather than showing nothing. It is the standing list that [the review of goals not yet met](unmet-goal-review.md) rules: one line for each item, with its title, the day he raised it, his words, what it sits ahead of, and how long since he last said anything about it or acted on it.
+14. **MCP calls,** only where the product has made some.
 
 ### Rules for the page
 
