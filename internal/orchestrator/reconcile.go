@@ -2973,9 +2973,6 @@ func keptCheckoutAccount(runID string, kept *gitworktree.KeptCheckoutError) stri
 	if len(kept.Commits) > 0 {
 		holds = append(holds, "commits whose change is not in the target branch: "+list(kept.Commits))
 	}
-	if kept.Reason != "" {
-		holds = append(holds, kept.Reason)
-	}
 	return fmt.Sprintf("the checkout of run %s was kept at %s because it holds %s; once what it holds is saved or discarded, remove the checkout with `git worktree remove --force`",
 		runID, kept.Path, strings.Join(holds, " and "))
 }
