@@ -6,20 +6,26 @@ covers:
     - internal/backend/claudecode
     - internal/backend/codex
     - internal/backend/toolcalls.go
-checked_at: ba79c42f60f883f0e6c6543375111ad8208393d1
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: provider-plugins
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T07:26:02Z
-    reason: 'Split out of docs/provider-plugins.md when that guide moved into docs/guides/providers, to bring it under 60 KB; the text is unchanged apart from its links.'
+    at: 2026-12-19T00:50:21.567335Z
+    reason: The table said the architect has no tools at all on Claude Code; the adapter gives an architect reading its clean checkout the reviewer's reading tools, as provider-adapters says. The architect now has its own row.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-19T00:50:21.567335Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 26, for document-26.1 under the automatic approval policy
 ---
 # What a provider session is held to
 
-Part of: provider-adapters > provider-plugins
+Part of: overview > provider-adapters > provider-plugins
 
 For someone deciding which provider runs a role, or checking what a provider
 session can reach. It answers which roles a provider may serve and what tool
@@ -468,7 +474,8 @@ Each adapter also says what tool access it launched the session under:
 |---|---|---|
 | Developer | its tools: reading, commands, and edits in the worktree | the same, under the developer's sandbox |
 | Reviewer | read-only inspection: reads and the read-only Git commands | read-only inspection under the read-only sandbox |
-| Product manager, architect, development manager, program manager | no tools at all, and no file read for an `@` in the prompt | read-only inspection under the read-only sandbox, which is all Codex can be narrowed to |
+| Architect | when it reads its clean checkout of the target branch, the reviewer's reading tools over that checkout (file read and search, and the read-only Git commands); otherwise no tools at all, and no file read for an `@` in the prompt | read-only inspection under the read-only sandbox |
+| Product manager, development manager, program manager | no tools at all, and no file read for an `@` in the prompt | read-only inspection under the read-only sandbox, which is all Codex can be narrowed to |
 
 Read-only inspection also allows keeping a plan or a list of tasks inside the
 session, which touches nothing outside it. A developer's tools include Claude
@@ -558,4 +565,3 @@ changes no permission; the invocation ends exactly as it would have, with the
 same verdict and the same eligibility to be integrated. The sandboxes and tool
 lists above are what stop a tool, and they are unchanged. The comparison lives in
 `internal/tooluse`, and the shared shape in `internal/backend/toolcalls.go`.
-
