@@ -1,25 +1,31 @@
 ---
 id: agent-models
 kind: guide
-title: 'Configuring each agent''s model version, effort, sub-agents, and what its provider session is given'
+title: Configuring each agent's model version, effort, sub-agents, and what its provider session is given
 covers:
     - internal/config
     - internal/backend
     - internal/modelfailover
-checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: recovery
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T02:45:00Z
-    reason: 'Split out of docs/guides/configuration/recovery.md to bring that guide under 60 KB (yoyodyne-96ut). The text is moved, with an opening paragraph added, its headings raised one level, and its links repointed; nothing else in it changes.'
+    at: 2026-12-19T00:54:58.081938Z
+    reason: 'Brings the sub-agent paragraph into line with configuration''s rule that configuration never grants a role authority: the setting only chooses whether a run uses sub-agents and on which model and effort, as internal/config/subagents.go states. Nothing else in the section changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-19T00:54:58.081938Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 27, for document-27.1 under the automatic approval policy
 ---
 # Configuring each agent's model version, effort, sub-agents, and what its provider session is given
 
-Part of: configuration > recovery
+Part of: overview > configuration > recovery
 
 This guide is for an operator choosing, in `.yoyodyne/config.yaml`, exactly
 what each agent runs on. It answers how to pin an agent to one model version,
@@ -288,7 +294,11 @@ them on, keeps the note, and its line then reads `an earlier attempt was given
 the built-in sub-agent instruction ...`, so a trial can still tell which runs
 received which.
 
-Sub-agents are off unless the configuration turns them on. Off is a developer
+Sub-agents are off unless the configuration chooses to use them. The setting
+grants nothing: configuration never grants a role authority, and which tools a
+sub-agent holds, where it runs, and whether a provider can give one at all are
+the provider adapter's to decide. The configuration chooses only whether a run
+uses sub-agents and which model and effort they run on. Off is a developer
 invoked exactly as before the setting existed: the same tools, the same
 command line, and nothing about sub-agents on the run's record.
 
@@ -402,6 +412,7 @@ Turning sub-agents on by default, or changing the default model, is the
 development manager's decision about developer models, made after a trial
 comparing a slot with sub-agents against the others on cost per merged change
 and first-review approval.
+
 ## Skills and instruction files a Codex role is given
 
 A Codex role is given the skills and instruction files the project names in a
