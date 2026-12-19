@@ -282,6 +282,13 @@ func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Leas
 	expected := ""
 	if exists {
 		expected = published
+		// A pull request ready for review is returned to draft before the
+		// branch it carries changes (mergequeuedrafts.go).
+		if w.Drafts != nil && published != generation.Candidate {
+			if err := draftPushWait(branch, w.Drafts.ReturnToDraft(ctx, branch)); err != nil {
+				return generation, err
+			}
+		}
 	}
 	err = w.Publish.PublishQueueCandidate(ctx, branch, generation.Candidate, expected)
 	if errors.Is(err, gitworktree.ErrRemotePushInterrupted) {
@@ -302,7 +309,11 @@ func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Leas
 	if err != nil {
 		return generation, err
 	}
-	opened, err := p.Publisher.Ensure(ctx, publish.Request{
+	ensure := p.Publisher.Ensure
+	if w.Drafts != nil {
+		ensure = w.Drafts.EnsureDraft
+	}
+	opened, err := ensure(ctx, publish.Request{
 		Head:  branch,
 		Base:  key.TargetBranch,
 		Title: candidatePullRequestTitle(carried),

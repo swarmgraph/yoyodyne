@@ -506,6 +506,15 @@ What can happen to a queued change instead:
   reconcile it.
 - **The candidate touches a protected path its item does not grant.** It is
   handed back before any check runs on it.
+- **A person merges the candidate's pull request on GitHub.** The pull request
+  is a draft until the harness marks it ready, in the same step as it asks for
+  the merge, so this needs someone to mark it ready first or to merge it once
+  the harness has. Either way the landing is confirmed as the harness's own is
+  and recorded as merged by that person; where the harness had not marked it
+  ready, a critical report also goes to the development manager naming the
+  merge and who made it.
+  [The configuration guide](../configuration/merge-queue-integration.md#integrating-through-a-merge-queue)
+  says how the draft is kept.
 - **GitHub is not ready to merge the candidate, or the forge drops or holds its
   merge, longer than `triage.stuck_merge_age` allows.** The harness asks GitHub
   to merge a candidate directly and only once GitHub is ready to, so the
