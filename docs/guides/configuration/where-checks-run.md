@@ -332,6 +332,28 @@ an `install` step is refused when the configuration loads, and so is a number be
 default, and every check starts as soon as its stage reaches it, as it always
 did.
 
+**`execution.heavy_checks_total` caps the heavy checks of every kind
+together.** A heavy check starts only when its own check has a free place and
+fewer heavy checks than the total are running in all, so two race places, two
+test places and a total of three let either check run two at once while the
+machine never runs four:
+
+```yaml
+execution:
+  heavy_checks:
+    make race: 2
+    make test: 2
+  heavy_checks_total: 3
+```
+
+Leave it out and the total is the sum of the counts, which limits nothing the
+counts did not already. A total below one, or above the sum of the counts, is
+refused when the configuration loads, naming the setting, and so is a total set
+while no heavy check is named. When a place in the total is given back, it goes
+to the first waiting check, in the order below, whose own check still has a free
+place; a check waiting only for a place of its own kind holds up no check of
+another kind.
+
 A run whose heavy check has no free place **waits for one, keeping its
 developer slot**, and the wait is on its record from the moment it begins:
 `yoyo status` and the dashboard say `checks: 3m of 30m, waiting 4m for a free
@@ -361,7 +383,9 @@ The landing check always finds a place free, and nothing running is stopped to
 make one. When no entry in the queue needs the check, ordinary checks use every
 place. A check named with one place keeps nothing, because keeping its only
 place would stop every ordinary copy of it whenever the queue held an entry; its
-landing checks are still first in the line. A candidate stopped and run again
+landing checks are still first in the line. The total is kept the same way: while the queue
+holds such an entry, checks that are not for a landing number at most one fewer
+than `heavy_checks_total`, and a total of one keeps nothing. A candidate stopped and run again
 keeps the claim until it has passed the check or leaves the queue. It is read
 from the queue's own record each time a place is asked for, so nothing is stored
 and nothing has to be cleared when the entry lands, is handed back, or is
