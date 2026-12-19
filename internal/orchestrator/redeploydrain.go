@@ -600,15 +600,22 @@ type queueCheckStagesKey struct{}
 // going. A stage stopped part-way is set aside: the checks that had passed in
 // it keep their results, and the others run again, the one cut off from its
 // start (keptQueueChecks in mergequeueworker.go). So that the check under way
-// is not thrown away, a restart onto a new build does not stop a queue pass in
-// its checks at once: it waits for the stage to end, each check held to its
-// configured limit, and stops the pass once it is past them. Once the drain bound has run out no
-// queue starts a new check stage; the session that comes back runs it.
+// is not thrown away, a move onto a new build never stops a queue pass in its
+// checks: it waits for the stage to end, each check held to its own configured
+// limit, however long past the drain bound that is. So that the wait always
+// ends, no queue starts a new check stage, or checks a candidate ahead, from
+// the moment the move falls due (moveDue); the session that comes back runs
+// it. This is part 2 of the ruling on moves onto a new build in
+// docs/designs/management-and-supervision.md.
 //
 // It is written from the passes' goroutines and read from the session's, so it
 // is guarded.
 type queueCheckStages struct {
-	mu     sync.Mutex
+	mu sync.Mutex
+	// due is a move onto a new build having fallen due: no new check stage
+	// starts. closed is the drain bound having run out: nothing new starts
+	// at all, a review included.
+	due    bool
 	closed bool
 	stages map[runstate.MergeQueueKey]*queueCheckStage
 }
@@ -633,15 +640,15 @@ func queueCheckStagesOf(ctx context.Context) *queueCheckStages {
 	return checks
 }
 
-// begin is a queue's check stage starting. It is refused once the drain bound
-// has run out; where it agrees, end is owed.
+// begin is a queue's check stage starting. It is refused once a move onto a
+// new build is due; where it agrees, end is owed.
 func (q *queueCheckStages) begin(key runstate.MergeQueueKey, generation uint64, now time.Time) bool {
 	if q == nil {
 		return true
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if q.closed {
+	if q.closed || q.due {
 		return false
 	}
 	if q.stages == nil {
@@ -660,6 +667,29 @@ func (q *queueCheckStages) accepting() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return !q.closed
+}
+
+// startsChecks reports whether a new candidate check may start, in a check
+// stage or ahead of one: false once a move onto a new build is due.
+func (q *queueCheckStages) startsChecks() bool {
+	if q == nil {
+		return true
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return !q.closed && !q.due
+}
+
+// moveDue is a move onto a new build having fallen due: from here no queue
+// starts a new candidate check, so the move waits only for the ones already
+// running.
+func (q *queueCheckStages) moveDue() {
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.due = true
 }
 
 // started is the stage beginning a check, and launched that check launching
@@ -722,11 +752,11 @@ func (q *queueCheckStages) close() {
 // moment, with the latest time its current check can run to: its launch plus
 // its limit, or, for a check not yet launched — between two checks, or waiting
 // for a heavy check's place — checkYieldGrace from the stage's last change. A
-// stage past that and the grace after it is not waited for, and nothing is
-// waited for past ceiling (redeployCheckWaitCeiling), which is also the latest
-// any wait is said to run to.
-func (q *queueCheckStages) waiting(now, ceiling time.Time) map[runstate.MergeQueueKey]runstate.WatchCheckWait {
-	if q == nil || !now.Before(ceiling) {
+// stage past that and the grace after it is not waited for. There is no
+// ceiling beyond the check's own limit: a move never cuts a queue check off,
+// and no new stage starts once the move is due, so the wait always ends.
+func (q *queueCheckStages) waiting(now time.Time) map[runstate.MergeQueueKey]runstate.WatchCheckWait {
+	if q == nil {
 		return nil
 	}
 	q.mu.Lock()
@@ -739,9 +769,6 @@ func (q *queueCheckStages) waiting(now, ceiling time.Time) map[runstate.MergeQue
 		}
 		if !now.Before(until.Add(checkYieldGrace)) {
 			continue
-		}
-		if until.After(ceiling) {
-			until = ceiling
 		}
 		check := nonEmpty(stage.check, "its first check")
 		waits[key] = runstate.WatchCheckWait{Queue: key.TargetBranch, Generation: stage.generation, Check: oneline.Fold(check, 512), Until: until}

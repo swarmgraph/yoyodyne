@@ -1718,10 +1718,6 @@ type ScheduleDrain struct {
 	// (cutCheckWaits). Each is in Stopped too; the check runs again from its
 	// start on the new build, and the checks it had passed keep their results.
 	ChecksCut []string `json:"checks_cut,omitempty"`
-	// QueueChecksCut names the merge queues, by target branch, whose
-	// candidate's checks were stopped part-way for the same reason; the
-	// session that comes back runs every check of that candidate again.
-	QueueChecksCut []string `json:"queue_checks_cut,omitempty"`
 	// Unreported names the work items whose runs the bound stopped and which had
 	// not reported back within stoppedRunGrace when the session restarted. The
 	// restart does not wait on them: a stopped run has no process left to wait
@@ -2634,6 +2630,10 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 		// A pass going round on its own stops at its next turn, so the
 		// restart is not held for a queue waiting on the forge.
 		queuePasses.settle()
+		// No queue starts a new candidate check from here, so the move's wait
+		// for the checks already running always ends; those run to their own
+		// end or limit and are never cut off (queueCheckStages).
+		queuePasses.checks.moveDue()
 		schedule.Drain = &ScheduleDrain{Since: drain.since, Bound: drain.limit}
 		session.draining(drain.record(running))
 		session.note(drain.found(running), running)
@@ -2764,7 +2764,7 @@ pulling:
 				// A merge queue pass in its candidate's checks is let finish them
 				// rather than having every check in the stage run again on the new
 				// build; every other pass is stopped (queueCheckStages).
-				queuePasses.stopForRestart(s.now(), drain.checksCeiling())
+				queuePasses.stopForRestart(s.now())
 			}
 			// Past the bound the session hosts nothing more. The runs still going
 			// are stopped where they are — each at a phase the session that comes
@@ -2790,7 +2790,7 @@ pulling:
 				// The merge queues' running checks are read first, because a run is
 				// left working rather than stopped while the restart waits on one
 				// (stopHosted).
-				queueWaits = queuePasses.checkWaits(s.now(), drain.checksCeiling())
+				queueWaits = queuePasses.checkWaits(s.now())
 				// A run still before its claim has no phase to read and nothing yet
 				// to preserve, so it is left to reach one and stopped at the next
 				// look rather than cancelled into a dispatch that never became a
@@ -3350,9 +3350,9 @@ pulling:
 				return s.keptWorkWaiting(ctx, pull, occupied, mine, refusedContinuations, free, len(schedule.Started))
 			}
 			if idle := s.idleBesideCheckWaits(ctx, &drain, pull, occupied, gone, mine, hosted, free, held || paused, claimed, claimedRead, keptDue); idle > 0 {
-				if runs, queued := s.cutCheckWaits(&schedule, &drain, hosted, mine, queuePasses); len(runs)+len(queued) > 0 {
+				if runs := s.cutCheckWaits(&schedule, &drain, hosted, mine); len(runs) > 0 {
 					session.draining(drain.record(running))
-					session.note(cutCheckWaitsSays(idle, runs, queued), running)
+					session.note(cutCheckWaitsSays(idle, runs), running)
 					continue
 				}
 			}
@@ -4890,7 +4890,7 @@ func stopping(schedule Schedule) string {
 		case len(schedule.Drain.Stopped) > 0:
 			said = fmt.Sprintf("%s; the drain bound of %s ran out with %d run(s) still going, which were stopped and preserved for the session that comes back: %s",
 				said, schedule.Drain.Bound, len(schedule.Drain.Stopped), strings.Join(schedule.Drain.Stopped, ", "))
-		case len(schedule.Drain.Landings) == 0 && len(schedule.Drain.ChecksWaited) == 0 && len(schedule.Drain.QueueChecksWaited) == 0 && len(schedule.Drain.QueueChecksCut) == 0:
+		case len(schedule.Drain.Landings) == 0 && len(schedule.Drain.ChecksWaited) == 0 && len(schedule.Drain.QueueChecksWaited) == 0:
 			return fmt.Sprintf("%s; the drain bound of %s ran out with only a run at its promotion still going, which was waited out rather than stopped",
 				said, schedule.Drain.Bound)
 		default:
@@ -4907,10 +4907,6 @@ func stopping(schedule Schedule) string {
 		if len(schedule.Drain.ChecksCut) > 0 {
 			said += fmt.Sprintf("; the check running in %d run(s) was stopped part-way rather than waited for, because a developer slot was sitting empty with work for it, so that check runs again from its start on the new build: %s",
 				len(schedule.Drain.ChecksCut), strings.Join(schedule.Drain.ChecksCut, ", "))
-		}
-		if len(schedule.Drain.QueueChecksCut) > 0 {
-			said += fmt.Sprintf("; the checks of the candidate in %d merge queue(s) were stopped part-way rather than waited for, because a developer slot was sitting empty with work for it, so they run again whole on the new build: %s",
-				len(schedule.Drain.QueueChecksCut), strings.Join(schedule.Drain.QueueChecksCut, ", "))
 		}
 		if len(schedule.Drain.Landings) > 0 {
 			said += fmt.Sprintf("; the landing checks of %d run(s) that had already landed were stopped, so each landing is recorded as unverified: %s",
@@ -8185,20 +8181,23 @@ func (d *redeployDrain) arm(limit time.Duration, now time.Time) {
 func (d redeployDrain) deadline() time.Time { return d.since.Add(d.limit) }
 
 // redeployCheckWaitCeiling is how long past the drain bound a session waits for
-// checks already running, in its runs and in its merge queues, before it stops
-// them too and restarts. Without it the wait runs to each check's own limit,
-// which can be an hour, and a merge queue's candidate goes on from one check to
-// the next; nothing is pulled once the bound has run out, so every developer
-// slot the drain emptied stays empty for all of it. A check stopped here runs
-// again on the new build, which costs the machine that check's time; ten
-// minutes is long enough for a check that is nearly done to finish and short
-// enough that the scheduler is on a landed build within the drain bound and
-// this of finding the deploy. A promotion and a document landing are still
-// waited for to their end, because stopping either part-way is worse than the
-// wait, and the session's line names each.
+// checks already running in its runs before it stops them too and restarts.
+// Without it the wait runs to each check's own limit, which can be an hour;
+// nothing is pulled once the bound has run out, so every developer slot the
+// drain emptied stays empty for all of it. A check stopped here runs again on
+// the new build, which costs the machine that check's time; ten minutes is
+// long enough for a check that is nearly done to finish and short enough that
+// the scheduler is on a landed build within the drain bound and this of
+// finding the deploy. A merge queue's candidate checks are not held to it: a
+// move never cuts one off, and none starts once the move is due
+// (queueCheckStages), so each is waited for to its own end or its own limit.
+// A promotion and a document landing are also waited for to their end,
+// because stopping either part-way is worse than the wait, and the session's
+// line names each.
 const redeployCheckWaitCeiling = 10 * time.Minute
 
-// checksCeiling is the moment past which no running check holds the restart.
+// checksCeiling is the moment past which no check running in a run holds the
+// restart. A merge queue's candidate checks have no such moment.
 func (d redeployDrain) checksCeiling() time.Time {
 	return d.deadline().Add(redeployCheckWaitCeiling)
 }
@@ -8331,8 +8330,8 @@ func (d redeployDrain) record(hosting int) *runstate.WatchDrain {
 			if wait.Until.After(recorded.ChecksUntil) {
 				recorded.ChecksUntil = wait.Until
 			}
-			if wait.Queue != "" {
-				recorded.QueueChecksUntil = d.checksCeiling()
+			if wait.Queue != "" && wait.Until.After(recorded.QueueChecksUntil) {
+				recorded.QueueChecksUntil = wait.Until
 			}
 		}
 	}
@@ -8691,17 +8690,11 @@ func unworkedSays(unworked []string) string {
 }
 
 // cutCheckWaitsSays is the line a session writes when it gives up waiting on
-// running checks because a developer slot sat empty with work for it.
-func cutCheckWaitsSays(idle int, runs, queued []string) string {
-	var stopped []string
-	if len(runs) > 0 {
-		stopped = append(stopped, fmt.Sprintf("%s part-way through its check (%s), which runs that check again from its start and keeps the results of the checks it had passed", plural(len(runs), "run", "runs"), strings.Join(runs, ", ")))
-	}
-	if len(queued) > 0 {
-		stopped = append(stopped, fmt.Sprintf("the merge queue pass for %s part-way through its candidate's checks, which run again whole", strings.Join(queued, ", ")))
-	}
-	return fmt.Sprintf("the watch session is past its drain bound with %s sitting empty with work for it, so it stopped waiting for running checks and stopped %s; it restarts into the new build at its next look, and the session that comes back fills the empty slot",
-		plural(idle, "developer slot", "developer slots"), strings.Join(stopped, ", and "))
+// checks running in its runs because a developer slot sat empty with work for
+// it.
+func cutCheckWaitsSays(idle int, runs []string) string {
+	return fmt.Sprintf("the watch session is past its drain bound with %s sitting empty with work for it, so it stopped waiting for running checks and stopped %s part-way through its check (%s), which runs that check again from its start and keeps the results of the checks it had passed; it restarts into the new build at its next look, unless a merge queue check is still running, which is always let finish, and the session that comes back fills the empty slot",
+		plural(idle, "developer slot", "developer slots"), plural(len(runs), "run", "runs"), strings.Join(runs, ", "))
 }
 
 // atPromotion reports a run at its promotion or past it, which the drain bound
@@ -8787,7 +8780,9 @@ func (s Scheduler) waitForRunningCheck(state runstate.State, index int, landings
 // case the check is left to finish, and a free slot is filled meanwhile by the
 // old build (redeployDrain.declinesDeveloperStarts) rather than by cutting it.
 func (s Scheduler) idleBesideCheckWaits(ctx context.Context, drain *redeployDrain, pull Pull, occupied map[string]runstate.State, gone map[string]bool, mine map[string]int, hosted map[int]context.CancelCauseFunc, free int, closed bool, claimed []beads.WorkItem, claimedRead bool, keptDue func() bool) int {
-	if len(drain.checkWaits) == 0 || drain.unstoppable > 0 {
+	// Only a run's check is ever given up for an empty slot; a wait on a merge
+	// queue check alone is kept whatever the slots hold (cutCheckWaits).
+	if !slices.ContainsFunc(drain.checkWaits, func(wait runstate.WatchCheckWait) bool { return wait.Queue == "" }) || drain.unstoppable > 0 {
 		return 0
 	}
 	if drain.unready > 0 {
@@ -8859,19 +8854,20 @@ func (s Scheduler) keptWorkWaiting(ctx context.Context, pull Pull, occupied map[
 	return false
 }
 
-// cutCheckWaits gives up every wait on a running check past the drain bound
-// and reports what it stopped, the hosted runs by work item and the merge
-// queues by target branch. Each run is stopped as any run is at the bound:
-// cancelled with the drain as its cause, so it records a stop at its checks
-// the session that comes back continues from, with the checks it passed kept
-// and the one cut short run again from its start. Each queue's pass is
-// stopped, and the session that comes back runs its candidate's checks again.
-func (s Scheduler) cutCheckWaits(schedule *Schedule, drain *redeployDrain, hosted map[int]context.CancelCauseFunc, mine map[string]int, queues *mergeQueuePasses) (runs, queued []string) {
+// cutCheckWaits gives up every wait on a check running in a hosted run past
+// the drain bound and reports the runs it stopped, by work item. Each run is
+// stopped as any run is at the bound: cancelled with the drain as its cause, so
+// it records a stop at its checks the session that comes back continues from,
+// with the checks it passed kept and the one cut short run again from its
+// start. A merge queue's candidate checks are never cut off for a move, so a
+// wait on one is kept (queueCheckStages).
+func (s Scheduler) cutCheckWaits(schedule *Schedule, drain *redeployDrain, hosted map[int]context.CancelCauseFunc, mine map[string]int) []string {
 	stop := RedeployDrain{At: s.now(), Bound: drain.limit, SessionID: s.SessionID}
-	var keys []runstate.MergeQueueKey
+	var runs []string
+	var kept []runstate.WatchCheckWait
 	for _, wait := range drain.checkWaits {
 		if wait.Queue != "" {
-			queued = append(queued, wait.Queue)
+			kept = append(kept, wait)
 			continue
 		}
 		index, ours := mine[wait.WorkItemID]
@@ -8886,14 +8882,9 @@ func (s Scheduler) cutCheckWaits(schedule *Schedule, drain *redeployDrain, hoste
 		delete(hosted, index)
 		runs = append(runs, wait.WorkItemID)
 	}
-	if len(queued) > 0 {
-		keys = queues.cutChecks(s.now(), drain.checksCeiling())
-	}
-	drain.checkWaits = nil
+	drain.checkWaits = kept
 	slices.Sort(runs)
-	slices.Sort(queued)
 	schedule.Drain.ChecksWaited = slices.DeleteFunc(schedule.Drain.ChecksWaited, func(id string) bool { return slices.Contains(runs, id) })
-	schedule.Drain.QueueChecksWaited = slices.DeleteFunc(schedule.Drain.QueueChecksWaited, func(queue string) bool { return slices.Contains(queued, queue) })
 	for _, id := range runs {
 		if !slices.Contains(schedule.Drain.Stopped, id) {
 			schedule.Drain.Stopped = append(schedule.Drain.Stopped, id)
@@ -8902,15 +8893,9 @@ func (s Scheduler) cutCheckWaits(schedule *Schedule, drain *redeployDrain, hoste
 			schedule.Drain.ChecksCut = append(schedule.Drain.ChecksCut, id)
 		}
 	}
-	for _, key := range keys {
-		if !slices.Contains(schedule.Drain.QueueChecksCut, key.TargetBranch) {
-			schedule.Drain.QueueChecksCut = append(schedule.Drain.QueueChecksCut, key.TargetBranch)
-		}
-	}
 	slices.Sort(schedule.Drain.Stopped)
 	slices.Sort(schedule.Drain.ChecksCut)
-	slices.Sort(schedule.Drain.QueueChecksCut)
-	return runs, queued
+	return runs
 }
 
 // checkYieldGrace is how long past a running check's own limit a session waits
@@ -10204,10 +10189,6 @@ func (s Schedule) Render() string {
 		if len(s.Drain.ChecksCut) > 0 {
 			fmt.Fprintf(&rendered, "the check running in %d run(s) was stopped part-way rather than waited for, because a developer slot was sitting empty with work for it: %s\n",
 				len(s.Drain.ChecksCut), strings.Join(s.Drain.ChecksCut, ", "))
-		}
-		if len(s.Drain.QueueChecksCut) > 0 {
-			fmt.Fprintf(&rendered, "the checks of the candidate in %d merge queue(s) were stopped part-way rather than waited for, because a developer slot was sitting empty with work for it: %s\n",
-				len(s.Drain.QueueChecksCut), strings.Join(s.Drain.QueueChecksCut, ", "))
 		}
 		if s.Drain.BoundReached && len(s.Drain.Landings) > 0 {
 			fmt.Fprintf(&rendered, "the landing checks of %d run(s) that had already landed were stopped at the drain bound, so each landing is recorded as unverified: %s\n",
