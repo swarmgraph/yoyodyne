@@ -913,7 +913,7 @@ func TestARunWhoseWorkerIsGoneIsSaidToHoldNoSlot(t *testing.T) {
 	}
 	rendered := standing.Render()
 	for _, want := range []string{
-		"Running (2 developer runs, 1 with no process behind it, 1 holding no developer slot):\n",
+		"Running (1 of 2 developer slots taken: 1 developing, 1 with no process behind it, 1 holding no developer slot):\n",
 		"no process can be found behind it: the program that took it was replaced; recorded as developing; it holds no developer slot",
 		"  yoyodyne-ifd.194 (not in the tracker) — developing, 12m elapsed",
 	} {
@@ -1394,9 +1394,9 @@ func TestStartableIsCountedFromTheSameEntriesAsTheRefusals(t *testing.T) {
 func TestStageOfFoldsEveryPhase(t *testing.T) {
 	t.Parallel()
 	for phase, stage := range map[runstate.Phase]Stage{
-		"":                           StageDeveloping,
+		"":                           StageStarting,
 		runstate.PhaseDeveloping:     StageDeveloping,
-		runstate.PhaseChecking:       StageDeveloping,
+		runstate.PhaseChecking:       StageChecking,
 		runstate.PhaseReviewing:      StageReviewing,
 		runstate.PhaseIntegrating:    StageIntegrating,
 		runstate.PhaseCompleting:     StageIntegrating,

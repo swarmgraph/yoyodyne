@@ -146,7 +146,7 @@ carries the summary under `summary`, and the dashboard reads it from
 Under the summary, `yoyo status` prints four lines, all four every time:
 
 ```text
-Running (2 developer runs):
+Running (2 of 2 developer slots taken: 1 developing, 1 in review):
   (P1) The four-line status: running, working, not-startable-with-reasons, needs-a-human (<item-id>) — developing, on claude-opus-5 at medium effort, 12m elapsed, $3.41 so far
   (P2, reliability) The invariant loader skips the directory README, as everything else already documents (<item-id>) — reviewing, 3m elapsed, cost unknown (its event log is gone)
 Working (1 conversation):
@@ -181,7 +181,25 @@ has the rule.
 
 - **Running** is the developer runs in flight, each with its item, the phase it
   reached, how long it has been going, and what it has spent so far. A run whose
-  evidence cannot be priced says so; it is never reported as free. Where any
+  evidence cannot be priced says so; it is never reported as free. Its head
+  counts the developers out of the configured developer slots — `2 of 3
+  developer slots taken` — and so never counts more developers than there are
+  slots, then what those developers are doing: developing, in their checks, in
+  review, landing, or starting, which is a run with no phase recorded yet and
+  never said as developing. A run in its checks says `in its checks` in place of
+  the bare phase. A developer run in flight beyond the configured slots is
+  counted apart from them. A document publication is not a developer run: it
+  holds no developer slot and no developer works on it, so the head counts it
+  on its own, `; 1 document publication`, and it is listed under the runs on a
+  line of its own, `Publishing documents (1 document publication, holding no
+  developer slot):`, by the document it publishes. A run waiting on GitHub's
+  checks holds no slot either and is not counted here: it is on the paused
+  line, said as `waiting on GitHub's checks, no developer working`, with the
+  commit and how long it has waited, and never as a run with no process behind
+  it; once GitHub has decided its commit and nothing has taken the run up, the
+  line under it opens on `problem:`. `--json` carries the head's figure as
+  `standing.running_says`, and marks a publication with `document_publication`
+  and what it publishes as `publishes`. Where any
   [developer slot prefers a label](configuration/scheduling.md#a-developer-slot-that-prefers-a-label),
   each run also says which slot it is in and what that slot prefers — `, in
   developer slot 1 (prefers the dashboard label)` — and each free slot is named
@@ -285,7 +303,7 @@ has the rule.
   about the slots.
 
   ```text
-  Running (2 developer runs, and developer slot 3 empty while ready work waits):
+  Running (2 of 3 developer slots taken: 2 developing, and developer slot 3 empty while ready work waits):
     …
     problem: developer slot 3 left empty with 2 ready items waiting, because of a rule keeping work out: a rule keeps <item-id> out: sequenced behind work in flight: … This has stood since 2026-11-09 18:17 PST (1 hour ago), and it is the harness's to move: nothing: the slot is filled at the first poll after what keeps the work out ends
       passed over (P0, reliability) Provider search path (<item-id>): sequenced behind work in flight: …
@@ -338,7 +356,7 @@ has the rule.
   with `yoyo epic send-back` named where the work moved up from another role.
 
   ```text
-  Running (1 developer run):
+  Running (1 of 3 developer slots taken: 1 developing):
     …
     2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:
       in (P1) Batched landings (<item-id>), waiting on the forge: (P1) Piece 2 (<item-id>): its pull request waits for GitHub's checks
@@ -354,6 +372,11 @@ has the rule.
   Its record says `running` until something writes its ending, and a process
   that dies writes nothing, so it stays on this line, but in place of the
   phase the line says so, with what ends it, and the head counts it.
+  A run parked on a wait that holds no developer slot — GitHub's checks, work
+  its item depends on, a hold on its review, or GitHub being unreachable at
+  its merge step — has no process behind it by design, so it is never said to
+  have none: `--json` carries no `no_process` for it, and the dashboard draws
+  it as the wait it is. The finding is kept for a run parked on nothing.
 
   Whether it still holds its developer slot depends on what became of its
   worker. Where the worker's process is shown to be gone — it exited, its
@@ -389,7 +412,7 @@ has the rule.
   hers, beside the list of what holds each developer slot, since when, and why.
 
   ```text
-  Running (2 developer runs, 1 with no process behind it, 1 holding no developer slot):
+  Running (1 of 2 developer slots taken: 1 developing, 1 with no process behind it, 1 holding no developer slot):
     <item-id> (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run <item-id>` continues it before then, 20h02m elapsed, $41.20 so far
   ```
 
@@ -755,8 +778,8 @@ lines say them by omission: `standing.startable` is how many admitted items
 nothing refuses — the work the harness pulls next, counted over the same
 entries as the refusals, and zero whenever the pass-level stall stands, except
 a full machine, whose ready items are counted here because they are next — and
-each running run's `stage` is its phase folded onto `developing`, `reviewing`,
-or `integrating`. Both are there for the dashboard's pipeline, so it reads the
+each running run's `stage` is its phase folded onto `starting` (no phase
+recorded yet), `developing`, `checking`, `reviewing`, or `integrating`. Both are there for the dashboard's pipeline, so it reads the
 model's count and the model's fold rather than making its own. Beside the
 counts, `standing.admitted_items` and `standing.startable_items` name the
 items each count counts, by id and title, in the Lead Product Manager's order — so
