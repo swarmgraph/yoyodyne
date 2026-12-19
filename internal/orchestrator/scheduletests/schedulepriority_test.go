@@ -1,4 +1,4 @@
-package orchestrator
+package scheduletests
 
 // A ready priority-0 item is started before any ready priority-1 item, whatever
 // its parent's priority, whatever labels either carries, and whatever lower
@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -38,7 +40,7 @@ func TestATopPriorityItemTakesTheOneFreeSlotAheadOfSecondTierWork(t *testing.T) 
 		name  string
 		top   beads.WorkItem
 		other []beads.WorkItem
-		setup func(*scheduleHarness)
+		setup func(*testharness.ScheduleHarness)
 		// reason is what the started run's recorded selection has to say.
 		reason string
 	}{
@@ -73,9 +75,9 @@ func TestATopPriorityItemTakesTheOneFreeSlotAheadOfSecondTierWork(t *testing.T) 
 				{ID: "yoyodyne-going", Title: "Already going", Status: "in_progress", Priority: 1,
 					Description: "conflict-surface: internal/readmodel/claims.go"},
 			},
-			setup: func(h *scheduleHarness) {
-				h.capacity = 2
-				h.inFlight["yoyodyne-going"] = runstate.State{RunID: "run-going", WorkItemID: "yoyodyne-going", Status: runstate.StatusRunning}
+			setup: func(h *testharness.ScheduleHarness) {
+				h.Capacity = 2
+				h.InFlight["yoyodyne-going"] = runstate.State{RunID: "run-going", WorkItemID: "yoyodyne-going", Status: runstate.StatusRunning}
 			},
 		},
 	} {
@@ -84,19 +86,19 @@ func TestATopPriorityItemTakesTheOneFreeSlotAheadOfSecondTierWork(t *testing.T) 
 
 			// The tracker lists newest first.
 			items := append([]beads.WorkItem{second, test.top}, test.other...)
-			harness := newScheduleHarness(items...)
+			harness := testharness.NewScheduleHarness(items...)
 			if test.setup != nil {
 				test.setup(harness)
 			}
 
-			schedule, err := Scheduler{Open: harness.open, Limit: 1}.Schedule(context.Background())
+			schedule, err := orchestrator.Scheduler{Open: harness.Open, Limit: 1}.Schedule(context.Background())
 			if err != nil {
 				t.Fatalf("Schedule() error = %v", err)
 			}
-			if got := harness.pullOrder(); strings.Join(got, ",") != test.top.ID {
+			if got := harness.PullOrder(); strings.Join(got, ",") != test.top.ID {
 				t.Fatalf("pulled = %v, want the priority-0 item %s alone in the one free slot: %s", got, test.top.ID, schedule.Render())
 			}
-			reason := harness.selectionFor(test.top.ID).Reason
+			reason := harness.SelectionFor(test.top.ID).Reason
 			if !strings.Contains(reason, "at priority 0") || strings.Contains(reason, "held back") {
 				t.Fatalf("reason = %q, want it pulled at priority 0 with nothing ahead of it held back", reason)
 			}
@@ -113,21 +115,21 @@ func TestATopPriorityItemTakesTheOneFreeSlotAheadOfSecondTierWork(t *testing.T) 
 func TestSecondTierWorkStillWaitsBehindALessUrgentRunOverItsFile(t *testing.T) {
 	t.Parallel()
 
-	harness := newScheduleHarness(
+	harness := testharness.NewScheduleHarness(
 		beads.WorkItem{ID: "yoyodyne-second", Title: "Second-tier work", Status: "open", Priority: 1, CreatedAt: admittedAt(1),
 			Description: "conflict-surface: internal/readmodel/claims.go"},
 		beads.WorkItem{ID: "yoyodyne-third", Title: "Third-tier work", Status: "open", Priority: 2, CreatedAt: admittedAt(0)},
 		beads.WorkItem{ID: "yoyodyne-going", Title: "Already going", Status: "in_progress", Priority: 2,
 			Description: "conflict-surface: internal/readmodel/claims.go"},
 	)
-	harness.capacity = 2
-	harness.inFlight["yoyodyne-going"] = runstate.State{RunID: "run-going", WorkItemID: "yoyodyne-going", Status: runstate.StatusRunning}
+	harness.Capacity = 2
+	harness.InFlight["yoyodyne-going"] = runstate.State{RunID: "run-going", WorkItemID: "yoyodyne-going", Status: runstate.StatusRunning}
 
-	schedule, err := Scheduler{Open: harness.open, Limit: 1}.Schedule(context.Background())
+	schedule, err := orchestrator.Scheduler{Open: harness.Open, Limit: 1}.Schedule(context.Background())
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)
 	}
-	if got := harness.pullOrder(); strings.Join(got, ",") != "yoyodyne-third" {
+	if got := harness.PullOrder(); strings.Join(got, ",") != "yoyodyne-third" {
 		t.Fatalf("pulled = %v, want the priority-1 item held behind run-going and the other item pulled: %s", got, schedule.Render())
 	}
 	if len(schedule.Deferred) != 1 || !strings.Contains(schedule.Deferred[0].Reason, "run-going") {
@@ -142,19 +144,19 @@ func TestItemsAtPriorityOneArePulledInTheOrderTheyWereAdmitted(t *testing.T) {
 	t.Parallel()
 
 	// Newest first, as the tracker lists them.
-	harness := newScheduleHarness(
+	harness := testharness.NewScheduleHarness(
 		beads.WorkItem{ID: "yoyodyne-top", Title: "Main's build", Status: "open", Priority: 0, CreatedAt: admittedAt(9)},
 		beads.WorkItem{ID: "yoyodyne-newest", Title: "Newest", Status: "open", Priority: 1, CreatedAt: admittedAt(8)},
 		beads.WorkItem{ID: "yoyodyne-middle", Title: "Middle", Status: "open", Priority: 1, CreatedAt: admittedAt(4)},
 		beads.WorkItem{ID: "yoyodyne-oldest", Title: "Oldest", Status: "open", Priority: 1, CreatedAt: admittedAt(2)},
 	)
 
-	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	schedule, err := orchestrator.Scheduler{Open: harness.Open}.Schedule(context.Background())
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)
 	}
 	want := "yoyodyne-top,yoyodyne-oldest,yoyodyne-middle,yoyodyne-newest"
-	if got := harness.pullOrder(); strings.Join(got, ",") != want {
+	if got := harness.PullOrder(); strings.Join(got, ",") != want {
 		t.Fatalf("pulled = %v, want %s: %s", got, want, schedule.Render())
 	}
 }

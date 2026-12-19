@@ -646,7 +646,9 @@ keep it to names and leave out sizes and counts.
 
 ## Tests
 
-`pipeline_test.go` and `schedule_test.go` mirror the two big files. Shared
+`pipeline_test.go` and `schedule_test.go` mirror the two big files; the
+scheduler's tests that reach nothing unexported are in `scheduletests/`, with
+the fake scheduling harness exported in `testharness/schedule.go`. Shared
 fakes are in `orchestratortest/`. Prefer `rg -n 'func Test.*<Topic>'` over
 reading the test files from the top, and search the subdirectories too: tests
 that reach nothing unexported here are moving out, a subject at a time, into
