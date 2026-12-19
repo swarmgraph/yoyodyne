@@ -42,8 +42,9 @@ import (
 
 // Grace is how long a process has to stop itself after it is first asked to.
 //
-// It is generous on purpose. A watch session asked to stop cancels the runs it
-// is carrying and waits out each one's teardown and the record of how it ended,
+// It is generous on purpose. A watch session asked to stop puts down the runs
+// it is carrying for a restart, letting each one's step under way finish and
+// waiting for the record of the stop,
 // and a bound short enough to interrupt that would trade a process nobody can
 // kill for a run nobody wrote down. What it has to beat is the hour of silence
 // this exists to end, and two minutes beats it by a margin nothing legitimate

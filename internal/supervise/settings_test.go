@@ -101,8 +101,8 @@ func TestAChangedSettingRestartsThePartWithNoBuildDeployed(t *testing.T) {
 
 // A changed setting is applied under the rules a deploy is held to: not while
 // a restart is held, not in the middle of what the part is doing, and never to
-// a part that restarts itself, since stopping the scheduler cancels the runs it
-// hosts. Each time the record says which setting and why it waits.
+// a part that restarts itself, since stopping the scheduler puts down every run
+// it hosts until it is started again. Each time the record says which setting and why it waits.
 func TestAChangedSettingWaitsWhereADeployWouldAndNeverStopsTheScheduler(t *testing.T) {
 	t.Parallel()
 
@@ -131,7 +131,7 @@ func TestAChangedSettingWaitsWhereADeployWouldAndNeverStopsTheScheduler(t *testi
 	if got := child(t, recorded, config.ServiceSlack).Settings; !strings.Contains(got, "services.slack.example is two in the configuration and it started with one") || !strings.Contains(got, "not restarted while the provider cannot be reached") {
 		t.Errorf("slack settings = %q, want the setting and the hold named", got)
 	}
-	if got := child(t, recorded, config.ServiceScheduler).Settings; !strings.Contains(got, "services.scheduler.example is two") || !strings.Contains(got, "stopping it cancels the runs it hosts") {
+	if got := child(t, recorded, config.ServiceScheduler).Settings; !strings.Contains(got, "services.scheduler.example is two") || !strings.Contains(got, "stopping it puts down every run it hosts until it is started again") {
 		t.Errorf("scheduler settings = %q, want the setting and why it is never stopped for one", got)
 	}
 

@@ -12,8 +12,8 @@ package supervise
 // whether any has changed under it, and where one has restarts the child under
 // the rules a deploy is held to (deploy.go): one part at a time, not while a
 // restart is held, not in the middle of what the part is doing, and never a
-// part that restarts itself, since stopping the scheduler cancels the runs it
-// hosts. A child that starts its replacement first is replaced, so the new copy
+// part that restarts itself, since stopping the scheduler puts down every run
+// it hosts until it is started again. A child that starts its replacement first is replaced, so the new copy
 // is ready before the old one stops. Each restart is recorded with the settings
 // it applied, apart from the failures the restart bound counts.
 
@@ -77,7 +77,7 @@ func (s *Supervisor) settings(ctx context.Context, child Child, state *runstate.
 		}
 	}
 	if self, ok := child.(RestartsItself); ok {
-		state.Settings = fmt.Sprintf("%s; the supervisor does not restart it, because stopping it cancels the runs it hosts; it starts on the new value when it next restarts itself (%s), and `yoyo stop` then `yoyo start` restarts it now", changed, self.RestartsItself())
+		state.Settings = fmt.Sprintf("%s; the supervisor does not restart it, because stopping it puts down every run it hosts until it is started again: each run is kept and continued then, but nothing moves meanwhile; it starts on the new value when it next restarts itself (%s), and `yoyo stop` then `yoyo start` restarts it now", changed, self.RestartsItself())
 		return
 	}
 	if ahead := s.restarting(child); ahead != "" {

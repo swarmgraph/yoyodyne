@@ -1671,10 +1671,11 @@ part that is not running is reported so, and the parts are stopped whether or
 not a supervisor was running -- a supervisor that died left them running, and
 this is what stops them.
 
-Stopping the scheduler cancels the runs it is hosting, as stopping a watch
-session always has; a run cancelled that way is settled by `+"`yoyo reconcile`"+`.
-When what you want is for the runs to keep what they have and carry on later,
-`+"`yoyo pause`"+` is the verb, and the product stays up.
+Stopping the scheduler does not cancel the runs it is hosting: each is stopped
+for a restart, with what its developer wrote committed on its branch, keeps its
+claim, and is continued by the next `+"`yoyo start`"+` ahead of new work. Nothing
+moves until then. When what you want is for the runs to keep what they have
+while the product stays up, `+"`yoyo pause`"+` is the verb.
 
 Options:
   --config <path>   configuration file (default: the nearest .yoyodyne/config.yaml)
