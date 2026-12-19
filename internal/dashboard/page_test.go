@@ -1325,8 +1325,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"raised": {
 			`<h2 id="raised-heading">Items the operator raised on purpose</h2>`,
 			"Raised items (2)",
-			`saying "speed up the MCP pieces"; ahead of 2 items now: yoyodyne-ifd.210, yoyodyne-ifd.222; his last word on it was 8 days ago`,
-			"it carries the raised-by-operator label but no note saying when he raised it",
+			`(P1, raised-by-operator) MCP calls through the harness (yoyodyne-ifd.435.40); raised by him at 2026-09-10 08:57 PDT, saying "speed up the MCP pieces"; it stands ahead of 2 items waiting in the queue now; his last word on it was 8 days ago`,
+			"(P0, raised-by-operator) The goals document gains a legibility clause (yoyodyne-ifd.188), being worked on; it carries the raised-by-operator label but no note saying when he raised it",
 		},
 		"raised-unreadable":        {`<p id="raised-problem" class="problem">Could not be read: the items the operator raised could not be read: list open work items: bd timed out</p>`},
 		"interventions-unreadable": {`<p id="interventions-problem" class="problem">Could not be read: the intervention log could not be read: open interventions.jsonl: permission denied</p>`},

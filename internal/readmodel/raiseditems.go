@@ -22,10 +22,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
-// maxRaisedAheadNamed is how many of the items a raised item stands ahead of
-// its line names; the rest are counted.
-const maxRaisedAheadNamed = 5
-
 // RaisedItems is every unfinished item the operator raised on purpose, in the
 // backlog's order, and Problem says why the tracker could not be read.
 type RaisedItems struct {
@@ -46,8 +42,9 @@ type RaisedItem struct {
 	Words        string     `json:"words,omitempty"`
 	Conversation string     `json:"conversation,omitempty"`
 	AfterTurn    int        `json:"after_turn,omitempty"`
-	// Ahead names the admitted items it stands ahead of now, up to the first
-	// twenty, and AheadCount counts all of them.
+	// Ahead is the ids of the admitted items it stands ahead of now, up to the
+	// first twenty, and AheadCount counts all of them. The line says only the
+	// count, because a list of twenty items is no longer one line.
 	Ahead      []string `json:"ahead,omitempty"`
 	AheadCount int      `json:"ahead_count"`
 	// LastWord is when he last said anything about the item or acted on it,
@@ -55,8 +52,8 @@ type RaisedItem struct {
 	// before this reading that was.
 	LastWord *time.Time    `json:"last_word,omitempty"`
 	Silent   time.Duration `json:"silent,omitempty"`
-	// Says is the item's whole line, with every time in local time with its
-	// zone named.
+	// Says is the item's whole line: the item in the operator's form
+	// (WorkItemTitles.Name), and every time in local time with its zone named.
 	Says string `json:"says"`
 }
 
@@ -77,11 +74,12 @@ func ReadRaisedItems(ctx context.Context, sources Sources, now time.Time) Raised
 		}
 		items = append(items, listed...)
 	}
-	return RaisedItemsOf(backlog.Raised(items), now)
+	return RaisedItemsOf(backlog.Raised(items), NewWorkItemTitles(items), now)
 }
 
-// RaisedItemsOf is the section over items backlog.Raised read.
-func RaisedItemsOf(raised []backlog.RaisedItem, now time.Time) RaisedItems {
+// RaisedItemsOf is the section over items backlog.Raised read, each named as
+// names names it.
+func RaisedItemsOf(raised []backlog.RaisedItem, names *WorkItemTitles, now time.Time) RaisedItems {
 	section := RaisedItems{Items: make([]RaisedItem, 0, len(raised))}
 	for _, item := range raised {
 		line := RaisedItem{
@@ -103,41 +101,51 @@ func RaisedItemsOf(raised []backlog.RaisedItem, now time.Time) RaisedItems {
 			line.LastWord = &last
 			line.Silent = max(now.Sub(last), 0)
 		}
-		line.Says = line.says(now)
+		line.Says = line.says(names, now)
 		section.Items = append(section.Items, line)
 	}
 	return section
 }
 
 // says is the item's one line.
-func (r RaisedItem) says(now time.Time) string {
+func (r RaisedItem) says(names *WorkItemTitles, now time.Time) string {
 	var line strings.Builder
-	fmt.Fprintf(&line, "%s (P%d, %s)", r.WorkItemID, r.Priority, r.Status)
-	if r.Title != "" {
-		line.WriteString(" " + r.Title)
+	named := names.Name(r.WorkItemID)
+	if names == nil {
+		named = fmt.Sprintf("(P%d) %s (%s)", r.Priority, r.Title, r.WorkItemID)
+	}
+	line.WriteString(named)
+	if status := statusSaid(r.Status); status != "" {
+		line.WriteString(", " + status)
 	}
 	if r.RaisedAt == nil {
 		fmt.Fprintf(&line, "; it carries the %s label but no note saying when he raised it or in what words could be read", domain.RaisedByOperatorLabel)
 	} else {
 		fmt.Fprintf(&line, "; raised by him at %s, saying \"%s\"", localMoment(*r.RaisedAt), r.Words)
 	}
-	switch {
-	case r.AheadCount == 0:
-		line.WriteString("; ahead of nothing in the queue now")
-	default:
-		named := r.Ahead
-		if len(named) > maxRaisedAheadNamed {
-			named = named[:maxRaisedAheadNamed]
-		}
-		fmt.Fprintf(&line, "; ahead of %s now: %s", count(r.AheadCount, "item"), strings.Join(named, ", "))
-		if more := r.AheadCount - len(named); more > 0 {
-			fmt.Fprintf(&line, " and %d more", more)
-		}
+	if r.AheadCount == 0 {
+		line.WriteString("; it stands ahead of nothing waiting in the queue now")
+	} else {
+		fmt.Fprintf(&line, "; it stands ahead of %s waiting in the queue now", count(r.AheadCount, "item"))
 	}
 	if r.LastWord != nil {
 		line.WriteString("; his last word on it was " + agoSaid(now.Sub(*r.LastWord)))
 	}
 	return line.String()
+}
+
+// statusSaid is a raised item's tracker status in ordinary words, and nothing
+// for work waiting in the queue, which is what a raised item ordinarily is.
+func statusSaid(status string) string {
+	switch status {
+	case "open":
+		return ""
+	case "in_progress":
+		return "being worked on"
+	case "blocked":
+		return "blocked"
+	}
+	return fmt.Sprintf("in a state the harness has no words for (%q)", status)
 }
 
 // oneLineText folds text onto one line.

@@ -89,15 +89,16 @@ type Item struct {
 
 // Raising is one raised item's note and what it stands ahead of now.
 type Raising struct {
+	// Name is the item in the operator's form, "(P1, label) Title (id)", as
+	// the read model's renderer names it (readmodel.WorkItemTitles.Name).
+	Name string
 	// NoteRead says whether a note in the fixed form was found; At and Words
 	// are its time and his words.
 	NoteRead bool
 	At       time.Time
 	Words    string
-	// Ahead is how many admitted items the raised item stands ahead of now,
-	// and Named the first of them.
+	// Ahead is how many admitted items the raised item stands ahead of now.
 	Ahead int
-	Named []string
 }
 
 // Closed reports an item that is finished or deleted.
@@ -390,21 +391,20 @@ func itemLine(item Item) string {
 	return line
 }
 
-// maxRaisedAheadNamed is how many of the items a raised item stands ahead of
-// its entry names; the rest are counted.
-const maxRaisedAheadNamed = 5
-
 // maxRaisedWordsBytes is the most of his words one entry quotes.
 const maxRaisedWordsBytes = 300
 
-// raisedLine is one raised item's entry: the item by its title, the day he
-// raised it, his words, and what it stands ahead of, so the report shows what
-// the raising costs.
+// raisedLine is one raised item's entry: the item by its title in the
+// operator's form, the day he raised it, his words, and how much it stands
+// ahead of, so the report shows what the raising costs.
 func raisedLine(item Item, location *time.Location) string {
-	line := itemLine(item)
 	raising := item.Raising
 	if raising == nil {
-		return line
+		return itemLine(item)
+	}
+	line := strings.TrimSpace(raising.Name)
+	if line == "" {
+		line = itemLine(item)
 	}
 	if !raising.NoteRead {
 		line += "; no note saying when he raised it or in what words could be read"
@@ -412,15 +412,10 @@ func raisedLine(item Item, location *time.Location) string {
 		line += fmt.Sprintf("; raised by him at %s, saying \"%s\"", Moment(raising.At, location), shorten(strings.Join(strings.Fields(raising.Words), " "), maxRaisedWordsBytes))
 	}
 	if raising.Ahead == 0 {
-		return line + "; ahead of nothing in the queue now"
+		return line + "; it stands ahead of nothing waiting in the queue now"
 	}
-	named := raising.Named
-	if len(named) > maxRaisedAheadNamed {
-		named = named[:maxRaisedAheadNamed]
+	if raising.Ahead == 1 {
+		return line + "; it stands ahead of 1 item waiting in the queue now"
 	}
-	line += fmt.Sprintf("; ahead of %d item(s) now: %s", raising.Ahead, strings.Join(named, ", "))
-	if more := raising.Ahead - len(named); more > 0 {
-		line += fmt.Sprintf(" and %d more", more)
-	}
-	return line
+	return line + fmt.Sprintf("; it stands ahead of %d items waiting in the queue now", raising.Ahead)
 }

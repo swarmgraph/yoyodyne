@@ -360,7 +360,8 @@
       "throughput": "empty",
       "managers": "empty",
       "reports": "ready",
-      "interventions": "ready"
+      "interventions": "ready",
+      "raised": "ready"
     },
     "popups": {
       "grouping": "closed",

@@ -77,6 +77,7 @@ var longLists = []longList{
 	{"standing", "program_managers", longEntries},
 	{"standing", "merge_queues[].entries", longQueueEntries},
 	{"standing", "mcp_calls.tools", longEntries},
+	{"standing", "raised_items.items", longEntries},
 	{"throughput", "windows[].landed_items", longEntries},
 }
 
@@ -107,6 +108,7 @@ var longBorrowed = []struct{ fixture, key string }{
 	{"standing-unhandled-reports", "reports"},
 	{"standing-unhandled-reports", "reports_says"},
 	{"standing-unhandled-reports", "owner_interventions"},
+	{"standing-unhandled-reports", "raised_items"},
 }
 
 // longSample is the long sample's three readings as JSON, and the original of

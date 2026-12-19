@@ -130,8 +130,9 @@ changed, her task fires out of its cadence with those goals listed, each with
 up to eight unfinished items serving it in priority order and a count of the
 rest, fewer where the whole review would pass 24 KiB. The items carrying the
 `raised-by-operator` label are listed apart, up to twenty with a count of the
-rest, each by its title with when the operator raised it in his local time with
-the zone named, his words, and what it stands ahead of in the order now, as
+rest, each with its priority, labels and title, when the operator raised it in his
+local time with the zone named, his words, and how many items waiting in the
+queue it stands ahead of now, as
 `yoyo status` and the dashboard show the same items. That pass takes the place of
 her next ordinary pass rather than beside it. Where none changed, nobody is
 woken and the review is still recorded, as the unchanged goals and the raised

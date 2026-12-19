@@ -48,23 +48,23 @@ func TestTheStandingListsEveryItemTheOperatorRaisedWithHisWords(t *testing.T) {
 	}
 	wantMoment := raisedAt.Local().Format("2006-01-02 15:04 MST")
 	for _, want := range []string{
-		"yoyodyne-raised (P1, open) MCP calls through the harness",
+		"(P1, raised-by-operator) MCP calls through the harness (yoyodyne-raised); raised by him at",
 		"raised by him at " + wantMoment,
 		`saying "speed up the MCP pieces"`,
-		"ahead of 1 item now: yoyodyne-behind",
+		"it stands ahead of 1 item waiting in the queue now",
 		"his last word on it was 9 days ago",
 	} {
 		if !strings.Contains(raised.Says, want) {
 			t.Errorf("line = %q, want %q", raised.Says, want)
 		}
 	}
-	if carried := section.Items[1]; !strings.Contains(carried.Says, "yoyodyne-carried (P3, in_progress) Carried; it carries the raised-by-operator label but no note") ||
-		!strings.Contains(carried.Says, "ahead of nothing in the queue now") || carried.LastWord != nil {
+	if carried := section.Items[1]; !strings.HasPrefix(carried.Says, "(P3, raised-by-operator) Carried (yoyodyne-carried), being worked on; it carries the raised-by-operator label but no note") ||
+		!strings.Contains(carried.Says, "it stands ahead of nothing waiting in the queue now") || strings.Contains(carried.Says, "in_progress") || carried.LastWord != nil {
 		t.Fatalf("carried = %+v, want it listed saying its note could not be read and that it is ahead of nothing", carried)
 	}
 
 	rendered := standing.RenderRaisedItems()
-	if !strings.HasPrefix(rendered, "Items the operator raised on purpose (2), left where he put them:\n  yoyodyne-raised") {
+	if !strings.HasPrefix(rendered, "Items the operator raised on purpose (2), left where he put them:\n  (P1, raised-by-operator) MCP calls") {
 		t.Fatalf("rendered = %q, want the heading and one line per item", rendered)
 	}
 	if strings.Count(rendered, "\n") != 3 {

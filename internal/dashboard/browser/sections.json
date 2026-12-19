@@ -13,6 +13,7 @@
     { "heading": "What finished" },
     { "heading": "Program managers" },
     { "heading": "The operator's interventions", "optional": true },
+    { "heading": "Items the operator raised on purpose", "optional": true },
     { "heading": "MCP calls", "optional": true }
   ]
 }

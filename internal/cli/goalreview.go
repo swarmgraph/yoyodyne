@@ -9,6 +9,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/goalreview"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
 // goalReviewSource reads what the daily unmet-goal review goes through
@@ -49,6 +50,7 @@ func goalReviewReading(goals goal.Set, items []beads.WorkItem) goalreview.Readin
 		}
 		reading.Goals = append(reading.Goals, goalreview.Goal{Reference: stated.Reference(), Statement: stated.Statement})
 	}
+	names := readmodel.NewWorkItemTitles(items)
 	raised := make(map[string]backlog.RaisedItem)
 	for _, item := range backlog.Raised(items) {
 		raised[item.ID] = item
@@ -67,11 +69,11 @@ func goalReviewReading(goals goal.Set, items []beads.WorkItem) goalreview.Readin
 		}
 		if raising, found := raised[item.ID]; found {
 			read.Raising = &goalreview.Raising{
+				Name:     names.Name(item.ID),
 				NoteRead: raising.NoteRead,
 				At:       raising.Raising.At,
 				Words:    raising.Raising.Words,
 				Ahead:    raising.AheadCount(),
-				Named:    append([]string(nil), raising.Ahead...),
 			}
 		}
 		reading.Items = append(reading.Items, read)

@@ -38,8 +38,8 @@ func TestGoalReviewReadingResolvesEachItemsGoal(t *testing.T) {
 	if reading.Items[0].Raising != nil {
 		t.Errorf("raising = %+v on an item nobody raised, want none", reading.Items[0].Raising)
 	}
-	if raising := reading.Items[1].Raising; raising == nil || raising.NoteRead || raising.Ahead != 1 || raising.Named[0] != "yoyodyne-1" {
-		t.Errorf("raising = %+v, want the raised item carrying what it stands ahead of, with no note read", raising)
+	if raising := reading.Items[1].Raising; raising == nil || raising.NoteRead || raising.Ahead != 1 || raising.Name != "(P0, raised-by-operator) no title recorded (yoyodyne-2)" {
+		t.Errorf("raising = %+v, want the raised item named in the operator's form, ahead of one item, with no note read", raising)
 	}
 }
 
@@ -50,11 +50,12 @@ func TestGoalReviewReadingCarriesTheOperatorsRaising(t *testing.T) {
 
 	at := time.Date(2026, 11, 10, 15, 57, 0, 0, time.UTC)
 	note := domain.OperatorRaising{Words: "speed up the MCP pieces", Conversation: "chat-1", AfterTurn: 4, At: at}
-	items := []beads.WorkItem{{ID: "yoyodyne-r", Status: "open", Labels: []string{domain.RaisedByOperatorLabel}, Notes: note.Render(time.UTC)}}
+	items := []beads.WorkItem{{ID: "yoyodyne-r", Title: "MCP calls", Status: "open", Priority: 1, Labels: []string{domain.RaisedByOperatorLabel}, Notes: note.Render(time.UTC)}}
 	reading := goalReviewReading(goal.Set{}, items)
 	raising := reading.Items[0].Raising
-	if raising == nil || !raising.NoteRead || raising.Words != "speed up the MCP pieces" || !raising.At.Equal(at) || raising.Ahead != 0 {
-		t.Fatalf("raising = %+v, want his words and when, ahead of nothing", raising)
+	if raising == nil || !raising.NoteRead || raising.Words != "speed up the MCP pieces" || !raising.At.Equal(at) || raising.Ahead != 0 ||
+		raising.Name != "(P1, raised-by-operator) MCP calls (yoyodyne-r)" {
+		t.Fatalf("raising = %+v, want his words and when, ahead of nothing, named in the operator's form", raising)
 	}
 }
 

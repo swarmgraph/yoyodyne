@@ -487,13 +487,16 @@ of unmet goals is running:
 
 ```text
 Items the operator raised on purpose (1), left where he put them:
-  <item-id> (P1, open) MCP calls through the harness; raised by him at 2026-11-10 07:57 PST, saying "speed up the MCP pieces"; ahead of 14 items now: <item-id>, <item-id>, <item-id>, <item-id>, <item-id> and 9 more; his last word on it was 38 days ago
+  (P1, raised-by-operator) MCP calls through the harness (<item-id>); raised by him at 2026-11-10 07:57 PST, saying "speed up the MCP pieces"; it stands ahead of 14 items waiting in the queue now; his last word on it was 38 days ago
 ```
 
-Each line gives the item and its title, when you said the words the latest
-raising note quotes, in this machine's local time with the zone named, your
-words, the admitted items it stands ahead of in the order now, and how long ago
-your last word on it was. That last word is the latest raising note, because
+Each line names the item as every list here names one, with its priority,
+labels, title and identifier, and says in words where it is being worked on or
+is blocked. Then it gives when you said the words the latest raising note
+quotes, in this machine's local time with the zone named, your words, how many
+items waiting in the queue it stands ahead of now, and how long ago your last
+word on it was. `--json` lists the first twenty of those items by identifier,
+under `ahead`. That last word is the latest raising note, because
 recording a raising and ending one, both through the Lead Product Manager's
 `operator_raised` action, are the only acts of yours the item's record holds. An
 item a run is carrying is listed too. An item carrying the label with no note
