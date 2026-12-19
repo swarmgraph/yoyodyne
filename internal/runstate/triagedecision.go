@@ -194,6 +194,58 @@ type TriageDecision struct {
 	// taken instead of OperatorReason, never beside it, and the finding it makes
 	// stays hers (ownership.HandNeeds).
 	Hand ownership.HandNeed `json:"hand,omitempty"`
+	// Replaces is the re-run this decision took the place of while the harness
+	// had not yet started it, and what became of the re-run allowance that re-run
+	// spent. It is written by the store when the decision is recorded and by
+	// nothing else (TriageStore.settleReplacedRerun); every other decision
+	// carries none.
+	Replaces *TriageReplacement `json:"replaces,omitempty"`
+}
+
+// What became of the re-run allowance a replaced re-run had spent.
+const (
+	// RerunAllowanceGivenBack is a re-run replaced by a decision that is not a
+	// re-run: the allowance it spent was returned to the item.
+	RerunAllowanceGivenBack = "given back"
+	// RerunAllowanceCarriedOver is a re-run replaced by another re-run of the same
+	// stopped run: the new decision is the same re-run decided again, and it stands
+	// on the allowance the first one spent rather than spending a second.
+	RerunAllowanceCarriedOver = "carried over"
+)
+
+// TriageReplacement is the re-run decision a later decision replaced before the
+// harness started it. A re-run spends the item's re-run allowance when it is
+// decided, and one nobody started bought nothing, so the allowance is not left
+// spent on it: the record says which re-run that was and where its allowance
+// went, so a reader of the item's budget can see why it reads lower than the
+// re-runs decided.
+type TriageReplacement struct {
+	Decision  string    `json:"decision"`
+	DecidedAt time.Time `json:"decided_at"`
+	DecidedBy string    `json:"decided_by,omitempty"`
+	Allowance string    `json:"allowance"`
+}
+
+func (r TriageReplacement) validate() error {
+	var problems []error
+	if r.Decision != TriageDecisionRerun {
+		problems = append(problems, fmt.Errorf("a replacement names the re-run it replaced, and this one names %q", r.Decision))
+	}
+	if r.DecidedAt.IsZero() {
+		problems = append(problems, errors.New("a replacement says when the re-run it replaced was decided"))
+	}
+	if r.Allowance != RerunAllowanceGivenBack && r.Allowance != RerunAllowanceCarriedOver {
+		problems = append(problems, fmt.Errorf("%q is not what became of a re-run allowance; it is %q or %q", r.Allowance, RerunAllowanceGivenBack, RerunAllowanceCarriedOver))
+	}
+	return errors.Join(problems...)
+}
+
+// Says is the replacement in a sentence, for whoever reads the item's record.
+func (r TriageReplacement) Says() string {
+	if r.Allowance == RerunAllowanceCarriedOver {
+		return fmt.Sprintf("replaces the re-run decided at %s, which the harness had not started; this re-run stands on the allowance that one spent", LocalStamp(r.DecidedAt))
+	}
+	return fmt.Sprintf("replaces the re-run decided at %s, which the harness had not started; the re-run allowance it spent was given back", LocalStamp(r.DecidedAt))
 }
 
 // EscalatesToOperator reports an escalate decision that handed the entry to the
@@ -283,6 +335,11 @@ func (d TriageDecision) Validate() error {
 			problems = append(problems, err)
 		}
 	}
+	if d.Replaces != nil {
+		if err := d.Replaces.validate(); err != nil {
+			problems = append(problems, err)
+		}
+	}
 	if d.DecidedAt.IsZero() {
 		problems = append(problems, errors.New("a triage decision records when it was made"))
 	}
@@ -316,6 +373,9 @@ func (d TriageDecision) Describe() string {
 		described += "; escalated to the operator for " + d.OperatorReason.Says()
 	case d.Hand != "":
 		described += "; handed to the operator's hand, because the harness has no way yet of " + d.Hand.Missing()
+	}
+	if d.Replaces != nil {
+		described += "; " + d.Replaces.Says()
 	}
 	return described
 }
@@ -521,12 +581,30 @@ func (s *Store) stillToCarryOut(workItemID string, standing TriageDecision, coun
 	if err != nil {
 		return true
 	}
+	return !rerunClaimedSince(claims, standing)
+}
+
+// rerunStarted reports whether the harness has started the re-run one decision
+// decided: a claim taken on the decided run since the decision, and not given
+// back. A claim list that cannot be read is read as the re-run having started,
+// which leaves its allowance spent rather than crediting one a run may have used
+// (TriageStore.settleReplacedRerun).
+func (s *Store) rerunStarted(workItemID string, decision TriageDecision) bool {
+	claims, err := s.Reruns().Claimed(workItemID)
+	if err != nil {
+		return true
+	}
+	return rerunClaimedSince(claims, decision)
+}
+
+// rerunClaimedSince reports a claim among these that carried the decision out.
+func rerunClaimedSince(claims []Rerun, decision TriageDecision) bool {
 	for _, claim := range claims {
-		if claim.PriorRunID == standing.RunID && claim.GivenBack == nil && !claim.ClaimedAt.Before(standing.DecidedAt) {
-			return false
+		if claim.PriorRunID == decision.RunID && claim.GivenBack == nil && !claim.ClaimedAt.Before(decision.DecidedAt) {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // KeepsStanding reports a decision that leaves a repair or re-run still to be
@@ -566,6 +644,9 @@ func (s *TriageStore) recordDecisionBeside(ctx context.Context, workItemID strin
 				kept := standing
 				replaced = &kept
 			}
+		}
+		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &prepared); err != nil {
+			return err
 		}
 		return counters.recordDecision(prepared)
 	})
@@ -611,6 +692,17 @@ func prepareTriageDecision(decision TriageDecision, at time.Time) (TriageDecisio
 // and the later one is recorded on top of it; what the later one records as
 // reserved is both together, so a decision that supersedes it afterwards
 // releases what the run was reserved in total.
+//
+// What the harness last found trying to carry out the superseded decision goes
+// with it. A finding is about one decision, and the one it was about will now
+// never be carried out, so a refusal left beside its replacement could only be
+// read as what the item waits on when it is not: a re-run refused for full
+// developer slots and then replaced by a wait went on reading as waiting on
+// those slots for a day and a half. The notes owed to the work item about a
+// refusal are kept apart (PendingCarryOutNotes) and are not touched.
+//
+// A re-run it supersedes is settled before this is called, by the store, which
+// alone can read whether the harness started it (TriageStore.settleReplacedRerun).
 func (c *TriageCounters) recordDecision(decision TriageDecision) error {
 	if decision.Decision == TriageDecisionStart {
 		return fmt.Errorf("a %q decision is keyed by its item rather than by a stop, so it is recorded by RecordStartDecision rather than among the decisions about runs", TriageDecisionStart)
@@ -621,6 +713,7 @@ func (c *TriageCounters) recordDecision(decision TriageDecision) error {
 			standing = append(standing, existing)
 			continue
 		}
+		c.dropCarryOutsAbout(existing)
 		if existing.Decision != TriageDecisionRepair {
 			continue
 		}
@@ -637,6 +730,83 @@ func (c *TriageCounters) recordDecision(decision TriageDecision) error {
 	}
 	c.Decisions = append(standing, decision)
 	return nil
+}
+
+// dropCarryOutsAbout removes the carry-out findings made about one decision,
+// which is being superseded (recordDecision). A finding about any other
+// decision of the same run, or one about no decision at all, stays.
+func (c *TriageCounters) dropCarryOutsAbout(superseded TriageDecision) {
+	if len(c.CarryOuts) == 0 {
+		return
+	}
+	kept := c.CarryOuts[:0:0]
+	for _, finding := range c.CarryOuts {
+		if finding.RunID == superseded.RunID && finding.AboutDecision(superseded.Decision, superseded.DecidedAt) {
+			continue
+		}
+		kept = append(kept, finding)
+	}
+	if len(kept) == 0 {
+		kept = nil
+	}
+	c.CarryOuts = kept
+}
+
+// settleReplacedRerun is what a decision about to be recorded does to a re-run
+// standing about the same stopped run that the harness has not started, and it
+// is asked under the item's lock before the decision is put on the record.
+//
+// A re-run spends the item's re-run allowance when it is decided rather than
+// when it is carried out, so that a process dying between the two costs a re-run
+// nobody took rather than one nobody counted. A re-run a later decision replaces
+// before anything started it is the other case: nothing will ever take it, and
+// leaving its allowance spent meant deciding the re-run again needed a cap
+// crossing for a re-run nobody had had.
+//
+// A decision that is not a re-run gives the allowance back: the count goes down
+// by one, and with team mode on a record of the return is pushed first, so the
+// count the whole team reads goes down with it. A re-run decided again about the
+// same run reports carriedOver and spends nothing, because it is the same re-run
+// decided again; the caller records it without asking the cap. Either way the
+// new decision names the re-run it replaced and where its allowance went
+// (TriageDecision.Replaces), so the record says why the count reads lower than
+// the re-runs decided.
+//
+// Whether the harness started it is read from the item's re-run claims, through
+// the run store that made this triage store (Store.rerunStarted). A triage store
+// made without one cannot tell, and treats every re-run as started, which
+// leaves the allowance spent: crediting an allowance a run did use would be a
+// budget nothing bounds, where leaving one spent costs at most a cap crossing.
+func (s *TriageStore) settleReplacedRerun(ctx context.Context, workItemID string, counters *TriageCounters, decision *TriageDecision) (carriedOver bool, err error) {
+	standing, found := counters.DecisionOf(decision.RunID)
+	if !found || standing.Decision != TriageDecisionRerun || s.rerunStarted == nil || s.rerunStarted(workItemID, standing) {
+		return false, nil
+	}
+	replaced := &TriageReplacement{
+		Decision:  standing.Decision,
+		DecidedAt: standing.DecidedAt,
+		DecidedBy: standing.DecidedBy,
+		Allowance: RerunAllowanceGivenBack,
+	}
+	if decision.Decision == TriageDecisionRerun {
+		replaced.Allowance = RerunAllowanceCarriedOver
+		decision.Replaces = replaced
+		return true, nil
+	}
+	if counters.Reruns > 0 {
+		if err := s.spendShared(ctx, workItemID, counters, SharedSpend{Budget: TriageRerunBudget, Run: standing.RunID, Key: replacedRerunKey(standing), Return: true}, nil); err != nil {
+			return false, err
+		}
+		counters.Reruns--
+	}
+	decision.Replaces = replaced
+	return false, nil
+}
+
+// replacedRerunKey names one re-run decision for the shared record that returns
+// its allowance, so the same return pushed twice is one record.
+func replacedRerunKey(decision TriageDecision) string {
+	return decision.RunID + "@" + decision.DecidedAt.UTC().Format(time.RFC3339Nano)
 }
 
 // validTriageDecision refuses a word the vocabulary does not have, and says what
