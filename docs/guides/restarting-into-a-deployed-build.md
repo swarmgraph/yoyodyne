@@ -145,19 +145,21 @@ attempt, as the point on promotions below says:
   any stopped run. The wait is bounded by the running check's own configured
   limit, `execution.check_timeout`, or the shorter limit the check was given,
   plus five minutes for a check stopped at that limit to be recorded; a run
-  still at that check past then is stopped. And no wait on a running check, in
-  a run or in a merge queue, lasts more than ten minutes past the drain bound:
-  a check still going then is stopped and runs again on the new build, because
-  nothing is pulled into a free seat while the session waits, and a check limit
-  of an hour would leave every seat the drain emptied empty for that hour.
+  still at that check past then is stopped. And no wait on a check running in
+  a run lasts more than ten minutes past the drain bound: a check still going
+  then is stopped and runs again on the new build, because nothing is pulled
+  into a free seat while the session waits, and a check limit of an hour would
+  leave every seat the drain emptied empty for that hour. A merge queue's check
+  is not held to those ten minutes: the move never cuts it off (below).
   While the session waits on a running check, its other runs are not stopped
   yet: the restart cannot come before the check ends, so a run stopped then
   would only sit idle in its seat. They go on working, the session's line
   says how many, and they are stopped and preserved together the first time no
   check is left to wait for, with the restart a few seconds after. So
   the scheduler is on a deployed build within `execution.redeploy_drain_limit`
-  and ten minutes of its move falling due, except while a promotion or a document landing
-  run is waited out, which the session's line names with since when, for at most thirty minutes past its limit before the supervisor restarts it. Load can scale a check's limit, and
+  and ten minutes of its move falling due, except while a merge queue check
+  running when the move fell due is waited out to its own end or limit, or a
+  promotion or a document landing run is waited out, which the session's line names with since when, for at most thirty minutes past its limit before the supervisor restarts it. Load can scale a check's limit, and
   the check stage's `execution.check_stage_timeout`, to hours, and neither is
   waited for in full: a check the load has let run past its configured limit
   is stopped there and runs again in the session that comes back. A run
@@ -179,8 +181,8 @@ attempt, as the point on promotions below says:
   review or a repair; the next look stops it there. This brief wait uses the
   ordinary loop too, so pulls and recurring tasks continue.
 
-  The wait for a running check, in a run or in a merge queue candidate (next
-  point), is given up as soon as another developer slot is sitting empty with
+  The wait for a check running in a run is given up as soon as another
+  developer slot is sitting empty with
   work for it: a free slot while work waits for it and neither the intake hold
   nor the operator's pause stops it starting, or a slot still held by a run
   already stopped for this restart. The work a free slot counts for is ready
@@ -190,12 +192,12 @@ attempt, as the point on promotions below says:
   to wait for, the old build starts nothing new, so while it waits on a check
   no other slot can be filled, and a check's limit can be most of an hour. So
   the session stops the run part-way through its check instead, preserved at
-  its checks like any stopped run, stops the queue pass part-way through its
-  candidate's checks, and restarts at the next look; the session that comes
-  back fills the empty slot, runs a stopped run's check again from its start,
-  keeping the results of the checks the run had already passed, and runs a
-  queue candidate's checks again whole. The session's line says which runs'
-  and queues' checks were stopped and why. A free slot with nothing waiting
+  its checks like any stopped run, and restarts at the next look, unless a
+  merge queue check is still running, which it goes on waiting for; the
+  session that comes back fills the empty slot and runs a stopped run's check
+  again from its start, keeping the results of the checks the run had already
+  passed. The session's line says which runs' checks were stopped and why. A
+  merge queue's check is never stopped for an empty slot. A free slot with nothing waiting
   for it does not count. While the restart waits past the bound, the
   session's line names what it is waiting for: each run finishing a check, by
   run and check, and how many runs are landing on the target branch, landing a
@@ -205,13 +207,19 @@ attempt, as the point on promotions below says:
   stopped at: the restart could not follow, so stopping the check would gain
   nothing, and the free slot is filled by the old build instead, as the point
   on promotions says.
-- A merge queue pass whose candidate's checks are running is let finish
-  them, each check up to its configured `execution.check_timeout`, and then
-  stopped. Each of a candidate's checks is recorded as it passes, so a stage
-  stopped part-way keeps the checks that had already passed: the session that
+- A merge queue pass whose candidate's checks are running when the move falls
+  due is let finish them, each check to its own end or its configured
+  `execution.check_timeout`, whichever comes first, however far past the drain
+  bound that is; the move never cuts a queue check off, and the session
+  restarts once they have ended. From the moment the move falls due no queue
+  starts a new check stage, and nothing is checked ahead of a candidate, so the
+  wait always ends; the session that comes back runs any stage that was not
+  started. Each of a candidate's checks is recorded as it passes, so a stage
+  stopped part-way, by a session stopped by hand or restarted by the
+  supervisor, keeps the checks that had already passed: the session that
   comes back runs only the others, the one cut off included, as long as the
   candidate's commit and its list of checks are unchanged. The check cut off is
-  recorded on the candidate as cut off by the restart, not as a failure, and
+  recorded on the candidate as cut off, not as a failure, and
   nothing is charged to the change for it. Where the record of the stopped
   attempt cannot say which checks passed on that same candidate, every check
   runs again and the candidate's record says why. Before the session that
@@ -221,11 +229,8 @@ attempt, as the point on promotions below says:
   target as it stands and checks that instead, rather than finishing the old
   candidate's checks only to rebuild it afterwards. The queue's pass record
   says which of the two it did, where it read the target, and why. Past the
-  bound no queue pass
-  starts, and none starts a check stage or a review. The exception to the wait
-  is a developer slot sitting empty with work for it, as the point above says:
-  then the pass is stopped part-way at once, keeping what had passed as
-  described. Every other pass is left to end the step it is in — reading where
+  bound no queue pass starts, and none starts a review. Every pass not in its
+  checks is left to end the step it is in — reading where
   the target stands, building a candidate, asking the forge about a merge — and
   is stopped only if it is still going thirty seconds into the restart. A pass
   its session stops part-way is recorded as waiting on the next pass, never as
@@ -327,9 +332,10 @@ writes nothing while that wait is unchanged. The session's limit for winding
 down is the end of its bound, or, where it said it was waiting past the bound
 for checks already running, the latest moment those checks can run to. A merge
 queue candidate goes on from one check to the next while the session waits on
-it, so where the session said it was waiting on one, its limit is the latest
-moment it waits on that candidate — ten minutes past the bound — rather than the
-end of the check the candidate was running when the session said so. Being
+it, so where the session said it was waiting on one, its limit is the end of
+the check that candidate is running, under that check's own limit, and the
+session says it again with the new moment as the candidate starts each next
+check. Being
 past that limit reads as the session on its way back for three minutes. A
 session still winding down after that, and not saying it is waiting out a
 promotion or a document landing run, has stopped restarting — stuck, or killed

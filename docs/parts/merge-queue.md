@@ -65,7 +65,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 - GitHub: candidates are pushed and pull requests opened. Where checks run on CI, only quick local checks run here and GitHub's required checks stand in for the rest.
 - The development manager: entries the queue stopped on, changes set aside, and changes withdrawn twice come to her list. She can release the entry at the head, retry, hand back, or admit a set aside change again.
 - Status and the dashboard: they show each queue's entries in the order chosen, with the rule that placed each one, what holds it, and what it waits on.
-- Restarts: a session moving onto a new build gives queue passes a short time to finish their step, and a pass cut short records a wait, not a stop.
+- Restarts: a session moving onto a new build gives queue passes a short time to finish their step, and a pass cut short records a wait, not a stop. A candidate's check running when the move falls due runs to its own end or its own time limit and is never cut off for the move, and no queue starts a new candidate check while the move is due.
 - The other documents filed under this part: the designs [the merge queue](../designs/merge-queue-design.md), [merge queue: landing through GitHub](../designs/merge-queue-landing-through-github.md), [integrating to a local branch](../designs/integrating-to-a-local-branch.md) and [working alongside other contributors](../designs/working-alongside-other-contributors.md); the decision record [documents and code stay in one merge queue](../decisions/documents-and-code-in-one-merge-queue.md); and the guides [landing an approved change](../guides/work/landing-a-change.md) and [team mode scope](../guides/team-mode/team-mode-scope.md).
 
 ## Where its code is

@@ -70,9 +70,10 @@ func (a *aheadCheck) start(ctx context.Context, w MergeQueueWorker, lease *runst
 	}
 	// The candidate checked ahead is not one a restart waits for, so its
 	// checks are not counted among the session's check stages
-	// (queueCheckStages); a session about to restart starts none.
-	if !queueCheckStagesOf(ctx).accepting() {
-		a.outcome = &MergeQueueVerification{Waiting: "the watch session working this queue is about to restart onto a new build, so nothing is checked ahead"}
+	// (queueCheckStages); a session with a move onto a new build due starts
+	// none.
+	if !queueCheckStagesOf(ctx).startsChecks() {
+		a.outcome = &MergeQueueVerification{Waiting: "the watch session working this queue has a move onto a new build due, so nothing is checked ahead"}
 		return
 	}
 	aheadCtx, cancel := context.WithCancel(context.WithValue(ctx, queueCheckStagesKey{}, (*queueCheckStages)(nil)))

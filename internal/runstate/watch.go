@@ -646,12 +646,12 @@ type WatchDrain struct {
 	ChecksUntil time.Time        `json:"checks_until,omitzero"`
 	CheckWaits  []WatchCheckWait `json:"check_waits,omitempty"`
 	// QueueChecksUntil is the latest moment the session waits on a merge
-	// queue's candidate, where one of CheckWaits is a queue's. A candidate goes
-	// on from one check to the next while the session waits, so the moment its
-	// current check ends, which is all ChecksUntil carries, is not when the wait
-	// ends: the session waits on it until this, the drain bound plus its ceiling
-	// on waiting for checks, and stops the queue then. Zero is no such wait, or a
-	// record from a session that did not say.
+	// queue's candidate, where one of CheckWaits is a queue's: the end of the
+	// queue's running check under its own limit. A move never cuts a queue
+	// check off, so there is no ceiling on it; a candidate goes on from one
+	// check to the next while the session waits, and the session records this
+	// again as each check starts. Zero is no such wait, or a record from a
+	// session that did not say.
 	QueueChecksUntil time.Time `json:"queue_checks_until,omitzero"`
 	// Publishing is how many document landing runs the session was waiting on
 	// when it recorded this, past the bound: runs it hosts, and runs one of its

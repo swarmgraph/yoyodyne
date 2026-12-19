@@ -281,12 +281,12 @@ func scheduleWithin(scheduler Scheduler, deadline time.Duration) (Schedule, erro
 	return scheduler.Schedule(ctx)
 }
 
-// A merge queue candidate's checks running past the wait limit keep a free
-// slot empty just as a run's check does, so with work ready for that slot the
-// session stops the queue pass part-way through its candidate's checks and
-// restarts, and the session that comes back runs those checks again whole and
-// fills the slot.
-func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlotHasReadyWork(t *testing.T) {
+// A merge queue candidate's checks running past the wait limit are never cut
+// off for a move, even with a free slot sitting empty with work ready for it:
+// the session goes on waiting for them, and restarts once they have ended
+// (docs/designs/management-and-supervision.md, part 2 of the ruling on moves
+// onto a new build).
+func TestARestartPastItsBoundLetsAQueueCandidatesChecksFinishWhileAFreeSlotHasReadyWork(t *testing.T) {
 	t.Parallel()
 
 	const next = "yoyodyne-next"
@@ -334,6 +334,17 @@ func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlot
 				h.admit(readyItems(next)...)
 				stage.Store(2)
 			}
+		case 2:
+			// The free slot now has ready work; the candidate's checks are still
+			// waited for.
+			if pullsPast.Add(1) < 8 {
+				return
+			}
+			if queues.checkStopped.Load() {
+				t.Error("the candidate's checks were stopped because a free slot had work")
+			}
+			stage.Store(3)
+			close(queues.release)
 		}
 	}
 	open := func(ctx context.Context) (Pull, error) {
@@ -353,26 +364,20 @@ func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlot
 		}
 		t.Fatalf("stopped = %q at stage %d, want the session restarted: %s\nthe session said:\n%s", schedule.Stopped, stage.Load(), schedule.Render(), strings.Join(said, "\n"))
 	}
-	if stage.Load() != 2 {
-		t.Fatalf("the session restarted before the free slot had ready work (stage %d)", stage.Load())
+	if stage.Load() != 3 {
+		t.Fatalf("the session restarted before the candidate's checks ended (stage %d)", stage.Load())
 	}
-	if elapsed := harness.clock().Sub(began); elapsed > harness.drainLimit+time.Minute {
-		t.Fatalf("the session restarted %s after the move began, want within its %s limit and one poll", elapsed, harness.drainLimit)
+	if queues.checkStopped.Load() {
+		t.Fatal("the candidate's checks were stopped, so they would run again whole on the new build")
 	}
-	if !queues.checkStopped.Load() {
-		t.Fatal("the candidate's checks were not stopped, so the free slot stayed empty while they ran")
-	}
-	if got := schedule.Drain.QueueChecksCut; !slices.Equal(got, []string{"main"}) {
-		t.Fatalf("queue checks cut = %v, want the main queue's candidate", got)
-	}
-	if len(schedule.Drain.QueueChecksWaited) != 0 {
-		t.Fatalf("queue checks waited = %v, want none once the wait was given up", schedule.Drain.QueueChecksWaited)
+	if got := schedule.Drain.QueueChecksWaited; !slices.Equal(got, []string{"main"}) {
+		t.Fatalf("queue checks waited = %v, want the main queue's candidate", got)
 	}
 	if order := harness.pullOrder(); len(order) != 0 {
 		t.Fatalf("started = %v, want nothing started by the old build past its bound", order)
 	}
-	if reason := sessions.said(runstate.WatchStopped); !strings.Contains(reason, "stopped part-way") || !strings.Contains(reason, "main") {
-		t.Fatalf("stopped reason = %q, want the cut queue named", reason)
+	if reason := sessions.said(runstate.WatchStopped); strings.Contains(reason, "stopped part-way") {
+		t.Fatalf("stopped reason = %q, want no queue check said to be cut", reason)
 	}
 }
 

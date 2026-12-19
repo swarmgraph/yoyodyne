@@ -811,12 +811,10 @@ func TestARestartLetsAMergeQueueCandidatesChecksFinish(t *testing.T) {
 			drain.CheckWaits[0].Generation == 3 && drain.CheckWaits[0].Check == "make race" &&
 			strings.Contains(drain.Says(), "the merge queue for main, checking build 3 of the queued change, to finish make race") {
 			said = true
-			// The candidate goes on from one check to the next, so the line
-			// carries the latest moment the session waits on it, the bound
-			// plus the ceiling on waiting for checks, which is what a reader
-			// of the record takes as the moment it is due to have restarted
-			// by.
-			if want := drain.Until.Add(redeployCheckWaitCeiling); !drain.QueueChecksUntil.Equal(want) {
+			// The line carries the latest moment the session waits on the
+			// candidate: the running check's own limit, with no ceiling past the
+			// bound, because a move never cuts a queue check off.
+			if want := drain.CheckWaits[0].Until; !drain.QueueChecksUntil.Equal(want) || !want.After(drain.Until.Add(redeployCheckWaitCeiling)) {
 				t.Fatalf("queue checks until = %v, want %v, the latest moment the session waits on the candidate", drain.QueueChecksUntil, want)
 			}
 		}
@@ -832,30 +830,102 @@ func TestARestartLetsAMergeQueueCandidatesChecksFinish(t *testing.T) {
 	if closed.begin(queues.checking, 4, began) {
 		t.Fatal("a check stage started past the restart limit")
 	}
+	due := &queueCheckStages{}
+	due.moveDue()
+	if due.begin(queues.checking, 4, began) || due.startsChecks() {
+		t.Fatal("a check stage, or a check ahead, could start while a move was due")
+	}
+	if !due.accepting() {
+		t.Fatal("a move falling due closed the queue to everything, not only to new checks")
+	}
 }
 
-// A merge queue candidate whose checks are still running when the wait past the
-// drain bound reaches its ceiling is stopped, and the session restarts: a
-// candidate going on from one check to the next does not hold every part of the
-// product on the old build until its last check ends.
-func TestARestartStopsAMergeQueueCandidatesChecksAtTheCeiling(t *testing.T) {
+// dueMoveQueues is a stand-in merge queue with one candidate whose check is
+// running when a move onto a new build falls due, and a second queue that only
+// has work once the move is due, so it asks to start a candidate check while
+// the move waits.
+type dueMoveQueues struct {
+	checking, later runstate.MergeQueueKey
+	started         chan struct{}
+	release         chan struct{}
+	deployed        atomic.Bool
+	landed          atomic.Bool
+	checkStopped    atomic.Bool
+	laterAsked      atomic.Int32
+	laterBegun      atomic.Bool
+	at              func() time.Time
+}
+
+func (q *dueMoveQueues) Pending() ([]runstate.MergeQueueKey, error) {
+	var keys []runstate.MergeQueueKey
+	if !q.landed.Load() {
+		keys = append(keys, q.checking)
+	}
+	if q.deployed.Load() && !q.laterBegun.Load() {
+		keys = append(keys, q.later)
+	}
+	return keys, nil
+}
+
+func (q *dueMoveQueues) Pass(ctx context.Context, key runstate.MergeQueueKey) runstate.MergeQueuePass {
+	stages := queueCheckStagesOf(ctx)
+	if key == q.later {
+		q.laterAsked.Add(1)
+		if !stages.begin(key, 1, q.at()) {
+			return runstate.MergeQueuePass{Outcome: runstate.MergeQueuePassWaiting, Says: "no check stage started while a move is due"}
+		}
+		q.laterBegun.Store(true)
+		stages.end(key)
+		return runstate.MergeQueuePass{Outcome: runstate.MergeQueuePassLanded, Says: "a candidate check started while a move was due"}
+	}
+	if !stages.begin(key, 3, q.at()) {
+		return runstate.MergeQueuePass{Outcome: runstate.MergeQueuePassWaiting, Says: "no check stage started"}
+	}
+	defer stages.end(key)
+	stages.started(key, "make test", q.at())
+	stages.launched(key, 45*time.Minute, q.at())
+	close(q.started)
+	select {
+	case <-q.release:
+		q.landed.Store(true)
+		return runstate.MergeQueuePass{Outcome: runstate.MergeQueuePassLanded, Says: "the candidate's checks passed and it landed"}
+	case <-ctx.Done():
+		q.checkStopped.Store(true)
+		return runstate.MergeQueuePass{Outcome: runstate.MergeQueuePassWaiting, Says: "stopped in its checks"}
+	}
+}
+
+func (q *dueMoveQueues) TakeHeld(context.Context) MergeQueueHeldPass { return MergeQueueHeldPass{} }
+
+// A merge queue check running when a move onto a new build falls due runs to
+// its own end, however far past the drain bound and the ceiling on waiting for
+// a run's check that is, and the move never cuts it off; while the move is due
+// no queue starts a new candidate check, so the wait always ends, and the
+// session restarts once the running check has finished
+// (docs/designs/management-and-supervision.md, part 2 of the ruling on moves
+// onto a new build). A run is in progress throughout, because a session
+// winding down with no run going starts no queue pass at all, so only with one
+// does a second queue get to ask for a new check while the move is due.
+func TestADueMoveLetsARunningQueueCheckFinishAndStartsNoNewOne(t *testing.T) {
 	t.Parallel()
 
-	harness := newScheduleHarness()
+	const id = "yoyodyne-developing"
+	harness := newScheduleHarness(readyItems(id)...)
 	harness.drainLimit = 15 * time.Minute
 	harness.poll = 5 * time.Millisecond
 	deployment := &deployedOver{}
 	sessions := &recordedSessions{}
 	began := harness.clock()
-	queues := &restartQueues{
-		checking:  runstate.MergeQueueKey{Repository: "yoyodyne", TargetBranch: "main"},
-		reviewing: runstate.MergeQueueKey{Repository: "yoyodyne", TargetBranch: "release"},
-		started:   make(chan struct{}),
-		release:   make(chan struct{}),
-		at:        harness.clock,
+	queues := &dueMoveQueues{
+		checking: runstate.MergeQueueKey{Repository: "yoyodyne", TargetBranch: "main"},
+		later:    runstate.MergeQueueKey{Repository: "yoyodyne", TargetBranch: "release"},
+		started:  make(chan struct{}),
+		release:  make(chan struct{}),
+		at:       harness.clock,
 	}
-	harness.onSleep = func(*scheduleHarness, int) bool { return true }
+	var seated atomic.Bool
 	var stage atomic.Int32
+	var pullsPast atomic.Int32
 	harness.onPull = func(h *scheduleHarness, pulls int) {
 		switch stage.Load() {
 		case 0:
@@ -866,48 +936,69 @@ func TestARestartStopsAMergeQueueCandidatesChecksAtTheCeiling(t *testing.T) {
 			deployment.deploy()
 			stage.Store(1)
 		case 1:
-			h.mu.Lock()
-			h.now = began.Add(h.drainLimit)
-			h.mu.Unlock()
-			stage.Store(2)
-		case 2:
-			if queues.checkStopped.Load() {
-				t.Error("the candidate's checks were stopped before the ceiling")
+			// The session reads whether a build was installed over it before it
+			// opens each pull, so by this pull the move is due. Only now does the
+			// second queue have work: inside the bound, with the run going, it
+			// asks to start its candidate's check and is refused.
+			queues.deployed.Store(true)
+			if !seated.Load() || queues.laterAsked.Load() == 0 {
+				return
 			}
-			// A minute past the ceiling, which is reckoned from the moment the
-			// session found the deploy rather than from began.
+			// Then a minute past the bound and the ceiling a run's check is held
+			// to, with the queue's check still inside its own limit.
 			h.mu.Lock()
 			h.now = latest(h.now, began.Add(h.drainLimit+redeployCheckWaitCeiling+time.Minute))
 			h.mu.Unlock()
+			stage.Store(2)
+		case 2:
+			if pullsPast.Add(1) < 5 {
+				return
+			}
+			if queues.checkStopped.Load() {
+				t.Error("the running queue check was cut off by the move")
+			}
 			stage.Store(3)
+			close(queues.release)
 		}
+	}
+	harness.hostedRun = func(ctx context.Context, h *scheduleHarness, id string) (Outcome, error) {
+		h.mu.Lock()
+		state := h.inFlight[id]
+		state.Phase = runstate.PhaseDeveloping
+		h.inFlight[id] = state
+		h.mu.Unlock()
+		seated.Store(true)
+		<-ctx.Done()
+		var drained RedeployDrain
+		if !errors.As(context.Cause(ctx), &drained) {
+			return Outcome{WorkItemID: id, Status: runstate.StatusCancelled}, nil
+		}
+		return Outcome{WorkItemID: id, Status: runstate.StatusRunning, Paused: true, RedeployStop: &runstate.RedeployStop{At: drained.At, Phase: runstate.PhaseDeveloping, BoundSeconds: int64(drained.Bound / time.Second), SessionID: drained.SessionID}}, nil
 	}
 	open := func(ctx context.Context) (Pull, error) {
 		pull, err := harness.open(ctx)
 		pull.MergeQueues = queues
 		return pull, err
 	}
-	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment}
-	schedule, err := scheduler.Schedule(context.Background())
+	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment, queueStepGrace: 20 * time.Millisecond}
+	schedule, err := scheduleWithin(scheduler, time.Minute)
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)
 	}
 	if schedule.Stopped != ScheduleRedeployed || !sessions.restarted() {
-		t.Fatalf("stopped = %q, want the session restarted at the ceiling: %s", schedule.Stopped, schedule.Render())
+		t.Fatalf("stopped = %q at stage %d, want the session restarted once the queue check ended: %s", schedule.Stopped, stage.Load(), schedule.Render())
 	}
-	if !queues.checkStopped.Load() {
-		t.Fatal("the candidate's checks were left running past the ceiling")
+	if stage.Load() != 3 {
+		t.Fatalf("the session restarted before the running queue check ended (stage %d, second queue asked %d times)", stage.Load(), queues.laterAsked.Load())
 	}
-	for _, transition := range sessions.recorded() {
-		if drain := transition.draining; drain != nil {
-			for _, wait := range drain.CheckWaits {
-				// The ceiling is reckoned from the moment the session found the deploy,
-				// which the test's clock puts a poll or two after began.
-				if wait.Until.After(began.Add(harness.drainLimit + redeployCheckWaitCeiling + time.Second)) {
-					t.Fatalf("the session said it waits on %#v, past the ceiling", wait)
-				}
-			}
-		}
+	if queues.checkStopped.Load() || !queues.landed.Load() {
+		t.Fatal("the queue check running when the move fell due did not finish")
+	}
+	if queues.laterBegun.Load() {
+		t.Fatal("a new candidate check started while the move was due")
+	}
+	if got := schedule.Drain.QueueChecksWaited; !slices.Equal(got, []string{"main"}) {
+		t.Fatalf("queue checks waited = %v, want the main queue's candidate", got)
 	}
 }
 
