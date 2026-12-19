@@ -895,7 +895,7 @@ type HostForcedStopRecorded struct {
 }
 
 func (u HostForcedStopRecorded) apply(state *State) (bool, error) {
-	if state.Status != StatusRunning || state.RedeployStop != nil || !forcedHostWorked(state.Worker, u.Host) {
+	if state.Status != StatusRunning || state.RedeployStop != nil || state.LandedBeforeRestart != nil || !forcedHostWorked(state.Worker, u.Host) {
 		return false, nil
 	}
 	// The stop is at whatever phase the run had reached, as a drain's is.
@@ -904,7 +904,14 @@ func (u HostForcedStopRecorded) apply(state *State) (bool, error) {
 	if err := stop.Validate(); err != nil {
 		return false, fmt.Errorf("stop recorded for a forced host: %w", err)
 	}
-	state.RedeployStop = &stop
+	// A run whose change had already landed has nothing to be continued: it is
+	// recorded as stopped after its landing and left to the maintenance sweep,
+	// which finishes it from the repository (LandedBeforeRestart).
+	if state.Integration != nil {
+		state.LandedBeforeRestart = &stop
+	} else {
+		state.RedeployStop = &stop
+	}
 	if u.Stop.At.After(state.UpdatedAt) {
 		state.UpdatedAt = u.Stop.At
 	}

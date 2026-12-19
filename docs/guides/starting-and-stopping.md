@@ -311,15 +311,20 @@ the part is doing:
   restart rather than a death; the runs it had already stopped for the move
   keep what they had and are picked up by the session that comes back, a run
   the stop ends keeps its record, branch, worktree and change as any stopped
-  run does, a promotion cut off part-way is settled by reconciliation against
-  the remote, and nothing is restarted this way while a restart is held.
+  run does, a promotion cut off before its change landed is made again by the
+  session that comes back on the approval that stands, a run stopped after its
+  change landed is finished by the maintenance sweep from the repository, and
+  nothing is restarted this way while a restart is held.
   A scheduler still holding its lease when that stop's wait runs out (two
   and a half minutes) is not left to stop in its own time: the supervisor
   forces it to stop, together with the AI sessions and checks it had started,
   and records on each run it was carrying the stop it could not record
   itself, so the session started in its place continues each of those runs
   where it was, in the same worktree and developer session and with what it
-  had written, rather than the maintenance sweep abandoning it. The scheduler
+  had written, rather than the maintenance sweep abandoning it. A run at its
+  promotion is continued there the same way; one whose change had already
+  landed is marked as stopped after its landing and left to the maintenance
+  sweep, which finishes it. The scheduler
   is then started from the deployed binary at once. `yoyo status` says the
   forced stop on the scheduler's line, with when and why, and the health
   check's service entry carries it as `forced_stop`, `forced_stop_at` and
