@@ -429,3 +429,45 @@ func TestTheContractAsksForTheBlockOnceAtTheEnd(t *testing.T) {
 		}
 	}
 }
+
+// The architect's entry for a goal says which of the closed list holds it
+// back; an unchecked assumption names who can check it, and nothing else does.
+// A block carrying goals is read, and a later turn's entry for a goal stands
+// over an earlier one.
+func TestAGoalEntryHoldsToItsContract(t *testing.T) {
+	t.Parallel()
+
+	for name, entry := range map[string]Goal{
+		"no goal":            {Holds: GoalNothingInDesigns, Entry: "sound"},
+		"off the list":       {Goal: "a", Holds: "unknown", Entry: "sound"},
+		"no entry":           {Goal: "a", Holds: GoalDesignWrong},
+		"assumption no who":  {Goal: "a", Holds: GoalUncheckedAssumption, Entry: "the forge setting"},
+		"who without reason": {Goal: "a", Holds: GoalBuildClosed, Entry: "missed the switch", WhoCanCheck: "the operator"},
+		"entry too long":     {Goal: "a", Holds: GoalDesignWrong, Entry: strings.Repeat("x", maxGoalEntryBytes+1)},
+	} {
+		if err := entry.Validate(); err == nil {
+			t.Errorf("%s: Validate() accepted %+v", name, entry)
+		}
+	}
+	good := Goal{Goal: "a", Holds: GoalUncheckedAssumption, Entry: "the forge keeps the setting", WhoCanCheck: "the development manager"}
+	if err := good.Validate(); err != nil {
+		t.Fatalf("Validate() = %v", err)
+	}
+	if got := good.Says(); got != "unchecked-assumption: the forge keeps the setting Who can check it: the development manager" {
+		t.Errorf("Says() = %q", got)
+	}
+
+	reply := "```yoyodyne-sweep\n" + `{"status":"complete","summary":"went through the goals","goals":[{"goal":"a","holds":"nothing-in-the-designs","entry":"the designs are sound"}]}` + "\n```\n"
+	_, result, _, err := Extract(reply)
+	if err != nil || result == nil || len(result.Goals) != 1 {
+		t.Fatalf("Extract() = %+v, %v, want the goal entry read", result, err)
+	}
+	later := Result{Status: StatusComplete, Summary: "again", Goals: []Goal{{Goal: "a", Holds: GoalDesignWrong, Entry: "the design is missing"}}}
+	merged := result.Merge(later)
+	if entry, found := merged.GoalEntry("a"); !found || entry.Holds != GoalDesignWrong {
+		t.Errorf("GoalEntry() = %+v, %v, want the later turn's entry", entry, found)
+	}
+	if !strings.Contains(GoalsContract(), maxGoalsText) || !strings.Contains(GoalsContract(), string(GoalBuildClosed)) {
+		t.Error("the contract does not state the bound and the closed list")
+	}
+}

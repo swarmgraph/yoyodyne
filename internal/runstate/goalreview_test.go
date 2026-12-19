@@ -3,6 +3,9 @@ package runstate
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -101,5 +104,152 @@ func TestGoalReviewsThatNeedNoPassOrDidNotComplete(t *testing.T) {
 	}
 	if last, _ := record.Last(); last.Outcome != GoalReviewNotCompleted || last.Problem == "" {
 		t.Errorf("last = %+v, want it recorded as not completed, with why", last)
+	}
+}
+
+// A review with an architect's pass waits on her: what her pass came to and her
+// entries are recorded on it, the Lead Product Manager's pass is started once,
+// and a completed review records her entry for each goal with the goal's
+// fingerprint taking it in. A review still waiting when the next one starts is
+// recorded as never reaching its second pass.
+func TestAReviewWaitsOnTheArchitectAndKeepsHerEntries(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	store := goalReviewStore(t)
+	started := time.Date(2026, 11, 23, 17, 0, 0, 0, time.UTC)
+	review := GoalReview{
+		Trigger: GoalReviewDaily, Day: "2026-11-23", StartedAt: started,
+		GoneThrough: []GoalReviewEntry{{Goal: "a", Fingerprint: "basis-a", Basis: "basis-a"}, {Goal: "b", Fingerprint: "basis-b", Basis: "basis-b"}},
+		Architect:   &GoalReviewArchitect{Task: "architect-sweep", StartedAt: started},
+	}
+	if _, err := store.Begin(ctx, review, []string{"a", "b"}); err != nil {
+		t.Fatalf("Begin() error = %v", err)
+	}
+	record, _, _ := store.Load()
+	waiting, _ := record.Last()
+	if waiting.Outcome != GoalReviewWaitingOnArchitect || !waiting.Architect.Running() || waiting.Finished() {
+		t.Fatalf("review = %+v, want it waiting on the architect's running pass", waiting)
+	}
+	if waiting.LeadDue(started.Add(59*time.Minute)) || !waiting.LeadDue(started.Add(time.Hour)) {
+		t.Error("the Lead Product Manager's pass is due before the hour, or not at it")
+	}
+
+	entries := []GoalArchitectEntry{{Goal: "a", Entry: "design-wrong-or-missing: the design is missing"}}
+	if _, err := store.ArchitectDone(ctx, started, true, "", entries, started.Add(10*time.Minute)); err != nil {
+		t.Fatalf("ArchitectDone() error = %v", err)
+	}
+	record, _, _ = store.Load()
+	if done, _ := record.Last(); !done.LeadDue(started.Add(11 * time.Minute)) {
+		t.Fatalf("review = %+v, want the Lead Product Manager's pass due once the architect's ended", done)
+	}
+	if _, err := store.Lead(ctx, started, []string{"b"}, started.Add(11*time.Minute)); err != nil {
+		t.Fatalf("Lead() error = %v", err)
+	}
+	if _, err := store.Lead(ctx, started, []string{"b"}, started.Add(12*time.Minute)); !errors.Is(err, ErrGoalReviewLeadStarted) {
+		t.Fatalf("second Lead() error = %v, want ErrGoalReviewLeadStarted", err)
+	}
+	if _, err := store.Finish(ctx, started, true, "", started.Add(20*time.Minute)); err != nil {
+		t.Fatalf("Finish() error = %v", err)
+	}
+	record, _, _ = store.Load()
+	if got := record.Goals["a"]; got.ArchitectEntry != entries[0].Entry || got.Fingerprint == "basis-a" {
+		t.Errorf("goal a = %+v, want her entry kept and taken into its fingerprint", got)
+	}
+	if got := record.Goals["b"]; got.ArchitectEntry != "" || got.Fingerprint != "basis-b" {
+		t.Errorf("goal b = %+v, want no entry and its basis as its fingerprint", got)
+	}
+
+	// The next day's review starts while one is left waiting on the architect.
+	next := started.Add(24 * time.Hour)
+	left := review
+	left.Day, left.StartedAt = "2026-11-24", next
+	left.Architect = &GoalReviewArchitect{Task: "architect-sweep", StartedAt: next}
+	if _, err := store.Begin(ctx, left, []string{"a", "b"}); err != nil {
+		t.Fatalf("Begin() error = %v", err)
+	}
+	following := left
+	following.Day, following.StartedAt = "2026-11-25", next.Add(24*time.Hour)
+	following.Architect = nil
+	if _, err := store.Begin(ctx, following, []string{"a", "b"}); err != nil {
+		t.Fatalf("Begin() error = %v", err)
+	}
+	record, _, _ = store.Load()
+	if ended, _ := record.Daily("2026-11-24"); ended.Outcome != GoalReviewNotCompleted || ended.Problem == "" {
+		t.Errorf("review left waiting = %+v, want it recorded as not completed, with why", ended)
+	}
+}
+
+// The record read at every pull stays small however much each review said:
+// only the newest finished reviews keep their report, goals, and entries, and
+// a review not yet finished keeps everything.
+func TestOlderGoalReviewsAreKeptWithoutWhatTheySaid(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	store := goalReviewStore(t)
+	report := strings.Repeat("a long report line about a goal and its work\n", 500)
+	var goals []GoalReviewEntry
+	var names []string
+	for index := range 40 {
+		name := fmt.Sprintf("goal-%02d", index)
+		names = append(names, name)
+		goals = append(goals, GoalReviewEntry{Goal: name, Fingerprint: strings.Repeat("f", 64), Basis: strings.Repeat("b", 64)})
+	}
+	var entries []GoalArchitectEntry
+	for _, name := range names {
+		entries = append(entries, GoalArchitectEntry{Goal: name, Entry: strings.Repeat("e", 1000)})
+	}
+	start := time.Date(2026, 10, 1, 17, 0, 0, 0, time.UTC)
+	for day := range MaxGoalReviewsKept + 5 {
+		at := start.Add(time.Duration(day) * 24 * time.Hour)
+		review := GoalReview{
+			Trigger: GoalReviewDaily, Day: at.Format("2006-01-02"), StartedAt: at, Report: report, GoneThrough: goals,
+			Architect: &GoalReviewArchitect{Task: "architect-sweep", StartedAt: at},
+		}
+		if _, err := store.Begin(ctx, review, names); err != nil {
+			t.Fatalf("Begin() error = %v", err)
+		}
+		if _, err := store.ArchitectDone(ctx, at, true, "", entries, at.Add(time.Minute)); err != nil {
+			t.Fatalf("ArchitectDone() error = %v", err)
+		}
+		if _, err := store.Lead(ctx, at, nil, at.Add(2*time.Minute)); err != nil {
+			t.Fatalf("Lead() error = %v", err)
+		}
+		// The last review is left unfinished.
+		if day < MaxGoalReviewsKept+4 {
+			if _, err := store.Finish(ctx, at, true, "", at.Add(3*time.Minute)); err != nil {
+				t.Fatalf("Finish() error = %v", err)
+			}
+		}
+	}
+	stored, err := os.ReadFile(store.Path())
+	if err != nil {
+		t.Fatalf("read the record: %v", err)
+	}
+	// Four reviews in full — the unfinished one and the newest three finished —
+	// each well under 80 KiB, and the rest a few hundred bytes each.
+	if limit := 4*80<<10 + MaxGoalReviewsKept*512 + 64<<10; len(stored) > limit {
+		t.Fatalf("the record is %d bytes, want at most %d", len(stored), limit)
+	}
+	record, _, err := store.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	full := 0
+	for _, review := range record.Reviews {
+		if review.Trimmed {
+			if review.Report != "" || review.GoneThrough != nil || len(review.Architect.Entries) != 0 {
+				t.Errorf("trimmed review %s still says what it read", review.Day)
+			}
+			continue
+		}
+		full++
+	}
+	if last, _ := record.Last(); last.Trimmed || last.Report == "" {
+		t.Errorf("the unfinished review was trimmed: %+v", last.Outcome)
+	}
+	if full != MaxGoalReviewsInFull+1 {
+		t.Errorf("%d reviews kept in full, want the %d newest finished and the unfinished one", full, MaxGoalReviewsInFull)
 	}
 }

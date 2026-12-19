@@ -593,6 +593,9 @@ type Result struct {
 	// role that it was shown, or that it left one for now (reportdecision.go).
 	// Empty on every pass shown none.
 	Reports []ReportDecision `json:"reports,omitempty"`
+	// Goals are the architect's entries for the goals a review of unmet goals
+	// put to her pass, one for each (goals.go). Empty on every other pass.
+	Goals []Goal `json:"goals,omitempty"`
 }
 
 // HeldItem reports whether the account says the item's finished document is
@@ -702,6 +705,14 @@ func (r Result) Validate() error {
 			problems = append(problems, fmt.Errorf("reports[%d]: %w", i, err))
 		}
 	}
+	if len(r.Goals) > MaxPassGoals {
+		problems = append(problems, fmt.Errorf("%d goal entries in one pass, limit is %d", len(r.Goals), MaxPassGoals))
+	}
+	for i, goal := range r.Goals {
+		if err := goal.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("goals[%d]: %w", i, err))
+		}
+	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid sweep result: %w", err)
 	}
@@ -753,6 +764,9 @@ func (r Result) validateTurn() error {
 	}
 	if len(r.Reports) > MaxReportDecisions {
 		problems = append(problems, fmt.Errorf("%d report entries in one turn, limit is %d", len(r.Reports), MaxReportDecisions))
+	}
+	if len(r.Goals) > MaxGoals {
+		problems = append(problems, fmt.Errorf("%d goal entries in one turn, limit is %d", len(r.Goals), MaxGoals))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid sweep result: %w", err)
@@ -845,6 +859,13 @@ func (r Result) Merge(next Result) Result {
 	merged.Settled = settled
 	merged.Overdue = overdue
 	merged.Reports = reports
+	// What a pass said about a goal is the last thing it said about it, as with
+	// a report, and GoalEntry reads the last.
+	goals := append(append([]Goal(nil), r.Goals...), next.Goals...)
+	if len(goals) > MaxPassGoals {
+		goals = goals[len(goals)-MaxPassGoals:]
+	}
+	merged.Goals = goals
 	merged.Summary = noteDropped(merged.Summary, dropped)
 	return merged
 }
