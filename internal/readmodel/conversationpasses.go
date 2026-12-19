@@ -92,7 +92,7 @@ func ConversationPasses(recorded []runstate.Sweep) []ConversationPass {
 		if !found {
 			continue
 		}
-		entry := ConversationPass{Task: task, Role: last.Role, At: last.StartedAt, Handed: len(last.Delivered)}
+		entry := ConversationPass{Task: task, Role: last.Role, At: last.StartedAt, Handed: last.ToTake()}
 		if first, handed := last.FirstDelivered(); handed {
 			entry.First = &first
 			if first.NoteRepeated {

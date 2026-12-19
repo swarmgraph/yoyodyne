@@ -39,7 +39,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -693,41 +692,51 @@ const MaxSweepDelivered = 200
 //
 // WaitsOnChildren names the pass whose account said, in its "left" entry, that
 // the item waits on its own open child items, and OpenChildren are those
-// children as this pass found them, at most MaxOpenChildren with
+// children as this pass found them, joined by a comma and a space, at most
+// MaxOpenChildren with
 // MoreOpenChildren counting the rest. The harness carries the word to the next
 // pass's entry while any child is open. WaitsOnDropped marks a "left" entry that
 // said so of an item with no open child: the word was dropped, the entry stands
 // as an ordinary left entry, and the next pass is told.
 type DeliveredWork struct {
-	ID               string   `json:"id"`
-	Priority         int      `json:"priority"`
-	Taken            bool     `json:"taken,omitempty"`
-	Reason           string   `json:"reason,omitempty"`
-	HeldForSending   string   `json:"held_for_sending,omitempty"`
-	HeldOutside      string   `json:"held_outside,omitempty"`
-	Settled          string   `json:"settled,omitempty"`
-	LeftInARow       int      `json:"left_in_a_row,omitempty"`
-	SentBack         bool     `json:"sent_back,omitempty"`
-	NoteRepeated     bool     `json:"note_repeated,omitempty"`
-	NoteUnwritten    bool     `json:"note_unwritten,omitempty"`
-	NamedFirst       string   `json:"named_first,omitempty"`
-	Apart            bool     `json:"apart,omitempty"`
-	WaitsOnChildren  string   `json:"waits_on_children,omitempty"`
-	OpenChildren     []string `json:"open_children,omitempty"`
-	MoreOpenChildren int      `json:"more_open_children,omitempty"`
-	WaitsOnDropped   bool     `json:"waits_on_dropped,omitempty"`
+	ID               string `json:"id"`
+	Priority         int    `json:"priority"`
+	Taken            bool   `json:"taken,omitempty"`
+	Reason           string `json:"reason,omitempty"`
+	HeldForSending   string `json:"held_for_sending,omitempty"`
+	HeldOutside      string `json:"held_outside,omitempty"`
+	Settled          string `json:"settled,omitempty"`
+	LeftInARow       int    `json:"left_in_a_row,omitempty"`
+	SentBack         bool   `json:"sent_back,omitempty"`
+	NoteRepeated     bool   `json:"note_repeated,omitempty"`
+	NoteUnwritten    bool   `json:"note_unwritten,omitempty"`
+	NamedFirst       string `json:"named_first,omitempty"`
+	Apart            bool   `json:"apart,omitempty"`
+	WaitsOnChildren  string `json:"waits_on_children,omitempty"`
+	OpenChildren     string `json:"open_children,omitempty"`
+	MoreOpenChildren int    `json:"more_open_children,omitempty"`
+	WaitsOnDropped   bool   `json:"waits_on_dropped,omitempty"`
 }
 
 // MaxOpenChildren bounds how many open child items one delivered entry names.
 const MaxOpenChildren = 10
 
-// BoundedChildren is children held to MaxOpenChildren, with the count of the
-// rest.
-func BoundedChildren(children []string) ([]string, int) {
+// BoundedChildren is children held to MaxOpenChildren and joined as
+// OpenChildren keeps them, with the count of the rest. They are kept as one
+// string so an entry stays comparable.
+func BoundedChildren(children []string) (string, int) {
 	if len(children) <= MaxOpenChildren {
-		return slices.Clone(children), 0
+		return strings.Join(children, ", "), 0
 	}
-	return slices.Clone(children[:MaxOpenChildren]), len(children) - MaxOpenChildren
+	return strings.Join(children[:MaxOpenChildren], ", "), len(children) - MaxOpenChildren
+}
+
+// Children is OpenChildren as a list.
+func (d DeliveredWork) Children() []string {
+	if strings.TrimSpace(d.OpenChildren) == "" {
+		return nil
+	}
+	return strings.Split(d.OpenChildren, ", ")
 }
 
 // What a pass did about an item it was told not to leave again.
@@ -826,6 +835,18 @@ func (s Sweep) FirstDelivered() (DeliveredWork, bool) {
 		return DeliveredWork{}, false
 	}
 	return s.Delivered[0], true
+}
+
+// ToTake counts the items the pass was handed as work to take, leaving out
+// those listed apart from it.
+func (s Sweep) ToTake() int {
+	count := 0
+	for _, item := range s.Delivered {
+		if !item.Apart {
+			count++
+		}
+	}
+	return count
 }
 
 // Waited is how long the pass stood due before it was taken, and false where

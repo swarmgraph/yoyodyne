@@ -166,8 +166,13 @@ type RecurringAmendments interface {
 // snapshot standing holds (StandingRulings.Holds) is left out of the section
 // and the items, and named in the reading's Standing; standing is nil for a
 // role that keeps none.
+//
+// carried is, by item, the entry the task's latest answered pass recorded for
+// each item its role said waits on its own open child items (carriedWaits); the
+// reading lists such an item apart while it still has an open child
+// (docs/designs/waiting-apart-in-a-pass.md).
 type RecurringConversationWork interface {
-	Read(ctx context.Context, role domain.AgentRole, standing StandingRulings) (ConversationWorkReading, error)
+	Read(ctx context.Context, role domain.AgentRole, standing StandingRulings, carried CarriedWaits) (ConversationWorkReading, error)
 }
 
 // ConversationWorkReading is the work waiting in a role's conversation as one
@@ -183,12 +188,18 @@ type RecurringConversationWork interface {
 // Named is what the turn is told before anything else it carries, the docket
 // included, where the Lead Product Manager named items for this pass to take
 // first (contextbundle.ConversationWorkNamed); those items lead Items too.
+//
+// Items lists the work to take first and then the items listed apart, each of
+// those marked Apart. OpenChildren is, for every listed item with open child
+// items, those children, which is what says whether a "left" entry's word that
+// the item waits on its children is kept.
 type ConversationWorkReading struct {
-	Section  string
-	Named    string
-	Items    []runstate.DeliveredWork
-	Standing []string
-	States   []WaitingState
+	Section      string
+	Named        string
+	Items        []runstate.DeliveredWork
+	Standing     []string
+	States       []WaitingState
+	OpenChildren map[string][]string
 }
 
 // RecurringItemNotes appends a note to a work item, which is the one tracker
@@ -1500,6 +1511,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		message += "\n\n" + sweep.LeftContract()
 	}
 	var heldForSending map[string]string
+	// The open child items of each item the latest reading listed, which says
+	// whether a "left" entry's word that an item waits on them is kept.
+	var openChildren map[string][]string
 	// How many passes in a row have left the item first in the order, and
 	// whether this one is told to decide it or ask (repeatleave.go). A pass sent
 	// back to do that is given one turn past the task's bound where it needs it.
@@ -1530,7 +1544,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		}
 		if wide && t.ConversationWork != nil && f.agent == "" {
 			readAt := t.now()
-			work, err := t.ConversationWork.Read(ctx, task.Role, watch.standing)
+			work, err := t.ConversationWork.Read(ctx, task.Role, watch.standing, carriedWaits(earlier))
 			if err != nil {
 				problems = append(problems, err.Error())
 			}
@@ -1538,6 +1552,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				watch.note(work, readAt)
 			}
 			named = work.Named
+			if err == nil {
+				openChildren = work.OpenChildren
+			}
 			section := f.addressed.besideConversationWork(work)
 			if said := standingRulingsSaid(task.Role, work.Standing); said != "" {
 				section = strings.TrimRight(section, "\n") + "\n\n" + said + "\n"
@@ -1556,6 +1573,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				}
 				streak = streakFor(earlier, delivered)
 				if said := streak.message(); said != "" {
+					message += "\n\n" + said
+				}
+				if said := droppedWaitsSaid(earlier); said != "" {
 					message += "\n\n" + said
 				}
 			}
@@ -1905,6 +1925,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// What the pass was handed and which of it it took, and the note on the item
 	// first in its order where it did not take that one.
 	recorded.Delivered = judgeDelivered(delivered, actedOn, heldForSending, merged)
+	recorded.Delivered = keepWaitsOnChildren(recorded.Delivered, merged, pass, openChildren)
 	problems = append(problems, streak.record(&recorded, name))
 	problems = append(problems, overdue.record(name, actedOn, merged))
 	problems = append(problems, t.notePassedOver(ctx, pass, task.Role, &recorded, earlier))
