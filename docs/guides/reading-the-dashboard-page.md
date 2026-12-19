@@ -51,7 +51,7 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and four more in their places only where the
+Nine sections, top to bottom, and five more in their places only where the
 product has something for them to list, in the order
 [the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
 each drawn from the read model and from nothing else, and each figure shown in
