@@ -1592,13 +1592,19 @@ func printRunHistory(writer io.Writer, history runstate.RunHistory, workItemID s
 	}
 	fmt.Fprintf(writer, "%s, %d of %d shown (%d run(s) recorded):\n",
 		describeRunSelection(workItemID, failedOnly), len(history.Runs), history.Matched, history.Recorded)
-	reasoned := false
+	reasoned, reviewed := false, false
 	for _, run := range history.Runs {
 		fmt.Fprintf(writer, "%s %s started %s [%s] %s\n",
 			run.RunID, run.WorkItemID, run.StartedAt.UTC().Format(time.RFC3339),
 			renderRunState(run), renderSummaryCost(run))
 		if printRunReasons(writer, run) {
 			reasoned = true
+		}
+		// Only a listing of one named item prints a merge queue reviewer's
+		// findings whole; the general listing keeps every reason to one line.
+		if workItemID != "" && run.FailingCheck != nil && run.FailingCheck.QueueReview != nil {
+			printQueueReview(writer, run.FailingCheck.QueueReview)
+			reviewed = true
 		}
 		printRunQueue(writer, run)
 		printRunRouting(writer, run)
@@ -1608,7 +1614,10 @@ func printRunHistory(writer io.Writer, history runstate.RunHistory, workItemID s
 	if remaining := history.Matched - len(history.Runs); remaining > 0 {
 		fmt.Fprintf(writer, "%d further run(s) are not listed here; --limit reports more, and 0 reports all of them\n", remaining)
 	}
-	if reasoned {
+	switch {
+	case reviewed:
+		fmt.Fprintln(writer, "each reason is shown as one line, and the merge queue reviewer's summary and findings whole; --json carries what the record holds in full")
+	case reasoned:
 		fmt.Fprintln(writer, "each reason is shown as one line; --json carries what the record holds in full")
 	}
 }
@@ -1616,8 +1625,9 @@ func printRunHistory(writer io.Writer, history runstate.RunHistory, workItemID s
 // printQueueReview prints the merge queue's review that sent a run's change
 // back: its decision, its summary and every finding, each whole and on lines of
 // its own. Unlike the reasons around it, nothing here is folded onto one line,
-// because this listing is where the item's note and the development manager's
-// list send a reader for the findings they could not hold.
+// because the listing of one named item is where the item's note and the
+// development manager's list send a reader for the findings they could not
+// hold; printRunHistory prints it only for that listing.
 func printQueueReview(writer io.Writer, review *runstate.ReviewBefore) {
 	if review == nil {
 		return
@@ -1771,7 +1781,6 @@ func printRunReasons(writer io.Writer, run runstate.RunSummary) bool {
 	}
 	if run.FailingCheck != nil {
 		fmt.Fprintf(writer, "  failing check: %s exited %d\n", singleLine(run.FailingCheck.Command), run.FailingCheck.ExitCode)
-		printQueueReview(writer, run.FailingCheck.QueueReview)
 		printed = true
 	}
 	// The check stage is said where it is what the run is doing now or what
