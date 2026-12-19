@@ -2751,7 +2751,7 @@ func (m *Manager) CommitAttempt(ctx context.Context, worktree Worktree, message 
 		}
 		return head, nil
 	}
-	commit, err := m.commitWorktree(ctx, path, message)
+	commit, err := m.commitWorktree(ctx, path, worktree, message)
 	// A dirty worktree with nothing stageable in it — the exports the manager
 	// holds out of the change are the case — is the branch as it already stands
 	// rather than a failure, and it is ErrNoChanges only where the branch stands
@@ -2882,7 +2882,7 @@ func (m *Manager) prepareIntegration(ctx context.Context, worktree Worktree, mes
 
 	sourceCommit := head
 	if dirty {
-		sourceCommit, err = m.commitWorktree(ctx, path, message)
+		sourceCommit, err = m.commitWorktree(ctx, path, worktree, message)
 		if err != nil {
 			return Integration{}, false, err
 		}
@@ -2954,7 +2954,7 @@ func (m *Manager) RebaseOntoTarget(ctx context.Context, worktree Worktree, messa
 	// same harness identity.
 	source := head
 	if dirty {
-		source, err = m.commitWorktree(ctx, path, message)
+		source, err = m.commitWorktree(ctx, path, worktree, message)
 		if err != nil {
 			return Rebase{}, err
 		}
@@ -3160,7 +3160,7 @@ func (m *Manager) ReplayForRepair(ctx context.Context, worktree Worktree, messag
 	// replay has already committed it, so this ordinarily finds nothing to do.
 	source := head
 	if dirty {
-		source, err = m.commitWorktree(ctx, path, message)
+		source, err = m.commitWorktree(ctx, path, worktree, message)
 		if err != nil {
 			return Rebase{}, err
 		}
@@ -3336,6 +3336,41 @@ func (m *Manager) applyOverTarget(ctx context.Context, path, targetCommit, sourc
 	return conflicts, nil
 }
 
+// clearLeftoverOperation forgets a merge, cherry-pick, or revert left in
+// progress in the checkout, keeping its working tree and index exactly as they
+// are, so the commit that follows is an ordinary one.
+//
+// A developer who brings another commit into the checkout that way and stops
+// before committing, because commits are the harness's, leaves Git's record of
+// the operation behind, and a plain commit would finish it: a merge becomes a
+// commit whose second parent is somebody else's history, and a cherry-pick
+// takes the picked commit's author. Either is a recorded commit
+// verifyHarnessHistory then refuses as not the harness's, at the next step that
+// reads the worktree, after the work is done.
+//
+// The one operation kept is the merge the harness started itself (StartMerge):
+// the worktree names it as MergedCommit, it is still the merge in progress, and
+// the branch is still at the base it was started on. Finishing that merge is
+// what the commit is for.
+func (m *Manager) clearLeftoverOperation(ctx context.Context, path string, worktree Worktree) error {
+	if worktree.MergedCommit != "" {
+		inProgress, err := m.run(ctx, "-C", path, "rev-parse", "--quiet", "--verify", "MERGE_HEAD^{commit}")
+		if err != nil {
+			return err
+		}
+		if inProgress.Status == execution.ProcessSucceeded && strings.TrimSpace(inProgress.Stdout) == worktree.MergedCommit {
+			head, err := m.resolveWorktreeHead(ctx, path)
+			if err != nil {
+				return err
+			}
+			if head == worktree.BaseCommit {
+				return nil
+			}
+		}
+	}
+	return m.quitCherryPick(ctx, path)
+}
+
 func (m *Manager) resetHard(ctx context.Context, path, commit string) error {
 	result, err := m.run(ctx, "-C", path, "reset", "--hard", "--quiet", commit)
 	if err != nil {
@@ -3351,8 +3386,12 @@ func (m *Manager) resetHard(ctx context.Context, path, commit string) error {
 // working tree exactly as that apply wrote it. An apply asked not to commit
 // ordinarily leaves none, and Git answers that case the same way, so this is
 // asked unconditionally rather than only when there is something to clear.
+// Git's quit removes a merge's record too (MERGE_HEAD and its companions), and
+// leaves the index alone, skip-worktree bits included, which is what
+// clearLeftoverOperation relies on. Removing those records is a reference
+// transaction, so repository hooks are off for it as for every harness write.
 func (m *Manager) quitCherryPick(ctx context.Context, path string) error {
-	result, err := m.run(ctx, "-C", path, "cherry-pick", "--quit")
+	result, err := m.run(ctx, "-C", path, "-c", "core.hooksPath="+os.DevNull, "cherry-pick", "--quit")
 	if err != nil {
 		return err
 	}
@@ -3481,7 +3520,14 @@ func (m *Manager) resolveWorktreeHead(ctx context.Context, path string) (string,
 // records one harness-owned commit. The identity, hooks, and signing are all
 // pinned so the commit does not depend on whatever the developer left in the
 // worktree's Git configuration.
-func (m *Manager) commitWorktree(ctx context.Context, path, message string) (string, error) {
+//
+// So is the shape of the commit (clearLeftoverOperation): what is committed is
+// the files the developer left, as one commit on HEAD, and never the end of a
+// merge or cherry-pick the developer started.
+func (m *Manager) commitWorktree(ctx context.Context, path string, worktree Worktree, message string) (string, error) {
+	if err := m.clearLeftoverOperation(ctx, path, worktree); err != nil {
+		return "", fmt.Errorf("clear the merge or cherry-pick left in progress before committing: %w", err)
+	}
 	staged, err := m.run(ctx, "-C", path, "add", "--all")
 	if err != nil {
 		return "", err

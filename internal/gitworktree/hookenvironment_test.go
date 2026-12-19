@@ -186,7 +186,7 @@ func TestTheHarnessesCommitRunsNoCommitHook(t *testing.T) {
 	runGit(t, repository, "config", "core.hooksPath", hooks)
 	writeFile(t, worktree.Path, "feature.txt", "work\n")
 
-	if _, err := manager.commitWorktree(context.Background(), worktree.Path, "the harness's commit"); err != nil {
+	if _, err := manager.commitWorktree(context.Background(), worktree.Path, worktree, "the harness's commit"); err != nil {
 		t.Fatalf("commitWorktree() error = %v", err)
 	}
 	if ran, err := os.ReadFile(mark); err == nil {
