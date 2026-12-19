@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 52
+revision: 53
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T00:09:55.260167Z
-    reason: 'yoyodyne-ifd.437.33: steps 5 and 10 said a run pushes and integrates whenever publishing is on and the merge queue is off; that holds only when integration is automatic too. They now agree with the integration table in Remotes and pull requests.'
+    at: 2026-12-19T00:49:03.471279Z
+    reason: 'yoyodyne-ifd.437.33: the paragraph after the table said every change passes checks and review before anything is pushed, and that an open pull request carries only an approved change. Both hold only under integration by a person; with automatic integration the developer phase pushes and opens the pull request before the checks run, as the table''s automatic/automatic row and the Remotes and pull requests bullets say. This settles the reviewers'' reports 359f3905 and d8c21644 noted on the item. The table is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 52
+    revision: 53
     by: harness
-    at: 2026-12-19T00:09:55.260167Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6341, for document-6341.1 under the automatic approval policy
+    at: 2026-12-19T00:49:03.471279Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6344, for document-6344.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -232,7 +232,9 @@ Publishing and integration are independent opt ins, and the merge belongs to int
 | `automatic` | `automatic` | The developer phase pushes and opens the pull request; the approving verdict merges it, or queues the merge with the forge when the base branch still has requirements to meet; the run branch is removed locally, and on the remote once the merge has happened. |
 | `automatic` | `human` | The change is checked and independently reviewed, and failed checks and review findings go back to the developer within the same repair budgets as automatic integration. Once the reviewer approves, the harness pushes the branch and opens the pull request, and leaves it open for a person to merge. The harness never merges it. |
 
-The last row is the one worth stating plainly, because it is the combination whose name suggests otherwise. A project that publishes but integrates by hand gets an open pull request, a run branch that survives on the remote, and a preserved worktree — the operator merges, and the harness never touches any of the three afterwards. That is not a gap in publishing: merging is a promotion, promotion is what `approvals.integration` governs, and a harness that merged under a `human` integration policy would be taking exactly the decision that setting reserves for a person. Under either integration setting, every change passes the same checks, the same independent reviewer and the same repair rounds before anything is pushed. An open pull request carries only an approved change, so a person who merges it is merging a change the reviewer has already approved.
+The last row is the one worth stating plainly, because it is the combination whose name suggests otherwise. A project that publishes but integrates by hand gets an open pull request, a run branch that survives on the remote, and a preserved worktree — the operator merges, and the harness never touches any of the three afterwards. That is not a gap in publishing: merging is a promotion, promotion is what `approvals.integration` governs, and a harness that merged under a `human` integration policy would be taking exactly the decision that setting reserves for a person.
+
+Under either integration setting, every change passes the same checks, the same independent reviewer and the same repair rounds before it is merged. When it is pushed differs. With integration by a person, nothing is pushed until the reviewer approves, so an open pull request carries only an approved change, and a person who merges it is merging a change the reviewer has already approved. With automatic integration, the developer phase pushes and opens the pull request before the checks run, so the request shows the work while it is still being checked and repaired, and only the reviewer's approving verdict lets the harness merge it.
 
 The table describes the merge queue switched off. With `execution.merge_queue` on, a run that publishes and integrates automatically opens no pull request of its own: its approved change waits in the queue, and the queue's draft candidate is merged directly under the promotion lease, as [remotes and pull requests](#remotes-and-pull-requests) summarises. Which other settings the queue requires, and what it does under them, is the merge queue design's to say.
 
