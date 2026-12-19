@@ -751,7 +751,7 @@ func TestTheOperatorsExampleRendersFromState(t *testing.T) {
 
 	rendered := ReadStanding(context.Background(), sources).Render()
 	for _, want := range []string{
-		"Running (1 developer run):\n",
+		"Running (1 of 2 developer slots taken: 1 developing):\n",
 		// The effort level is said beside the model it was asked of.
 		"  (P0) the four-line status (yoyodyne-ifd.194) — developing, on claude-opus-5 at medium effort, 12m elapsed, $3.41 so far\n",
 		"Working (1 conversation):\n",
@@ -869,7 +869,7 @@ func TestARunWithNoProcessBehindItIsNamedAsSuchOnTheRunningLine(t *testing.T) {
 	}
 	rendered := standing.Render()
 	for _, want := range []string{
-		"Running (2 developer runs, 1 with no process behind it):\n",
+		"Running (2 of 2 developer slots taken: 1 developing, 1 with no process behind it):\n",
 		"  yoyodyne-ifd.428.34 (not in the tracker) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-08-29T16:05:00Z; recorded as checking; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h00m elapsed",
 		"  yoyodyne-ifd.194 (not in the tracker) — developing, 12m elapsed",
 	} {
@@ -913,7 +913,7 @@ func TestARunWhoseWorkerIsGoneIsSaidToHoldNoSlot(t *testing.T) {
 	}
 	rendered := standing.Render()
 	for _, want := range []string{
-		"Running (2 developer runs, 1 with no process behind it, 1 holding no developer slot):\n",
+		"Running (1 of 2 developer slots taken: 1 developing, 1 with no process behind it, 1 holding no developer slot):\n",
 		"no process can be found behind it: the program that took it was replaced; recorded as developing; it holds no developer slot",
 		"  yoyodyne-ifd.194 (not in the tracker) — developing, 12m elapsed",
 	} {
@@ -1394,9 +1394,9 @@ func TestStartableIsCountedFromTheSameEntriesAsTheRefusals(t *testing.T) {
 func TestStageOfFoldsEveryPhase(t *testing.T) {
 	t.Parallel()
 	for phase, stage := range map[runstate.Phase]Stage{
-		"":                           StageDeveloping,
+		"":                           StageStarting,
 		runstate.PhaseDeveloping:     StageDeveloping,
-		runstate.PhaseChecking:       StageDeveloping,
+		runstate.PhaseChecking:       StageChecking,
 		runstate.PhaseReviewing:      StageReviewing,
 		runstate.PhaseIntegrating:    StageIntegrating,
 		runstate.PhaseCompleting:     StageIntegrating,

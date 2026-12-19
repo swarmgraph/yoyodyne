@@ -664,8 +664,10 @@ With the switch on, a developer run's checks before review are only the ones
 named in `local`. When they pass, the harness pushes the candidate commit,
 opens or updates its draft pull request, and records the wait on the run: the
 commit, the push time and the required checks. The run then holds no developer
-slot. `yoyo status` and the dashboard list it as waiting for CI, with the time
-waited. A watching `yoyo work` session reads the forge for that exact commit
+slot. `yoyo status` and the dashboard list it as waiting on GitHub's checks,
+with no developer working, the time waited and the commit, and never as a run
+with no process behind it however long it waits; a wait whose commit GitHub has
+already decided, and that nothing has taken up yet, is said as a problem. A watching `yoyo work` session reads the forge for that exact commit
 about once a minute and continues the run when every required check has passed,
 when one has ended any other way, when the forge has stayed unreadable for about
 five minutes, or when `wait_limit` has passed since the push. Review starts only after every required check passed on that commit. Until the forge's results are themselves integration evidence (a later build), the full checks also run on this machine over the approved candidate before it is promoted, as they do for any change checked in part. A

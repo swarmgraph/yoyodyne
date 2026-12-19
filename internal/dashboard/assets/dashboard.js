@@ -328,7 +328,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // (holds_no_slot), which the card says too.
   function phaseOf(run) {
     if (run.no_process) {
-      return "no process behind it, recorded as " + (run.phase ? pageWords.said("phase", run.phase) : "at no stage");
+      return "no process behind it, recorded as " + (run.phase ? pageWords.said("phase", run.phase) : "not yet started");
     }
     if (run.resuming_integration) {
       return "approved, resuming integration";
@@ -343,7 +343,9 @@ var standingWarningAgeSeconds = 5 * 60;
     if (run.install) {
       return run.install;
     }
-    return run.phase ? pageWords.said("phase", run.phase) : "no stage recorded yet";
+    // A run with no phase recorded is still being set up: nothing is
+    // developing it yet, so it is never said as developing.
+    return run.phase ? pageWords.said("phase", run.phase) : "starting, no phase recorded yet";
   }
 
   function spendOf(run) {
@@ -900,27 +902,32 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- the runs and conversations in flight --------------------------------
 
+  // A document publication is not a developer run: no developer works on it,
+  // it holds no developer slot, and it often has no work item. Its card says
+  // what it publishes and is titled as what it is.
   function runCard(run) {
     var card = el("li", run.no_process ? "card card-run card-run-no-process" : "card card-run");
     var head = el("div", "card-head");
-    head.appendChild(el("span", "card-kind", "developer run"));
+    head.appendChild(el("span", "card-kind", run.document_publication ? "document publication" : "developer run"));
     head.appendChild(el("span", "phase", phaseOf(run)));
     card.appendChild(head);
     // The title and the id each open the item's card: two things to click on
     // because a reader's eye lands on either.
     var title = el("h3", "card-title");
-    title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
-    card.appendChild(title);
     var meta = el("p", "card-meta");
-    meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
+    if (run.document_publication && !run.work_item_id) {
+      title.textContent = run.publishes || "a document";
+      meta.appendChild(el("span", "item-id", "holds no developer slot"));
+    } else {
+      title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
+      meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
+    }
+    card.appendChild(title);
     meta.appendChild(el("span", "sep", " · "));
     meta.appendChild(el("span", "elapsed", duration(run.elapsed) + " elapsed"));
     meta.appendChild(el("span", "sep", " · "));
     meta.appendChild(el("span", run.unknown_cost ? "spend spend-unknown" : "spend", spendOf(run)));
     card.appendChild(meta);
-    if (run.waiting_for_ci) {
-      card.appendChild(el("p", "card-meta", "Waiting for CI, " + duration(run.ci_waited) + " so far: " + run.waiting_on + "."));
-    }
     // Environments the item needs whose checks did not pass are said beside
     // the phase, each with what it blocks, as the model words it.
     if (run.environments) {
@@ -942,6 +949,33 @@ var standingWarningAgeSeconds = 5 * 60;
       card.appendChild(el("p", "card-provenance", where));
     }
     card.appendChild(el("p", "card-id", "started " + moment(run.started_at) + " · " + run.run_id));
+    return card;
+  }
+
+  // waitCard is a run paused on GitHub's checks: it holds no developer slot
+  // and no developer is working on it, so it is drawn as a wait, with how long
+  // and on which commit, never as a developer run and never as a run with no
+  // process behind it, however old. Only a wait whose commit GitHub has
+  // already decided, and that nothing has taken up, is drawn as a problem.
+  function waitCard(run) {
+    var card = el("li", run.ci_decided ? "card card-wait card-wait-decided" : "card card-wait");
+    var head = el("div", "card-head");
+    head.appendChild(el("span", "card-kind", "waiting on GitHub"));
+    head.appendChild(el("span", "phase", "no developer working"));
+    card.appendChild(head);
+    var title = el("h3", "card-title");
+    title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
+    card.appendChild(title);
+    var meta = el("p", "card-meta");
+    meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
+    meta.appendChild(el("span", "sep", " · "));
+    meta.appendChild(el("span", "elapsed", "waited " + duration(run.ci_waited)));
+    card.appendChild(meta);
+    card.appendChild(el("p", "card-meta", "Waiting on " + run.waiting_on + "."));
+    if (run.ci_decided) {
+      card.appendChild(el("p", "problem", "GitHub has decided (" + run.ci_decided + "), and nothing has taken the run up yet; it is due to be continued ahead of new work."));
+    }
+    card.appendChild(el("p", "card-id", run.run_id));
     return card;
   }
 
@@ -998,16 +1032,17 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var running = standing.running_problem ? [] : standing.running;
     // A run waiting for the forge's checks holds no developer slot, but it is
-    // still the operator's to see, with the time it has waited.
+    // still the operator's to see, with the time it has waited: it is drawn
+    // as a wait of its own, after the runs and turns, never as a run.
     var waitingForCI = (standing.running_problem ? [] : (standing.paused_runs || [])).filter(function (run) { return run.waiting_for_ci; });
-    running = running.concat(waitingForCI);
+    var developers = running.filter(function (run) { return !run.document_publication; });
     var working = standing.working_problem ? [] : standing.working;
     // The developer slots with no run in them, each with what it prefers, so
     // a slot standing idle is still in view with what it would pull first. A
     // slot with a run in it is said on that run's card.
     var idle = (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
     clear(document.getElementById("live-list"));
-    if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
+    if (running.length === 0 && working.length === 0 && waitingForCI.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
       section("live", "empty", "Nothing is running, and no conversation has a turn in flight.");
       return;
     }
@@ -1016,11 +1051,19 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(cards);
     running.forEach(function (run) { cards.appendChild(runCard(run)); });
     working.forEach(function (turn) { cards.appendChild(turnCard(turn)); });
-    foldShownList("cards", "Runs and turns in flight (" + (running.length + working.length) + ")");
+    waitingForCI.forEach(function (run) { cards.appendChild(waitCard(run)); });
+    foldShownList("cards", "Runs and turns in flight (" + (running.length + working.length) + ")" +
+      (waitingForCI.length ? ", and " + count(waitingForCI.length, "run") + " waiting on GitHub" : ""));
+    // The running figure is the read model's: the developers out of the
+    // configured slots and the document publications beside them, so the page
+    // never counts a publication or a wait as a developer.
     var byItem = document.getElementById("live-list");
-    if (!standing.running_problem && standing.running.length > 0) {
+    if (!standing.running_problem && standing.running_says) {
+      byItem.appendChild(el("span", null, "Running: " + standing.running_says + ". "));
+    }
+    if (!standing.running_problem && developers.length > 0) {
       byItem.appendChild(el("span", null, "The developer runs by work item:"));
-      appendListOpener(byItem, "running", String(standing.running.length), "stage-list");
+      appendListOpener(byItem, "running", String(developers.length), "stage-list");
     }
     setHidden(byItem, byItem.firstChild === null);
     var slots = document.getElementById("slots-idle");
@@ -2179,7 +2222,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return attentionGrouping(standing);
     }
     if (kind === "running") {
-      var running = standing.running_problem ? [] : standing.running;
+      var running = (standing.running_problem ? [] : standing.running).filter(function (run) { return !run.document_publication; });
       return listing("Running", "the developer runs in flight, each with its phase",
         standing.running_problem, whatToDoAboutTheStanding(), "No developer run is in flight.",
         running.map(function (run) { return { id: run.work_item_id, title: run.title, detail: phaseOf(run) + ", " + duration(run.elapsed) + " elapsed" + (run.slot_says ? ", " + run.slot_says : "") }; })

@@ -194,19 +194,20 @@ func (s Standing) renderRunning() string {
 			waiting += ", and " + empty
 		}
 	}
+	developers, publications := s.developerRuns()
 	switch {
 	case len(s.Running) == 0 && waiting == "":
 		rendered.WriteString("Running: nothing\n")
 	case len(s.Running) == 0:
 		fmt.Fprintf(&rendered, "Running: no run yet, and %s:\n", waiting)
 	case waiting == "":
-		fmt.Fprintf(&rendered, "Running (%s%s):\n", count(len(s.Running), "developer run"), withNoProcess(s.Running))
+		fmt.Fprintf(&rendered, "Running (%s%s):\n", s.RunningFigure(), withNoProcess(s.Running))
 	default:
-		fmt.Fprintf(&rendered, "Running (%s%s, and %s):\n", count(len(s.Running), "developer run"), withNoProcess(s.Running), waiting)
+		fmt.Fprintf(&rendered, "Running (%s%s, and %s):\n", s.RunningFigure(), withNoProcess(s.Running), waiting)
 	}
-	if len(s.Running) > 0 {
-		listed, further := bound(len(s.Running))
-		for _, run := range s.Running[:listed] {
+	if len(developers) > 0 {
+		listed, further := bound(len(developers))
+		for _, run := range developers[:listed] {
 			fmt.Fprintf(&rendered, "  %s — %s%s, %s elapsed, %s%s\n",
 				s.named(run.WorkItemID, ""), phaseOf(run), atEffort(run.Model, run.Effort, run.EffortDescription), age(run.Elapsed), spendOf(run), slotOf(run, s.SlotsPrefer()))
 			if run.WaitingForRemote != "" {
@@ -244,6 +245,19 @@ func (s Standing) renderRunning() string {
 				fmt.Fprintf(&rendered, "  %s\n", slot.Says)
 			}
 		}
+	}
+	if len(publications) > 0 {
+		// Document publications are said on a head of their own under the line:
+		// no developer works on one and none holds a developer slot, so listing
+		// them among the developer runs is what made the line count more
+		// developers than there are slots. The head is not indented, so the brief
+		// rendering keeps its count.
+		fmt.Fprintf(&rendered, "Publishing documents (%s, holding no developer slot):\n", count(len(publications), "document publication"))
+		listed, further = bound(len(publications))
+		for _, run := range publications[:listed] {
+			fmt.Fprintf(&rendered, "  %s — %s, %s elapsed, %s, run %s\n", run.Publishes, phaseOf(run), age(run.Elapsed), spendOf(run), run.RunID)
+		}
+		rendered.WriteString(remainder(further, "document publication"))
 	}
 	return rendered.String()
 }
@@ -325,6 +339,115 @@ func withNoProcess(running []RunningRun) string {
 	return said
 }
 
+// developerRuns splits the runs in flight into the developer runs and the
+// document publications, each in the order the standing holds them.
+func (s Standing) developerRuns() (developers, publications []RunningRun) {
+	for _, run := range s.Running {
+		if run.DocumentPublication {
+			publications = append(publications, run)
+			continue
+		}
+		developers = append(developers, run)
+	}
+	return developers, publications
+}
+
+// RunningFigure is the running line's figure: the developers working out of
+// the configured developer slots, what they are doing, and the document
+// publications beside them — "3 of 3 developer slots taken: 2 developing, 1 in
+// its checks; 1 document publication". It is read off the slots where the
+// configuration names any, so it can never count more developers than there
+// are slots: a developer run in flight beyond them is said apart, and a
+// document publication, which holds no slot and has no developer, is counted
+// on its own. Where no slots are configured it counts the developer runs.
+func (s Standing) RunningFigure() string {
+	developers, publications := s.developerRuns()
+	var said string
+	var working []RunningRun
+	beyond := 0
+	if len(s.DeveloperSlots) > 0 {
+		taken := 0
+		for _, slot := range s.DeveloperSlots {
+			if !slot.Free() {
+				taken++
+			}
+		}
+		if taken == 0 {
+			said = fmt.Sprintf("none of %d developer slots taken", len(s.DeveloperSlots))
+		} else {
+			said = fmt.Sprintf("%d of %d developer slots taken", taken, len(s.DeveloperSlots))
+		}
+		for _, run := range developers {
+			switch {
+			case run.Slot != 0:
+				working = append(working, run)
+			case run.HoldsNoSlot == "":
+				beyond++
+			}
+		}
+	} else {
+		said = count(len(developers), "developer run")
+		for _, run := range developers {
+			if run.HoldsNoSlot == "" {
+				working = append(working, run)
+			}
+		}
+	}
+	if doing := doingOf(working); doing != "" {
+		said += ": " + doing
+	}
+	if beyond > 0 {
+		said += fmt.Sprintf("; %s in flight beyond the configured slots", count(beyond, "developer run"))
+	}
+	if len(publications) > 0 {
+		said += "; " + count(len(publications), "document publication")
+	}
+	return said
+}
+
+// doingOf is what the developer runs in the slots are doing, counted by stage
+// in the order a run passes through them: "2 developing, 1 in its checks". A
+// run asked to stop is counted as stopping, whatever its stage. A run with no
+// process behind it, or one nothing is taking up, is left out: the line says
+// those apart (withNoProcess), and counting one as developing would say a
+// developer is working who is not.
+func doingOf(runs []RunningRun) string {
+	const stopping Stage = "stopping"
+	words := []struct {
+		stage        Stage
+		one, several string
+	}{
+		{StageStarting, "starting", "starting"},
+		{StageDeveloping, "developing", "developing"},
+		{StageChecking, "in its checks", "in their checks"},
+		{StageReviewing, "in review", "in review"},
+		{StageIntegrating, "landing", "landing"},
+		{StageUnknown, "at a step this build does not know", "at a step this build does not know"},
+		{stopping, "being stopped", "being stopped"},
+	}
+	counts := map[Stage]int{}
+	for _, run := range runs {
+		switch {
+		case run.NoProcess != "" || run.Unrecorded != "":
+		case run.Stopping != "":
+			counts[stopping]++
+		default:
+			counts[run.Stage]++
+		}
+	}
+	var said []string
+	for _, word := range words {
+		switch number := counts[word.stage]; number {
+		case 0:
+		case 1:
+			said = append(said, "1 "+word.one)
+		default:
+			said = append(said, fmt.Sprintf("%d %s", number, word.several))
+		}
+	}
+	return strings.Join(said, ", ")
+}
+
 // renderPaused is the runs paused on work their items wait on, waiting for
 // the forge's checks, or waiting at their merge step for GitHub to be reachable
 // again, and nothing
@@ -340,10 +463,12 @@ func (s Standing) renderPaused() string {
 	listed, further := bound(len(s.PausedRuns))
 	for _, run := range s.PausedRuns[:listed] {
 		if run.WaitingForCI {
-			fmt.Fprintf(&rendered, "  %s — waiting for CI: %s, waited %s\n",
+			fmt.Fprintf(&rendered, "  %s — waiting on GitHub's checks, no developer working: %s, waited %s\n",
 				s.named(run.WorkItemID, ""), run.WaitingOn, age(run.CIWaited))
 			if run.CIDecided != "" {
-				fmt.Fprintf(&rendered, "    GitHub has decided: %s; the run is continued ahead of new work\n", run.CIDecided)
+				// GitHub has answered and the run is still parked: nothing has
+				// taken it up, which is a problem rather than the ordinary wait.
+				fmt.Fprintf(&rendered, "    problem: GitHub has decided (%s), and nothing has taken the run up yet; it is due to be continued ahead of new work\n", run.CIDecided)
 			}
 			if run.ContinuationWaiting != "" {
 				fmt.Fprintf(&rendered, "    %s\n", run.ContinuationWaiting)
@@ -871,7 +996,7 @@ func phaseOf(run RunningRun) string {
 	if run.NoProcess != "" {
 		recorded := strings.TrimSpace(string(run.Phase))
 		if recorded == "" {
-			recorded = "no phase"
+			recorded = "not yet started"
 		}
 		said := "no process can be found behind it: " + run.NoProcess + "; recorded as " + recorded
 		if run.HoldsNoSlot != "" {
@@ -901,7 +1026,10 @@ func phaseOf(run RunningRun) string {
 		return run.Install
 	}
 	if strings.TrimSpace(string(run.Phase)) == "" {
-		return "no phase recorded yet"
+		return "starting, no phase recorded yet"
+	}
+	if run.Phase == runstate.PhaseChecking {
+		return "in its checks"
 	}
 	return string(run.Phase)
 }
