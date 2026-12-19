@@ -5,26 +5,28 @@ title: The shared Go build cache lives in the state directory, outside the repos
 covers:
     - internal/execution/gocache.go
     - internal/execution/scratch.go
-checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
-built: proposed
+    - internal/execution/oldbuildcache.go
+    - internal/maintain/oldbuildcache.go
+checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
+built: built
 parent: developer-runs
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T12:32:14.241569Z
-    reason: 'Placement pass (yoyodyne-okuj): places this decision under the developer runs part, beside the scratch folder decision it follows, and marks it proposed, because main at 3331b9faec6f still keeps the shared Go build cache inside .git (internal/execution/gocache.go, internal/execution/scratch.go). Consequences now says neither build piece is built; the decision itself and its code list are unchanged.'
+    at: 2026-12-19T08:01:35.755859Z
+    reason: Both build pieces have landed (yoyodyne-ifd.435.78 and yoyodyne-ifd.435.79, merged 22:05 and 23:49 PST on December 18). Consequences now describes them as built from the code on main at 19e9498c, the document is marked built, and the clearing code joins what it covers. The decision itself is unchanged.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T12:32:14.241569Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5377, for document-5377.1 under the automatic approval policy
+    at: 2026-12-19T08:01:35.755859Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6420, for document-6420.1 under the automatic approval policy
 ---
 # The shared Go build cache lives in the state directory, outside the repository's .git directory
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 **Status:** Accepted.
 
@@ -53,13 +55,13 @@ A project may declare a git server for its agents to use through the harness. Th
 
 ## Consequences
 
-The build pieces to admit are these:
+Both build pieces are built.
 
-1. **The move.** `WithGoBuildCache` and `PrepareDeveloperDirectories` name `cache/go-build/` under the state directory instead of the folder under `.git`, for developer runs and for every check the harness runs, the merge queue's candidate checks included. Each provider's sandbox grants that folder. Tests show that after a run the repository's `.git` directory holds no build cache, that each shipped provider's run can write the cache and its own scratch folder and nowhere else in the state directory, and that two runs started one after the other reuse the first run's compiled packages. This piece rests on the sandbox narrowing the scratch move (yoyodyne-ifd.435.75) builds, so it comes after that or with it.
-2. **Clearing the old folder.** The removal in decision 5. It belongs beside the one maintenance pass that clears old scratch folders under `.git` (yoyodyne-ifd.435.76), and can be the same pass if that one has not started.
+1. **The move** landed with the build cache move item (yoyodyne-ifd.435.78), merged at 22:05 PST on December 18, 2026. `GoBuildCacheDirectory` in `internal/execution/gocache.go` names `cache/go-build/` under the harness's state directory, and `PrepareGoBuildCache` creates it through the confined writer with the state directory as its root, refusing a cache folder that is a link. Developer runs, the harness's own checks (`internal/checks/runner.go`) and the run environments (`internal/orchestrator/environments.go`) are all handed that folder, and an inherited `GOCACHE` is still replaced.
+2. **Clearing the old folder** landed with the clearing item (yoyodyne-ifd.435.79), merged at 23:49 PST on December 18, 2026. `removeOldBuildCache` in `internal/maintain/oldbuildcache.go` runs in the same maintenance step as the clearing of old scratch folders. It leaves the old folder under `.git` while anything may still point at it: a run still going that a build from before the move may have handed the old path, a `GOCACHE` in the supervisor's environment, or a `GOCACHE` in the Go command's own settings file. Where the run records cannot be read, it counts the folder as in use. It removes a link as a link and never follows one, and says what it removed and how large it was, or why it left it.
 
-Neither piece is built. On main at commit 3331b9faec6f, `goBuildCache` in `internal/execution/gocache.go` still names the folder `yoyodyne/go-build` inside the repository's `.git` directory, and `internal/execution/scratch.go` still creates and grants that folder; nothing names `cache/go-build/` under the state directory. Until the move lands, the cost this record describes is still paid on every call to a declared git server.
+The cache is held to a size limit by the supervisor (`TrimBuildCache` in `internal/execution/buildcachetrim.go`), as [the build cache size design](../designs/shared-build-cache-size.md) rules.
 
-One exposure is unchanged by this record and is stated so nobody reads the move as having settled it: every run can write the cache that the harness's own checks read, as it can today under `.git`. Go keys the cache by what was compiled, and the investigation of crossed results between runs (yoyodyne-ifd.238) found no crossing. A change that gave the harness's own checks a cache no run can write is a separate decision.
+One exposure is unchanged by this record and is stated so nobody reads the move as having settled it: every run can write the cache that the harness's own checks read, as it could under `.git`. Go keys the cache by what was compiled, and the investigation of crossed results between runs (yoyodyne-ifd.238) found no crossing. A change that gave the harness's own checks a cache no run can write is a separate decision.
 
-This is a design decision rather than a rule for the whole repository. The rule that harness writes are physically confined already governs how the folder is made; what is new is only where it is, and a change that put the cache back under `.git` would be caught by the first piece's tests.
+This is a design decision rather than a rule for the whole repository. The rule that harness writes are physically confined already governs how the folder is made; what is new is only where it is, and a change that put the cache back under `.git` would be caught by the move's tests.
