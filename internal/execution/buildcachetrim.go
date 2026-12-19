@@ -20,8 +20,8 @@ const BuildCacheKept = 2 * time.Hour
 
 // BuildCacheTrim is what one look at the shared build cache came to.
 type BuildCacheTrim struct {
-	// Folder is the cache, and empty where the harness names none for the
-	// working directory or nothing has made it yet.
+	// Folder is the cache, and empty where no state directory was named or
+	// nothing has made the cache yet.
 	Folder string
 	// Before and After are the total size of the files in it either side.
 	Before, After int64
@@ -31,13 +31,14 @@ type BuildCacheTrim struct {
 	Trimmed bool
 }
 
-// TrimBuildCache holds the shared build cache of the repository
-// workingDirectory belongs to under limit bytes: where the files in it come to
+// TrimBuildCache holds the shared build cache under the harness's state
+// directory stateRoot under limit bytes: where the files in it come to
 // more, it removes them oldest last change first until they come to 80% of the
 // limit, so the next look has nothing to remove
 // (docs/designs/shared-build-cache-size.md).
 //
-// The folder is the one WithGoBuildCache points a run at. Nothing here knows
+// The folder is the one WithGoBuildCache points a run at
+// (GoBuildCacheDirectory). Nothing here knows
 // what the files are. A file changed within BuildCacheKept of now is never
 // removed. Folders stay, and so do files standing directly in the cache folder,
 // which is where the Go command keeps its bookkeeping (README, trim.txt,
@@ -49,9 +50,9 @@ type BuildCacheTrim struct {
 // the root. Nothing is kept between trims, so one cut off part-way is finished
 // by the next. A file that could not be removed is named in the error beside
 // what was done.
-func TrimBuildCache(ctx context.Context, workingDirectory string, limit int64, now time.Time) (BuildCacheTrim, error) {
+func TrimBuildCache(ctx context.Context, stateRoot string, limit int64, now time.Time) (BuildCacheTrim, error) {
 	var trim BuildCacheTrim
-	cache, found := goBuildCache(workingDirectory)
+	cache, found := GoBuildCacheDirectory(stateRoot)
 	if !found {
 		return trim, nil
 	}

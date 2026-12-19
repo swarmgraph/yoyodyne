@@ -229,17 +229,27 @@ func TestEveryCheckIsGivenABuildCacheTheRunMayWrite(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(directory, ".git"), 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
+	state, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	process := &recordingRunner{}
-	if _, _, err := (Runner{Process: process}).Run(
+	if _, _, err := (Runner{Process: process, StateRoot: state}).Run(
 		context.Background(),
 		Request{RunID: "run-0123456789abcdef0123456789abcdef", Directory: directory, Commands: []string{"true"}, LastSequence: 0},
 		nil,
 	); err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	want := "GOCACHE=" + filepath.Join(directory, ".git", "yoyodyne", "go-build")
-	if !slices.Contains(process.command.Env, want) {
+	cache := filepath.Join(state, "cache", "go-build")
+	if want := "GOCACHE=" + cache; !slices.Contains(process.command.Env, want) {
 		t.Fatalf("the check's environment does not carry %q: %v", want, process.command.Env)
+	}
+	if info, err := os.Stat(cache); err != nil || !info.IsDir() {
+		t.Fatalf("the harness did not make the shared build cache %s before the check: %v", cache, err)
+	}
+	if _, err := os.Lstat(filepath.Join(directory, ".git", "yoyodyne")); !os.IsNotExist(err) {
+		t.Fatalf("something was made for the check inside the repository's Git directory (err = %v)", err)
 	}
 }
 

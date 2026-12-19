@@ -17,39 +17,61 @@ import (
 	"testing"
 )
 
-func TestACheckoutCachesInsideItsOwnGitDirectory(t *testing.T) {
+func TestTheCacheIsCacheGoBuildUnderTheStateDirectory(t *testing.T) {
 	t.Parallel()
 
-	checkout := t.TempDir()
-	makeDirectory(t, filepath.Join(checkout, ".git"))
-
-	want := filepath.Join(checkout, ".git", "yoyodyne", "go-build")
-	if cache := buildCacheIn(t, WithGoBuildCache([]string{"PATH=/usr/bin"}, checkout)); cache != want {
+	state := resolve(t, t.TempDir())
+	want := filepath.Join(state, "cache", "go-build")
+	if cache := buildCacheIn(t, WithGoBuildCache([]string{"PATH=/usr/bin"}, state)); cache != want {
 		t.Fatalf("GOCACHE = %q, want %q", cache, want)
+	}
+	if named, found := GoBuildCacheDirectory(state); !found || named != want {
+		t.Fatalf("GoBuildCacheDirectory() = %q, %v, want %q", named, found, want)
 	}
 }
 
-// Every worktree of one repository compiles against one cache. A cache per
-// worktree would be correct and would also mean every run of every work item
-// compiles the whole dependency graph again, which is the cost this is placed
-// in the repository's own Git directory to avoid.
-func TestEveryWorktreeOfARepositoryCachesInTheOneGitDirectory(t *testing.T) {
+// The path a command is handed is the path the confined writer made and a
+// sandbox granted, so a state directory reached through a link is named by
+// where it really is.
+func TestTheCacheIsNamedThroughTheStateDirectorysOwnLinks(t *testing.T) {
 	t.Parallel()
 
-	root := t.TempDir()
-	checkout := filepath.Join(root, "checkout")
-	gitDirectory := filepath.Join(checkout, ".git")
-	administrative := filepath.Join(gitDirectory, "worktrees", "one")
-	makeDirectory(t, administrative)
-	writeFile(t, filepath.Join(administrative, "commondir"), "../..\n")
+	state := resolve(t, t.TempDir())
+	link := filepath.Join(t.TempDir(), "state")
+	if err := os.Symlink(state, link); err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := PrepareGoBuildCache(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if named := buildCacheIn(t, WithGoBuildCache(nil, link)); named != prepared || prepared != filepath.Join(state, "cache", "go-build") {
+		t.Fatalf("GOCACHE = %q, prepared %q, want both %q", named, prepared, filepath.Join(state, "cache", "go-build"))
+	}
+}
 
-	worktree := filepath.Join(root, "worktree")
-	makeDirectory(t, worktree)
-	writeFile(t, filepath.Join(worktree, ".git"), "gitdir: "+administrative+"\n")
+// The cache is made through the confined writer, and one that is a link is
+// refused rather than handed to a sandbox, which would then be granted
+// wherever it points.
+func TestPreparingTheCacheRefusesALink(t *testing.T) {
+	t.Parallel()
 
-	want := filepath.Join(gitDirectory, "yoyodyne", "go-build")
-	if cache := buildCacheIn(t, WithGoBuildCache(nil, worktree)); cache != want {
-		t.Fatalf("GOCACHE = %q, want the repository's own %q", cache, want)
+	for _, link := range []string{"cache", "cache/go-build"} {
+		t.Run(link, func(t *testing.T) {
+			t.Parallel()
+			state := t.TempDir()
+			outside := t.TempDir()
+			makeDirectory(t, filepath.Dir(filepath.Join(state, link)))
+			if err := os.Symlink(outside, filepath.Join(state, link)); err != nil {
+				t.Fatal(err)
+			}
+			if cache, err := PrepareGoBuildCache(state); err == nil {
+				t.Fatalf("PrepareGoBuildCache() = %q, want a refusal for a linked %s", cache, link)
+			}
+		})
+	}
+	if _, err := PrepareGoBuildCache("  "); err == nil {
+		t.Fatal("PrepareGoBuildCache() with no state directory succeeded")
 	}
 }
 
@@ -58,10 +80,7 @@ func TestEveryWorktreeOfARepositoryCachesInTheOneGitDirectory(t *testing.T) {
 func TestTheRedirectIsAddedToTheEnvironmentRatherThanReplacingIt(t *testing.T) {
 	t.Parallel()
 
-	checkout := t.TempDir()
-	makeDirectory(t, filepath.Join(checkout, ".git"))
-
-	environment := WithGoBuildCache(nil, checkout)
+	environment := WithGoBuildCache(nil, t.TempDir())
 	if len(environment) < 2 {
 		t.Fatalf("environment = %v, want this process's own environment beside the redirect", environment)
 	}
@@ -80,11 +99,9 @@ func TestTheRedirectIsAddedToTheEnvironmentRatherThanReplacingIt(t *testing.T) {
 func TestAnInheritedBuildCacheIsReplaced(t *testing.T) {
 	t.Parallel()
 
-	checkout := t.TempDir()
-	makeDirectory(t, filepath.Join(checkout, ".git"))
-
-	environment := WithGoBuildCache([]string{"GOCACHE=/somewhere/nobody/granted", "PATH=/usr/bin"}, checkout)
-	want := filepath.Join(checkout, ".git", "yoyodyne", "go-build")
+	state := resolve(t, t.TempDir())
+	environment := WithGoBuildCache([]string{"GOCACHE=/somewhere/nobody/granted", "PATH=/usr/bin"}, state)
+	want := filepath.Join(state, "cache", "go-build")
 	if cache := buildCacheIn(t, environment); cache != want {
 		t.Fatalf("GOCACHE = %q, want %q", cache, want)
 	}
@@ -95,40 +112,18 @@ func TestAnInheritedBuildCacheIsReplaced(t *testing.T) {
 	}
 }
 
-// A directory in no repository has nowhere known to be writable, so it is left
-// exactly as it was rather than pointed at a guess.
-func TestADirectoryInNoRepositoryIsLeftAlone(t *testing.T) {
+// With no state directory named there is nowhere known to be writable, so the
+// environment is left exactly as it was rather than pointed at a guess.
+func TestNoStateDirectoryLeavesTheEnvironmentAlone(t *testing.T) {
 	t.Parallel()
 
-	for _, test := range []struct {
-		name      string
-		directory string
-	}{
-		{name: "no repository", directory: t.TempDir()},
-		{name: "named nothing", directory: "   "},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			if environment := WithGoBuildCache(nil, test.directory); environment != nil {
-				t.Fatalf("WithGoBuildCache() = %v, want the environment untouched", environment)
-			}
-			if environment := WithGoBuildCache([]string{"PATH=/usr/bin"}, test.directory); !slices.Equal(environment, []string{"PATH=/usr/bin"}) {
-				t.Fatalf("WithGoBuildCache() = %v, want the environment untouched", environment)
-			}
-		})
-	}
-}
-
-// A `.git` file that names nothing readable is a repository this cannot place a
-// cache in, which is left alone rather than resolved to the file itself.
-func TestAWorktreeFileNamingNoDirectoryIsLeftAlone(t *testing.T) {
-	t.Parallel()
-
-	worktree := t.TempDir()
-	writeFile(t, filepath.Join(worktree, ".git"), "this is not what Git writes\n")
-
-	if environment := WithGoBuildCache([]string{"PATH=/usr/bin"}, worktree); !slices.Equal(environment, []string{"PATH=/usr/bin"}) {
-		t.Fatalf("WithGoBuildCache() = %v, want the environment untouched", environment)
+	for _, root := range []string{"", "   "} {
+		if environment := WithGoBuildCache(nil, root); environment != nil {
+			t.Fatalf("WithGoBuildCache() = %v, want the environment untouched", environment)
+		}
+		if environment := WithGoBuildCache([]string{"PATH=/usr/bin"}, root); !slices.Equal(environment, []string{"PATH=/usr/bin"}) {
+			t.Fatalf("WithGoBuildCache() = %v, want the environment untouched", environment)
+		}
 	}
 }
 

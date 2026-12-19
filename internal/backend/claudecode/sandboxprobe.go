@@ -176,7 +176,7 @@ func (b Backend) probeSandbox(ctx context.Context, environment []string, directo
 		Name:    b.binary(),
 		Args:    sandboxProbeArgs(settings),
 		Dir:     directory,
-		Env:     execution.WithGoBuildCache(sandboxProbeEnvironment(environment, "http://"+listener.Addr().String()), directory),
+		Env:     execution.WithGoBuildCache(sandboxProbeEnvironment(environment, "http://"+listener.Addr().String()), b.StateRoot),
 		Stdin:   strings.NewReader(sandboxProbePrompt),
 		Timeout: limit.Limit,
 		// The probe is over once the CLI has reported the end of its turn; what it

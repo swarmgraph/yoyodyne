@@ -99,16 +99,20 @@ const developerSettings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"
 	`"network":{"allowLocalBinding":true,"allowAllUnixSockets":false}},` +
 	`"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"yoyo goals guard"}]}]}}`
 
-// developerSettingsFor is developerSettings for one run: its own scratch folder
-// granted for writing, and the harness's services folder refused.
+// developerSettingsFor is developerSettings for one run: the shared build
+// cache and its own scratch folder granted for writing, and the harness's
+// services folder refused.
 //
-// The scratch folder, in the harness's state directory, is the sandbox's one write grant beyond
-// what Claude Code grants a session itself: its working directory, its
-// temporary directory, and the repository's Git directory. It is given as
-// `sandbox.filesystem.allowWrite`, which names folders the sandbox adds to
-// those and nothing wider, so nothing else in the state directory -- another
-// run's scratch, the run records, any other store -- is writable
-// (docs/decisions/developer-run-scratch-outside-git.md).
+// The two folders, both in the harness's state directory, are the sandbox's
+// only write grants beyond what Claude Code grants a session itself: its
+// working directory, its temporary directory, and the repository's Git
+// directory. They are given as `sandbox.filesystem.allowWrite`, which names
+// folders the sandbox adds to those and nothing wider, so nothing else in the
+// state directory -- another run's scratch, the run records, any other store --
+// is writable (docs/decisions/developer-run-scratch-outside-git.md,
+// docs/decisions/shared-build-cache-outside-git.md). writable is what
+// execution.PrepareDeveloperDirectories named: the cache, then the scratch
+// folder.
 //
 // The services folder, beside it, is refused to every tool: to Bash by the
 // sandbox's `filesystem.denyRead`, and to Read, Glob and Grep, which the sandbox
@@ -116,18 +120,28 @@ const developerSettings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"
 // a socket file in it is refused with every other socket file.
 // reopensServices says what stands against the repository's own settings.
 //
-// The scratch folder is confirmed to be the one cut for this run before it is granted
-// (execution.ConfirmScratchDirectory) where services is found
-// (backend.ServicesDirectory); one that is not is refused with the reason, and
-// the run does not start, rather than the grant being widened or dropped.
+// The scratch folder is confirmed to be the one cut for this run before it is
+// granted (execution.ConfirmScratchDirectory), and the cache to be no link
+// (execution.PrepareGoBuildCache); one that is not is refused with the reason,
+// and the run does not start, rather than the grant being widened or dropped.
 //
 // The sandbox grants the session's TMPDIR, but on macOS mktemp and Java make
 // their temporary files in the per-user folder under /var/folders whatever
 // TMPDIR says, and that folder is not granted. A developer on macOS is
 // therefore pointed at a folder inside its scratch folder for those
 // (execution.PrepareScratchTemporary), which adds no write path.
-func developerSettingsFor(scratch, services string) (string, error) {
-	return withSandboxFolders(developerSettings, scratch, services)
+func developerSettingsFor(writable []string, services string) (string, error) {
+	return withSandboxFolders(developerSettings, writable, services)
+}
+
+// withBuildCache is environment with GOCACHE naming the cache a developer was
+// granted, the first of its directories, or, for a session granted none, the
+// shared cache under the state directory.
+func withBuildCache(environment, granted []string, stateRoot string) []string {
+	if len(granted) > 0 {
+		return execution.WithGoBuildCacheFolder(environment, granted[0])
+	}
+	return execution.WithGoBuildCache(environment, stateRoot)
 }
 
 // reopensServices refuses a worktree whose checked-in settings would open what
@@ -177,9 +191,9 @@ func reopensServices(directory string) error {
 	return nil
 }
 
-// withSandboxFolders is settings with writable as the sandbox's one added
-// write grant and refused as a folder no tool may read.
-func withSandboxFolders(settings, writable, refused string) (string, error) {
+// withSandboxFolders is settings with writable as the sandbox's added write
+// grants and refused as a folder no tool may read.
+func withSandboxFolders(settings string, writable []string, refused string) (string, error) {
 	decoded := map[string]any{}
 	if err := json.Unmarshal([]byte(settings), &decoded); err != nil {
 		return "", fmt.Errorf("decode the settings a developer is given: %w", err)
@@ -188,7 +202,7 @@ func withSandboxFolders(settings, writable, refused string) (string, error) {
 	if !ok {
 		return "", errors.New("the settings a developer is given carry no sandbox to grant a scratch directory in")
 	}
-	sandbox["filesystem"] = map[string]any{"allowWrite": []string{writable}, "denyRead": []string{refused}}
+	sandbox["filesystem"] = map[string]any{"allowWrite": writable, "denyRead": []string{refused}}
 	decoded["permissions"] = map[string]any{"deny": readDenyRules(refused)}
 	encoded, err := json.Marshal(decoded)
 	if err != nil {
@@ -1068,9 +1082,20 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		return backend.RunResult{}, fmt.Errorf("refuse the session the harness's %s folder: %w", execution.ServicesDirectoryName, err)
 	}
 	var baseSettings string
+	// A developer is granted the shared build cache and its own scratch folder,
+	// both in the state directory, and its GOCACHE names that cache exactly.
+	var developerDirectories []string
 	switch {
 	case !readOnly:
-		baseSettings, err = developerSettingsFor(request.ScratchDirectory, services)
+		repository := request.RepositoryRoot
+		if repository == "" {
+			repository = request.WorkingDirectory
+		}
+		developerDirectories, err = execution.PrepareDeveloperDirectories(b.StateRoot, repository, request.RunID, request.ScratchDirectory)
+		if err != nil {
+			return backend.RunResult{}, fmt.Errorf("prepare the folders a developer may write: %w", err)
+		}
+		baseSettings, err = developerSettingsFor(developerDirectories, services)
 	case inspects:
 		baseSettings, err = reviewerSettings(request.WorkingDirectory, services)
 	default:
@@ -1280,7 +1305,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// the project's checks, and the default cache is under the user's home,
 		// which the sandbox this run is confined to does not grant: without the
 		// redirect the probe dies at setup and reads as a broken toolchain.
-		Env:   execution.WithGoBuildCache(environment, request.WorkingDirectory),
+		Env:   withBuildCache(environment, developerDirectories, b.StateRoot),
 		Stdin: strings.NewReader(stdin),
 		// The stream this invocation is asked for is the liveness signal: every
 		// line the process writes is an event, so the gap between lines is

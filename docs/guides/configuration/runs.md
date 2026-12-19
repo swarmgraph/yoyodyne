@@ -156,9 +156,9 @@ What belongs in the `detail` of anything but a pass is the message the command
 itself printed, rather than a paraphrase of it, because a tool that refuses
 often says how to stop refusing and that sentence is the whole value of the
 record. The Go build cache defaults under the user's home, which a run's sandbox
-does not grant. The harness points `GOCACHE` at the `yoyodyne/go-build` folder inside `.git` and
-explicitly admits that path for Codex developers — the developer's own probe
-included, as
+does not grant. The harness points `GOCACHE` at the `cache/go-build/` folder in
+its state directory and explicitly admits that path for every developer, on
+Codex and on Claude Code — the developer's own probe included, as
 [the environment a check runs in](check-environment.md#the-environment-a-check-runs-in) describes.
 An environment the harness did not make is the project's own to warn about, and
 this repository's `make` targets refuse with the redirect named; a developer

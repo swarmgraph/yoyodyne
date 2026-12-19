@@ -842,7 +842,7 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 			readmodel.FactoryFlowAgent(programManagerInstances(p.resolved.Config)))
 	}
 	buildCache := &maintain.BuildCache{
-		Repository:     repository,
+		StateRoot:      p.stateRoot,
 		Limit:          p.resolved.Config.Execution.BuildCacheLimitBytes(),
 		Product:        productID,
 		RepositoryID:   string(p.resolved.Config.Product.RepositoryID),
@@ -1055,6 +1055,7 @@ func (p *product) mainCheck(repository string, log func(format string, args ...a
 			HiddenExecutables: providerExecutables(cfg),
 			Permits:           heavyCheckPermits(cfg, p.stateRoot, p.runner),
 			FailingTests:      cfg.FailingTests,
+			StateRoot:         p.stateRoot,
 		},
 		CheckTimeout:   cfg.Execution.LandingCheckTimeout.Duration(),
 		Runs:           runs,

@@ -9,15 +9,18 @@ import (
 func TestDeveloperDirectoriesAreTheBuildCacheAndTheRunsOwnScratch(t *testing.T) {
 	t.Parallel()
 	checkout, worktree := repositoryWithWorktree(t)
-	scratch, err := PrepareScratchDirectory(t.TempDir(), "run-one")
+	state := resolve(t, t.TempDir())
+	scratch, err := PrepareScratchDirectory(state, "run-one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	directories, err := PrepareDeveloperDirectories(checkout, worktree, "run-one", scratch)
+	// The state directory is found from the scratch folder, so a caller naming
+	// another one cannot split the two grants.
+	directories, err := PrepareDeveloperDirectories(t.TempDir(), checkout, "run-one", scratch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cache := filepath.Join(resolve(t, filepath.Join(checkout, ".git")), "yoyodyne", "go-build")
+	cache := filepath.Join(state, "cache", "go-build")
 	if len(directories) != 2 || directories[0] != cache || directories[1] != scratch {
 		t.Fatalf("PrepareDeveloperDirectories() = %q, want cache %q and scratch %q", directories, cache, scratch)
 	}
@@ -27,46 +30,50 @@ func TestDeveloperDirectoriesAreTheBuildCacheAndTheRunsOwnScratch(t *testing.T) 
 			t.Fatalf("stat developer directory %q = %v, %v", directory, info, err)
 		}
 	}
-	// No scratch folder in the Git directory: nothing is cut there any more.
-	if _, err := os.Lstat(filepath.Join(checkout, ".git", "worktrees", "one", "yoyodyne", "scratch")); !os.IsNotExist(err) {
-		t.Fatalf("a scratch folder was made inside the Git directory (err = %v)", err)
+	// Nothing is made in the Git directory: neither a scratch folder nor a
+	// build cache.
+	for _, inGit := range []string{
+		filepath.Join(checkout, ".git", "yoyodyne"),
+		filepath.Join(checkout, ".git", "worktrees", "one", "yoyodyne"),
+	} {
+		if _, err := os.Lstat(inGit); !os.IsNotExist(err) {
+			t.Fatalf("%s was made inside the Git directory (err = %v)", inGit, err)
+		}
 	}
-	// A replaced commondir must not move the cache away from the harness's
-	// checkout, including on a later native resume.
+	// A replaced commondir changes nothing: the grants do not come from Git.
 	administrative, _ := WorktreeGitDirectory(worktree)
 	writeFile(t, filepath.Join(administrative, "commondir"), t.TempDir())
-	resumed, err := PrepareDeveloperDirectories(checkout, worktree, "run-one", scratch)
+	resumed, err := PrepareDeveloperDirectories("", checkout, "run-one", scratch)
 	if err != nil || len(resumed) != 2 || resumed[0] != directories[0] || resumed[1] != scratch {
 		t.Fatalf("resumed directories = %q, %v, want the original grants", resumed, err)
 	}
-	// No scratch named is no scratch granted.
-	if only, err := PrepareDeveloperDirectories(checkout, worktree, "run-one", ""); err != nil || len(only) != 1 || only[0] != cache {
+	// No scratch named is no scratch granted, and the cache is the state
+	// directory's named instead.
+	if only, err := PrepareDeveloperDirectories(state, checkout, "run-one", ""); err != nil || len(only) != 1 || only[0] != cache {
 		t.Fatalf("PrepareDeveloperDirectories() with no scratch = %q, %v, want the cache alone", only, err)
 	}
 }
 
-func TestDeveloperDirectoriesRefuseEscapingPointersAndRedirectedGrants(t *testing.T) {
+func TestDeveloperDirectoriesRefuseRedirectedGrants(t *testing.T) {
 	t.Parallel()
-	for _, change := range []string{"git pointer", "cache outside", "cache inside", "dangling cache", "run id", "another run's scratch", "the state directory"} {
+	for _, change := range []string{"cache outside", "cache to the state directory", "dangling cache", "run id", "another run's scratch", "the state directory"} {
 		t.Run(change, func(t *testing.T) {
 			t.Parallel()
-			checkout, worktree := repositoryWithWorktree(t)
-			state := t.TempDir()
+			checkout, _ := repositoryWithWorktree(t)
+			state := resolve(t, t.TempDir())
 			scratch, err := PrepareScratchDirectory(state, "run-one")
 			if err != nil {
 				t.Fatal(err)
 			}
 			outside := t.TempDir()
 			run := "run-one"
-			cache := filepath.Join(checkout, ".git", "yoyodyne", "go-build")
+			cache := filepath.Join(state, "cache", "go-build")
 			switch change {
-			case "git pointer":
-				writeFile(t, filepath.Join(worktree, ".git"), "gitdir: "+outside)
-			case "cache outside", "cache inside", "dangling cache":
+			case "cache outside", "cache to the state directory", "dangling cache":
 				makeDirectory(t, filepath.Dir(cache))
 				target := outside
-				if change == "cache inside" {
-					target = filepath.Join(checkout, ".git")
+				if change == "cache to the state directory" {
+					target = state
 				} else if change == "dangling cache" {
 					target = filepath.Join(outside, "missing")
 				}
@@ -78,19 +85,19 @@ func TestDeveloperDirectoriesRefuseEscapingPointersAndRedirectedGrants(t *testin
 			case "another run's scratch":
 				run = "run-two"
 			case "the state directory":
-				scratch = resolve(t, state)
+				scratch = state
 			}
-			if paths, err := PrepareDeveloperDirectories(checkout, worktree, run, scratch); err == nil || paths != nil {
+			if paths, err := PrepareDeveloperDirectories(state, checkout, run, scratch); err == nil || paths != nil {
 				t.Fatalf("PrepareDeveloperDirectories() = %q, %v, want a refusal for %s", paths, err, change)
 			}
 		})
 	}
 }
 
-func TestDeveloperDirectoriesGrantNothingOutsideARepository(t *testing.T) {
+func TestDeveloperDirectoriesGrantNothingWithoutAStateDirectory(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()
-	paths, err := PrepareDeveloperDirectories(directory, directory, "run-one", "")
+	paths, err := PrepareDeveloperDirectories("", directory, "run-one", "")
 	if err != nil || len(paths) != 0 {
 		t.Fatalf("PrepareDeveloperDirectories() = %q, %v, want no additional roots", paths, err)
 	}

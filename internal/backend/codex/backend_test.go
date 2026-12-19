@@ -336,7 +336,7 @@ func TestRunNormalizesTheProviderStream(t *testing.T) {
 		"--disable", "plugins", "--disable", "remote_plugin", "--disable", "apps",
 		"--config", `approval_policy="never"`,
 		"--config", `default_permissions="yoyodyne-developer"`,
-		"--config", developerFilesystemArgument("/worktree", testScratch),
+		"--config", developerFilesystemArgument("/worktree", testCache, testScratch),
 		"--config", "permissions.yoyodyne-developer.network.enabled=false",
 		"--cd", "/worktree", "--json", "--skip-git-repo-check", "--model", "gpt-6.1-sol", "-"}
 	if !reflect.DeepEqual(withProfileNamesFixed(runner.commands[0].Args), wantArgs) {
@@ -561,7 +561,7 @@ func TestRunResumesTheProvidersSession(t *testing.T) {
 		"--disable", "plugins", "--disable", "remote_plugin", "--disable", "apps",
 		"--config", `approval_policy="never"`,
 		"--config", `default_permissions="yoyodyne-developer"`,
-		"--config", developerFilesystemArgument("/worktree", testScratch),
+		"--config", developerFilesystemArgument("/worktree", testCache, testScratch),
 		"--config", "permissions.yoyodyne-developer.network.enabled=false",
 		"--cd", "/worktree", "resume", "session-1", "--json", "--skip-git-repo-check", "--model", "gpt-6.1-sol", "-"}
 	if !reflect.DeepEqual(withProfileNamesFixed(runner.commands[0].Args), wantArgs) {

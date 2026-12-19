@@ -75,11 +75,13 @@ func TestDeveloperSandboxGrantsTheDeclaredCacheAndScratchOnEveryTurn(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		git, err := filepath.EvalSymlinks(filepath.Join(repository, ".git"))
+		resolvedState, err := filepath.EvalSymlinks(state)
 		if err != nil {
 			t.Fatal(err)
 		}
-		cache := filepath.Join(git, "yoyodyne", "go-build")
+		// The shared build cache is in the state directory beside the scratch
+		// folder, never in the repository's Git directory.
+		cache := filepath.Join(resolvedState, "cache", "go-build")
 		for _, session := range []string{"", "session-one"} {
 			command := sandboxCommand(t, repository, worktree, scratch, session, domain.RoleDeveloper)
 			got := profileFilesystem(t, command.Args)
@@ -88,17 +90,19 @@ func TestDeveloperSandboxGrantsTheDeclaredCacheAndScratchOnEveryTurn(t *testing.
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("developer file system = %q, want the services folder denied and only the worktree, the declared cache and scratch, and the temporary directories: %q", got, want)
 			}
-			// The scratch folder is the one place in the state directory the run
-			// may write: nothing else there, nor the state directory itself, is a
-			// writable root.
-			resolvedState, _ := filepath.EvalSymlinks(state)
+			// The scratch folder and the shared build cache are the only places in
+			// the state directory the run may write: nothing else there, nor the
+			// state directory itself, is a writable root.
 			for root, access := range got {
-				if access != "write" || root == scratch {
+				if access != "write" || root == scratch || root == cache {
 					continue
 				}
 				if relative, err := filepath.Rel(resolvedState, root); err == nil && !strings.HasPrefix(relative, "..") {
-					t.Fatalf("the developer may write %q in the state directory beside its own scratch %q", root, scratch)
+					t.Fatalf("the developer may write %q in the state directory beside its own scratch %q and the build cache %q", root, scratch, cache)
 				}
+			}
+			if _, err := os.Lstat(filepath.Join(repository, ".git", "yoyodyne", "go-build")); !os.IsNotExist(err) {
+				t.Fatalf("a build cache was made inside the repository's Git directory (err = %v)", err)
 			}
 			if !hasEnvironment(command.Env, "GOCACHE="+cache) {
 				t.Fatalf("the sandbox grants %q but GOCACHE names another path", cache)
@@ -135,20 +139,27 @@ func TestReadOnlyRolesNeverReceiveDeveloperDirectoryGrants(t *testing.T) {
 	}
 }
 
-func TestDeveloperSandboxRefusesAnEscapingWorktreeBeforeLaunchOrResume(t *testing.T) {
+// A worktree whose `.git` pointer leads out of the repository widens nothing:
+// no grant is worked out from it any more, since the build cache and the
+// scratch folder are both in the state directory. The developer is granted the
+// worktree, the cache and its scratch, and nothing the pointer names.
+func TestDeveloperSandboxGrantsNothingAnEscapingWorktreePointerNames(t *testing.T) {
 	t.Parallel()
 	repository, worktree := sandboxRepository(t, true)
-	if err := os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: "+t.TempDir()), 0o644); err != nil {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: "+outside), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolvedOutside, err := filepath.EvalSymlinks(outside)
+	if err != nil {
 		t.Fatal(err)
 	}
 	for _, session := range []string{"", "session-one"} {
-		runner := &fakeRunner{}
-		_, err := (Backend{Runner: runner}).Run(context.Background(), backendapi.RunRequest{Model: "gpt-6.1-sol",
-			RunID: testRunID, Role: domain.RoleDeveloper, ScratchDirectory: testScratch, WorkingDirectory: worktree,
-			RepositoryRoot: repository, Prompt: "do the work", SessionID: session,
-		})
-		if err == nil || !strings.Contains(err.Error(), "not inside the repository") || len(runner.commands) != 0 {
-			t.Fatalf("Run() = %v, commands = %v, want a refusal before invocation", err, runner.commands)
+		command := sandboxCommand(t, repository, worktree, testScratch, session, domain.RoleDeveloper)
+		for root, access := range profileFilesystem(t, command.Args) {
+			if access == "write" && (root == outside || root == resolvedOutside || strings.HasPrefix(root, resolvedOutside+string(filepath.Separator))) {
+				t.Fatalf("the developer may write %q, which only the worktree's .git pointer names", root)
+			}
 		}
 	}
 }

@@ -140,7 +140,7 @@ func (b Backend) CheckSubagentLaunch(ctx context.Context, directory, runID strin
 		Name:    b.binary(),
 		Args:    args,
 		Dir:     directory,
-		Env:     execution.WithGoBuildCache(environment, directory),
+		Env:     execution.WithGoBuildCache(environment, b.StateRoot),
 		Stdin:   strings.NewReader(subagentQuestions),
 		Timeout: limit.Limit,
 	}, nil)

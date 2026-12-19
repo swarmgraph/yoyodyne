@@ -202,6 +202,11 @@ type Runner struct {
 	// them names is read by none, which is every check of a project that
 	// declares nothing.
 	FailingTests []TestReading
+	// StateRoot is the harness's state directory, which holds the Go build cache
+	// every check and every developer run share, cache/go-build/
+	// (execution.GoBuildCacheDirectory). Empty leaves GOCACHE as the allowlist
+	// left it, which is for a test that is not about the cache.
+	StateRoot string
 }
 
 func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Event) error) ([]Result, uint64, error) {
@@ -237,11 +242,18 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 	// write its build cache fails them at setup with nothing about the change to
 	// show for it. The environment is built from the allowlist every run's
 	// process is built from -- nothing the harness's own environment happened to
-	// carry reaches a check -- with the cache pointed inside the repository being
-	// checked, the same redirect the run's own probe was given, so the two share
-	// what has already been compiled. What the request adds comes after it, so a
-	// check reads what the harness knows about the change from its environment.
-	environment := execution.WithGoBuildCache(execution.ExplicitEnvironment(nil), request.Directory)
+	// carry reaches a check -- with the cache pointed at the shared one in the
+	// state directory, the same redirect the run's own probe was given, so the
+	// two share what has already been compiled. The harness makes that folder
+	// through the confined writer before the first check uses it. What the
+	// request adds comes after it, so a check reads what the harness knows about
+	// the change from its environment.
+	if strings.TrimSpace(r.StateRoot) != "" {
+		if _, err := execution.PrepareGoBuildCache(r.StateRoot); err != nil {
+			return nil, request.LastSequence, err
+		}
+	}
+	environment := execution.WithGoBuildCache(execution.ExplicitEnvironment(nil), r.StateRoot)
 	environment = append(environment, request.Env...)
 	// Every check carries the run it is run for, so what it leaves running
 	// outside its process group is found and stopped when the run's session or

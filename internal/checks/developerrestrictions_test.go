@@ -176,12 +176,12 @@ func TestTheDevelopersRestrictionsNameEveryFolder(t *testing.T) {
 	if _, err := (DeveloperRestrictions{Worktree: filepath.Join(t.TempDir(), "missing")}).Profile(); err == nil {
 		t.Fatal("Profile() for a missing worktree = nil, want it refused")
 	}
-	worktree, scratch, services := t.TempDir(), t.TempDir(), t.TempDir()
-	profile, err := DeveloperRestrictions{Worktree: worktree, Scratch: scratch, Unreadable: []string{services}}.Profile()
+	worktree, scratch, cache, services := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	profile, err := DeveloperRestrictions{Worktree: worktree, Scratch: scratch, BuildCache: cache, Unreadable: []string{services}}.Profile()
 	if err != nil {
 		t.Fatalf("Profile() error = %v", err)
 	}
-	for _, folder := range []string{worktree, scratch, services} {
+	for _, folder := range []string{worktree, scratch, cache, services} {
 		resolved, _ := filepath.EvalSymlinks(folder)
 		if !strings.Contains(profile, strconv.Quote(resolved)) {
 			t.Fatalf("profile never names %s:\n%s", resolved, profile)
