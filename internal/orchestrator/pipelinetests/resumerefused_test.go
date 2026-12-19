@@ -76,12 +76,17 @@ type resumeRefusingProvider struct {
 	*orchestratortest.Backend
 	adapter backend.Backend
 	resumes []backend.RunRequest
+	// refusals is what the adapter returned for each resume, so a test that
+	// finds the CLI never launched can say why the adapter stopped first.
+	refusals []error
 }
 
 func (p *resumeRefusingProvider) Run(ctx context.Context, request backend.RunRequest) (backend.RunResult, error) {
 	if request.Role == domain.RoleReviewer && request.SessionID != "" {
 		p.resumes = append(p.resumes, request)
-		return p.adapter.Run(ctx, request)
+		result, err := p.adapter.Run(ctx, request)
+		p.refusals = append(p.refusals, err)
+		return result, err
 	}
 	return p.Backend.Run(ctx, request)
 }
@@ -95,33 +100,45 @@ func writeFeature(request backend.RunRequest) error {
 // the same instructions, rather than ending the run, and the verdict it gives is
 // acted on exactly as the resumed one's would have been. It costs no repair
 // attempt and is the run's one second asking.
+//
+// Each case's adapter is given a state folder and, on Codex, a provider home
+// of its own, made under the case's own t.TempDir(). An adapter left to find
+// its home reads one that other invocations may be changing at the same time,
+// and a home it cannot bring up to date stops it before the CLI is launched,
+// which this test would read as the resume never reaching the adapter.
 func TestPipelineAsksTheSecondTimeInAFreshSessionWhenTheResumeIsRefused(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
 		name    string
-		adapter func(*scriptedCLI) backend.Backend
+		adapter func(*testing.T, *scriptedCLI) backend.Backend
 		cli     []execution.ProcessResult
 	}{
 		{
-			name:    "Claude Code",
-			adapter: func(cli *scriptedCLI) backend.Backend { return claudecode.Backend{Runner: cli, StateRoot: t.TempDir()} },
+			name: "Claude Code",
+			adapter: func(t *testing.T, cli *scriptedCLI) backend.Backend {
+				return claudecode.Backend{Runner: cli, StateRoot: t.TempDir()}
+			},
 			cli: []execution.ProcessResult{{
 				Status: execution.ProcessFailed, ExitCode: 1,
 				Stderr: "No conversation found with session ID: reviewer-session\n",
 			}},
 		},
 		{
-			name:    "Codex that cannot find the session",
-			adapter: func(cli *scriptedCLI) backend.Backend { return codex.Backend{Runner: cli, StateRoot: t.TempDir()} },
+			name: "Codex that cannot find the session",
+			adapter: func(t *testing.T, cli *scriptedCLI) backend.Backend {
+				return codex.Backend{Runner: cli, StateRoot: t.TempDir(), ConfigDir: t.TempDir()}
+			},
 			cli: []execution.ProcessResult{
 				{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "Error: no rollout found for thread id reviewer-session\n"},
 				{Status: execution.ProcessSucceeded, Stdout: "codex-cli 0.160.0\n"},
 			},
 		},
 		{
-			name:    "Codex that starts a new session in its place",
-			adapter: func(cli *scriptedCLI) backend.Backend { return codex.Backend{Runner: cli, StateRoot: t.TempDir()} },
+			name: "Codex that starts a new session in its place",
+			adapter: func(t *testing.T, cli *scriptedCLI) backend.Backend {
+				return codex.Backend{Runner: cli, StateRoot: t.TempDir(), ConfigDir: t.TempDir()}
+			},
 			cli: []execution.ProcessResult{{
 				Status: execution.ProcessSucceeded,
 				Stdout: `{"id":"0","msg":{"type":"session_configured","session_id":"a-new-session"}}` + "\n" +
@@ -137,7 +154,7 @@ func TestPipelineAsksTheSecondTimeInAFreshSessionWhenTheResumeIsRefused(t *testi
 			cli := &scriptedCLI{results: test.cli}
 			provider := &resumeRefusingProvider{
 				Backend: orchestratortest.RoleBackend(writeFeature, unreadableReply, testharness.ApproveVerdict),
-				adapter: test.adapter(cli),
+				adapter: test.adapter(t, cli),
 			}
 			pipeline, store := testharness.NewAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
 
@@ -149,7 +166,7 @@ func TestPipelineAsksTheSecondTimeInAFreshSessionWhenTheResumeIsRefused(t *testi
 				t.Fatalf("the fresh second asking did not integrate: %#v, closed = %t", outcome, tracker.Closed)
 			}
 			if len(provider.resumes) != 1 || provider.resumes[0].SessionID != "reviewer-session" || cli.launches == 0 {
-				t.Fatalf("resumes = %d (launches %d), want exactly one resume of the reviewer's session through the adapter", len(provider.resumes), cli.launches)
+				t.Fatalf("resumes = %d (launches %d, adapter returned %v), want exactly one resume of the reviewer's session through the adapter", len(provider.resumes), cli.launches, provider.refusals)
 			}
 			fresh := provider.RequestsForRole(domain.RoleReviewer)
 			if len(fresh) != 2 || fresh[1].SessionID != "" {
