@@ -17,15 +17,18 @@ covers:
     - internal/runstate/triagecarryout.go
     - internal/runstate/triagedecision.go
     - internal/runstate/triageoverride.go
+    - internal/runstate/startdecision.go
     - internal/runstate/rerun.go
     - internal/runstate/escalation.go
     - internal/runstate/escalationended.go
     - internal/runstate/integrationresume.go
+    - internal/chat/triagestart.go
     - internal/orchestrator/triage.go
     - internal/orchestrator/triagecaps.go
     - internal/orchestrator/carryout.go
     - internal/orchestrator/carryoutcause.go
     - internal/orchestrator/carryoutstart.go
+    - internal/orchestrator/startitem.go
     - internal/orchestrator/rerun.go
     - internal/orchestrator/repaircontinue.go
     - internal/orchestrator/resumable.go
@@ -36,21 +39,21 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
+checked_at: 6abab9033b69eb6e9cb79d2024f5cc01b510ad89
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:35:40.643656Z
-    reason: 'yoyodyne-lssw.3: the plan to work the development manager''s list out from run records now points at the merged stopped runs design, so the stopped run recovery design it replaces can be retired. The rest of the section is unchanged.'
+    at: 2026-12-19T07:42:41.498987Z
+    reason: 'yoyodyne-ifd.428.165 landed the development manager''s start decision, so rule 23 now lists eleven decisions and rule 27 says the harness carries out a recorded start. This replaces document-6405.1, which was refused at 16619 bytes: five rules are reworded shorter with the same meaning so the part fits its 16384-byte limit. The code list adds startdecision.go, startitem.go and internal/chat/triagestart.go, which the reviewer of 428.165 named.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-15T15:35:40.643656Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6091, for document-6091.1 under the automatic approval policy
+    at: 2026-12-19T07:42:41.498987Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6408, for document-6408.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, the development manager's list and decisions, waiting out dropped connections, the recovery tool, and follow-ups
 
@@ -76,28 +79,28 @@ It does six things:
 3. A change handed to the merge queue that has neither landed nor come back has not stopped, and records no reason. The reviewer's session running out of time has a reason of its own, apart from the developer's, because the reviewer's time is outside the work.
 4. Only a closed list of transport failures is waited out instead of failing the run: a connection reset or closed, a network or name lookup that is not there, a connection refused or timed out before anything read the request, and a gateway refusing in words. Anything else keeps the behaviour it already had.
 5. A refused credential is never waited out, whatever the connection said after it. Asking again earns the same refusal until somebody loads the key or logs in.
-6. The pauses between attempts run 1, 1, 2, 3, 5, 8 seconds and so on, and never exceed thirty minutes. One step's whole wait ends after two hours. None of this is configurable: it measures how long a connection takes to come back, which is the same for every project.
+6. The pauses between attempts run 1, 1, 2, 3, 5, 8 seconds and so on, and never exceed thirty minutes. One step's whole wait ends after two hours. None of this is configurable: how long a connection takes to come back is the same for every project.
 7. Only the development manager may use the recovery tool. Every other role is refused for having no grant.
 8. A request names the run, the health observation the decision rests on, the status and phase the caller expects, optionally the stop it answers, one action and a reason. Each text it carries is at most 600 bytes. A wait carries what it waits on, and only a wait does. A hold carries its owner, next action and when it is looked at again, and only a hold does.
-9. Every check that matters is made at the moment the harness acts, against the run's record read while the harness alone holds the run. The checks are what the caller expected, the observation's age, whether the item still waits on unfinished work, and whether another process holds the run. The observation's age is asked twice: before the harness takes the run, and again just before it acts.
-10. A run another process holds is never acted on. That is how a live worker, or one whose state is uncertain, refuses every action.
+9. Every check is made as the harness acts, against the run's record read while the harness alone holds the run: what the caller expected, the observation's age (asked before taking the run and again just before acting), whether the item still waits on unfinished work, and whether another process holds the run.
+10. A run another process holds is never acted on, so a live worker, or one whose state is uncertain, refuses every action.
 11. A request is recorded on the run in the same write as its effect, then read back. Applied means written and read back, not that the run recovered. Unknown means the write could not be read back, and the next request on that run settles it before doing anything else.
 12. A request whose identifier has been used before is answered from the record without acting again. A used identifier with other content is refused.
-13. Repair, running again, giving the item back, and asking the Lead Product Manager through the recovery tool are refused as not yet built. Each refusal names the stopped run recovery work that builds it. Repair and running again are carried out instead from a decision recorded on the triage docket (rule 27).
+13. The recovery tool refuses repair, running again, giving the item back, and asking the Lead Product Manager as not yet built, each refusal naming the work that builds it. Repair and running again are carried out instead from a decision on the triage docket (rule 27).
 14. Continuing is for a run still in flight that the pipeline can take up from its record. It is refused while the item still waits on unfinished work, because a continued run would only stop again. The work session's next pull takes it up.
 15. A wait is only on the run's item's dependencies closing. A wait on anything else has nothing that would look at it again, so it is refused and recorded as a hold instead. A wait is refused on a run that lands a document, a run that brings an outside file in, and a run whose integration has begun or finished. A wait keeps the run's phase, branch, worktree and session, and gives back its developer slot until that work closes.
 16. A hold's owner is one of the managing roles.
-17. Releasing what a run holds is refused for a run in flight. It is also refused for a run that has ended, with the reason: an ended run holds no developer slot and no files, because both are counted only from runs in flight. Saying it applied would claim a change nobody made.
+17. Releasing what a run holds is refused, in flight or ended: an ended run holds no developer slot and no files, since both are counted only from runs in flight, so saying it applied would claim a change nobody made.
 18. A follow-up names who waits and who owns it. The operator owns one only for a reason on his closed list, and never one that he or his assistant recorded. It is about at least one record, has one check from a closed list, and has two deadlines: back to its owner, then later to the owner's manager.
 19. A follow-up ends only when its check passes, or when its owner, whoever waits, or the operator closes it with a reason. Being read or acknowledged ends nothing.
 20. A check that could not be run has not passed. A follow-up's latest result is written only when it changes, so it says when the current answer began.
-21. An entry on the triage docket is one of seven kinds, from a closed list: a stopped run, a run that died before it took its item, an attempt that never became a run, an item a developer or reviewer raised as unmeetable, an unfinished publication, an item the target branch is not ready for, and the Lead Product Manager's decision about a run still in flight.
-22. The docket is kept per product as two logs that are only ever added to: one line for each stop, and one line for each decision about a stop, joined by the stop's key when the list is read. Neither log is rewritten. One key stands for one stop: a second line under the same key with no decision between them is the same stop written twice, and a stop recorded after the decision that settled the last one opens the key again. Where the development manager's last reading of the list stopped is kept in a third file, so her next pass carries on past it.
-23. The development manager's decisions are a closed list of ten: repair, rerun, rescope, re-arm a dropped merge, wait, escalate, stop a run in flight, let a run in flight finish, retire a raised item whose owner amended it, and clear the kept change of a run whose item is closed. A decision names the stopped run, her reason (at most 4 KiB), who recorded it and in which conversation. One decision stands per stopped run, and a later one replaces it, except a wait recorded over a repair or rerun still to be carried out, which leaves that decision standing.
+21. A triage docket entry is one of seven kinds: a stopped run, a run that died before it took its item, an attempt that never became a run, an item a developer or reviewer raised as unmeetable, an unfinished publication, an item the target branch is not ready for, and the Lead Product Manager's decision about a run still in flight.
+22. The docket is kept per product as two logs that are only ever added to: one line for each stop, and one line for each decision about a stop, joined by the stop's key when the list is read. One key stands for one stop: a second line under the same key with no decision between them is the same stop written twice, and a stop recorded after the decision that settled the last one opens the key again. Where the development manager's last reading of the list stopped is kept in a third file, so her next pass carries on past it.
+23. The development manager's decisions are a closed list of eleven: repair, rerun, rescope, re-arm a dropped merge, wait, escalate, stop a run in flight, let a run in flight finish, retire a raised item whose owner amended it, clear the kept change of a run whose item is closed, and start a ready item that has never had a run. A decision names the stopped run, or for a start the item, with her reason (at most 4 KiB), who recorded it and in which conversation. A start is kept on the item's record instead. One decision stands per stopped run, and a later one replaces it, except a wait recorded over a repair or rerun still to be carried out, which leaves that decision standing.
 24. Each work item keeps one record of what triage has spent on it across all its runs: review rounds, repair grants, reruns and merge re-arms. A decision that spends one of them is written to that record, with the decision itself, before anything acts on it, and is refused by the limit it finds. Recording a decision is the development manager's; acting on it is the harness's.
 25. The development manager may raise one of an item's limits herself five times, each with her reason, reported to the operator as it happens. After her five, the Lead Product Manager may grant up to five more, one at a time. No role raises an item's limit past ten in all. One item's record carries at most sixteen raises, the operator's included.
 26. Each stopped run, and each raised item, is put in front of the development manager in her own conversation once. The delivery is claimed against the docket entry before it is made, so two processes delivering at once produce one delivery and one refusal. A delivery that failed is tried again, at most three times. A delivery is a call to the AI provider, so the operator's pause on spending stops it.
-27. The harness carries out a recorded repair or rerun by itself, through the same checks a command typed by hand passes: the intake hold, the item's limits, the one rerun for each stop, the rules for what the stopped run kept, and developer capacity. A rerun is claimed against its stop before the fresh run starts, and records what became of the stopped run's branch and worktree.
+27. The harness carries out a recorded repair, rerun or start by itself, through the same checks a command typed by hand passes: the intake hold, the item's limits, the one rerun for each stop, the rules for what the stopped run kept, and developer capacity. A rerun is claimed against its stop before the fresh run starts, and records what became of the stopped run's branch and worktree.
 28. An approved change that something outside the work stopped on its way to the target branch is taken up again at the step it stopped at, with the approval it already had, and charges the item nothing. One run is taken up this way at most sixteen times; past that, it needs a rerun or a person.
 29. The harness settles three kinds of entry by itself, each with the reason written on the decision log: a cancelled run that kept nothing, an attempt that never became a run once its item has been started again, and an older stopped run once a later run of the same item has started after it and had its change approved.
 
