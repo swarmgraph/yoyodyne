@@ -97,10 +97,13 @@ project's own commands. What a check sees is:
   environment configuration (`GIT_CONFIG_*`), which is also where the
   maintenance fence every harness-launched process carries lives
 - the harness's own `YOYODYNE_*`
-- `GOCACHE`, pointed at the `yoyodyne/go-build` folder in `.git` inside the repository being
-  checked, replacing whatever the harness's own environment said. Every run the
-  harness makes is given the same redirect, so a developer's own execution of
-  the checks and the harness's run of them afterwards share one cache.
+- `GOCACHE`, pointed at the `cache/go-build/` folder in the harness's state
+  directory, replacing whatever the harness's own environment said. Every run
+  the harness makes is given the same redirect, so a developer's own execution
+  of the checks and the harness's run of them afterwards share one cache. It is
+  outside the repository and its `.git` directory, so a git server the project
+  declares, which reads all of `.git` before it answers each call, never reads
+  it ([the decision](../../decisions/shared-build-cache-outside-git.md)).
 
 And whatever that list admits, a name that reads as a credential — anything
 `yoyo` would redact from a process's output: `*TOKEN*`, `*PASSWORD*`,
@@ -250,10 +253,10 @@ launched from an empty directory outside the repository, with user
 configuration, execution rules, and external integrations switched off
 ([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#capability-validation)).
 
-The adapter resolves the cache path against the harness's checkout, refuses
-escaping worktree pointers and a redirected cache path, creates the cache
-through the confined writer with a pinned directory handle, and sets `GOCACHE`
-to the same resolved cache path. The run's scratch folder is
+The adapter finds the cache in the same state directory as the run's scratch
+folder, refuses a cache that is a link, creates the cache through the confined
+writer with a pinned directory handle, and sets `GOCACHE` to the same resolved
+cache path. The run's scratch folder is
 `scratch/<run id>/` in the harness's state directory, outside the repository
 and its `.git` directory, cut by the harness before the run starts and removed
 with the run's worktree; the adapter grants it only after confirming it is that
@@ -261,8 +264,9 @@ one folder, reached through no link, and refuses to start the run otherwise
 ([the ruling](../../decisions/developer-run-scratch-outside-git.md)). It does not
 grant the whole Git directory, anything else in the state directory, another
 run's scratch, or an inherited cache path. A Claude Code developer is given the
-same folder as its sandbox's one added write path,
-`sandbox.filesystem.allowWrite`, and nothing else in the state directory.
+same two folders, the cache and its scratch folder, as its sandbox's added
+write paths, `sandbox.filesystem.allowWrite`, and nothing else in the state
+directory.
 
 On macOS, `mktemp` with no template or with `-t`, and a Java program's default
 temporary folder (`java.io.tmpdir`), use the per-user folder under
@@ -613,8 +617,8 @@ An environment's `check` and its `test` always run in the same place, and
   runs the command on macOS with `sandbox-exec` under its own copy of Claude
   Code's sandbox rules. Like Claude Code's, the copy refuses everything and
   allows only what it names: no network but localhost, no socket file, writes
-  only to the worktree, the repository's Git directory and the run's scratch
-  folder (which is also its `TMPDIR`), the harness's `services/` folder
+  only to the worktree, the repository's Git directory, the shared build
+  cache and the run's scratch folder (which is also its `TMPDIR`), the harness's `services/` folder
   unreadable, only the system settings and the short list of macOS system
   services Claude Code's sandbox allows (so most of the processor's feature
   flags are unreadable, as they are to a developer's own commands), and the rest of its rules as Claude

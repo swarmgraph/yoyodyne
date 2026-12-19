@@ -483,6 +483,12 @@ agents:
   folder's run has ended
   ([the maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)); a folder whose run is still going
   is left until it ends.
+  The shared Go build cache is not there either: it is `cache/go-build/` in
+  the state directory, so the server's check of `.git` does not read its
+  thousands of files on every call
+  ([the decision](../../decisions/shared-build-cache-outside-git.md)). A cache
+  an earlier build left at `yoyodyne/go-build` under `.git` is no longer
+  written, but it is still read on every call until somebody removes it.
 - `yoyo config show` reports each agent's MCP tools beside its other tools, and
   `yoyo doctor` reports each server whose credential is missing, naming the
   server and the command to run. A missing credential stops nothing else.

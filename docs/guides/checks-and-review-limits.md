@@ -284,8 +284,8 @@ ran the landing — `yoyo run` reports only once they end, a `yoyo work` drain o
 `--limit` returns only once every run it started has landed, and a deploy's
 restart waits them out with the runs — for up to the budget times the number
 of landing checks, plus any wait for its turn. The landing checkout compiles
-against the repository's shared build cache, the one under the common Git
-directory every run's worktree uses, rather than a cold cache of its own.
+against the shared build cache in the harness's state directory, the one every
+run's worktree uses, rather than a cold cache of its own.
 
 **Landings on one target branch run one at a time.** A second landing does not
 start beside the first: landings queue on a lease per target branch — an

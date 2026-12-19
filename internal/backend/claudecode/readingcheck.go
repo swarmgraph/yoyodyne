@@ -154,7 +154,7 @@ func (b Backend) askReadingGuard(ctx context.Context, directory string, environm
 		Name:    b.binary(),
 		Args:    readingCheckArgs(launch),
 		Dir:     directory,
-		Env:     execution.WithGoBuildCache(environment, directory),
+		Env:     execution.WithGoBuildCache(environment, b.StateRoot),
 		Stdin:   strings.NewReader(readingCheckQuestions),
 		Timeout: limit.Limit,
 		// It sends no prompt and calls no model, so it costs nothing and is started without the budget.

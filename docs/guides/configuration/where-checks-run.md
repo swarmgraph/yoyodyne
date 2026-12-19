@@ -200,8 +200,8 @@ until it is let in. The wait is bounded by what the landing ahead may take —
 fifteen-minute margin for its checkout — and a landing that waits that out
 runs nothing and is unverified. The bound covers one landing ahead, so a third
 landing queued behind two full-budget suites waits it out unverified. The landing checkout runs its checks against
-the repository's shared build cache, the one under the common Git directory
-every run's worktree compiles against, rather than a cold one of its own.
+the shared build cache in the harness's state directory, the one every run's
+worktree compiles against, rather than a cold one of its own.
 
 A landing whose checks all pass on their own exit is **green**; one where a
 check fails on its own exit is **red**; one whose checks did not run to a

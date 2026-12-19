@@ -505,8 +505,8 @@ func invocationArgs(request backend.RunRequest, profile, name string, directorie
 	args = append(args, contextArgs()...)
 	if profile == profileDeveloper {
 		// The worktree is the directory the CLI runs in, and beside it only the
-		// declared build cache in the repository's Git directory and this run's own
-		// scratch folder in the state directory, confirmed to be that one folder
+		// shared build cache and this run's own scratch folder, both in the state
+		// directory, the scratch folder confirmed to be that one folder
 		// (execution.PrepareDeveloperDirectories); nothing else in the state
 		// directory is writable.
 		writable := append([]string{request.WorkingDirectory}, directories...)
@@ -620,7 +620,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 		repository = request.WorkingDirectory
 	}
 	if profile == profileDeveloper {
-		directories, err = execution.PrepareDeveloperDirectories(repository, request.WorkingDirectory, request.RunID, request.ScratchDirectory)
+		directories, err = execution.PrepareDeveloperDirectories(b.StateRoot, repository, request.RunID, request.ScratchDirectory)
 		if err != nil {
 			return backend.RunResult{}, fmt.Errorf("prepare Codex developer sandbox: %w", err)
 		}
@@ -710,13 +710,10 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	// started once it ends (execution.RunProcesses).
 	environment = execution.WithRunIdentity(environment, request.RunID)
 	if profile == profileDeveloper {
-		environment = execution.WithGoBuildCache(environment, repository)
+		// GOCACHE names exactly the cache the profile grants, the first of the
+		// developer's directories.
 		if len(directories) > 0 {
-			for index, entry := range environment {
-				if strings.HasPrefix(entry, "GOCACHE=") {
-					environment[index] = "GOCACHE=" + directories[0]
-				}
-			}
+			environment = execution.WithGoBuildCacheFolder(environment, directories[0])
 		}
 	}
 	if profile == profileDeveloper {

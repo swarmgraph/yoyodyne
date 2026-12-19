@@ -951,6 +951,9 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 			// A failed check the project declares a reading for has its failing
 			// tests, each with its file, recorded on the run (failing_tests).
 			FailingTests: cfg.FailingTests,
+			// Every check compiles against the build cache the developer runs
+			// share, in the state directory (execution.GoBuildCacheDirectory).
+			StateRoot: parts.stateRoot,
 		},
 		// The stage's bound is that figure scaled for the machine's load, by the
 		// same reading and cap a local Git command's budget is scaled by, because

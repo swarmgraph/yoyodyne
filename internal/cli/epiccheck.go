@@ -353,6 +353,7 @@ func (e epicChecks) checkout() *maincheck.Check {
 			HiddenExecutables: providerExecutables(cfg),
 			Permits:           heavyCheckPermits(cfg, e.parts.stateRoot, e.parts.runner),
 			FailingTests:      cfg.FailingTests,
+			StateRoot:         e.parts.stateRoot,
 		},
 		CheckTimeout: cfg.Execution.LandingCheckTimeout.Duration(),
 		Product:      cfg.Product.ID,

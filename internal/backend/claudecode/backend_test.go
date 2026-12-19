@@ -186,7 +186,7 @@ func TestRunParsesStructuredSuccessAndToolActivity(t *testing.T) {
 	if runner.prompts[0] != "implement the task" {
 		t.Fatalf("prompt = %q", runner.prompts[0])
 	}
-	developer, err := developerSettingsFor(testScratch, servicesBeside(testScratch))
+	developer, err := developerSettingsFor([]string{testCache, testScratch}, servicesBeside(testScratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2702,9 +2702,14 @@ func TestAnInvocationCarriesABuildCacheTheRunMayWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	want := "GOCACHE=" + filepath.Join(worktree, ".git", "yoyodyne", "go-build")
-	if !slices.Contains(runner.commands[0].Env, want) {
+	if want := "GOCACHE=" + testCache; !slices.Contains(runner.commands[0].Env, want) {
 		t.Fatalf("the invocation's environment does not carry %q: %v", want, runner.commands[0].Env)
+	}
+	if settings, _ := optionValue(runner.commands[0].Args, "--settings"); !slices.Contains(sandboxWrites(t, settings), testCache) {
+		t.Fatalf("GOCACHE names %q, which the developer's sandbox does not grant: %s", testCache, settings)
+	}
+	if _, err := os.Lstat(filepath.Join(worktree, ".git", "yoyodyne")); !os.IsNotExist(err) {
+		t.Fatalf("something was made for the run inside the repository's Git directory (err = %v)", err)
 	}
 }
 

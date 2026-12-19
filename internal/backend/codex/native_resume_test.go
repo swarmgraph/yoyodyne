@@ -217,7 +217,7 @@ func nativeProbeDirectories(t *testing.T, repository, worktree, state string) []
 	if err := os.WriteFile(filepath.Join(services, "token"), []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	paths, err := execution.PrepareDeveloperDirectories(repository, worktree, testRunID, scratch)
+	paths, err := execution.PrepareDeveloperDirectories(state, repository, testRunID, scratch)
 	if err != nil {
 		t.Fatal(err)
 	}

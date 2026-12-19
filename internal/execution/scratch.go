@@ -201,60 +201,43 @@ func scratchUnder(stateRoot, runID string) (repowrite.Root, string, error) {
 	return root, path.Join(scratchDirectoryName, id), nil
 }
 
-// PrepareDeveloperDirectories names the shared build cache, inside the
-// repository's Git directory, and, where scratch is not empty, the run's own
-// scratch directory, as the folders beside its worktree a developer's sandbox
-// may write. Resolving the cache through the repository's Git directory refuses
-// a worktree pointer or symlink that would grant access outside it, and the
-// scratch directory is confirmed to be the one folder cut for this run
-// (ConfirmScratchDirectory). The cache is created through the confined writer so
-// native sandbox policies can admit it on the first run of a repository.
-func PrepareDeveloperDirectories(repositoryRoot, workingDirectory, runID, scratch string) ([]string, error) {
-	var directories []string
-	if _, found := repositoryGitDirectory(repositoryRoot); found {
-		cache, err := prepareBuildCache(repositoryRoot, workingDirectory, runID)
-		if err != nil {
-			return nil, err
-		}
-		directories = append(directories, cache)
+// PrepareDeveloperDirectories names the shared build cache and, where scratch
+// is not empty, the run's own scratch folder, as the folders beside its
+// worktree a developer's sandbox may write, the cache first. Both are in the
+// harness's state directory and nowhere else in it is named
+// (docs/decisions/shared-build-cache-outside-git.md,
+// docs/decisions/developer-run-scratch-outside-git.md).
+//
+// The state directory is found from the scratch folder where there is one,
+// once it is confirmed to be the one folder cut for this run
+// (ConfirmScratchDirectory): the two are under one state directory, so no
+// caller can grant a cache from one and a scratch folder from another. A run
+// with no scratch folder takes stateRoot, and one with neither is granted
+// nothing. The cache is created through the confined writer
+// (PrepareGoBuildCache), so a native sandbox policy can admit it on the first
+// run on the machine, and one that is a link is refused rather than granted.
+func PrepareDeveloperDirectories(stateRoot, repositoryRoot, runID, scratch string) ([]string, error) {
+	if _, named := scratchRunID(runID); !named {
+		return nil, fmt.Errorf("run id %q is not a name a developer directory can be granted for", runID)
 	}
 	if scratch != "" {
 		if err := ConfirmScratchDirectory(scratch, runID, repositoryRoot); err != nil {
 			return nil, err
 		}
+		stateRoot = filepath.Dir(filepath.Dir(scratch))
+	}
+	if strings.TrimSpace(stateRoot) == "" {
+		return nil, nil
+	}
+	cache, err := PrepareGoBuildCache(stateRoot)
+	if err != nil {
+		return nil, fmt.Errorf("prepare the build cache for run %s: %w", runID, err)
+	}
+	directories := []string{cache}
+	if scratch != "" {
 		directories = append(directories, scratch)
 	}
 	return directories, nil
-}
-
-func prepareBuildCache(repositoryRoot, workingDirectory, runID string) (string, error) {
-	if _, named := scratchRunID(runID); !named {
-		return "", fmt.Errorf("run id %q is not a name a developer directory can be granted for", runID)
-	}
-	root, _, err := worktreeLocation(repositoryRoot, workingDirectory, runID)
-	if err != nil {
-		return "", err
-	}
-	relative := path.Join(harnessGitSubdirectory, "go-build")
-	want := filepath.Join(root.Path(), harnessGitSubdirectory, "go-build")
-	// A link to another directory inside .git is still a wider grant than the
-	// declared cache. In particular, a cache linked to .git itself must not make
-	// all Git state writable.
-	cache, err := root.Resolve(relative)
-	if err != nil {
-		return "", fmt.Errorf("confine the build cache for run %s: %w", runID, err)
-	}
-	if cache != want {
-		return "", fmt.Errorf("the build cache for run %s is redirected by a symlink", runID)
-	}
-	cache, err = prepareDirectory(root, relative)
-	if err != nil {
-		return "", fmt.Errorf("prepare the build cache for run %s: %w", runID, err)
-	}
-	if cache != want {
-		return "", fmt.Errorf("the build cache for run %s is redirected by a symlink", runID)
-	}
-	return cache, nil
 }
 
 // OldScratchFolder is one scratch folder a run was given inside the
@@ -396,67 +379,6 @@ func prepareDirectory(root repowrite.Root, relative string) (string, error) {
 		return "", err
 	}
 	return root.Resolve(relative)
-}
-
-// worktreeLocation is the repository's Git directory as a confinement root and,
-// relative to it, where the worktree's scratch directory was cut before scratch
-// moved to the state directory. Where the worktree's administrative directory
-// is is worked out from the `.git` pointer inside the worktree, which the run
-// can write, so a pointer aimed outside the repository's Git directory is
-// refused here rather than followed.
-func worktreeLocation(repositoryRoot, workingDirectory, runID string) (repowrite.Root, string, error) {
-	id, named := scratchRunID(runID)
-	if !named {
-		return repowrite.Root{}, "", fmt.Errorf("run id %q is not a name a scratch directory can be cut for", runID)
-	}
-	repositoryGit, found := repositoryGitDirectory(repositoryRoot)
-	if !found {
-		return repowrite.Root{}, "", fmt.Errorf("no Git directory holds the repository %q", repositoryRoot)
-	}
-	root, err := repowrite.NewRoot(repositoryGit)
-	if err != nil {
-		return repowrite.Root{}, "", fmt.Errorf("confine the scratch directory for run %s: %w", runID, err)
-	}
-	worktreeGit, found := WorktreeGitDirectory(workingDirectory)
-	if !found {
-		return repowrite.Root{}, "", fmt.Errorf("no Git directory holds a scratch directory for run %q working in %q", runID, workingDirectory)
-	}
-	inside, err := gitDirectoryWithin(root.Path(), worktreeGit)
-	if err != nil {
-		return repowrite.Root{}, "", fmt.Errorf("place the scratch directory for run %s: %w", runID, err)
-	}
-	return root, path.Join(inside, harnessGitSubdirectory, scratchDirectoryName, id), nil
-}
-
-// gitDirectoryWithin names one worktree's administrative directory as a path
-// relative to the repository's own Git directory, which is what the confinement
-// below is decided on.
-//
-// Both sides are resolved through their own symlinks first, because the
-// comparison is between two paths on this filesystem rather than between two
-// strings: on macOS the same directory is spelled `/var/…` and `/private/var/…`
-// depending on which of the two something read it from, and a comparison that
-// took either at face value would refuse a legitimate worktree.
-//
-// A worktree whose administrative directory is the repository's own is a plain
-// checkout rather than a worktree, and its scratch goes straight under the root.
-func gitDirectoryWithin(repositoryGit, worktreeGit string) (string, error) {
-	resolved, err := filepath.EvalSymlinks(worktreeGit)
-	if err != nil {
-		return "", fmt.Errorf("resolve the Git directory %q: %w", worktreeGit, err)
-	}
-	relative, err := filepath.Rel(repositoryGit, resolved)
-	if err != nil {
-		return "", fmt.Errorf("place %q inside %q: %w", resolved, repositoryGit, err)
-	}
-	slashed := filepath.ToSlash(relative)
-	if slashed == ".." || strings.HasPrefix(slashed, "../") {
-		return "", fmt.Errorf("the Git directory %q is not inside the repository's own %q", resolved, repositoryGit)
-	}
-	if slashed == "." {
-		return "", nil
-	}
-	return slashed, nil
 }
 
 // scratchRunID is the run id as the one path element it becomes. Anything that

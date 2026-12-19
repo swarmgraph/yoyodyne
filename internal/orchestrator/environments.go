@@ -268,8 +268,8 @@ func processOutputText(event execution.Event) (string, bool) {
 }
 
 // developerRestrictions are the developer session's restrictions for this run:
-// writes only to its worktree, its scratch folder and the repository's Git
-// directory, the harness's services folder unreadable, and only the system
+// writes only to its worktree, its scratch folder, the shared build cache and
+// the repository's Git directory, the harness's services folder unreadable, and only the system
 // services the developer may look up, with any the worktree's own settings add,
 // as the developer's own session is given them.
 func (a *activeRun) developerRestrictions() (checks.DeveloperRestrictions, error) {
@@ -282,6 +282,11 @@ func (a *activeRun) developerRestrictions() (checks.DeveloperRestrictions, error
 		restrictions.GitDirectory = git
 	}
 	if strings.TrimSpace(p.StateRoot) != "" {
+		cache, err := execution.PrepareGoBuildCache(p.StateRoot)
+		if err != nil {
+			return checks.DeveloperRestrictions{}, err
+		}
+		restrictions.BuildCache = cache
 		services, err := execution.ServicesDirectoryDenied(p.StateRoot)
 		if err != nil {
 			return checks.DeveloperRestrictions{}, err
