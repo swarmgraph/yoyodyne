@@ -538,12 +538,12 @@ type itemPricer interface {
 // carries the item's cost so far. A cost that cannot be read refuses the grant
 // with nothing recorded, rather than recording a judgement without the figure it
 // is meant to be made against.
-func (g conversationCapGrantor) GrantCap(ctx context.Context, workItemID, budget, reason string) (runstate.TriageCrossing, error) {
+func (g conversationCapGrantor) GrantCap(ctx context.Context, workItemID, budget, reason string, attempts int) (runstate.TriageCrossing, error) {
 	price, err := g.prices.PriceFromIndex(workItemID)
 	if err != nil {
 		return runstate.TriageCrossing{}, fmt.Errorf("what %s has cost so far could not be read from its run records, so the grant was not recorded; asking again once they can be read records it: %w", workItemID, err)
 	}
-	return g.store.GrantCap(ctx, workItemID, budget, reason, runstate.GrantCostOf(price), g.clock.Now(), g.caps)
+	return g.store.GrantCap(ctx, workItemID, budget, reason, attempts, runstate.GrantCostOf(price), g.clock.Now(), g.caps)
 }
 
 // conversationStoppages wires the durable run records a triage decision is
