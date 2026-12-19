@@ -90,8 +90,6 @@ One function builds the adapter for a provider description, and every caller ask
 
 The contract, its request, its result and the answers above are in the backend folder, `internal/backend`. The one function that builds an adapter, and the one that names a provider's home variable, are in that folder's adapters subfolder. The checkout an architect reads is decided in `internal/backend/readcheckout.go`, and the record of tool calls, including calls named after blocks, is `internal/backend/toolcalls.go`. Which tools a Claude Code session is launched with is decided in `internal/backend/claudecode/backend.go`.
 
-A stream line that could not be decoded is kept in the run's event log as an `undecodable_stream_line` anomaly, with its position in the stream, the reason and its masked text, by each adapter's parser (`internal/backend/claudecode/parser.go`, `internal/backend/codex/parser.go`). The process runner marks a line its secret masking changed (`execution.Output.Masked`). When Claude Code's stream fails on such a line, the error says the harness changed it (`internal/backend/harnesschangedline.go`), and the orchestrator records the stop as the harness's rather than the provider's. When a Claude Code invocation ends without its final result line, the usage each model response reported before then is handed back as partial usage (`internal/backend/claudecode/partialusage.go`), so the call is recorded at what that usage costs rather than as using nothing.
-
 The backend folder also holds code this description does not yet cover:
 
 - the rest of the Claude Code adapter and its reading of the provider's output;
@@ -116,7 +114,6 @@ Run the project's Go tests for the backend folder and every folder under it. A c
 
 - **The result that is the invocation's own cannot be told by its type or by its order.** A provider whose agents start other agents writes their results as well. A nested agent may finish before the session that started it, and one that finishes after is not a duplicate. Each adapter has to say which result is the invocation's.
 - **One category of error covers opposite answers.** Claude Code's `api_error` covers an overloaded server, a connection that closed mid reply, and a refused request alike. Keep the provider's own message beside the category, because a record holding only the category cannot say which happened.
-- **A line that will not decode is not always the provider's.** The harness masks secrets in every line before the parser reads it, and masking can break the JSON a line was. Check whether the runner marked the line as masked before blaming the provider for it.
 - **A cost of zero is not a missing cost.** Adding up costs without the flag saying whether the provider named one counts every unpriced invocation as free.
 - **An overload is not a usage limit with no reset.** A limit with no reset is checked again on the interval an exhausted limit deserves. An overload wants a wait about a hundred times shorter.
 - **An outage must spend nothing.** On September 17, 2026 an expired login made every run fail on an unreachable server. The runs spent their relaunch budgets and were recorded as blocked, the brake on new work tripped, and the maintenance job restarted the watch 158 times. Nobody was told until the operator asked three days later. That is why an outage is a wait that charges no budget.
