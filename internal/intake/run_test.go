@@ -117,7 +117,7 @@ func testQuery() config.IntakeQuery {
 		SinceArgument: "after", UntilArgument: "before", MoreField: "has_more",
 		Every: config.Duration(time.Hour), Items: "messages",
 		Fields:  config.IntakeFields{ID: "id", Sender: "user", Text: "text", SentAt: "ts", Link: "permalink"},
-		Senders: []string{"U-listed"}, Reader: config.IntakeMessageReader, Rules: "docs/intake/rules.md",
+		Senders: []string{"U-listed"}, Reader: config.IntakeReader{Provider: "claude-code", Model: "claude-haiku-5-5"}, Rules: "docs/intake/rules.md",
 		Questions: config.IntakeQuestionsLeadProductManager, Limits: config.DefaultIntakeLimits,
 	}
 }

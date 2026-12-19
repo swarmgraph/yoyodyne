@@ -6,8 +6,8 @@ package config
 // and the daily limits (docs/designs/scheduled-message-intake.md, sections 1
 // and 2).
 //
-// Nothing here runs a query, reads a message, or launches a reader. What this
-// file settles is what loads. A project that says nothing has no queries, and
+// Nothing here runs a query, reads a message, or launches the message reader.
+// What this file settles is what loads. A project that says nothing has no queries, and
 // its configuration serializes and digests as it did before the key existed.
 //
 // All of it is the operator's, as the mcp section is: a role's write to any
@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
@@ -77,9 +78,10 @@ type IntakeQuery struct {
 	// messages count. Anyone replaces the list; a query sets exactly one.
 	Senders []string `yaml:"senders,omitempty" json:"senders,omitempty"`
 	Anyone  bool     `yaml:"anyone,omitempty" json:"anyone,omitempty"`
-	// Reader is the role that reads each message. The first build has one, the
-	// shipped message reader, and it is the default.
-	Reader string `yaml:"reader" json:"reader"`
+	// Reader is the provider and model the message reader runs on for this
+	// query. The reader is a session the harness starts, not a role, so this
+	// names nothing else, and both are required (section 3 of the design).
+	Reader IntakeReader `yaml:"reader" json:"reader"`
 	// Rules is the repository-relative path of the Markdown rules document the
 	// reader judges by. Each project keeps its rules wherever it chooses, so the
 	// harness fixes no path; the document is read as the target branch holds it
@@ -90,6 +92,11 @@ type IntakeQuery struct {
 	Questions IntakeQuestions `yaml:"questions" json:"questions"`
 	// Limits bound what one run and one day may read, start and ask.
 	Limits IntakeLimits `yaml:"limits" json:"limits"`
+
+	// readerWritten is the reader setting as written, kept so a plain name or a
+	// key nobody has is refused when the configuration is checked; it is never
+	// serialized.
+	readerWritten *intakeReaderDocument
 }
 
 // IntakeFields names the field of a message that holds each of its parts.
@@ -122,8 +129,57 @@ type IntakeLimits struct {
 	TextBytes       int `yaml:"text_bytes" json:"text_bytes"`
 }
 
-// IntakeMessageReader is the one reader the first build ships.
-const IntakeMessageReader = "message-reader"
+// IntakeReader is the provider and the model one query's messages are read on.
+// It takes nothing else: the message reader's instructions are the harness's
+// own, and it holds no tools, persona or memory for a setting to name.
+type IntakeReader struct {
+	Provider domain.Backend `yaml:"provider" json:"provider"`
+	Model    string         `yaml:"model" json:"model"`
+}
+
+// intakeReaderDocument is the reader setting as written. It is read by hand so
+// a plain name, such as the agent name an earlier draft of the design showed,
+// and a key nobody has are each refused saying the two fields it takes, rather
+// than as a decoding error about types.
+type intakeReaderDocument struct {
+	IntakeReader
+	// plain is the name written where a mapping belongs, and extra every key
+	// other than the two it takes.
+	plain string
+	extra []string
+}
+
+func (d *intakeReaderDocument) UnmarshalYAML(unmarshal func(any) error) error {
+	var plain string
+	if err := unmarshal(&plain); err == nil {
+		d.plain = plain
+		if strings.TrimSpace(plain) == "" {
+			d.plain = `""`
+		}
+		return nil
+	}
+	var written map[string]any
+	if err := unmarshal(&written); err != nil {
+		return fmt.Errorf("an intake query's reader is a mapping of provider and model, such as {provider: claude-code, model: claude-haiku-5-5}: %w", err)
+	}
+	for key, value := range written {
+		text, isText := value.(string)
+		switch key {
+		case "provider":
+			d.Provider = domain.Backend(strings.TrimSpace(text))
+		case "model":
+			d.Model = strings.TrimSpace(text)
+		default:
+			d.extra = append(d.extra, key)
+			continue
+		}
+		if !isText && value != nil {
+			d.extra = append(d.extra, key+" (not written as text)")
+		}
+	}
+	sort.Strings(d.extra)
+	return nil
+}
 
 // The schedule's default and its shortest allowed interval.
 const (
@@ -159,7 +215,7 @@ type intakeQueryDocument struct {
 	Fields        IntakeFields          `yaml:"fields"`
 	Senders       []string              `yaml:"senders"`
 	Anyone        bool                  `yaml:"anyone"`
-	Reader        *string               `yaml:"reader"`
+	Reader        *intakeReaderDocument `yaml:"reader"`
 	Rules         string                `yaml:"rules"`
 	Questions     *IntakeQuestions      `yaml:"questions"`
 	Limits        *intakeLimitsDocument `yaml:"limits"`
@@ -194,7 +250,6 @@ func resolveIntake(document intakeDocument) Intake {
 			Fields:        written.Fields,
 			Senders:       append([]string(nil), written.Senders...),
 			Anyone:        written.Anyone,
-			Reader:        IntakeMessageReader,
 			Rules:         strings.TrimSpace(written.Rules),
 			Questions:     IntakeQuestionsLeadProductManager,
 			Limits:        DefaultIntakeLimits,
@@ -203,7 +258,8 @@ func resolveIntake(document intakeDocument) Intake {
 			query.Every = *written.Every
 		}
 		if written.Reader != nil {
-			query.Reader = strings.TrimSpace(*written.Reader)
+			query.Reader = written.Reader.IntakeReader
+			query.readerWritten = written.Reader
 		}
 		if written.Questions != nil {
 			query.Questions = *written.Questions
@@ -334,9 +390,7 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 		seen[sender] = true
 	}
 
-	if query.Reader != IntakeMessageReader {
-		problems = append(problems, fmt.Sprintf("%s.reader is %q; the one reader this build has is %q, a role with no tools", key, query.Reader, IntakeMessageReader))
-	}
+	problems = append(problems, c.intakeReaderProblems(key, query)...)
 	if query.Rules == "" {
 		problems = append(problems, fmt.Sprintf("%s names no rules, the path of the rules document its messages are judged by", key))
 	} else if problem := IntakeRulesPathProblem(query.Rules); problem != "" {
@@ -362,6 +416,60 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 		}
 	}
 	return problems
+}
+
+// intakeReaderTakes is what a refusal of the reader setting says it takes.
+const intakeReaderTakes = "it takes exactly two fields, provider and model, such as reader: {provider: claude-code, model: claude-haiku-5-5}"
+
+// intakeReaderProblems refuses a reader setting that is not a provider and a
+// model, a provider the configuration does not declare, and a provider whose
+// adapter cannot start the message reader: a session with no tools at all.
+func (c Config) intakeReaderProblems(key string, query IntakeQuery) []string {
+	said := key + ".reader"
+	// A configuration built in code, or read back from its JSON form, carries
+	// no written setting, and is judged by the two fields alone.
+	written := query.readerWritten
+	if written == nil {
+		written = &intakeReaderDocument{IntakeReader: query.Reader}
+	}
+	switch {
+	case written.plain != "":
+		return []string{fmt.Sprintf("%s is the plain name %s; the message reader is a session the harness starts, not an agent or a role, so %s", said, written.plain, intakeReaderTakes)}
+	case query.Reader == (IntakeReader{}) && len(written.extra) == 0:
+		return []string{fmt.Sprintf("%s names no reader, the provider and model its messages are read on; %s", key, intakeReaderTakes)}
+	}
+	var problems []string
+	if len(written.extra) > 0 {
+		problems = append(problems, fmt.Sprintf("%s also sets %s; %s", said, strings.Join(written.extra, ", "), intakeReaderTakes))
+	}
+	if query.Reader.Model == "" {
+		problems = append(problems, fmt.Sprintf("%s names no model; the model is chosen for this reading and is required, so %s", said, intakeReaderTakes))
+	}
+	if query.Reader.Provider == "" {
+		return append(problems, fmt.Sprintf("%s names no provider; %s", said, intakeReaderTakes))
+	}
+	providers, err := c.ProviderRegistry()
+	if err != nil {
+		// The declarations are refused where they are checked; this says
+		// nothing more about them.
+		return problems
+	}
+	descriptor, known := providers.Lookup(query.Reader.Provider)
+	switch {
+	case !known:
+		problems = append(problems, fmt.Sprintf("%s.provider %q is not a provider this configuration has; it names one of %s", said, query.Reader.Provider, describeProviders(providers)))
+	case !descriptor.MessageReader:
+		problems = append(problems, fmt.Sprintf("intake query %s names the provider %s for its reader, and %s cannot start the message reader, because it has no way to start a session with no tools at all; name a provider that can, such as %s", strings.TrimPrefix(key, "intake.queries."), query.Reader.Provider, query.Reader.Provider, domain.BackendClaudeCode))
+	}
+	return problems
+}
+
+func describeProviders(providers *backend.Registry) string {
+	var names []string
+	for _, id := range providers.Backends() {
+		names = append(names, string(id))
+	}
+	return strings.Join(names, ", ")
 }
 
 // intakeToolProblems refuses a query's tool unless the mcp section declares it
@@ -409,4 +517,24 @@ func IntakeRulesPathProblem(name string) string {
 		return "does not name a Markdown file ending in .md"
 	}
 	return ""
+}
+
+// IntakeReaderEndpoint is the account a query's message reader is made under:
+// the provider's ordinary choice, as an agent that named no account on that
+// provider is given it (agentAccountAlias), because the reader is no agent and
+// names no account of its own.
+func (c Config) IntakeReaderEndpoint(stateRoot string, reader IntakeReader) (AccountEndpoint, error) {
+	if alias := c.AccountAlias(); alias != "" {
+		return c.Endpoint(stateRoot, alias)
+	}
+	providers, err := c.ProviderRegistry()
+	if err != nil {
+		return AccountEndpoint{}, err
+	}
+	for _, alias := range c.ActiveAccountAliases() {
+		if c.accountServes(providers, alias, reader.Provider) == nil {
+			return c.Endpoint(stateRoot, alias)
+		}
+	}
+	return AccountEndpoint{}, fmt.Errorf("no active account can sign the provider %s in, so the message reader has no account to be made under", reader.Provider)
 }

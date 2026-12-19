@@ -213,6 +213,12 @@ type RunRequest struct {
 	// (internal/tooluse, Watch.ObserveBlockCalls). Adapters ignore it; it tells
 	// the tool-use watch not to report such a call before that is known.
 	HandsBackBlockCalls bool
+	// MessageReader asks for the message reader's launch rather than a role's:
+	// one fresh session with no tools, no MCP servers, no resuming, no memory
+	// and nothing the project names beside its prompt (messagereader.go). Such a
+	// request names no role, and every adapter that cannot make the launch
+	// refuses it.
+	MessageReader bool
 }
 
 // BudgetPermission asks the request's budget whether it may be charged to the

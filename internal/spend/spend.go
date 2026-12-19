@@ -116,6 +116,9 @@ type Attribution struct {
 	BranchReviewID string
 	// DocumentCheckID names a quick check of a document after a landing.
 	DocumentCheckID string
+	// IntakeReadingID names one reading of an intake message by the message
+	// reader, whose request names no role (backend.RunRequest.MessageReader).
+	IntakeReadingID string
 	// Shares, on a call made for a merge queue candidate of several entries,
 	// lists every entry's run with its share of the call, the run above among
 	// them (runstate.EqualSpendShares). It is empty on every other call, which
@@ -283,7 +286,11 @@ func (m Metered) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		recordErr = m.Log.Append(line)
 	}
 	if recordErr != nil {
-		recordErr = fmt.Errorf("record what the %s invocation spent: %w", request.Role, recordErr)
+		speaker := string(request.Role)
+		if request.MessageReader {
+			speaker = backend.MessageReaderMarker
+		}
+		recordErr = fmt.Errorf("record what the %s invocation spent: %w", speaker, recordErr)
 		// Either way the failure is reported and never swallowed. What the caller
 		// chooses is whether it costs the invocation as well as the record.
 		if m.RecordFailure != nil {
@@ -314,6 +321,7 @@ func (m Metered) line(request backend.RunRequest, result backend.RunResult, err 
 		ExchangeID:         m.Attribution.ExchangeID,
 		BranchReviewID:     m.Attribution.BranchReviewID,
 		DocumentCheckID:    m.Attribution.DocumentCheckID,
+		IntakeReadingID:    m.Attribution.IntakeReadingID,
 		Shares:             append([]runstate.SpendShare(nil), m.Attribution.Shares...),
 		Conflict:           m.Attribution.Conflict,
 		ConflictHandback:   m.Attribution.ConflictHandback,

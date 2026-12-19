@@ -35,6 +35,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	compiled "github.com/mason-bryant/yoyodyne/internal/backend/adapters"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode"
 	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -348,6 +349,111 @@ func TestNoRoleOnAnyProviderIsLaunchedWithAnMCPServerOrItsCredentials(t *testing
 	}
 }
 
+// TestTheMessageReaderIsLaunchedWithNoServerNoToolsAndNothingNamed holds the
+// message reader to the same containment as the six roles
+// (docs/designs/scheduled-message-intake.md, section 3). The reader is no
+// role: it is launched in an empty folder of its own, fresh, with no tools at
+// all and none of what the project names beside a role's prompt. An adapter
+// that says it can launch it is asked to, and its command is read as the
+// provider would receive it; one that says it cannot refuses the request.
+//
+// It sets the harness's environment, so it does not run beside other tests.
+func TestTheMessageReaderIsLaunchedWithNoServerNoToolsAndNothingNamed(t *testing.T) {
+	t.Setenv("ZQMAIL_TOKEN", environmentToken)
+	t.Setenv("ENABLE_CLAUDEAI_MCP_SERVERS", "true")
+	c := newContainment(t)
+	// The project names a skill for every role, which the reader must not be
+	// given.
+	skill := filepath.Join(c.worktree, "skills", "zqskill", "SKILL.md")
+	writeFile(t, skill, "---\nname: zqskillname\n---\nzq-named-skill-body\n", 0o644)
+	c.markers["zq-named-skill-body"] = "a skill the project names for its roles"
+	launchedSomewhere := false
+	for _, adapter := range BuiltInAdapters() {
+		descriptor := adapter.Descriptor
+		t.Run(string(descriptor.ID), func(t *testing.T) {
+			runner := &containmentRunner{containment: c, provider: descriptor.Adapter}
+			provider, built := compiled.For(descriptor, descriptor.ID, runner, "", sampleExecutable)
+			if !built {
+				t.Fatalf("this build cannot construct the %s adapter", descriptor.ID)
+			}
+			if claude, ok := provider.(claudecode.Backend); ok {
+				claude.StateRoot = c.stateRoot
+				claude.Context = backend.NamedContext{Skills: []backend.ContextFile{{Path: skill}}}
+				provider = claude
+			}
+			folder := t.TempDir()
+			request := backend.RunRequest{
+				RunID:            "intake-0123456789-1",
+				MessageReader:    true,
+				Model:            modelFor(descriptor),
+				WorkingDirectory: folder,
+				Prompt:           "the rules and one message",
+				SystemPrompt:     "the reader's own instructions",
+				AccountConfigDir: c.accountHome[descriptor.Adapter],
+			}
+			_, err := provider.Run(context.Background(), request)
+			if !descriptor.MessageReader {
+				if err == nil || runner.turns != 0 {
+					t.Fatalf("%s says it cannot launch the message reader, and Run() = %v after %d turns", descriptor.ID, err, runner.turns)
+				}
+				return
+			}
+			launchedSomewhere = true
+			if err != nil {
+				t.Fatalf("Run() error = %v", err)
+			}
+			if runner.turns != 1 || len(runner.commands) != 1 {
+				t.Fatalf("the adapter made %d turns, want one", runner.turns)
+			}
+			for _, problem := range runner.problems {
+				t.Error(problem)
+			}
+			command := runner.commands[0]
+			if command.Dir != folder {
+				t.Errorf("the reader was started in %s, not the empty folder made for it", command.Dir)
+			}
+			at := slices.Index(command.Args, "--tools")
+			if at < 0 || at+1 >= len(command.Args) || command.Args[at+1] != "" {
+				t.Errorf("the reader's command does not turn every tool off: %q", command.Args)
+			}
+			for _, refused := range []string{"--resume", "--allowedTools", "--agents", "--continue"} {
+				if slices.Contains(command.Args, refused) {
+					t.Errorf("the reader's command carries %s", refused)
+				}
+			}
+			if !slices.Contains(command.Args, "--safe-mode") {
+				t.Errorf("the reader's command does not run in safe mode, so instruction files could reach it: %q", command.Args)
+			}
+			if role := environmentValue(command.Env, execution.AgentRoleVariable); role != backend.MessageReaderMarker {
+				t.Errorf("the reader's process says it was launched for %q", role)
+			}
+		})
+	}
+	if !launchedSomewhere {
+		t.Fatal("no adapter this build ships can launch the message reader, so this test asked nothing")
+	}
+	// Whatever a request names beside the reader's prompt is refused before
+	// anything starts.
+	for name, widen := range map[string]func(*backend.RunRequest){
+		"a role":              func(r *backend.RunRequest) { r.Role = domain.RoleReviewer },
+		"a tool list":         func(r *backend.RunRequest) { r.AllowedTools = []string{"Read"} },
+		"a session to resume": func(r *backend.RunRequest) { r.SessionID = "session-1" },
+		"a repository":        func(r *backend.RunRequest) { r.RepositoryRoot = c.repository },
+		"sub-agents":          func(r *backend.RunRequest) { r.Subagents = &backend.SubagentRequest{Model: "sonnet"} },
+	} {
+		runner := &containmentRunner{containment: c, provider: domain.BackendClaudeCode}
+		descriptor, _ := backend.BuiltInDescriptor(domain.BackendClaudeCode)
+		provider, _ := compiled.For(descriptor, descriptor.ID, runner, "", sampleExecutable)
+		claude := provider.(claudecode.Backend)
+		claude.StateRoot = c.stateRoot
+		request := backend.RunRequest{RunID: "intake-0123456789-1", MessageReader: true, Model: "opus", WorkingDirectory: t.TempDir(), Prompt: "p"}
+		widen(&request)
+		if _, err := claude.Run(context.Background(), request); err == nil || runner.turns != 0 {
+			t.Errorf("a reader's request naming %s was run (error %v)", name, err)
+		}
+	}
+}
+
 func modelFor(descriptor backend.Descriptor) string {
 	if descriptor.Adapter == domain.BackendCodex {
 		return "gpt-6.1-sol"
@@ -366,6 +472,8 @@ type containmentRunner struct {
 	provider    domain.Backend
 	turns       int
 	problems    []string
+	// commands is every turn's command, as it was made.
+	commands []execution.Command
 }
 
 func (r *containmentRunner) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
@@ -391,6 +499,7 @@ func (r *containmentRunner) Run(_ context.Context, command execution.Command, ob
 		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
 	}
 	r.turns++
+	r.commands = append(r.commands, command)
 	stream := []string{
 		`{"type":"system","subtype":"init","session_id":"session-1","model":"claude-test"}`,
 		`{"type":"result","subtype":"success","session_id":"session-1","is_error":false,"result":"done","total_cost_usd":0.01}`,

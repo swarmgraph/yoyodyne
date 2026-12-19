@@ -27,8 +27,8 @@ func describeIntakeQueries(intake config.Intake) []string {
 		if query.Anyone {
 			from = "messages from anyone (anyone: true)"
 		}
-		lines = append(lines, fmt.Sprintf("intake query %s: calls %s every %s, %s, judged by the rules in %s, questions to %s",
-			name, query.Tool, query.Every, from, query.Rules, query.Questions))
+		lines = append(lines, fmt.Sprintf("intake query %s: calls %s every %s, %s, read by %s on %s and judged by the rules in %s, questions to %s",
+			name, query.Tool, query.Every, from, query.Reader.Model, query.Reader.Provider, query.Rules, query.Questions))
 	}
 	return lines
 }
