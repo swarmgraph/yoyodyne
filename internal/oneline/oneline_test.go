@@ -40,6 +40,33 @@ func TestFoldAtAZeroBoundIsTheMarkerAlone(t *testing.T) {
 	}
 }
 
+func TestShortenCutsBetweenWordsAndSaysWhereTheRestIs(t *testing.T) {
+	rest := "the record keeps it whole"
+	value := "finding a: the guide says one thing; finding b: the design says another"
+	for limit := len(Shortened) + len(rest) + 2; limit < len(value); limit++ {
+		got := Shorten(value, rest, limit)
+		if len(got) > limit {
+			t.Fatalf("Shorten at %d = %q, %d bytes", limit, got, len(got))
+		}
+		if !strings.HasSuffix(got, Shortened+rest+"]") {
+			t.Fatalf("Shorten at %d = %q, want it to end saying where the rest is", limit, got)
+		}
+		kept := strings.TrimSuffix(strings.TrimSuffix(got, Shortened+rest+"]"), " ")
+		if kept != "" && !strings.HasPrefix(value, kept) {
+			t.Fatalf("Shorten at %d kept %q, which is not the start of the value", limit, kept)
+		}
+		if kept != "" && len(kept) < len(value) && value[len(kept)] != ' ' && !strings.ContainsAny(value[len(kept):len(kept)+1], ",;:") {
+			t.Fatalf("Shorten at %d = %q, which ends inside a word", limit, got)
+		}
+	}
+	if got := Shorten(" fits\n here ", rest, 40); got != "fits here" {
+		t.Fatalf("Shorten of a fitting line = %q", got)
+	}
+	if got := Shorten(strings.Repeat("—", 40), rest, len(Shortened)+len(rest)+10); !utf8.ValidString(got) {
+		t.Fatalf("Shorten of one long word cut mid-rune: %q", got)
+	}
+}
+
 func TestBoundCutsOnARuneBoundaryAndLeavesNoMarker(t *testing.T) {
 	got := Bound("ab "+strings.Repeat("—", 10), 10)
 	if !utf8.ValidString(got) {
