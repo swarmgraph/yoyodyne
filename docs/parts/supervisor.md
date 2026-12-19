@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
+checked_at: 3fa459d210630fa50cdc3ff1e0f79c09adc10cae
 built: built
 parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T18:22:54.642086Z
-    reason: The supervisor had no part description, so the three guides about it (setting up, starting and stopping, and the maintenance pass) had nowhere to sit in the document tree. This writes one from the code at main fbc86ebd. It covers the folders no other part claims, and links down to the three guides so they can be placed under it next (yoyodyne-fq4h).
+    at: 2026-12-19T14:55:05.059392Z
+    reason: 'Reviewer report on the operator-stop change (yoyodyne-ifd.428.184), landed at bf335e9f: a stop no longer cancels the runs the scheduler hosts; it keeps each and continues it on the next start. The rule that the scheduler is never stopped to take up a build stands; only its reason changes. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-12T08:26:44.450772Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5857, for document-5857.1 under the automatic approval policy
+    at: 2026-12-19T14:55:05.059392Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6458, for document-6458.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -62,7 +62,7 @@ Beyond starting and stopping, it does four things.
 
 **The supervisor asks no provider anything.** It is not a second way of invoking roles. A part it starts passes every check it would pass if started by hand, and holds no more than that. The configuration says which parts run and grants nothing.
 
-**The scheduler is never stopped to take up a build.** Stopping it would cancel the runs it hosts. It moves onto a new build itself, between runs, and the supervisor waits for it. The supervisor stops it in one case only: when the move has not begun by its limit, or has run too long. That restart is the ordinary one, and what the scheduler had already put aside for the move is kept.
+**The scheduler is never stopped to take up a build.** Stopping it would leave every run it hosts standing still until it starts again: each run is kept and continued on the next start, but none moves in the meantime. Moving between runs costs no run any time. So it moves onto a new build itself, between runs, and the supervisor waits for it. The supervisor stops it in one case only: when the move has not begun by its limit, or has run too long. That restart is the ordinary one, and what the scheduler had already put aside for the move is kept.
 
 **No moment with nothing serving.** The dashboard is moved by starting its replacement, confirming it is ready, and only then stopping the old one. The Slack process is restarted only between two of its passes.
 
