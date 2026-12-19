@@ -445,6 +445,9 @@ func summarizeMoving(in SummaryInputs, now time.Time, names summaryNames) Summar
 	}
 	for _, run := range in.Standing.PausedRuns {
 		entry := SummaryEntry{Says: names.name(run.WorkItemID, run.Title) + " — paused until the work it waits on lands", WorkItemID: run.WorkItemID, Count: 1, Detail: runDetail(run)}
+		if run.WaitingForCI {
+			entry.Says = names.name(run.WorkItemID, run.Title) + " — waiting on GitHub's checks, no developer working"
+		}
 		if run.WaitingOn != "" {
 			entry.Detail = append(entry.Detail, "waiting on "+run.WaitingOn)
 		}
@@ -509,6 +512,10 @@ func stageSays(run RunningRun) string {
 		return "publishing a document"
 	}
 	switch run.Stage {
+	case StageStarting:
+		return "starting"
+	case StageChecking:
+		return "in its checks"
 	case StageReviewing:
 		return "in review"
 	case StageIntegrating:

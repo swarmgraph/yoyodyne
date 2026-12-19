@@ -48,7 +48,7 @@ func TestTheRunningLineNamesThePreferredLabelBesideEachSlot(t *testing.T) {
 		}
 	}
 	// The brief rendering keeps the head and drops the slots with the entries.
-	if brief := standing.RenderBrief(); strings.Contains(brief, "developer slot") {
+	if brief := standing.RenderBrief(); strings.Contains(brief, "  developer slot") || strings.Contains(brief, "in developer slot") {
 		t.Fatalf("brief rendering names slots:\n%s", brief)
 	}
 }
@@ -84,7 +84,7 @@ func TestSlotsPreferringNothingAreCarriedButNotNamedOnTheLine(t *testing.T) {
 	if got := standing.Running[0].SlotSays; got != "in developer slot 1, which prefers no label" {
 		t.Fatalf("slot says = %q, want the run's slot said as preferring no label", got)
 	}
-	if rendered := standing.Render(); strings.Contains(rendered, "developer slot") {
+	if rendered := standing.Render(); strings.Contains(rendered, "  developer slot") || strings.Contains(rendered, "in developer slot") {
 		t.Fatalf("rendered names slots:\n%s", rendered)
 	}
 }
@@ -174,7 +174,7 @@ func TestARunPausedOnADependencyIsSaidAsPausedAndItsSlotAsFree(t *testing.T) {
 	}
 	rendered := standing.Render()
 	for _, want := range []string{
-		"Running (1 developer run):\n",
+		"Running (1 of 2 developer slots taken: 1 developing):\n",
 		"Paused, holding no developer slot (1 developer run):\n",
 		"  yoyodyne-ifd.428.34 (not in the tracker) — waiting on unfinished work it depends on: yoyodyne-ifd.398, paused 19h00m ago\n",
 	} {

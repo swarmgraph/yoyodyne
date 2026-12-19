@@ -635,6 +635,14 @@ type RunningRun struct {
 	// documentLanding is a confirmed document's landing, which is counted
 	// against execution.document_landings and holds no developer slot.
 	documentLanding bool
+	// DocumentPublication is documentLanding as a surface reads it: a run that
+	// publishes a document rather than a developer working on a work item. It
+	// has no developer, no developer slot, and often no work item, so every
+	// surface names it apart from the developer runs and counts it on its own.
+	// Publishes is what it publishes, in words — "document forward-progress
+	// (Forward progress)" — and empty on every developer run.
+	DocumentPublication bool   `json:"document_publication,omitempty"`
+	Publishes           string `json:"publishes,omitempty"`
 	// Backend, Model, and Account are what the run is spending: the provider it
 	// runs on, the model it asked for (the resolved identifier where the provider
 	// reported one), and the account alias it runs under. The alias is exactly
@@ -1103,8 +1111,19 @@ type Standing struct {
 	TeamBranchUpdateSays    []string                    `json:"team_branch_update_says,omitempty"`
 	TeamBranchUpdateProblem string                      `json:"team_branch_update_problem,omitempty"`
 
+	// Running is every run in flight that is not paused: the developer runs and,
+	// marked DocumentPublication, the document publications, which hold no
+	// developer slot and are counted apart from the developers.
 	Running        []RunningRun `json:"running"`
 	RunningProblem string       `json:"running_problem,omitempty"`
+	// RunningSays is the running line's figure in words, read off Running and
+	// DeveloperSlots by Standing.RunningFigure: how many of the configured
+	// developer slots are taken and what the developers in them are doing, and
+	// how many document publications are going beside them — "3 of 3 developer
+	// slots taken: 2 developing, 1 in its checks; 1 document publication". It is
+	// carried so the dashboard says the figure the terminal says rather than
+	// counting the list itself. Empty where the runs could not be read.
+	RunningSays string `json:"running_says,omitempty"`
 	// PausedRuns is the runs in flight paused on work their items wait on, and
 	// the runs waiting at their merge step for GitHub to be reachable again
 	// (WaitingForGitHub). A run paused on work its item waits on
@@ -1428,6 +1447,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// emptiness this refuses.
 	if runningProblem == "" {
 		standing.DeveloperSlots = readSlots(sources, standing.Running)
+		standing.RunningSays = standing.RunningFigure()
 	}
 	standing.SlotHolders, standing.SlotHoldersProblem = readSlotHolders(sources, now)
 
@@ -2156,7 +2176,18 @@ func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []
 		// running rather than paused: it is listed with the running and kept out
 		// of the developer slots (readSlots).
 		run.documentLanding = state.HoldsDocumentLanding()
+		if run.documentLanding {
+			run.DocumentPublication = true
+			run.Publishes = publishesOf(state)
+		}
 		if !state.HoldsDeveloperSlot() && !run.documentLanding {
+			// A run parked on a wait has no process behind it by design: nothing
+			// holds it until the wait ends and the scheduler continues it. Saying
+			// no process can be found behind it would draw an ordinary wait as a
+			// dead run, so that is kept for a run parked on nothing.
+			if state.AwaitsContinuation() || state.ForgeWait != nil {
+				run.NoProcess, run.NoProcessRemedy = "", ""
+			}
 			run.PausedSince = state.UpdatedAt
 			if state.EpicWait != nil {
 				run.WaitingOn = state.EpicWait.Summary()
@@ -2379,16 +2410,40 @@ func readWorking(sources Sources, now time.Time) ([]WorkingTurn, string) {
 	return working, ""
 }
 
-// Stage is the part of a run a phase belongs to, in the three words a pipeline
-// shows: the developer's part, the reviewer's, and the harness's. It is owned
-// here so that no surface keeps its own list of which phase is which.
+// Stage is the part of a run a phase belongs to, in the words a pipeline shows:
+// not yet started, the developer's part, the checks, the reviewer's part, and the
+// harness's landing. It is owned here so that no surface keeps its own list of
+// which phase is which.
 type Stage string
 
+// publishesOf is what a document publication run publishes, in words: the
+// document by id and title, or the week's moves of document headers.
+func publishesOf(state runstate.State) string {
+	switch {
+	case state.Document != nil:
+		document := state.Document.Candidate.Artifact
+		if title := strings.TrimSpace(document.Title); title != "" && document.ID != "" {
+			return fmt.Sprintf("document %s (%s)", document.ID, title)
+		}
+		if document.ID != "" {
+			return "document " + document.ID
+		}
+		return "a document its record does not name"
+	case state.Headers != nil:
+		return "the week's moves of document headers"
+	}
+	return "a document its record does not name"
+}
+
 const (
-	// StageDeveloping is the developer at work, or about to be: developing,
-	// checking, and a run that has not recorded a phase yet, which is one that
-	// is still being set up for the developer.
+	// StageStarting is a run that has not recorded a phase yet: it is still
+	// being set up, and nothing is developing it.
+	StageStarting Stage = "starting"
+	// StageDeveloping is the developer at work.
 	StageDeveloping Stage = "developing"
+	// StageChecking is the run's checks, which the harness runs on the
+	// developer's change; no developer is working while they run.
+	StageChecking Stage = "checking"
 	// StageReviewing is the independent review.
 	StageReviewing Stage = "reviewing"
 	// StageIntegrating is everything after an approval: the promotion and what
@@ -2400,12 +2455,17 @@ const (
 	StageUnknown Stage = "unknown"
 )
 
-// StageOf folds a phase onto its stage. Every phase this build knows after the
-// review is the harness's; a phase it does not know is StageUnknown.
+// StageOf folds a phase onto its stage. No phase recorded is a run still
+// starting; every phase this build knows after the review is the harness's; a
+// phase it does not know is StageUnknown.
 func StageOf(phase runstate.Phase) Stage {
 	switch phase {
-	case runstate.PhaseDeveloping, runstate.PhaseChecking, "":
+	case "":
+		return StageStarting
+	case runstate.PhaseDeveloping:
 		return StageDeveloping
+	case runstate.PhaseChecking:
+		return StageChecking
 	case runstate.PhaseReviewing:
 		return StageReviewing
 	}
