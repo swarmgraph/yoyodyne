@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 2ebd9368d5e86b9d62637749f314a611d1466986
+checked_at: 8c91dce6134df9cf6cd093a0411242a506f43d2c
 built: partly built
 parent: stopped-runs
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:19:55.854375Z
-    reason: 'Design merging work (yoyodyne-lssw.3): points the link at the merged checks design''s section on narrowing checks, instead of the choosing-checks-by-change design that is being retired into it. No rule changes.'
+    at: 2026-12-19T16:28:43.208236Z
+    reason: Keeping tracker-write and catch-up stops out of the hold on new work (yoyodyne-ifd.428.99.35) landed at c748cf11 and is on main at 8c91dce6. This moves it from not built to built, as the approved amendment and the reviewer's report asked. Section 4 already states the rule. Removing piece 1 from the build pieces list follows in the next revision.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-16T07:19:55.854375Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6242, for document-6242.1 under the automatic approval policy
+    at: 2026-12-19T16:28:43.208236Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6464, for document-6464.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -74,12 +74,13 @@ Three designs this one applies are unchanged: [follow-ups](follow-ups.md), which
 
 ## What is built and what is not
 
-Read in the code at main 589b6ca84d88.
+Read in the code at main 8c91dce61341.
 
 Built:
 
 - The stop on the run record with its cause from a closed list, and the three classes of cause, in `internal/runstate/stopcause.go` and `internal/runstate/stopclass.go`.
 - The hold on new work counts the harness's own failures, a dead process, a cancellation naming no origin, a publishing failure other than the forge's retries running out, and a cause it does not recognise. It leaves out every other cause outside the work.
+- A tracker write whose retries ran out, and catching up with the target branch whose retries ran out for a reason other than a conflict, are outside the work: they charge no repair attempt and the hold does not count them (yoyodyne-ifd.428.99.35). Piece 1 of the build pieces below is therefore built.
 - A stop whose reason the harness does not recognise charges no repair attempt (yoyodyne-ifd.428.99.28).
 - An approved change that conflicts with the target branch when it lands gets up to three attempts to bring it level, apart from its repair attempts (yoyodyne-ifd.429.298).
 - The waits out of dropped connections, with their closed list of phrases and the recovery series, in `internal/recovery`. A forge outage gives the promotion lease back before it waits.
@@ -90,7 +91,6 @@ Built:
 
 Not built:
 
-- A tracker write whose retries ran out, and catching up with the target branch whose retries ran out for a reason other than a conflict, are still charged as about the work and counted by the hold. Only the forge's and the provider's windows are kept out (yoyodyne-ifd.428.99.35).
 - What failed, as four parts, is not recorded, so nothing refuses a third use of the same act on the same failure.
 - The development manager's list is still kept in its two logs; it is not yet worked out from run records (slices 2 and 3 below).
 - Repair, rerun, giving the item back and asking the Lead Product Manager through `run.recover` are refused as not yet built; repair and rerun are carried out from a decision on the list instead.
