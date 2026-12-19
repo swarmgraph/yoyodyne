@@ -76,7 +76,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 
 ## How to test it
 
-The tests sit beside the code in the orchestrator folder, one test file per subject. Search test names for the subject rather than reading the files from the top. A change to this part should be shown to keep rules 2, 3, 5, 7 and 10: a candidate written down before it is judged, a moved target rebuilding at no charge, a base check deciding whose failure it is, a cut stage keeping its passed checks, and a conflict handed back for one entry alone. The tests themselves were not read for this description.
+The tests sit beside the code in the orchestrator folder, one test file per subject, except those that reach nothing unexported there: the worker's, the promoter's, recovery and handing back, keeping pull requests drafts, and releasing an entry are in `internal/orchestrator/mergequeuetests`, with their shared helpers in `internal/orchestrator/testharness`, so they run as a test binary of their own. Search test names for the subject rather than reading the files from the top. A change to this part should be shown to keep rules 2, 3, 5, 7 and 10: a candidate written down before it is judged, a moved target rebuilding at no charge, a base check deciding whose failure it is, a cut stage keeping its passed checks, and a conflict handed back for one entry alone. The tests themselves were not read for this description.
 
 ## Known traps
 
