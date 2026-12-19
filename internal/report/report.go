@@ -168,6 +168,12 @@ type Entry struct {
 	// refused here: a name that cannot be used files the report as a new one
 	// (Match), because a report never costs its run anything.
 	Repeats string `json:"repeats,omitempty"`
+	// Epic and EpicCommand record a step of a named epic only the operator can
+	// take: the epic, and the `yoyo epic add` or `yoyo epic remove` naming it
+	// that the role asks him to run. Both are set or neither, and a report
+	// carrying them is addressed to no role (epiccommand.go).
+	Epic        string `json:"epic,omitempty"`
+	EpicCommand string `json:"epic_command,omitempty"`
 }
 
 // Validate reports every contract violation in the entry at once.
@@ -198,6 +204,7 @@ func (e Entry) problems() []error {
 	if e.For != "" && !addressable(e.For) {
 		problems = append(problems, fmt.Errorf("for %q must be one of %v; a report is never addressed to the operator", e.For, Addressees()))
 	}
+	problems = append(problems, e.epicCommandProblems()...)
 	return problems
 }
 
@@ -264,8 +271,13 @@ type Report struct {
 	// Digest is the shape a program manager's digest was filed in, stamped with
 	// its lane and its pass, and absent from every other report. Message is the
 	// same digest rendered, so a surface that reads only the text reads it whole.
-	Digest     *Digest   `json:"digest,omitempty"`
-	RecordedAt time.Time `json:"recorded_at"`
+	Digest *Digest `json:"digest,omitempty"`
+	// Epic and EpicCommand are the epic and the command for the operator the
+	// entry carried, as Entry.Epic and Entry.EpicCommand say, and empty on every
+	// other report.
+	Epic        string    `json:"epic,omitempty"`
+	EpicCommand string    `json:"epic_command,omitempty"`
+	RecordedAt  time.Time `json:"recorded_at"`
 	// Factory is the factory, as its identity line names it, that filed a report
 	// this machine copied from the shared records of a team
 	// (docs/designs/working-alongside-other-contributors.md, section 7). It is
@@ -432,7 +444,10 @@ func (r Report) Validate() error {
 	if r.Filings != nil {
 		problems = append(problems, errors.New("filings is how a reading of the pile folds the harness's filings of one finding, and is never filed"))
 	}
-	problems = append(problems, Entry{Severity: r.Severity, Message: r.Message, For: r.For, Digest: r.Digest}.Validate())
+	if r.EpicCommand != "" && r.Role == HarnessReporter {
+		problems = append(problems, errors.New("a command for the operator is recorded by the role that asks him for it, never by the harness"))
+	}
+	problems = append(problems, Entry{Severity: r.Severity, Message: r.Message, For: r.For, Digest: r.Digest, Epic: r.Epic, EpicCommand: r.EpicCommand}.Validate())
 	if r.Digest != nil {
 		if r.Role != DigestFiler {
 			problems = append(problems, fmt.Errorf("a digest is filed by the %s alone, and this report is the %s's", DigestFiler.Title(), r.Role.Title()))
@@ -603,6 +618,8 @@ func Collect(entries []Entry, attribution Attribution, now time.Time) ([]Report,
 			Message:       message,
 			For:           entry.For,
 			Digest:        digest,
+			Epic:          strings.TrimSpace(entry.Epic),
+			EpicCommand:   strings.TrimSpace(entry.EpicCommand),
 			RecordedAt:    now.UTC(),
 		}
 		if attribution.References != nil {
@@ -1159,8 +1176,10 @@ To report, end what you say with exactly one block of this shape:
 {"reports":[{"severity":"critical|warning|note","message":"what you noticed, what it affects, and what somebody would have to look at"}]}
 ` + "```" + `
 
-"critical" is something already wrong that will cost somebody if nobody looks at it. "warning" is a real risk or a fragile assumption that has not cost anything yet. "note" is worth knowing and asks for nothing. One block carries at most ` + maxEntriesPerReplyText + ` reports, and each one takes a severity, a message, optionally "for", and "repeats" where a list of standing reports you were handed says it may, and nothing else. Leave the block out entirely when you have nothing to report.
+"critical" is something already wrong that will cost somebody if nobody looks at it. "warning" is a real risk or a fragile assumption that has not cost anything yet. "note" is worth knowing and asks for nothing. One block carries at most ` + maxEntriesPerReplyText + ` reports, and each one takes a severity, a message, optionally "for", "repeats" where a list of standing reports you were handed says it may, and "epic" with "epic_command" as below, and nothing else. Leave the block out entirely when you have nothing to report.
 
 "for" names the role the report is waiting on — the one that has to act on it — where you know it: "product-manager", "architect", "development-manager", or "program-manager". The report is put on that role's list and in front of its next pass, whatever its severity. Leave it out where you do not know which role has to act, and the Lead Product Manager, who handles every report, takes it. A report is never addressed to the operator. He is named only for a reason on his closed list: ` + ownership.OperatorReasonsInContract + `. Where only a person can act, open the message with that reason and a colon, such as "protected-file: the PreToolUse hook has to be added to .claude/settings.json by hand", and say in the rest exactly what he has to do. The Lead Product Manager records it as his, under that reason, when she handles the report. Anything else, however urgent, is a role's decision and not his: open it with no reason, and address it to that role.
+
+An item joins or leaves an epic the operator named only by ` + "`yoyo epic add`" + ` or ` + "`yoyo epic remove`" + `, which only he runs. Where a step you owe for a member of a named epic is decided and what is left is one of those commands, file a report with no "for", "epic" naming the epic, and "epic_command" holding the whole command as he would type it, such as "yoyo epic remove <epic> <item> --words \"why\"" with every part written out. The harness refuses one that is not an add or remove naming that epic, or that still carries a placeholder. The step is then his, and no further pass of yours is started for it, until he runs the command, you file a newer such report about that epic, or the Lead Product Manager records what became of the report. Quoting the command in your reply records nothing.
 
 The severity is how important this is and not how loudly you want it read. A critical report is put in front of the role it is for at once, and shown to the operator wherever he is as being with that role; the rest land in the durable record, are said in their work item's thread, and reach him in the regular summaries built from that record. So a severity you reached for to be noticed does not get the report read sooner — it spends the attention the genuinely broken ones need, which is the whole reason this scale is three words and not five.`
