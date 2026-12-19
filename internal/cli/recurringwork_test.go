@@ -235,6 +235,37 @@ func TestSweepsSayWhatAPassWasHandedAndTook(t *testing.T) {
 	}
 }
 
+// An item listed apart from the work to take is said apart, with what it waits
+// on, and never counted as handed or written as not taken.
+func TestSweepsSayItemsListedApartApartFromTheWorkHanded(t *testing.T) {
+	t.Parallel()
+	rendered := renderSweep(runstate.Sweep{
+		Task: "dm-pass", Role: domain.RoleDevelopmentManager, StartedAt: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC), Turns: 1,
+		Result: &sweep.Result{Status: sweep.StatusComplete, Summary: "Took the other work."},
+		Delivered: []runstate.DeliveredWork{
+			{ID: "yoyodyne-gtx", Priority: 2, Taken: true},
+			{ID: "yoyodyne-fp3", Priority: 1, Apart: true, HeldOutside: "waits on its open child items yoyodyne-fp3.6", WaitsOnChildren: "dm-pass#1", OpenChildren: "yoyodyne-fp3.6"},
+		},
+	})
+	for _, want := range []string{
+		"handed 1 item of the work waiting in the development manager's conversation, in order: yoyodyne-gtx (P2) taken",
+		"listed 1 item apart from the work to take, needing no decision while it waits: yoyodyne-fp3 (P1) waits on its open child items yoyodyne-fp3.6",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("rendered = %q, want %q", rendered, want)
+		}
+	}
+	if strings.Contains(rendered, "yoyodyne-fp3 (P1) NOT TAKEN") {
+		t.Errorf("an item listed apart was written as not taken: %q", rendered)
+	}
+	onlyApart := renderSweep(runstate.Sweep{Task: "dm-pass", Role: domain.RoleDevelopmentManager, Turns: 1,
+		Result:    &sweep.Result{Status: sweep.StatusComplete, Summary: "x"},
+		Delivered: []runstate.DeliveredWork{{ID: "yoyodyne-ysap", Priority: 1, Apart: true, HeldOutside: "its document document-5.1 waits in the merge queue"}}})
+	if strings.Contains(onlyApart, "handed") || !strings.Contains(onlyApart, "listed 1 item apart") {
+		t.Errorf("a pass handed only items listed apart says %q", onlyApart)
+	}
+}
+
 // What outside the role holds an item is read from the tracker as the backlog
 // reads it: an unfinished dependency, or the tracker's own blocked status. An
 // item whose dependency closed is held by nothing.

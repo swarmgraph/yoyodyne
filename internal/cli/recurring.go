@@ -1744,30 +1744,52 @@ func describeDelivered(recorded runstate.Sweep) string {
 		return ""
 	}
 	answered := recorded.Turns > 0 && recorded.Result != nil
-	var named []string
-	for index, item := range recorded.Delivered {
-		if index == maxRenderedDelivered {
-			named = append(named, fmt.Sprintf("and %d further", len(recorded.Delivered)-index))
-			break
+	var toTake, apart []runstate.DeliveredWork
+	for _, item := range recorded.Delivered {
+		if item.Apart {
+			apart = append(apart, item)
+		} else {
+			toTake = append(toTake, item)
 		}
-		state := "taken"
-		switch {
-		case item.Taken:
-		case !answered:
-			state = "not acted on, and no account says why"
-		case item.Reason != "":
-			state = "NOT TAKEN — " + item.Reason
-		default:
-			state = "NOT TAKEN — no reason given"
+	}
+	var said []string
+	if len(toTake) > 0 {
+		var named []string
+		for index, item := range toTake {
+			if index == maxRenderedDelivered {
+				named = append(named, fmt.Sprintf("and %d further", len(toTake)-index))
+				break
+			}
+			state := "taken"
+			switch {
+			case item.Taken:
+			case !answered:
+				state = "not acted on, and no account says why"
+			case item.Reason != "":
+				state = "NOT TAKEN — " + item.Reason
+			default:
+				state = "NOT TAKEN — no reason given"
+			}
+			named = append(named, fmt.Sprintf("%s (P%d) %s", item.ID, item.Priority, state))
 		}
-		named = append(named, fmt.Sprintf("%s (P%d) %s", item.ID, item.Priority, state))
+		said = append(said, fmt.Sprintf("handed %s of the work waiting in the %s's conversation, in order: %s",
+			plural(len(toTake), "item", "items"), recorded.Role.Title(), strings.Join(named, "; ")))
 	}
-	noun := "items"
-	if len(recorded.Delivered) == 1 {
-		noun = "item"
+	if len(apart) > 0 {
+		// Items listed apart from the work to take needed no "left" entry, so
+		// they are said apart, with what each waits on, never as left.
+		var named []string
+		for index, item := range apart {
+			if index == maxRenderedDelivered {
+				named = append(named, fmt.Sprintf("and %d further", len(apart)-index))
+				break
+			}
+			named = append(named, fmt.Sprintf("%s (P%d) %s", item.ID, item.Priority, item.HeldOutside))
+		}
+		said = append(said, fmt.Sprintf("listed %s apart from the work to take, needing no decision while it waits: %s",
+			plural(len(apart), "item", "items"), strings.Join(named, "; ")))
 	}
-	return fmt.Sprintf("handed %d %s of the work waiting in the %s's conversation, in order: %s",
-		len(recorded.Delivered), noun, recorded.Role.Title(), strings.Join(named, "; "))
+	return strings.Join(said, "; and ")
 }
 
 // describeRulingsStanding says which waiting items a pass was not handed
