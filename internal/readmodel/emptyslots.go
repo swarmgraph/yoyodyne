@@ -145,9 +145,11 @@ const EmptySlotsProblemAfter = DefaultStallThreshold
 // forgeWaitStands is how long the scheduler may go without reporting a free slot
 // empty, beside ready work and runs waiting on GitHub's checks, before the read
 // model says so itself. It is several polls, so a slot the next poll fills is
-// not reported. It is measured from the scheduler's last word that no slot
-// stood empty rather than from how long ready work has waited, so it is not
-// EmptySlotsProblemAfter; the forward-progress design keeps it at five minutes.
+// not reported. It is measured from the later of the scheduler's last word that
+// no slot stood empty and the moment a slot was first left by a run that went to
+// wait on GitHub's checks after that word (freedSince), rather than from how long
+// ready work has waited, so it is not EmptySlotsProblemAfter; the
+// forward-progress design keeps it at five minutes.
 const forgeWaitStands = 5 * time.Minute
 
 // NewestWatchSession is newestSession for a reader outside this package: the
@@ -265,18 +267,20 @@ func emptySince(sessions []runstate.WatchTransition, session string, account run
 // startable, and runs waiting on GitHub's checks. Such a run holds no slot
 // (runstate.State.HoldsDeveloperSlot), so the slot is free and ready work should
 // have been started into it; the scheduler saying nothing is the contradiction.
-// It names the runs waiting so a reader sees what the slot was last used for. It
-// answers nothing before the scheduler's last word has stood for
-// forgeWaitStands, or where no word of the newest session watching is on record
-// to measure from.
+// It names the runs waiting so a reader sees what the slot was last used for, and
+// dates the free slot from when it was left (freedSince). It answers nothing
+// before that has stood for forgeWaitStands, or where no word of the newest
+// session watching is on record to measure from.
 func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReading, waiting []RunningRun, now time.Time) *EmptySlots {
 	if reading.free < 1 || reading.startable < 1 || reading.held {
 		return nil
 	}
 	var runs []string
+	var began []time.Time
 	for _, run := range waiting {
 		if run.WaitingForCI {
 			runs = append(runs, titled(run.Title, run.WorkItemID))
+			began = append(began, now.Add(-run.CIWaited))
 		}
 	}
 	if len(runs) == 0 {
@@ -297,9 +301,13 @@ func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReadi
 		return nil
 	}
 	// What the scheduler last said was that no slot stood empty; the reading
-	// finding one free since then is the disagreement, and its age is how long
-	// the scheduler's word has stood.
-	if now.Sub(last.EmptySlots.At) < forgeWaitStands {
+	// finding one free since then is the disagreement. It began no earlier than
+	// that word, and no earlier than the first of these runs to stop working
+	// after it: the scheduler writes again only when what it says changes, so its
+	// word that every slot was taken stands unchanged while the runs it counted
+	// go on developing, and is not evidence that a slot stood empty all along.
+	since := freedSince(last.EmptySlots.At, began)
+	if now.Sub(since) < forgeWaitStands {
 		return nil
 	}
 	shown := runs
@@ -318,14 +326,36 @@ func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReadi
 	}
 	account := runstate.EmptySlots{
 		Cause: ownership.EmptySlotWaitingOnForge,
-		Reason: singleLine(fmt.Sprintf("no run is working in %s, and the scheduler has reported none empty since %s%s; the runs waiting on GitHub's checks hold no developer slot: %s",
-			slotsFree(reading.free), localMoment(last.EmptySlots.At), counted, strings.Join(shown, ", ")), runstate.MaxWatchReasonBytes),
+		Reason: singleLine(fmt.Sprintf("no run has been working in %s since %s, and the scheduler has reported none empty since %s%s; the runs waiting on GitHub's checks hold no developer slot: %s",
+			slotsFree(reading.free), localMoment(since), localMoment(last.EmptySlots.At), counted, strings.Join(shown, ", ")), runstate.MaxWatchReasonBytes),
 		FreeSlots: reading.free,
 		Ready:     reading.startable,
-		Since:     last.EmptySlots.At,
+		Since:     since,
 		At:        last.EmptySlots.At,
 	}
 	return &EmptySlots{EmptySlots: account, SessionID: last.SessionID, Owner: ownership.Resolve(ownership.KindEmptySlot, ownership.Record{EmptySlot: account.Cause})}
+}
+
+// freedSince is when a slot can first have stood free beside the runs waiting
+// on GitHub's checks: the earliest moment one of them began waiting, among
+// those that began at or after the scheduler's last word (said), or that word
+// itself where none did. A run that began waiting before the word was already
+// waiting when the scheduler counted every slot taken, so the slot it left had
+// been filled again by then and says nothing about the one free now.
+func freedSince(said time.Time, began []time.Time) time.Time {
+	var since time.Time
+	for _, at := range began {
+		if at.Before(said) {
+			continue
+		}
+		if since.IsZero() || at.Before(since) {
+			since = at
+		}
+	}
+	if since.IsZero() {
+		return said
+	}
+	return since
 }
 
 func slotsFree(free int) string {

@@ -124,8 +124,8 @@ func TestForgeWaitSlotsNamesTheRunsWaitingOnGitHub(t *testing.T) {
 	cleared := []runstate.WatchTransition{emptySlotNote("watch-1", moment.Add(-10*time.Minute), runstate.EmptySlots{Cleared: true,
 		Ended: runstate.EmptySlotsEveryTaken, Taken: 1, TakenBy: []runstate.EmptySlotHolder{{WorkItemID: "yoyodyne-ifd.309"}}})}
 	waiting := []RunningRun{
-		{WorkItemID: "yoyodyne-ifd.429.193", Title: "Review threads", WaitingForCI: true},
-		{WorkItemID: "yoyodyne-ifd.78.2", WaitingForCI: true},
+		{WorkItemID: "yoyodyne-ifd.429.193", Title: "Review threads", WaitingForCI: true, CIWaited: 20 * time.Minute},
+		{WorkItemID: "yoyodyne-ifd.78.2", WaitingForCI: true, CIWaited: 25 * time.Minute},
 		{WorkItemID: "yoyodyne-x", WaitingOn: "yoyodyne-y"},
 	}
 	sources := Sources{Sessions: fakeSessions{transitions: cleared}}
@@ -161,6 +161,62 @@ func TestForgeWaitSlotsNamesTheRunsWaitingOnGitHub(t *testing.T) {
 		if none != nil {
 			t.Errorf("%s: reported %v", name, none.Says())
 		}
+	}
+}
+
+// The scheduler's word that every developer slot was taken stands unchanged
+// while the runs it counted go on developing, so a free slot beside runs that
+// went to wait on GitHub's checks after that word is dated from when the first
+// of them began waiting, not from the word. On December 18 the scheduler said
+// at 15:30 PST that both slots were taken, by two runs then developing; both
+// began waiting on GitHub's checks at about 15:53 PST, and the scheduler filled
+// both slots at 15:56 PST. The reading at 15:54 PST said both slots had stood
+// empty since 15:30 PST. It says nothing until the slots have stood free for the
+// bound, and then dates them from 15:53 PST.
+func TestASlotLeftForGitHubsChecksIsDatedFromWhenItsRunBeganWaiting(t *testing.T) {
+	t.Parallel()
+
+	said := time.Date(2026, 12, 18, 23, 30, 20, 0, time.UTC)
+	parked := time.Date(2026, 12, 18, 23, 53, 9, 0, time.UTC)
+	counted := []runstate.WatchTransition{emptySlotNote("watch-1", said, runstate.EmptySlots{Cleared: true,
+		Ended: runstate.EmptySlotsEveryTaken, Taken: 2, TakenBy: []runstate.EmptySlotHolder{
+			{WorkItemID: "yoyodyne-8vdp", RunID: "run-11f55a0d"}, {WorkItemID: "yoyodyne-ifd.430.79", RunID: "run-f655bd50"}}})}
+	sources := Sources{Sessions: fakeSessions{transitions: counted}}
+	reading := emptySlotsReading{free: 2, startable: 386}
+	waitingAt := func(now time.Time) []RunningRun {
+		return []RunningRun{
+			{WorkItemID: "yoyodyne-8vdp", WaitingForCI: true, CIWaited: now.Sub(parked)},
+			{WorkItemID: "yoyodyne-ifd.430.79", WaitingForCI: true, CIWaited: now.Sub(parked.Add(20 * time.Second))},
+		}
+	}
+
+	// A minute after both began waiting, twenty-four after the scheduler's word.
+	early := time.Date(2026, 12, 18, 23, 54, 27, 0, time.UTC)
+	if empty, problem := readEmptySlots(sources, reading, waitingAt(early), early); problem != "" || empty != nil {
+		t.Fatalf("readEmptySlots() = %v, %q; want nothing said a minute after the slots were left", empty, problem)
+	}
+
+	// Past the bound from when the first began waiting, it is said, from then.
+	late := parked.Add(forgeWaitStands + time.Second)
+	empty, problem := readEmptySlots(sources, reading, waitingAt(late), late)
+	if problem != "" || empty == nil {
+		t.Fatalf("readEmptySlots() = %v, %q; want the free slots said once they have stood past the bound", empty, problem)
+	}
+	if !empty.Since.Equal(parked) {
+		t.Fatalf("since = %v, want %v, when the first run began waiting on GitHub's checks", empty.Since, parked)
+	}
+	for _, want := range []string{"no run has been working in 2 developer slots since " + localMoment(parked),
+		"the scheduler has reported none empty since " + localMoment(said)} {
+		if !strings.Contains(empty.Reason, want) {
+			t.Errorf("reason %q does not say %q", empty.Reason, want)
+		}
+	}
+
+	// A run that was already waiting when the scheduler counted every slot
+	// taken left a slot that was filled again by then, and dates nothing.
+	before := append(waitingAt(late), RunningRun{WorkItemID: "yoyodyne-old", WaitingForCI: true, CIWaited: late.Sub(said.Add(-time.Hour))})
+	if empty := first(readEmptySlots(sources, reading, before, late)); empty == nil || !empty.Since.Equal(parked) {
+		t.Fatalf("empty = %+v, want the slots still dated from %v", empty, parked)
 	}
 }
 
