@@ -32,6 +32,9 @@ const (
 	// carries: the last 200 lines, and at most 16 KiB of them.
 	MaxCIOutputLines = 200
 	MaxCIOutputBytes = 16 << 10
+	// MaxCIFailureBytes bounds the failing tests' own lines a failing check
+	// carries beside its end (CheckOutput.Failures).
+	MaxCIFailureBytes = 8 << 10
 	// maxFailingTests bounds the failing tests named for one check.
 	maxFailingTests = 100
 )
@@ -418,10 +421,17 @@ func checkResult(status, conclusion string) CheckResult {
 }
 
 // CheckOutput is what a failing check says, as the harness keeps it: the tests
-// its output names as failing, and the end of its output. Both are scrubbed of
-// secrets.
+// its output names as failing, their own lines, and the end of its output. All
+// are scrubbed of secrets.
 type CheckOutput struct {
 	FailingTests []string
+	// Failures is the lines the whole log prints for its failures, read before
+	// the log is cut to its end (failureLines): a suite of many packages ends
+	// with lines for the packages that passed, so the end alone rarely carries
+	// what a failing test said. At most MaxCIFailureBytes, kept from the front;
+	// FailuresCut reports that later lines were left out.
+	Failures    string
+	FailuresCut bool
 	// Tail is the last MaxCIOutputLines lines, cut from the front to at most
 	// MaxCIOutputBytes. Cut reports that earlier output was left out.
 	Tail string
@@ -467,6 +477,7 @@ func (g GitHub) CheckOutput(ctx context.Context, check RequiredCheck) (CheckOutp
 	scrub := execution.NewRedactor(g.RedactValues...).WithSecretShapes()
 	log := scrub.Redact(result.Stdout)
 	output := CheckOutput{FailingTests: failingTests(log)}
+	output.Failures, output.FailuresCut = failureLines(log, MaxCIFailureBytes)
 	tail := logTail(log, MaxCIOutputLines)
 	output.Tail, output.Cut = cutFront(tail, MaxCIOutputBytes)
 	return output, nil
@@ -544,6 +555,58 @@ func failingTests(log string) []string {
 		names = names[:maxFailingTests]
 	}
 	return names
+}
+
+// failureLines is the lines a log prints for its failures, with the forge's
+// timestamps taken off, at most maxBytes of them from the front, and whether
+// any were left out. For Go that is each "--- FAIL:" line with the indented
+// lines under it, where the test said why it failed; each package's "FAIL"
+// line, which names the package; and a panic with the lines under it, which is
+// how a test binary that ran out of time ("panic: test timed out") or crashed
+// says what it was running. For pytest it is each "FAILED" line. A log of
+// any other runner gives nothing, and its end is all that is kept.
+func failureLines(log string, maxBytes int) (string, bool) {
+	var kept strings.Builder
+	cut := false
+	keep := func(line string) {
+		if cut {
+			return
+		}
+		if kept.Len()+len(line)+1 > maxBytes {
+			cut = true
+			return
+		}
+		kept.WriteString(line)
+		kept.WriteByte('\n')
+	}
+	// under is what the lines below a kept line belong to: a failing test's
+	// indented lines, or a panic's lines up to the next blank one.
+	under := ""
+	for _, line := range strings.Split(log, "\n") {
+		line = strings.TrimRight(logStamp.ReplaceAllString(line, ""), "\r")
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case goFailingTest.MatchString(line):
+			under = "test"
+			keep(line)
+		case strings.HasPrefix(line, "panic: "):
+			under = "panic"
+			keep(line)
+		case strings.HasPrefix(line, "FAIL\t") || strings.HasPrefix(line, "FAIL "):
+			under = ""
+			keep(line)
+		case pytestFailingTest.MatchString(line):
+			under = ""
+			keep(line)
+		case under == "test" && trimmed != "" && (line[0] == ' ' || line[0] == '\t'):
+			keep(line)
+		case under == "panic" && trimmed != "":
+			keep(line)
+		default:
+			under = ""
+		}
+	}
+	return strings.TrimRight(kept.String(), "\n"), cut
 }
 
 // cutFront keeps the end of text within maxBytes, starting at a line when it
