@@ -203,7 +203,7 @@ func TestAFailingRunFilesACriticalReportNamingTheCommitTheTestsAndTheLastCleanCo
 	if got.Severity != report.SeverityCritical || got.Role != report.HarnessReporter {
 		t.Fatalf("report = %+v; want a critical report from the harness", got)
 	}
-	for _, want := range []string{brokenCommit, "TestQueue", "github.com/example/queue", cleanCommit, "2 commit(s) landed between them", "1234567 Tidy the queue", "failed again", "not a test failing under load", "priority 0"} {
+	for _, want := range []string{brokenCommit, "TestQueue", "github.com/example/queue", cleanCommit, "2 commit(s) landed between them", "1234567 Tidy the queue", "failed again", "not a test failing under load", "the Lead Product Manager's to set"} {
 		if !strings.Contains(got.Message, want) {
 			t.Errorf("report message does not say %q:\n%s", want, got.Message)
 		}
@@ -538,8 +538,8 @@ func TestATestThatFailsAndThenPassesWhenRunOnceMoreIsReportedAsFailingUnderLoad(
 			t.Errorf("report message does not say %q:\n%s", want, got.Message)
 		}
 	}
-	if strings.Contains(got.Message, "priority 0") {
-		t.Errorf("a test failing under load is reported as a broken branch:\n%s", got.Message)
+	if strings.Contains(got.Message, "blocks reliable execution") {
+		t.Errorf("a test failing under load once is reported as a broken branch:\n%s", got.Message)
 	}
 
 	// A pass on the second run is not a clean run: the last clean commit stays
@@ -600,7 +600,7 @@ func TestATestThatFailsTwiceIsReportedAsCriticalWithBothResults(t *testing.T) {
 	if err != nil || len(filed) != 1 || filed[0].Severity != report.SeverityCritical {
 		t.Fatalf("reports = %+v, %v; want one critical report", filed, err)
 	}
-	for _, want := range []string{"first run failed in", "TestQueue/empty", "it failed again in", "not a test failing under load", "priority 0"} {
+	for _, want := range []string{"first run failed in", "TestQueue/empty", "it failed again in", "not a test failing under load", "the Lead Product Manager's to set"} {
 		if !strings.Contains(filed[0].Message, want) {
 			t.Errorf("report message does not say %q:\n%s", want, filed[0].Message)
 		}
@@ -618,5 +618,133 @@ func TestAFailureNamingNoTestIsNotRunAgainAndIsCritical(t *testing.T) {
 	filed, _ := f.reports.List()
 	if len(filed) != 1 || filed[0].Severity != report.SeverityCritical || !strings.Contains(filed[0].Message, "so it was not run again") {
 		t.Fatalf("reports = %+v; want one critical report saying it was not run again", filed)
+	}
+}
+
+func TestAFailureWhoseSecondRunCouldNotRunIsCriticalAndSaysSo(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.git.head = brokenCommit
+	f.checks.then = [][]checks.Result{
+		{failing("make race", queueFailure)},
+		{{Command: "make race", CouldNotRun: "no space left for the second run", Process: execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 3}}},
+	}
+	outcome, ran := f.look(t)
+	if !ran || outcome.Run.Outcome != runstate.MainCheckFailed || len(f.checks.requests) != 2 {
+		t.Fatalf("outcome = %+v after %d requests; want a failure whose second run was tried and could not run", outcome, len(f.checks.requests))
+	}
+	check := outcome.Run.Checks[0]
+	if check.FirstRun == nil || check.FirstRun.NotRunAgain == "" {
+		t.Fatalf("recorded check = %+v; want the first run's failure kept with why it was not run again", check)
+	}
+	filed, _ := f.reports.List()
+	if len(filed) != 1 || filed[0].Severity != report.SeverityCritical {
+		t.Fatalf("reports = %+v; want one critical report", filed)
+	}
+	for _, want := range []string{"TestQueue/empty", "running those tests once more could not be done", "no space left for the second run", "whether it fails under load is not known"} {
+		if !strings.Contains(filed[0].Message, want) {
+			t.Errorf("report message does not say %q:\n%s", want, filed[0].Message)
+		}
+	}
+	if strings.Contains(filed[0].Message, "could not be named") {
+		t.Errorf("a second run that could not run is reported as tests that could not be named:\n%s", filed[0].Message)
+	}
+}
+
+func TestAFailureWhoseTestsCannotBeNamedSaysSoAndLeavesThePriorityToTheLeadProductManager(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.git.head = brokenCommit
+	f.checks.results = []checks.Result{failing("make race", "something broke\n")}
+	f.look(t)
+	filed, _ := f.reports.List()
+	if len(filed) != 1 || filed[0].Severity != report.SeverityCritical {
+		t.Fatalf("reports = %+v; want one critical report", filed)
+	}
+	message := filed[0].Message
+	for _, want := range []string{"its failing tests could not be named from its output", "the Lead Product Manager's to set"} {
+		if !strings.Contains(message, want) {
+			t.Errorf("report message does not say %q:\n%s", want, message)
+		}
+	}
+	for _, unwanted := range []string{"priority 0", "running those tests once more could not be done"} {
+		if strings.Contains(message, unwanted) {
+			t.Errorf("report message says %q:\n%s", unwanted, message)
+		}
+	}
+}
+
+// failsThenPassesOn has the next run on commit fail TestQueue and pass it when
+// run once more, and returns what it came to.
+func (f *fixture) failsThenPassesOn(t *testing.T, commit string) maincheck.Outcome {
+	t.Helper()
+	f.git.head = commit
+	f.checks.then = [][]checks.Result{{failing("make race", queueFailure)}, {passing("make race")}}
+	outcome, ran := f.look(t)
+	if !ran || outcome.Run.Outcome != runstate.MainCheckPassed || outcome.Run.Checks[0].FirstRun == nil {
+		t.Fatalf("outcome = %+v; want a pass on the second run", outcome)
+	}
+	return outcome
+}
+
+func TestATestFailingThenPassingTwiceWithinSevenDaysIsCriticalNamingBothOccasions(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.checks.results = []checks.Result{passing("make race")}
+	f.look(t)
+
+	f.now = f.now.Add(4 * time.Hour)
+	firstAt := f.now
+	first := f.failsThenPassesOn(t, brokenCommit)
+
+	f.now = f.now.Add(6 * 24 * time.Hour)
+	third := "3333333333333333333333333333333333333333"
+	second := f.failsThenPassesOn(t, third)
+
+	filed, err := f.reports.List()
+	if err != nil || len(filed) != 2 {
+		t.Fatalf("reports = %+v, %v; want the first occasion's warning and the second's critical report", filed, err)
+	}
+	if filed[0].Severity != report.SeverityWarning || filed[0].ID != first.Run.ReportID {
+		t.Fatalf("first report = %+v; want the first occasion at warning", filed[0])
+	}
+	got := filed[1]
+	if got.Severity != report.SeverityCritical || got.ID != second.Run.ReportID {
+		t.Fatalf("second report = %+v, run's report %q; want the second occasion at critical, recorded on the run", got, second.Run.ReportID)
+	}
+	for _, want := range []string{"second time within seven days", third, brokenCommit, runstate.LocalStamp(firstAt), "TestQueue/empty", first.Run.ReportID, "the Lead Product Manager's to set", "not as clean", "The last commit they passed on is " + cleanCommit, "2 commit(s) landed between them", "1234567 Tidy the queue"} {
+		if !strings.Contains(got.Message, want) {
+			t.Errorf("report message does not say %q:\n%s", want, got.Message)
+		}
+	}
+	// The run still passed, and the last clean commit stays the one that
+	// passed on its first try.
+	runs, _ := f.runs.List()
+	if clean := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromHere).LatestPassed; clean == nil || clean.Commit != cleanCommit {
+		t.Fatalf("last clean run = %+v; want %s", clean, cleanCommit)
+	}
+}
+
+func TestATestFailingThenPassingAgainAfterSevenDaysIsAWarning(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.failsThenPassesOn(t, brokenCommit)
+	f.now = f.now.Add(7*24*time.Hour + time.Minute)
+	f.failsThenPassesOn(t, "3333333333333333333333333333333333333333")
+	filed, _ := f.reports.List()
+	if len(filed) != 2 || filed[0].Severity != report.SeverityWarning || filed[1].Severity != report.SeverityWarning {
+		t.Fatalf("reports = %+v; want two warnings, the occasions being more than seven days apart", filed)
+	}
+}
+
+func TestADifferentTestFailingThenPassingWithinSevenDaysIsAWarning(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.failsThenPassesOn(t, brokenCommit)
+	f.now = f.now.Add(24 * time.Hour)
+	f.git.head = "3333333333333333333333333333333333333333"
+	f.checks.then = [][]checks.Result{
+		{failing("make race", "--- FAIL: TestScheduler (0.01s)\nFAIL\tgithub.com/example/scheduler\t0.2s\n")},
+		{passing("make race")},
+	}
+	f.look(t)
+	filed, _ := f.reports.List()
+	if len(filed) != 2 || filed[1].Severity != report.SeverityWarning {
+		t.Fatalf("reports = %+v; want the other test's occasion at warning", filed)
 	}
 }
