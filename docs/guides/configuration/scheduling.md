@@ -18,9 +18,9 @@ changed:
     reason: 'Split out of docs/guides/configuration/runs.md, the second part of bringing that guide under 60 KB (yoyodyne-nsx2.1). The text is moved, with an opening paragraph added, its headings raised one level, and its links repointed; nothing else in it changes.'
 ---
 <!--
-internal/orchestrator/scheduleslots_test.go reads the example under A developer
-slot that prefers a label, so renaming that heading or moving its first YAML
-block breaks the test.
+internal/orchestrator/scheduletests/scheduleslots_test.go reads the example
+under A developer slot that prefers a label, so renaming that heading or moving
+its first YAML block breaks the test.
 -->
 # Scheduling ready work: how many runs start at once, slots that prefer a label, and when a setting takes effect
 
