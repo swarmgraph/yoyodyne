@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 51
+revision: 52
 changed:
     action: amended
     by: architect
-    at: 2026-12-18T23:44:01.176087Z
-    reason: 'yoyodyne-ifd.437.33: the publishing bullets said the developer phase pushes and opens the pull request, and the reviewer''s verdict merges it, for every project that publishes. That holds only where integration is automatic too. Checked against main fd65e96e: internal/orchestrator/delivery-human-approval.yaml commits each attempt but pushes nothing until the reviewer approves, then opens the pull request once and leaves it open. The bullets now say which case each describes, settling reports 359f3905 and d8c21644 for this section. Nothing else in the section changes.'
+    at: 2026-12-19T00:09:55.260167Z
+    reason: 'yoyodyne-ifd.437.33: steps 5 and 10 said a run pushes and integrates whenever publishing is on and the merge queue is off; that holds only when integration is automatic too. They now agree with the integration table in Remotes and pull requests.'
 approved:
     policy: approvals.designs
-    revision: 51
+    revision: 52
     by: harness
-    at: 2026-12-18T23:44:01.176087Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6335, for document-6335.1 under the automatic approval policy
+    at: 2026-12-19T00:09:55.260167Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6341, for document-6341.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -138,12 +138,12 @@ For each ready development item, the harness:
 2. Reserves the item and creates a uniquely named branch and worktree outside the primary checkout.
 3. Builds the developer's bounded context and starts the selected backend.
 4. Streams normalized events and persists enough state to diagnose or recover an interrupted run.
-5. Commits whatever each developer invocation left in the worktree, under the harness identity. When the project enabled publishing and the merge queue is off, it also pushes the run branch and opens or updates its pull request. With the merge queue on, it pushes nothing and opens no pull request for the run branch, as [remotes and pull requests](#remotes-and-pull-requests) says.
+5. Commits whatever each developer invocation left in the worktree, under the harness identity. When the project enabled publishing, integration is automatic and the merge queue is off, it also pushes the run branch and opens or updates its pull request. With integration by a person, nothing is pushed until the reviewer approves. With the merge queue on, it pushes nothing and opens no pull request for the run branch. [Remotes and pull requests](#remotes-and-pull-requests) says what each combination of settings does.
 6. Runs configured deterministic checks in the worktree.
 7. Runs an independent reviewer with the work item, design, directives, diff, and check results.
 8. On repair, returns findings to the same developer for up to two attempts by default.
 9. After the retry limit, returns control to the development manager to replan or reassign.
-10. On success, with the merge queue off, revalidates the target branch, integrates automatically, publishes the promotion, records the outcome, and cleans up the worktree. With the merge queue on, the approved change waits in the queue instead: the queue builds a candidate on the target as it stands, checks it and has it reviewed again, and merges it under the target branch's promotion lease, and the outcome is recorded once the landing is confirmed on the target.
+10. On success, with the merge queue off and integration automatic, revalidates the target branch, integrates, publishes the promotion, records the outcome, and cleans up the worktree. With integration by a person, the run stops once the reviewer approves and does what the table in [remotes and pull requests](#remotes-and-pull-requests) gives for its publishing setting; the harness never merges. With the merge queue on, the approved change waits in the queue instead: the queue builds a candidate on the target as it stands, checks it and has it reviewed again, and merges it under the target branch's promotion lease, and the outcome is recorded once the landing is confirmed on the target.
 
 The harness performs Git lifecycle operations directly; agents do not create, assign, merge, or remove their own worktrees. Before any cleanup, the harness resolves and validates the exact recorded path and refuses broad or unresolved targets.
 

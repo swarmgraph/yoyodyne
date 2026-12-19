@@ -12,22 +12,22 @@ covers:
     - internal/authority
     - internal/separation
     - internal/agentcontext
-checked_at: 6031fb75b84c555c085f69183127c1204bce154b
+checked_at: 5ab6e092e7556b4110201abcd70216c41a64e25b
 built: partly built
 parent: configuration
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T11:53:15.64109Z
-    reason: The four dashboard designs were merged into dashboard-design, which is now on main. This points the dashboard token's link at the new design's 'Acting from the dashboard' section so the old observability-and-dashboard design can be retired. Nothing else in the section changes.
+    at: 2026-12-19T00:19:03.227879Z
+    reason: 'yoyodyne-ifd.428.75.1: the reconciliation of scheduled passes written again from main 5ab6e092, because the earlier revision (document-4278.1) never landed and main still says a busy conversation''s pass ''skips'' and that the program manager design is still to be revised. It states what becomes of a pass whose conversation is busy, as the recurring tasks guide and the scheduler describe it; says the rule is built and that the program manager and architect loop designs agree; and names the guide passages that say the same. It drops the earlier claim of a bounded wait for program manager passes, which neither that design nor the code states. The leases, duplicate prevention, spending pause, budgets and pass records are kept, and conversations side by side stay distinct from parallel steps inside a workflow.'
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-16T11:53:15.64109Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6276, for document-6276.1 under the automatic approval policy
+    at: 2026-12-19T00:19:03.227879Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6346, for document-6346.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
 
@@ -83,11 +83,11 @@ Every agent eventually shares one chassis — identity, role contract, backend, 
 
 A recurring task is a schedule-triggered instance of a named agent's bounded task workflow. Configuration selects **what and when, never authority**: the task definition — which workflow, which prompt or guidance reference — is project configuration; how often it runs and per-task enablement are operator-local policy, per settled question 16; and everything the task can do is bounded by the agent's validated role contract, per `configuration-never-grants-authority` — a task is a reason to invoke an agent, never a wider agent.
 
-Runtime behavior, from the proven interim shim: an instance **skips when a turn is in flight** on the agent's conversation — the conversation lease is the test — rather than queueing behind it; each run produces a **durable dated report**; and anything the task decides to do is a **carry-out listed for execution through the agent's existing typed action paths** — the tracker actions, proposals, and requests that role already has — never a new mutation path. One instance per task per window, deduplicated durably; every instance is held to the standing limits — intake hold where it applies, the spending pause always, budgets committed before spend.
+Runtime behavior, from the proven interim shim: a task's pass **never queues behind a turn in flight** on the agent's conversation — the conversation lease is the test, and the next paragraph says what becomes of the pass; each run produces a **durable dated report**; and anything the task decides to do is a **carry-out listed for execution through the agent's existing typed action paths** — the tracker actions, proposals, and requests that role already has — never a new mutation path. One instance per task per window, deduplicated durably; every instance is held to the standing limits — intake hold where it applies, the spending pause always, budgets committed before spend.
 
-**Passes run side by side across conversations, one at a time within each.** A recurring pass runs in its own conversation beside the scheduler's pull, never inside it, so a long pass holds up no developer run and no other agent's pass. Within one conversation turns run one at a time: the conversation lease admits one turn, and a pass that finds it held skips as stated above. Passes of different conversations run at the same time, up to a bound the harness sets on how many run at once. A pass that falls due while every place under that bound is taken is not started; it starts at the next pull that finds a place, and it is still the one instance for its window. Running side by side changes none of these: the conversation lease and skipping a busy conversation; one instance per task per window, recorded durably before the provider is called so no pass runs twice; the intake hold where it applies; the spending pause, read before every pass; budgets committed before any spend; and a durable record of every pass. The conversation ownership rules in [management-and-supervision](management-and-supervision.md) are unchanged: each conversation still belongs to one agent, and only its own turns run in it.
+**Passes run side by side across conversations, one at a time within each.** A recurring pass runs in its own conversation beside the scheduler's pull, never inside it, so a long pass holds up no developer run and no other agent's pass. Within one conversation turns run one at a time: the conversation lease admits one turn. What becomes of a pass that finds its conversation busy depends on what holds it. Where a pass or turn of the same scheduler session holds it, the task is not started, stays due, and starts at the first pull that finds the conversation free. Where another process holds it, the refusal is recorded as that window's pass, and the task waits for its next window. How a program manager instance's requested passes are taken is set in [program-manager](program-manager.md). Passes of different conversations run at the same time, up to a bound the harness sets on how many run at once. A pass that falls due while every place under that bound is taken is not started; it starts at the next pull that finds a place, the one that has been due longest going first, and it is still the one instance for its window. Running side by side changes none of these: the conversation lease; one instance per task per window, recorded durably before the provider is called so no pass runs twice; the intake hold where it applies; the spending pause, read before every pass; budgets committed before any spend; and a durable record of every pass. The conversation ownership rules in [management-and-supervision](management-and-supervision.md) are unchanged: each conversation still belongs to one agent, and only its own turns run in it.
 
-This is concurrency between separate conversations, not inside a workflow. A workflow definition still has no parallel steps or joins, as the definitions section states; two passes running at once are two instances of two tasks, each taking one durable transition at a time. The statement in [program-manager](program-manager.md) that at most one task fires per scheduler pull is replaced by this paragraph, and that design is revised to say so; until then this paragraph and [architect-loop](architect-loop.md) are the rule. The operations guide's description of how often recurring tasks fire and whether passes wait for one another is brought into line with this paragraph by the change that builds it.
+This is concurrency between separate conversations, not inside a workflow. A workflow definition still has no parallel steps or joins, as the definitions section states; two passes running at once are two instances of two tasks, each taking one durable transition at a time. It is built, and [program-manager](program-manager.md) and [architect-loop](architect-loop.md) agree with it. The [recurring tasks guide](../guides/configuration/recurring-tasks.md) tells a person the same: that firings of different roles do not wait on one another and none holds the pull, that at most four are in flight at once, and when a task that went a whole interval unfired is recorded as missed and what kept it.
 
 First consumers: the development manager's hourly sweep (find, fix, file, report, under its item's constraints), the Lead Product Manager's twice-daily coherence scan, and the architect's pass on the schedule the project configures, specified in [architect-loop](architect-loop.md).
 
