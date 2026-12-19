@@ -1726,8 +1726,21 @@ func (q *queuePromotion) confirmWith(ctx context.Context, mergeCommit string, me
 	remoteMerge, err := q.p.Lander.ConfirmRemoteTarget(ctx, gitworktree.Integration{
 		TargetBranch: q.key.TargetBranch, TargetCommit: attempt.Candidate, PreviousTargetCommit: attempt.TargetBase,
 	}, mergeCommit)
+	if errors.Is(err, gitworktree.ErrRemoteTargetUnread) {
+		// A fetch of the target that failed or was cut short says nothing about
+		// whether the merge holds the candidate. It is waited out like any step
+		// that could not reach GitHub where it is one, and otherwise the pass ends
+		// waiting and the next one reads the target again; it is never a stop.
+		step := fmt.Sprintf("fetching the remote %s to confirm it holds the candidate of pull request %d, which the forge reports merged", q.key.TargetBranch, attempt.PullRequest)
+		if away, ok := gitHubAwayOK(step, err); ok {
+			return away
+		}
+		q.outcome.Waiting, q.outcome.ForgeHeldSince = fmt.Sprintf("the forge reports pull request %d merged, and the remote %s could not be fetched to confirm it holds the candidate %s, so the next pass fetches it again: %v",
+			attempt.PullRequest, q.key.TargetBranch, attempt.Candidate, err), nil
+		return nil
+	}
 	if errors.Is(err, gitworktree.ErrRemoteTargetMismatch) {
-		q.outcome.Unresolved = fmt.Sprintf("the forge reports pull request %d merged, and the remote %s does not hold the candidate %s: %v",
+		q.outcome.Unresolved = fmt.Sprintf("the forge reports pull request %d merged, and the remote %s, fetched and read, does not hold the candidate %s: %v",
 			attempt.PullRequest, q.key.TargetBranch, attempt.Candidate, err)
 		return nil
 	}

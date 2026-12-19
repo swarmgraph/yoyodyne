@@ -515,7 +515,7 @@ func repeatedStopOf(history []runstate.MergeQueuePass, latest *runstate.MergeQue
 	first := len(history) - 1
 	for first > 0 {
 		before := history[first-1]
-		if before.Outcome != newest.Outcome || before.EntryID != newest.EntryID || before.Says != newest.Says || before.PersonOnly != newest.PersonOnly {
+		if before.Outcome != newest.Outcome || before.EntryID != newest.EntryID || !runstate.SamePassSays(before.Says, newest.Says) || before.PersonOnly != newest.PersonOnly {
 			break
 		}
 		first--

@@ -8,6 +8,7 @@ package runstate
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -215,6 +216,64 @@ func TestATornMergeQueueRecordIsReportedUnreadableNotDropped(t *testing.T) {
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("Keys() reported a torn record as a missing one: %v", err)
+	}
+}
+
+// A stopped pass keeps its whole reason in the history, so somebody reading
+// why the queue stopped reads all of it; only stops older than the newest
+// historyWholeStops are cut, as every other pass is, and a history of the
+// longest passes still reads back within the bound on its file.
+func TestAQueueHistoryKeepsAStopsWholeReason(t *testing.T) {
+	t.Parallel()
+
+	store := newMergeQueueStore(t, t.TempDir())
+	store.passHistory = historyWholeStops + 3
+	at := time.Date(2026, 11, 20, 12, 18, 0, 0, time.UTC)
+	reason := func(index int) string {
+		return fmt.Sprintf("stop %d: the forge reports pull request 2295 merged, and the remote main, fetched and read, does not hold the candidate: %s", index, strings.Repeat("why ", 150))
+	}
+	for index := range store.passHistory {
+		pass := MergeQueuePass{At: at.Add(time.Duration(index) * time.Minute), Outcome: MergeQueuePassStopped, EntryID: "mqe-1", Says: reason(index)}
+		if err := store.RecordPass(context.Background(), mainQueue, pass); err != nil {
+			t.Fatalf("RecordPass() = %v", err)
+		}
+	}
+	if err := store.RecordPass(context.Background(), mainQueue, MergeQueuePass{At: at.Add(time.Hour), Outcome: MergeQueuePassWaiting, Says: strings.Repeat("waiting ", 100)}); err != nil {
+		t.Fatalf("RecordPass() = %v", err)
+	}
+	history, err := store.PassHistory(mainQueue)
+	if err != nil || len(history) != store.passHistory {
+		t.Fatalf("PassHistory() = %d passes, %v; want %d", len(history), err, store.passHistory)
+	}
+	if newest := history[len(history)-1]; len(newest.Says) > historySaysBytes {
+		t.Fatalf("a waiting pass kept %d bytes, want it cut to %d", len(newest.Says), historySaysBytes)
+	}
+	stops := history[:len(history)-1]
+	for i, pass := range stops {
+		index := store.passHistory - len(stops) + i
+		whole := i >= len(stops)-historyWholeStops
+		if want := strings.TrimSpace(strings.Join(strings.Fields(reason(index)), " ")); whole && pass.Says != want {
+			t.Fatalf("stop %d says %d bytes, want its whole reason of %d", index, len(pass.Says), len(want))
+		}
+		if !whole && len(pass.Says) > historySaysBytes {
+			t.Fatalf("stop %d, older than the newest %d, kept %d bytes, want it cut to %d", index, historyWholeStops, len(pass.Says), historySaysBytes)
+		}
+		if !SamePassSays(pass.Says, reason(index)) {
+			t.Fatalf("stop %d does not read as saying what it said", index)
+		}
+	}
+
+	// The longest history: every pass at its longest, the newest stops whole.
+	worst := make([]MergeQueuePass, mergeQueuePassHistory)
+	for i := range worst {
+		worst[i] = MergeQueuePass{At: at, Outcome: MergeQueuePassWaiting, EntryID: "mqe-1", WorkItemID: "yoyodyne-ifd.429.253", Says: strings.Repeat("w", historySaysBytes)}
+		if i >= len(worst)-historyWholeStops {
+			worst[i].Outcome, worst[i].Says = MergeQueuePassStopped, BoundedMergeQueueText(strings.Repeat("\"", 8<<10))
+		}
+	}
+	encoded, err := encodeRecord("merge queue pass history", worst)
+	if err != nil || len(encoded) > maxEncodedStateBytes {
+		t.Fatalf("the longest history encodes to %d bytes, %v; want it within %d", len(encoded), err, maxEncodedStateBytes)
 	}
 }
 
