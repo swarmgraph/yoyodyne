@@ -70,8 +70,10 @@ func boundedDelivery(items []runstate.DeliveredWork) []runstate.DeliveredWork {
 		if len(kept) == runstate.MaxSweepDelivered {
 			break
 		}
+		children, more := runstate.BoundedChildren(item.Children())
 		kept = append(kept, runstate.DeliveredWork{ID: strings.TrimSpace(item.ID), Priority: max(item.Priority, 0), HeldOutside: boundedLeftReason(item.HeldOutside),
-			NamedFirst: boundedLeftReason(item.NamedFirst)})
+			NamedFirst: boundedLeftReason(item.NamedFirst), Apart: item.Apart, WaitsOnChildren: boundedLeftReason(item.WaitsOnChildren),
+			OpenChildren: children, MoreOpenChildren: max(item.MoreOpenChildren, 0) + more})
 	}
 	return kept
 }
@@ -97,6 +99,10 @@ func judgeDelivered(delivered []runstate.DeliveredWork, actedOn []string, heldFo
 			settled, answered = account.SettledItem(item.ID)
 		}
 		switch {
+		case item.Apart:
+			// Listed apart from the work to take, so the pass owed it nothing; it
+			// is taken only where the pass acted on it anyway.
+			item.Taken = changed[item.ID]
 		case answered:
 			// A decision or a question is what the pass was told to do with an item
 			// it kept leaving, so it is the item taken, and the record says which.
@@ -255,10 +261,11 @@ func passedOverNote(pass string, role domain.AgentRole, recorded runstate.Sweep,
 	if reason == "" {
 		reason = "no reason given"
 	}
-	where := fmt.Sprintf("was first of the %d items it was handed", len(recorded.Delivered))
+	handed := recorded.ToTake()
+	where := fmt.Sprintf("was first of the %d items it was handed", handed)
 	took := "; it took none of the others"
 	switch taken := takenCount(recorded.Delivered); {
-	case len(recorded.Delivered) == 1:
+	case handed == 1:
 		where, took = "was the only item it was handed", ""
 	case taken > 0:
 		took = fmt.Sprintf("; it took %d of the others", taken)

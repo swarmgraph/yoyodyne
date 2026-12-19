@@ -97,7 +97,7 @@ func TestRecurringWorkExcludesParkedFinishedAndOtherRoles(t *testing.T) {
 		{ID: "item-other", Status: "open", Executor: domain.ConversationWith(domain.RoleProductManager)},
 		{ID: "item-developer", Status: "open"},
 	}}
-	reading, err := (sweepConversationWork{items: listing}).Read(context.Background(), domain.RoleArchitect, nil)
+	reading, err := (sweepConversationWork{items: listing}).Read(context.Background(), domain.RoleArchitect, nil, nil)
 	message := reading.Section
 	if err != nil || !strings.Contains(message, "Live design (item-live) [P2, open]") {
 		t.Fatalf("Read() = %q, %v", message, err)
@@ -113,12 +113,12 @@ func TestRecurringWorkDistinguishesEmptyFromUnreadable(t *testing.T) {
 	t.Parallel()
 	listing := &passWorkListing{}
 	work := sweepConversationWork{items: listing}
-	reading, err := work.Read(context.Background(), domain.RoleArchitect, nil)
+	reading, err := work.Read(context.Background(), domain.RoleArchitect, nil, nil)
 	if err != nil || !strings.Contains(reading.Section, "Nothing is waiting") || len(reading.Items) != 0 {
 		t.Fatalf("empty queue = %+v, %v", reading, err)
 	}
 	listing.err = errors.New("tracker listing failed")
-	reading, err = work.Read(context.Background(), domain.RoleArchitect, nil)
+	reading, err = work.Read(context.Background(), domain.RoleArchitect, nil, nil)
 	if err == nil || !strings.Contains(reading.Section, "tracker listing failed") || strings.Contains(reading.Section, "Nothing is waiting") || len(reading.Items) != 0 {
 		t.Fatalf("unreadable queue = %+v, %v", reading, err)
 	}
@@ -175,7 +175,7 @@ func TestRecurringWorkNamesItsItemsInOrder(t *testing.T) {
 		{ID: "item-p1", Status: "open", Priority: 1, Executor: architect},
 		{ID: "item-p0", Status: "open", Priority: 0, Executor: architect},
 	}}
-	reading, err := (sweepConversationWork{items: listing}).Read(context.Background(), domain.RoleArchitect, nil)
+	reading, err := (sweepConversationWork{items: listing}).Read(context.Background(), domain.RoleArchitect, nil, nil)
 	if err != nil || len(reading.Items) != 2 || reading.Items[0] != (runstate.DeliveredWork{ID: "item-p0", Priority: 0}) || reading.Items[1].ID != "item-p1" || reading.Items[1].Priority != 1 {
 		t.Fatalf("Read() = %+v, %v, want the P0 item first", reading.Items, err)
 	}
@@ -232,6 +232,37 @@ func TestSweepsSayWhatAPassWasHandedAndTook(t *testing.T) {
 	}
 	if quiet := renderSweep(runstate.Sweep{Task: "architect-pass", Role: domain.RoleArchitect, Turns: 1, Result: &sweep.Result{Status: sweep.StatusComplete, Summary: "x"}}); strings.Contains(quiet, "handed") {
 		t.Errorf("a pass handed nothing says %q", quiet)
+	}
+}
+
+// An item listed apart from the work to take is said apart, with what it waits
+// on, and never counted as handed or written as not taken.
+func TestSweepsSayItemsListedApartApartFromTheWorkHanded(t *testing.T) {
+	t.Parallel()
+	rendered := renderSweep(runstate.Sweep{
+		Task: "dm-pass", Role: domain.RoleDevelopmentManager, StartedAt: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC), Turns: 1,
+		Result: &sweep.Result{Status: sweep.StatusComplete, Summary: "Took the other work."},
+		Delivered: []runstate.DeliveredWork{
+			{ID: "yoyodyne-gtx", Priority: 2, Taken: true},
+			{ID: "yoyodyne-fp3", Priority: 1, Apart: true, HeldOutside: "waits on its open child items yoyodyne-fp3.6", WaitsOnChildren: "dm-pass#1", OpenChildren: "yoyodyne-fp3.6"},
+		},
+	})
+	for _, want := range []string{
+		"handed 1 item of the work waiting in the development manager's conversation, in order: yoyodyne-gtx (P2) taken",
+		"listed 1 item apart from the work to take, needing no decision while it waits: yoyodyne-fp3 (P1) waits on its open child items yoyodyne-fp3.6",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("rendered = %q, want %q", rendered, want)
+		}
+	}
+	if strings.Contains(rendered, "yoyodyne-fp3 (P1) NOT TAKEN") {
+		t.Errorf("an item listed apart was written as not taken: %q", rendered)
+	}
+	onlyApart := renderSweep(runstate.Sweep{Task: "dm-pass", Role: domain.RoleDevelopmentManager, Turns: 1,
+		Result:    &sweep.Result{Status: sweep.StatusComplete, Summary: "x"},
+		Delivered: []runstate.DeliveredWork{{ID: "yoyodyne-ysap", Priority: 1, Apart: true, HeldOutside: "its document document-5.1 waits in the merge queue"}}})
+	if strings.Contains(onlyApart, "handed") || !strings.Contains(onlyApart, "listed 1 item apart") {
+		t.Errorf("a pass handed only items listed apart says %q", onlyApart)
 	}
 }
 

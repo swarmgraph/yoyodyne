@@ -54,7 +54,7 @@ const pileSection = "## Work waiting in your conversation\n\n- the whole queue (
 
 type queueWork struct{}
 
-func (queueWork) Read(context.Context, domain.AgentRole, StandingRulings) (ConversationWorkReading, error) {
+func (queueWork) Read(context.Context, domain.AgentRole, StandingRulings, CarriedWaits) (ConversationWorkReading, error) {
 	return ConversationWorkReading{Section: pileSection}, nil
 }
 

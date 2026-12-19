@@ -1529,7 +1529,38 @@ func (r documentItemRecorder) carry(state *runstate.State) {
 // carries in its notes, naming the handoff, so a reader can tell it from work
 // somebody admitted.
 func documentFiledMarker(document runstate.DocumentPublication) string {
-	return fmt.Sprintf("Document publication: %s from %s", document.WriteID, nonEmpty(document.ConversationID, "the operator's approval"))
+	return fmt.Sprintf("%s%s from %s", documentFiledPrefix, document.WriteID, nonEmpty(document.ConversationID, "the operator's approval"))
+}
+
+const documentFiledPrefix = "Document publication: "
+
+// DocumentFiled is what an item the harness filed for a publication names in
+// its marker line (documentFiledMarker): the write it publishes, and the
+// conversation that wrote it, empty where an approval of the operator's did.
+type DocumentFiled struct {
+	Write        string
+	Conversation string
+}
+
+// DocumentFiledWrite is what the marker line names, and false for an item that
+// carries none. The last such line stands.
+func DocumentFiledWrite(notes string) (DocumentFiled, bool) {
+	var filed DocumentFiled
+	for _, line := range strings.Split(notes, "\n") {
+		rest, found := strings.CutPrefix(strings.TrimSpace(line), documentFiledPrefix)
+		if !found {
+			continue
+		}
+		write, from, _ := strings.Cut(rest, " from ")
+		if write = strings.TrimSpace(write); write == "" || strings.ContainsAny(write, " \t") {
+			continue
+		}
+		filed = DocumentFiled{Write: write}
+		if from = strings.TrimSpace(from); from != "" && !strings.ContainsAny(from, " \t") {
+			filed.Conversation = from
+		}
+	}
+	return filed, filed.Write != ""
 }
 
 // file records the work item a publication whose revision names none is
