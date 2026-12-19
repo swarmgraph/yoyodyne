@@ -1983,10 +1983,17 @@ func mergeQueueDriverFrom(parts components) orchestrator.MergeQueueDriver {
 		// Just before a candidate's merge is asked for, GitHub is asked whether
 		// it would merge it now; the merge is asked for directly.
 		promoter.Mergeable = forge
+		// A candidate's pull request is a draft until the harness marks it
+		// ready in the step that merges it.
+		promoter.Drafts = forge
 		held.Forge = forge
 		// Once the queue lands a change, the run's own pull request and the
 		// queue's candidate branch are closed and deleted on the forge.
 		promoter.Retire = orchestrator.MergeQueuePublicationRetirer{Store: parts.store, Forge: forge, Branches: parts.worktrees, Factory: factoryIdentities(parts)}
+	}
+	var drafts orchestrator.MergeQueueCandidateDrafts
+	if parts.config.Approvals.Publishing == domain.ApprovalAutomatic {
+		drafts = forge
 	}
 	return orchestrator.MergeQueueDriver{
 		Held: held,
@@ -2006,6 +2013,7 @@ func mergeQueueDriverFrom(parts components) orchestrator.MergeQueueDriver {
 			// required checks once its quick checks pass, so its review runs
 			// beside them.
 			Publish: parts.worktrees,
+			Drafts:  drafts,
 			// Before a candidate's cut-off checks are taken up again, the target
 			// is fetched, so a candidate whose base moved on GitHub is built
 			// again on it rather than checked again.

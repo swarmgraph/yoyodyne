@@ -62,7 +62,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 - Checks: the project's configured checks, its declared document checks, and an added race check narrowed to the packages a change touches where the approved head has no passing result of it.
 - Independent review: the reviewer judges the exact candidate. A candidate of several entries names each entry, and the reviewer may refuse some by name.
 - The tracker: each waiting entry's item is read when the order is chosen; a note is written on admission; the item is closed when its change lands.
-- GitHub: candidates are pushed and pull requests opened. Where checks run on CI, only quick local checks run here and GitHub's required checks stand in for the rest.
+- GitHub: candidates are pushed and pull requests opened, as drafts that the harness marks ready only in the step that merges them, and returns to draft before a new candidate is pushed and when an entry is withdrawn. A person's merge of a candidate is recorded as theirs, and one of a candidate the harness had not marked ready also files a critical report. Where checks run on CI, only quick local checks run here and GitHub's required checks stand in for the rest.
 - The development manager: entries the queue stopped on, changes set aside, and changes withdrawn twice come to her list. She can release the entry at the head, retry, hand back, or admit a set aside change again.
 - Status and the dashboard: they show each queue's entries in the order chosen, with the rule that placed each one, what holds it, and what it waits on.
 - Restarts: a session moving onto a new build gives queue passes a short time to finish their step, and a pass cut short records a wait, not a stop.
@@ -70,7 +70,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 
 ## Where its code is
 
-- internal/orchestrator, the files whose names begin with mergequeue: admission, the worker, the promoter, the driver, the order, sharing a candidate, document candidates, recovery and handing back, conflicts, holds, and the waits on GitHub. The folder's code map lists each file and what it holds. The rest of the folder, including where a run would otherwise land its change, belongs to the developer runs part.
+- internal/orchestrator, the files whose names begin with mergequeue: admission, the worker, the promoter, the driver, the order, sharing a candidate, document candidates, recovery and handing back, conflicts, holds, the waits on GitHub, and keeping a candidate's pull request a draft until the harness merges it. The folder's code map lists each file and what it holds. The rest of the folder, including where a run would otherwise land its change, belongs to the developer runs part.
 - internal/runstate: the queue's own records, each candidate's record, the landing records, the stage holds, and the holds on files for returned changes.
 - internal/gitworktree: building a candidate, restoring one from its commit, and the Git half of a landing.
 

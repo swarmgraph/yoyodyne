@@ -139,6 +139,10 @@ type MergeQueueWorker struct {
 	Pipeline   *Pipeline
 	Queue      MergeQueueRecords
 	Candidates MergeQueueCandidates
+	// Drafts opens the pull request a candidate is pushed to for GitHub's
+	// checks as a draft, and returns it to draft before a new commit is
+	// pushed to it (mergequeuedrafts.go). Nil opens it ready for review.
+	Drafts MergeQueueCandidateDrafts
 	// Events records the event stream of each generation's checks and review.
 	Events func(event execution.Event) error
 	// Waiting reports whether an admitted entry still waits to be integrated.

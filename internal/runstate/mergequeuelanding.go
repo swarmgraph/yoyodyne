@@ -235,6 +235,18 @@ type MergeQueueLanded struct {
 	// landing went through one and the forge said; ConfirmedAt is when the
 	// queue learned of it.
 	MergedAt time.Time `json:"merged_at,omitzero"`
+	// ByPerson is a landing a person made by merging the candidate's pull
+	// request on GitHub, rather than the harness asking for the merge, and
+	// MergedBy is the GitHub login GitHub named as having merged it, empty
+	// where it named nobody. The landing is confirmed exactly as the harness's
+	// own is.
+	ByPerson bool   `json:"by_person,omitempty"`
+	MergedBy string `json:"merged_by,omitempty"`
+	// NotMarkedReady is a person's merge of a candidate whose pull request the
+	// harness had not marked ready, which files a critical report, because the
+	// harness marks it ready only once the candidate's checks and review have
+	// all passed.
+	NotMarkedReady bool `json:"not_marked_ready,omitempty"`
 }
 
 // LandedAt is when the change landed: the forge's merge time where it gave
@@ -369,6 +381,12 @@ type MergeQueuePromotionAttempt struct {
 	// change does not touch (forgererun.go). It is written before GitHub is
 	// asked, so a restart never asks twice for the same candidate.
 	ForgeRerun *ForgeChecksRerun `json:"forge_rerun,omitempty"`
+	// MarkedReady is when the harness marked the candidate's pull request
+	// ready for review, in the step that asks GitHub to merge it. The pull
+	// request is a draft until then, so GitHub merges nothing before it. It is
+	// written before GitHub is asked, so a merge a person makes after it is
+	// one the harness allowed.
+	MarkedReady *time.Time `json:"marked_ready,omitempty"`
 }
 
 // Mutation is the attempt's newest record of one mutation, if it has one.
@@ -851,6 +869,10 @@ type MergeQueueLanding struct {
 	// after its merge was withdrawn for something else, or found to have landed
 	// outside the queue; each ends its turn in the queue as a completion does.
 	Handback *MergeQueueHandback `json:"handback,omitempty"`
+	// UnreadyMergeReported is when the critical report on a merge of the
+	// entry's candidate pull request the harness had not marked ready was
+	// filed, so a later pass that meets the same merge files none again.
+	UnreadyMergeReported *time.Time `json:"unready_merge_reported,omitempty"`
 	// LandedWith is the entry having landed in another entry's candidate, which
 	// ends its turn in the queue as a completion does. Its run and its work item
 	// are recorded on that entry's completion.
