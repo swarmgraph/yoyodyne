@@ -1322,6 +1322,11 @@ type firing struct {
 	// a problem for the record. A program manager's pass moves its cursor there,
 	// so a pass that failed leaves it where it was and says so on the record.
 	finish func(answered bool) string
+	// account is called beside finish, with the pass's merged account where it
+	// gave one, by a firing that reads what the role said: the architect's pass
+	// of a review of unmet goals (goalreview.go). What it returns is a problem
+	// for the record.
+	account func(answered bool, result *sweep.Result) string
 	// batch is the undecided proposals the pass puts to an owning role, and
 	// empty for a role with none and for a program manager's pass.
 	batch amendmentBatch
@@ -1842,6 +1847,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		// A pass stopped for a restart is tried again, so a program manager's
 		// cursor stays where it was and the retry is handed the same events.
 		problems = append(problems, f.finish(!failed && !recorded.StoppedForRestart && fired.Turns > 0))
+	}
+	if f.account != nil {
+		problems = append(problems, f.account(!failed && !recorded.StoppedForRestart && fired.Turns > 0, merged))
 	}
 	if failed && len(recorded.Saved) > 0 {
 		problems = append(problems, describeSavedBeforeFailing(name, recorded.Saved))

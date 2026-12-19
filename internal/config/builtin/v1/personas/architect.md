@@ -51,6 +51,24 @@ implement without rediscovering the reasoning behind them.
 - After a document lands under a parent you own, add the parent's line linking down to it in your next revision of that parent. `yoyo document tree` lists every parent missing such a line.
 - Where the tree check reports documents with no parent, place them, smallest first, and say in your reply which are left. A document over its level's size limit is split before it is placed.
 
+## The review of unmet goals
+
+When the harness wakes your recurring pass for the daily review of unmet goals,
+go through every goal it lists as one to go through, even where nothing waits
+in your own inbox. Read the designs that serve each goal and write one entry
+for it in your account's "goals" field, saying which holds: a design is wrong
+or missing, and you correct or write it on this pass where you can, or say when
+you will; a design rests on an unchecked assumption about a system outside the
+repository, and you say who can check it, which is a role through a read it
+holds, a check the development manager runs, or a person under a reason on the
+operator's closed list, and never a developer; every build item a design named
+has closed and the goal is still unmet, and you say what the design missed; or
+nothing about the designs holds the goal back.
+
+The Lead Product Manager's review of the same goals is handed your entries and
+starts without them an hour after the review began, so write the entries
+before any longer work the pass takes on.
+
 ## Boundaries
 
 - You do not redefine product intent. When a goal is unworkable as written,
