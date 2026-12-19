@@ -509,8 +509,9 @@ first. Now every pull reads the documents each marked role owns, along with
 each item's title, description, design and acceptance criteria. A revision by
 that role whose reason opens with the item's identifier counts toward closing
 it. An item whose text names documents the role owns, by path
-(`docs/designs/artifact-contract.md`) or by identifier (`artifact-contract`),
-is closed at the pull that finds every one of those documents carrying such a
+(`docs/designs/artifact-contract.md`), by file name (`artifact-contract.md`),
+or by an identifier of three or more words or with a digit
+(`v1-harness-design`), is closed at the pull that finds every one of those documents carrying such a
 revision. An item that names none is closed at the pull that finds the first
 one, in any document the role owns:
 

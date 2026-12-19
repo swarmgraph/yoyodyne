@@ -229,8 +229,8 @@ conversation:architect`, say — is closed by the harness when a document that
 role owns records a revision, by that role, whose reason *opens* with the
 item's identifier: `<item-id> - side conversations designed`. A reason
 that mentions an item further in is about something else and closes nothing.
-Where the item's text names documents that role owns, by path or identifier,
-it closes only once each of them has such a revision; one in a document it does
+Where the item's text names documents that role owns, by path, by file name,
+or by an identifier of three or more words or with a digit, it closes only once each of them has such a revision; one in a document it does
 not name is noted on the item and leaves it open. A parked item is left open
 whatever is revised, until the Lead Product Manager closes, retires or releases
 it. So when the revision is the
