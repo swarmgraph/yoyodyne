@@ -10,21 +10,21 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: c88d4bd51befab90b6e418a48b229905ae99de91
+checked_at: 757793ec495ec265c909a480a0022d1a62cd5bd1
 parent: ownership
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:59:21.594951Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. The one link now points to section 6 of the merged stopped runs design, which states the same rule on raising an item's limit on attempts. Nothing else in the section changes.
+    at: 2026-12-19T10:51:45.854618Z
+    reason: 'The fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178, landed in 092edd44) removed ''runs waiting on the forge''s checks'' as a reason a slot is empty and added two reasons that belong to the development manager: a scheduler pull still running, and a free slot the scheduler has not reported as empty. The empty developer slot row now matches internal/ownership/emptyslot.go at main 757793ec. No other row changes.'
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-15T15:59:21.594951Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6099, for document-6099.1 under the automatic approval policy
+    at: 2026-12-19T10:51:45.854618Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6435, for document-6435.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -121,7 +121,7 @@ her pass, and she files it against the registry.
 | account close to its usage limit | nobody, since the limit lifts on the provider's clock |
 | run or conversation stopped or waiting on the provider's capacity | the harness for a run it asks the provider about again, or pulls again once the limit resets; the development manager for a run the refusal stopped; nobody for a refused turn, which is served by asking again once the limit lifts |
 | stall | the harness for a stalled queue, shown as a degraded service once the harness has left it down; for a run whose AI session went silent, the harness the first time and the development manager after that; for new runs refused because uncommitted changes in the main checkout stop them, the Lead Product Manager, to classify the changes as the stale build row says, and never the harness, whose only move is to try again: changes a harness process left behind she files as a defect for the development manager to clear, and changes the operator is making by hand she tells him about in her reply and her pass; never the operator as owner |
-| empty developer slot | for a hold on new work, whoever the hold's own row names; the harness where a rule keeps the ready work out until something ends; the development manager for a slot still counted as taken, for ready work every item of which was passed over, for a free slot beside runs waiting on the forge's checks, and for a cause the scheduler could not name |
+| empty developer slot | for a hold on new work, whoever the hold's own row names; the harness where a rule keeps the ready work out until something ends; the development manager for a slot still counted as taken, for ready work every item of which was passed over, for a scheduler pull still running far longer than a pull takes, for a free slot the scheduler has not reported as empty while nothing on record holds it, and for a cause the scheduler could not name (yoyodyne-ifd.428.178) |
 | stale build | a watch session or supervisor still running an older build than the one main holds: the harness while the session or the supervisor moves itself onto the new build; the development manager when that move is stuck, or when the build of main fails so there is nothing to move onto; the Lead Product Manager when uncommitted changes in the main checkout stop the move, to classify them; the harness when no supervisor is running; never the operator (yoyodyne-ifd.431.13) |
 | stoppage | the harness where it continues the run itself or carries out a decision already recorded; for a run that was writing a document, the role that owns the document; otherwise the development manager |
 | escalation | the role it names; the operator only when it carries a reason from the closed list |
