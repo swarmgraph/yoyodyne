@@ -6,25 +6,27 @@ supports:
     - v1-goals
 covers:
     - internal/repowrite
-checked_at: e273419069bbe743dbfc3e1e33f4239a752a3aad
+    - internal/slack/launch.go
+    - internal/slack/state.go
+checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
 parent: developer-runs
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T22:06:46.097096Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section said its reading was ''under docs/diagnoses'', a folder that no longer exists on main. It now links the second reading of the checks designs at docs/history/diagnoses/yoyodyne-ifd-437-84-4b.md, which is present at main e2734190 and covers this design. Nothing else in the section changes, and the code list is restated unchanged.'
+    at: 2026-12-19T04:39:58.397056Z
+    reason: 'Slack log and Slack state item (yoyodyne-k5w): writes down the November 24 ruling, which was never sent. The process that starts a program often exits first, so a hidden yoyo command copies each started program''s output from a pipe. It runs in its own session, holds no secrets, is never restarted, appends in batches of at most 64 KiB, and writes one stop file then discards if its checks stop it. Programs receive and discard the broken pipe signal rather than ignoring it. The rule covers everything internal/slack/launch.go starts: the Slack service, dashboard, scheduler and supervisor. Build step 1 also moves Slack''s state store onto the confined writer. Rejected: the starter, the program itself, the supervisor, or a named pipe copying the output. Checked against main 981b735c; the code list adds launch.go and state.go.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-08T22:06:46.097096Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5738, for document-5738.1 under the automatic approval policy
+    at: 2026-12-19T04:39:58.397056Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6386, for document-6386.1 under the automatic approval policy
 ---
 # Repository-confined writes: physical containment for every owned writer
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 ## What this is for
 
@@ -37,11 +39,11 @@ A later review of the preserved implementation found two more ways out that a ch
 
 This design is the one boundary that closes the whole class. It serves the goal that safety invariants hold whatever the configuration says: keeping writes inside the repository is not something a project's content should be able to switch off. The standing rule it carries is [repository-writes-are-physically-confined](../decisions/invariants/repository-writes-are-physically-confined.md).
 
-It is the design the recovery of the shared confined writers (yoyodyne-xdj) is built against. Its revision for containment against directory moves and late links is yoyodyne-ifd.437.31. The state directory's part of it comes from the artifact kinds and state root ruling (yoyodyne-ifd.437.26).
+It is the design the recovery of the shared confined writers (yoyodyne-xdj) is built against. Its revision for containment against directory moves and late links is yoyodyne-ifd.437.31. The state directory's part of it comes from the artifact kinds and state root ruling (yoyodyne-ifd.437.26). Who copies a started program's output to its log, and what happens when that copying stops, is ruled for the Slack log and Slack state item (yoyodyne-k5w) in [Output of a child process](#output-of-a-child-process).
 
 ## Where this stands
 
-Read against the code at main 62d9a16a5 (November 21, 2026), from the [second comparison reading of the checks designs against the code](../history/diagnoses/yoyodyne-ifd-437-84-4b.md). Most of this design is a plan, not yet built, and the standing rule is not yet met. This section says exactly what is built; the sections after it say what must be true when the work is finished, and [Build order](#build-order) says how the gap is closed.
+Read against the code at main 62d9a16a5 (November 21, 2026), from the [second comparison reading of the checks designs against the code](../history/diagnoses/yoyodyne-ifd-437-84-4b.md), and the launcher and Slack's state again at main 981b735c (December 18, 2026). Most of this design is a plan, not yet built, and the standing rule is not yet met. This section says exactly what is built; the sections after it say what must be true when the work is finished, and [Build order](#build-order) says how the gap is closed.
 
 Built:
 
@@ -54,8 +56,8 @@ Not built:
 
 - The descriptor walk with openat2 or openat, the checks of the held directory before and after each change, the exchange and no replace renames, link counts, batched appends with checks, the removal holding directory, the platform and filesystem list, and the test hooks.
 - Refusing a symbolic link given as an absolute path: Root follows any link whose target resolves inside the root, absolute ones included. PinnedRoot refuses every symbolically linked directory, which is stricter than this design asks and is allowed.
-- The state directory as a root written only through the confined writer. In internal/runstate, 56 files that are not tests write with plain file calls, and 51 of them never use the confined writer. Among them are the run record store, the conversation records, the intake hold and the reservation lock. Slack's state and several worktree and setup files do the same, and the memory store takes its lock and renames its archive directly.
-- A child's log through a pipe: the Slack service opens its log through the confined writer and then hands the descriptor to the program it starts.
+- The state directory as a root written only through the confined writer. In internal/runstate, 56 files that are not tests write with plain file calls, and 51 of them never use the confined writer. Among them are the run record store, the conversation records, the intake hold and the reservation lock. Slack's state does the same: Store.write in internal/slack/state.go makes its temporary file and renames it with plain file calls, and the store creates its directory with one. Several worktree and setup files do the same, and the memory store takes its lock and renames its archive directly.
+- A child's log through a pipe. The launcher in internal/slack/launch.go opens the log through the confined writer and hands that descriptor to every program it starts: the Slack service, the dashboard, the scheduler, and the supervisor when `yoyo start` detaches it.
 - Never shortening a file in place: Root.Truncate cuts a file in place, and the memory store uses it.
 
 ## The contract
@@ -144,14 +146,35 @@ The batch already written when a link appeared is not undone, because undoing it
 
 ### Output of a child process
 
-A child process the harness starts, such as the Slack service, may have its output kept in a log. The child is never given a descriptor for that log, because a child writing to it directly would skip the checks above. Instead:
+The launcher in internal/slack/launch.go starts programs that must outlive whatever started them: the Slack service, the dashboard, the scheduler, and the supervisor when `yoyo start` detaches it. The process that calls the launcher, such as a short maintenance pass, often exits within seconds. So the process that started a program cannot be the one that copies its output: once it exits, nothing reads the pipe. This rule covers every program that launcher starts, and any program a later change has it start.
 
-1. The child's output goes to a pipe. The child holds the pipe's writing end and nothing that names the log file.
-2. The harness process that started the child reads the pipe and appends what it reads to the log through the primitive, in batches of at most 64 KiB, with the checks before and after each batch.
-3. If the checks stop the appends, the harness keeps reading the pipe and discards what it reads, so the child never blocks on a full pipe. It reports the stop once, naming the log and the reason.
-4. If the harness process copying the pipe ends, the child's further output is lost rather than written unchecked.
+The started program is never given a descriptor for its log, because a program writing to it directly would skip the checks above. Instead, for each program it starts, the launcher:
+
+1. Makes a pipe.
+2. Starts a copying process first: a hidden `yoyo` command, not listed in its help, in a session of its own, so nothing that stops the caller stops it. It is given the pipe's reading end, the log's root and the log's path relative to that root, and nothing else. Its environment carries no tokens or other secrets; only what it needs to find its own files.
+3. Starts the program in a session of its own, with the pipe's writing end as its standard output and standard error, and no descriptor that names the log.
+4. Closes both ends of the pipe it holds, and returns.
+
+The copying process:
+
+- reads the pipe and appends what it reads to the log through the primitive, in batches of at most 64 KiB, with the checks before and after each batch;
+- runs until the pipe closes, which is when the program and every process that inherited its output have ended, and then exits;
+- is never restarted by anything. A program started again gets a new copying process with it.
+
+If the checks stop the appends, the copying process writes one file through the primitive at the log's root, named after the log with `.stopped` added, saying in plain words which log stopped, why, and when. If that write is refused too, it writes nothing more. Either way it keeps reading the pipe and discards what it reads, so the program never blocks on a full pipe. `yoyo doctor` names a log that has such a file.
+
+If the copying process ends while the program runs, the program's next write to its output fails with a broken pipe, and its further output is lost rather than written unchecked. No program the launcher starts ignores the broken pipe signal, because the programs it starts in turn would inherit that and could end up writing into nothing without knowing. A long-running program receives the signal and discards it, so the write returns an error and the program keeps running; it does not stop its work because its log is gone. The next time that program is started, it gets a new copying process and a working log.
 
 Output that a service manager such as launchd writes for a service it runs is the service manager's write, not the harness's, and this design does not cover it; see the deferred list.
+
+Rejected for this:
+
+- **The process that started the program copies its output.** It is often a short pass that exits within seconds, leaving the pipe with no reader.
+- **The program copies its own output.** A crash's last words go to standard error and would be lost with it, and the Slack service holds tokens that the copying code then shares a process with.
+- **The supervisor copies every program's output.** The supervisor is itself started by this launcher, and is restarted for every new build; each restart would cut every program's log at once.
+- **A named pipe in the state directory.** It is a path, which is what this design will not trust, any process as the same user can open it, and a crashed writer leaves it behind to clean up.
+
+### Removing and creating
 
 Removing a file:
 
@@ -205,12 +228,12 @@ Most of those stores do not yet do so; [Build order](#build-order) moves them. U
 
 Each step is one bounded piece of work, verified on its own, in this order:
 
-1. **The Slack service's log goes through a pipe.** The program the Slack service starts is given a pipe; the harness process that started it copies the pipe to the log through the confined writer, as [Output of a child process](#output-of-a-child-process) says. The writer table's row for a child's log runs against it.
+1. **Every program the launcher starts has its output copied from a pipe, and Slack's state writes through the confined writer.** The launcher in internal/slack/launch.go starts a copying process and the program as [Output of a child process](#output-of-a-child-process) says, for every program it starts. The programs it starts receive and discard the broken pipe signal. Slack's state store in internal/slack/state.go makes its directory and writes and renames its files through the confined writer, with the state directory as its root. The writer table's row for a child's log runs against the copying process. This is the Slack log and Slack state item (yoyodyne-k5w), built over internal/repowrite as it stands.
 2. **Shortening a file becomes a replacement.** Root.Truncate is replaced by a write of the kept part as a new file published over the old one, and the memory store uses it. No call that cuts a file in place is left in the package.
 3. **A check in make test lists every direct writer.** It lists each file that is not a test and calls a direct file write (create, rename, open for writing, make directories, remove, truncate) under internal/runstate, internal/slack, internal/gitworktree, internal/cli and internal/home, outside internal/repowrite. The list is kept in the repository and may only shrink: a file added to it fails the check, and a file that no longer writes directly must be taken off it. This is the same kind of check the design for one owner for each guarantee uses.
 4. **The run record store writes through the confined writer,** including its reservation lock and its appends, and leaves the list.
 5. **The conversation records write through the confined writer,** and leave the list.
-6. **The rest of the state directory moves,** in reviewable groups: the intake hold and Slack's state first, then the remaining run state stores a few files at a time, each group leaving the list.
+6. **The rest of the state directory moves,** in reviewable groups: the intake hold first, then the remaining run state stores a few files at a time, each group leaving the list.
 7. **Lock files open through the confined writer's lock call,** including those in the run state stores that already use it for everything else and the worktree lease and registry.
 8. **The confined writer is strengthened to the whole contract:** the descriptor walk on both platforms, the checks of the held directory before and after each change, the exchange and no replace renames, link counts, batched appends with checks, the removal holding directory, refusing an absolute symbolic link, the platform and filesystem list, the conformance rows for moved directories and added links, and the test hooks. This step may be split by kind of change. When it lands, every writer on the moved list is covered at once.
 
@@ -255,7 +278,7 @@ The writers each row runs against are:
 - conversation records;
 - Slack's state;
 - lock files;
-- logs of child processes the harness starts;
+- the copying process for the logs of programs the harness starts;
 - cleanup.
 
 Each writer produces the same safe result, or the same kind of error, for each row. The minimal reproductions of the confirmed escapes are kept as regression tests, separate from the table, so the specific defects that forced this design cannot silently return.
@@ -269,7 +292,7 @@ When the build order is finished:
 - No existing file is written in place except a lock file.
 - New files are created with one link on the root's device and published by a rename. Replacements are published by a swap that can be reversed.
 - Appends check the link count and the held directory before and after each batch, and stop on failure.
-- No descriptor the primitive opened is handed to another process; a child's log is written by the harness from a pipe.
+- No descriptor the primitive opened is handed to another process. A started program's log is written from a pipe by a copying process that holds no secrets, and no program the launcher starts ignores the broken pipe signal.
 - A removal removes only the checked file.
 - The state directory is a root like the others, and its stores write through the primitive.
 - A check in make test refuses any new direct write outside the primitive's package.
@@ -288,6 +311,8 @@ Nothing here is left to a writer's own care or to configuration.
 - **Test hooks compiled only into tests by a build tag.** A test run without the tag would skip the rows for moved directories and added links without saying so, and a skipped row reads as a pass.
 - **Narrowing the standing rule to the writers that already comply.** It would make the rule true by giving up the boundary the brief asks for. The rule stays, and the build order closes the gap.
 - **Strengthening the primitive before moving the writers.** Rejected for the reason given under [Build order](#build-order).
+
+The alternatives rejected for who copies a started program's output are under [Output of a child process](#output-of-a-child-process).
 
 ## When other v1 code may be built
 
