@@ -20,7 +20,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epiccost"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
-	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -379,13 +378,13 @@ type epicStandings struct {
 	// firsts is asked which commit first brought a document to its branch, so
 	// that only a document's first landing finishes a member (epicdocuments.go).
 	firsts DocumentFirstLandings
-	// passes is every pass an event of a named epic started, replies each
-	// role's replies, read once and only where a wait needs them, and answered
+	// reports is the pile, askingOperator the reports that ask the operator for an epic
+	// add or remove, read once and only where a wait needs them, and answered
 	// the key of each step event a role answered by asking the operator for a
 	// command (epicaskedofoperator.go).
-	passes   []epicwake.Pass
-	replies  map[domain.AgentRole][]roleReply
-	answered map[string]bool
+	reports        Reports
+	askingOperator askedReports
+	answered       map[string]bool
 }
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
@@ -397,12 +396,7 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 	s.runs, _ = sources.Runs.(itemRuns)
 	s.budgets, _ = sources.Epics.(EpicBudgets)
 	s.costs, _ = sources.Epics.(EpicCosts)
-	s.replies, s.answered = map[domain.AgentRole][]roleReply{}, map[string]bool{}
-	if wakes, readable := sources.Epics.(EpicWakePasses); readable {
-		// A record that cannot be read leaves each step with its role; the epics'
-		// problems already say it could not be read (EpicWakesRaised).
-		s.passes, _ = wakes.Passes()
-	}
+	s.reports, s.answered = sources.Reports, map[string]bool{}
 	s.steps = readStepRecords(sources)
 	if s.steps.problem != "" {
 		s.problem = joinProblems(s.problem, s.steps.problem)

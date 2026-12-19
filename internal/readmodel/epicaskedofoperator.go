@@ -7,115 +7,139 @@ package readmodel
 // pass (internal/epicwake). Some steps can only be ended by the operator: an
 // item joins or leaves an epic only through `yoyo epic add` or
 // `yoyo epic remove`, which only he, or his assistant, runs. A role that has
-// decided such a step answers by asking for the command in its pass's reply,
-// and nothing typed records that answer. Without reading it, the step stays
-// with the role, every further pass of it is counted as one that did not take
-// the step, and status ends by calling the role's silence a problem while the
-// role is waiting on him.
+// decided such a step records it as a report addressed to no role, naming the
+// epic and carrying the whole command in a field of its own, which the harness
+// checks as it files the report (internal/report, epiccommand.go). Without
+// that record the step stays with the role, every further pass of it is
+// counted as one that did not take the step, and status ends by calling the
+// role's silence a problem while the role is waiting on him.
 //
-// So the replies of the passes the harness started for the step are read, in
-// the conversations of the role they were started for, and a reply quoting an
-// epic add or remove that names the member and its epic hands the step to the
-// operator: the wait is his, quotes the command and says when it was asked.
+// So the latest such report the role owing the step filed about the epic, since
+// the epic was named, hands the step to the operator where its command names
+// the member: the wait is his, quotes the command and says when it was asked.
 // Once it is his, the step is no event of any role's, so no further pass is
-// started for it. A step the role has not answered that way stays with the
-// role, as it always did, and so does one answered by asking for an add or
-// remove the epic already shows made: an add of an item already inside it, or
-// a remove of one already taken out, leaves the operator nothing to run.
+// started for it. It stops being his when he runs the command, when the role
+// files a newer such report about the epic that does not name the member, or
+// when the Lead Product Manager records what became of the report. An add of an
+// item already inside the epic, or a remove of one already taken out, leaves
+// him nothing to run either. What a reply says is never read for this: a reply
+// that only quotes a command moves nothing.
 
 import (
-	"encoding/json"
 	"fmt"
-	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
-	"github.com/mason-bryant/yoyodyne/internal/epicwake"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 )
-
-// EpicWakePasses is every pass a role was started for by an event of a named
-// epic, with the events it was sent (internal/epicwake). It is an optional
-// capability of EpicRecords.
-type EpicWakePasses interface {
-	Passes() ([]epicwake.Pass, error)
-}
-
-func (e epicRecords) Passes() ([]epicwake.Pass, error) {
-	record, err := epicwake.Read(e.stateRoot, e.product)
-	return record.Passes, err
-}
 
 // EpicAskedOfOperator is the command a role asked the operator to run for a
 // step it owed, and when it asked.
 type EpicAskedOfOperator struct {
-	// Role is the role the step was with, which answered.
+	// Role is the role the step was with, which asked.
 	Role domain.AgentRole `json:"role"`
-	// Command is the command as the reply quoted it.
+	// Command is the command as the report carries it.
 	Command string `json:"command"`
-	// AskedAt is when the reply asking for it was recorded, and Conversation
-	// the conversation it is in.
-	AskedAt      time.Time `json:"asked_at"`
-	Conversation string    `json:"conversation"`
+	// AskedAt is when the report asking for it was filed, and Report the
+	// report.
+	AskedAt time.Time `json:"asked_at"`
+	Report  string    `json:"report"`
 }
 
 // Says is the wait in plain words, naming the member.
 func (a EpicAskedOfOperator) Says(member string) string {
-	return fmt.Sprintf("%s waits on the operator to run `%s`, which the %s asked for at %s; only the operator or his assistant can run it",
-		member, a.Command, a.Role.Title(), localMoment(a.AskedAt))
+	return fmt.Sprintf("%s waits on the operator to run `%s`, which the %s asked for at %s (%s); only the operator or his assistant can run it",
+		member, a.Command, a.Role.Title(), localMoment(a.AskedAt), a.Report)
 }
 
-// roleReply is one reply a role's conversation recorded.
-type roleReply struct {
-	conversation string
-	at           time.Time
-	text         string
+// askedReports is the reports that ask the operator for an epic add or remove,
+// with what became of each, read once for a reading.
+type askedReports struct {
+	read    bool
+	asking  []report.Report
+	handled map[string]report.Handling
 }
 
-// askedOfOperator is the wait as the operator's, where the role it is with
-// answered the step by asking for an epic add or remove naming the member, in
-// a reply to a pass the harness started for that step. Every other wait is
-// returned as it is.
+// askedOfOperator is the wait as the operator's, where the latest report the
+// role it is with filed about the epic asks him for an epic add or remove
+// naming the member. Every other wait is returned as it is.
 func (s *epicStandings) askedOfOperator(epic epicscope.Epic, wait EpicWait) (EpicWait, bool) {
 	role, owes := wakesRole(wait.Owner)
-	if !owes || wait.WorkItemID == "" || wait.WorkItemID == epic.WorkItemID || len(s.passes) == 0 {
+	if !owes || wait.WorkItemID == "" || wait.WorkItemID == epic.WorkItemID {
 		return wait, false
 	}
-	key := stepEventKey(epicprogress.Of(epic), role, wait)
-	var asked *EpicAskedOfOperator
-	for _, pass := range s.passes {
-		if pass.Role != role || !slices.Contains(pass.Events, key) {
-			continue
-		}
-		for _, reply := range s.repliesOf(role) {
-			if reply.at.Before(pass.At) || pass.Ended != nil && reply.at.After(pass.Ended.At) {
-				continue
-			}
-			command := epicCommandFor(reply.text, epic.WorkItemID, wait.WorkItemID)
-			if command == "" || s.alreadyDone(epic, command, wait.WorkItemID) || asked != nil && !reply.at.After(asked.AskedAt) {
-				continue
-			}
-			asked = &EpicAskedOfOperator{Role: role, Command: command, AskedAt: reply.at, Conversation: reply.conversation}
-		}
-	}
-	if asked == nil {
+	latest, command, found := s.latestAsked(role, epic)
+	if !found || !command.Names(wait.WorkItemID) || s.alreadyDone(epic, command, wait.WorkItemID) {
 		return wait, false
 	}
+	if _, settled := s.askingOperator.handled[latest.ID]; settled {
+		return wait, false
+	}
+	asked := &EpicAskedOfOperator{Role: role, Command: latest.EpicCommand, AskedAt: latest.RecordedAt, Report: latest.ID}
 	// The operator is named through the registry: adding to an epic or taking
 	// out of one is a step under his own epic mode.
 	owner := resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{
 		Needs: asked.Command, Reason: ownership.OperatorOwnHold, WorkItemID: wait.WorkItemID,
 	}}).Ownership.Owner
-	s.answered[key] = true
+	s.answered[stepEventKey(epicprogress.Of(epic), role, wait)] = true
 	return EpicWait{
 		WorkItemID: wait.WorkItemID, Owner: owner, step: wait.step,
 		Says: asked.Says(s.name(wait.WorkItemID, "")), AskedOfOperator: asked,
 	}, true
+}
+
+// latestAsked is the latest report the role filed about this naming of the
+// epic that asks the operator for an epic add or remove, and its command. A
+// report filed before the epic was last named is about an earlier naming.
+func (s *epicStandings) latestAsked(role domain.AgentRole, epic epicscope.Epic) (report.Report, report.EpicCommand, bool) {
+	s.readAsked()
+	var latest report.Report
+	var command report.EpicCommand
+	found := false
+	for _, filed := range s.askingOperator.asking {
+		parsed, asks := filed.AsksOperator()
+		if !asks || filed.Role != role || parsed.Epic != epic.WorkItemID || filed.RecordedAt.Before(epic.NamedAt) {
+			continue
+		}
+		if found && !filed.RecordedAt.After(latest.RecordedAt) {
+			continue
+		}
+		latest, command, found = filed, parsed, true
+	}
+	return latest, command, found
+}
+
+// readAsked reads the pile once for a reading. A pile, or its handlings, that
+// cannot be read gives nothing, which leaves every step with its role, as it
+// stood before anything here read it; the pile's own line says it could not be
+// read.
+func (s *epicStandings) readAsked() {
+	if s.askingOperator.read {
+		return
+	}
+	s.askingOperator.read = true
+	if s.reports == nil {
+		return
+	}
+	Step(s.ctx, "reading the reports that ask the operator for an epic add or remove")
+	filed, err := s.reports.List()
+	if err != nil {
+		return
+	}
+	handlings, err := s.reports.Handlings()
+	if err != nil {
+		return
+	}
+	for _, each := range filed {
+		if _, asks := each.AsksOperator(); asks {
+			s.askingOperator.asking = append(s.askingOperator.asking, each)
+		}
+	}
+	s.askingOperator.handled = report.Handled(handlings)
 }
 
 // alreadyDone reports an asked command whose effect the epic already shows: an
@@ -124,80 +148,12 @@ func (s *epicStandings) askedOfOperator(epic epicscope.Epic, wait EpicWait) (Epi
 // before the role asked at all, nothing is left for him to do, so the ask hands
 // him nothing and the step stays with the role that owes it, saying what the
 // item waits on.
-func (s *epicStandings) alreadyDone(epic epicscope.Epic, command, member string) bool {
-	switch strings.Fields(command)[2] {
+func (s *epicStandings) alreadyDone(epic epicscope.Epic, command report.EpicCommand, member string) bool {
+	switch command.Verb {
 	case "add":
 		return slices.Contains(s.view.Items(epic), member)
 	case "remove":
 		return epic.TakenOut(member)
 	}
 	return false
-}
-
-// repliesOf is every reply recorded in the role's conversations, read once for
-// a reading. A log that cannot be read gives none, which leaves the step with
-// the role, as it stood before anything here read it.
-func (s *epicStandings) repliesOf(role domain.AgentRole) []roleReply {
-	if replies, read := s.replies[role]; read {
-		return replies
-	}
-	var replies []roleReply
-	events, can := s.conversations.(ConcernEvents)
-	if can {
-		recorded, _ := s.conversations.Recorded()
-		for _, conversation := range recorded {
-			if conversation.Role != role {
-				continue
-			}
-			Step(s.ctx, "reading the "+role.Title()+"'s replies in the log of conversation "+conversation.ConversationID)
-			found, _, err := events.EventsOfType(conversation.ConversationID, execution.EventAgentMessage)
-			if err != nil {
-				continue
-			}
-			for _, event := range found {
-				var message struct {
-					Text string `json:"text"`
-				}
-				if event.Type != execution.EventAgentMessage || json.Unmarshal(event.Payload, &message) != nil {
-					continue
-				}
-				replies = append(replies, roleReply{conversation: conversation.ConversationID, at: event.Timestamp, text: message.Text})
-			}
-		}
-	}
-	s.replies[role] = replies
-	return replies
-}
-
-// epicCommand is an epic add or remove as a reply writes it: up to a closing
-// backquote or the end of the line.
-var epicCommand = regexp.MustCompile("yoyo epic (?:add|remove) [^`\n]+")
-
-// epicCommandFor is the last epic add or remove in a reply whose epic is epic
-// and which names member among its items, as the reply wrote it, and empty
-// where there is none. A command still carrying a placeholder, such as
-// `--words <text>`, is the list of choices copied from what the role was sent
-// rather than a command it asked for, and is not one.
-func epicCommandFor(text, epic, member string) string {
-	found := ""
-	for _, match := range epicCommand.FindAllString(text, -1) {
-		command := strings.TrimRight(strings.TrimSpace(match), ".,;:)")
-		if strings.ContainsAny(command, "<>") {
-			continue
-		}
-		fields := strings.Fields(command)
-		if len(fields) < 5 || fields[3] != epic {
-			continue
-		}
-		for _, item := range fields[4:] {
-			if strings.HasPrefix(item, "-") {
-				break
-			}
-			if strings.TrimRight(item, ".,;:)") == member {
-				found = command
-				break
-			}
-		}
-	}
-	return found
 }
