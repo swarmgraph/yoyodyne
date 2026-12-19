@@ -710,6 +710,11 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 	move, moveKnown := services.SchedulerMove(r.now)
 	supervisorBehind, supervisorPast := services.SupervisorBehind(r.now)
 	supervisorTimed := services != nil && services.Recorded && !record.BehindBy.IsZero()
+	if moveKnown && move.Waiting {
+		// Said whatever the restriction, because it is a fact about the
+		// scheduler rather than a condition of any run.
+		service(string(config.ServiceScheduler)).Move = move.Waits()
+	}
 	for _, reader := range readers {
 		found := service(reader.Service)
 		copied := Copy{PID: reader.PID, Build: reader.Build, StartedAt: reader.StartedAt, ConfigFile: reader.ConfigPath,

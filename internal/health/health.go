@@ -366,6 +366,11 @@ type Service struct {
 	ForcedStop   string    `json:"forced_stop,omitempty"`
 	ForcedStopAt time.Time `json:"forced_stop_at,omitempty"`
 	ForcedStops  int       `json:"forced_stops,omitempty"`
+	// Move is set on the scheduler while a newer build waits for it within its
+	// limit: in plain words, the build waiting and the time the scheduler is to
+	// be on it (readmodel.SchedulerMove.Waits). It is not a condition; once that
+	// time passes the move is one instead, and Move is empty.
+	Move string `json:"move,omitempty"`
 }
 
 // QueueEntry is one entry a merge queue has not finished with: where it is in
