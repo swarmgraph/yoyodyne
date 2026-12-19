@@ -190,6 +190,16 @@ var auditedClosures = []closureSite{
 		Why: "the merge queue settling the item of a change that landed, once the landing is confirmed on the target: one it landed itself (RecordWorkItem), or one found already on the target outside the queue, merged by a person (RecordOutside). Neither the candidate's own checks and review nor a person's merge says whether the change finishes the item, so the developer's claim and the reviewer's approval are read back from the run's durable record, as the sweep reads them for a merge the forge performed; anything that does not discharge goes to settleUndischarged instead.",
 	},
 	{
+		File: "internal/orchestrator/testharness/schedule.go", Declaration: "NewScheduleHarness", Calls: 1,
+		ConsultsDischarge: false, Kind: kindUnrelated,
+		Why: "a test fixture: the scheduler tests' stand-in for the pipeline reports the item it was handed as closed, so a pass has an ending to read without a run. It closes nothing in any tracker; only tests import the package.",
+	},
+	{
+		File: "internal/orchestrator/testharness/scheduleslots.go", Declaration: "NewSlotReplay", Calls: 1,
+		ConsultsDischarge: false, Kind: kindUnrelated,
+		Why: "a test fixture: the developer-slot tests' stand-in for the pipeline reports the item it released as closed, so a pass has an ending to read without a run. It closes nothing in any tracker; only tests import the package.",
+	},
+	{
 		File: "internal/orchestrator/outsidefilequeue.go", Declaration: "(HarnessRunItems) Complete", Calls: 1,
 		ConsultsDischarge: false, Kind: kindUnrelated,
 		Why: "the tracker the merge queue is given, passing a closure on unchanged. For a work item the tracker holds it forwards exactly the closure its caller decided, and the merge queue's only caller is MergeQueueRunCompletion.settleLandedItem, which reads the run's discharge first; for the bookkeeping item of a run that brings a file in, or of a document run, it closes nothing and writes a note on the item the run is for, and for a document run whose landing the queue confirmed it asks documentItemRecorder.complete to close the item the harness filed for that publication, audited below. It decides no closure of its own.",

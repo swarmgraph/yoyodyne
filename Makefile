@@ -462,7 +462,8 @@ DOCCHECK_TESTS = \
 	./internal/contextbundle='^(TestShippedDocumentationNamesDocumentsThisRepositoryHas|TestShippedDocumentationFitsTheBriefingBesideEverythingElse|TestARoleBriefingOnThisRepositoryNamesTheOverview)$$' \
 	./internal/composition='^(TestThisRepositoryIsAllAccountedFor|TestShippedDocumentationNamesEveryGuideInTheListedFolders)$$' \
 	./internal/beads='^(TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne|TestTheReadmeAndTheInstallScriptAgreeOnTheBeadsHome|TestTheDocumentsStateTheRemedyDoctorPrints|TestThisRepositorysTrackerWritesDoNotExport|TestACommitCarryingTheExportCarriesOneTakenJustBeforeIt)$$' \
-	./internal/orchestrator='^(TestNonGoFixtureVerifiesTheLanguageAgnosticInvariant|TestThisRepositoryDeliversThePromotionInvariantToEveryRoleThatCouldBreakIt|TestRunAgainstAProjectRepositoryWithNoneOfTheHarnessFiles|TestTheReliabilitySlotPullsReliabilityWorkFirstAndFallsBackWhenNoneRemains)$$'
+	./internal/orchestrator='^(TestNonGoFixtureVerifiesTheLanguageAgnosticInvariant|TestThisRepositoryDeliversThePromotionInvariantToEveryRoleThatCouldBreakIt|TestRunAgainstAProjectRepositoryWithNoneOfTheHarnessFiles)$$' \
+	./internal/orchestrator/scheduletests='^(TestTheReliabilitySlotPullsReliabilityWorkFirstAndFallsBackWhenNoneRemains)$$'
 
 # The tests that read this checkout -- its documents above all -- and nothing
 # else: what `make test` runs, beside the packages a change touches, for a
