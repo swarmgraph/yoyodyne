@@ -185,9 +185,11 @@ func TestTheReviewersBudgetIsItsOwnCause(t *testing.T) {
 	}
 }
 
-// A publishing failure counts unless the forge's retries ran out, and a spent
-// recovery window is left out only at the forge or the provider. A window that
-// still had room, and one spent at the tracker, count.
+// A publishing failure counts unless the retries ran out at the forge, the
+// tracker write or the catch-up, and a spent recovery window is left out at
+// those and at the provider. A window that still had room counts, and so does
+// one spent at a boundary step 1 does not list, such as reading what the item
+// waits on.
 func TestThePublishingFailureTheHoldLeavesOutIsTheForgesRetriesRunningOut(t *testing.T) {
 	t.Parallel()
 
@@ -205,10 +207,14 @@ func TestThePublishingFailureTheHoldLeavesOutIsTheForgesRetriesRunningOut(t *tes
 		{"publishing failure after the merge confirmation's retries ran out", StopPublish, spentWindow(RetryMergeConfirmation), true},
 		{"publishing failure after pushing the branch ran out of retries", StopPublish, spentWindow(RetryPublishBranch), true},
 		{"publishing failure whose last wait was the tracker's", StopPublish, forgeThenTracker, false},
-		{"publishing failure after catching the target up ran out of retries", StopPublish, spentWindow(RetryCatchUpTarget), false},
+		{"publishing failure after catching the target up ran out of retries", StopPublish, spentWindow(RetryCatchUpTarget), true},
+		{"publishing failure after the tracker write ran out of retries", StopPublish, spentWindow(RetryTrackerWrite), true},
 		{"recovery window spent at the forge", StopRecoveryWindow, spentWindow(RetryOpenPullRequest), true},
 		{"recovery window spent at the provider", StopRecoveryWindow, spentWindow(RetryProviderInvocation), true},
-		{"recovery window spent at the tracker", StopRecoveryWindow, spentWindow(RetryTrackerWrite), false},
+		{"recovery window spent at the tracker write", StopRecoveryWindow, spentWindow(RetryTrackerWrite), true},
+		{"recovery window spent catching the target up", StopRecoveryWindow, spentWindow(RetryCatchUpTarget), true},
+		{"one wait at the tracker write, window not spent", StopRecoveryWindow, []Retry{{Boundary: RetryTrackerWrite, Attempt: 1, DelaySeconds: 1}}, false},
+		{"recovery window spent reading what the item waits on", StopRecoveryWindow, spentWindow(RetryDependencyRead), false},
 		{"publishing failure after the provider's retries ran out", StopPublish, spentWindow(RetryProviderInvocation), false},
 		{"checks failing after the forge's retries ran out", StopChecks, spentWindow(RetryMerge), false},
 	} {

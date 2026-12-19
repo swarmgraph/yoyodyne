@@ -92,9 +92,9 @@ func (m *memoryTracker) Complete(context.Context, string, string) (beads.WorkIte
 
 // A sweep of the Lead Product Manager's is handed the work closed since its last
 // pass with what landed for each, and an item whose landed summary shows a
-// standing goal broken is corrected by a work item admitted at priority 0 that
+// standing goal broken is corrected by a work item admitted at priority 1 that
 // names the closed item, with the audit recorded in the pass's account.
-func TestASweepOverClosedWorkThatBreaksAStandingGoalAdmitsAPriorityZeroCorrection(t *testing.T) {
+func TestASweepOverClosedWorkThatBreaksAStandingGoalAdmitsACorrection(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
@@ -180,13 +180,14 @@ func TestASweepOverClosedWorkThatBreaksAStandingGoalAdmitsAPriorityZeroCorrectio
 		}
 	}
 
-	// The correction was admitted at priority 0, naming the closed item.
+	// The correction named no priority, so it was admitted at priority 1,
+	// naming the closed item.
 	if len(tracker.created) != 1 {
 		t.Fatalf("created = %+v, want one correction; the pass: %+v", tracker.created, fired)
 	}
 	correction := tracker.created[0]
-	if correction.Priority == nil || *correction.Priority != 0 {
-		t.Errorf("correction priority = %v, want 0", correction.Priority)
+	if correction.Priority == nil || *correction.Priority != 1 {
+		t.Errorf("correction priority = %v, want 1", correction.Priority)
 	}
 	if !strings.Contains(correction.Notes, "Corrects closed item example-1: Say why the line is held on the status line") {
 		t.Errorf("correction notes = %q, want the closed item it corrects named", correction.Notes)

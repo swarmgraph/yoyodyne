@@ -217,6 +217,56 @@ func TestAStopsCauseIsOneOfThree(t *testing.T) {
 	}
 }
 
+// A run whose retries ran out writing the tracker, or catching the target
+// branch up, stopped on an outage outside the work: the stop the store writes
+// is outside the work and charged nothing, and the hold on new work leaves it
+// out. A forge time-out keeps that treatment, and a check that failed on the
+// change is still about the work, charged, and counted.
+func TestARunWhoseTrackerWriteOrCatchUpRanOutOfRetriesIsNotCharged(t *testing.T) {
+	t.Parallel()
+
+	stoppedAt := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	spent := func(boundary string) []Retry {
+		retries := spentWindow(boundary)
+		for index := range retries {
+			retries[index].At = stoppedAt.Add(-time.Hour)
+			retries[index].Failure = "connection reset by peer"
+		}
+		return retries
+	}
+	for _, test := range []struct {
+		name    string
+		class   StopClass
+		retries []Retry
+		want    StopCause
+	}{
+		{"the tracker write ran out of retries", StopRecoveryWindow, spent(RetryTrackerWrite), StopCauseOutside},
+		{"the catch-up with the target branch ran out of retries", StopRecoveryWindow, spent(RetryCatchUpTarget), StopCauseOutside},
+		{"publishing failed after the catch-up ran out of retries", StopPublish, spent(RetryCatchUpTarget), StopCauseOutside},
+		{"the forge's merge ran out of retries", StopRecoveryWindow, spent(RetryMerge), StopCauseOutside},
+		{"the provider ran out of retries", StopRecoveryWindow, spent(RetryProviderInvocation), StopCauseOutside},
+		{"a check failed on the change", StopChecks, nil, StopCauseWork},
+	} {
+		store, running := stoppingStore(t)
+		stopped := stopAt(running, stoppedAt, test.class)
+		stopped.Retries = test.retries
+		if err := store.Save(stopped); err != nil {
+			t.Fatalf("%s: Save() error = %v", test.name, err)
+		}
+		stop, found := reload(t, store, running.RunID).CurrentStop()
+		if !found {
+			t.Fatalf("%s: no stop written", test.name)
+		}
+		charged := test.want == StopCauseWork
+		if stop.Cause != test.want || stop.Charged != charged || stop.Unrecognised {
+			t.Errorf("%s: stop cause %q charged %t, want %q charged %t", test.name, stop.Cause, stop.Charged, test.want, charged)
+		}
+		if kept := StopKeptOutOfHoldAfter(test.class, test.retries); kept == charged {
+			t.Errorf("%s: kept out of the hold = %t, want %t", test.name, kept, !charged)
+		}
+	}
+}
+
 // The hold on new work keeps the four stops condition 5 names out of its
 // count.
 func TestTheHoldKeepsOutTheFourNamedStops(t *testing.T) {

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -42,10 +43,10 @@ func sendCorrection(t *testing.T, session *Session) Reply {
 	return reply
 }
 
-// A correction is admitted at priority 0, and its notes name each closed item
-// it corrects and the pass that admitted it, which is what the duplicate check
-// and the bound on a pass's corrections read.
-func TestACorrectionIsAdmittedAtPriorityZeroNamingTheClosedItems(t *testing.T) {
+// A correction that names no priority is admitted at priority 1, and its notes
+// name each closed item it corrects and the pass that admitted it, which is
+// what the duplicate check and the bound on a pass's corrections read.
+func TestACorrectionNamingNoPriorityIsAdmittedAtPriorityOneNamingTheClosedItems(t *testing.T) {
 	t.Parallel()
 
 	tracker := &fakeTracker{all: []beads.WorkItem{{ID: closedItem, Title: "The status line names a held line", Status: "closed"}}}
@@ -56,8 +57,8 @@ func TestACorrectionIsAdmittedAtPriorityZeroNamingTheClosedItems(t *testing.T) {
 		t.Fatalf("action = %#v, created = %d, want the correction admitted", reply.Actions[0], len(tracker.created))
 	}
 	created := tracker.created[0]
-	if created.Priority == nil || *created.Priority != 0 {
-		t.Errorf("priority = %v, want 0", created.Priority)
+	if created.Priority == nil || *created.Priority != 1 {
+		t.Errorf("priority = %v, want 1", created.Priority)
 	}
 	for _, want := range []string{"Corrects closed item yoyodyne-ifd.10: The status line names a held line",
 		"Admitted to correct a broken standing goal on the pass product-manager-sweep#2."} {
@@ -65,8 +66,36 @@ func TestACorrectionIsAdmittedAtPriorityZeroNamingTheClosedItems(t *testing.T) {
 			t.Errorf("notes = %q, want %q", created.Notes, want)
 		}
 	}
-	if !strings.Contains(reply.Actions[0].Summary, "at priority 0") || !strings.Contains(reply.Actions[0].Summary, "correcting the closed work yoyodyne-ifd.10") {
+	if !strings.Contains(reply.Actions[0].Summary, "at priority 1") || !strings.Contains(reply.Actions[0].Summary, "correcting the closed work yoyodyne-ifd.10") {
 		t.Errorf("summary = %q, want the priority and the corrected item said", reply.Actions[0].Summary)
+	}
+}
+
+// A correction is admitted at the priority its creation gives it, whatever that
+// is: whether a defect is priority 0 is the admitting role's decision under the
+// operating rules, not the harness's.
+func TestACorrectionIsAdmittedAtThePriorityItsCreationGives(t *testing.T) {
+	t.Parallel()
+
+	for _, priority := range []string{"0", "2", "3"} {
+		t.Run("priority "+priority, func(t *testing.T) {
+			t.Parallel()
+			tracker := &fakeTracker{all: []beads.WorkItem{{ID: closedItem, Title: "The status line names a held line", Status: "closed"}}}
+			reply := sendCorrection(t, correctionSession(t, tracker, correctionCreate(`"`+closedItem+`"`, `,"priority":`+priority)))
+			if !reply.Actions[0].Applied || len(tracker.created) != 1 {
+				t.Fatalf("action = %#v, created = %d, want the correction admitted", reply.Actions[0], len(tracker.created))
+			}
+			created := tracker.created[0]
+			if created.Priority == nil || strconv.Itoa(*created.Priority) != priority {
+				t.Errorf("priority = %v, want %s", created.Priority, priority)
+			}
+			if !strings.Contains(created.Notes, "Corrects closed item yoyodyne-ifd.10") {
+				t.Errorf("notes = %q, want the closed item named", created.Notes)
+			}
+			if !strings.Contains(reply.Actions[0].Summary, "at priority "+priority) {
+				t.Errorf("summary = %q, want priority %s said", reply.Actions[0].Summary, priority)
+			}
+		})
 	}
 }
 
@@ -120,10 +149,11 @@ func TestAPassAdmitsAtMostThreeCorrections(t *testing.T) {
 	}
 }
 
-// A correction corrects closed work at priority 0: one naming open or unknown
-// work is refused before anything is created, and one asking for another
-// priority, or naming an item twice, is refused before it is carried out.
-func TestACorrectionOfOpenWorkOrAtAnotherPriorityIsRefused(t *testing.T) {
+// A correction corrects closed work: one naming open or unknown work is refused
+// before anything is created, and one naming an item twice, or naming something
+// that is not an item, is refused before it is carried out. Asking for a
+// priority is not among what is refused.
+func TestACorrectionOfOpenWorkOrOfMalformedItemsIsRefused(t *testing.T) {
 	t.Parallel()
 
 	for name, test := range map[string]struct {
@@ -150,9 +180,8 @@ func TestACorrectionOfOpenWorkOrAtAnotherPriorityIsRefused(t *testing.T) {
 		action TrackerAction
 		want   string
 	}{
-		"other priority": {TrackerAction{Action: actionCreate, Corrects: []string{closedItem}, Priority: &two}, "admitted at priority 0"},
-		"named twice":    {TrackerAction{Action: actionCreate, Corrects: []string{closedItem, closedItem}}, "names yoyodyne-ifd.10 twice"},
-		"not an item":    {TrackerAction{Action: actionUpdate, Corrects: []string{"not an id!"}}, "corrects[0]"},
+		"named twice": {TrackerAction{Action: actionCreate, Corrects: []string{closedItem, closedItem}}, "names yoyodyne-ifd.10 twice"},
+		"not an item": {TrackerAction{Action: actionUpdate, Corrects: []string{"not an id!"}}, "corrects[0]"},
 	} {
 		problems := test.action.correctionProblems()
 		said := ""
@@ -161,6 +190,13 @@ func TestACorrectionOfOpenWorkOrAtAnotherPriorityIsRefused(t *testing.T) {
 		}
 		if !strings.Contains(said, test.want) {
 			t.Errorf("%s: problems = %q, want %q", name, said, test.want)
+		}
+	}
+	for _, priority := range []int{0, two, 4} {
+		asked := priority
+		action := TrackerAction{Action: actionCreate, Corrects: []string{closedItem}, Priority: &asked}
+		if problems := action.correctionProblems(); len(problems) != 0 {
+			t.Errorf("a correction at priority %d: problems = %v, want none", priority, problems)
 		}
 	}
 }

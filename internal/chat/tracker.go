@@ -605,7 +605,7 @@ type TrackerAction struct {
 	DistinctFrom *Distinction `json:"distinct_from,omitempty"`
 	// Corrects names the closed items a correction for a broken standing goal corrects, and
 	// is taken by a creation and by an update. A creation carrying it is admitted
-	// at priority 0, matched by the duplicate check against every correction that
+	// at the priority it names, or at priority 1 where it names none, matched by the duplicate check against every correction that
 	// already names one of the same items, and counted against the bound on how
 	// many corrections one pass admits; an update carrying it widens a
 	// correction already admitted to name the further closed items it covers.
@@ -2355,8 +2355,8 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		}
 		priority := action.Priority
 		if len(corrected) > 0 && priority == nil {
-			zero := 0
-			priority = &zero
+			fallback := correctionDefaultPriority
+			priority = &fallback
 		}
 		// A done-condition no run may satisfy is refused before the item exists,
 		// which is the only moment refusing it costs a sentence rather than a run.
