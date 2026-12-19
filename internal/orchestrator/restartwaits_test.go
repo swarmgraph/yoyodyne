@@ -903,11 +903,14 @@ func (q *dueMoveQueues) TakeHeld(context.Context) MergeQueueHeldPass { return Me
 // no queue starts a new candidate check, so the wait always ends, and the
 // session restarts once the running check has finished
 // (docs/designs/management-and-supervision.md, part 2 of the ruling on moves
-// onto a new build).
+// onto a new build). A run is in progress throughout, because a session
+// winding down with no run going starts no queue pass at all, so only with one
+// does a second queue get to ask for a new check while the move is due.
 func TestADueMoveLetsARunningQueueCheckFinishAndStartsNoNewOne(t *testing.T) {
 	t.Parallel()
 
-	harness := newScheduleHarness()
+	const id = "yoyodyne-developing"
+	harness := newScheduleHarness(readyItems(id)...)
 	harness.drainLimit = 15 * time.Minute
 	harness.poll = 5 * time.Millisecond
 	deployment := &deployedOver{}
@@ -920,7 +923,7 @@ func TestADueMoveLetsARunningQueueCheckFinishAndStartsNoNewOne(t *testing.T) {
 		release:  make(chan struct{}),
 		at:       harness.clock,
 	}
-	harness.onSleep = func(*scheduleHarness, int) bool { return true }
+	var seated atomic.Bool
 	var stage atomic.Int32
 	var pullsPast atomic.Int32
 	harness.onPull = func(h *scheduleHarness, pulls int) {
@@ -935,10 +938,10 @@ func TestADueMoveLetsARunningQueueCheckFinishAndStartsNoNewOne(t *testing.T) {
 		case 1:
 			// The session reads whether a build was installed over it before it
 			// opens each pull, so by this pull the move is due. Only now does the
-			// second queue have work: inside the bound it asks to start its
-			// candidate's check and is refused, because the move is due.
+			// second queue have work: inside the bound, with the run going, it
+			// asks to start its candidate's check and is refused.
 			queues.deployed.Store(true)
-			if queues.laterAsked.Load() == 0 {
+			if !seated.Load() || queues.laterAsked.Load() == 0 {
 				return
 			}
 			// Then a minute past the bound and the ceiling a run's check is held
@@ -958,12 +961,26 @@ func TestADueMoveLetsARunningQueueCheckFinishAndStartsNoNewOne(t *testing.T) {
 			close(queues.release)
 		}
 	}
+	harness.hostedRun = func(ctx context.Context, h *scheduleHarness, id string) (Outcome, error) {
+		h.mu.Lock()
+		state := h.inFlight[id]
+		state.Phase = runstate.PhaseDeveloping
+		h.inFlight[id] = state
+		h.mu.Unlock()
+		seated.Store(true)
+		<-ctx.Done()
+		var drained RedeployDrain
+		if !errors.As(context.Cause(ctx), &drained) {
+			return Outcome{WorkItemID: id, Status: runstate.StatusCancelled}, nil
+		}
+		return Outcome{WorkItemID: id, Status: runstate.StatusRunning, Paused: true, RedeployStop: &runstate.RedeployStop{At: drained.At, Phase: runstate.PhaseDeveloping, BoundSeconds: int64(drained.Bound / time.Second), SessionID: drained.SessionID}}, nil
+	}
 	open := func(ctx context.Context) (Pull, error) {
 		pull, err := harness.open(ctx)
 		pull.MergeQueues = queues
 		return pull, err
 	}
-	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment}
+	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment, queueStepGrace: 20 * time.Millisecond}
 	schedule, err := scheduleWithin(scheduler, time.Minute)
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)
@@ -972,13 +989,10 @@ func TestADueMoveLetsARunningQueueCheckFinishAndStartsNoNewOne(t *testing.T) {
 		t.Fatalf("stopped = %q at stage %d, want the session restarted once the queue check ended: %s", schedule.Stopped, stage.Load(), schedule.Render())
 	}
 	if stage.Load() != 3 {
-		t.Fatalf("the session restarted before the running queue check ended (stage %d)", stage.Load())
+		t.Fatalf("the session restarted before the running queue check ended (stage %d, second queue asked %d times)", stage.Load(), queues.laterAsked.Load())
 	}
 	if queues.checkStopped.Load() || !queues.landed.Load() {
 		t.Fatal("the queue check running when the move fell due did not finish")
-	}
-	if queues.laterAsked.Load() == 0 {
-		t.Fatal("the second queue never asked to start a check, so the test proves nothing about new checks")
 	}
 	if queues.laterBegun.Load() {
 		t.Fatal("a new candidate check started while the move was due")
