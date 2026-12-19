@@ -1115,7 +1115,7 @@ func AuditContract() string {
 		"",
 		`"audits":[{"item":"beads-id","goals":["each standing goal you checked it against"],"finding":"met|broken","detail":"where the landed work breaks the goal (broken only)","correction":"the beads-id admitted or widened to correct it","deferred":true}]`,
 		"",
-		`A "broken" finding says where in "detail", and carries exactly one of "correction" — the correction you admitted at priority 0 naming the closed item in "corrects", or the open correction you widened to it — or "deferred": true. One pass admits at most ` + maxCorrectionsText + ` corrections: take the violations shared by the most closed items first, widen an open correction rather than filing a second, and mark the rest deferred so the next pass takes them. A "met" finding carries neither.`,
+		`A "broken" finding says where in "detail", and carries exactly one of "correction" — the correction you admitted, at the priority you gave it or at priority 1 where you gave none, naming the closed item in "corrects", or the open correction you widened to it — or "deferred": true. One pass admits at most ` + maxCorrectionsText + ` corrections: take the violations shared by the most closed items first, widen an open correction rather than filing a second, and mark the rest deferred so the next pass takes them. A "met" finding carries neither.`,
 	}, "\n")
 }
 

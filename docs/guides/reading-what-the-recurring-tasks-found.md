@@ -317,8 +317,10 @@ stopped, so nothing closed is skipped for a listing being full. She checks each
 one against every standing goal and records it in the pass's account under
 `audits`: the goals checked, `met` or `broken`, and for a violation where it
 breaks the goal and either the correction or `deferred`. For each violation she
-admits a correction: a work item at priority 0 whose `corrects` names the closed
-items it corrects. Three things keep that from filling the front of the queue
+admits a correction: a work item whose `corrects` names the closed items it
+corrects. Its priority is hers to give, as the operating rules give it for any
+defect, so a rewording is not priority 0, and a correction she gives none is
+admitted at priority 1. Three things keep corrections from filling the queue
 every cadence. The duplicate check matches a correction against every
 correction that already names one of the same closed items, so one violation
 across several closed items or several passes is one item, widened by an

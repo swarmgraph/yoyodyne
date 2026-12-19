@@ -385,7 +385,7 @@ func TestScaffoldedRecurringExampleLoadsWhenUncommented(t *testing.T) {
 		"Third, audit the work closed since your last pass",
 		"against every standing goal",
 		"audits",
-		`priority 0 naming the closed items it corrects in "corrects"`,
+		`admit a correction naming the closed items it corrects in "corrects", at the priority the operating rules give the defect (1 unless it meets the rule for priority 0)`,
 		"widen the open correction",
 		"At most three corrections a pass, taking the violation shared by the most closed items first; mark the rest deferred.",
 		"a program manager whose lane is a standing goal already audited an item",
