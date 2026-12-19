@@ -407,7 +407,11 @@ target carries the approved head, or the run's own pull request reads as merged
 with the approved head as its head and its merge commit is on the target — a
 change merged by hand while the queue was stopped on it — the entry leaves the
 queue as landed instead, the run ends landed, and its work item is settled as
-after any landing, with nothing asked of the development manager. Where the
+after any landing, with nothing asked of the development manager. The target is
+first brought up to date from the remote, and the change counts as on it however
+many merges have landed above it since; where your local copy of the target
+cannot be moved onto the remote's, such as for uncommitted work in your
+checkout, the remote's target as fetched is read instead. Where the
 target does not show the change, the hand-back's reason says what was found,
 such as a pull request that reads as merged with nothing of it on the target.
 A hand-back whose work item is already closed leaves the item closed and says

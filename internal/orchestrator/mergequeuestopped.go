@@ -435,10 +435,20 @@ type reachedTarget struct {
 // history, which is how a squash merge shows. Only the target confirms a
 // landing; a pull request that reads as merged with nothing on the target to
 // show for it is not one.
+//
+// The target is brought up to date from the remote first, and a commit counts
+// as on it however many commits have landed above it since. Where the local
+// copy could not be moved onto the remote's, the remote tip that was fetched
+// is read as well, since that is the target the forge merged into.
 func (q *queuePromotion) reachedTarget(ctx context.Context) reachedTarget {
 	target, head := q.key.TargetBranch, q.entry.Head()
-	freshness := q.catchUpTarget(ctx)
+	freshness, remoteTip := q.catchUpTarget(ctx)
+	// onlyOnRemote is the last commit asked about being found on the fetched
+	// remote tip and not on the local copy, which is then the commit that
+	// carries it.
+	onlyOnRemote := false
 	holds := func(commit string) (bool, string) {
+		onlyOnRemote = false
 		if !fullCommitID.MatchString(commit) {
 			return false, fmt.Sprintf("%q is not a full commit id", commit)
 		}
@@ -446,9 +456,19 @@ func (q *queuePromotion) reachedTarget(ctx context.Context) reachedTarget {
 		if err != nil {
 			return false, fmt.Sprintf("whether %s carries %s could not be read (%v)", target, commit, err)
 		}
+		if !held && remoteTip != "" {
+			if onRemote, err := q.p.Lander.CommitCarries(ctx, remoteTip, commit); err == nil && onRemote {
+				onlyOnRemote = true
+				return true, ""
+			}
+		}
 		return held, ""
 	}
 	headHeld, headProblem := holds(head)
+	headCarrier := ""
+	if onlyOnRemote {
+		headCarrier = remoteTip
+	}
 	var said []string
 	if headProblem != "" {
 		said = append(said, headProblem)
@@ -487,7 +507,7 @@ func (q *queuePromotion) reachedTarget(ctx context.Context) reachedTarget {
 		}
 	}
 	if headHeld {
-		return reachedTarget{landed: true, how: fmt.Sprintf("%s already carries the approved head %s, put there outside the merge queue", target, head)}
+		return reachedTarget{landed: true, carrying: headCarrier, how: fmt.Sprintf("%s already carries the approved head %s, put there outside the merge queue", target, head)}
 	}
 	if headProblem == "" {
 		said = append([]string{fmt.Sprintf("%s does not carry the approved head %s", target, head)}, said...)
@@ -499,24 +519,32 @@ func (q *queuePromotion) reachedTarget(ctx context.Context) reachedTarget {
 // before the target is read for a hand merge, because a merge made on the
 // forge is on the remote before it is on the local copy. It says in plain
 // words how that went, for the reason given when the change is still not
-// found. A copy that could not be brought up to date is read as it stands.
-func (q *queuePromotion) catchUpTarget(ctx context.Context) string {
+// found. A copy that could not be brought up to date is read as it stands, and
+// where the remote's tip was fetched without the copy being moved onto it, that
+// tip is returned too, to be read beside the copy; it is empty otherwise.
+func (q *queuePromotion) catchUpTarget(ctx context.Context) (string, string) {
 	target := q.key.TargetBranch
 	lease, err := q.p.Pipeline.Store.LeasePromotion(ctx, target)
 	if err != nil {
-		return fmt.Sprintf("%s could not be brought up to date from the remote first, because the turn to move it was not available (%v)", target, err)
+		return fmt.Sprintf("%s could not be brought up to date from the remote first, because the turn to move it was not available (%v)", target, err), ""
 	}
 	defer func() { _ = lease.Release() }()
 	catchup, err := q.p.Lander.CatchUpTarget(ctx, target)
 	switch {
 	case err != nil:
-		return fmt.Sprintf("%s could not be brought up to date from the remote first (%v)", target, err)
+		return fmt.Sprintf("%s could not be brought up to date from the remote first (%v)", target, err), ""
 	case catchup.Held != "":
-		return fmt.Sprintf("%s was not brought up to date from the remote first: %s", target, catchup.Held)
+		// A held catch-up has fetched the remote's tip only when it got as far as
+		// comparing the two; one held before that names no tip it has.
+		fetched := ""
+		if catchup.RemoteCommit != "" && catchup.RemoteCommit != catchup.LocalCommit {
+			fetched = catchup.RemoteCommit
+		}
+		return fmt.Sprintf("%s was not brought up to date from the remote first: %s", target, catchup.Held), fetched
 	case catchup.Advanced:
-		return fmt.Sprintf("%s was brought up to date from the remote first, to %s", target, catchup.RemoteCommit)
+		return fmt.Sprintf("%s was brought up to date from the remote first, to %s", target, catchup.RemoteCommit), ""
 	}
-	return fmt.Sprintf("%s was brought up to date from the remote first and was already current", target)
+	return fmt.Sprintf("%s was brought up to date from the remote first and was already current", target), ""
 }
 
 // releaseLandedOutside ends the turn of an entry whose approved commit the

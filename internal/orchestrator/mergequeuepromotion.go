@@ -65,6 +65,10 @@ import (
 type MergeQueueLander interface {
 	TargetCommit(ctx context.Context, branch string) (string, error)
 	TargetHolds(ctx context.Context, branch, commit string) (bool, error)
+	// CommitCarries is TargetHolds asked of a commit: the remote target's tip a
+	// catch-up fetched but could not move the local branch onto
+	// (mergequeuestopped.go).
+	CommitCarries(ctx context.Context, tip, commit string) (bool, error)
 	// MergeTree merges head onto base in memory; a conflict is a
 	// *gitworktree.QueueCandidateConflict (mergequeueconflicts.go).
 	MergeTree(ctx context.Context, base, head string) (string, error)

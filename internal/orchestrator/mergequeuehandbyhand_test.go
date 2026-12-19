@@ -8,10 +8,15 @@ package orchestrator
 
 import (
 	"context"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -205,4 +210,122 @@ func TestAHandMergeOnTheRemoteButNotYetOnTheLocalTargetEndsAsLanded(t *testing.T
 	if !f.tracker.Closed || f.tracker.Blocked || repair.count() != 0 {
 		t.Fatalf("item closed %v, blocked %v, repairs %d; want it settled as landed", f.tracker.Closed, f.tracker.Blocked, repair.count())
 	}
+}
+
+// A hand merge with another merge landed on top of it at once, the second
+// arriving on the remote between the harness looking main up and fetching it:
+// main is read again, and the change is confirmed because main contains the
+// merge commit, however far main has moved past it.
+func TestAHandMergeWithAnotherMergeOnTopWhileMainIsReadEndsAsLanded(t *testing.T) {
+	t.Parallel()
+
+	f, _ := queueStoppedOnMerge(t)
+	base := f.local("main")
+	runPipelineGit(t, f.repository, "merge", "--no-ff", "-m", "Merge pull request #1926", f.head)
+	merged := f.local("main")
+	runPipelineGit(t, f.repository, "push", f.remote, "main")
+	// The next merge on top is made elsewhere, so the local copy never has it.
+	runPipelineGit(t, f.repository, "switch", "-c", "next", merged)
+	writeQueueFile(t, f.repository, "next.txt", "the next change\n")
+	runPipelineGit(t, f.repository, "add", "next.txt")
+	runPipelineGit(t, f.repository, "commit", "-m", "Merge pull request #1927")
+	onTop := f.local("next")
+	runPipelineGit(t, f.repository, "switch", "main")
+	runPipelineGit(t, f.repository, "reset", "--hard", base)
+	runPipelineGit(t, f.repository, "branch", "-D", "next")
+
+	runner := &movingTargetRunner{delegate: execution.OSProcessRunner{}, beforeFirstFetch: func() {
+		runPipelineGit(t, f.repository, "push", f.remote, onTop+":refs/heads/main")
+	}}
+	f.lander.Manager = handMergeLander(t, f.repository, runner)
+	repair := f.runPullRequestReads(publish.PullRequest{Number: 1926, State: "MERGED", Merged: true, MergeCommit: merged, HeadCommit: f.head})
+
+	f.handBackByHand("merged by hand as #1926")
+	handback := f.landing().Handback
+	if handback == nil || handback.Continuation != runstate.MergeQueueLandedOutside || handback.TargetBase != merged {
+		t.Fatalf("handback = %#v, want the entry landed at %s", handback, merged)
+	}
+	if runner.fetches < 2 {
+		t.Fatalf("main fetched %d times, want the moved main read again", runner.fetches)
+	}
+	if f.local("main") != onTop {
+		t.Fatalf("main = %s, want it brought up to date to %s", f.local("main"), onTop)
+	}
+	saved := f.run.latest()
+	if saved.Integration == nil || saved.Status == runstate.StatusFailed || saved.StopClass != "" {
+		t.Fatalf("run status %s, stop %q, integration %#v; want it landed with no stop", saved.Status, saved.StopClass, saved.Integration)
+	}
+	if !f.tracker.Closed || f.tracker.Blocked || repair.count() != 0 || len(repair.reported) != 0 {
+		t.Fatalf("item closed %v, blocked %v, repairs %d; want it settled as landed with nothing charged", f.tracker.Closed, f.tracker.Blocked, repair.count())
+	}
+}
+
+// A hand merge on the remote that the local copy of main cannot be moved onto,
+// because uncommitted work in the primary checkout is in the way: the remote's
+// main, once fetched, is what the forge merged into, so the change is
+// confirmed on it and the local copy is left as it is.
+func TestAHandMergeTheLocalTargetCannotFollowIsConfirmedOnTheFetchedRemote(t *testing.T) {
+	t.Parallel()
+
+	f, _ := queueStoppedOnMerge(t)
+	base := f.local("main")
+	runPipelineGit(t, f.repository, "merge", "--no-ff", "-m", "Merge pull request #1926", f.head)
+	merged := f.local("main")
+	runPipelineGit(t, f.repository, "push", f.remote, "main")
+	runPipelineGit(t, f.repository, "reset", "--hard", base)
+	// Somebody's unsaved file where the merge would write one.
+	writeQueueFile(t, f.repository, "feature.txt", "somebody's unsaved work\n")
+	repair := f.runPullRequestReads(publish.PullRequest{Number: 1926, State: "MERGED", Merged: true, MergeCommit: merged, HeadCommit: f.head})
+
+	f.handBackByHand("merged by hand as #1926")
+	handback := f.landing().Handback
+	if handback == nil || handback.Continuation != runstate.MergeQueueLandedOutside || handback.TargetBase != merged {
+		t.Fatalf("handback = %#v, want the entry landed at %s", handback, merged)
+	}
+	if f.local("main") != base {
+		t.Fatalf("main = %s, want the local copy left at %s", f.local("main"), base)
+	}
+	if !f.tracker.Closed || f.tracker.Blocked || repair.count() != 0 {
+		t.Fatalf("item closed %v, blocked %v, repairs %d; want it settled as landed", f.tracker.Closed, f.tracker.Blocked, repair.count())
+	}
+}
+
+// movingTargetRunner moves the remote target once, just before the first
+// fetch, which is the remote moving between the lookup of its tip and the
+// fetch of it.
+type movingTargetRunner struct {
+	delegate         execution.ProcessRunner
+	beforeFirstFetch func()
+	fetches          int
+}
+
+func (r *movingTargetRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if slices.Contains(command.Args, "fetch") {
+		r.fetches++
+		if move := r.beforeFirstFetch; move != nil {
+			r.beforeFirstFetch = nil
+			move()
+		}
+	}
+	return r.delegate.Run(ctx, command, observer)
+}
+
+// handMergeLander is a worktree manager over the fixture's repository whose
+// git commands go through runner.
+func handMergeLander(t *testing.T, repository string, runner execution.ProcessRunner) *gitworktree.Manager {
+	t.Helper()
+	manager, err := gitworktree.New(gitworktree.Options{
+		Runner:                  runner,
+		RepositoryRoot:          repository,
+		WorktreeRoot:            filepath.Join(t.TempDir(), "worktrees"),
+		Remote:                  "origin",
+		AllowedPrimaryChanges:   []string{".beads/interactions.jsonl", ".beads/issues.jsonl"},
+		HarnessWriteDirectories: []string{beads.HarnessWritePath},
+		CurrentExports:          []string{".beads/issues.jsonl"},
+		Timeout:                 testGitBudget,
+	})
+	if err != nil {
+		t.Fatalf("gitworktree.New() error = %v", err)
+	}
+	return manager
 }

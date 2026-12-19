@@ -344,6 +344,11 @@ why:
   [chooses no work](../git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge)
   until a `yoyo reconcile` finds the branches converged.
 
+A remote branch that moves while the catch-up is reading it — another merge
+landing on top a moment after the one being looked for — is not a reason to
+hold: the harness reads it again, a few times at most, and catches up to where
+it now stands, which carries everything the earlier tip did.
+
 A merge that landed after its run had finished, and any catch-up that was held,
 are swept by `yoyo reconcile`, which also removes the leftover local branches of
 settled runs whose work the target already carries. Catching a branch up takes
