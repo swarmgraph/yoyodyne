@@ -241,7 +241,7 @@ func (s Selection) Validate() error {
 		}
 	}
 	if s.StartDecision != "" {
-		if _, keyed := StartDecisionItem(s.StartDecision); !keyed {
+		if _, keyed := StartDecisionItem(s.StartDecision); !keyed || len(s.StartDecision) > MaxTriageDecisionSupersededBytes {
 			problems = append(problems, fmt.Errorf("selection start decision %q is not a start decision's key", s.StartDecision))
 		}
 	}

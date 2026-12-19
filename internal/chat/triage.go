@@ -133,6 +133,10 @@ const (
 	// and keeps its branch. It is how she clears one before the week after which
 	// the harness clears it by itself.
 	decisionRetireKeptChange = runstate.TriageDecisionRetireKeptChange
+	// decisionStart starts one ready item that has never had a run, into the
+	// next free developer slot, without the scheduler's listing of ready work.
+	// It names the item and no run.
+	decisionStart = runstate.TriageDecisionStart
 	// decisionStop stops a run still in flight whose work is superseded,
 	// narrowed, or mis-launched, with its change preserved. It names a run that
 	// has not stopped, which is the one way it differs from every decision above.
@@ -287,6 +291,7 @@ var triageVerbs = map[string]string{
 	// needs; this is the entry the vocabulary check reads.
 	decisionRetireRaise:      "Triaged: its unmeetable raise retired, the raising run's change moot under the amended item",
 	decisionRetireKeptChange: "Triaged: its kept change retired; the harness closes its pull request at its next maintenance pass and keeps its branch",
+	decisionStart:            "Triaged: to be started directly, into the next free developer slot, without the scheduler's listing of ready work",
 	// The crossing's own sentence is built where it is recorded rather than taken
 	// from here, because which cap was crossed and which of the five crossings this
 	// was are the whole of what makes the note answerable. This is the fallback
@@ -484,6 +489,10 @@ func (a TrackerAction) triageProblems() []error {
 			decision, strings.Join(triageDecisions, ", ")))
 	}
 	switch run := strings.TrimSpace(a.Run); {
+	case strings.TrimSpace(a.Decision) == decisionStart:
+		if run != "" {
+			problems = append(problems, fmt.Errorf("triage %q names the item to start and no run: it is for an item that has never had a run, and a stopped run is decided with a rerun", decisionStart))
+		}
 	case run == "" && a.decidesDocument():
 		problems = append(problems, fmt.Errorf("triage %q requires \"run\", the stopped document publication's run the docket entry names", strings.TrimSpace(a.Decision)))
 	case run == "" && a.decidesCleanup():
@@ -903,6 +912,10 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 	}
 	if err := s.refuseDocumentRun(ctx, decision, run); err != nil {
 		outcome.refused(err)
+		return
+	}
+	if decision == decisionStart {
+		s.carryOutStartDecision(ctx, outcome, id)
 		return
 	}
 	if run == "" {

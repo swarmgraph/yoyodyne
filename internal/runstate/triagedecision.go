@@ -646,7 +646,7 @@ func validTriageDecision(decision string) error {
 	case TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
-		TriageDecisionRetireKeptChange:
+		TriageDecisionRetireKeptChange, TriageDecisionStart:
 		return nil
 	default:
 		return fmt.Errorf("%q is not a triage decision; the decisions are %s",

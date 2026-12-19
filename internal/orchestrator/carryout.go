@@ -140,6 +140,13 @@ type CarryOutRerunner interface {
 	Rerun(ctx context.Context, request RerunRequest) (RerunResult, error)
 }
 
+// CarryOutStarts lists the standing start decisions and carries one out. It is
+// satisfied by ItemStarter.
+type CarryOutStarts interface {
+	Standing() ([]runstate.StandingStart, error)
+	Start(ctx context.Context, request StartRequest) (StartResult, error)
+}
+
 // CarryOutRepairer re-enters the repair loop of a stopped run whose stoppage was
 // decided a repair. It is satisfied by RepairContinuer.
 type CarryOutRepairer interface {
@@ -271,6 +278,10 @@ type CarryOut struct {
 	// give back (claimgiveback.go). Optional: a carry-out wired without it leaves
 	// such a decision for `yoyo triage give-back`.
 	ClaimGiver *ClaimGiver
+	// Starts carries out the development manager's decisions to start an item
+	// directly (startitem.go). Optional: a carry-out wired without it starts
+	// nothing for such a decision, which stands until one that is wired does.
+	Starts CarryOutStarts
 	// Holds is the operator's pause over everything the harness spends. Optional,
 	// and a carry-out wired without one is one nothing can pause, which is what
 	// every provider invocation was before the switch existed.
@@ -785,6 +796,29 @@ func (c CarryOut) read() (carryOutReading, error) {
 			}
 		}
 	}
+	// A start decision answers no stop, so it is read from its own standing
+	// record rather than walked from the docket, oldest first. An item with a run
+	// in flight is left for that run to end: the next sweep finds the decision
+	// answered by it, and the carry-out settles it so.
+	if c.Starts != nil {
+		standing, err := c.Starts.Standing()
+		if err != nil {
+			problems = append(problems, fmt.Errorf("read the standing decisions to start an item directly: %w", err))
+		}
+		for _, start := range standing {
+			if _, busy := inFlight[start.WorkItemID]; busy {
+				continue
+			}
+			reading.tasks = append(reading.tasks, CarryOutTask{
+				WorkItemID: start.WorkItemID,
+				RunID:      start.Decision.RunID,
+				DocketKey:  start.Decision.RunID,
+				Decision:   runstate.TriageDecisionStart,
+				Reason:     start.Decision.Reason,
+				DecidedAt:  start.Decision.DecidedAt,
+			})
+		}
+	}
 	// A re-arm is fired on its own path, and what that path holds back is written
 	// down here with everything else the sweep holds back, so a re-arm no pass
 	// attempts is as visible on the item as a re-run no pass attempts.
@@ -851,6 +885,11 @@ func (c CarryOut) RecordUnattempted(ctx context.Context, poll time.Duration, pas
 	}
 	for _, held := range candidates {
 		task := held.task
+		// A start decision is its own record of what is owed, and keeps no
+		// findings about attempts beside it (startitem.go).
+		if task.Decision == runstate.TriageDecisionStart {
+			continue
+		}
 		if (task.Decision == "repair" || task.Decision == "rerun") && !heldByItsItem(held.gate) {
 			if err := recordSchedulingWait(ctx, c.Notes, task.WorkItemID, runstate.PassedOverAwaitingCarryOut, carryOutWaitReason(ctx, c.Notes, held.why), now); err != nil {
 				problems = append(problems, err)
@@ -1315,6 +1354,9 @@ func (c CarryOut) Carry(ctx context.Context, task CarryOutTask) (account Carried
 			fmt.Sprintf("the operator has paused everything the harness spends on a provider, since %s", hold.HeldAt.UTC().Format(time.RFC3339)),
 			"`yoyo resume` lifting the pause; nothing was spent and the decision still stands"), Outcome{}, nil
 	}
+	if task.Decision == runstate.TriageDecisionStart {
+		return c.startItem(ctx, task, carried)
+	}
 	counters, err := c.Decisions.Counters(task.WorkItemID)
 	if err != nil {
 		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, err.Error(),
@@ -1393,6 +1435,36 @@ func (c CarryOut) rerun(ctx context.Context, task CarryOutTask, carried CarriedO
 	return carried, result.Outcome, runErr
 }
 
+// startItem carries out a decision to start an item directly. What the attempt
+// came to is said on the pass's account; the item's own record of it is the
+// standing decision, which the action settles or leaves standing itself.
+func (c CarryOut) startItem(ctx context.Context, task CarryOutTask, carried CarriedOut) (CarriedOut, Outcome, error) {
+	if c.Starts == nil {
+		carried.Gate = runstate.TriageGateHarness
+		carried.Problem = fmt.Sprintf("nothing is wired to this harness to start %s directly, so the decision stands", task.WorkItemID)
+		return carried, Outcome{}, nil
+	}
+	result, err := c.Starts.Start(ctx, StartRequest{WorkItemID: task.WorkItemID, AheadOf: aheadOfQueue(task)})
+	carried.RecordProblem = result.RecordProblem
+	switch {
+	case result.Started:
+		carried.Carried = true
+		carried.Reason = result.Reason
+		return carried, result.Outcome, err
+	case err != nil:
+		return carried, Outcome{}, err
+	case result.Waits:
+		carried.Gate = result.Gate
+		carried.Waiting = true
+		carried.Problem = fmt.Sprintf("the development manager's decision to start %s directly is waiting on %s: %s. What clears it: %s",
+			task.WorkItemID, result.Gate, strings.TrimSpace(result.Says), strings.TrimSpace(result.Clears))
+	default:
+		carried.Problem = fmt.Sprintf("the development manager's decision to start %s directly was settled without starting a run: %s",
+			task.WorkItemID, strings.TrimSpace(result.Settled))
+	}
+	return carried, Outcome{}, nil
+}
+
 // repair re-enters the stopped run's own repair loop on the grant one repair
 // decision recorded. It hands the action the run and nothing else, exactly as a
 // re-run is handed: the action reads the decision and its reasoning from the
@@ -1447,6 +1519,8 @@ func carriedOutOn(task CarryOutTask) maystart.Path {
 		return maystart.DecidedRerun
 	case runstate.TriageDecisionRepair:
 		return maystart.DecidedRepair
+	case runstate.TriageDecisionStart:
+		return maystart.DecidedStart
 	case DecisionContinueChecks, DecisionContinueStall:
 		return maystart.ContinueRun
 	case DecisionFinishMerge, DecisionResumeIntegration:

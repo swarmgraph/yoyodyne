@@ -46,6 +46,8 @@ var launches = map[string]launch{
 	"internal/cli/schedule.go openPull pipeline.Run":                         starting(ReadyWork, HoldTest, PickUpRun),
 	"internal/cli/triage.go rerunnerFrom pipelineFrom":                       starting(DecidedRerun),
 	"internal/cli/triage.go rerunnerFrom pipeline.Run":                       starting(DecidedRerun),
+	"internal/cli/triage.go itemStarterFrom pipelineFrom":                    starting(DecidedStart),
+	"internal/cli/triage.go itemStarterFrom pipeline.Run":                    starting(DecidedStart),
 	"internal/cli/ground.go feedbackRepairerFrom pipelineFrom":               starting(FeedbackRepair),
 	"internal/cli/ground.go feedbackRepairerFrom pipeline.Run":               starting(FeedbackRepair),
 	"internal/cli/triage.go repairContinuerFrom pipelineFrom":                starting(DecidedRepair),
@@ -71,8 +73,8 @@ var launches = map[string]launch{
 	"internal/cli/artifact.go approveArtifact pipelineFrom":                  starting(PublishDocument),
 
 	// Where a run is reserved, made live again or taken up.
-	"internal/orchestrator/pipeline.go Pipeline.Run reserveRun":                                  starting(ReadyWork, NamedRun, HoldTest, DecidedRerun, FeedbackRepair),
-	"internal/orchestrator/pipeline.go Pipeline.Run develop":                                     starting(ReadyWork, NamedRun, HoldTest, DecidedRerun, FeedbackRepair),
+	"internal/orchestrator/pipeline.go Pipeline.Run reserveRun":                                  starting(ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedStart, FeedbackRepair),
+	"internal/orchestrator/pipeline.go Pipeline.Run develop":                                     starting(ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedStart, FeedbackRepair),
 	"internal/orchestrator/pipeline.go Pipeline.Run AdoptWithin":                                 starting(PickUpRun),
 	"internal/orchestrator/pipeline.go Pipeline.Continue AdoptWithin":                            starting(PickUpRun),
 	"internal/orchestrator/takeup.go Pipeline.takeUp reclaimSlot":                                starting(PickUpRun),

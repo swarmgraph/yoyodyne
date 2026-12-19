@@ -151,6 +151,16 @@ stands and again on the first pull after it lifts. Before this, thirty-three
 decided items stood unfired for days because the only executor was a person
 typing one of the two verbs.
 
+Her decision to start an item that has never had a run (`start`, in [deciding
+what becomes of stopped work](../conversation/deciding-stopped-work.md#starting-an-item-that-has-never-had-a-run))
+is carried out on the same pass, after the work on kept changes and before the
+ordinary pull, oldest decision first, and whether or not the tracker's listing
+of ready work can be read: the item is read on its own. Each pass asks again
+everything the decision was refused for when recorded. With no slot free it
+stands and is tried at the next pull; otherwise it is claimed on the item's
+triage record just before the run starts, so two passes start one run, and
+given back where the run was refused or paused before it reserved a slot.
+
 ## Decisions nobody has attempted
 
 **A decision is never silently unattempted.** Fired or refused are the two
