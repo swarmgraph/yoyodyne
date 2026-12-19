@@ -4,20 +4,26 @@ kind: guide
 title: Role definitions and program manager instances in a project configuration
 covers:
     - internal/config
-checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: setup
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T03:58:41Z
-    reason: 'Split out of the setup configuration guide (docs/guides/configuration/setup.md) so that guide and each piece split from it are under the 60 KB level 2 limit (yoyodyne-h7ln). The text is the sections on protected role definitions and on a program manager instance, from the Layout section, moved as it was, with this opening paragraph added and its links into sections now in another file pointed at that file.'
+    at: 2026-12-19T00:58:58.976512Z
+    reason: The sentence 'A definition can only narrow what its shipped role may not do' contradicted the guide's own example of adding a tool and the loader, which accepts additions of any registered tool except the refused ones. Replaced with a statement of what a definition may add, what it may remove, and what it can never widen (run operations and provider tool access), which also agrees with the configuration part's rule that tool access is only ever narrowed. Read against internal/config/roles.go at commit cb643b7468cd.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-19T00:58:58.976512Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 29, for document-29.1 under the automatic approval policy
 ---
 # Role definitions and program manager instances in a project configuration
 
-Part of: configuration > setup
+Part of: overview > configuration > setup
 
 This guide is for an operator who adds a role of their own to a project, or
 configures a program manager instance, in `.yoyodyne/config.yaml`. It answers
@@ -111,10 +117,13 @@ plus the definition's additions, minus its removals.
 - A project that integrates without asking a person refuses a reviewer agent
   whose definition removed `review.verdict`.
 
-A definition can only narrow what its shipped role may not do. The additions
-the loader refuses above are refused whatever a definition says, and no set
-makes a read-only role a writer: a request for wider tool access than the role
-has is refused before a provider is started.
+**What a definition can widen, and what it cannot.** A definition may add the
+conversation tools the loader accepts, such as `backlog.order` in the example
+above, and may remove any tool its shipped role holds. It never widens what a
+provider session may do to the checkout: the additions the loader refuses above
+are refused whatever a definition says, so no set makes a read-only role a
+writer, and tool access at the provider is only ever narrowed. A request for
+wider tool access than the role has is refused before a provider is started.
 
 **A definition supplies authority only once activated as it stands.** Every
 command that reads or runs agents — `yoyo config show`, `yoyo chat`, `yoyo run`,
