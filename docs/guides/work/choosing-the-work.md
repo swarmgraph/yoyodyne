@@ -496,9 +496,15 @@ the queue and closes what has landed; only a held intake or a pause stops it.
 
 The identifier says which item a revision is for, not that it is the revision
 the item asked for, so an item whose text names the documents it is to revise
-— by path, `docs/designs/artifact-contract.md`, or by identifier,
-`artifact-contract` — closes only once every one of those documents the role
-owns has such a revision, and not on the first. A revision opening with its
+— by path, `docs/designs/artifact-contract.md`, or by file name,
+`artifact-contract.md` — closes only once every one of those documents the role
+owns has such a revision, and not on the first. An identifier written alone
+names its document only where prose would not write it: three or more words
+joined by hyphens, such as `portable-agent-configuration`, or a digit among
+them, such as `v1-harness-design`. An identifier of one or two words, such as
+`dashboard`, `brief` or `follow-ups`, is as often the ordinary word in a
+sentence, so written alone it names nothing, and an item that uses it in its
+prose does not wait on that document. A revision opening with its
 identifier in a document its text does not name is written onto the item's
 notes as related, once, and the item stays open; the note says which named
 documents still have no revision. Only the item's title, description, design
