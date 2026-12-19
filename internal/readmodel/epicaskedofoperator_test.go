@@ -3,18 +3,36 @@ package readmodel
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // askedMember is the fixture's member closed without its change landing, which
 // waits on the Lead Product Manager.
 const askedMember, askedEpic = "yoyodyne-ep.1", "yoyodyne-ep"
+
+// asking is a report a role filed asking the operator to run command about
+// epic, numbered so each has its own identifier.
+func asking(number int, role domain.AgentRole, epic, command string, at time.Time) report.Report {
+	return report.Report{
+		SchemaVersion: report.SchemaVersion, ID: fmt.Sprintf("report-%032x", number), Role: role, RunID: "chat-1",
+		ProductID: "yoyodyne", RepositoryID: "yoyodyne", Severity: report.SeverityNote,
+		Message: "only the operator can take this step", Epic: epic, EpicCommand: command, RecordedAt: at,
+	}
+}
+
+// handledBy is the Lead Product Manager's handling of a report.
+func handledBy(id string, at time.Time) report.Handling {
+	return report.Handling{SchemaVersion: report.HandlingSchemaVersion, ReportID: id, Role: domain.RoleProductManager,
+		RunID: "chat-1", ProductID: "yoyodyne", RepositoryID: "yoyodyne", Reason: "the operator answered otherwise", RecordedAt: at}
+}
 
 // replying is the Lead Product Manager's conversation, recording each reply at
 // its moment.
@@ -47,41 +65,56 @@ func waitOn(t *testing.T, standing Standing, member string) (OpenEpic, EpicWait)
 	return OpenEpic{}, EpicWait{}
 }
 
-// A member whose step the Lead Product Manager answered, in a reply to a pass
-// the harness started for it, by asking the operator to take it out of the
-// epic waits on the operator: status names him, quotes the command and says
-// when it was asked; the step is no longer a problem of hers, and no pass is
-// started for it again.
-func TestAStepAnsweredWithAnEpicCommandWaitsOnTheOperator(t *testing.T) {
+// stillTheRoles fails unless the member's wait is still the Lead Product
+// Manager's, raised as a step not taken, and says what it waits on.
+func stillTheRoles(t *testing.T, standing Standing) {
+	t.Helper()
+	_, wait := waitOn(t, standing, askedMember)
+	if wait.Owner != MoverProductManager || wait.AskedOfOperator != nil || wait.NotTaken == nil {
+		t.Fatalf("wait = %+v, want it still the Lead Product Manager's, raised as a step not taken", wait)
+	}
+	if !strings.Contains(standing.RenderEpics(), "Waiting on the "+domain.RoleProductManager.Title()+": Keep the record") {
+		t.Fatalf("Render() does not name the Lead Product Manager:\n%s", standing.RenderEpics())
+	}
+}
+
+// A member whose step the Lead Product Manager answered by filing a report
+// asking the operator to take it out of the epic waits on the operator: status
+// names him, quotes the command and says when it was asked and in which
+// report; the step is no longer a problem of hers, and no pass is started for
+// it again.
+func TestAStepAnsweredWithAFiledEpicCommandWaitsOnTheOperator(t *testing.T) {
 	t.Parallel()
 	root, sources := epicFixture(t)
 	before := ReadStanding(context.Background(), sources)
 	if _, wait := waitOn(t, before, askedMember); wait.Owner != MoverProductManager {
-		t.Fatalf("before any answer, the wait is with %s, want the Lead Product Manager", wait.Owner)
+		t.Fatalf("before any report, the wait is with %s, want the Lead Product Manager", wait.Owner)
 	}
 	passed := raiseEveryStep(t, root, stepEvents(before))
 
 	command := `yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words "a check with nothing to land"`
 	asked := passed.Add(time.Minute)
-	sources.Conversations = replying(t, map[time.Time]string{
-		asked: "**Keep the record should come out of the epic.**\n\nTo the operator's assistant: please run\n`" + command + "`.\nNothing here needs the operator himself.",
-	})
+	filed := asking(1, domain.RoleProductManager, askedEpic, command, asked)
+	sources.Reports = fakeReports{reports: []report.Report{filed}}
 	standing := ReadStanding(context.Background(), sources)
 
 	open, wait := waitOn(t, standing, askedMember)
 	if !wait.Owner.IsOperator() || wait.NotTaken != nil || wait.AskedOfOperator == nil {
 		t.Fatalf("wait = %+v, want it the operator's, asked of him and not a step not taken", wait)
 	}
-	if got := wait.AskedOfOperator; got.Command != command || !got.AskedAt.Equal(asked) || got.Role != domain.RoleProductManager || got.Conversation != "chat-1" {
-		t.Fatalf("AskedOfOperator = %+v, want the command, the moment and the conversation it was asked in", got)
+	if got := wait.AskedOfOperator; got.Command != command || !got.AskedAt.Equal(asked) || got.Role != domain.RoleProductManager || got.Report != filed.ID {
+		t.Fatalf("AskedOfOperator = %+v, want the command, the moment and the report it was asked in", got)
 	}
-	for _, want := range []string{"waits on the operator", "`" + command + "`", "the " + domain.RoleProductManager.Title() + " asked for at " + localMoment(asked)} {
+	for _, want := range []string{"waits on the operator", "`" + command + "`", "the " + domain.RoleProductManager.Title() + " asked for at " + localMoment(asked), filed.ID} {
 		if !strings.Contains(wait.Says, want) {
 			t.Fatalf("Says = %q, want it to say %q", wait.Says, want)
 		}
 	}
 	if !strings.Contains(standing.RenderEpics(), "Waiting on the operator: "+wait.Says) {
 		t.Fatalf("Render() does not list the wait under the operator:\n%s", standing.RenderEpics())
+	}
+	if strings.Contains(standing.RenderEpics(), "Waiting on the "+domain.RoleProductManager.Title()+": Keep the record") {
+		t.Fatalf("Render() still names the Lead Product Manager as the one the member waits on:\n%s", standing.RenderEpics())
 	}
 	// The epic still has a member running, so it is working; nothing about the
 	// member is said as the Lead Product Manager's any more.
@@ -105,27 +138,82 @@ func TestAStepAnsweredWithAnEpicCommandWaitsOnTheOperator(t *testing.T) {
 	}
 }
 
-// A member whose role has not answered with a command stays with the role, as
-// status always said it: a reply only copying the choices it was sent, one
-// naming another member, and one recorded before any pass was started for the
-// step are none of them an answer.
-func TestAStepNotAnsweredWithAnEpicCommandStaysWithItsRole(t *testing.T) {
+// A reply that only quotes the command, with no report filed, moves nothing:
+// the step stays with the role, as status always said it.
+func TestAReplyQuotingAnEpicCommandMovesNothing(t *testing.T) {
 	t.Parallel()
 	root, sources := epicFixture(t)
 	before := ReadStanding(context.Background(), sources)
 	passed := raiseEveryStep(t, root, stepEvents(before))
 	sources.Conversations = replying(t, map[time.Time]string{
-		passed.Add(time.Minute):     "It waits: admit it again, have it replaced, or ask the operator to take it out (yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words <text>).",
-		passed.Add(2 * time.Minute): "Please run `yoyo epic add yoyodyne-ep yoyodyne-out` for the other item.",
-		moment.Add(-time.Hour):      "Please run `yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words \"earlier\"`.",
+		passed.Add(time.Minute): "To the operator's assistant: please run\n`yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words \"done with\"`.",
 	})
-	standing := ReadStanding(context.Background(), sources)
-	_, wait := waitOn(t, standing, askedMember)
-	if wait.Owner != MoverProductManager || wait.AskedOfOperator != nil || wait.NotTaken == nil {
-		t.Fatalf("wait = %+v, want it still the Lead Product Manager's, raised as a step not taken", wait)
-	}
-	if !strings.Contains(standing.RenderEpics(), "Waiting on the "+domain.RoleProductManager.Title()+": Keep the record") {
-		t.Fatalf("Render() does not name the Lead Product Manager:\n%s", standing.RenderEpics())
+	sources.Reports = fakeReports{}
+	stillTheRoles(t, ReadStanding(context.Background(), sources))
+}
+
+// A filed report hands the step over only where it is the role's own, about
+// this naming of this epic, and names the member: one naming another member,
+// one about another epic, one from another role, and one filed before the epic
+// was named are none of them an answer.
+func TestAFiledEpicCommandAboutSomethingElseLeavesTheStepWithItsRole(t *testing.T) {
+	t.Parallel()
+	root, sources := epicFixture(t)
+	before := ReadStanding(context.Background(), sources)
+	passed := raiseEveryStep(t, root, stepEvents(before))
+	at := passed.Add(time.Minute)
+	sources.Reports = fakeReports{reports: []report.Report{
+		asking(1, domain.RoleProductManager, askedEpic, "yoyo epic add yoyodyne-ep yoyodyne-out", at),
+		asking(2, domain.RoleProductManager, "yoyodyne-old", `yoyo epic remove yoyodyne-old yoyodyne-ep.1 --words "x"`, at.Add(time.Minute)),
+		asking(3, domain.RoleArchitect, askedEpic, `yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words "x"`, at.Add(2*time.Minute)),
+		asking(4, domain.RoleProductManager, askedEpic, `yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words "x"`, moment.Add(-time.Hour)),
+	}}
+	stillTheRoles(t, ReadStanding(context.Background(), sources))
+}
+
+// The step stops being the operator's once the role files a newer report about
+// the epic that does not name the member, or once the Lead Product Manager
+// records what became of the report that asked.
+func TestAFiledEpicCommandSettles(t *testing.T) {
+	t.Parallel()
+	command := `yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words "done with"`
+	for _, tc := range []struct {
+		name   string
+		pile   func(at time.Time) fakeReports
+		theirs bool
+	}{
+		{name: "asked", theirs: true, pile: func(at time.Time) fakeReports {
+			return fakeReports{reports: []report.Report{asking(1, domain.RoleProductManager, askedEpic, command, at)}}
+		}},
+		{name: "a newer report from the role", pile: func(at time.Time) fakeReports {
+			return fakeReports{reports: []report.Report{
+				asking(1, domain.RoleProductManager, askedEpic, command, at),
+				asking(2, domain.RoleProductManager, askedEpic, "yoyo epic add yoyodyne-ep yoyodyne-out", at.Add(time.Minute)),
+			}}
+		}},
+		{name: "handled by the Lead Product Manager", pile: func(at time.Time) fakeReports {
+			filed := asking(1, domain.RoleProductManager, askedEpic, command, at)
+			return fakeReports{reports: []report.Report{filed}, handlings: []report.Handling{handledBy(filed.ID, at.Add(time.Minute))}}
+		}},
+		{name: "a pile that cannot be read", pile: func(at time.Time) fakeReports {
+			return fakeReports{reports: []report.Report{asking(1, domain.RoleProductManager, askedEpic, command, at)}, handleErr: fmt.Errorf("torn")}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root, sources := epicFixture(t)
+			before := ReadStanding(context.Background(), sources)
+			passed := raiseEveryStep(t, root, stepEvents(before))
+			sources.Reports = tc.pile(passed.Add(time.Minute))
+			standing := ReadStanding(context.Background(), sources)
+			if !tc.theirs {
+				stillTheRoles(t, standing)
+				return
+			}
+			if _, wait := waitOn(t, standing, askedMember); !wait.Owner.IsOperator() {
+				t.Fatalf("wait = %+v, want it the operator's", wait)
+			}
+		})
 	}
 }
 
@@ -151,9 +239,7 @@ func TestAnEpicAddAlreadyMadeDoesNotWaitOnTheOperator(t *testing.T) {
 
 			command := "yoyo epic add " + askedEpic + " " + askedMember
 			asked := passed.Add(time.Minute)
-			sources.Conversations = replying(t, map[time.Time]string{
-				asked: "To the operator: please run `" + command + "`.",
-			})
+			sources.Reports = fakeReports{reports: []report.Report{asking(1, domain.RoleProductManager, askedEpic, command, asked)}}
 			if tc.addedAfter {
 				operator := operatorOf(t, root)
 				if _, err := operator.Remove(askedEpic, askedMember, "taken out to be put back", passed); err != nil {
@@ -193,20 +279,27 @@ func TestAlreadyDoneKnowsAnEpicRemoveAlreadyMade(t *testing.T) {
 	}
 	standing := ReadStanding(context.Background(), sources)
 	epics := &epicStandings{epicFacts: epicFacts{view: standing.Epics.view}}
+	parse := func(command string) report.EpicCommand {
+		parsed, err := report.ParseEpicCommand(command)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
 	for _, epic := range standing.Epics.record.Epics {
 		if epic.WorkItemID != askedEpic {
 			continue
 		}
-		if !epics.alreadyDone(epic, "yoyo epic remove "+askedEpic+" "+askedMember+` --words "x"`, askedMember) {
+		if !epics.alreadyDone(epic, parse("yoyo epic remove "+askedEpic+" "+askedMember+` --words "x"`), askedMember) {
 			t.Fatal("a remove of a member already taken out is not known as made")
 		}
-		if epics.alreadyDone(epic, "yoyo epic remove "+askedEpic+" yoyodyne-ep.2", "yoyodyne-ep.2") {
+		if epics.alreadyDone(epic, parse("yoyo epic remove "+askedEpic+` yoyodyne-ep.2 --words "x"`), "yoyodyne-ep.2") {
 			t.Fatal("a remove of a member still inside is known as made")
 		}
-		if !epics.alreadyDone(epic, "yoyo epic add "+askedEpic+" yoyodyne-ep.2", "yoyodyne-ep.2") {
+		if !epics.alreadyDone(epic, parse("yoyo epic add "+askedEpic+" yoyodyne-ep.2"), "yoyodyne-ep.2") {
 			t.Fatal("an add of a member already inside is not known as made")
 		}
-		if epics.alreadyDone(epic, "yoyo epic add "+askedEpic+" "+askedMember, askedMember) {
+		if epics.alreadyDone(epic, parse("yoyo epic add "+askedEpic+" "+askedMember), askedMember) {
 			t.Fatal("an add of a member taken out is known as made")
 		}
 		return
@@ -218,7 +311,7 @@ func TestAlreadyDoneKnowsAnEpicRemoveAlreadyMade(t *testing.T) {
 // words, under the operator.
 func TestTheFreeSlotsLineSaysAStepAskedOfTheOperator(t *testing.T) {
 	t.Parallel()
-	asked := EpicAskedOfOperator{Role: domain.RoleProductManager, Command: "yoyo epic remove yoyodyne-fh yoyodyne-fh.3 --words \"done\"", AskedAt: moment.Add(-4 * time.Hour), Conversation: "chat-1"}
+	asked := EpicAskedOfOperator{Role: domain.RoleProductManager, Command: "yoyo epic remove yoyodyne-fh yoyodyne-fh.3 --words \"done\"", AskedAt: moment.Add(-4 * time.Hour), Report: "report-00000000000000000000000000000001"}
 	resolvedOwner := resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{Needs: asked.Command, Reason: "own-hold"}}).Ownership.Owner
 	wait := EpicWait{WorkItemID: "yoyodyne-fh.3", Owner: resolvedOwner, Says: asked.Says("yoyodyne-fh.3"), AskedOfOperator: &asked}
 	standing := Standing{ObservedAt: moment, EmptySlots: outsideEpicsAccount(), Epics: epicModeWith(OpenEpic{
@@ -231,23 +324,6 @@ func TestTheFreeSlotsLineSaysAStepAskedOfTheOperator(t *testing.T) {
 	rendered := standing.renderRunning()
 	if want := "in yoyodyne-fh, waiting on the operator: yoyodyne-fh.3: " + wait.Says; !strings.Contains(rendered, want) {
 		t.Fatalf("renderRunning() = %q, want %q", rendered, want)
-	}
-}
-
-func TestEpicCommandForFindsTheCommandNamingTheMember(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct{ text, want string }{
-		{"please run `yoyo epic remove ep ep.1 --words \"why\"`.", `yoyo epic remove ep ep.1 --words "why"`},
-		{"run yoyo epic add ep other ep.1.", "yoyo epic add ep other ep.1"},
-		{"run `yoyo epic add ep other`", ""},
-		{"run `yoyo epic add other ep.1`", ""},
-		{"or yoyo epic remove ep ep.1 --words <text>", ""},
-		{"`yoyo epic remove ep ep.12 --words \"x\"`", ""},
-		{"the flag `yoyo epic remove ep --words ep.1`", ""},
-	} {
-		if got := epicCommandFor(tc.text, "ep", "ep.1"); got != tc.want {
-			t.Errorf("epicCommandFor(%q) = %q, want %q", tc.text, got, tc.want)
-		}
 	}
 }
 

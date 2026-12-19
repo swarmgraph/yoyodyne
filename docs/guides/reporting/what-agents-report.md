@@ -143,6 +143,23 @@ Product Manager's, since she handles the pile; a critical one is listed under
 her by name as well as reaching her pass at once. Either way it leaves the list
 when a handling of it is recorded.
 
+### A step only you can take in a named epic
+
+An item joins or leaves an epic you named only by `yoyo epic add` or
+`yoyo epic remove`, which only you, or your assistant, run. A role that owes a
+step for a member and has decided that one of those commands is what is left
+files a report naming no role, with `"epic"` naming the epic and
+`"epic_command"` holding the whole command, such as
+`yoyo epic remove <epic> <item> --words "why"` with every part written out. The
+harness refuses that entry where the command is not an add or remove, names
+another epic, still carries a placeholder such as `<text>`, or the report names
+a role. `yoyo status` and the dashboard then show the member as waiting on you,
+quoting the command, when it was asked and the report, and no further pass of
+that role starts for it. It goes back to the role when you run the command, when
+the role files a newer such report about the epic that does not name the member,
+or when the Lead Product Manager records what became of the report. A reply
+that only quotes the command moves nothing.
+
 Where more than ten wait on a role, its pass lists the ones its passes have been
 shown least often first, so a new report is not kept off the list by old ones.
 Where a report names a work item the pass lists as waiting in the role's
@@ -679,8 +696,9 @@ so enabling a pass later sends the reports already waiting to it.
   is for, and writes the same text into the work item's notes.
 
 A report is refused only for what the harness cannot accept as written: a
-message past the 4096-byte limit, a severity not on the list, or a `"for"` that
-is not one of the roles above. One entry refused no longer costs the entries
+message past the 4096-byte limit, a severity not on the list, a `"for"` that
+is not one of the roles above, or an `"epic_command"` the section above does
+not accept. One entry refused no longer costs the entries
 beside it in a developer's or reviewer's block. Each refusal is said in the
 run's closing lines, with what was wrong and that what it said is kept, and the
 message is copied, cut to 4096 bytes with the cut said, into what the run
