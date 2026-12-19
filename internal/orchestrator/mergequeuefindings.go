@@ -59,7 +59,7 @@ func queueReviewReadAt(workItemID, runID string) string {
 // hand-back that is not written on its run: the review is kept on the entry's
 // landing record beside the queue.
 func queueRecordReadAt(entry runstate.MergeQueueEntry) string {
-	return fmt.Sprintf("the merge queue's record of entry %s keeps the reviewer's summary and every finding whole, as the review of its hand-back, in landing-%s.json in the queue's folder for %s under merge-queues in the product's state directory",
+	return fmt.Sprintf("the merge queue's record of entry %s keeps the reviewer's summary and every finding whole, as the review of its hand-back, in landing-%s.json in the folder the harness keeps for the merge queue of %s, among the product's records in its state directory",
 		entry.EntryID, entry.EntryID, entry.TargetBranch)
 }
 
