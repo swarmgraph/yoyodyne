@@ -178,10 +178,12 @@ execution:
     # Slot 1 prefers nothing: it pulls in the Lead Product Manager's order.
     - {}
     # Slot 2 is kept for epic-mode-labelled work, the pieces of the epic-mode
-    # epic (yoyodyne-9k1y). Dedicated, it takes that work ahead of fresh
-    # priority-0 work carrying no epic-mode label, and falls back to the
-    # ordinary order when none is ready. Work on a change already written still
-    # goes first.
+    # epic (yoyodyne-9k1y). Like any slot that prefers a label, it takes that
+    # work ahead of fresh work of every priority, priority 0 included, with no
+    # exception after a wait, and takes the ordinary order when none of it is
+    # ready. "dedicated" adds nothing to that order: it only makes the slot read
+    # as kept for its label rather than preferring it. Work on a change already
+    # written still goes first.
     - prefer: [epic-mode]
       dedicated: true
   # The whole race check on main (main_checks below) runs once a day, not every
