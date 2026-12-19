@@ -265,7 +265,7 @@ func (m *Manager) PublishBranch(ctx context.Context, worktree Worktree, message 
 	}
 	commit := head
 	if dirty {
-		commit, err = m.commitWorktree(ctx, path, message)
+		commit, err = m.commitWorktree(ctx, path, worktree, message)
 		if err != nil {
 			return Publication{}, err
 		}
@@ -369,7 +369,7 @@ func (m *Manager) ReplaceBranch(ctx context.Context, worktree Worktree, branch, 
 	}
 	commit := head
 	if dirty {
-		commit, err = m.commitWorktree(ctx, path, message)
+		commit, err = m.commitWorktree(ctx, path, worktree, message)
 		if err != nil {
 			return Publication{}, err
 		}
