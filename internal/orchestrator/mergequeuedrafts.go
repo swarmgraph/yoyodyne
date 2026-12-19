@@ -13,9 +13,10 @@ package orchestrator
 //     (draftReadyToMark), and asks for the merge straight after (markReady).
 //     A GitHub that cannot be reached for either is waited out like the merge
 //     itself, and nothing is handed back or charged for it.
-//   - Before a new commit is pushed to the candidate's branch, and when an
-//     entry is withdrawn, the pull request is returned to draft and GitHub is
-//     read back until it shows a draft (backToDraft).
+//   - Before a new commit is pushed to the candidate's branch, when an entry
+//     is withdrawn, and when main moves off the candidate's base
+//     (mergequeuemovedmain.go), the pull request is returned to draft and
+//     GitHub is read back until it shows a draft (backToDraft).
 //   - A merge the harness did not ask for is noticed where it moves the remote
 //     target (fresh) or before the queue builds the entry again
 //     (candidateMergedOutside). One the harness had marked ready is confirmed
