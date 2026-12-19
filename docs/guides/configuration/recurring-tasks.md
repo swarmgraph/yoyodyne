@@ -157,11 +157,38 @@ that review, and the next day's review goes through the same goals again. The
 architect's pass failing does not stop the review: it goes on without her
 account and says so.
 
+The same review also starts when developers have had nothing to start for
+`execution.goal_review_idle_after`, 30 minutes unless set and at least 5
+minutes. The harness counts a stretch of idleness from the first moment the
+scheduler says a developer slot is free with nothing it may start for it,
+whether the queue is empty or every ready item in it is held, and ends it when
+a developer run starts. It reads both from what is already recorded: the
+scheduler's own account of its empty slots in the watch log, and the run
+index's start times. When a stretch reaches the limit, the review is started
+once for that stretch, through the same two passes and the same messages,
+opened with when developers ran out of work; a stretch that goes on does not
+start it again. A stretch in which every goal is unchanged since a review last
+went through it starts no pass and spends no provider call, and the record of
+it says so and why. The day's review, and any review already under way, go
+first. Every goal counts as unmet for this, because no review records a goal
+as met yet. The alarm that work has stopped, which fires over ready work that
+nothing starts, is separate and unchanged, and both go ahead where both
+stand.
+
+Where developers are still idle an hour after a stretch reached its limit and
+no review has finished since, the harness files one warning report to the Lead
+Product Manager for that stretch, which reaches you in the regular summaries.
+It is filed even while the provider is not answering, and not where the
+stretch's own review could not run and has already said so. A review started
+by idle developers that could not run files its own warning, as the day's
+does.
+
 Each review is recorded under the state root, in
 `product-manager/goal-reviews.json`, which is what the next one reads; only
 the newest three finished reviews keep what they said in full, so the record
 read at every pull stays small. A project whose Lead Product Manager has no
-recurring task runs no daily review. The review has no key of its own.
+recurring task runs no review, daily or idle. `execution.goal_review_idle_after`
+is the review's one key, and the development manager may change it.
 
 | Key | What it says |
 | --- | --- |
