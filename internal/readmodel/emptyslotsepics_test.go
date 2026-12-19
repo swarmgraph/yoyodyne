@@ -179,7 +179,7 @@ func TestTheAccountMadeWhileRunsWaitOnGitHubCountsOnlyWhatTheEpicsLetStart(t *te
 	sources := Sources{Sessions: fakeSessions{transitions: []runstate.WatchTransition{
 		emptySlotNote("watch-1", moment.Add(-10*time.Minute), runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsFilled}),
 	}}}
-	waiting := []RunningRun{{WorkItemID: "yoyodyne-ifd.429.3", Title: "A member", WaitingForCI: true}}
+	waiting := []RunningRun{{WorkItemID: "yoyodyne-ifd.429.3", Title: "A member", WaitingForCI: true, CIWaited: 20 * time.Minute}}
 	read := func(epics *Epics) Standing {
 		account, problem := readEmptySlots(sources, emptySlotsReading{free: 2, startable: 359}, waiting, moment)
 		if account == nil || problem != "" || account.Cause != ownership.EmptySlotWaitingOnForge || account.Ready != 359 {

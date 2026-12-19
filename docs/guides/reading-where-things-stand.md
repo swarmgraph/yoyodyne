@@ -251,9 +251,14 @@ has the rule.
 
   When the scheduler's last word is that no slot stands empty, yet this reading
   finds a slot free, ready work startable, and runs waiting on GitHub's checks,
-  and that has stood for five minutes, the reading says it itself: no run is
-  working in the free slots, what the scheduler last counted the slots taken
-  by, and that the runs waiting on GitHub hold none, naming each of them. The
+  and that has stood for five minutes, the reading says it itself: no run has
+  been working in the free slots since a given moment, what the scheduler last
+  counted the slots taken by, and that the runs waiting on GitHub hold none,
+  naming each of them. The five minutes, and the moment it gives, are counted
+  from when the first of those runs began waiting on GitHub's checks after the
+  scheduler's last word, not from the word itself. The scheduler only writes
+  again when what it says changes, so its word that every slot was taken can be
+  half an hour old while the runs it counted were developing the whole time. The
   development manager moves it, because the scheduler and the reading disagree
   about the slots.
 

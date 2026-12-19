@@ -330,3 +330,112 @@ func TestReadyWorkStartsIntoEverySlotRunsWaitingOnGitHubHeld(t *testing.T) {
 		t.Fatalf("pulled %v, want no more than three started beside the runs waiting on GitHub's checks", order)
 	}
 }
+
+// Two developer slots, each taken by a run this session started and counted
+// taken while it develops, as the scheduler counted both slots for the
+// event-cutting fix (yoyodyne-8vdp) and unmet-goal review piece 3
+// (yoyodyne-ifd.430.79) from 15:26 PST on December 18. Both then push their
+// change and record a wait on the stand-in GitHub's checks, and each run's
+// process goes on finishing after it, so the session has collected neither.
+// A run waiting on GitHub's checks holds no developer slot, so the next pull
+// starts ready fresh work into both slots, and into no more than two.
+func TestReadyWorkStartsIntoBothSlotsOnceTheirRunsWaitOnGitHub(t *testing.T) {
+	t.Parallel()
+
+	parking := []string{"yoyodyne-8vdp", "yoyodyne-ifd.430.79"}
+	fresh := []string{"yoyodyne-ifd.429.227", "yoyodyne-jqye", "yoyodyne-n94q"}
+	harness := newScheduleHarness(readyItems(append(append([]string(nil), parking...), fresh...)...)...)
+	harness.capacity = 2
+	harness.poll = 10 * time.Millisecond
+	for _, id := range fresh {
+		delete(harness.ReadyItems, id)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	giveUp := time.AfterFunc(20*time.Second, cancel)
+	defer giveUp.Stop()
+
+	// Each of the first two runs develops until it is told to push, then
+	// records its wait on GitHub's checks on its own record and keeps going
+	// until the session ends, as a run's process does while it writes to a slow
+	// tracker after parking. Fresh work runs until the session ends too.
+	push := make(chan struct{})
+	pushed := make(chan string, len(parking))
+	harness.hostedRun = func(ctx context.Context, h *scheduleHarness, id string) (Outcome, error) {
+		if !slices.Contains(parking, id) {
+			<-ctx.Done()
+			return Outcome{WorkItemID: id}, ctx.Err()
+		}
+		select {
+		case <-push:
+		case <-ctx.Done():
+			return Outcome{WorkItemID: id}, ctx.Err()
+		}
+		h.mu.Lock()
+		waiting := h.inFlight[id]
+		waiting.Phase = runstate.PhaseChecking
+		waiting.WorktreePath, waiting.Branch, waiting.BaseCommit = "/worktrees/"+id, "yoyodyne/"+id, "base"
+		waiting.CIWait = &runstate.CIWait{Commit: "c0ffee", Branch: waiting.Branch, PushedAt: h.now, Required: []string{"test", "race", "vet"}}
+		h.inFlight[id] = waiting
+		h.mu.Unlock()
+		pushed <- id
+		<-ctx.Done()
+		return Outcome{WorkItemID: id}, ctx.Err()
+	}
+
+	// The first pull starts the two. The next few find both developing and
+	// start nothing; then both push, and the fresh work becomes ready.
+	pushedAt := -1
+	harness.onPull = func(h *scheduleHarness, pulls int) {
+		switch {
+		case pulls < 3:
+			return
+		case pushedAt < 0:
+			close(push)
+			for range parking {
+				select {
+				case <-pushed:
+				case <-ctx.Done():
+					return
+				}
+			}
+			h.mu.Lock()
+			for _, id := range fresh {
+				h.ReadyItems[id] = true
+			}
+			h.mu.Unlock()
+			pushedAt = pulls
+		case pulls > pushedAt+3:
+			cancel()
+		}
+	}
+
+	sessions := &recordedSessions{}
+	_, err := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions}.Schedule(ctx)
+	if err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatalf("schedule: %v", err)
+	}
+	order := harness.pullOrder()
+	if pushedAt < 0 {
+		t.Fatalf("pulled %v, want the two runs started and then parked on GitHub's checks", order)
+	}
+	var filled []string
+	for _, transition := range sessions.recorded() {
+		if strings.HasPrefix(transition.reason, "filled ") {
+			filled = append(filled, transition.reason)
+		}
+	}
+	if len(filled) < 2 || !strings.HasPrefix(filled[0], "filled 2 of 2 free developer slots;") {
+		t.Fatalf("filling lines = %q, want the first pull to fill both slots and a later one to fill both again", filled)
+	}
+	if !strings.HasPrefix(filled[1], "filled 2 of 2 free developer slots") {
+		t.Fatalf("filling lines = %q, want the pull that found both runs waiting on GitHub's checks to fill both slots", filled)
+	}
+	if !slices.Contains(order, fresh[0]) || !slices.Contains(order, fresh[1]) {
+		t.Fatalf("pulled %v, want ready fresh work started into both slots", order)
+	}
+	if slices.Contains(order, fresh[2]) {
+		t.Fatalf("pulled %v, want no more than two started beside the runs waiting on GitHub's checks", order)
+	}
+}
