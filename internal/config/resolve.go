@@ -548,6 +548,7 @@ func (r *resolution) apply(applied layer) error {
 		setValue(r.origins, "execution.forge_check_interval", execution.ForgeCheckInterval, &r.config.Execution.ForgeCheckInterval, applied.origin)
 		setValue(r.origins, "execution.main_check_interval", execution.MainCheckInterval, &r.config.Execution.MainCheckInterval, applied.origin)
 		setValue(r.origins, "execution.main_forge_wait_limit", execution.MainForgeWaitLimit, &r.config.Execution.MainForgeWaitLimit, applied.origin)
+		setValue(r.origins, "execution.goal_review_idle_after", execution.GoalReviewIdleAfter, &r.config.Execution.GoalReviewIdleAfter, applied.origin)
 		setValue(r.origins, "execution.redeploy_drain_limit", execution.RedeployDrainLimit, &r.config.Execution.RedeployDrainLimit, applied.origin)
 		if execution.BuildMoveInterval != nil {
 			r.retired("execution.build_move_interval", applied.origin)

@@ -156,6 +156,7 @@ type executionDocument struct {
 	ForgeCheckInterval                     *Duration `yaml:"forge_check_interval"`
 	MainCheckInterval                      *Duration `yaml:"main_check_interval"`
 	MainForgeWaitLimit                     *Duration `yaml:"main_forge_wait_limit"`
+	GoalReviewIdleAfter                    *Duration `yaml:"goal_review_idle_after"`
 	RedeployDrainLimit                     *Duration `yaml:"redeploy_drain_limit"`
 	// BuildMoveInterval is the least time between two moves onto a new build
 	// that the harness once kept. It is still accepted so a file naming it

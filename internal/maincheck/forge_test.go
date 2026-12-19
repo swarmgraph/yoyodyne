@@ -147,7 +147,7 @@ func TestAForgeFailureFilesACriticalReportWithTheLinkTheTestsAndTheLastCleanComm
 	if err != nil || len(filed) != 1 || filed[0].Severity != report.SeverityCritical {
 		t.Fatalf("reports = %+v, %v; want one critical report", filed, err)
 	}
-	for _, want := range []string{brokenCommit, "https://github.com/o/r/actions/runs/1/job/race", "TestQueue", "The last commit on which they all passed is " + cleanCommit, "commit(s) landed between them", "priority 0"} {
+	for _, want := range []string{brokenCommit, "https://github.com/o/r/actions/runs/1/job/race", "TestQueue", "The last commit on which they all passed is " + cleanCommit, "commit(s) landed between them", "the Lead Product Manager's to set"} {
 		if !strings.Contains(filed[0].Message, want) {
 			t.Fatalf("the report does not say %q:\n%s", want, filed[0].Message)
 		}

@@ -604,6 +604,15 @@ type Trigger struct {
 	GoalReview     GoalReviewSource
 	GoalReviews    GoalReviewRecord
 	GoalReviewZone *time.Location
+	// IdleSessions is the scheduler's watch log and RunStarts when a developer
+	// run last started, read for the stretch of idleness that also starts the
+	// review once it reaches GoalReviewIdleAfter, where zero is
+	// DefaultGoalReviewIdleAfter. A trigger wired without IdleSessions starts
+	// the review only daily; one without RunStarts ends a stretch only on the
+	// watch log's word. See goalreview.go.
+	IdleSessions        GoalReviewWatchLog
+	RunStarts           GoalReviewRunStarts
+	GoalReviewIdleAfter time.Duration
 	// NeedsDesignLabelled is since when each labelled item has waited on the
 	// architect's design, recorded at every pull from NeedsDesign; the standing
 	// surfaces and the scheduler's refusal say it, and a P0 item past a day is

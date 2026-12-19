@@ -253,3 +253,65 @@ func TestOlderGoalReviewsAreKeptWithoutWhatTheySaid(t *testing.T) {
 		t.Errorf("%d reviews kept in full, want the %d newest finished and the unfinished one", full, MaxGoalReviewsInFull)
 	}
 }
+
+// A review idle developers started is recorded once for its stretch of
+// idleness: a second for the same stretch is refused, whether the first
+// started a pass or found nothing changed, and one that found nothing changed
+// says it started no pass and why. A new stretch is a new review.
+func TestAnIdleReviewIsRecordedOnceForItsStretch(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	store := goalReviewStore(t)
+	since := time.Date(2026, 11, 23, 17, 0, 0, 0, time.UTC)
+	unchanged := GoalReview{
+		Trigger: GoalReviewIdle, IdleSince: since, Reason: "Developer slots have had nothing to start since 09:00.", StartedAt: since.Add(30 * time.Minute),
+		Unchanged: []GoalReviewEntry{{Goal: "a", Fingerprint: "fa", Since: since.Add(-time.Hour)}},
+	}
+	if _, err := store.Begin(ctx, unchanged, []string{"a"}); err != nil {
+		t.Fatalf("Begin() error = %v", err)
+	}
+	again := unchanged
+	again.StartedAt = since.Add(time.Hour)
+	if _, err := store.Begin(ctx, again, []string{"a"}); !errors.Is(err, ErrGoalReviewRecorded) {
+		t.Fatalf("second Begin() for the same stretch error = %v, want ErrGoalReviewRecorded", err)
+	}
+	record, _, err := store.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	review, found := record.Idle(since)
+	if !found || review.Outcome != GoalReviewNothingChanged || !strings.Contains(review.Reason, "nothing to start since 09:00") || !strings.Contains(review.Reason, GoalReviewNothingChangedReason) {
+		t.Fatalf("Idle() = %+v, %v, want the review recorded as starting no pass, saying why", review, found)
+	}
+	if !record.FinishedSince(unchanged.StartedAt) || record.FinishedSince(unchanged.StartedAt.Add(time.Second)) {
+		t.Error("FinishedSince() does not count the review that found nothing changed from when it finished")
+	}
+
+	next := GoalReview{Trigger: GoalReviewIdle, IdleSince: since.Add(2 * time.Hour), StartedAt: since.Add(150 * time.Minute), GoneThrough: []GoalReviewEntry{{Goal: "a", Fingerprint: "fa2"}}}
+	if _, err := store.Begin(ctx, next, []string{"a"}); err != nil {
+		t.Fatalf("Begin() for a new stretch error = %v", err)
+	}
+	if _, err := store.Begin(ctx, GoalReview{Trigger: GoalReviewIdle, StartedAt: since.Add(3 * time.Hour), GoneThrough: next.GoneThrough}, []string{"a"}); err == nil {
+		t.Fatal("Begin() of an idle review that does not say when the stretch began error = nil")
+	}
+}
+
+// The warning for a stretch of idleness is recorded as the stretch it was
+// filed for, so it is filed once for a stretch and again for the next.
+func TestTheIdleWarningIsRecordedOncePerStretch(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	store := goalReviewStore(t)
+	since := time.Date(2026, 11, 23, 17, 0, 0, 0, time.UTC)
+	for index, want := range []bool{true, false} {
+		first, err := store.IdleWarned(ctx, since, since.Add(time.Duration(90+index)*time.Minute))
+		if err != nil || first != want {
+			t.Fatalf("IdleWarned() call %d = %v, %v, want %v", index, first, err, want)
+		}
+	}
+	if first, err := store.IdleWarned(ctx, since.Add(3*time.Hour), since.Add(5*time.Hour)); err != nil || !first {
+		t.Fatalf("IdleWarned() for the next stretch = %v, %v, want true", first, err)
+	}
+}

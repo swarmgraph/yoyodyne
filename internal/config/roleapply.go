@@ -52,6 +52,11 @@ var roleApplicableKeys = []string{
 	"execution.forge_check_interval",
 	"execution.main_check_interval",
 	"execution.main_forge_wait_limit",
+	// How long developers may have nothing to start before the review of unmet
+	// goals starts: one of the numeric limits the development manager decides
+	// (docs/designs/unmet-goal-review.md, section 1), held to its least value
+	// on load (goalreviewidle.go).
+	"execution.goal_review_idle_after",
 	// How long an agent's turns and calls may take changes how work is done and
 	// never what the agent may do; every value is held to its range on load.
 	"agents.*.time_limits",

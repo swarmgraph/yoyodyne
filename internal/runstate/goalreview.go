@@ -13,7 +13,13 @@ package runstate
 //
 // Recording the daily review is also what makes it once a day: the record is
 // locked across every Yoyodyne process, and a second daily review for a day
-// already recorded is refused, so two sessions pulling at 09:00 start one.
+// already recorded is refused, so two sessions pulling at 09:00 start one. A
+// review started because developers had nothing to start is made once for its
+// stretch of idleness the same way: it is recorded with when the stretch began,
+// and a second for the same stretch is refused, whether the first started a
+// pass or found every goal unchanged and started none. The warning that a
+// stretch went on an hour past its limit with no review finished is recorded
+// as the stretch it was filed for, so it too is filed once.
 //
 // A review goes through two passes in turn: the architect's, which writes one
 // entry for each goal it goes through, and the Lead Product Manager's, which is
@@ -71,8 +77,14 @@ const (
 	goalReviewsLockFile  = ".goal-reviews.lock"
 )
 
-// GoalReviewDaily is the trigger of the review that runs once a day.
-const GoalReviewDaily = "daily"
+// The triggers of a review.
+const (
+	// GoalReviewDaily is the review that runs once a day.
+	GoalReviewDaily = "daily"
+	// GoalReviewIdle is the review started because developer slots had nothing
+	// to start for as long as the configured limit.
+	GoalReviewIdle = "idle"
+)
 
 // What became of a review.
 const (
@@ -91,8 +103,13 @@ const (
 	GoalReviewNotCompleted = "not completed"
 )
 
+// GoalReviewNothingChangedReason is what a review that started no pass says
+// about why.
+const GoalReviewNothingChangedReason = "It started no pass and spent no provider call, because every goal is unchanged since a review last went through it."
+
 // ErrGoalReviewRecorded is what recording a daily review for a day that
-// already has one unwraps to.
+// already has one, or an idle review for a stretch that already has one,
+// unwraps to.
 var ErrGoalReviewRecorded = errors.New("a daily review is already recorded for that day")
 
 // ErrGoalReviewLeadStarted is what starting the Lead Product Manager's pass of
@@ -152,7 +169,12 @@ func (a *GoalReviewArchitect) Running() bool {
 type GoalReview struct {
 	Trigger string `json:"trigger"`
 	// Day is the operator's local day a daily review is for.
-	Day       string    `json:"day,omitempty"`
+	Day string `json:"day,omitempty"`
+	// IdleSince is, on a review started because developers had nothing to
+	// start, when that stretch of idleness began. One stretch has one review.
+	IdleSince time.Time `json:"idle_since,omitzero"`
+	// Reason is why the review ran, and, where it started no pass, why not.
+	Reason    string    `json:"reason,omitempty"`
 	StartedAt time.Time `json:"started_at"`
 	// GoneThrough is the goals the review's pass goes through: every goal
 	// changed since a review last went through it.
@@ -220,8 +242,11 @@ type GoalReviews struct {
 	// each goal.
 	Goals map[string]GoalReviewed `json:"goals,omitempty"`
 	// Reviews is the most recent reviews, oldest first.
-	Reviews   []GoalReview `json:"reviews,omitempty"`
-	UpdatedAt time.Time    `json:"updated_at"`
+	Reviews []GoalReview `json:"reviews,omitempty"`
+	// IdleWarned is the start of the stretch of idleness for which the warning
+	// that no review finished an hour past its limit was last filed.
+	IdleWarned time.Time `json:"idle_warned,omitzero"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // Daily is the daily review recorded for a day, if any.
@@ -232,6 +257,28 @@ func (r GoalReviews) Daily(day string) (GoalReview, bool) {
 		}
 	}
 	return GoalReview{}, false
+}
+
+// Idle is the review started for the stretch of idleness that began at since,
+// if any.
+func (r GoalReviews) Idle(since time.Time) (GoalReview, bool) {
+	for index := len(r.Reviews) - 1; index >= 0; index-- {
+		if review := r.Reviews[index]; review.Trigger == GoalReviewIdle && review.IdleSince.Equal(since) {
+			return review, true
+		}
+	}
+	return GoalReview{}, false
+}
+
+// FinishedSince reports a review that went through its goals, or found every
+// one unchanged, and finished at or after at.
+func (r GoalReviews) FinishedSince(at time.Time) bool {
+	for _, review := range r.Reviews {
+		if (review.Outcome == GoalReviewCompleted || review.Outcome == GoalReviewNothingChanged) && !review.FinishedAt.Before(at) {
+			return true
+		}
+	}
+	return false
 }
 
 // Last is the most recent review, if any.
@@ -262,6 +309,9 @@ func (r GoalReviews) Validate() error {
 		}
 		if review.Trigger == GoalReviewDaily && review.Day == "" {
 			problems = append(problems, fmt.Errorf("reviews[%d] is a daily review with no day", index))
+		}
+		if review.Trigger == GoalReviewIdle && review.IdleSince.IsZero() {
+			problems = append(problems, fmt.Errorf("reviews[%d] was started by idle developers and does not say when they began to be idle", index))
 		}
 		if architect := review.Architect; architect != nil && (architect.Task == "" || architect.Outcome == "") {
 			problems = append(problems, fmt.Errorf("reviews[%d] has an architect's pass that does not say which task it was or what became of it", index))
@@ -337,14 +387,22 @@ func (s *GoalReviewStore) Load() (GoalReviews, bool, error) {
 }
 
 // Begin records a review as it starts. A daily review for a day that already
-// has one is refused with ErrGoalReviewRecorded. A review with no goal to go
-// through needs no pass, so it is recorded as finished, with nothing changed.
-// Goals no longer read are dropped from the per-goal record.
+// has one, and a review for a stretch of idleness that already has one, are
+// refused with ErrGoalReviewRecorded. A review with no goal to go through needs
+// no pass, so it is recorded as finished, with nothing changed, and its reason
+// says it started none and why. Goals no longer read are dropped from the
+// per-goal record.
 func (s *GoalReviewStore) Begin(ctx context.Context, review GoalReview, goals []string) (GoalReviews, error) {
 	return s.update(ctx, review.StartedAt, func(record *GoalReviews) error {
-		if review.Trigger == GoalReviewDaily {
+		switch review.Trigger {
+		case GoalReviewDaily:
 			if _, found := record.Daily(review.Day); found {
 				return fmt.Errorf("%w: %s", ErrGoalReviewRecorded, review.Day)
+			}
+		case GoalReviewIdle:
+			review.IdleSince = review.IdleSince.UTC()
+			if _, found := record.Idle(review.IdleSince); found {
+				return fmt.Errorf("%w: the stretch of idleness from %s", ErrGoalReviewRecorded, review.IdleSince.Format(time.RFC3339))
 			}
 		}
 		review.StartedAt = review.StartedAt.UTC()
@@ -354,6 +412,7 @@ func (s *GoalReviewStore) Begin(ctx context.Context, review GoalReview, goals []
 			review.Outcome = GoalReviewNothingChanged
 			review.FinishedAt = review.StartedAt
 			review.Architect = nil
+			review.Reason = boundedSweepText(strings.TrimSpace(strings.TrimSpace(review.Reason) + " " + GoalReviewNothingChangedReason))
 		case review.Architect != nil:
 			review.Outcome = GoalReviewWaitingOnArchitect
 			review.Architect.Outcome = GoalReviewStarted
@@ -476,6 +535,21 @@ func (s *GoalReviewStore) Warned(ctx context.Context, startedAt time.Time, at ti
 		}
 		if review.WarnedAt.IsZero() {
 			review.WarnedAt, first = at.UTC(), true
+		}
+		return nil
+	})
+	return first, err
+}
+
+// IdleWarned records that the warning that developers stayed idle an hour past
+// the limit with no review finished was filed for the stretch that began at
+// since, and reports false where it already had been, so it is filed once for
+// a stretch.
+func (s *GoalReviewStore) IdleWarned(ctx context.Context, since time.Time, at time.Time) (bool, error) {
+	first := false
+	_, err := s.update(ctx, at, func(record *GoalReviews) error {
+		if !record.IdleWarned.Equal(since.UTC()) {
+			record.IdleWarned, first = since.UTC(), true
 		}
 		return nil
 	})
