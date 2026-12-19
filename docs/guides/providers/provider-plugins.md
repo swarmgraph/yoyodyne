@@ -4,20 +4,26 @@ kind: guide
 title: 'Provider plugins: running a provider and declaring a variant of one'
 covers:
     - internal/backend
-checked_at: ba79c42f60f883f0e6c6543375111ad8208393d1
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: provider-adapters
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T07:26:02Z
-    reason: 'Moved from docs/provider-plugins.md into docs/guides/providers and split by reader to bring it under 60 KB: what a provider session is held to moved to its own guide beneath this one.'
+    at: 2026-12-19T01:05:27.115124Z
+    reason: 'Brings the opening paragraph into line with provider-adapters and the code (internal/backend/readcheckout.go): Claude Code gives management roles no tools except the architect''s conversation reading its clean checkout, and any session reading a directory gets the reviewer''s reading tools. Four phrases the word check refused, which were already in the document, are reworded in plain words; nothing else changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-19T01:05:27.115124Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 32, for document-32.1 under the automatic approval policy
 ---
 # Provider plugins
 
-Part of: provider-adapters
+Part of: overview > provider-adapters
 
 For someone running yoyo on Claude Code or Codex, or on a fork, proxy, or
 variant of either. It answers what has been checked of each provider, where
@@ -31,11 +37,14 @@ Yoyo runs agents through a provider — a coding CLI or a harness that speaks to
 model API. Two are in the vocabulary and this build ships an adapter for both:
 Claude Code and Codex, which can serve every role. Developers use a worktree-write
 sandbox. Reviewers and management roles use read-only access. Claude Code gives
-the management roles no tools and the reviewer reads of the worktree under
-review: file read and search, and a shell that runs only read-only Git commands
-in its sandbox, with the worktree refused for writing and no network. Codex
-permits inspection under a read-only Codex permission profile with network access,
-escalation, and external integrations disabled
+the management roles no tools, with one exception: the architect's conversation
+reads a clean checkout of the target branch. A session that reads a directory,
+which is the reviewer reading the worktree under review and the architect
+reading that checkout, is given the reviewer's reading tools: file read and
+search, and a shell that runs only read-only Git commands in its sandbox, with
+the directory refused for writing and no network. Codex permits inspection under
+a read-only Codex permission profile with network access, escalation, and
+external integrations disabled
 ([capability validation](what-a-provider-session-is-held-to.md#capability-validation)).
 
 The supported Codex CLI is 0.160.0. The stream recordings below were made with
@@ -66,7 +75,7 @@ exchange round records the same usage and whether a cost was reported. Yoyo does
 Existing records are read as recorded; this does not recover token counts from
 an invocation whose stream did not preserve them.
 
-The recorded `exec --json` stream has no plan usage-window reading. Yoyo does
+The recorded `exec --json` stream has no reading of how much of the plan's usage limit is used. Yoyo does
 not inspect the operator's Codex home to find one. Recording the weekly reading needs
 a person-supplied redacted record of that reading, with its exact source file
 name and line number. The sample must preserve the event type, field names,
@@ -90,7 +99,7 @@ change to yoyo.
 A custom provider declaration that names no adapter, or one this build does not
 ship, is refused when the configuration loads. Built-in executable overrides are
 the exception: specify only `binary` under `providers.codex` or
-`providers.claude-code`; their compiled adapter and capabilities remain in force.
+`providers.claude-code`; their compiled adapter and capabilities remain active.
 
 This document is what a provider plugin is, what it may and may not decide, and
 how one is written.
@@ -436,7 +445,7 @@ only `binary`, as described in [executable setup and precedence](#executable-set
 | `adapter` | Required. The backend whose compiled adapter launches this provider. `claude-code` and `codex` are the ones this build ships; naming anything else is refused at load. |
 | `binary` | The executable that adapter runs. Omit it for the adapter's own. |
 | `roles` | Which of the harness's roles this provider serves. |
-| `postures` | The tool access it can hold its roles to: `read-only`, `worktree-write`, or both. |
+| the list after `roles` in the example | The tool access it can hold its roles to: `read-only`, `worktree-write`, or both. |
 | `capabilities` | What the provider can do, stated rather than assumed. |
 | `dialect.rules` | How to read what it says, below. |
 
@@ -521,7 +530,7 @@ is left holding the same answer whichever adapter met the condition: a window to
 wait for, another model to ask for, another attempt to make, or a refusal that
 stands.
 
-Two things make it a gate rather than a checklist. It puts the samples through
+Two things make it a required check rather than a checklist. It puts the samples through
 the adapter rather than the dialect, so an adapter that reads a condition
 correctly and loses it on the way to the result fails just as one that misreads
 it does. And an adapter this build ships with no cases beside it fails by being
