@@ -1631,6 +1631,8 @@ func reportRunPause(stdout, stderr io.Writer, outcome orchestrator.Outcome, err 
 		} else {
 			fmt.Fprintln(stdout, "the provider was still working when its total budget ran out; it reported no failure")
 		}
+	} else if outcome.RedeployStop != nil && outcome.RedeployStop.ForProcessStop() {
+		fmt.Fprintf(stdout, "this process was asked to stop (%s), so the run was stopped for a restart with its work committed on its branch; the next watching session started takes it up again, ahead of new work\n", outcome.RedeployStop.ProcessStop)
 	} else if outcome.RedeployStop != nil {
 		fmt.Fprintln(stdout, "the session hosting it stopped it to restart on a newly deployed build; a watching `yoyo work` session takes it up again")
 	} else if outcome.UsageLimitResetsAt == nil && outcome.PauseCause == "" && outcome.UsageLimitKind == "" {

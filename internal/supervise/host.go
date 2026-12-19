@@ -10,8 +10,9 @@ package supervise
 // backoff a death is counted against — and ask the supervisor to take a
 // deployed build up by re-executing into it. It may not start, stop, or kill
 // anything any other way, and the scheduler is never stopped from here at all:
-// stopping it cancels the runs it hosts, and it takes a deployed build up
-// itself, between them.
+// stopping it puts down every run it hosts until it is started again — each
+// is kept and continued then, but nothing moves meanwhile — and it takes a
+// deployed build up itself, between them.
 
 import (
 	"context"
@@ -159,7 +160,7 @@ func (s *Supervisor) RestartOnRequest(ctx context.Context, name config.ServiceNa
 		return fmt.Sprintf("not restarted: the %s is already down and being started again (%s)", name, state.Reason)
 	}
 	if _, self := child.(RestartsItself); self {
-		return fmt.Sprintf("not restarted: the %s is left running, because stopping it cancels the runs it hosts; it takes a deployed build up itself between runs, and `yoyo stop` is the only thing that stops it", name)
+		return fmt.Sprintf("not restarted: the %s is left running, because stopping it puts down every run it hosts until it is started again: each run is kept and continued then, but nothing moves meanwhile; it takes a deployed build up itself between runs, and `yoyo stop` is the only thing that stops it", name)
 	}
 	if state.RestartingInto != "" {
 		return fmt.Sprintf("not restarted: the %s is already being restarted into the deployed build %s", name, short(state.RestartingInto))

@@ -447,7 +447,7 @@ func TestStartAndStopAreListedAmongTheCommands(t *testing.T) {
 			t.Errorf("start usage does not say %q", want)
 		}
 	}
-	for _, want := range []string{"reverse", "cancels the runs", "yoyo pause"} {
+	for _, want := range []string{"reverse", "for a restart", "yoyo pause"} {
 		if !strings.Contains(stop.String(), want) {
 			t.Errorf("stop usage does not say %q", want)
 		}

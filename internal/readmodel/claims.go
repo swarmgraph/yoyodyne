@@ -305,6 +305,14 @@ func holdsItsClaim(run runstate.State, now time.Time, within time.Duration) bool
 // watching session's next pull. Both are pending until something later replaces
 // them, and neither is ended here on age alone.
 //
+// A run stopped for a restart because the process carrying it was asked to stop
+// counts the same way. The product may stay stopped for hours, and the next
+// session started takes the run up from its kept branch and worktree ahead of
+// new work, so giving its claim back meanwhile would start the item over from
+// main beside the work that stands. A run a move onto a new build stopped is not
+// held here: the session that comes back is moments away, and one that never
+// takes it up leaves it to be settled as any other dead claim.
+//
 // It is exported because the audit re-asks it under the run's lease, where the
 // answer is authoritative rather than a snapshot: a run that parked between the
 // reading and the lease must not be settled by what the reading saw.
@@ -325,7 +333,8 @@ func AwaitingContinuation(run runstate.State) bool {
 		parkedOnTrackerRead(run) ||
 		run.OperatorHeldSince != nil ||
 		run.UpdatingQueuedHead() ||
-		run.CatchingUpWithMergeQueueTarget()
+		run.CatchingUpWithMergeQueueTarget() ||
+		(run.RedeployStop != nil && run.RedeployStop.ForProcessStop())
 }
 
 // parkedOnTrackerRead reports a run parked on a tracker read a later process
