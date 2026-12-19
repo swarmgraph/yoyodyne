@@ -353,7 +353,7 @@ var trackerActionArguments = map[string][]string{
 	actionQueue:          {"entry", "decision", "commit"},
 	actionHeldDocument:   {"document", "decision"},
 	actionTeamConflict:   {},
-	actionGrant:          {"budget"},
+	actionGrant:          {"budget", "attempts"},
 	actionAgree:          {"document", "revision", "item_changed"},
 	actionOperatorRaised: {"decision", "turn", "words"},
 	actionSendBack:       {},
@@ -767,6 +767,10 @@ type TrackerAction struct {
 	// crossed by deciding to cross it, and an argument that quietly widened another
 	// decision would be a budget raised by whoever asked to spend it.
 	Budget string `json:"budget,omitempty"`
+	// Attempts is how many more attempts a "grant" gives the item, each one
+	// raise of the cap it names, and is taken by that action alone. Left out it
+	// is one, which is what a grant was before it could state a number.
+	Attempts *int `json:"attempts,omitempty"`
 	// SupersededBy is the work item doing the work instead, on a stop decision
 	// whose run was superseded and on the Lead Product Manager's decision about
 	// work in flight. It is optional on the stop and on a narrowing or a
@@ -805,6 +809,9 @@ type CapCrossing struct {
 	// room, not which room it asked for.
 	Crossing  int `json:"crossing"`
 	Crossings int `json:"crossings"`
+	// Raises is how many raises a grant of several attempts recorded at once, of
+	// which Crossing is the last; it is left out for a single raise.
+	Raises int `json:"raises,omitempty"`
 	// CostSoFar is what the item had cost when the Lead Product Manager granted
 	// the raise, carried on her grant alone, so the operator is told the figure
 	// her judgement was made against.
@@ -1806,6 +1813,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.Budget) != "" {
 		carried = append(carried, "budget")
+	}
+	if a.Attempts != nil {
+		carried = append(carried, "attempts")
 	}
 	if strings.TrimSpace(a.SupersededBy) != "" {
 		carried = append(carried, "superseded_by")

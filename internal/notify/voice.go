@@ -1471,6 +1471,9 @@ func raiseOf(detail Detail) string {
 		return "a grant the record does not count"
 	case detail.Crossings <= 0:
 		return "grant " + strconv.Itoa(detail.Crossing) + " of a bound the record does not carry"
+	case detail.Raises > 1 && detail.Raises <= detail.Crossing:
+		return strconv.Itoa(detail.Raises) + " more attempts, grants " + strconv.Itoa(detail.Crossing-detail.Raises+1) +
+			" to " + strconv.Itoa(detail.Crossing) + " of " + strconv.Itoa(detail.Crossings) + " past the development manager's own"
 	default:
 		return "grant " + strconv.Itoa(detail.Crossing) + " of " + strconv.Itoa(detail.Crossings) + " past the development manager's own"
 	}

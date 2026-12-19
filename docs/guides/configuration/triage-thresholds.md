@@ -549,10 +549,16 @@ named:
 - **Five more from the Lead Product Manager, and never past ten.** Past the
   development manager's five, whether the item is worth more spending is the
   Lead Product Manager's judgment. She grants a raise from her own conversation
-  with the `grant` action, naming the item, the cap, and her reason; each grant
-  is the same size as one of his crossings, and she may grant five for one item.
-  The harness carries a grant out as she records it, with nobody typing
-  anything, and tells you afterwards in the channel. Each grant records what the
+  with the `grant` action, naming the item, the cap, how many more attempts she
+  allows (one unless she says more), and her reason; each attempt is one raise
+  the same size as one of his crossings, and she may grant five for one item, in
+  one grant or several. A grant asking for more attempts than she has left is
+  refused whole, saying how many remain. An allowance she writes only in a note
+  records nothing, and the run it was for is still refused. The harness carries
+  a grant out as she records it, with nobody typing anything, tells her whether
+  it was recorded, and tells you afterwards in the channel. Once it is recorded,
+  the repair or re-run the development manager decides for the item starts
+  without her spending a crossing of her own. Each grant records what the
   item's runs have cost so far, priced from the same run records `yoyo cost`
   reads, on the item's triage record and its note, and the message you get
   states that cost; a grant whose item's cost cannot be read is refused and
