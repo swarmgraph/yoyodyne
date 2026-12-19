@@ -26,8 +26,8 @@ import (
 
 // StopGrace bounds how long a stop waits for one child to let go of its lease.
 // It is the grace every harness process gives itself to stop and a margin over
-// it, because the scheduler asked to stop cancels the runs it hosts and waits
-// out each one's teardown, and a stop that gave up before the process did
+// it, because the scheduler asked to stop puts down each run it hosts for a
+// restart, letting the step under way finish and recording the stop, and a stop that gave up before the process did
 // would report a child running that was on its way down.
 const StopGrace = shutdown.Grace + 30*time.Second
 

@@ -9003,6 +9003,10 @@ func readoptionReason(state runstate.State) string {
 		return fmt.Sprintf("re-adopted because the development manager asked through run.recover (request %s, at %s) for run %s to be continued from its %s phase: %s; the run continues from durable state with every counter as it was",
 			asked.RequestID, asked.RequestedAt.UTC().Format(time.RFC3339), state.RunID, nonEmpty(string(state.Phase), "unrecorded"), asked.Reason)
 	}
+	if state.RedeployStop.ForProcessStop() {
+		return fmt.Sprintf("re-adopted after a restart: run %s was %s; %s; the run continues from durable state, on its kept branch and worktree, with every counter as it was",
+			state.RunID, state.RedeployStop.Says(), redeployStepSays(*state.RedeployStop))
+	}
 	return fmt.Sprintf("re-adopted by the watch session that restarted into the deployed build: run %s was stopped at its %s phase at %s by the session before this one, after that session had drained for its bound of %s to restart; %s; the run continues from durable state with every counter as it was",
 		state.RunID, state.RedeployStop.Phase, state.RedeployStop.At.UTC().Format(time.RFC3339), state.RedeployStop.Bound(), redeployStepSays(*state.RedeployStop))
 }
@@ -10314,6 +10318,8 @@ func (s Started) state() string {
 		// No run reached a status, so there is no ending to name: the start itself
 		// is what failed.
 		return "failed"
+	case s.Outcome.Paused && s.Outcome.RedeployStop != nil && s.Outcome.RedeployStop.ForProcessStop():
+		return "stopped for a restart and kept"
 	case s.Outcome.Paused && s.Outcome.RedeployStop != nil:
 		// Stopped by this session for its own restart rather than by anything
 		// about the run, and said as that: a reader of "paused" goes looking for

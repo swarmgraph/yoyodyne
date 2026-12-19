@@ -82,6 +82,7 @@ func (s Standing) RenderLines() string {
 	rendered.WriteString(s.renderRunning())
 	rendered.WriteString(s.renderLeftProcesses())
 	rendered.WriteString(s.renderPaused())
+	rendered.WriteString(s.renderClaimedNoRun())
 	rendered.WriteString(s.renderWaitingForTeamMerge())
 	rendered.WriteString(s.renderBatchPullRequest())
 	rendered.WriteString(s.renderRecordsNotShared())

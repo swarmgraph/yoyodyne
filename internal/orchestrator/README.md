@@ -417,7 +417,10 @@ via `Tracker.RecordOutcome`, and dockets the run with
 `Docket.RecordStoppedRun` or `Docket.RecordUnstartedRun` (`triage.go`).
 A stop for a restart onto a new build is `pauseForRedeploy` (`redeploydrain.go`),
 including one that arrives because the session hosting the run was asked to
-stop while moving (`hostedContext`, `stopCause`); a step it cut off part-way is
+stop while moving (`hostedContext`, `stopCause`), and one that arrives because
+the process carrying the run was asked to stop — `yoyo stop`, Ctrl-C, a signal
+from outside — which `drainedForRedeploy` reads off the `shutdown.Stop` cause
+and records with `RedeployStop.ProcessStop`; a step it cut off part-way is
 named on the stop (`redeployCutOff`). A run stopped at its promotion before
 its change landed is taken up there again (`redeployStoppedAtPromotion`, read by
 `resumeRun` as `atPromotion`, which leaves a landing the repository already

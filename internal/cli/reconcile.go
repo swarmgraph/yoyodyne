@@ -83,6 +83,11 @@ type reconcileOutput struct {
 	// because a step could not read which work items are closed, and empty where
 	// every step could or one filed earlier is still waiting on her.
 	UnreadReport string `json:"closed_items_unread_report,omitempty"`
+	// ClaimsLeftAlone is every item the tracker holds as claimed that no run in
+	// flight carries, which this sweep left as it is because no run of it owes a
+	// step, each with why (reconcileclaims.go).
+	ClaimsLeftAlone        []readmodel.ClaimedNoRun `json:"claims_left_alone"`
+	ClaimsLeftAloneProblem string                   `json:"claims_left_alone_problem,omitempty"`
 	// EscalationsEnded is each escalation to the operator this sweep found had
 	// ended — its item parked, retired, or closed, or its run's branch and
 	// worktree both gone — with the item it told and what ended it.
@@ -167,6 +172,9 @@ type reconcileSweep struct {
 	// UnreadReport is the report filed because a step could not read which work
 	// items are closed.
 	UnreadReport string
+	// ClaimsLeftAlone is the claims the sweep left with no run working on them.
+	ClaimsLeftAlone        []readmodel.ClaimedNoRun
+	ClaimsLeftAloneProblem string
 	// EscalationsEnded is each escalation to the operator the sweep ended.
 	EscalationsEnded []orchestrator.EscalationSettlement
 	// MaintenanceTasks is what the sweep made of its cleanups that keep failing.
@@ -384,30 +392,33 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 	// (interventionbackfill.go). Like the stall reading, a failure is said and
 	// fails nothing else.
 	messages := catchUpOperatorMessages(parts.stateRoot, parts.config.Product.ID, parts.interventions, time.Now().UTC())
+	claimsLeft, claimsLeftProblem := claimsLeftAlone(ctx, parts)
 	sweep := reconcileSweep{
-		Messages:           messages,
-		TrackerExports:     trackerExports,
-		Runs:               results,
-		Recoveries:         recoveries,
-		Publications:       publications,
-		Settlements:        settlements,
-		RedTargets:         redTargets,
-		MergeDisagreements: disagreements,
-		Convergence:        convergence,
-		Docketed:           docketed.Added,
-		Unrecorded:         docketed.Unrecorded,
-		NotDocketed:        docketed.NotDocketed,
-		ClosedWithItem:     closedWithItem,
-		NeverEndingWaits:   neverEndingWaits,
-		ListingCut:         listingCut,
-		UnreadReport:       unreadReport,
-		EscalationsEnded:   escalationsEnded,
-		MaintenanceTasks:   maintenanceTasks,
-		Supervision:        supervision,
-		Stall:              stall,
-		StallProblem:       stallProblem,
-		Forge:              reconciler.Forge,
-		Tracker:            trackerCalls,
+		ClaimsLeftAlone:        claimsLeft,
+		ClaimsLeftAloneProblem: claimsLeftProblem,
+		Messages:               messages,
+		TrackerExports:         trackerExports,
+		Runs:                   results,
+		Recoveries:             recoveries,
+		Publications:           publications,
+		Settlements:            settlements,
+		RedTargets:             redTargets,
+		MergeDisagreements:     disagreements,
+		Convergence:            convergence,
+		Docketed:               docketed.Added,
+		Unrecorded:             docketed.Unrecorded,
+		NotDocketed:            docketed.NotDocketed,
+		ClosedWithItem:         closedWithItem,
+		NeverEndingWaits:       neverEndingWaits,
+		ListingCut:             listingCut,
+		UnreadReport:           unreadReport,
+		EscalationsEnded:       escalationsEnded,
+		MaintenanceTasks:       maintenanceTasks,
+		Supervision:            supervision,
+		Stall:                  stall,
+		StallProblem:           stallProblem,
+		Forge:                  reconciler.Forge,
+		Tracker:                trackerCalls,
 	}
 	// The runs that exited on their in-process usage-limit bound and whose
 	// deadline has since passed are continued last, after everything the sweep
@@ -804,30 +815,32 @@ func reportReconcileResult(stdout, stderr io.Writer, jsonOutput bool, sweep reco
 	// Continuation refusals belong to their items' findings.
 	if jsonOutput {
 		output := reconcileOutput{
-			TrackerExports:     sweep.TrackerExports,
-			Runs:               results,
-			Recoveries:         sweep.Recoveries,
-			Publications:       publications,
-			Settlements:        sweep.Settlements,
-			RedTargets:         sweep.RedTargets,
-			MergeDisagreements: sweep.MergeDisagreements,
-			Convergence:        convergence,
-			Docketed:           docketed,
-			Unrecorded:         sweep.Unrecorded,
-			NotDocketed:        sweep.NotDocketed,
-			ClosedWithItem:     sweep.ClosedWithItem,
-			NeverEndingWaits:   sweep.NeverEndingWaits,
-			ListingCut:         sweep.ListingCut,
-			UnreadReport:       sweep.UnreadReport,
-			EscalationsEnded:   sweep.EscalationsEnded,
-			MaintenanceTasks:   sweep.MaintenanceTasks,
-			Supervision:        sweep.Supervision,
-			Stall:              sweep.Stall,
-			StallProblem:       sweep.StallProblem,
-			Continuations:      sweep.Continuations,
-			Updates:            sweep.Updates,
-			FeedbackRepairs:    sweep.FeedbackRepairs,
-			Forge:              sweep.Forge,
+			TrackerExports:         sweep.TrackerExports,
+			Runs:                   results,
+			Recoveries:             sweep.Recoveries,
+			Publications:           publications,
+			Settlements:            sweep.Settlements,
+			RedTargets:             sweep.RedTargets,
+			MergeDisagreements:     sweep.MergeDisagreements,
+			Convergence:            convergence,
+			Docketed:               docketed,
+			Unrecorded:             sweep.Unrecorded,
+			NotDocketed:            sweep.NotDocketed,
+			ClosedWithItem:         sweep.ClosedWithItem,
+			NeverEndingWaits:       sweep.NeverEndingWaits,
+			ListingCut:             sweep.ListingCut,
+			UnreadReport:           sweep.UnreadReport,
+			ClaimsLeftAlone:        sweep.ClaimsLeftAlone,
+			ClaimsLeftAloneProblem: sweep.ClaimsLeftAloneProblem,
+			EscalationsEnded:       sweep.EscalationsEnded,
+			MaintenanceTasks:       sweep.MaintenanceTasks,
+			Supervision:            sweep.Supervision,
+			Stall:                  sweep.Stall,
+			StallProblem:           sweep.StallProblem,
+			Continuations:          sweep.Continuations,
+			Updates:                sweep.Updates,
+			FeedbackRepairs:        sweep.FeedbackRepairs,
+			Forge:                  sweep.Forge,
 		}
 		if sweep.Messages.Caught != nil || sweep.Messages.Problem != "" {
 			output.Messages = &sweep.Messages
@@ -864,6 +877,9 @@ func reportReconcileResult(stdout, stderr io.Writer, jsonOutput bool, sweep reco
 		}
 		if output.RedTargets == nil {
 			output.RedTargets = []orchestrator.RedTargetResumption{}
+		}
+		if output.ClaimsLeftAlone == nil {
+			output.ClaimsLeftAlone = []readmodel.ClaimedNoRun{}
 		}
 		if output.MergeDisagreements == nil {
 			output.MergeDisagreements = []orchestrator.MergeDisagreementFinding{}
@@ -914,6 +930,7 @@ func reportReconcileResult(stdout, stderr io.Writer, jsonOutput bool, sweep reco
 		if len(results) == 0 && err == nil {
 			fmt.Fprintln(stdout, "no runs need reconciliation")
 		}
+		printClaimsLeftAlone(stdout, stderr, sweep.ClaimsLeftAlone, sweep.ClaimsLeftAloneProblem)
 		// What was docketed is said only when there is some: a line saying nothing
 		// stopped, on every sweep, is a line nobody reads.
 		if docketed > 0 {

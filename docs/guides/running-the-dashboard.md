@@ -652,7 +652,8 @@ stopped — so a port change moves the dashboard to the new port within thirty
 seconds of the file being saved, and nobody stops anything by hand. It is held
 to the rules a deploy is held to: one part at a time, not while the provider
 cannot be reached or is not logged in, and never the scheduler, since stopping
-it cancels the runs it hosts. A replacement that cannot be made ready on the
+it puts down every run it hosts until it is started again (each is kept and
+continued then, but nothing moves meanwhile). A replacement that cannot be made ready on the
 new value — a port another process holds — leaves the old dashboard serving
 and is tried again at the next look. A change to an address that is not
 loopback cannot be applied at all, so no replacement is started for it: the

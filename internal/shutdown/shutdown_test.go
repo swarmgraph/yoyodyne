@@ -2,6 +2,7 @@ package shutdown
 
 import (
 	"context"
+	"errors"
 	"os"
 	"syscall"
 	"testing"
@@ -102,4 +103,42 @@ func TestStoppingTwiceIsNotAFailure(t *testing.T) {
 	_, stop := answering(context.Background(), make(chan os.Signal, 1), measured(time.Hour), func() {}, func() {})
 	stop()
 	stop()
+}
+
+// The cancellation a stop signal makes carries the stop as its cause, naming
+// the signal, so a run cancelled by it is recorded as stopped for a restart
+// rather than as cancelled; and it still reads as context.Canceled to every
+// check written before it carried one.
+func TestAStopSignalCancelsWithAStopForARestart(t *testing.T) {
+	t.Parallel()
+
+	signals := make(chan os.Signal, 1)
+	ctx, stop := answering(context.Background(), signals, measured(time.Hour), func() {}, func() {})
+	defer stop()
+
+	signals <- syscall.SIGTERM
+	<-ctx.Done()
+	asked, ok := Asked(ctx)
+	if !ok {
+		t.Fatalf("the cause is %v, want a stop for a restart", context.Cause(ctx))
+	}
+	if asked.Signal != syscall.SIGTERM.String() || asked.At.IsZero() {
+		t.Fatalf("the stop is %+v, want it to name the signal and when it came", asked)
+	}
+	if !errors.Is(context.Cause(ctx), context.Canceled) {
+		t.Fatal("the stop does not read as context.Canceled")
+	}
+}
+
+// Work that returns by itself is not stopped for a restart: its context ends
+// with no stop behind it.
+func TestReturningIsNotAStopForARestart(t *testing.T) {
+	t.Parallel()
+
+	ctx, stop := answering(context.Background(), make(chan os.Signal, 1), measured(time.Hour), func() {}, func() {})
+	stop()
+	<-ctx.Done()
+	if asked, ok := Asked(ctx); ok {
+		t.Fatalf("the work returned on its own and reads as stopped by %+v", asked)
+	}
 }
