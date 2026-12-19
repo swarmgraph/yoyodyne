@@ -256,7 +256,9 @@ below say:
   session's limit for winding down, when the supervisor restarts the session
   whatever it is still waiting out. It is short and bounded by its own checks' and
   review's limits, so the session waits for it, whether it hosts the run itself
-  or one of its recurring passes started it, and restarts once it has ended.
+  or one of its recurring passes, or its offer of a conversation's held-back
+  documents, started it, and restarts once it has ended. A draining session
+  makes no new offer; the session that comes back does.
   Past the bound no new one starts: the session's own pull starts none, and a
   recurring pass whose role confirms a document then leaves it waiting, with no
   run started, for the session that comes back, whose first pull lands it. The

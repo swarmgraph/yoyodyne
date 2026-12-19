@@ -949,6 +949,10 @@ type Pull struct {
 	// free, which a pull starts as landings free whatever the developer slots
 	// hold. Optional; see ScheduleDocuments.
 	Documents ScheduleDocuments
+	// Offers is the conversations holding a document write something held
+	// back, whose writes a pull offers without waiting for the writer's next
+	// message. Optional; see ScheduleOffers.
+	Offers ScheduleOffers
 	// OutsideFiles is the pinned outside files the harness brings in, at most
 	// one at a time and holding no developer slot. Optional; see
 	// ScheduleOutsideFiles.
@@ -1472,6 +1476,11 @@ type Schedule struct {
 	// could not be read. Like a continuation problem it stops nothing else the pass does,
 	// and the waits are read again at the next pull.
 	DocumentProblem string `json:"document_problem,omitempty"`
+	// DocumentOffers is how many times this session offered a conversation's
+	// held-back document writes, and DocumentOfferProblem what went wrong with
+	// the latest offer where something did (documentoffers.go).
+	DocumentOffers       int    `json:"document_offers,omitempty"`
+	DocumentOfferProblem string `json:"document_offer_problem,omitempty"`
 	// OutsideFileProblem says the target branch's records of pinned outside files could
 	// not all be read. It stops nothing else the pass does, and they are read
 	// again at the next pull.
@@ -1854,6 +1863,12 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// worked beside the pull as the queue passes are and collected the same way.
 	intakeRuns := newIntakeRuns(session.passingBeside(ctx))
 	defer intakeRuns.cancel()
+	// offers is the offers of conversations' held-back document writes in
+	// flight, worked beside the pull as the intake runs are and collected the
+	// same way; a document landing run one starts is counted with the passes'
+	// (documentoffers.go).
+	offers := newDocumentOffers(ctx, publications)
+	defer offers.cancel()
 	// tried is every item this pass has already started, against the item as it
 	// read at the time and what became of the start. A drain never looks at that
 	// reading: nothing is ever removed, because a run that ends without moving the
@@ -2672,6 +2687,7 @@ pulling:
 		s.collectFirings(&schedule, firings, &cadence, false)
 		s.collectQueuePasses(&schedule, queuePasses, false)
 		collectIntakeRuns(&schedule, intakeRuns, false)
+		collectDocumentOffers(&schedule, offers, false)
 		if s.Limit > 0 && schedule.Chosen() >= s.Limit {
 			schedule.Stopped = ScheduleLimitReached
 			break
@@ -2748,7 +2764,7 @@ pulling:
 			// part-way — so it is waited out, and past the bound it is stopped, which
 			// records it as stopped for the restart and makes it due again, so the
 			// next session tries it again (Trigger.run).
-			if running == 0 && firings.idle() && queuePasses.idle() {
+			if running == 0 && firings.idle() && queuePasses.idle() && offers.idle() {
 				schedule.Stopped = ScheduleRedeployed
 				break
 			}
@@ -3368,6 +3384,15 @@ pulling:
 		// the run reads them again itself.
 		startedDocuments := 0
 		noticeMove()
+		// Before that, each conversation holding a document write that something
+		// held back is offered, so a write nothing holds back any more is
+		// confirmed and sent without its writer's next message. It is held back
+		// by the switches a waiting document is, and a session draining to
+		// restart offers nothing: the session that comes back does
+		// (documentoffers.go).
+		if _, declining := drain.declinesStarts(pull.Poll, s.now()); pull.Offers != nil && !paused && !held && !declining && !drain.active {
+			s.startDocumentOffers(&schedule, pull.Offers, offers)
+		}
 		if _, declining := drain.declinesStarts(pull.Poll, s.now()); !paused && !held && !declining {
 			documents, err := s.nextDocuments(pull, landing, mine, refusedDocuments, len(schedule.Started), passOver)
 			if err != nil {
@@ -4860,6 +4885,9 @@ collecting:
 	// An intake query run makes at most a handful of calls, each bounded by the
 	// call path's own time limit, so the session waits for those in flight.
 	collectIntakeRuns(&schedule, intakeRuns, true)
+	// An offer ends once its document step does, which waits out any document
+	// landing run it started; that run is never cut off for a restart.
+	collectDocumentOffers(&schedule, offers, true)
 	drain.stop()
 	// The last line, and whether it is an ending. A session stopping to be
 	// restarted into the build deployed over it is waiting on nothing and nobody,
@@ -10028,6 +10056,9 @@ func (s Schedule) Render() string {
 	}
 	if s.DocumentProblem != "" {
 		fmt.Fprintf(&rendered, "a confirmed document waiting for a document landing to free was not started: %s\n", s.DocumentProblem)
+	}
+	if s.DocumentOfferProblem != "" {
+		fmt.Fprintf(&rendered, "%s\n", s.DocumentOfferProblem)
 	}
 	if s.OutsideFileProblem != "" {
 		fmt.Fprintf(&rendered, "the pinned outside files' records were not all read: %s\n", s.OutsideFileProblem)
