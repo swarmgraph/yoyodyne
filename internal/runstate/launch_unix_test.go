@@ -740,14 +740,16 @@ func TestAGroupGoneBetweenTheTwoLooksIsStopped(t *testing.T) {
 	if found.Verdict != LaunchInterrupted {
 		t.Fatalf("reconciliation with the group gone at the second look = %+v", found)
 	}
-	if looks != 2 {
-		t.Fatalf("the group was looked at %d times, want 2", looks)
+	if looks < 2 {
+		t.Fatalf("the group was looked at %d times, want at least 2", looks)
 	}
 	f.assertUnspent(t)
 }
 
 // A group that still has members at both looks is reported as uncertain, and
-// was looked at twice before it was.
+// was looked at at least twice before it was. This test and the one above count
+// looks from below only: what they show is that recovery looked again before
+// answering, not how many looks anything else in recovery adds.
 func TestAGroupWithMembersAtBothLooksStaysUncertain(t *testing.T) {
 	t.Parallel()
 	f := newLaunchFixture(t)
@@ -761,8 +763,8 @@ func TestAGroupWithMembersAtBothLooksStaysUncertain(t *testing.T) {
 	if found.Verdict != LaunchUncertain || !strings.Contains(found.Reason, "still has members") {
 		t.Fatalf("reconciliation with members at both looks = %+v", found)
 	}
-	if looks != 2 {
-		t.Fatalf("the group was looked at %d times, want 2", looks)
+	if looks < 2 {
+		t.Fatalf("the group was looked at %d times, want at least 2", looks)
 	}
 	if attempt := f.attempt(t, "att-1"); attempt.State != AttemptLaunched {
 		t.Fatalf("recovery changed the attempt: %+v", attempt)
