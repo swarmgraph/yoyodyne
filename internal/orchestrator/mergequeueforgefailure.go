@@ -5,8 +5,8 @@ package orchestrator
 // over the job that failed there, so the queue reads that job's log through the
 // forge's CheckOutput, as a run's own wait on GitHub does (readCIOutputs), and
 // keeps on the generation the failing tests the log names, each with its
-// package and judged against the candidate's paths, and the end of the log
-// with secrets removed (runstate.MergeQueueFailedCheck). The hand-back made from
+// package and judged against the candidate's paths, and the failing tests' own
+// lines followed by the end of the log (forgeLogText), with secrets removed (runstate.MergeQueueFailedCheck). The hand-back made from
 // the generation carries it (forgeFailure in mergequeuequick.go).
 
 import (
@@ -76,7 +76,7 @@ func (w MergeQueueWorker) readForgeFailures(ctx context.Context, generation runs
 			}
 			judged := judgeForgeLog(output, changed, unknown)
 			failure.ForgeTests = &judged
-			failure.Output = boundedTail(strings.TrimSpace(output.Tail), runstate.MaxMergeQueueCheckOutputBytes)
+			failure.Output = forgeLogText(output, runstate.MaxMergeQueueCheckOutputBytes)
 		}
 		evidence.Failures = append(evidence.Failures, failure)
 	}

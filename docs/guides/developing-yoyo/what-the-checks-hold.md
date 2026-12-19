@@ -124,7 +124,13 @@ minutes as a stopgap, and forty-three is a minute of compiling and a margin
 under it. The figure goes back to twenty-eight minutes when the work to split
 that package lands or the check limit returns to thirty minutes, and a
 package that grows until it needs more than the check limit allows is a
-package to split, not a figure to raise again.
+package to split, not a figure to raise again. GitHub's `test` and `race` jobs
+are held above it the other way: each job's `timeout-minutes` in
+`.github/workflows/ci.yml` is at least the figure plus five minutes to check
+out and set up Go, because a job cancelled while a package is inside its own
+limit leaves a log naming no failing test.
+`internal/cli/ci_job_limits_repository_test.go` fails when either job falls
+below.
 
 The shape that replaces a bound is one of three. Where the code under test
 already says when it has got somewhere, wait on that: a claim returns its hold, a

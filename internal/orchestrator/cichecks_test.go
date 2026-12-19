@@ -411,6 +411,45 @@ func TestCIFailureResultKeepsTheOutputWithinTheRecordedBound(t *testing.T) {
 	}
 }
 
+// GitHub's log of a whole suite ends with the packages that passed, so the
+// hand-back puts the failing tests' own lines ahead of the log's end, within
+// the recorded bound, and both reach the developer.
+func TestCIFailureResultHandsBackTheFailingTestsOwnLinesBeforeTheEndOfTheLog(t *testing.T) {
+	t.Parallel()
+	failures := "--- FAIL: TestOne (0.00s)\n    one_test.go:12: the queue was handed back twice\nFAIL\tgithub.com/acme/thing/pkg\t0.1s"
+	tail := strings.Repeat("ok  \tgithub.com/acme/thing/other\t0.01s\n", 1000) + "##[error]Process completed with exit code 2."
+	failed := []publish.RequiredCheck{{Name: "test", Result: publish.CheckFailed}}
+	output := publish.CheckOutput{FailingTests: []string{"TestOne"}, Failures: failures, Tail: tail, Cut: true}
+	result := ciFailureResult(strings.Repeat("c", 40), failed, []ciCheckOutput{{CheckOutput: output}})
+	if len(result.FailureOutput) > runstate.MaxCheckOutputBytes {
+		t.Fatalf("output is %d bytes, over %d", len(result.FailureOutput), runstate.MaxCheckOutputBytes)
+	}
+	message := strings.Index(result.FailureOutput, "one_test.go:12: the queue was handed back twice")
+	end := strings.Index(result.FailureOutput, "Process completed with exit code 2.")
+	if message < 0 || end < 0 || message > end {
+		t.Fatalf("the failing test's own lines should come first and the log's end after them:\n%s", result.FailureOutput[:min(len(result.FailureOutput), 600)])
+	}
+}
+
+func TestForgeLogTextGivesTheFailingLinesAtMostHalfItsRoom(t *testing.T) {
+	t.Parallel()
+	var failures strings.Builder
+	for i := 0; i < 200; i++ {
+		fmt.Fprintf(&failures, "--- FAIL: TestNumber%d (0.00s)\n", i)
+	}
+	output := publish.CheckOutput{Failures: failures.String(), Tail: strings.Repeat("ok  \tpkg\t0.01s\n", 500) + "the last line"}
+	text := forgeLogText(output, 2000)
+	if len(text) > 2000 {
+		t.Fatalf("text is %d bytes, over 2000", len(text))
+	}
+	if !strings.Contains(text, "--- FAIL: TestNumber0 ") || !strings.Contains(text, "[later failing lines left out]") || !strings.HasSuffix(text, "the last line") {
+		t.Fatalf("the first failing lines, a note of those left out, and the log's last line should all be kept:\n%s", text)
+	}
+	if plain := forgeLogText(publish.CheckOutput{Tail: "only the end"}, 2000); plain != "only the end" {
+		t.Fatalf("a log naming no failing lines should be its end alone, got %q", plain)
+	}
+}
+
 func TestCIWaitDecidedOnReadings(t *testing.T) {
 	t.Parallel()
 	pushed := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)

@@ -695,9 +695,15 @@ what was done.
 A required check that failed on the forge goes back to the developer as a
 failed check. The harness reads the forge's log, because a developer's sandbox
 has no network, and records on the run the failing checks, the failing tests
-the log names, and the end of each failing check's output, with terminal colour
-codes and secrets removed, in the shape a local failed check is recorded in (so
-each check keeps a share of the same 8 KiB a local check's output is held to).
+the log names, those tests' own lines from anywhere in the log (each `--- FAIL`
+line with what the test printed under it, each failing package's `FAIL` line,
+and a test binary's panic, such as one that ran out of time), and the end of
+each failing check's output, with terminal colour codes and secrets removed, in
+the shape a local failed check is recorded in (so each check keeps a share of
+the same 8 KiB a local check's output is held to, the failing tests' lines
+taking at most half of it, ahead of the end). The end of a whole suite's log is
+mostly the packages that passed, so without those lines a developer would be
+handed the failing test's name and not what it said.
 It spends one repair round. After the repair the short local check runs again,
 the new commit is pushed, and it needs a result of its own: a result for an
 earlier commit is never carried forward. If a failed check's log cannot be read,
@@ -722,8 +728,8 @@ promoted. An answer it finds is recorded on the run too, and a failure from
 either the forge or this machine counts as a failure: a required check that
 failed on the forge goes back to the developer as a failing check and spends a
 repair round, even though the local checks passed. That failure carries the
-failing tests and the end of each failing check's log, read the same way as
-above, and not only a link to the forge's page. The other stages of the flow
+failing tests, their own lines and the end of each failing check's log, read
+the same way as above, and not only a link to the forge's page. The other stages of the flow
 arrive in later builds.
 
 A push the forge refuses, or a draft pull request it will not open, blocks the
@@ -752,8 +758,9 @@ same check passed at the candidate's base on GitHub; where it failed there too,
 the entry waits for the target to move. When a required check fails, the
 harness reads the failed job's log on GitHub, with secrets removed, and the
 hand-back names each failing Go test the log names, with its package and
-whether the change touches it, and keeps the end of the log, as it does for a
-check run here (see `failing_tests`). A test whose package line is not in the
+whether the change touches it, and keeps those tests' own lines from the whole
+log ahead of the end of the log, read as for a run's own wait on GitHub (see
+`failing_tests`). A test whose package line is not in the
 end of the log that was read is named without one, and a log that cannot be
 read is said as such, with why. A required check GitHub has not
 started 20 minutes after the push (or half of `wait_limit`, if that is
