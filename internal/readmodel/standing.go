@@ -360,6 +360,16 @@ type Sources struct {
 	// Sessions for a product's own reading. A reading without one reads the
 	// log alone.
 	WatchHolding WatchHolding
+	// WatchPulls is the stamp the session holding the watch writes beside the
+	// lock as each pull begins, read to say a pull is still running where it
+	// has run far past its bound (readLatestPull). It is the same store as
+	// Sessions for a product's own reading; a reading without one says no pull
+	// is running.
+	WatchPulls WatchPulls
+	// WorkPoll is execution.work_poll, the scheduler's wait between pulls, so a
+	// session waiting it out is not said to be running a pull. Zero reads as the
+	// configuration's default.
+	WorkPoll time.Duration
 	// Gates is the human acts a person has recorded, which is what separates an
 	// item waiting on a person's reserved step from one nothing is holding. It is
 	// optional, and a reading without one holds every declared gate rather than

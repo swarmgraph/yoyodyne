@@ -116,10 +116,13 @@ func TestTheRunningLineNamesTheItemASlotIsStillCountedFor(t *testing.T) {
 	}
 }
 
-// A free slot beside ready work, with the only runs that were in it waiting on
-// GitHub, is said by the reading itself once the scheduler's last word — that no
-// slot stands empty — has stood for several polls, naming the runs waiting.
-func TestForgeWaitSlotsNamesTheRunsWaitingOnGitHub(t *testing.T) {
+// A free slot beside ready work, with runs waiting on GitHub's checks the
+// scheduler never counted, is said by the reading itself once the scheduler's
+// last word — that no slot stands empty — has stood for several polls. It says
+// what the scheduler last said and when it last pulled, and names no run that
+// only waits on GitHub's checks: such a run holds no slot, so it is not why one
+// stands idle.
+func TestAFreeSlotBesideRunsWaitingOnGitHubIsNotBlamedOnThem(t *testing.T) {
 	moment := time.Date(2026, 11, 18, 15, 0, 0, 0, time.UTC)
 	cleared := []runstate.WatchTransition{emptySlotNote("watch-1", moment.Add(-10*time.Minute), runstate.EmptySlots{Cleared: true,
 		Ended: runstate.EmptySlotsEveryTaken, Taken: 1, TakenBy: []runstate.EmptySlotHolder{{WorkItemID: "yoyodyne-ifd.309"}}})}
@@ -128,31 +131,35 @@ func TestForgeWaitSlotsNamesTheRunsWaitingOnGitHub(t *testing.T) {
 		{WorkItemID: "yoyodyne-ifd.78.2", WaitingForCI: true, CIWaited: 25 * time.Minute},
 		{WorkItemID: "yoyodyne-x", WaitingOn: "yoyodyne-y"},
 	}
-	sources := Sources{Sessions: fakeSessions{transitions: cleared}}
+	pulled := moment.Add(-40 * time.Second)
+	sources := Sources{Sessions: fakeSessions{transitions: cleared}, WatchPulls: fakePulls{session: "watch-1", at: &pulled}}
 	reading := emptySlotsReading{free: 2, startable: 3}
 
 	empty, problem := readEmptySlots(sources, reading, waiting, moment)
 	if problem != "" || empty == nil {
-		t.Fatalf("readEmptySlots() = %v, %q; want an account of runs waiting on GitHub", empty, problem)
+		t.Fatalf("readEmptySlots() = %v, %q; want an account of the free slots", empty, problem)
 	}
-	if empty.Cause != ownership.EmptySlotWaitingOnForge {
-		t.Fatalf("cause = %q", empty.Cause)
+	if empty.Cause != ownership.EmptySlotUnreported || empty.Owner.Owner != ownership.MoverDevelopmentManager {
+		t.Fatalf("cause = %q, owner %+v; want a free slot the scheduler has not reported, the development manager's", empty.Cause, empty.Owner)
 	}
-	for _, want := range []string{"2 developer slots", "Review threads (yoyodyne-ifd.429.193)", "yoyodyne-ifd.78.2", "waiting on GitHub",
-		"the scheduler last said every developer slot is counted taken, by yoyodyne-ifd.309 (started by this session, with no run on record yet)"} {
+	for _, want := range []string{"2 developer slots", "every developer slot is counted taken, by yoyodyne-ifd.309 (started by this session, with no run on record yet)",
+		"its latest pull began at " + localMoment(pulled)} {
 		if !strings.Contains(empty.Reason, want) {
 			t.Errorf("reason %q does not say %q", empty.Reason, want)
 		}
 	}
-	if strings.Contains(empty.Reason, "yoyodyne-x") {
-		t.Errorf("reason %q names a run that is not waiting on GitHub", empty.Reason)
+	for _, blamed := range []string{"GitHub", "yoyodyne-ifd.429.193", "yoyodyne-ifd.78.2", "yoyodyne-x"} {
+		if strings.Contains(empty.Says(), blamed) {
+			t.Errorf("the account %q names %q, which the scheduler never counted", empty.Says(), blamed)
+		}
 	}
 
 	// Within the polls the scheduler is given, nothing is said.
 	if early, _ := readEmptySlots(sources, reading, waiting, moment.Add(-8*time.Minute)); early != nil {
 		t.Errorf("a slot the next poll fills was reported: %v", early.Says())
 	}
-	// No ready work, no free slot, or no run waiting on GitHub: nothing is said.
+	// No ready work, no free slot, or no run waiting on GitHub and no pull
+	// running: nothing is said.
 	for name, none := range map[string]*EmptySlots{
 		"no ready work": first(readEmptySlots(sources, emptySlotsReading{free: 2, startable: 0}, waiting, moment)),
 		"no free slot":  first(readEmptySlots(sources, emptySlotsReading{free: 0, startable: 3}, waiting, moment)),
@@ -161,6 +168,104 @@ func TestForgeWaitSlotsNamesTheRunsWaitingOnGitHub(t *testing.T) {
 		if none != nil {
 			t.Errorf("%s: reported %v", name, none.Says())
 		}
+	}
+}
+
+// A run the scheduler itself counted against every slot, and that has since
+// gone to wait on GitHub's checks, is named, because the scheduler's records
+// show the slot counted for it.
+func TestARunTheSchedulerCountedIsNamedOnceItWaitsOnGitHub(t *testing.T) {
+	t.Parallel()
+
+	said := time.Date(2026, 12, 18, 23, 30, 20, 0, time.UTC)
+	parked := time.Date(2026, 12, 18, 23, 53, 9, 0, time.UTC)
+	counted := []runstate.WatchTransition{emptySlotNote("watch-1", said, runstate.EmptySlots{Cleared: true,
+		Ended: runstate.EmptySlotsEveryTaken, Taken: 2, TakenBy: []runstate.EmptySlotHolder{
+			{WorkItemID: "yoyodyne-8vdp", RunID: "run-11f55a0d"}, {WorkItemID: "yoyodyne-other", RunID: "run-f655bd50"}}})}
+	late := parked.Add(forgeWaitStands + time.Second)
+	waiting := []RunningRun{{WorkItemID: "yoyodyne-8vdp", WaitingForCI: true, CIWaited: late.Sub(parked)}}
+	empty, problem := readEmptySlots(Sources{Sessions: fakeSessions{transitions: counted}}, emptySlotsReading{free: 1, startable: 4}, waiting, late)
+	if problem != "" || empty == nil || empty.Cause != ownership.EmptySlotStillCounted {
+		t.Fatalf("readEmptySlots() = %+v, %q; want the slot said as still counted for the run", empty, problem)
+	}
+	if len(empty.CountedFor) != 1 || empty.CountedFor[0] != "yoyodyne-8vdp" {
+		t.Fatalf("counted for = %v, want only the counted run now waiting on GitHub", empty.CountedFor)
+	}
+	for _, want := range []string{"the scheduler last counted every developer slot taken, at " + localMoment(said), "yoyodyne-8vdp has gone to wait on GitHub's checks"} {
+		if !strings.Contains(empty.Reason, want) {
+			t.Errorf("reason %q does not say %q", empty.Reason, want)
+		}
+	}
+	if strings.Contains(empty.Says(), "left empty") {
+		t.Errorf("Says() = %q, want a slot still counted said as held", empty.Says())
+	}
+}
+
+// An idle slot during a long pull is said as the pull: when it began and how
+// long it has run, from the stamp the scheduler writes beside its watch lock as
+// each pull begins. A pull no older than the bound, a scheduler that only polls
+// rarely, and a stamp from a session that is not the one watching are not said.
+func TestAnIdleSlotDuringALongPullNamesThePull(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 11, 20, 7, 10, 0, 0, time.UTC)
+	sessions := []runstate.WatchTransition{
+		{SessionID: "watch-1", State: runstate.WatchWatching, At: now.Add(-3 * time.Hour)},
+		emptySlotNote("watch-1", now.Add(-40*time.Minute), runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsFilled}),
+	}
+	pulled := now.Add(-8 * time.Minute)
+	read := func(pulls WatchPulls, poll time.Duration, reading emptySlotsReading) *EmptySlots {
+		empty, problem := readEmptySlots(Sources{Sessions: fakeSessions{transitions: sessions}, WatchPulls: pulls, WorkPoll: poll}, reading, nil, now)
+		if problem != "" {
+			t.Fatalf("readEmptySlots() problem = %q", problem)
+		}
+		return empty
+	}
+	reading := emptySlotsReading{free: 1, startable: 12}
+	empty := read(fakePulls{session: "watch-1", at: &pulled}, 0, reading)
+	if empty == nil || empty.Cause != ownership.EmptySlotPullRunning || !empty.Since.Equal(pulled) {
+		t.Fatalf("empty = %+v, want the long pull named, since it began", empty)
+	}
+	if want := "the scheduler's pull that began at " + localMoment(pulled) + " has been running for 8 minutes"; !strings.Contains(empty.Reason, want) {
+		t.Fatalf("reason %q does not say %q", empty.Reason, want)
+	}
+	if empty.Owner.Owner != ownership.MoverDevelopmentManager {
+		t.Fatalf("owner = %+v, want the development manager's", empty.Owner)
+	}
+
+	recent := now.Add(-2 * time.Minute)
+	if empty := read(fakePulls{session: "watch-1", at: &recent}, 0, reading); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said two minutes into a pull", empty)
+	}
+	if empty := read(fakePulls{session: "watch-1", at: &pulled}, 10*time.Minute, reading); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said for a session waiting out a ten-minute poll", empty)
+	}
+	if empty := read(fakePulls{session: "watch-gone", at: &pulled}, 0, reading); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said for a stamp of a session not watching", empty)
+	}
+	if empty := read(nil, 0, reading); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said with no stamp to read", empty)
+	}
+}
+
+// A hold on new work, standing while a slot is idle beside ready work, is the
+// cause named, whoever placed it, even while runs wait on GitHub's checks.
+func TestAnIdleSlotUnderAHoldNamesTheHold(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 11, 23, 0, 50, 0, 0, time.UTC)
+	sessions := []runstate.WatchTransition{emptySlotNote("watch-1", now.Add(-30*time.Minute), runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsFilled})}
+	waiting := []RunningRun{{WorkItemID: "yoyodyne-gh", WaitingForCI: true, CIWaited: 20 * time.Minute}}
+	operator := runstate.IntakeHold{HeldBy: runstate.IntakeHolderOperator}
+	empty, problem := readEmptySlots(Sources{Sessions: fakeSessions{transitions: sessions}}, emptySlotsReading{free: 1, startable: 3, intake: operator, held: true}, waiting, now)
+	if problem != "" || empty == nil || empty.Cause != ownership.EmptySlotHold {
+		t.Fatalf("readEmptySlots() = %+v, %q; want the hold named", empty, problem)
+	}
+	if !empty.Owner.Owner.IsOperator() || empty.Owner.Reason != ownership.OperatorOwnHold {
+		t.Fatalf("owner = %+v, want the operator's own hold his", empty.Owner)
+	}
+	if !strings.HasPrefix(empty.Reason, "new work is held") || strings.Contains(empty.Says(), "yoyodyne-gh") {
+		t.Fatalf("reason %q, want the hold and not the run waiting on GitHub", empty.Reason)
 	}
 }
 
@@ -205,8 +310,11 @@ func TestASlotLeftForGitHubsChecksIsDatedFromWhenItsRunBeganWaiting(t *testing.T
 	if !empty.Since.Equal(parked) {
 		t.Fatalf("since = %v, want %v, when the first run began waiting on GitHub's checks", empty.Since, parked)
 	}
-	for _, want := range []string{"no run has been working in 2 developer slots since " + localMoment(parked),
-		"the scheduler has reported none empty since " + localMoment(said)} {
+	if empty.Cause != ownership.EmptySlotStillCounted || len(empty.CountedFor) != 2 {
+		t.Fatalf("empty = %+v, want both runs the scheduler counted named", empty)
+	}
+	for _, want := range []string{"the scheduler last counted every developer slot taken, at " + localMoment(said),
+		"yoyodyne-8vdp and yoyodyne-ifd.430.79 have gone to wait on GitHub's checks"} {
 		if !strings.Contains(empty.Reason, want) {
 			t.Errorf("reason %q does not say %q", empty.Reason, want)
 		}
@@ -282,6 +390,17 @@ func TestAnEmptySlotIsSaidOnlyOnceReadyWorkHasWaitedPastTheBound(t *testing.T) {
 }
 
 func first(empty *EmptySlots, _ string) *EmptySlots { return empty }
+
+// fakePulls is the stamp a watch session writes beside its lock as each pull
+// begins.
+type fakePulls struct {
+	session string
+	at      *time.Time
+}
+
+func (f fakePulls) Holder() (runstate.WatchHolder, bool, error) {
+	return runstate.WatchHolder{SessionID: f.session, PID: 1, PulledAt: f.at}, true, nil
+}
 
 // The wait for ready work is dated from the scheduler's own records: the
 // stretch of empty slots the newest running session has standing, that

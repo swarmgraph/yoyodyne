@@ -12,6 +12,13 @@ type WatchHolding interface {
 	Holding() (sessionID string, held bool, err error)
 }
 
+// WatchPulls reads the stamp the session holding the watch wrote beside the
+// lock, which says when its latest pull began (runstate.WatchHolder.PulledAt).
+// *runstate.WatchStore is one.
+type WatchPulls interface {
+	Holder() (runstate.WatchHolder, bool, error)
+}
+
 // SessionsAsTheyStand is the watch log with every session whose process is
 // gone read as stopped: a session that never recorded stopping, while the
 // product's watch is held by another session or by none.

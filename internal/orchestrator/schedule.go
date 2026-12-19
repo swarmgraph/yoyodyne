@@ -3342,7 +3342,7 @@ pulling:
 			sayRunCountCorrected(s.Log, &schedule, runsSaidFree, occupied[id].RunID, id, why)
 		}
 		free := pull.Capacity - (len(occupied) - len(uncounted))
-		pullSlots.counted(free, slotNumbers(pull.slotsOf(withoutItems(occupied, uncounted), nil).Free()), withoutItems(occupied, uncounted))
+		pullSlots.counted(free, slotNumbers(pull.slotsOf(withoutItems(occupied, uncounted), nil).Free()), withoutItems(occupied, uncounted), takingUp)
 		// freed is the slots that came free since the last pull and whose runs had
 		// held them, which the line a filling poll writes says; heldElsewhere is how
 		// many slots another process's runs hold now, which decides what a session
@@ -4079,7 +4079,7 @@ pulling:
 			// is counted for a start of this session that has no run on record.
 			counted := countedAccount(withoutItems(occupied, uncounted), uncounted, mine, schedule.Started, s.now())
 			if counted == nil {
-				counted = everyTaken(withoutItems(occupied, uncounted))
+				counted = everyTaken(withoutItems(occupied, uncounted), takingUp)
 			}
 			pullSlots.say(counted)
 			session.emptySlots(pullSlots.account)
@@ -4728,7 +4728,16 @@ pulling:
 				// A pull that filled some free slots and left others empty says why
 				// about the ones it left, from what it passed over on the way; one
 				// that filled every free slot clears whatever it said before.
-				session.emptySlots(walkAccount(unfilledSlots(freeSlots, filled), queue, poll.passed, whyPassed, refused, heldProvider, startedNow))
+				// The walk sees only the numbered slots it was given, so slots kept
+				// back before it are counted here against what this pull found free
+				// (fewerFilled). A probe of the checks and a limit on starts fill
+				// fewer on purpose and say so elsewhere.
+				left := freeAtPoll - filledByCarryOut - started - firedInWalk
+				if checksProbing || (s.Limit > 0 && schedule.Chosen() >= s.Limit) {
+					left = 0
+				}
+				session.emptySlots(fewerFilled(walkAccount(unfilledSlots(freeSlots, filled), queue, poll.passed, whyPassed, refused, heldProvider, startedNow),
+					left, leftForReturned, readyLeft(queue, startedNow)))
 			}
 			if probing {
 				// The line is still held: what started is the probe, and the session
