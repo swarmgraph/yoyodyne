@@ -483,7 +483,13 @@ the persona, added by `instructSubagents` in `attemptDevelopment`. Repair rounds
 rebuilds its prompt with `resumedDeveloperPrompt`. Both then carry the
 development manager's decision and the item as it stands (`handBackForRepair`
 and `repairContext`, `repaircontext.go`), and a change the merge queue's reviewer
-sent back carries every finding (`writeQueueReview`, `mergequeuefindings.go`). Relevant goals and the
+sent back carries every finding (`writeQueueReview`, `mergequeuefindings.go`). The
+same file keeps those findings readable elsewhere: the hand-back's reason is
+shortened between words and says where the whole review is (`handbackReason`),
+the item's note carries each finding whole or says where the rest is
+(`queueReviewNotes`), and the development manager's list takes the queue's
+review over the run's own approval (`stopFindings`, `docketFindings` in
+`triage.go`). Relevant goals and the
 context bundle come from `internal/contextbundle`. The documents covering the
 code an item names (`itemCovering`) or a change touches (`changeCovering`,
 for `reviewedContext`) are chosen in `coveringdocuments.go`, and so is what
