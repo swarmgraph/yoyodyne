@@ -725,7 +725,9 @@ confined writer before a developer is granted it or a check is run, and the
 supervisor holds it under `execution.build_cache_limit_gib`
 ([the design](../../designs/shared-build-cache-size.md)). A folder the harness
 used to name, `yoyodyne/go-build` inside the repository's `.git` directory, is
-no longer written by anything; removing what is left there is separate work.
+no longer written by anything, and the supervisor's maintenance pass removes it
+once nothing can still point at it
+([the maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)).
 
 Sharing one cache saves work only where the cache's entries do not name the
 folder they were compiled in. Go keys a package's entry on its absolute source

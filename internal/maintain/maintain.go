@@ -369,7 +369,8 @@ type Pass struct {
 	// readers that rebuild it (runstate.Store.RebuildRunIndex).
 	RunIndex RunIndex
 	// Runs is the run records the scratch step reads to tell a run that
-	// has ended from one still going; where it is nil the step says so and
+	// has ended from one still going, and to find the runs still going that
+	// may hold the old build cache's path; where it is nil the step says so and
 	// removes nothing.
 	Runs RunRecords
 	// BuildCache trims the shared build cache; where it is nil the step says so.
@@ -535,7 +536,7 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 	go func() {
 		work := offGoroutine{indexed: p.rebuildRunIndex()}
 		work.reconciled = p.reconcile(ctx)
-		work.oldScratch = p.clearOldScratch()
+		work.oldScratch = p.clearOldScratch(ctx)
 		work.leftovers = p.stopLeftovers(ctx)
 		work.buildCache = p.trimBuildCache(ctx)
 		work.cleaned = p.cleanUpTracker(ctx)
