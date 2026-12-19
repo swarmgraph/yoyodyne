@@ -480,6 +480,99 @@ func TestReconcileReportsAKeptCheckoutOnceAndStopsFailing(t *testing.T) {
 	}
 }
 
+// A merged run whose checkout was moved on to a commit the target lacks, as
+// bringing a pull request up to date can leave it, is kept by the real clean-up
+// with that commit named once, and the sweeps after it neither try again nor
+// fail. The commit is still there afterwards.
+func TestReconcileKeepsACheckoutHoldingACommitTheTargetLacksAndSaysSoOnce(t *testing.T) {
+	t.Parallel()
+
+	repository, worktreeRoot, store := restartableFixture(t)
+	finished := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
+	}, approveVerdict)
+	halting := &haltingStore{StateStore: store, at: runstate.PhaseCleaningUp}
+	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, halting, finished, provider, []string{"exit 0"}), provider)
+	if _, err := pipeline.Run(context.Background(), finished.Item.ID); err == nil {
+		t.Fatal("interrupted Run() error = nil")
+	}
+	checkout := runCheckout(t, repository)
+	if err := os.WriteFile(filepath.Join(checkout, "later.txt"), []byte("not merged\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitOutput(t, checkout, "add", "later.txt")
+	gitOutput(t, checkout, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--no-verify", "-m", "a change the target lacks")
+
+	bd := &busyStoreBD{items: map[string]beads.WorkItem{
+		finished.Item.ID: {ID: finished.Item.ID, Title: finished.Item.Title, Status: "closed"},
+	}}
+	tracker := beads.Client{Runner: bd, Reads: &beads.ItemReads{}}
+	worktrees := &countedCleanup{ReconcileWorktrees: newObserver(t, repository, worktreeRoot)}
+	sweep := func() []Reconciliation {
+		t.Helper()
+		results, err := Reconciler{Tracker: tracker, Worktrees: worktrees, Store: store}.Reconcile(context.Background())
+		if err != nil {
+			t.Fatalf("Reconcile() error = %v", err)
+		}
+		return results
+	}
+
+	results := sweep()
+	if len(results) != 1 || results[0].Action != ActionCompleted || results[0].Failure != "" ||
+		!strings.Contains(results[0].Detail, "a change the target lacks") {
+		t.Fatalf("first sweep = %#v, want the run completed with the kept commit named and no failure", results)
+	}
+	kept, err := store.Load(results[0].RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if kept.Outstanding() || kept.CleanupFailure != "" || kept.Phase != runstate.PhaseComplete ||
+		!strings.Contains(kept.KeptCheckout, "a change the target lacks") || !strings.Contains(kept.KeptCheckout, kept.RunID) {
+		t.Fatalf("kept state = %#v, want a complete run naming itself and the commit its checkout holds", kept)
+	}
+	if again := sweep(); len(again) != 0 || worktrees.calls != 1 {
+		t.Fatalf("second sweep = %#v after %d clean-up attempts, want no work and no second attempt", again, worktrees.calls)
+	}
+	if subject := strings.TrimSpace(gitOutput(t, checkout, "log", "-1", "--format=%s")); subject != "a change the target lacks" {
+		t.Fatalf("the checkout's head is %q, want the commit the target lacks kept", subject)
+	}
+}
+
+// countedCleanup counts the clean-ups it passes to the real manager.
+type countedCleanup struct {
+	ReconcileWorktrees
+	calls int
+}
+
+func (w *countedCleanup) CleanupIntegrated(ctx context.Context, request gitworktree.CleanupRequest) (gitworktree.Cleanup, error) {
+	w.calls++
+	return w.ReconcileWorktrees.CleanupIntegrated(ctx, request)
+}
+
+// runCheckout is the one checkout registered beside the repository's own.
+func runCheckout(t *testing.T, repository string) string {
+	t.Helper()
+	primary, err := filepath.EvalSymlinks(repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, line := range strings.Split(gitOutput(t, repository, "worktree", "list", "--porcelain"), "\n") {
+		path, ok := strings.CutPrefix(line, "worktree ")
+		if !ok {
+			continue
+		}
+		if resolved, err := filepath.EvalSymlinks(path); err == nil && resolved != primary {
+			found = append(found, path)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("checkouts beside the repository = %v, want exactly one", found)
+	}
+	return found[0]
+}
+
 // The recorded account names what keeps the checkout: files, commits, or both,
 // and never an empty list.
 func TestKeptCheckoutAccountNamesWhatKeepsTheCheckout(t *testing.T) {
@@ -492,9 +585,5 @@ func TestKeptCheckoutAccountNamesWhatKeepsTheCheckout(t *testing.T) {
 	both := keptCheckoutAccount("run-b", &gitworktree.KeptCheckoutError{Path: "/w/b", Files: []string{"x.txt"}, Commits: []string{"def456 other"}})
 	if !strings.Contains(both, "x.txt") || !strings.Contains(both, "def456 other") {
 		t.Fatalf("account = %q, want the file and the commit named", both)
-	}
-	moved := keptCheckoutAccount("run-c", &gitworktree.KeptCheckoutError{Path: "/w/c", Reason: "a branch at aaa rather than the integrated commit bbb"})
-	if !strings.Contains(moved, "a branch at aaa") {
-		t.Fatalf("account = %q, want the reason named", moved)
 	}
 }
