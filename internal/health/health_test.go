@@ -975,8 +975,21 @@ func TestASchedulerLeftBehindPastItsMoveIsNamed(t *testing.T) {
 			t.Fatalf("a scheduler moving within its limit was reported: %+v", anomaly)
 		}
 	}
+	// Within its limit the reading says the newer build is waiting and when the
+	// scheduler is to be on it, so a move under way is not taken for a missed
+	// one (yoyodyne-ifd.428.177).
+	stated := observedAt.Add(10 * time.Minute).Local().Format("2006-01-02 15:04 MST")
+	scheduler := serviceNamed(t, moving, string(config.ServiceScheduler))
+	for _, want := range []string{"a newer build, build-curren", "is installed and waiting for the scheduler", "still on build build-old", "to be on the newer build by " + stated, "has not missed its move"} {
+		if !strings.Contains(scheduler.Move, want) {
+			t.Fatalf("scheduler moving within its limit says %q, want %q in it", scheduler.Move, want)
+		}
+	}
 
 	overdue := reading(observedAt.Add(-30*time.Minute), "")
+	if scheduler := serviceNamed(t, overdue, string(config.ServiceScheduler)); scheduler.Move != "" {
+		t.Fatalf("a scheduler past its stated move time is still said to be waiting: %q", scheduler.Move)
+	}
 	left := find(t, overdue, "yoyodyne/-/scheduler-move-overdue:build-current")
 	for _, want := range []string{"the scheduler is still on the older build build-old", "the newest installed build build-curren", "behind since", "was to be on the newest build by"} {
 		if !strings.Contains(left.Says, want) {
@@ -997,6 +1010,17 @@ func TestASchedulerLeftBehindPastItsMoveIsNamed(t *testing.T) {
 	if !strings.Contains(held.Says, "held by "+queue) {
 		t.Fatalf("held scheduler says %q, want the queue check that holds it named", held.Says)
 	}
+}
+
+func serviceNamed(t *testing.T, observation Observation, name string) Service {
+	t.Helper()
+	for _, service := range observation.Services {
+		if service.Name == name {
+			return service
+		}
+	}
+	t.Fatalf("no service named %s in %+v", name, observation.Services)
+	return Service{}
 }
 
 // The supervisor itself moves onto the newest build within 15 minutes of first

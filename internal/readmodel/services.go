@@ -402,6 +402,20 @@ func (m SchedulerMove) Says() string {
 	return said + "; nothing is recorded as holding it, and the supervisor restarts it into the newest build at its next look"
 }
 
+// Waits is the scheduler still within its limit, in plain words: that a newer
+// build is installed and waiting for it, the build it is still on, since when,
+// and the time it is to be on the newer one. Until that time passes it has not
+// missed its move, and the sentence says so, so a reader of an old build does
+// not take a move under way for a fault.
+func (m SchedulerMove) Waits() string {
+	said := fmt.Sprintf("a newer build, %s, is installed and waiting for the scheduler, which is still on build %s, behind since %s",
+		shortBuild(m.Deployed), shortBuild(m.Build), localMoment(m.Due))
+	if m.By.IsZero() {
+		return said
+	}
+	return said + "; it is to be on the newer build by " + localMoment(m.By) + ", and has not missed its move before then"
+}
+
 // SupervisorBehind is the supervisor itself on a build other than the newest
 // installed one past its limit (supervise.MoveLimit), and false where it is on
 // it, still within its limit, or recorded by a supervisor from before the
