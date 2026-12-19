@@ -401,6 +401,98 @@ func TestCatchUpTargetReportsARefusedFastForward(t *testing.T) {
 	}
 }
 
+// A remote target that moves between being looked up and being fetched — a
+// hand merge with another merge landing on top of it seconds later — is read
+// again, and the catch-up follows it to where it now stands rather than
+// failing.
+func TestCatchUpTargetReadsAgainARemoteThatMovedWhileItWasRead(t *testing.T) {
+	t.Parallel()
+
+	repository, remote := newPublishedRepository(t)
+	first := commitElsewhere(t, remote, map[string]string{"first.txt": "the hand merge\n"})
+	var second string
+	runner := &movingRemoteRunner{delegate: execution.OSProcessRunner{}, beforeFetch: []func(){func() {
+		second = commitElsewhere(t, remote, map[string]string{"second.txt": "the merge on top\n"})
+	}}}
+	manager := newConvergeManagerWith(t, repository, runner)
+
+	catchup, err := manager.CatchUpTarget(context.Background(), "main")
+	if err != nil {
+		t.Fatalf("CatchUpTarget() error = %v", err)
+	}
+	if !catchup.Advanced || catchup.Held != "" || catchup.RemoteCommit != second {
+		t.Fatalf("catch-up = %#v, want main advanced to the newer tip %s", catchup, second)
+	}
+	if local := gitLine(t, repository, "rev-parse", "refs/heads/main"); local != second {
+		t.Fatalf("local main = %q, want %q", local, second)
+	}
+	if held, err := manager.TargetHolds(context.Background(), "main", first); err != nil || !held {
+		t.Fatalf("TargetHolds(%s) = %v, %v; want the earlier merge carried", first, held, err)
+	}
+	if runner.fetches != 2 {
+		t.Fatalf("fetched %d times, want the moved remote read once more", runner.fetches)
+	}
+}
+
+// A remote that never stops moving is not chased for ever: after a few reads
+// the catch-up fails, saying the remote moved.
+func TestCatchUpTargetGivesUpOnARemoteThatKeepsMoving(t *testing.T) {
+	t.Parallel()
+
+	repository, remote := newPublishedRepository(t)
+	commitElsewhere(t, remote, map[string]string{"first.txt": "the hand merge\n"})
+	move := func() {
+		commitElsewhere(t, remote, map[string]string{"again.txt": gitLine(t, remote, "rev-parse", "main")})
+	}
+	runner := &movingRemoteRunner{delegate: execution.OSProcessRunner{}, beforeFetch: []func(){move, move, move, move}}
+	manager := newConvergeManagerWith(t, repository, runner)
+
+	catchup, err := manager.CatchUpTarget(context.Background(), "main")
+	if !errors.Is(err, errRemoteMoved) {
+		t.Fatalf("CatchUpTarget() = %#v, %v; want it to fail saying the remote moved", catchup, err)
+	}
+	if runner.fetches != catchUpReads {
+		t.Fatalf("fetched %d times, want %d", runner.fetches, catchUpReads)
+	}
+}
+
+// movingRemoteRunner moves the remote just before each fetch, once for each
+// function it is given, which is the remote moving between the lookup of its
+// tip and the fetch of it.
+type movingRemoteRunner struct {
+	delegate    execution.ProcessRunner
+	beforeFetch []func()
+	fetches     int
+}
+
+func (r *movingRemoteRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if hasArgument(command.Args, "fetch") {
+		r.fetches++
+		if len(r.beforeFetch) > 0 {
+			move := r.beforeFetch[0]
+			r.beforeFetch = r.beforeFetch[1:]
+			move()
+		}
+	}
+	return r.delegate.Run(ctx, command, observer)
+}
+
+func newConvergeManagerWith(t *testing.T, repository string, runner execution.ProcessRunner) *Manager {
+	t.Helper()
+	manager, err := New(Options{
+		Runner:                runner,
+		RepositoryRoot:        repository,
+		WorktreeRoot:          filepath.Join(t.TempDir(), "worktrees"),
+		Remote:                "origin",
+		AllowedPrimaryChanges: []string{".beads/interactions.jsonl", ".beads/issues.jsonl"},
+		Timeout:               testGitBudget,
+	})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	return manager
+}
+
 func newConvergeManager(t *testing.T, repository string) *Manager {
 	t.Helper()
 	manager, err := New(Options{
