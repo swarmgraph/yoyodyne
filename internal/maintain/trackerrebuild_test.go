@@ -441,3 +441,99 @@ func TestAMeasurementWithinItsListingLimitMakesNothingDue(t *testing.T) {
 		t.Fatalf("rebuild step = %+v asking %v, want it skipped", step, f.rebuilder.events)
 	}
 }
+
+// sizeOnlyStore is the live store as the rebuild's decision may see it: it
+// answers its size on disk and records every other question asked of it, each
+// of which would list, read, or count work items.
+type sizeOnlyStore struct {
+	size  int64
+	asked []string
+}
+
+func (s *sizeOnlyStore) StoreSize() (string, int64, error) {
+	s.asked = append(s.asked, "size")
+	return "/opt/calc/.beads/embeddeddolt", s.size, nil
+}
+
+func (s *sizeOnlyStore) CleanUpStore(context.Context, time.Duration) (beads.StoreCleanup, error) {
+	s.asked = append(s.asked, "cleanup")
+	return beads.StoreCleanup{}, errors.New("not asked by the decision")
+}
+
+func (s *sizeOnlyStore) CleanUpStoreBeside(context.Context, time.Duration) (beads.StoreCleanup, error) {
+	s.asked = append(s.asked, "cleanup beside")
+	return beads.StoreCleanup{}, errors.New("not asked by the decision")
+}
+
+func (s *sizeOnlyStore) MissingItems(context.Context, []string) ([]string, error) {
+	s.asked = append(s.asked, "read items")
+	return nil, errors.New("not asked by the decision")
+}
+
+// Deciding that a rebuild is due lists and counts no work items, as the design
+// on keeping the store small says: it reads the live store's size on disk and
+// the latest measurement's record, and asks the store nothing else, whether the
+// store is due for its size, for a slow measurement, or not due at all.
+func TestDecidingARebuildReadsTheStoresSizeAndListsNoWorkItems(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		size     int64
+		measured bool
+		within   bool
+		due      bool
+	}{
+		"past its size":          {size: 1500 * megabyte, due: true},
+		"slow when measured":     {size: 600 * megabyte, measured: true, due: true},
+		"within both its limits": {size: 600 * megabyte, measured: true, within: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newRebuildFixture(t, tc.size)
+			store := &sizeOnlyStore{size: tc.size}
+			f.pass.Tracker = store
+			if tc.measured {
+				f.withMeasured(t, f.now.Add(-time.Hour), tc.within)
+			}
+
+			step := f.pass.rebuildTracker(context.Background())
+			if ran := step.Outcome == runstate.StepRan; ran != tc.due {
+				t.Fatalf("rebuild step = %+v, want it run %t", step, tc.due)
+			}
+			if got := strings.Join(store.asked, ","); got != "size" {
+				t.Errorf("deciding the rebuild asked the store %q, want only its size on disk", got)
+			}
+		})
+	}
+}
+
+// A rebuilt store still past its limit warns again once its figures change,
+// and the new warning carries the new figures.
+func TestAStoreStillPastItsLimitWarnsAgainWhenItsFiguresChange(t *testing.T) {
+	t.Parallel()
+	f := newRebuildFixture(t, 1500*megabyte)
+	f.rebuilder.live.SizeAfter = 1200 * megabyte
+	stepNamed(t, f.pass1(t), StepTrackerStoreRebuild)
+	if f.filed(t) != 1 {
+		t.Fatalf("filed %d warnings, want one", f.filed(t))
+	}
+
+	f.now = f.now.Add(8 * time.Hour)
+	f.rebuilder.live.SizeAfter = 1300 * megabyte
+	step := stepNamed(t, f.pass1(t), StepTrackerStoreRebuild)
+	if f.filed(t) != 2 || !strings.Contains(step.Detail, "1300 MB on disk, past its limit of 1024 MB") {
+		t.Fatalf("rebuild step = %q with %d warnings, want a second warning for the new figures", step.Detail, f.filed(t))
+	}
+	filed, err := f.reports.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var messages []string
+	for _, each := range filed {
+		if strings.HasPrefix(each.RunID, "tracker-store-rebuild:") {
+			messages = append(messages, each.Message)
+		}
+	}
+	if len(messages) != 2 || !strings.Contains(strings.Join(messages, "\n"), "1300 MB") || !strings.Contains(strings.Join(messages, "\n"), "1200 MB") {
+		t.Errorf("warnings = %q, want one with each set of figures", messages)
+	}
+}

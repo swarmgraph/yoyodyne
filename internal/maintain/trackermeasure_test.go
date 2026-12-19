@@ -61,8 +61,6 @@ func measuredStore(at time.Time) beads.StoreMeasurement {
 		Stages: []beads.StoreStage{
 			stage(beads.StageAsItIs, 930*megabyte, 33*time.Second),
 			stage(beads.StageCleanedUp, 900*megabyte, 31*time.Second),
-			stage(beads.StageOldSquashed, 200*megabyte, 6*time.Second),
-			stage(beads.StageAllSquashed, 40*megabyte, 2*time.Second),
 		},
 	}
 }
@@ -95,9 +93,10 @@ func TestAStoreNeverMeasuredIsMeasuredAfterTheCleanupAndRecorded(t *testing.T) {
 		t.Fatalf("measuring step = %+v, want a measurement", step)
 	}
 	for _, want := range []string{
-		"30 MB leftover data a cleanup takes back, 700 MB history older than 30 days, 160 MB history of the last 30 days, 40 MB current data",
+		"the store is 930 MB, 30 MB leftover data a cleanup takes back",
 		"as it is: 930 MB, listing open items 33.0 seconds",
-		"after squashing all history: 40 MB, listing open items 2.0 seconds",
+		"after the cleanup: 900 MB, listing open items 31.0 seconds",
+		"the store as it was is 930 MB on disk, within its limit of 1024 MB",
 		"recorded in " + record.Path(),
 	} {
 		if !strings.Contains(step.Detail, want) {
@@ -111,8 +110,11 @@ func TestAStoreNeverMeasuredIsMeasuredAfterTheCleanupAndRecorded(t *testing.T) {
 		t.Errorf("measured into %q, bounded %t, want the record's copy directory under a bound", measurer.work, measurer.deadline)
 	}
 	measurements, err := record.Read()
-	if err != nil || len(measurements) != 1 || measurements[0].Breakdown().Current != 40*megabyte {
-		t.Errorf("measurements = %+v, %v, want this one recorded", measurements, err)
+	if err != nil || len(measurements) != 1 || measurements[0].Breakdown().Leftover != 30*megabyte {
+		t.Fatalf("measurements = %+v, %v, want this one recorded", measurements, err)
+	}
+	if size := measurements[0].Size; size == nil || !size.Within || size.Size != 930*megabyte || size.Limit != 1024*megabyte {
+		t.Errorf("recorded size check = %+v, want 930 MB within the 1024 MB limit", size)
 	}
 	if recorded.Problem != "" {
 		t.Errorf("pass problem = %q, want none", recorded.Problem)
@@ -194,10 +196,9 @@ func TestAStoreThatCouldNotBeCopiedCleanlyIsTriedAgainAtTheNextPass(t *testing.T
 func TestAMeasurementThatFoundOrMetTroubleFailsTheStep(t *testing.T) {
 	t.Parallel()
 	changed := measuredStore(time.Time{})
-	changed.Stages[2].Export = beads.StoreExport{Records: 899, Compared: true, Missing: []string{"calc-7"}, Differing: 1}
+	changed.Stages[1].Export = beads.StoreExport{Records: 899, Compared: true, Missing: []string{"calc-7"}, Differing: 1}
 	failedStage := measuredStore(time.Time{})
-	failedStage.Stages = failedStage.Stages[:3]
-	failedStage.Stages[2] = beads.StoreStage{Name: beads.StageOldSquashed, Command: []string{"compact", "--days", "30", "--force", "--json"}, Failed: "bd compact failed: storage backend does not support compact"}
+	failedStage.Stages[1] = beads.StoreStage{Name: beads.StageCleanedUp, Command: []string{"gc", "--skip-decay", "--force"}, Failed: "bd gc failed: storage backend does not support gc"}
 	for name, tc := range map[string]struct {
 		answer   beads.StoreMeasurement
 		err      error
@@ -205,7 +206,7 @@ func TestAMeasurementThatFoundOrMetTroubleFailsTheStep(t *testing.T) {
 		want     string
 	}{
 		"an export changed":  {answer: changed, recorded: true, want: "the export's records CHANGED: 1 differ (missing calc-7)"},
-		"a stage failed":     {answer: failedStage, recorded: true, want: "failed: bd compact failed: storage backend does not support compact"},
+		"a stage failed":     {answer: failedStage, recorded: true, want: "failed: bd gc failed: storage backend does not support gc"},
 		"it did not finish":  {answer: measuredStore(time.Time{}), err: context.DeadlineExceeded, recorded: true, want: "it did not finish: context deadline exceeded"},
 		"it was never begun": {answer: beads.StoreMeasurement{Store: "/opt/calc/.beads"}, err: errors.New("the tracker's store holds a symbolic link"), want: "it could not be copied: the tracker's store holds a symbolic link"},
 	} {
@@ -241,5 +242,36 @@ func TestAPassWithNoMeasurementWiredSaysSo(t *testing.T) {
 	step := stepNamed(t, f.pass1(t), StepTrackerMeasure)
 	if step.Outcome != runstate.StepSkipped || !strings.Contains(step.Detail, "no measurement of the tracker's store is wired") {
 		t.Errorf("measuring step = %+v, want it skipped saying nothing is wired", step)
+	}
+}
+
+// The weekly measurement checks the store's size on disk, as the copy measured
+// it before anything ran on it, against
+// services.maintenance.tracker_limits.store_megabytes, records it, and says it
+// in capitals where it is past; the rebuild step that follows in the same pass
+// then rebuilds the store, as the design on keeping the store small says.
+func TestAMeasurementPastTheSizeLimitIsRecordedAndTheStoreIsRebuiltAtThatPass(t *testing.T) {
+	t.Parallel()
+	f := newRebuildFixture(t, 1500*megabyte)
+	answer := measuredStore(f.now.Add(time.Minute))
+	answer.Stages[0].Size = 1500 * megabyte
+	listings(&answer, beads.StageAsItIs, 2*time.Second)
+	record := withMeasurer(t, f.fixture, &fakeMeasurer{answer: answer})
+
+	recorded := f.pass1(t)
+	measured := stepNamed(t, recorded, StepTrackerMeasure)
+	if !strings.Contains(measured.Detail, "the store as it was is 1500 MB on disk, PAST its limit of 1024 MB") {
+		t.Errorf("measuring step = %q, want it to say the store is past its size limit", measured.Detail)
+	}
+	measurements, err := record.Read()
+	if err != nil || len(measurements) != 1 || measurements[0].Size == nil || measurements[0].Size.Within {
+		t.Fatalf("measurements = %+v, %v, want one recorded past its size limit", measurements, err)
+	}
+	if listing := measurements[0].Listings; listing == nil || !listing.Within {
+		t.Errorf("listings = %+v, want them within their limit, so only the size is past", listing)
+	}
+	rebuilt := stepNamed(t, recorded, StepTrackerStoreRebuild)
+	if rebuilt.Outcome != runstate.StepRan || strings.Join(f.rebuilder.events, ",") != "rehearse,rebuild" {
+		t.Errorf("rebuild step = %+v asking %v, want the store rebuilt at the same pass", rebuilt, f.rebuilder.events)
 	}
 }

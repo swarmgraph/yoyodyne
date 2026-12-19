@@ -82,6 +82,23 @@ type Item struct {
 	// Serves is the reference of the goal the item's attribution resolves to,
 	// and empty where it resolves to none.
 	Serves string
+	// Raising is what the record says of the operator raising the item on
+	// purpose, read by backlog.Raised, and nil on every item he did not raise.
+	Raising *Raising
+}
+
+// Raising is one raised item's note and what it stands ahead of now.
+type Raising struct {
+	// Name is the item in the operator's form, "(P1, label) Title (id)", as
+	// the read model's renderer names it (readmodel.WorkItemTitles.Name).
+	Name string
+	// NoteRead says whether a note in the fixed form was found; At and Words
+	// are its time and his words.
+	NoteRead bool
+	At       time.Time
+	Words    string
+	// Ahead is how many admitted items the raised item stands ahead of now.
+	Ahead int
 }
 
 // Closed reports an item that is finished or deleted.
@@ -289,7 +306,7 @@ func report(outcomes []Outcome, raised []Item, location *time.Location, listed, 
 		ordered := byPriority(raised)
 		shown := min(len(ordered), MaxRaisedListed)
 		for _, item := range ordered[:shown] {
-			lines = append(lines, "- "+itemLine(item))
+			lines = append(lines, "- "+raisedLine(item, location))
 		}
 		if more := len(ordered) - shown; more > 0 {
 			lines = append(lines, fmt.Sprintf("- %d more not listed here; each carries the %s label", more, domain.RaisedByOperatorLabel))
@@ -372,4 +389,33 @@ func itemLine(item Item) string {
 		line += ": " + shorten(title, maxTitleBytes)
 	}
 	return line
+}
+
+// maxRaisedWordsBytes is the most of his words one entry quotes.
+const maxRaisedWordsBytes = 300
+
+// raisedLine is one raised item's entry: the item by its title in the
+// operator's form, the day he raised it, his words, and how much it stands
+// ahead of, so the report shows what the raising costs.
+func raisedLine(item Item, location *time.Location) string {
+	raising := item.Raising
+	if raising == nil {
+		return itemLine(item)
+	}
+	line := strings.TrimSpace(raising.Name)
+	if line == "" {
+		line = itemLine(item)
+	}
+	if !raising.NoteRead {
+		line += "; no note saying when he raised it or in what words could be read"
+	} else {
+		line += fmt.Sprintf("; raised by him at %s, saying \"%s\"", Moment(raising.At, location), shorten(strings.Join(strings.Fields(raising.Words), " "), maxRaisedWordsBytes))
+	}
+	if raising.Ahead == 0 {
+		return line + "; it stands ahead of nothing waiting in the queue now"
+	}
+	if raising.Ahead == 1 {
+		return line + "; it stands ahead of 1 item waiting in the queue now"
+	}
+	return line + fmt.Sprintf("; it stands ahead of %d items waiting in the queue now", raising.Ahead)
 }

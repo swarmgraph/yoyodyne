@@ -3,10 +3,14 @@ package runstate
 // Each measurement of the tracker's store, made on a copy of it by the
 // maintenance pass (internal/beads, storemeasure.go).
 //
-// A measurement is the figures somebody deciding how to keep the store small
-// reads: what its size is made of, how long the reads that have been timing
-// out take as it is, after a cleanup, and after squashes of its history, and
-// whether a full export was the same after each. So each one that was made is
+// A measurement is how the store stood against the limit the design on keeping
+// the store small holds it to — its listings of open and ready items within
+// ten seconds and its size within its bound on disk — and the figures somebody
+// deciding how to keep it small reads: what its size is made of, how long the
+// reads that have been timing out take as it is and after a cleanup, and
+// whether a full export was the same after it. Measurements recorded before
+// `bd compact` and `bd flatten` were dropped also carry the stages after them,
+// which are still read. So each one that was made is
 // kept, one file of its own, created once and never rewritten, as the cleanups
 // are. A measurement that never started — another process using the store, or
 // the store changing while it was copied — is said on the pass that skipped it
@@ -62,6 +66,27 @@ type TrackerStoreMeasurement struct {
 	// the store was, stood against the limit the design on keeping the store
 	// small holds them to, and nil on a measurement that did not time both.
 	Listings *ListingLimit `json:"listings,omitempty"`
+	// Size is how the store's size on disk, as the copy measured it before
+	// anything ran on it, stood against its limit, and nil on a measurement that
+	// did not measure it.
+	Size *SizeLimit `json:"size,omitempty"`
+}
+
+// SizeLimit is how one measurement's size of the store, as it was, stood
+// against Limit, both in bytes.
+type SizeLimit struct {
+	Size  int64 `json:"size"`
+	Limit int64 `json:"limit"`
+	// Within is Size being no more than Limit.
+	Within bool `json:"within"`
+}
+
+// Says is how the size stood against the limit, in a sentence.
+func (l SizeLimit) Says() string {
+	if !l.Within {
+		return fmt.Sprintf("the store as it was is %s on disk, PAST its limit of %s", SayBytes(l.Size), SayBytes(l.Limit))
+	}
+	return fmt.Sprintf("the store as it was is %s on disk, within its limit of %s", SayBytes(l.Size), SayBytes(l.Limit))
 }
 
 // ListingLimit is how one measurement's listings of open and ready items, as
@@ -112,10 +137,12 @@ type Breakdown struct {
 	// Leftover is what the cleanup took back: data no history reaches.
 	Leftover int64
 	// OldHistory is what the squash of history older than thirty days took back,
-	// and RecentHistory what squashing the rest took back.
+	// and RecentHistory what squashing the rest took back. Only a measurement
+	// recorded before those squashes were dropped knows either.
 	OldHistory    int64
 	RecentHistory int64
-	// Current is what is left once all history is squashed: the current data.
+	// Current is what is left once all history is squashed: the current data,
+	// known only on such a measurement too.
 	Current int64
 	// Known is how many of the parts above, after Total, were measured, in the
 	// order they are listed.
@@ -169,6 +196,9 @@ func (m TrackerStoreMeasurement) Says() string {
 	}
 	if m.Listings != nil {
 		said += "; " + m.Listings.Says()
+	}
+	if m.Size != nil {
+		said += "; " + m.Size.Says()
 	}
 	if server := measured.Server; server != nil {
 		said += "; " + SayServer(*server)

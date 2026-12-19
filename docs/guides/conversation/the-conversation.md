@@ -80,7 +80,9 @@ purpose stays where you put it: the Lead Product Manager records it with
 harness puts the `raised-by-operator` label on it with a note saying what you
 said, when, and what it stood ahead of. While it carries that label no
 reordering moves other work ahead of it, the item's own included, until you say
-the raising is over and she records that the same way. Items at the same
+the raising is over and she records that the same way. `yoyo status` and
+the dashboard list every item you raised, with your words, how many items it
+stands ahead of now, and how long since your last word on it. Items at the same
 priority that nobody placed are in no order anybody decided: the harness takes
 them oldest-admitted first, so an item already waiting is not passed over for one
 admitted after it while it can start — one that is held, unready, or waiting for

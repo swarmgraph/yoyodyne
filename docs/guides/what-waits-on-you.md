@@ -29,7 +29,7 @@ changed:
 
 Part of: overview > status-and-factory-health
 
-This guide is for an operator reading the fourth of the four lines `yoyo status` and the dashboard print, Needs a human, to see what is waiting on them and on whom everything else is waiting. It answers what the line lists under *Yours to decide* and under *A role's decision that needs your hand*, what each head under it for a role, the harness, the forge, or the provider carries, what a document waiting for approval and a run that still owes a step say there, what each kind of entry is called on the dashboard, and what each decision put to you prints under it so you can decide it from the line alone. The first three lines and the summary above them are in [reading where things stand](reading-where-things-stand.md), and the rule for who owns each kind of entry is [below](#who-owns-each-kind-of-entry), followed by [what is printed above and under the four lines](#what-is-printed-above-and-under-the-four-lines): the provider banners, the pull requests waiting for a person to merge, each account's provider usage, the operator's interventions, and the program managers' lines. What `--json` carries for each entry under `standing.needs_human`, the capacity and problems lists, and the Blocked list printed under the four lines, with the reports not yet handled after it, are in [the Blocked list and the problems list](blocked-list-and-problems.md).
+This guide is for an operator reading the fourth of the four lines `yoyo status` and the dashboard print, Needs a human, to see what is waiting on them and on whom everything else is waiting. It answers what the line lists under *Yours to decide* and under *A role's decision that needs your hand*, what each head under it for a role, the harness, the forge, or the provider carries, what a document waiting for approval and a run that still owes a step say there, what each kind of entry is called on the dashboard, and what each decision put to you prints under it so you can decide it from the line alone. The first three lines and the summary above them are in [reading where things stand](reading-where-things-stand.md), and the rule for who owns each kind of entry is [below](#who-owns-each-kind-of-entry), followed by [what is printed above and under the four lines](#what-is-printed-above-and-under-the-four-lines): the provider banners, the pull requests waiting for a person to merge, each account's provider usage, the operator's interventions, the items you raised on purpose, and the program managers' lines. What `--json` carries for each entry under `standing.needs_human`, the capacity and problems lists, and the Blocked list printed under the four lines, with the reports not yet handled after it, are in [the Blocked list and the problems list](blocked-list-and-problems.md).
 
 ## The fourth line: Needs a human
 
@@ -480,6 +480,32 @@ each of the last four weeks, printed only once anything in those weeks is
 recorded or a record behind them could not be read. It waits on nobody;
 [counting your hand steps](steps-only-you-can-take.md#counting-your-hand-steps) says what each kind is and
 when to record one, and `--json` carries it as `standing.owner_interventions`.
+
+**Under those, the items you raised on purpose** — every unfinished item
+carrying the `raised-by-operator` label, one line each, whether or not a review
+of unmet goals is running:
+
+```text
+Items the operator raised on purpose (1), left where he put them:
+  (P1, raised-by-operator) MCP calls through the harness (<item-id>); raised by him at 2026-11-10 07:57 PST, saying "speed up the MCP pieces"; it stands ahead of 14 items waiting in the queue now; his last word on it was 38 days ago
+```
+
+Each line names the item as every list here names one, with its priority,
+labels, title and identifier, and says in words where it is being worked on or
+is blocked. Then it gives when you said the words the latest raising note
+quotes, in this machine's local time with the zone named, your words, how many
+items waiting in the queue it stands ahead of now, and how long ago your last
+word on it was. `--json` lists the first twenty of those items by identifier,
+under `ahead`. That last word is the latest raising note, because
+recording a raising and ending one, both through the Lead Product Manager's
+`operator_raised` action, are the only acts of yours the item's record holds. An
+item a run is carrying is listed too. An item carrying the label with no note
+that can be read is listed saying so rather than left out. The section is read
+from the label and its note each time and keeps no list of its own, and the
+daily review of unmet goals lists the same items, with the same words, apart
+from the goals it goes through. It waits on nobody, is printed only where an
+item carries the label or the work items could not be read, and `--json`
+carries it as `standing.raised_items`.
 
 **Under those, one line per [program manager](../designs/program-manager.md)
 instance**, where any is configured or any has a restart request open:

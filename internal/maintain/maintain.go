@@ -83,11 +83,12 @@
 //     one by one, each time a cleanup is due, and cleanups resume on their
 //     own once all of them are back.
 //   - measure: the work tracker's store copied and measured on the
-//     copy (internal/beads, storemeasure.go): its size divided between current
-//     data, history, and leftover data a cleanup takes back, how long a listing
-//     of open items, a listing of ready items, and a read of one item take as
-//     it is, after the cleanup, and after squashing old history and then all of
-//     it, and whether a full export is the same after each. On a second copy it
+//     copy (internal/beads, storemeasure.go): its size and how much of it is
+//     leftover data a cleanup takes back, how long a listing of open items, a
+//     listing of ready items, and a read of one item take as it is and after
+//     the cleanup, and whether a full export is the same after it. It runs
+//     neither `bd compact` nor `bd flatten`, which the design on keeping the
+//     store small dropped. On a second copy it
 //     starts the tracker's server mode and records where the server listens,
 //     whether a connection made under the developer sandbox's network rules
 //     reaches it, and which writes grew the store over the last week; and it
@@ -101,13 +102,17 @@
 //     much as measureBound, which is why it is not taken more often. Each
 //     records whether the listings as the store was are within the design's
 //     ten second limit and for how many measurements in a row, the second in
-//     a row being when the tracker read wait may be revisited.
+//     a row being when the tracker read wait may be revisited, and whether the
+//     store as it was is within its size limit on disk. Listings past their
+//     limit make the store due a rebuild at the shrink step that follows.
 //   - shrink: the live tracker store rebuilt from its own export, under
 //     the design on keeping the store small
 //     (docs/designs/tracker-store-size.md) (trackerrebuild.go). It runs after
 //     the measurement, on the same goroutine, where the live store is past its
-//     size limit on disk or the harness's own listings over the hour before
-//     were slower than their limit. It rebuilds a copy first, compares what it
+//     size limit on disk or the latest measurement on a copy, taken since the
+//     store was last rebuilt, found its listings past their limit; deciding
+//     reads the size from the disk and the listings from the measurement's
+//     record, and lists or counts no work items. It rebuilds a copy first, compares what it
 //     built with what it started from, and rebuilds the live store only where
 //     every record was the same and the copy took no more than a minute. The
 //     live rebuild holds the store for that long and every other tracker call
@@ -192,8 +197,8 @@ const (
 	StartedByMaintenance = "the supervisor's maintenance pass"
 	// measureEvery is how long after a measurement of the tracker's store that
 	// finished the next is due, and measureRetry how long after one that failed.
-	// A measurement copies the whole store and runs a cleanup and two squashes
-	// over the copy, so it is taken rarely; one that failed is tried again
+	// A measurement copies the whole store and runs a cleanup over the copy, so
+	// it is taken rarely; one that failed is tried again
 	// sooner because its figures are what somebody is waiting on.
 	measureEvery = 7 * 24 * time.Hour
 	measureRetry = 24 * time.Hour
@@ -1001,6 +1006,7 @@ func (p *Pass) measureTracker(ctx context.Context) runstate.SweepStep {
 		}
 	}
 	record.Listings = listingLimit(record, earlier)
+	record.Size = sizeLimit(measured, p.trackerLimits())
 	recordFailure := ""
 	if err := p.Measurements.Record(record); err != nil {
 		recordFailure = fmt.Sprintf("; it could not be recorded, so the next pass measures it again: %v", err)
@@ -1040,6 +1046,21 @@ func listingLimit(measured runstate.TrackerStoreMeasurement, earlier runstate.Tr
 		limit.InARow++
 	}
 	return limit
+}
+
+// sizeLimit is how the store's size, as the copy measured it before anything
+// ran on it, stood against services.maintenance.tracker_limits.store_megabytes;
+// nil where the measurement did not measure it. The rebuild step that follows
+// reads the live store's own size on disk, so a store past its limit is due a
+// rebuild at this pass whatever this records; this is the weekly figure kept
+// beside the listings' times.
+func sizeLimit(measured beads.StoreMeasurement, limits config.TrackerLimits) *runstate.SizeLimit {
+	stage, found := measured.Stage(beads.StageAsItIs)
+	if !found || stage.Size <= 0 {
+		return nil
+	}
+	limit := int64(limits.StoreMegabytes) << 20
+	return &runstate.SizeLimit{Size: stage.Size, Limit: limit, Within: stage.Size <= limit}
 }
 
 // listedAsItIsWithin reports whether a measurement timed both listings as the

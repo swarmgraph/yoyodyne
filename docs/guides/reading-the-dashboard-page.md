@@ -51,7 +51,7 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and four more in their places only where the
+Nine sections, top to bottom, and five more in their places only where the
 product has something for them to list, in the order
 [the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
 each drawn from the read model and from nothing else, and each figure shown in
@@ -299,7 +299,15 @@ slowly or not at all`.
     the record could not be read: the last day and each of the last four
     weeks, in the lines `yoyo status` prints under the four lines
     ([counting your hand steps](steps-only-you-can-take.md#counting-your-hand-steps)).
-13. **MCP calls** — shown only where the product has made some: the calls the
+13. **Items the operator raised on purpose** — shown only where an unfinished
+    item carries the `raised-by-operator` label or the work items could not be
+    read: one line for each, in the words `yoyo status` prints under the four
+    lines — the item with its priority, labels and title, when he raised it in
+    local time with the zone named, his words, how many items waiting in the
+    queue it stands ahead of now, and how long since his last word on it —
+    read from the label and its note
+    ([what is printed under the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines)).
+14. **MCP calls** — shown only where the product has made some: the calls the
     harness made to MCP servers in the last 24 hours, by tool and how each
     ended.
 
@@ -736,7 +744,8 @@ and dropping the hidden ones — one file per scenario — `quiet`, `busy`,
 `spend-days-empty` and `spend-days-error` for the month
 behind the spend box, `decisions` and `decisions-unreadable` for the decisions
 in Waiting on you, `interventions` and `interventions-unreadable` for the
-operator's interventions, and `card`, `card-loading`,
+operator's interventions, `raised` and `raised-unreadable` for the items he
+raised on purpose, and `card`, `card-loading`,
 `card-missing`, `card-refused`, `grouping`, `grouping-landed`,
 `grouping-empty`, `grouping-error`, `grouping-card`,
 `closed`, and `closed-after-poll` for the pop-ups on work items, and

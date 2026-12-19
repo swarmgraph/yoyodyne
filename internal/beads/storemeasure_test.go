@@ -18,8 +18,7 @@ import (
 )
 
 // fakeTracker is bd as a measurement meets it: it answers listings, reads, and
-// exports from the items it holds, and runs the cleanup and the squashes by
-// shrinking the database file in whichever store BEADS_DIR names, which is the
+// exports from the items it holds, and runs the cleanup by shrinking the database file in whichever store BEADS_DIR names, which is the
 // store the real bd would change. Every command it is given is kept.
 type fakeTracker struct {
 	mu       sync.Mutex
@@ -222,13 +221,13 @@ func workDirectory(t *testing.T) (*repowrite.PinnedRoot, string) {
 }
 
 func defaultShrinks() map[string]int {
-	return map[string]int{"gc": 3072, "compact": 2048, "flatten": 512}
+	return map[string]int{"gc": 3072}
 }
 
 // A measurement copies the store and, on the copy only, measures its size,
-// times the three reads, and takes an export as it is, after the cleanup, after
-// squashing old history, and after squashing all of it, comparing each export
-// with the one before. The live store is left exactly as it was, even with
+// times the three reads, and takes an export as it is and after the cleanup,
+// comparing the second export with the first. It runs neither `bd compact` nor
+// `bd flatten`, which the design on keeping the store small dropped. The live store is left exactly as it was, even with
 // BEADS_DIR in the environment naming it, and the copy is removed afterwards.
 //
 // Not parallel: it sets BEADS_DIR for the whole process, to the live store, so
@@ -268,12 +267,12 @@ func TestAMeasurementMeasuresEveryStageOnACopyAndLeavesTheLiveStoreAlone(t *test
 	if !measured.Measured() || measured.Store != canonicalPath(store) || measured.StartedAt.IsZero() || measured.Took <= 0 {
 		t.Fatalf("MeasureStore() = %+v, want a measurement of %s", measured, store)
 	}
-	wantStages := []string{StageAsItIs, StageCleanedUp, StageOldSquashed, StageAllSquashed}
-	wantSizes := []int64{4096, 3072, 2048, 512}
+	wantStages := []string{StageAsItIs, StageCleanedUp}
+	wantSizes := []int64{4096, 3072}
 	if len(measured.Stages) != len(wantStages) {
 		t.Fatalf("stages = %+v, want %v", measured.Stages, wantStages)
 	}
-	wantCommands := [][]string{nil, {"gc", "--skip-decay", "--force"}, {"compact", "--days", "30", "--force", "--json"}, {"flatten", "--force", "--json"}}
+	wantCommands := [][]string{nil, {"gc", "--skip-decay", "--force"}}
 	for index, stage := range measured.Stages {
 		if stage.Name != wantStages[index] || stage.Size != wantSizes[index] || stage.Failed != "" || !reflect.DeepEqual(stage.Command, wantCommands[index]) {
 			t.Errorf("stage %d = %+v, want %q at %d bytes made by %v", index, stage, wantStages[index], wantSizes[index], wantCommands[index])
@@ -302,6 +301,9 @@ func TestAMeasurementMeasuresEveryStageOnACopyAndLeavesTheLiveStoreAlone(t *test
 	}
 	exports := 0
 	for _, command := range tracker.ran() {
+		if verb := command.Args[0]; verb == "compact" || verb == "flatten" {
+			t.Errorf("the measurement ran bd %v, which the design dropped", command.Args)
+		}
 		if command.Args[0] == "export" {
 			exports++
 			if !reflect.DeepEqual(command.Args, []string{"export", "--all"}) {
@@ -309,8 +311,8 @@ func TestAMeasurementMeasuresEveryStageOnACopyAndLeavesTheLiveStoreAlone(t *test
 			}
 		}
 	}
-	if exports != 4 {
-		t.Errorf("exports = %d, want one at each of the four stages", exports)
+	if exports != 2 {
+		t.Errorf("exports = %d, want one at each of the two stages", exports)
 	}
 }
 
@@ -319,7 +321,7 @@ func TestAMeasurementMeasuresEveryStageOnACopyAndLeavesTheLiveStoreAlone(t *test
 func TestAMeasurementNamesWhatAnExportChanged(t *testing.T) {
 	t.Parallel()
 	project, _ := liveStore(t)
-	tracker := &fakeTracker{shrinkTo: defaultShrinks(), changeNotes: "compact", dropItem: "flatten"}
+	tracker := &fakeTracker{shrinkTo: defaultShrinks(), changeNotes: "gc", dropItem: "gc"}
 	client := Client{Runner: tracker, Dir: project, Holders: fixedHolders{}}
 	work, _ := workDirectory(t)
 
@@ -328,16 +330,9 @@ func TestAMeasurementNamesWhatAnExportChanged(t *testing.T) {
 		t.Fatalf("MeasureStore() error = %v", err)
 	}
 	cleaned, _ := measured.Stage(StageCleanedUp)
-	squashed, _ := measured.Stage(StageOldSquashed)
-	flattened, _ := measured.Stage(StageAllSquashed)
-	if !cleaned.Export.Unchanged() {
-		t.Errorf("export after the cleanup = %+v, want it unchanged", cleaned.Export)
-	}
-	if squashed.Export.Unchanged() || !reflect.DeepEqual(squashed.Export.Changed, []string{"calc-2"}) || squashed.Export.Differing != 1 {
-		t.Errorf("export after squashing old history = %+v, want calc-2 named as changed", squashed.Export)
-	}
-	if flattened.Export.Unchanged() || !reflect.DeepEqual(flattened.Export.Missing, []string{"calc-3"}) || flattened.Export.Records != 2 {
-		t.Errorf("export after squashing all history = %+v, want calc-3 named as missing", flattened.Export)
+	export := cleaned.Export
+	if export.Unchanged() || !reflect.DeepEqual(export.Changed, []string{"calc-2"}) || !reflect.DeepEqual(export.Missing, []string{"calc-3"}) || export.Differing != 2 || export.Records != 2 {
+		t.Errorf("export after the cleanup = %+v, want calc-2 named as changed and calc-3 as missing", export)
 	}
 }
 
@@ -416,7 +411,7 @@ func TestAStoreHoldingASymbolicLinkIsNotCopied(t *testing.T) {
 func TestAFailedStageEndsTheMeasurement(t *testing.T) {
 	t.Parallel()
 	project, _ := liveStore(t)
-	tracker := &fakeTracker{shrinkTo: defaultShrinks(), fail: "compact"}
+	tracker := &fakeTracker{shrinkTo: defaultShrinks(), fail: "gc"}
 	client := Client{Runner: tracker, Dir: project, Holders: fixedHolders{}}
 	work, _ := workDirectory(t)
 
@@ -424,17 +419,21 @@ func TestAFailedStageEndsTheMeasurement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MeasureStore() error = %v", err)
 	}
-	if len(measured.Stages) != 3 {
-		t.Fatalf("stages = %+v, want as it is, the cleanup, and the failed squash", measured.Stages)
+	if len(measured.Stages) != 2 {
+		t.Fatalf("stages = %+v, want as it is and the failed cleanup", measured.Stages)
 	}
-	failed := measured.Stages[2]
-	if failed.Name != StageOldSquashed || !strings.Contains(failed.Failed, "storage backend does not support it") || len(failed.Reads) != 0 {
-		t.Errorf("failed stage = %+v, want the squash failed with bd's words and nothing read after it", failed)
+	failed := measured.Stages[1]
+	if failed.Name != StageCleanedUp || !strings.Contains(failed.Failed, "storage backend does not support it") || len(failed.Reads) != 0 {
+		t.Errorf("failed stage = %+v, want the cleanup failed with bd's words and nothing read after it", failed)
 	}
+	exports := 0
 	for _, command := range tracker.ran() {
-		if command.Args[0] == "flatten" {
-			t.Errorf("bd flatten ran after the squash before it failed")
+		if command.Args[0] == "export" {
+			exports++
 		}
+	}
+	if exports != 1 {
+		t.Errorf("exports = %d, want only the one before the cleanup failed", exports)
 	}
 }
 

@@ -23,13 +23,13 @@ import (
 
 // Measuring the tracker's store on a copy of it.
 //
-// The store grows past what the nightly cleanup takes back, and a listing of
-// open work has come to run past its limit with nothing else holding the
-// store. Whether a cleanup alone is enough, whether a squash of old history is
-// needed, or whether the current data is itself too big are three answers the
-// figures below give, and none of them can be had by trying the remedies on
-// the live store: a squash cannot be undone, and every call waits behind it.
-// So a measurement copies the store and does everything to the copy:
+// The weekly measurement is how the maintenance pass learns whether the store
+// still meets the limit the design on keeping the store small
+// (docs/designs/tracker-store-size.md) holds it to: listing open items and
+// listing ready items each finish within ten seconds, and the store stays under
+// its size limit on disk. Timing those listings on the live store would make
+// every other caller wait behind them, so a measurement copies the store and
+// does everything to the copy:
 //
 //  1. It copies the store directory while no other process has the store open,
 //     and keeps the copy only where every file in the store has the same size
@@ -44,19 +44,18 @@ import (
 //     records where the server listens, whether the developer sandbox reaches
 //     it, and which writes grew the store over the last week
 //     (storeserver.go).
-//  4. It then runs, one after another on the first copy, the cleanup the
-//     maintenance pass runs (`bd gc --skip-decay --force`), a squash of the
-//     history older than thirty days (`bd compact --days 30 --force`), and a
-//     squash of all history (`bd flatten --force`), and after each takes the
-//     same size, the same three timed reads, and another full export, compared
-//     record by record with the export before it.
+//  4. It then runs on the first copy the cleanup the maintenance pass runs
+//     (`bd gc --skip-decay --force`), and afterwards takes the same size, the
+//     same three timed reads, and another full export, compared record by
+//     record with the export before it.
 //
-// The sizes between the stages are the store's breakdown: what the cleanup
-// took back is leftover data no history reaches, what the squash of old
-// history took back is that history, what the full squash took back is the
-// recent history, and what is left is the current data. The last stage is not
-// a remedy anybody has proposed; it is there because its size and timings are
-// the current data alone, which is the third answer.
+// What the cleanup took back is leftover data no history reaches. The
+// measurement once also squashed the copy's history with `bd compact` and
+// `bd flatten`; the design dropped both, because they were measured to give
+// back no space and a step that cannot shrink the store only adds risk. A
+// store's history is now dropped by rebuilding it from its export
+// (storerebuild.go). The names of those two stages are kept so that a
+// measurement recorded before they were dropped still reads.
 //
 // Every bd call is made with the copy's directory as its working directory and
 // BEADS_DIR naming the copy, in place of any BEADS_DIR the supervisor
@@ -64,7 +63,9 @@ import (
 // the measurement ends, and one an earlier measurement left behind is removed
 // before the next is made.
 
-// The stages of a measurement, in the order they run.
+// The stages of a measurement, in the order they run. StageOldSquashed and
+// StageAllSquashed are no longer run; they name the stages a measurement
+// recorded before `bd compact` and `bd flatten` were dropped still carries.
 const (
 	StageAsItIs        = "as it is"
 	StageCleanedUp     = "after the cleanup"
@@ -73,7 +74,6 @@ const (
 	ReadOpenListing    = "listing open items"
 	ReadReadyListing   = "listing ready items"
 	ReadOneItem        = "reading one item"
-	squashOlderDays    = "30"
 	measuredCopyName   = "copy"
 	maxMeasureSaid     = 1 << 10
 	maxComparedNamed   = 100
@@ -82,14 +82,13 @@ const (
 )
 
 // measuredStages is what makes each stage after the first: the bd command run
-// over the copy.
+// over the copy. Neither `bd compact` nor `bd flatten` is among them: see the
+// comment at the top of this file.
 var measuredStages = []struct {
 	name string
 	args []string
 }{
 	{StageCleanedUp, []string{"gc", "--skip-decay", "--force"}},
-	{StageOldSquashed, []string{"compact", "--days", squashOlderDays, "--force", "--json"}},
-	{StageAllSquashed, []string{"flatten", "--force", "--json"}},
 }
 
 // StoreMeasurement is one measurement of the tracker's store on a copy of it.
@@ -261,7 +260,7 @@ func (c Client) MeasureStore(ctx context.Context, work *repowrite.PinnedRoot) (m
 
 	first := copied.measureStage(ctx, StoreStage{Name: StageAsItIs}, database, "", nil)
 	measurement.Stages = append(measurement.Stages, first.stage)
-	// Before the cleanup and the squashes, so the history it reads is all there
+	// Before the cleanup, so the store it serves is the store as it is
 	// (storeserver.go).
 	measurement.Server = copied.measureServer(ctx, work, project, measurement.StartedAt)
 	previous := first

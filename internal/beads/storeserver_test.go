@@ -162,7 +162,7 @@ func TestAServerThatDoesNotStartLeavesTheStagesMeasured(t *testing.T) {
 	work, _ := workDirectory(t)
 
 	measured, err := client.MeasureStore(context.Background(), work)
-	if err != nil || len(measured.Stages) != 4 {
+	if err != nil || len(measured.Stages) != len(measuredStages)+1 {
 		t.Fatalf("MeasureStore() = %+v, %v, want every stage measured", measured, err)
 	}
 	if measured.Server == nil || !strings.Contains(measured.Server.Failed, "not supported in embedded mode") || measured.Server.StopFailed != "" {

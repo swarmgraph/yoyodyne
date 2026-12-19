@@ -246,6 +246,24 @@
       </div>
     </section>
 
+    <section id="raised" class="panel raised" data-state="loading" aria-labelledby="raised-heading" hidden>
+      <div class="panel-head">
+        <h2 id="raised-heading">Items the operator raised on purpose</h2>
+        <p class="panel-note">every unfinished item carrying the <code>raised-by-operator</code> label, left where he put it: when he raised it, his words, what it stands ahead of now, and how long since his last word on it, as <code>yoyo status</code> prints them under the four lines</p>
+      </div>
+      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-error" role="alert"><p id="raised-problem" class="problem"></p><p id="raised-remedy" class="remedy"></p></div>
+      <div class="section-empty"><p id="raised-empty" class="empty"></p></div>
+      <div class="section-ready">
+        <ul id="raised-problems" class="degraded"></ul>
+        <div id="raised-items-block" class="folded-list" hidden>
+          <h3 id="raised-items-head" class="list-head"></h3>
+          <ul id="raised-items" class="usage-limits"></ul>
+          <p id="raised-items-more" class="show-all-line" hidden></p>
+        </div>
+      </div>
+    </section>
+
     <section id="mcp" class="panel mcp" data-state="loading" aria-labelledby="mcp-heading" hidden>
       <div class="panel-head">
         <h2 id="mcp-heading">MCP calls</h2>

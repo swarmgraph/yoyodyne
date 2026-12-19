@@ -203,3 +203,35 @@ func TestAReportOverALongBacklogStaysWithinItsLimit(t *testing.T) {
 		t.Error("an unlisted item's priority changed and the fingerprint did not")
 	}
 }
+
+// Every review lists the items the operator raised apart from the goals it
+// goes through, each named in the operator's form with the day he raised it in
+// his local time with the zone named, his words, and how much it stands ahead
+// of now; an item given no name falls back to the report's own form.
+func TestAReviewListsEachRaisedItemWithHisWordsAndWhatItIsAheadOf(t *testing.T) {
+	t.Parallel()
+
+	raisedAt := time.Date(2026, 11, 10, 15, 57, 0, 0, time.UTC)
+	label := []string{domain.RaisedByOperatorLabel}
+	raised := Raised([]Item{
+		{ID: "mcp", Title: "MCP calls", Status: "in_progress", Priority: 1, Labels: label, Raising: &Raising{
+			Name: "(P1, raised-by-operator) MCP calls (mcp)", NoteRead: true, At: raisedAt, Words: "speed up\nthe MCP pieces", Ahead: 7,
+		}},
+		{ID: "lone", Title: "Alone", Status: "open", Priority: 2, Labels: label, Raising: &Raising{}},
+	})
+	outcomes := []Outcome{{Goal: Goal{Reference: "g", Statement: "G"}}}
+	report := Report(outcomes, raised, pacific)
+	for _, want := range []string{
+		"Items the operator raised on purpose (2), left where he put them:",
+		`- (P1, raised-by-operator) MCP calls (mcp); raised by him at 07:57 PST on Nov 10, 2026, saying "speed up the MCP pieces"; it stands ahead of 7 items waiting in the queue now`,
+		"- lone (P2, open): Alone; no note saying when he raised it or in what words could be read; it stands ahead of nothing waiting in the queue now",
+	} {
+		if !strings.Contains(report, want) {
+			t.Errorf("report lacks %q:\n%s", want, report)
+		}
+	}
+	goals, items := strings.Index(report, "Goals to go through"), strings.Index(report, "Items the operator raised")
+	if goals < 0 || items < goals {
+		t.Fatalf("the raised items are not listed apart, after the goals:\n%s", report)
+	}
+}

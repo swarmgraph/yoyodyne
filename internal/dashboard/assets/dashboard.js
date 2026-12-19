@@ -765,6 +765,30 @@ var standingWarningAgeSeconds = 5 * 60;
     section("interventions", "ready");
   }
 
+  // renderRaised is every unfinished item the operator raised on purpose, one
+  // line each in the words the model derives and `yoyo status` prints under
+  // the four lines. It is information rather than attention, and the section
+  // is shown only where an item carries the label or the work items could not
+  // be read.
+  function renderRaised() {
+    var standing = model.standing;
+    var list = document.getElementById("raised-items");
+    clear(list);
+    var reading = standing && standing.raised_items;
+    var items = (reading && reading.items) || [];
+    items.forEach(function (item) {
+      list.appendChild(el("li", null, item.says));
+    });
+    setHidden(document.getElementById("raised"), items.length === 0 && !(reading && reading.problem));
+    if (reading && reading.problem && items.length === 0) {
+      section("raised", "error", reading.problem, whatToDoAboutTheStanding());
+      return;
+    }
+    listProblems("raised-problems", [reading ? reading.problem : ""]);
+    foldShownList("raised-items", "Raised items (" + items.length + ")");
+    section("raised", "ready");
+  }
+
   // renderReports is the reports line yoyo status prints, and under it the
   // same figures for each addressee, in the words the model gives them: how
   // many wait on it, how many of those are critical, and whether a recurring
@@ -3811,6 +3835,7 @@ var standingWarningAgeSeconds = 5 * 60;
     renderThroughput();
     renderManagers();
     renderInterventions();
+    renderRaised();
     renderMCP();
     // An open grouping, and an open entry card, are drawn again from the
     // reading just taken, so each stays as live as what it was opened from.

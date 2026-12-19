@@ -997,6 +997,13 @@ type Standing struct {
 	// nobody.
 	OwnerInterventions OwnerInterventions `json:"owner_interventions"`
 
+	// RaisedItems is every unfinished item the operator raised on purpose,
+	// read from the raised-by-operator label and its note whether or not a
+	// review of unmet goals is running (raiseditems.go). Like the
+	// interventions it is information under the four lines, and waits on
+	// nobody.
+	RaisedItems RaisedItems `json:"raised_items"`
+
 	// Paused is the harness waiting out the provider's usage window, said above
 	// the four lines rather than inside them. Where the provider pauses nothing,
 	// it says instead that no new work is starting because as many pull
@@ -1780,6 +1787,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.UsageWindows = ReadUsageWindows(sources.UsageWindows, sources.UsageAccounts, sources.UsageWindowDegradedPercent, now)
 	standing.FactoryProblems = append(standing.FactoryProblems, standing.UsageWindows.Degraded()...)
 	standing.OwnerInterventions = ReadOwnerInterventions(sources, now)
+	standing.RaisedItems = ReadRaisedItems(ctx, sources, now)
 	// A watch session draining past its bound without restarting is a factory
 	// problem whatever the queue holds: it pulls nothing until it restarts, and
 	// from every other record it reads as a session at work. It is on the

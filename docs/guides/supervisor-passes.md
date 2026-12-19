@@ -208,23 +208,27 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   cleanup interval, and cleanups resume on their own once every one of them is
   back in the store.
 - **measure** — the work tracker's store copied and measured on the
-  copy, for whoever decides how to keep it small. While no other process has
+  copy, to check it against the limit
+  [the design on keeping the store small](../designs/tracker-store-size.md)
+  holds it to: listing open items and listing ready items each within ten
+  seconds, and the store within
+  `services.maintenance.tracker_limits.store_megabytes` on disk (1024 MB by
+  default). While no other process has
   the store open, the pass copies the store directory under the product's state
   in `tracker-store-measurement-copy/`, and keeps the copy only if no file in
-  the store changed while it was copied. On the copy it runs, one after
-  another, the cleanup above (`bd gc --skip-decay --force`), a squash of the
-  history older than thirty days (`bd compact --days 30 --force`), and a squash
-  of all history (`bd flatten --force`). Before the first and after each, it
+  the store changed while it was copied. On the copy it runs the cleanup above
+  (`bd gc --skip-decay --force`). Before it and after it, it
   measures the copy's size, times a listing of open items, a listing of ready
   items, and a read of one item, and takes a full export, compared record by
-  record with the export before it. The sizes between the stages divide the
-  store into leftover data a cleanup takes back, history older than thirty
-  days, history of the last thirty days, and current data. Every bd command is
+  record with the export before it. What the cleanup took back is leftover
+  data no history reaches. It runs neither `bd compact` nor `bd flatten`: they
+  were measured to give back no space, and the store's history is dropped by
+  the rebuild in the **shrink** step instead. Measurements recorded before
+  those two were dropped still read, with the stages after them. Every bd command is
   run in the copy's directory with `BEADS_DIR` naming the copy, so none of them
   reaches the live store, which is only read to be copied; the copy is removed
   when the measurement ends.
-  Once the copy as it is has been measured, and before the cleanup and the
-  squashes run on it, the pass copies it again into `server-copy/` beside it
+  Once the copy as it is has been measured, and before the cleanup runs on it, the pass copies it again into `server-copy/` beside it
   and starts the tracker's server mode there (`bd dolt start`), with server
   mode turned on and every `BEADS_DOLT_` variable it inherited taken out, so the
   server serves that second copy and nothing else; one bd says serves anything
@@ -255,7 +259,10 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   items as the store was finished within ten seconds, and for how many
   measurements in a row they have; a measurement that could not time them is
   passed over. Once they have for two in a row, the step says the
-  120-second wait on every tracker read may be revisited. A store in use, or one written to while it was copied, is a
+  120-second wait on every tracker read may be revisited. Each also records
+  the store's size as it was against its size limit, and says it in capitals
+  where it is past. Listings past their limit, or a live store past its size,
+  make the store due a rebuild at the **shrink** step of the same pass. A store in use, or one written to while it was copied, is a
   skip, and the next pass tries again. A measurement whose export changed after
   a stage — an item or a note that is different, missing, or added — or one of
   whose commands failed, is a failure of the pass, naming what changed or what
