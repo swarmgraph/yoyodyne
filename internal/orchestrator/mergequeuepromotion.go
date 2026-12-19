@@ -176,6 +176,13 @@ type MergeQueuePromoter struct {
 	// (mergeReadiness). Nil reads nothing, and GitHub's answer to the merge
 	// itself decides.
 	Mergeable MergeQueueMergeStates
+	// Drafts keeps a candidate's pull request a draft until the harness marks
+	// it ready in the step that merges it (mergequeuedrafts.go). Nil opens
+	// candidates ready for review, as before drafts were kept.
+	Drafts MergeQueueCandidateDrafts
+	// ReadySettle is how long apart GitHub is asked again whether it would
+	// merge a candidate just marked ready; zero is mergeQueueReadySettle.
+	ReadySettle time.Duration
 }
 
 // MergeQueueMergeStates reads the forge's own merge state for a pull request,
@@ -492,6 +499,10 @@ type queuePromotion struct {
 	// request under the promotion lease (mergeReadiness): its checks and what
 	// it is waiting on are read once the lease is given back (awaitMergeable).
 	notMergeable bool
+	// personMerge is a merge of the candidate's pull request that a person
+	// made rather than the harness, found this call, which the landing then
+	// records as theirs (mergequeuedrafts.go).
+	personMerge *publish.DraftState
 }
 
 func (q *queuePromotion) now() time.Time {
@@ -843,6 +854,13 @@ func (q *queuePromotion) pushCandidate(ctx context.Context) error {
 	expected := ""
 	if exists {
 		expected = published
+		// A pull request ready for review is returned to draft before the
+		// branch it carries changes (mergequeuedrafts.go).
+		if published != attempt.Candidate {
+			if err := q.backToDraft(ctx, "before the candidate is pushed to it"); err != nil {
+				return err
+			}
+		}
 	}
 	if err := q.request(runstate.MergeQueuePushCandidate, attempt.Candidate, expected); err != nil {
 		return err
@@ -926,13 +944,20 @@ func (q *queuePromotion) openPullRequest(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	opened, err := q.p.Pipeline.Publisher.Ensure(ctx, publish.Request{
+	request := publish.Request{
 		Head:  attempt.CandidateBranch,
 		Base:  q.key.TargetBranch,
 		Title: candidatePullRequestTitle(carried),
 		Body:  q.pullRequestBody(ctx, *attempt, carried),
 		Mark:  forgeMark(ctx, q.p.Pipeline.Factory, q.entry.ProductID, q.p.Pipeline.Config.Product.ID),
-	})
+	}
+	ensure := q.p.Pipeline.Publisher.Ensure
+	if q.keepsDrafts(*attempt) {
+		// The candidate's pull request opens as a draft, which GitHub will not
+		// merge until the harness marks it ready (mergequeuedrafts.go).
+		ensure = q.p.Drafts.EnsureDraft
+	}
+	opened, err := ensure(ctx, request)
 	if err != nil {
 		return fmt.Errorf("open the pull request that carries %s: %w", attempt.CandidateBranch,
 			gitHubAway("opening the pull request that carries "+attempt.CandidateBranch, err))
@@ -1023,6 +1048,13 @@ func (q *queuePromotion) mutateTarget(ctx context.Context, mutation runstate.Mer
 			return q.confirm(ctx)
 		}
 		return nil
+	}
+	if q.keepsDrafts(*attempt) {
+		// The draft is marked ready in the same step as its merge, under the
+		// lease, once everything above has passed (mergequeuedrafts.go).
+		if ready, err := q.markReady(ctx); err != nil || !ready {
+			return err
+		}
 	}
 	if err := q.request(mutation, attempt.Candidate, ""); err != nil {
 		return err
@@ -1186,6 +1218,11 @@ func (q *queuePromotion) fresh(ctx context.Context, mutation runstate.MergeQueue
 			TargetBranch: q.key.TargetBranch, TargetCommit: attempt.TargetBase, PreviousTargetCommit: attempt.TargetBase,
 		})
 		if errors.Is(err, gitworktree.ErrRemoteTargetDrift) {
+			// The candidate's own pull request, merged by a person, moves the
+			// remote target too; that is a landing, not a moved target.
+			if state, merged := q.personMerged(ctx); merged {
+				return false, q.mergedByAPerson(ctx, state)
+			}
 			if moved {
 				q.outcome.Unresolved = fmt.Sprintf("%s was moved onto the candidate here, and the remote %s has since moved off its base: %v", q.key.TargetBranch, q.key.TargetBranch, err)
 				return false, nil
@@ -1233,6 +1270,19 @@ func (q *queuePromotion) mergeReadiness(ctx context.Context, moved bool) (bool, 
 		}
 		q.outcome.Waiting = fmt.Sprintf("whether GitHub would merge pull request %d now could not be read (%s), so no merge is asked for; the next pass reads %s and the pull request again",
 			attempt.PullRequest, unread, q.key.TargetBranch)
+		q.outcome.NotMergeable, q.notMergeable = true, true
+		return false, nil
+	}
+	if says == "DRAFT" && q.keepsDrafts(*attempt) {
+		// GitHub's merge state for a draft says only that it is a draft, so
+		// whether its required checks passed is read from GitHub's account of
+		// them; it is marked ready only once they have (mergequeuedrafts.go).
+		ready, why, err := q.draftReadyToMark(ctx)
+		if err != nil || ready {
+			return ready, err
+		}
+		q.outcome.Waiting = fmt.Sprintf("pull request %d stays a draft until GitHub's required checks on the candidate pass, and GitHub says %s; the next pass reads it again",
+			attempt.PullRequest, why)
 		q.outcome.NotMergeable, q.notMergeable = true, true
 		return false, nil
 	}
@@ -1702,6 +1752,10 @@ func (q *queuePromotion) land(remoteMerge string, mergedAt time.Time) error {
 		mergedAt = mergedAt.UTC()
 	}
 	attempt.Landed = &runstate.MergeQueueLanded{Commit: landed, RemoteMerge: remoteMerge, ConfirmedAt: confirmed, MergedAt: mergedAt}
+	if person := q.personMerge; person != nil {
+		attempt.Landed.ByPerson, attempt.Landed.MergedBy = true, strings.TrimSpace(person.MergedBy)
+		attempt.Landed.NotMarkedReady = attempt.MarkedReady == nil
+	}
 	return q.save()
 }
 

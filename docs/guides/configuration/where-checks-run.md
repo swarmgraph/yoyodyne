@@ -731,7 +731,9 @@ in the order `checks` lists them, and, while no name in `required` is a word of
 `merge_queue_race_check` (as `race` is of `make race`), that race check told only
 the packages the change touches, where the change owes it. Once those pass, the
 harness pushes the candidate to its candidate branch and opens the pull request
-that carries it, so GitHub runs the required checks on that exact commit. The
+that carries it, as a draft nobody can merge until the harness marks it ready
+in the step that merges it, so GitHub runs the required checks on that exact
+commit. The
 independent review runs while GitHub's checks do; the harness reads them every
 30 seconds meanwhile, and a required check that fails on the candidate stops the
 review. The candidate lands only once its review approved it and every required

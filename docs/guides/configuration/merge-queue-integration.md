@@ -148,6 +148,33 @@ and the next pass reads the target and the pull request again. That wait has the
 holds, described below, so a candidate GitHub never comes to merge does not
 hold up the entries behind it.
 
+**A candidate's pull request is a draft until the harness merges it.** The
+queue opens every candidate's pull request as a draft, whether it opens it for
+GitHub's required checks while the review runs or when the candidate lands.
+GitHub refuses to merge a draft, so nobody can land a candidate before its
+checks and review finish. GitHub still runs its checks on a draft. The harness
+marks the pull request ready only in the step that merges it: holding the
+promotion lease, once the candidate's checks and review passed and GitHub says
+every required check passed on the candidate's commit, it marks it ready and
+asks for the merge straight away. While GitHub's checks are still running, the
+pull request stays a draft and the pass says so. A GitHub that cannot be
+reached while the pull request is marked ready is waited out like the merge
+itself: nothing is handed back and no repair attempt is spent. Where GitHub
+still will not merge the pull request a few seconds after it was marked ready,
+it goes back to draft and the next pass tries again. Before a new candidate is
+pushed to the same branch, and when an entry is withdrawn, the pull request is
+returned to draft and GitHub is read back until it shows a draft. A person may
+merge a candidate the harness marked ready: the landing is confirmed exactly as
+the harness's own is and recorded as merged by the person GitHub names. A merge
+of a candidate the harness had not marked ready is confirmed the same way, and
+the harness also files a critical report for the development manager naming the
+merge and who GitHub says made it, because the commit that landed may not be
+the one that was approved. The harness changes no repository setting for any
+of this. Your CI jobs must run on draft pull requests, which GitHub's default
+pull request events do; a job that skips drafts leaves a required check that
+never starts. An entry handed to GitHub's own merge queue is not kept a draft,
+because that queue takes none.
+
 **A failing candidate is the change's only where the target passes.** The queue
 runs no checks of the target's own, so a check that fails on a candidate is run
 once more on the target at the candidate's base. Where the base passes it, the

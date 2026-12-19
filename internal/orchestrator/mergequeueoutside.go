@@ -13,6 +13,9 @@ package orchestrator
 //     run as its integration and on the work item, which is settled as any
 //     landing settles it (recordLandedOutside). No check runs and nothing is
 //     charged.
+//   - The queue's own pull request for the entry merged by a person: the same,
+//     and where the harness had not marked it ready, a critical report names
+//     the merge and who GitHub says made it (candidateMergedOutside).
 //   - The run's own pull request closed without merging: the entry is released
 //     with that as its reason, and its change is handed back to its run, kept,
 //     for the development manager, as any released entry is.
@@ -157,6 +160,12 @@ func (q *queuePromotion) settleOutside(ctx context.Context) error {
 				return q.closedOutside(ctx, published.Number)
 			}
 		}
+	}
+	// The queue's own pull request for the entry, merged by a person, is a
+	// landing too, and one the harness never marked ready is reported
+	// (mergequeuedrafts.go).
+	if ended, err := q.candidateMergedOutside(ctx); err != nil || ended {
+		return err
 	}
 	if !fullCommitID.MatchString(q.entry.Head()) {
 		return nil

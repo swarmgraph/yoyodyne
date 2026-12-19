@@ -563,9 +563,7 @@ func (q *queuePromotion) withdraw(ctx context.Context, reason string, mover owne
 			case w.Settled.Result == runstate.MergeQueueWithdrawalConfirmed:
 				// Confirmed and written down, and the process stopped before the
 				// attempt was set aside: nothing is asked of the forge again.
-				if err = q.setAside(attempt, "its merge was withdrawn: "+w.Reason, false); err == nil {
-					q.outcome.Withdrawn = true
-				}
+				err = q.withdrawnAside(ctx, "its merge was withdrawn: "+w.Reason)
 			default:
 				// Found landed and written down, and the landing itself not yet:
 				// it is confirmed through the promotion's own path.
@@ -605,13 +603,30 @@ func (q *queuePromotion) withdraw(ctx context.Context, reason string, mover owne
 		default:
 			// Nothing that could land the change was asked for: a pushed branch
 			// and an open pull request with no merge requested land nothing.
-			if err := q.setAside(attempt, "withdrawn before any merge was asked for: "+reason, false); err != nil {
-				return err
-			}
-			q.outcome.Withdrawn = true
-			return nil
+			return q.withdrawnAside(ctx, "withdrawn before any merge was asked for: "+reason)
 		}
 	}
+	return nil
+}
+
+// withdrawnAside sets the withdrawn attempt aside once its candidate pull
+// request is a draft again and GitHub says so (mergequeuedrafts.go). A GitHub
+// that cannot be reached is waited out; one that will not show a draft leaves
+// the attempt standing and says why, and a later call asks again.
+func (q *queuePromotion) withdrawnAside(ctx context.Context, why string) error {
+	if err := q.backToDraft(ctx, "as its entry is withdrawn"); err != nil {
+		var away queueGitHubAway
+		if errors.As(err, &away) {
+			return err
+		}
+		q.outcome.Unresolved = fmt.Sprintf("the entry is being withdrawn and its pull request could not be returned to draft, so it is not handed back yet: %v", err)
+		q.outcome.UnresolvedBy = err
+		return nil
+	}
+	if err := q.setAside(q.attempt(), why, false); err != nil {
+		return err
+	}
+	q.outcome.Withdrawn = true
 	return nil
 }
 
@@ -658,11 +673,7 @@ func (q *queuePromotion) withdrawQueued(ctx context.Context) error {
 		if err := q.save(); err != nil {
 			return err
 		}
-		if err := q.setAside(attempt, "its merge was withdrawn: "+w.Reason, false); err != nil {
-			return err
-		}
-		q.outcome.Withdrawn = true
-		return nil
+		return q.withdrawnAside(ctx, "its merge was withdrawn: "+w.Reason)
 	}
 	answer := runstate.MergeQueueWithdrawalAnswer{At: q.now()}
 	if asked != nil {

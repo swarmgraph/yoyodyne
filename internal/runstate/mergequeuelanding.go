@@ -387,6 +387,10 @@ type MergeQueuePromotionAttempt struct {
 	// written before GitHub is asked, so a merge a person makes after it is
 	// one the harness allowed.
 	MarkedReady *time.Time `json:"marked_ready,omitempty"`
+	// UnreadyMergeReported is when the critical report on a merge of the
+	// candidate's pull request the harness had not marked ready was filed, so
+	// a later pass that meets the same merge files none again.
+	UnreadyMergeReported *time.Time `json:"unready_merge_reported,omitempty"`
 }
 
 // Mutation is the attempt's newest record of one mutation, if it has one.
