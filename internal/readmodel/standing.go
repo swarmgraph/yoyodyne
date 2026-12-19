@@ -1205,6 +1205,11 @@ type Standing struct {
 	// every held item (internal/health), and is nil where the queue could not
 	// be read.
 	AlsoHeld []Refused `json:"also_held,omitempty"`
+	// ClaimedNoRun is every item the tracker holds as claimed that no run in
+	// flight carries, with what the record says of its last run
+	// (claimednorun.go). ClaimedNoRunProblem says what could not be read for it.
+	ClaimedNoRun        []ClaimedNoRun `json:"claimed_no_run,omitempty"`
+	ClaimedNoRunProblem string         `json:"claimed_no_run_problem,omitempty"`
 	// NotStartableGroups is the not-startable items counted by what they wait
 	// on, each group with its next step and whose move it is, in the order a
 	// reader acts on them. NotStartableForOperator is the one sentence saying
@@ -1488,6 +1493,18 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.NotStartable = refused
 	standing.StartsStopped = waits.startsStopped
 	standing.AlsoHeld = waits.alsoHeld
+	// Read only where the runs could be read: an item called claimed with no run
+	// over runs nobody could list would be the confident emptiness this refuses.
+	if runningProblem == "" {
+		carried := map[string]bool{}
+		for _, run := range slices.Concat(standing.Running, standing.PausedRuns) {
+			carried[run.WorkItemID] = true
+		}
+		for _, dispatch := range standing.Dispatching {
+			carried[dispatch.WorkItemID] = true
+		}
+		standing.ClaimedNoRun, standing.ClaimedNoRunProblem = readClaimedNoRun(ctx, sources, carried)
+	}
 	standing.Admitted = len(queue.Entries)
 	standing.AwaitingDecision = waits.awaitingDecision
 	standing.AwaitingCarryOut = waits.awaitingCarryOut
@@ -2138,6 +2155,13 @@ func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []
 			// strength of a stamp nobody could read.
 			if found, err := presence.Presence(state, DefaultDeadClaimThreshold, now); err == nil && !found.Found {
 				run.NoProcess = found.Says
+				run.NoProcessRemedy = runstate.DeadRunRemedy(state, DefaultDeadClaimThreshold)
+			} else if err == nil && state.RedeployStop != nil && state.RedeployStop.ForProcessStop() {
+				// A run an operator's stop put down has no process behind it from
+				// the moment it stopped, and is said so at once rather than after
+				// the quiet a dead process is given: a run picked up again clears
+				// the stop as it is taken.
+				run.NoProcess = "no process is carrying it since it was stopped for a restart"
 				run.NoProcessRemedy = runstate.DeadRunRemedy(state, DefaultDeadClaimThreshold)
 			}
 		}

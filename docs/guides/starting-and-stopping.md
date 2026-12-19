@@ -128,7 +128,9 @@ counted against the same five-in-two-minutes bound, and started again after the
 backoff its failures earned, so a stream of requests leaves a part degraded
 rather than bouncing it without end. Four things are answered with nothing
 done, saying why: a part that is down or degraded is left as it stands; the
-scheduler is never stopped, because stopping it cancels the runs it hosts; a
+scheduler is never stopped, because stopping it puts down every run it hosts
+until it is started again — each is kept and continued then, but none moves
+meanwhile; a
 part that is not a process the supervisor starts — the maintenance pass
 itself, or a part that is off — is named as such;
 and nothing is restarted while the provider cannot be reached or is not logged
@@ -141,13 +143,25 @@ restart a part yourself, `yoyo stop` and `yoyo start` are still the verbs.
 way down, and then the parts in the reverse of the order they were started in,
 waiting for each to let go of its lease. A part that is not running is reported
 so, and the parts are stopped whether or not a supervisor was running — a
-supervisor that died left them running, and this is what stops them. One thing
-to know before typing it: stopping the scheduler cancels the runs it is hosting,
-as stopping a watch session always has, and [`yoyo reconcile`](recovering-interrupted-runs.md)
-settles what that leaves. A scheduler that has not let go of its lease when
-the wait runs out is forced to stop, and the runs it was carrying are kept for
-the next start to continue, as a forced restart keeps them. When what you want is for the runs to keep what they
-have and carry on later, [`yoyo pause`](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) is
+supervisor that died left them running, and this is what stops them. Stopping
+the scheduler does not cancel the runs it is hosting: each is stopped for a
+restart, as a move onto a new build stops it. A step the harness had started,
+such as committing what the developer wrote, is let finish first; the run stays
+in flight with its item claimed and its branch, worktree and developer session
+kept; and its item's notes say it was stopped for a restart. The next
+`yoyo start` takes each such run up at its first pull, ahead of new work, and
+continues it from its kept branch, so its item is never given back to a fresh
+start from main. The same holds for a `yoyo run` process, or any other process
+carrying a run, that is asked to stop with Ctrl-C or a signal from outside.
+Until the product is started again, `yoyo status` lists each such run with no
+process behind it and says it waits for the next start, and lists under
+"Claimed, with no run working on it" any claimed item no run carries at all;
+[`yoyo reconcile`](recovering-interrupted-runs.md) says which of those claims
+it left as they are. A scheduler that has not let go of its lease when the wait
+runs out is forced to stop, and the runs it was carrying are kept for the next
+start to continue, as a forced restart keeps them. When what you want is for
+the runs to keep what they have and carry on without the product going down,
+[`yoyo pause`](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) is
 the verb and the product stays up.
 
 **The product starts with the machine through a launch agent.** On macOS,

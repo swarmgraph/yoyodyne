@@ -33,6 +33,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/shutdown"
 )
 
 // RedeployDrain is the cause a watch session cancels a hosted run's context
@@ -48,22 +49,43 @@ type RedeployDrain struct {
 	// where it asked the run to stop before its next check (checkYield) rather
 	// than cancelling it outright.
 	WaitedFor string
+	// Signal is set where the stop was not a move onto a new build but the
+	// process carrying the run being asked to stop — `yoyo stop`, Ctrl-C, or a
+	// signal from outside (shutdown.Stop) — and names the signal. Such a stop is
+	// for a restart too: the run is put down with its work kept, and the next
+	// session started takes it up. Bound is zero on it, because nothing drained.
+	Signal string
 }
 
 func (d RedeployDrain) Error() string {
+	if d.Signal != "" {
+		return fmt.Sprintf("the process carrying this run was asked to stop (%s), by `yoyo stop` or from outside, so the run was stopped for a restart with its work kept", d.Signal)
+	}
 	return fmt.Sprintf("the watch session hosting this run stopped it to restart into the build deployed over it, after draining for its bound of %s", d.Bound)
 }
 
-// drainedForRedeploy reports the run's context having been cancelled by its
-// hosting session for a redeploy, and the cause it was cancelled with. It reads
-// the context's cause rather than the error a step returned, because the step
-// that met the cancellation may have wrapped it any number of ways on the way
-// up, and a cause on the context is the one account nothing on that path can
-// hide.
+// drainedForRedeploy reports the run's context having been cancelled for a
+// restart, and the cause it was cancelled with: by its hosting session for a
+// redeploy, or by the process carrying it being asked to stop (shutdown.Stop),
+// which is read as the same stop with the signal named on it. It reads the
+// context's cause rather than the error a step returned, because the step that
+// met the cancellation may have wrapped it any number of ways on the way up,
+// and a cause on the context is the one account nothing on that path can hide.
+//
+// A process's stop is a restart's rather than an ending because nothing about
+// the work was judged: the operator stopping the product, or whatever ended
+// the process from outside, is the harness being put down, and the run is owed
+// the rest of what it was doing on the next start, from its kept branch and
+// worktree, exactly as one a move onto a new build stopped is.
 func drainedForRedeploy(ctx context.Context) (RedeployDrain, bool) {
+	cause := context.Cause(ctx)
 	var drained RedeployDrain
-	if errors.As(context.Cause(ctx), &drained) {
+	if errors.As(cause, &drained) {
 		return drained, true
+	}
+	var asked shutdown.Stop
+	if errors.As(cause, &asked) {
+		return RedeployDrain{At: asked.At, Signal: asked.Signal}, true
 	}
 	return RedeployDrain{}, false
 }
@@ -416,6 +438,7 @@ func (a *activeRun) pauseForRedeploy(ctx context.Context, drained RedeployDrain,
 		BoundSeconds: int64(drained.Bound / time.Second),
 		SessionID:    drained.SessionID,
 		CutOff:       redeployCutOff(cause),
+		ProcessStop:  drained.Signal,
 	}
 	if a.state.Phase == runstate.PhaseChecking {
 		stopped.Checks = stoppedChecks(drained, a.outcome.Checks)
@@ -477,7 +500,8 @@ func redeployCutOff(cause error) string {
 	var cut []string
 	for _, each := range causes {
 		var drained RedeployDrain
-		if each == nil || errors.As(each, &drained) {
+		var asked shutdown.Stop
+		if each == nil || errors.As(each, &drained) || errors.As(each, &asked) {
 			continue
 		}
 		if class, classified := recordedStopIn(each); classified && class == runstate.StopProvider {
@@ -651,8 +675,12 @@ func describeLandedBeforeRestart(state runstate.State) string {
 	if state.Integration != nil && state.Integration.TargetBranch != "" {
 		target = state.Integration.TargetBranch
 	}
-	said := fmt.Sprintf("a restart onto a new build stopped the run at its %s phase at %s, after its change had landed on %s",
-		stopped.Phase, stopped.At.UTC().Format(time.RFC3339), target)
+	why := "a restart onto a new build"
+	if stopped.ForProcessStop() {
+		why = fmt.Sprintf("a stop for a restart, because the process carrying it was asked to stop (%s),", stopped.ProcessStop)
+	}
+	said := fmt.Sprintf("%s stopped the run at its %s phase at %s, after its change had landed on %s",
+		why, stopped.Phase, stopped.At.UTC().Format(time.RFC3339), target)
 	if stopped.CutOff != "" {
 		said += " (it cut off " + strings.TrimSuffix(stopped.CutOff, ".") + ", which counts as the restart and not as that step failing)"
 	}
@@ -663,7 +691,7 @@ func describeLandedBeforeRestart(state runstate.State) string {
 // stops its run after the change landed.
 func renderLandedBeforeRestartNotes(state runstate.State) string {
 	lines := []string{
-		"Yoyodyne restarted onto a new build while this run was finishing: " + describeLandedBeforeRestart(state) + ".",
+		"Yoyodyne was restarted while this run was finishing: " + describeLandedBeforeRestart(state) + ".",
 		"The change is on the target branch. What remains is recording the landing on this item, closing it, and removing the run's worktree, and the next maintenance sweep does that without anyone deciding anything.",
 		"Run: " + state.RunID,
 		"Branch: " + state.Branch,
@@ -674,6 +702,10 @@ func renderLandedBeforeRestartNotes(state runstate.State) string {
 // describeRedeployStop is the stop as one clause, for the reconcile listing and
 // the schedule that re-adopts the run.
 func describeRedeployStop(stopped runstate.RedeployStop) string {
+	if stopped.ForProcessStop() {
+		return fmt.Sprintf("the run was %s; its branch, worktree and developer session are kept, and %s",
+			stopped.Says(), redeployStepSays(stopped))
+	}
 	return fmt.Sprintf("the watch session hosting it stopped it at its %s phase at %s to restart into the build deployed over it, after draining for its bound of %s; %s",
 		stopped.Phase, stopped.At.UTC().Format(time.RFC3339), stopped.Bound(), redeployStepSays(stopped))
 }
@@ -694,6 +726,9 @@ func redeployStepSays(stopped runstate.RedeployStop) string {
 // gone quiet has to be able to tell waiting from stopped.
 func renderRedeployStopNotes(outcome Outcome) string {
 	stopped := outcome.RedeployStop
+	if stopped.ForProcessStop() {
+		return renderProcessStopNotes(outcome)
+	}
 	said := fmt.Sprintf("Yoyodyne paused this run for a redeploy: the watch session hosting it found a build deployed over it, drained for its bound of %s, and restarted with this run still at its %s phase. The run was stopped and preserved rather than waited out; nothing here says the change is wrong.",
 		stopped.Bound(), stopped.Phase)
 	if atChecks := stopped.Checks; atChecks != nil {
@@ -730,6 +765,37 @@ func renderRedeployStopNotes(outcome Outcome) string {
 	lines = append(lines,
 		"This item stays claimed and its branch, worktree, developer session, and every counter are preserved.",
 		"The session that comes back re-adopts this run at its first pull and continues it from here; `yoyo run` on this item continues it too, if no session does.",
+	)
+	return strings.Join(lines, "\n")
+}
+
+// renderProcessStopNotes describes, on the work item, a run stopped because the
+// process carrying it was asked to stop. It says what renderRedeployStopNotes
+// says of a move onto a new build, in the words that fit this stop: the work
+// was kept, and the next session started continues it ahead of new work.
+func renderProcessStopNotes(outcome Outcome) string {
+	stopped := outcome.RedeployStop
+	said := fmt.Sprintf("Yoyodyne stopped this run for a restart: the process carrying it was asked to stop (%s), by `yoyo stop` or from outside, at %s, while the run was at its %s phase. Nothing here says the change is wrong.",
+		stopped.ProcessStop, runstate.LocalStamp(stopped.At), stopped.Phase)
+	if atChecks := stopped.Checks; atChecks != nil && atChecks.CutShort != "" {
+		said += fmt.Sprintf(" %s was still running when the run was stopped, so it runs again from its start when the run is picked back up.", atChecks.CutShort)
+	}
+	if stopped.CutOff != "" {
+		said += fmt.Sprintf(" The stop cut off a step the harness had started (%s). That is the stop, not that step failing.", strings.TrimSuffix(stopped.CutOff, "."))
+	}
+	said += fmt.Sprintf(" What the developer had written is committed on the run's branch, and the run continues from its %s step when the product is started again; no repair attempt or re-run is spent on it.", stopped.Phase)
+	lines := []string{
+		said,
+		"Run: " + outcome.RunID,
+		"Branch: " + outcome.Branch,
+		"Worktree: " + outcome.WorktreePath,
+	}
+	if outcome.ProviderSessionID != "" {
+		lines = append(lines, "Claude session: "+outcome.ProviderSessionID)
+	}
+	lines = append(lines,
+		"This item stays claimed and its branch, worktree, developer session, and every counter are kept, so it is not given back to a fresh start from main.",
+		"The next watching session started (`yoyo start`) takes this run up at its first pull, ahead of new work; `yoyo run` on this item continues it too.",
 	)
 	return strings.Join(lines, "\n")
 }

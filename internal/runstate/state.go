@@ -2456,12 +2456,15 @@ func (s *State) recordedTexts() []recordedText {
 
 	if s.RedeployStop != nil {
 		nested("redeploy_stop.cut_off", "redeploy_stop.cut_off", &s.RedeployStop.CutOff, MaxRedeployCutOffBytes)
+		nested("redeploy_stop.process_stop", "redeploy_stop.process_stop", &s.RedeployStop.ProcessStop, maxProcessStopBytes)
 	}
 	if s.Readopted != nil {
 		nested("readopted.cut_off", "readopted.cut_off", &s.Readopted.CutOff, MaxRedeployCutOffBytes)
+		nested("readopted.process_stop", "readopted.process_stop", &s.Readopted.ProcessStop, maxProcessStopBytes)
 	}
 	if s.LandedBeforeRestart != nil {
 		nested("landed_before_restart.cut_off", "landed_before_restart.cut_off", &s.LandedBeforeRestart.CutOff, MaxRedeployCutOffBytes)
+		nested("landed_before_restart.process_stop", "landed_before_restart.process_stop", &s.LandedBeforeRestart.ProcessStop, maxProcessStopBytes)
 	}
 	if s.PathRefusal != nil {
 		for index := range s.PathRefusal.Intake {
@@ -3547,10 +3550,36 @@ type RedeployStop struct {
 	// stop is the restart's and not that step failing, so it charges nothing and
 	// the run is taken up again from its phase.
 	CutOff string `json:"cut_off,omitempty"`
+	// ProcessStop is set where the stop was not a move onto a new build but the
+	// process carrying the run being asked to stop — `yoyo stop`, Ctrl-C, or a
+	// signal from outside — and names the signal. The run is owed the same
+	// continuation either way, by the next session started; BoundSeconds is zero
+	// on such a stop, because nothing drained.
+	ProcessStop string `json:"process_stop,omitempty"`
 }
 
 // MaxRedeployCutOffBytes bounds RedeployStop.CutOff.
 const MaxRedeployCutOffBytes = 1024
+
+// maxProcessStopBytes bounds RedeployStop.ProcessStop, which is a signal's name.
+const maxProcessStopBytes = 256
+
+// ForProcessStop reports a stop made because the process carrying the run was
+// asked to stop, rather than for a move onto a new build.
+func (r RedeployStop) ForProcessStop() bool {
+	return r.ProcessStop != ""
+}
+
+// Says is the stop as one clause in plain words: what stopped the run, at
+// which phase, and when, in the operator's local time.
+func (r RedeployStop) Says() string {
+	if r.ForProcessStop() {
+		return fmt.Sprintf("stopped for a restart at its %s phase at %s, because the process carrying it was asked to stop (%s) by `yoyo stop` or from outside",
+			r.Phase, LocalStamp(r.At), r.ProcessStop)
+	}
+	return fmt.Sprintf("stopped at its %s phase at %s to restart into a newly deployed build, after its session had waited %s for it",
+		r.Phase, LocalStamp(r.At), r.Bound())
+}
 
 // RedeployStopChecks is what a stop at a run's checks did to them. A check in
 // none of its fields was either passed, and is kept (KeptChecks), or had not
@@ -3589,6 +3618,9 @@ func (r RedeployStop) Validate() error {
 	}
 	if len(r.CutOff) > MaxRedeployCutOffBytes {
 		problems = append(problems, fmt.Errorf("cut_off is %d bytes, which exceeds the %d byte bound", len(r.CutOff), MaxRedeployCutOffBytes))
+	}
+	if len(r.ProcessStop) > maxProcessStopBytes {
+		problems = append(problems, fmt.Errorf("process_stop is %d bytes, which exceeds the %d byte bound", len(r.ProcessStop), maxProcessStopBytes))
 	}
 	// The session is named by its identifier and nothing longer, so the field is
 	// structured rather than free text a record would have to bound.

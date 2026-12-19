@@ -184,7 +184,9 @@ func retirementWait(state runstate.State) string {
 	if state.OperatorHeldSince != nil {
 		waits = append(waits, "the operator's pause since "+state.OperatorHeldSince.Format(time.RFC3339Nano))
 	}
-	if stop := state.RedeployStop; stop != nil {
+	if stop := state.RedeployStop; stop != nil && stop.ForProcessStop() {
+		waits = append(waits, "the run was "+stop.Says())
+	} else if stop != nil {
 		waits = append(waits, fmt.Sprintf("watch session %s stopped it for redeploy at %s in %s after %s", stop.SessionID, stop.At.Format(time.RFC3339Nano), stop.Phase, stop.Bound()))
 	}
 	return runstate.RecordBlocker(strings.Join(waits, "; "))

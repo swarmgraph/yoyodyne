@@ -318,6 +318,9 @@ func DeadRunRemedy(state State, grace time.Duration) string {
 		// internal/orchestrator).
 		return withSettleProblem(state, fmt.Sprintf("the forge has answered its wait for %s (%s) and it was taken up again, but nothing is carrying it on: `yoyo reconcile`, which a watching session's maintenance pass runs, settles it once its record has not moved for %s, and `yoyo run %s` continues it before then",
 			state.CIWait.Summary(), state.CIWait.DecidedSays(), grace, item))
+	case state.RedeployStop != nil && state.RedeployStop.ForProcessStop():
+		return fmt.Sprintf("the item is still claimed with no run working on it, on purpose: the run was %s, with its work committed on its branch; the next watching session started (`yoyo start`) takes it up ahead of new work, and `yoyo run %s` continues it sooner; it is not given back to a fresh start from main",
+			state.RedeployStop.Says(), item)
 	case state.UsageLimitResetsAt != nil && (state.PauseCause == PauseUsageLimit || state.PauseCause == PauseServerOverload || state.PauseCause == ""):
 		return fmt.Sprintf("it is waiting out %s until %s: `yoyo reconcile` continues it once that has passed, and `yoyo run %s` continues it sooner",
 			DescribePause(state.PauseCause, state.UsageLimitKind), state.UsageLimitResetsAt.UTC().Format(time.RFC3339), item)

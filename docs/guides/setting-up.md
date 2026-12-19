@@ -550,11 +550,13 @@ yoyo home migrate        # from the product's checkout, so its binding is writte
 It moves nothing while any run, conversation turn, or recurring pass is in
 flight, and says in one sentence which ones and in which product — a run a live
 process holds, a turn a live process is taking, the watch session and the passes
-it has claimed, the supervisor, the Slack sink. A run a redeploy preserved, with
-no process behind it, is not in flight and moves with everything else. So let
-the runs finish, or stop the product with `yoyo stop`, knowing that stopping the
-watch session cancels the runs it is hosting with their branches and worktrees
-kept, and run it again. Once nothing is in flight it moves, in order, each
+it has claimed, the supervisor, the Slack sink. A run a redeploy preserved, or
+one stopped for a restart when its process was asked to stop, has no process
+behind it, is not in flight, and moves with everything else. So let the runs
+finish, or stop the product with `yoyo stop`, knowing that stopping the watch
+session stops the runs it is hosting for a restart — each keeps its claim,
+branch, worktree and developer session, and the next `yoyo start` continues
+it — and run it again. Once nothing is in flight it moves, in order, each
 product's records — runs, the triage docket, collected reports, conversations
 and memory, sweep and pass records — from `products/<id>/` into
 `projects/<id>/state/`; each external configuration from

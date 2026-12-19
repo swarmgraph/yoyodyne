@@ -434,8 +434,10 @@ the scheduler enabled in the configuration's
 `yoyo work --watch` as one part of the product and starts it again if it dies,
 within the supervisor's bounds; a session you started by hand before that is
 found holding the watch and taken as it is, and `yoyo stop` stops the session
-with the rest, which cancels the runs it is hosting exactly as stopping it
-yourself does.
+with the rest. Stopping it, that way or yourself, does not cancel the runs it is
+hosting: each is stopped for a restart with what it wrote committed on its
+branch, stays claimed, and is continued by the next session started, ahead of
+new work.
 
 Four things guard a loop that no longer ends. A session does not start the same
 item twice unless the item has changed — what it says, what it is for, its
@@ -629,7 +631,8 @@ the session to restart itself, and reads the moment the session lets its lease
 go as that restart rather than a death — and its
 [maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass) never stops the
 scheduler for any reason, a program manager's restart request included, because
-stopping it cancels the runs it hosts. What the supervisor builds after a
+stopping it puts down every run it hosts until it is started again: each is kept
+and continued then, but none moves meanwhile. What the supervisor builds after a
 landing is what a draining session restarts into.
 
 A restart has to be recorded before it is known to have happened, because one

@@ -1,7 +1,9 @@
 // Package shutdown is how a process that has stopped choosing still answers
 // being asked to stop.
 //
-// A stop signal here cancels the context every command is running under, and for
+// A stop signal here cancels the context every command is running under, with
+// Stop as its cause so the work can tell a stop for a restart from being
+// cancelled for good, and for
 // a command that is the whole of what it needs to be: the command is the only
 // thing the process is doing, it returns on the cancellation, and the process
 // exits. A watch session is not that. It stays open for days, and the last thing
@@ -28,6 +30,7 @@ package shutdown
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -52,6 +55,44 @@ const Grace = 2 * time.Minute
 // finished, and whatever started this process is being told to start another
 // rather than told this one was done.
 const ExitNotStopped = 1
+
+// Stop is the cause a stop signal cancels the process's work with: `yoyo stop`
+// ending the product's processes, a person pressing Ctrl-C, or anything else
+// that sends the process SIGTERM or SIGINT. It is a stop for a restart rather
+// than a verdict on any work: whatever the process was carrying is to be put
+// down with what it has written kept, and taken up again by the next process
+// started, which is how internal/orchestrator reads it (drainedForRedeploy).
+//
+// It travels as the context's cause (context.Cause), so code that only asks
+// whether the context ended sees context.Canceled exactly as before.
+type Stop struct {
+	// Signal is the signal that asked, by its name, such as "terminated" or
+	// "interrupt".
+	Signal string
+	// At is when the signal arrived.
+	At time.Time
+}
+
+func (s Stop) Error() string {
+	return fmt.Sprintf("the process carrying this work was asked to stop (%s) at %s, by `yoyo stop` or from outside, and is to be started again", s.Signal, s.At.Format(time.RFC3339))
+}
+
+// Is makes a Stop read as context.Canceled to errors.Is, because that is what
+// the work it cancelled was told before it carried a cause, and every check
+// written against that answer still holds.
+func (s Stop) Is(target error) bool {
+	return target == context.Canceled
+}
+
+// Asked reports the context's work having been cancelled by a stop signal, and
+// the stop.
+func Asked(ctx context.Context) (Stop, bool) {
+	var stop Stop
+	if errors.As(context.Cause(ctx), &stop) {
+		return stop, true
+	}
+	return Stop{}, false
+}
 
 // Answering wires this process's stop signals to the context its work runs
 // under, and returns that context with the function that puts the wiring down.
@@ -88,7 +129,8 @@ func measured(grace time.Duration) graceStarter {
 // The grace is started through a seam for the same reason, so a test decides
 // when it runs out rather than hoping the work returns inside a length of time.
 func answering(parent context.Context, signals <-chan os.Signal, startGrace graceStarter, restore, exit func()) (context.Context, func()) {
-	ctx, cancel := context.WithCancel(parent)
+	ctx, cancelCause := context.WithCancelCause(parent)
+	cancel := func() { cancelCause(context.Canceled) }
 	returned := make(chan struct{})
 	// Both the signal and the work returning put the disposition back, and either
 	// can be second. They are the same act rather than two, so it happens once.
@@ -100,8 +142,9 @@ func answering(parent context.Context, signals <-chan os.Signal, startGrace grac
 		cancel()
 	}
 	go func() {
+		var received os.Signal
 		select {
-		case <-signals:
+		case received = <-signals:
 		case <-returned:
 			return
 		case <-parent.Done():
@@ -111,8 +154,9 @@ func answering(parent context.Context, signals <-chan os.Signal, startGrace grac
 		// disposition goes back beside it rather than after the grace: an operator
 		// who sends a second signal because the first one appeared to do nothing is
 		// asking for the process to end, and from here that is exactly what one
-		// does.
-		cancel()
+		// does. It carries the stop as its cause, so the work it ends can tell a
+		// stop for a restart from being cancelled for good (Stop).
+		cancelCause(Stop{Signal: signalName(received), At: time.Now().UTC()})
 		restoring()
 		expired, disarm := startGrace()
 		defer disarm()
@@ -123,4 +167,12 @@ func answering(parent context.Context, signals <-chan os.Signal, startGrace grac
 		}
 	}()
 	return ctx, stop
+}
+
+// signalName is the name a received signal is recorded by.
+func signalName(received os.Signal) string {
+	if received == nil {
+		return "a stop signal"
+	}
+	return received.String()
 }
