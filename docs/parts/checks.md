@@ -11,21 +11,21 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
+checked_at: f6274c70214dbcaf0d79aa803a75a43676b02a09
 parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T07:52:08.515417Z
-    reason: 'Rule 12 for the main-check report change (yoyodyne-ifd.429.240), under approved amendments 09a31d2b and 94d36c86: a critical report''s priority is the Lead Product Manager''s, not a fixed priority 0; a second run that could not be made is critical; a test failing then passing twice in seven days is reported again naming both runs. The earlier version was refused 64 bytes over the part''s size limit, so three explanatory sentences are trimmed (rule 16''s reason, which the checks design keeps; rule 8''s wording; a clause after rules 10 to 16). No other rule''s meaning changes. Read at main 19e9498c.'
+    at: 2026-12-19T08:40:19.170823Z
+    reason: Rule 1 said the Go build cache is pointed inside the repository being checked; the code at main f6274c70 (internal/checks/runner.go lines 251 to 261) points every check at the one shared cache under the state folder and names the check's run in its environment. Reported by the reviewer in report-189042b889a7259cfe4eff4389c4f789. Only rule 1's third sentence changes, and it is shorter, so the part stays under its size limit. Answers the shared build cache item (yoyodyne-ifd.435.92).
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-19T07:52:08.515417Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6414, for document-6414.1 under the automatic approval policy
+    at: 2026-12-19T08:40:19.170823Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6426, for document-6426.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -46,7 +46,7 @@ It does six things:
 
 ## Rules that must hold
 
-1. Every check runs through the shell in the directory it was given. Its environment is built from a fixed list of allowed variables, not from the harness's own. The Go build cache is pointed inside the repository being checked, and the run the check belongs to is named in it, so anything it leaves running is found and stopped when the run ends.
+1. Every check runs through the shell in the directory it was given. Its environment is built from a fixed list of allowed variables, not from the harness's own. The Go build cache is the shared one in the product's state folder, never inside the repository, and the environment names the check's run, so anything it leaves running is found and stopped when the run ends.
 2. The provider programs are hidden from every check's search path, except for a check the project marks as needing them.
 3. Each check gets the smallest of three limits: its own, what the list's whole limit has left, and what the deadline of the work that started it has left. The record names which it was. A list's limit scaled for the machine's load only ever rises, so it never takes back time a check was already given.
 4. A check that the list's limit has nothing left for is recorded as stopped without being started. A check given no time would be killed as it began and read as a check that ran.
