@@ -268,6 +268,14 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 		items:      withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls),
 	}
 	trigger.GoalReviews = parts.store.GoalReviews()
+	// The scheduler's watch log and the run index, so the review is also
+	// started once for each stretch in which developer slots have had nothing
+	// to start for execution.goal_review_idle_after.
+	if parts.watch != nil {
+		trigger.IdleSessions = parts.watch
+	}
+	trigger.RunStarts = parts.store
+	trigger.GoalReviewIdleAfter = parts.config.Execution.GoalReviewIdleAfterInForce()
 	// The harness's own reading of the forge on the development manager's pass,
 	// through the same client the publication path opens and merges requests
 	// with, so what it lists is the repository runs publish into. The tracker
