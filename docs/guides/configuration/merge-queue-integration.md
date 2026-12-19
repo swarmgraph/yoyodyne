@@ -140,13 +140,34 @@ target is still at the commit the candidate was built on. If the target has
 moved, no merge is asked for: the candidate is built again on the target as it
 stands and earns its checks and review again, and no repair attempt is spent.
 GitHub refusing the merge because the pull request is not up to date with the
-target, or because the target moved during the merge, is treated the same way. Just before asking, the queue also asks GitHub
+target, or because the target moved during the merge, is treated the same way,
+and so is GitHub reading the pull request as conflicting, or refusing it for
+anything else, where the target on GitHub is then found off the candidate's
+base. Just before asking, the queue also asks GitHub
 whether it would merge the pull request now; while it would not yet — a
 required check still running, or GitHub still working out whether the pull
 request can merge — or while its answer cannot be read, nothing is asked for,
 and the next pass reads the target and the pull request again. That wait has the same limits as a merge GitHub
 holds, described below, so a candidate GitHub never comes to merge does not
 hold up the entries behind it.
+
+**A candidate on GitHub is withdrawn as soon as the target moves off it.** On
+every pass, and whenever the queue sees the target move while it verifies an
+entry, it looks at each candidate it has pushed to GitHub and not landed. Where
+the target has moved off the commit that candidate was built on, by the
+harness's own merge or by a person's, the candidate's pull request is returned
+to draft, any merging when ready a person turned on is turned off, and the
+entry is built again on the target as it stands, earning its checks and review
+again. No repair attempt is spent, and the pass and the candidate's record name
+the commit the target moved to. Where the local target cannot follow GitHub's,
+because somebody's work in the checkout is in the way, the candidate is left as
+it is and the pass says so. A candidate whose own pull request a person merged
+is that candidate landing, and is recorded as below. GitHub can still merge
+another pull request in the moment between the queue reading the target and
+asking for its merge; only the branch rule "Require branches to be up to date
+before merging" on the target closes that moment, and `yoyo doctor` reports it
+missing whether `execution.merge_queue` is on or off. Only a person can turn it
+on; the harness never changes repository settings.
 
 **A candidate's pull request is a draft until the harness merges it.** The
 queue opens every candidate's pull request as a draft, whether it opens it for
@@ -162,8 +183,8 @@ reached while the pull request is marked ready is waited out like the merge
 itself: nothing is handed back and no repair attempt is spent. Where GitHub
 still will not merge the pull request a few seconds after it was marked ready,
 it goes back to draft and the next pass tries again. Before a new candidate is
-pushed to the same branch, and when an entry is withdrawn, the pull request is
-returned to draft and GitHub is read back until it shows a draft. A person may
+pushed to the same branch, when an entry is withdrawn, and when the target
+moves off the candidate, the pull request is returned to draft and GitHub is read back until it shows a draft. A person may
 merge a candidate the harness marked ready: the landing is confirmed exactly as
 the harness's own is and recorded as merged by the person GitHub names. A merge
 of a candidate the harness had not marked ready is confirmed the same way, and

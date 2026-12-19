@@ -23,11 +23,18 @@ type MergeCheck struct {
 	// FirstParent is the merge commit's first parent: the target branch as the
 	// forge found it.
 	FirstParent string `json:"first_parent"`
-	// FilesDiffer names each path the merge changed from its first parent
-	// differently from how the candidate changed it from its recorded base,
-	// sorted: a path only one of them changed, or one they left with different
-	// content or mode.
+	// FilesDiffer names each path where the merge's files are not the
+	// candidate's change applied to the first parent, sorted. Where the first
+	// parent is the recorded base that is every path whose content or mode the
+	// merge and the candidate left differently. Where the target had moved, a
+	// file both the change and the commits since the base touched holds both
+	// edits after a faithful merge, so it is named only where the merge left it
+	// otherwise than replaying the change onto the first parent does.
 	FilesDiffer []string `json:"files_differ,omitempty"`
+	// Conflicts is set where the candidate's change does not apply cleanly to
+	// the first parent, so no faithful merge of it exists there; the paths the
+	// merge resolved some other way are among FilesDiffer.
+	Conflicts bool `json:"conflicts,omitempty"`
 }
 
 // BaseDiffers reports a merge that landed on something other than the base the
@@ -35,7 +42,9 @@ type MergeCheck struct {
 func (c MergeCheck) BaseDiffers() bool { return c.FirstParent != c.RecordedBase }
 
 // Matches reports a merge on the recorded base whose files are the candidate's.
-func (c MergeCheck) Matches() bool { return !c.BaseDiffers() && len(c.FilesDiffer) == 0 }
+func (c MergeCheck) Matches() bool {
+	return !c.BaseDiffers() && len(c.FilesDiffer) == 0 && !c.Conflicts
+}
 
 // maxNamedPaths bounds the paths Says names, so a wholly different merge says
 // so without listing a repository.
@@ -55,6 +64,9 @@ func (c MergeCheck) Says() string {
 			named = named[:maxNamedPaths]
 		}
 		differences = append(differences, fmt.Sprintf("its files are not the candidate's: %s%s differ", strings.Join(named, ", "), more))
+	}
+	if c.Conflicts {
+		differences = append(differences, "the candidate's change does not apply cleanly to that first parent")
 	}
 	return strings.Join(differences, "; ")
 }
@@ -77,54 +89,45 @@ func (m *Manager) CheckMergeCommit(ctx context.Context, mergeCommit, recordedBas
 		return check, fmt.Errorf("merge commit %s has no parent, so it landed nothing on a base", mergeCommit)
 	}
 	check.FirstParent = parents[0]
-	merged, err := m.changesBetween(ctx, check.FirstParent, mergeCommit)
+	expected, conflicts, err := m.replayOnto(ctx, recordedBase, check.FirstParent, candidate)
 	if err != nil {
 		return check, err
 	}
-	checked, err := m.changesBetween(ctx, recordedBase, candidate)
+	check.Conflicts = conflicts
+	listed, err := m.run(ctx, "-C", m.repositoryRoot, "diff-tree", "-r", "-z", "--name-only", "--no-renames", expected, mergeCommit+"^{tree}")
 	if err != nil {
 		return check, err
 	}
-	differ := map[string]bool{}
-	for path, change := range merged {
-		if checked[path] != change {
-			differ[path] = true
-		}
+	if listed.Status != execution.ProcessSucceeded {
+		return check, fmt.Errorf("compare merge %s with the change replayed onto %s failed with exit code %d: %s", mergeCommit, check.FirstParent, listed.ExitCode, strings.TrimSpace(listed.Stderr))
 	}
-	for path, change := range checked {
-		if merged[path] != change {
-			differ[path] = true
+	// The runner ends the output with a newline after git's last NUL.
+	for _, path := range strings.Split(strings.TrimSuffix(listed.Stdout, "\n"), "\x00") {
+		if path != "" {
+			check.FilesDiffer = append(check.FilesDiffer, path)
 		}
-	}
-	for path := range differ {
-		check.FilesDiffer = append(check.FilesDiffer, path)
 	}
 	sort.Strings(check.FilesDiffer)
 	return check, nil
 }
 
-// changesBetween reads what a commit did to its parent as each changed path's
-// resulting mode and content, which is what two changes made on different
-// bases have to share to be the same change.
-func (m *Manager) changesBetween(ctx context.Context, from, to string) (map[string]string, error) {
-	result, err := m.run(ctx, "-C", m.repositoryRoot, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", from, to)
+// replayOnto is the tree the change from base to candidate makes when applied
+// to onto, which is what a faithful merge of the candidate onto onto holds, and
+// whether applying it conflicted. A conflicted tree carries the conflict
+// markers, so a merge that resolved them is named as differing in those paths.
+func (m *Manager) replayOnto(ctx context.Context, base, onto, candidate string) (string, bool, error) {
+	merged, err := m.run(ctx, "-C", m.repositoryRoot, "merge-tree", "--write-tree", "--no-messages", "--merge-base="+base, onto, candidate)
 	if err != nil {
-		return nil, err
+		return "", false, err
 	}
-	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list what changed from %s to %s failed with exit code %d: %s", from, to, result.ExitCode, strings.TrimSpace(result.Stderr))
+	if merged.Status != execution.ProcessSucceeded && merged.ExitCode != 1 {
+		return "", false, fmt.Errorf("replay %s onto %s in memory failed with exit code %d: %s", candidate, onto, merged.ExitCode, strings.TrimSpace(merged.Stderr))
 	}
-	fields := strings.Split(result.Stdout, "\x00")
-	changes := map[string]string{}
-	for index := 0; index+1 < len(fields); index += 2 {
-		// ":<old mode> <new mode> <old id> <new id> <status>" then the path.
-		meta := strings.Fields(strings.TrimPrefix(fields[index], ":"))
-		if len(meta) < 5 {
-			return nil, fmt.Errorf("list what changed from %s to %s answered %q", from, to, fields[index])
-		}
-		changes[fields[index+1]] = meta[1] + " " + meta[3]
+	lines := strings.Fields(merged.Stdout)
+	if len(lines) == 0 || !commitPattern.MatchString(lines[0]) {
+		return "", false, fmt.Errorf("replay %s onto %s in memory answered %q", candidate, onto, strings.TrimSpace(merged.Stdout))
 	}
-	return changes, nil
+	return lines[0], merged.ExitCode == 1, nil
 }
 
 // queueCandidateBranchMark is in the subject of the forge's merge of a merge

@@ -460,7 +460,13 @@ works one change at a time.
 What can happen to a queued change instead:
 
 - **The target moves under its candidate.** The candidate is built again on the
-  moved target and verified from nothing. Nobody is charged for it.
+  moved target and verified from nothing. Nobody is charged for it. A
+  candidate already pushed to GitHub is looked for on every pass and whenever
+  the queue sees the target move: whether a person's merge or the harness's
+  own moved the target, its pull request is returned to draft and any merging
+  when ready is turned off before it is built again, and the record names the
+  commit the target moved to. GitHub reading the pull request as conflicting
+  because the target moved counts the same, rather than stopping the queue.
 - **A check fails on the candidate and passes on the target.** The failure is
   the change's: the change is handed back to its own run, which records it as the
   failing check and blocks the item, and the run goes on the development
