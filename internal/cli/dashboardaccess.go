@@ -224,7 +224,10 @@ func createPersonTokenFile(stateRoot string, productID domain.ProductID, operato
 	if err != nil {
 		return "", fmt.Errorf("%w: their token file %s could not be created: %v", dashboard.ErrTokenUnavailable, dashboard.PersonTokenFile(stateRoot, productID, operator), err)
 	}
-	file, created, err := store.CreateSecret(dashboard.PersonTokenFileName(operator), []byte(token+"\n"))
+	// Every message names the file as the state root was given, which is how
+	// the read that follows names it too.
+	file := dashboard.PersonTokenFile(stateRoot, productID, operator)
+	_, created, err := store.CreateSecret(dashboard.PersonTokenFileName(operator), []byte(token+"\n"))
 	if err != nil {
 		return "", fmt.Errorf("%w: their token file %s was not there and could not be created: %v", dashboard.ErrTokenUnavailable, file, err)
 	}

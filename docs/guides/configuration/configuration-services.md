@@ -194,7 +194,9 @@ web-security conventions made configuration:
   can read it. `keychain` and `file` are the two stores the Slack tokens already
   use, under names that carry the product: the keychain item
   `yoyo-dashboard.<product id>` under the account `yoyo`, or the file
-  `<state root>/projects/<product id>/state/dashboard.token`. `yoyo dashboard`
+  `<state root>/services/dashboard-<product id>/dashboard.token`, in the
+  harness's services folder, which no session the harness starts can read.
+  `yoyo dashboard`
   reads the one named and serves under it, printing where it was read from
   and never the value, so a stored token outlives a restart; a store that does
   not hold it refuses to start with the command that stores it.

@@ -90,7 +90,7 @@ dashboard for yoyodyne serving at http://127.0.0.1:52341/
 token: 9f2c41ab7e05…
 the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
 a restarted dashboard prints a new one; stop with ctrl-c
-it is also in …/projects/yoyodyne/state/dashboard/token while this dashboard runs, and `yoyo dashboard token` prints it
+it is also in …/services/dashboard-yoyodyne/token while this dashboard runs, and `yoyo dashboard token` prints it
 mason approves, declines, and asks from the page with their own token, read from the keychain item yoyo-dashboard.yoyodyne.mason under the account yoyo and not printed
 who it accepts is read again every 10s, so a person bound or a token stored, changed, or removed is applied without a restart
 ```
@@ -106,7 +106,7 @@ and refuses every approve, decline, and ask.
 **A configured token outlives a restart.** Set `services.dashboard.token` to
 `keychain` or `file` and the command reads the token from the store the
 setting names — the keychain item `yoyo-dashboard.<product id>` under the
-account `yoyo`, or the file `<state root>/projects/<product id>/state/dashboard.token`
+account `yoyo`, or the file `<state root>/services/dashboard-<product id>/dashboard.token`
 — and serves under it, so a restart serves under the same token and nobody is
 handed a fresh one to paste. It prints where the token was read from and never
 the value:
@@ -123,7 +123,7 @@ bound, with the command that stores it — the same one
 [`yoyo doctor`](setting-up.md#checking-the-installation) prints under `service:dashboard`:
 `security add-generic-password -s yoyo-dashboard.<product id> -a yoyo -w` for
 the keychain, which prompts for the token so it never reaches a shell history,
-and `mkdir -p … && (umask 077 && openssl rand -hex 32 > …/dashboard.token)` for
+and `(umask 077 && mkdir -p …) && (umask 077 && openssl rand -hex 32 > …/dashboard.token)` for
 the file. A stored token is accepted from the bearer header alone, exactly as a
 generated one is. The keychain is macOS's; on another platform the `keychain`
 source refuses by name and says the file is the store that platform has.
@@ -554,9 +554,21 @@ backoff and bound as a death. A dashboard is taken up as the product's only
 where its record carries the start identity the supervisor wrote down and its
 process is the one that start launched.
 
-**Where the token is.** A generated token is written to
-`projects/<product>/state/dashboard/token`, in a directory of mode 0700 and a
-file of mode 0600 owned by you, by writing a new file and renaming it over the
+**Where the tokens are.** Every token the dashboard checks is kept in its own
+folder in the harness's services folder, `services/dashboard-<product>/` under
+the state root, which every session the harness starts — a developer run, a
+reviewer, or a management role — is refused, so none of them can read a token
+and take your decisions with it. The dashboard listens only on this machine's
+own address, and every request for the read model and every act needs one of
+those tokens, so a session can reach its port and still do nothing there. An
+earlier build kept the file-stored tokens, `dashboard.token` and
+`dashboard.<name>.token`, in the product's state directory, which every session
+can read; the dashboard moves each into the services folder as it next reads
+it, so the token your browser holds goes on working and you do nothing, and
+`yoyo doctor` names one still in the old place.
+
+A generated token is written to `services/dashboard-<product>/token`, in
+folders of mode 0700 and a file of mode 0600 owned by you, by writing a new file and renaming it over the
 old one, so a reader sees one whole token. A link, another owner, or wider
 permissions at either path is refused and left as it is: the dashboard then
 never becomes ready, serves nothing, and the supervisor leaves it down as
@@ -607,8 +619,8 @@ replaces whole who it accepts:
 
 - **the people bound under `operators`** — an entry with a `dashboard_token`
   added, taken out, or given other grants;
-- **each one's own token** — the file `dashboard.<name>.token` under the
-  product's state directory, or the keychain item
+- **each one's own token** — the file `dashboard.<name>.token` in the
+  dashboard's folder in the services folder, or the keychain item
   `yoyo-dashboard.<product id>.<name>`, appearing, changing, or removed;
 - **its own shared token**, where `services.dashboard.token` is `keychain` or
   `file`, changing or removed in that store;
@@ -686,7 +698,7 @@ process, the address it serves at, whether it is ready and since when, where
 its token is, its log, and its build:
 
 ```text
-  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-10-14 09:40 PDT), its token in …/projects/yoyodyne/state/dashboard/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log, on build 3d3d367a1b2c since 2026-10-14 09:40 PDT
+  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-10-14 09:40 PDT), its token in …/services/dashboard-yoyodyne/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log, on build 3d3d367a1b2c since 2026-10-14 09:40 PDT
 ```
 
 `--json` carries the same under `standing.services.record.children` as the
