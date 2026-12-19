@@ -6,22 +6,22 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 7d20fa95da8181a9abccbdbafaa05db3408d506d
+checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
 built: built
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T13:44:56.859813Z
-    reason: 'yoyodyne-huoe: places this part description under the overview, which links down to it. It already names the overview as its parent and links down to every design, decision record and guide that names it as theirs, so the How to test it section is restated unchanged and the covered code is unchanged. Checked against main at 7d20fa95.'
+    at: 2026-12-19T07:58:46.301514Z
+    reason: 'Writes approved amendment-33e26558 now that the idle-wait setting for the unmet-goal review (yoyodyne-ifd.428.141) is on main: internal/config/goalreviewidle.go at 19e9498c reads zero as the 30-minute default and refuses anything under 5 minutes. Rules 5 and 6 gain that setting; every other rule is unchanged from main at 19e9498c.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-12T13:44:56.859813Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5907, for document-5907.1 under the automatic approval policy
+    at: 2026-12-19T07:58:46.301514Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6418, for document-6418.1 under the automatic approval policy
 ---
 # Configuration
 
@@ -53,8 +53,8 @@ When a configuration fails its checks, every problem is reported at once, not on
 2. Every product path stays inside the repository. The specifications, invariants, designs, and decisions folders, each shipped documentation path, and each code folder are refused if absolute or if they climb out of the repository, because text read from them is put in front of roles as intent or constraint.
 3. Anything that lets work leave without a person is something a project turns on, never something it inherits. Work items, integration, publishing, and releases default to a person approving. Admitting work items automatically is refused unless the project records goal approvals. Classes of work admitted without asking are empty by default and only the classes the harness names are accepted. Research sources and outside file hosts default to none, which reaches nothing.
 4. A new setting, left at its default, does not change the configuration's revision. New sections are left out of the serialized form while they hold only defaults, so a project that says nothing keeps the revision it had. The switch for declarative delivery is always written out, so a project that turned it off is told apart from one on the default.
-5. Zero means one of three things, and each setting says which. For repair attempts, integration retries, relaunches after a provider error, and the longest wait on a usage limit, zero is a deliberate choice. For the time limit on one check, on a check stage, on a landing check, the pause after an overloaded server, the pause between usage limit probes, the queue reading interval, and the wait before a restart onto a new build, zero is refused. For the forge check interval, the main branch check interval, the wait for GitHub's result on the head of main (`execution.main_forge_wait_limit`, which reads as 2 hours), the build cache size, and the merge queue batch, zero reads as the default.
-6. Some limits are held in code and a project may not move them past their bounds: the forge check interval is at least one minute; the main branch check interval at least 30 minutes; the wait for GitHub's result on the head of main at least 30 minutes; the merge queue batch from 1 to 8; the build cache from 5 to 1000 GiB; the largest outside file 50 MiB; a conversation's landings threshold at most 200; an exchange's rounds at least one.
+5. Zero means one of three things, and each setting says which. For repair attempts, integration retries, relaunches after a provider error, and the longest wait on a usage limit, zero is a deliberate choice. For the time limit on one check, on a check stage, on a landing check, the pause after an overloaded server, the pause between usage limit probes, the queue reading interval, and the wait before a restart onto a new build, zero is refused. For the forge check interval, the main branch check interval, the wait for GitHub's result on the head of main (`execution.main_forge_wait_limit`, which reads as 2 hours), the time developer slots may have nothing to start before the review of unmet goals starts (`execution.goal_review_idle_after`, which reads as 30 minutes), the build cache size, and the merge queue batch, zero reads as the default.
+6. Some limits are held in code and a project may not move them past their bounds: the forge check interval is at least one minute; the main branch check interval at least 30 minutes; the wait for GitHub's result on the head of main at least 30 minutes; the time developer slots may have nothing to start before the review of unmet goals starts at least 5 minutes, so a short gap between one run ending and the next starting never starts a review; the merge queue batch from 1 to 8; the build cache from 5 to 1000 GiB; the largest outside file 50 MiB; a conversation's landings threshold at most 200; an exchange's rounds at least one.
 7. Each merge queue check must be one of the project's checks, so the queue never runs a command nobody configured.
 8. The Slack section holds no credential: the tokens live only in the Slack service's environment. Who may steer the harness is stated once, under operators, and never in the Slack section.
 9. A persona is at most 32 KiB and can never remove a rule the harness holds in code.
