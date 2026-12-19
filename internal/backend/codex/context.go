@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
@@ -69,20 +70,70 @@ var instructionFileNames = []string{"AGENTS.override.md", "AGENTS.md"}
 // it names, the one the harness's environment names, or the CLI's own default.
 func providerHome(configDir, workingDirectory string) (string, error) {
 	home := strings.TrimSpace(configDir)
-	if home == "" {
-		home = os.Getenv(ProviderHomeVariable)
+	if home != "" {
+		if !filepath.IsAbs(home) {
+			home = filepath.Join(workingDirectory, home)
+		}
+		return home, nil
 	}
+	home = os.Getenv(ProviderHomeVariable)
 	if home == "" {
 		user, err := os.UserHomeDir()
 		if err != nil {
 			return "", fmt.Errorf("find the Codex provider home: %w", err)
 		}
-		return filepath.Join(user, ".codex"), nil
-	}
-	if !filepath.IsAbs(home) {
+		home = filepath.Join(user, ".codex")
+	} else if !filepath.IsAbs(home) {
 		home = filepath.Join(workingDirectory, home)
 	}
+	if err := refuseMachineHomeInTests(home); err != nil {
+		return "", err
+	}
 	return home, nil
+}
+
+// refuseMachineHomeInTests keeps tests out of the Codex home of whoever runs
+// them. Inside a test binary, a provider home the invocation did not name
+// itself — the one CODEX_HOME names, or ~/.codex — must be under the temporary
+// directory. The machine's own home is linked from, written into, and changed
+// by Codex while the tests run, so a test reading it fails at random and can
+// leave the harness's made home in it; a package whose tests make Codex
+// invocations without naming a home gives them an empty one with
+// codextest.Run. It holds for every test in every package without any of them
+// opting in, and it is inert outside a test binary.
+func refuseMachineHomeInTests(home string) error {
+	if !testing.Testing() || withinTemporary(home) {
+		return nil
+	}
+	return fmt.Errorf("a test reached the Codex provider home %s, which is not under the temporary directory %s; "+
+		"a test names a home it made under t.TempDir(), or its package gives every test an empty one with codextest.Run", home, os.TempDir())
+}
+
+// withinTemporary reports whether path is inside the temporary directory,
+// comparing the paths both as written and with symlinks followed, so a
+// temporary directory reached through /var and one reached through
+// /private/var compare as the one directory they are.
+func withinTemporary(path string) bool {
+	temporary := os.TempDir()
+	for _, candidate := range [][2]string{{temporary, path}, {resolvedPath(temporary), resolvedPath(path)}} {
+		relative, err := filepath.Rel(filepath.Clean(candidate[0]), filepath.Clean(candidate[1]))
+		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolvedPath follows symlinks as far as the path exists.
+func resolvedPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	parent := filepath.Dir(path)
+	if parent == path {
+		return path
+	}
+	return filepath.Join(resolvedPath(parent), filepath.Base(path))
 }
 
 // configInstructionKeys are the top-level config.toml keys that put instruction
@@ -199,22 +250,44 @@ func prepareProviderHome(home string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the Codex provider home: %w", err)
 	}
+	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		name := entry.Name()
+		names = append(names, entry.Name())
+	}
+	if err := linkEntries(made, home, names, config, filtered); err != nil {
+		return "", err
+	}
+	return filepath.Join(home, madeHomeName), nil
+}
+
+// linkEntries brings the made home up to date with the entries names lists
+// from the account's home. Codex writes short-lived files into its home while
+// it runs, so an entry listed a moment ago may be gone by the time it is
+// linked: such an entry is skipped rather than linked, since a link to nothing
+// would stay in the made home after the file it named had gone, and nothing is
+// lost by it, because the next invocation links whatever is there then.
+func linkEntries(made *repowrite.PinnedRoot, home string, names []string, config string, filtered bool) error {
+	for _, name := range names {
 		if name == madeHomeName || isPersonalInstructionFile(name) {
 			continue
 		}
 		if name == "config.toml" && filtered {
 			if err := made.WriteFile("config.toml", []byte(config), 0o600, false); err != nil {
-				return "", fmt.Errorf("write the Codex provider home's configuration: %w", err)
+				return fmt.Errorf("write the Codex provider home's configuration: %w", err)
 			}
 			continue
 		}
-		if err := linkInto(made, filepath.Join(home, name), name); err != nil {
-			return "", err
+		target := filepath.Join(home, name)
+		if _, err := os.Lstat(target); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return fmt.Errorf("inspect %s in the Codex provider home: %w", name, err)
+		}
+		if err := linkInto(made, target, name); err != nil {
+			return err
 		}
 	}
-	return filepath.Join(home, madeHomeName), nil
+	return nil
 }
 
 // linkInto links name in the made home to target unless the made home already
