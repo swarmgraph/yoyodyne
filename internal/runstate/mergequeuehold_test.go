@@ -195,6 +195,48 @@ func exitedProcessGroup(t *testing.T) int {
 	return command.Process.Pid
 }
 
+// How many times groupAlive looks at a group is asserted exactly here, where
+// nothing but the replaced look decides it. The StageRunning tests below assert
+// only what StageRunning answers and, where they count, a lower bound: a hold
+// that a process another test in this package forked still carries makes
+// StageRunning look at the group once more before it waits the copy out
+// (anyRecordedAlive), so an exact count there depends on what the rest of the
+// package is starting at the time.
+func TestAGroupIsLookedAtAgainOnlyWhileItSeemsToHaveMembers(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		answers []error
+		alive   bool
+		looks   int
+	}{
+		{name: "not found at the first look", answers: []error{syscall.ESRCH}, alive: false, looks: 1},
+		{name: "gone at the second look", answers: []error{nil, syscall.ESRCH}, alive: false, looks: 2},
+		{name: "members at both looks", answers: []error{nil, nil}, alive: true, looks: 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			store := &MergeQueueStore{}
+			looks := 0
+			store.signalGroup = func(int) error {
+				looks++
+				if looks > len(tc.answers) {
+					return tc.answers[len(tc.answers)-1]
+				}
+				return tc.answers[looks-1]
+			}
+			if alive, reason := store.groupAlive(exitedProcessGroup(t)); alive != tc.alive {
+				t.Fatalf("groupAlive() = %t, %q; want %t", alive, reason, tc.alive)
+			}
+			if looks != tc.looks {
+				t.Fatalf("the group was looked at %d times, want %d", looks, tc.looks)
+			}
+		})
+	}
+}
+
 // The last process of a stage lets go of the hold as it exits, a moment before
 // it leaves its process group. A restart that looks at the group in that
 // moment sees a member, and looks again before believing it: the group gone at
@@ -216,13 +258,13 @@ func TestAStageGroupGoneBetweenTheTwoLooksIsNotRunning(t *testing.T) {
 	if err != nil || running {
 		t.Fatalf("StageRunning() with the group gone at the second look = %t, %q, %v; want it stopped", running, reason, err)
 	}
-	if looks != 2 {
-		t.Fatalf("the group was looked at %d times, want 2", looks)
+	if looks < 2 {
+		t.Fatalf("the group was looked at %d times, want at least 2", looks)
 	}
 }
 
-// A group that cannot be found at the first look has gone, and is not looked
-// at again.
+// A group that cannot be found has gone, so the stage is not running. That it
+// is not looked at a second time is TestAGroupIsLookedAtAgainOnlyWhileItSeemsToHaveMembers.
 func TestAStageGroupThatCannotBeFoundIsGone(t *testing.T) {
 	t.Parallel()
 
@@ -234,8 +276,8 @@ func TestAStageGroupThatCannotBeFoundIsGone(t *testing.T) {
 	if err != nil || running {
 		t.Fatalf("StageRunning() with no group = %t, %q, %v; want it stopped", running, reason, err)
 	}
-	if looks != 1 {
-		t.Fatalf("the group was looked at %d times, want 1", looks)
+	if looks < 1 {
+		t.Fatal("the group was never looked at")
 	}
 }
 
