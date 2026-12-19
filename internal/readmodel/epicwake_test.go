@@ -211,3 +211,22 @@ func TestAnEventNamesTheMembersAndTheReportItConcerns(t *testing.T) {
 		t.Fatalf("reports = %+v and %+v", member, epic)
 	}
 }
+
+// A report's message that is too long for its event's line is cut there with a
+// word saying so and naming the report that keeps the whole of it, as the
+// question the harness files when a check of the whole epic could not tell is;
+// one that fits is given whole.
+func TestALongReportEventSaysItWasCutAndWhereTheWholeIs(t *testing.T) {
+	t.Parallel()
+	long := report.Report{ID: "report-long", Message: "The check of the whole epic yoyodyne-ep, review-1, could not tell: " + strings.Repeat("the browser test has no recorded run; ", 30) + "What would settle it is ..."}
+	said := reportSays(long)
+	if !strings.HasSuffix(said, "… [cut here; report report-long keeps the whole of it]") {
+		t.Errorf("a cut report event says %q", said)
+	}
+	if strings.Contains(said, "What would settle it") {
+		t.Errorf("the report event was expected to be cut, being %d bytes", len(said))
+	}
+	if got := reportSays(report.Report{ID: "report-short", Message: "a short\nmessage"}); got != "a short message" {
+		t.Errorf("a short report event says %q, want it whole on one line", got)
+	}
+}
