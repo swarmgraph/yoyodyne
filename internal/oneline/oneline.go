@@ -59,11 +59,11 @@ func Shorten(value, rest string, limit int) string {
 		return cut(note, limit)
 	}
 	// kept is a prefix of folded; it ends inside a word where the byte after it
-	// is not the space between two words.
+	// is not the space between two words, and then that part of a word is
+	// dropped.
 	kept := cut(folded, room)
 	if len(kept) < len(folded) && folded[len(kept)] != ' ' {
-		space := strings.LastIndexByte(kept, ' ')
-		kept = kept[:max(space, 0)]
+		kept = strings.TrimRightFunc(kept, func(r rune) bool { return r != ' ' })
 	}
 	kept = strings.TrimRight(kept, " ,;:")
 	if kept == "" {
