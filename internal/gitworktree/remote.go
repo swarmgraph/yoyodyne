@@ -690,10 +690,16 @@ func (m *Manager) fetchRemoteBranch(ctx context.Context, branch, commit string) 
 		return err
 	}
 	if fetched != commit {
-		return fmt.Errorf("%s on %s is at %s, not the %s that was resolved a moment earlier", branch, m.remote, fetched, commit)
+		return fmt.Errorf("%w: %s on %s is at %s, not the %s that was resolved a moment earlier", errRemoteMoved, branch, m.remote, fetched, commit)
 	}
 	return nil
 }
+
+// errRemoteMoved is fetchRemoteBranch's refusal of a branch that moved between
+// being resolved and being fetched. A caller for whom any later tip is as good
+// an answer as the one it resolved, as CatchUpTarget's is, resolves the branch
+// again on it rather than failing.
+var errRemoteMoved = errors.New("the remote branch moved while it was being read")
 
 // fetchedRemoteTarget is the scratch ref a remote target is fetched into. It is
 // deliberately not under refs/heads or refs/remotes: nothing about inspecting

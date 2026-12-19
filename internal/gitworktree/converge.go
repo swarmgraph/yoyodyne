@@ -17,6 +17,7 @@ package gitworktree
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,24 +93,36 @@ func (m *Manager) CatchUpTarget(ctx context.Context, targetBranch string) (Catch
 		return catchup, nil
 	}
 	catchup.LocalCommit = local
-	published, onRemote, err := m.remoteCommit(ctx, m.remote, targetBranch)
-	if err != nil {
-		return catchup, err
-	}
-	if !onRemote {
-		catchup.Held = fmt.Sprintf("%s does not exist on %s, so there is nothing to catch up to", targetBranch, m.remote)
-		return catchup, nil
-	}
-	catchup.RemoteCommit = published
-	if published == local {
-		return catchup, nil
-	}
-	// The remote tip is a commit this repository does not have — a forge merge
+	// The remote tip is a commit this repository may not have — a forge merge
 	// commit is one by construction — so it is brought in before anything is
 	// asked about it. A branch that moved between being resolved and being
-	// fetched is refused there rather than answered about.
-	if err := m.fetchRemoteBranch(ctx, targetBranch, published); err != nil {
-		return catchup, fmt.Errorf("fetch %s from %s: %w", targetBranch, m.remote, err)
+	// fetched is resolved again rather than refused: on a busy target another
+	// merge lands on top of the one being looked for within seconds, and the
+	// later tip carries everything the earlier one did, so it is as good an
+	// answer. Only a branch still moving after catchUpReads reads is refused.
+	var published string
+	for read := 1; ; read++ {
+		tip, onRemote, err := m.remoteCommit(ctx, m.remote, targetBranch)
+		if err != nil {
+			return catchup, err
+		}
+		if !onRemote {
+			catchup.Held = fmt.Sprintf("%s does not exist on %s, so there is nothing to catch up to", targetBranch, m.remote)
+			return catchup, nil
+		}
+		catchup.RemoteCommit = tip
+		if tip == local {
+			return catchup, nil
+		}
+		err = m.fetchRemoteBranch(ctx, targetBranch, tip)
+		if errors.Is(err, errRemoteMoved) && read < catchUpReads {
+			continue
+		}
+		if err != nil {
+			return catchup, fmt.Errorf("fetch %s from %s: %w", targetBranch, m.remote, err)
+		}
+		published = tip
+		break
 	}
 	carries, err := m.descendsFrom(ctx, local, published)
 	if err != nil {
@@ -167,6 +180,10 @@ func (m *Manager) CatchUpTarget(ctx context.Context, targetBranch string) (Catch
 	catchup.Advanced = true
 	return catchup, nil
 }
+
+// catchUpReads is how many times CatchUpTarget reads a remote target that keeps
+// moving between being resolved and being fetched before it gives up on it.
+const catchUpReads = 3
 
 // advanceRef moves a branch no checkout is on, as a compare-and-swap on where
 // it was read. It is the same discipline the promotion uses for a target the

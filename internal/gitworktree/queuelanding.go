@@ -84,6 +84,18 @@ func (m *Manager) TargetHolds(ctx context.Context, branch, commit string) (bool,
 	return m.descendsFrom(ctx, commit, tip)
 }
 
+// CommitCarries reports whether one commit's history contains another. It is
+// TargetHolds asked of a commit rather than a branch: of the remote target's
+// tip a catch-up fetched, where the local branch could not be moved onto it.
+func (m *Manager) CommitCarries(ctx context.Context, tip, commit string) (bool, error) {
+	for _, id := range []string{tip, commit} {
+		if !commitPattern.MatchString(id) {
+			return false, fmt.Errorf("%q is not a full commit id", id)
+		}
+	}
+	return m.descendsFrom(ctx, commit, tip)
+}
+
 // QueueCandidateBranchCommit reports where a candidate branch stands on the
 // push remote, and false where it does not exist.
 func (m *Manager) QueueCandidateBranchCommit(ctx context.Context, branch string) (string, bool, error) {
