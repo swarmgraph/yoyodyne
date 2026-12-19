@@ -33,10 +33,15 @@ const (
 	// over for something about the item itself: held, parked, waiting on other
 	// work, and the like.
 	EmptySlotNothingEligible EmptySlotCause = "no eligible item"
-	// EmptySlotWaitingOnForge is a free slot beside ready work that the scheduler
-	// never reported as empty, while runs wait on the forge's checks, which hold
-	// no slot. The read model raises it from its own count of the slots.
-	EmptySlotWaitingOnForge EmptySlotCause = "runs waiting on GitHub's checks"
+	// EmptySlotPullRunning is a free slot beside ready work while the
+	// scheduler's latest pull has been running far longer than a pull takes:
+	// nothing is started into a slot until that pull ends. The read model raises
+	// it from the pull stamp beside the watch lock.
+	EmptySlotPullRunning EmptySlotCause = "a pull still running"
+	// EmptySlotUnreported is a free slot beside ready work that the scheduler
+	// has not reported as empty, where its records name nothing that holds the
+	// slot. The read model raises it from its own count of the slots.
+	EmptySlotUnreported EmptySlotCause = "a free slot the scheduler has not reported"
 	// EmptySlotNotKnown is a slot left empty for a reason the scheduler could
 	// not name.
 	EmptySlotNotKnown EmptySlotCause = "not known"
@@ -44,7 +49,7 @@ const (
 
 // EmptySlotCauses is the whole vocabulary.
 func EmptySlotCauses() []EmptySlotCause {
-	return []EmptySlotCause{EmptySlotHold, EmptySlotRule, EmptySlotStillCounted, EmptySlotNothingEligible, EmptySlotWaitingOnForge, EmptySlotNotKnown}
+	return []EmptySlotCause{EmptySlotHold, EmptySlotRule, EmptySlotStillCounted, EmptySlotNothingEligible, EmptySlotPullRunning, EmptySlotUnreported, EmptySlotNotKnown}
 }
 
 // Valid reports whether a token is one of the causes.
@@ -75,8 +80,10 @@ func emptySlotRule(r Record) (Answer, bool) {
 		return owned(MoverDevelopmentManager, "find why the run is still counted against the slot and have it continued or stopped", "run.recover")
 	case EmptySlotNothingEligible:
 		return owned(MoverDevelopmentManager, "decide the ready items that were passed over, which each say why", "triage decision")
-	case EmptySlotWaitingOnForge:
-		return owned(MoverDevelopmentManager, "find why the scheduler started nothing into the free slot while runs wait on GitHub's checks", "health.observe")
+	case EmptySlotPullRunning:
+		return owned(MoverDevelopmentManager, "find why the scheduler's pull is taking this long; the slot is filled once it ends", "health.observe")
+	case EmptySlotUnreported:
+		return owned(MoverDevelopmentManager, "find why the scheduler started nothing into the free slot it has not reported empty", "health.observe")
 	case EmptySlotNotKnown:
 		return owned(MoverDevelopmentManager, "find why the scheduler left the slot empty; it could not say", "health.observe")
 	}

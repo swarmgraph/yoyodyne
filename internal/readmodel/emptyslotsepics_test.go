@@ -167,7 +167,7 @@ func TestAnEpicWithNothingReadyAndNoWaitNamedStillAccountsForTheEmptySlots(t *te
 	}
 }
 
-// The account the read model makes itself while runs wait on GitHub's checks
+// The account the read model makes itself beside runs waiting on GitHub's checks
 // counts every startable item, because it is made before the epics are read.
 // In epic mode it is settled like the scheduler's: dropped where no member is
 // ready, counted over the ready members where one is, and left alone with epic
@@ -182,7 +182,7 @@ func TestTheAccountMadeWhileRunsWaitOnGitHubCountsOnlyWhatTheEpicsLetStart(t *te
 	waiting := []RunningRun{{WorkItemID: "yoyodyne-ifd.429.3", Title: "A member", WaitingForCI: true, CIWaited: 20 * time.Minute}}
 	read := func(epics *Epics) Standing {
 		account, problem := readEmptySlots(sources, emptySlotsReading{free: 2, startable: 359}, waiting, moment)
-		if account == nil || problem != "" || account.Cause != ownership.EmptySlotWaitingOnForge || account.Ready != 359 {
+		if account == nil || problem != "" || account.Cause != ownership.EmptySlotUnreported || account.Ready != 359 {
 			t.Fatalf("readEmptySlots() = %+v, %q; want the account over every startable item", account, problem)
 		}
 		standing := Standing{ObservedAt: moment, EmptySlots: account, Epics: epics}

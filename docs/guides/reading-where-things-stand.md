@@ -203,8 +203,13 @@ has the rule.
   item it kept out — work overlapping a run in flight, an item already tried,
   the provider's limit, a restart onto a new build, or the limit on pull
   requests waiting for a person; a slot still counted as taken, naming what it
-  is counted for; no eligible item, with why the first ready items were passed
-  over; or not known, which is never left blank. The line names it in its head
+  is counted for and said as held rather than left empty, since a start whose
+  run is still on its way to the record holds its slot rightly; no eligible
+  item, with why the first ready items were passed over; or not known, which is
+  never left blank. A pull that started work but filled fewer slots than it
+  counted free never records that it filled every one: slots it kept back for a
+  change the merge queue handed back are said as that rule, and any other it
+  left as not known. The line names it in its head
   and under the runs, opening on `problem:`, with since when and whose move it
   is, and lists each ready item passed over with why. It is said only once
   ready work has waited beside an empty slot for the stall alarm's bound, ten
@@ -222,8 +227,9 @@ has the rule.
   When the scheduler finds no slot empty it says which of three things it
   found, on the same log line: every developer slot counted taken, naming the
   first five runs it counted and calling a start of its own with no run on
-  record yet just that; every free slot filled; or no ready work a slot could
-  take. A line that only said no slot stood empty could not tell a full
+  record yet just that, and a run being taken up again into its own slot as
+  one whose slot is kept for it; every free slot filled; or no ready work a
+  slot could take. A line that only said no slot stood empty could not tell a full
   machine from an empty queue. It says it again whenever what it found
   changes, including the runs it counted.
 
@@ -250,16 +256,32 @@ has the rule.
   so it is never started a second time.
 
   When the scheduler's last word is that no slot stands empty, yet this reading
-  finds a slot free, ready work startable, and runs waiting on GitHub's checks,
-  and that has stood for five minutes, the reading says it itself: no run has
-  been working in the free slots since a given moment, what the scheduler last
-  counted the slots taken by, and that the runs waiting on GitHub hold none,
-  naming each of them. The five minutes, and the moment it gives, are counted
-  from when the first of those runs began waiting on GitHub's checks after the
-  scheduler's last word, not from the word itself. The scheduler only writes
+  finds a slot free and ready work startable, and that has stood for five
+  minutes, the reading says it itself, naming the cause the scheduler's own
+  records show, first that applies:
+
+  - a hold on new work, naming who placed it, who then moves it;
+  - a pull still running: the scheduler stamps beside its watch lock when each
+    pull begins, and where its latest pull began five minutes ago or more, and
+    more than two of `execution.work_poll` ago, the reading says when it began
+    and how long it has run, since nothing is started into a slot until it
+    ends;
+  - a slot still counted as taken, where the scheduler last counted every slot
+    taken and some of the runs it counted have since gone to wait on GitHub's
+    checks, naming those runs and when it counted them;
+  - otherwise a free slot the scheduler has not reported, saying what it last
+    said, when, and when its latest pull began.
+
+  A run that only waits on GitHub's checks holds no slot and is never given as
+  the reason one stands idle; it is named only where the scheduler counted it.
+  Without a pull running, the reading needs a run that went to wait on GitHub's
+  checks after the scheduler's last word as its sign that a slot came free, and
+  the five minutes, and the moment it gives, are counted from when the first of
+  those runs began waiting, not from the word itself. The scheduler only writes
   again when what it says changes, so its word that every slot was taken can be
-  half an hour old while the runs it counted were developing the whole time. The
-  development manager moves it, because the scheduler and the reading disagree
+  half an hour old while the runs it counted were developing the whole time. A
+  pull still running is dated from when it began. The development manager moves
+  every cause but the hold, because the scheduler and the reading disagree
   about the slots.
 
   ```text

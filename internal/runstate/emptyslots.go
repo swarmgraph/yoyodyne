@@ -99,10 +99,13 @@ func (e EmptySlotsEnded) valid() bool {
 }
 
 // EmptySlotHolder is one run, or one start of the session's own with no run
-// on record yet, that a poll counted against a developer slot.
+// on record yet, that a poll counted against a developer slot. TakingUp marks a
+// run this session is taking up again whose dispatch has not yet taken its slot
+// back: the slot is kept for that run, not taken by work in flight.
 type EmptySlotHolder struct {
 	WorkItemID string `json:"work_item_id"`
 	RunID      string `json:"run_id,omitempty"`
+	TakingUp   bool   `json:"taking_up,omitempty"`
 }
 
 // EmptySlotItem is one ready item a poll passed over, and why.
@@ -185,7 +188,13 @@ func (e EmptySlots) Says() string {
 	if e.Cause == ownership.EmptySlotNotKnown {
 		because = "for a reason the scheduler could not name"
 	}
-	return fmt.Sprintf("%s left empty %s, %s: %s", e.SlotsSaid(), waiting, because, e.Reason)
+	// A slot still counted as taken is held for what it is counted for, a run
+	// starting among them, so it is not said as left empty.
+	left := "left empty"
+	if e.Cause == ownership.EmptySlotStillCounted {
+		left = "held rather than filled"
+	}
+	return fmt.Sprintf("%s %s %s, %s: %s", e.SlotsSaid(), left, waiting, because, e.Reason)
 }
 
 // takenSaid names what every slot was counted taken by.
@@ -194,6 +203,10 @@ func (e EmptySlots) takenSaid() string {
 	for _, holder := range e.TakenBy {
 		if holder.RunID == "" {
 			named = append(named, holder.WorkItemID+" (started by this session, with no run on record yet)")
+			continue
+		}
+		if holder.TakingUp {
+			named = append(named, holder.WorkItemID+" (run "+holder.RunID+", being taken up again, so its slot is kept for it)")
 			continue
 		}
 		named = append(named, holder.WorkItemID+" (run "+holder.RunID+")")

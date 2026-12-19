@@ -106,7 +106,7 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 	}
 	account, session, standing := LatestEmptySlots(sessions)
 	if !standing {
-		return forgeWaitSlots(sessions, reading, waiting, now), ""
+		return ownSlotsAccount(sessions, reading, waiting, readLatestPull(sources), now), ""
 	}
 	// An account from a session older than the newest one watching is from
 	// before a restart: the session now choosing has not made its first pull,
@@ -143,8 +143,8 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 const EmptySlotsProblemAfter = DefaultStallThreshold
 
 // forgeWaitStands is how long the scheduler may go without reporting a free slot
-// empty, beside ready work and runs waiting on GitHub's checks, before the read
-// model says so itself. It is several polls, so a slot the next poll fills is
+// empty, beside ready work, before the read model says so itself
+// (ownSlotsAccount). It is several polls, so a slot the next poll fills is
 // not reported. It is measured from the later of the scheduler's last word that
 // no slot stood empty and the moment a slot was first left by a run that went to
 // wait on GitHub's checks after that word (freedSince), rather than from how long
@@ -262,28 +262,28 @@ func emptySince(sessions []runstate.WatchTransition, session string, account run
 	return since
 }
 
-// forgeWaitSlots is the account the read model makes itself where the scheduler
-// reports no empty slot, yet this reading finds a developer slot free, ready work
-// startable, and runs waiting on GitHub's checks. Such a run holds no slot
-// (runstate.State.HoldsDeveloperSlot), so the slot is free and ready work should
-// have been started into it; the scheduler saying nothing is the contradiction.
-// It names the runs waiting so a reader sees what the slot was last used for, and
-// dates the free slot from when it was left (freedSince). It answers nothing
-// before that has stood for forgeWaitStands, or where no word of the newest
-// session watching is on record to measure from.
-func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReading, waiting []RunningRun, now time.Time) *EmptySlots {
-	if reading.free < 1 || reading.startable < 1 || reading.held {
+// ownSlotsAccount is the account the read model makes itself where the
+// scheduler's last word is that no slot stands empty, yet this reading finds a
+// developer slot free and ready work startable. It names the cause the
+// scheduler's own records show, never a guess: a hold on new work where one
+// stands; the scheduler's latest pull, where it has been running far longer
+// than a pull takes (pull.running), with how long; the runs the scheduler last
+// counted against every slot, where some of them have since gone to wait on
+// GitHub's checks and so hold no slot; and otherwise a free slot the scheduler
+// has not reported, with what it last said. A run that waits on GitHub's checks
+// is named only where the scheduler counted it.
+//
+// Its evidence that a slot came free is a run that went to wait on GitHub's
+// checks after the scheduler's last word (freedSince), or a pull running past
+// its bound, which is dated from when that pull began. It answers nothing
+// before the free slot has stood for forgeWaitStands, or where no word of the
+// newest session watching is on record to measure from.
+func ownSlotsAccount(sessions []runstate.WatchTransition, reading emptySlotsReading, waiting []RunningRun, pull latestPull, now time.Time) *EmptySlots {
+	if reading.free < 1 || reading.startable < 1 {
 		return nil
 	}
-	var runs []string
-	var began []time.Time
-	for _, run := range waiting {
-		if run.WaitingForCI {
-			runs = append(runs, titled(run.Title, run.WorkItemID))
-			began = append(began, now.Add(-run.CIWaited))
-		}
-	}
-	if len(runs) == 0 {
+	newest := newestSession(sessions)
+	if newest == "" {
 		return nil
 	}
 	var last *runstate.WatchTransition
@@ -292,48 +292,146 @@ func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReadi
 			last = &sessions[index]
 		}
 	}
-	if last == nil || !last.EmptySlots.Cleared {
-		return nil
-	}
 	// A word from before the newest session started is from before a restart,
 	// and the session now choosing has not made its first pull.
-	if last.SessionID != newestSession(sessions) {
+	if last != nil && (!last.EmptySlots.Cleared || last.SessionID != newest) {
 		return nil
 	}
-	// What the scheduler last said was that no slot stood empty; the reading
-	// finding one free since then is the disagreement. It began no earlier than
-	// that word, and no earlier than the first of these runs to stop working
-	// after it: the scheduler writes again only when what it says changes, so its
-	// word that every slot was taken stands unchanged while the runs it counted
-	// go on developing, and is not evidence that a slot stood empty all along.
-	since := freedSince(last.EmptySlots.At, began)
+	forge := map[string]bool{}
+	var began []time.Time
+	for _, run := range waiting {
+		if run.WaitingForCI {
+			forge[run.WorkItemID] = true
+			began = append(began, now.Add(-run.CIWaited))
+		}
+	}
+	running := pull.running(newest, now)
+	var since time.Time
+	switch {
+	case last != nil && len(forge) > 0:
+		// What the scheduler last said was that no slot stood empty; the reading
+		// finding one free since then is the disagreement. It began no earlier than
+		// that word, and no earlier than the first of these runs to stop working
+		// after it: the scheduler writes again only when what it says changes, so its
+		// word that every slot was taken stands unchanged while the runs it counted
+		// go on developing, and is not evidence that a slot stood empty all along.
+		since = freedSince(last.EmptySlots.At, began)
+	case running:
+		since = pull.at
+	default:
+		return nil
+	}
+	if running && pull.at.Before(since) {
+		since = pull.at
+	}
 	if now.Sub(since) < forgeWaitStands {
 		return nil
 	}
-	shown := runs
-	if len(shown) > runstate.MaxEmptySlotItems {
-		shown = shown[:runstate.MaxEmptySlotItems]
+	account := runstate.EmptySlots{FreeSlots: reading.free, Ready: reading.startable, Since: since, At: since}
+	if last != nil {
+		account.At = last.EmptySlots.At
 	}
-	// What the scheduler last counted, where it said, is the other half of the
-	// disagreement: a count of every slot taken names what it counted.
-	counted := ""
-	if last.EmptySlots.Ended == runstate.EmptySlotsEveryTaken {
-		counted = "; the scheduler last counted every developer slot taken"
-		if len(last.EmptySlots.TakenBy) > 0 {
-			counted = strings.TrimPrefix(last.EmptySlots.Says(), "no developer slot is left empty while ready work waits: ")
-			counted = "; the scheduler last said " + counted
+	record := ownership.Record{}
+	switch {
+	case reading.held:
+		account.Cause, account.Reason = ownership.EmptySlotHold, "new work is held, so nothing is started into a free slot: "+reading.intake.Says()
+		record = intakeHoldRecord(reading.intake)
+	case running:
+		account.Cause, account.Reason = ownership.EmptySlotPullRunning, fmt.Sprintf("the scheduler's pull that began at %s has been running for %s, and nothing is started into a free slot until it ends",
+			localMoment(pull.at), spanSaid(now.Sub(pull.at)))
+	case last != nil && countedNowWaiting(*last.EmptySlots, forge) != nil:
+		counted := countedNowWaiting(*last.EmptySlots, forge)
+		account.Cause = ownership.EmptySlotStillCounted
+		account.CountedFor = counted
+		account.Reason = fmt.Sprintf("the scheduler last counted every developer slot taken, at %s, by %s; since then %s gone to wait on GitHub's checks, which holds no developer slot, and the scheduler has not reported a slot free%s",
+			localMoment(last.EmptySlots.At), strings.TrimPrefix(last.EmptySlots.Says(), "no developer slot is left empty while ready work waits: every developer slot is counted taken, by "),
+			waitedOn(counted), pull.latest(newest))
+	default:
+		account.Cause = ownership.EmptySlotUnreported
+		account.Reason = fmt.Sprintf("no run has been working in %s since %s, and the scheduler has reported none empty since %s, when it said %s%s",
+			slotsFree(reading.free), localMoment(since), localMoment(last.EmptySlots.At), last.EmptySlots.Says(), pull.latest(newest))
+	}
+	account.Reason = singleLine(account.Reason, runstate.MaxWatchReasonBytes)
+	record.EmptySlot = account.Cause
+	return &EmptySlots{EmptySlots: account, SessionID: newest, Owner: ownership.Resolve(ownership.KindEmptySlot, record)}
+}
+
+// countedNowWaiting is the items the scheduler last counted against every
+// developer slot that now wait on GitHub's checks, in the order it named them,
+// or nil where it counted none of them, or did not count every slot taken.
+func countedNowWaiting(word runstate.EmptySlots, forge map[string]bool) []string {
+	if word.Ended != runstate.EmptySlotsEveryTaken {
+		return nil
+	}
+	var counted []string
+	for _, holder := range word.TakenBy {
+		if forge[holder.WorkItemID] {
+			counted = append(counted, holder.WorkItemID)
 		}
 	}
-	account := runstate.EmptySlots{
-		Cause: ownership.EmptySlotWaitingOnForge,
-		Reason: singleLine(fmt.Sprintf("no run has been working in %s since %s, and the scheduler has reported none empty since %s%s; the runs waiting on GitHub's checks hold no developer slot: %s",
-			slotsFree(reading.free), localMoment(since), localMoment(last.EmptySlots.At), counted, strings.Join(shown, ", ")), runstate.MaxWatchReasonBytes),
-		FreeSlots: reading.free,
-		Ready:     reading.startable,
-		Since:     since,
-		At:        last.EmptySlots.At,
+	return counted
+}
+
+// waitedOn is the items named as the subject of "gone to wait".
+func waitedOn(ids []string) string {
+	if len(ids) == 1 {
+		return ids[0] + " has"
 	}
-	return &EmptySlots{EmptySlots: account, SessionID: last.SessionID, Owner: ownership.Resolve(ownership.KindEmptySlot, ownership.Record{EmptySlot: account.Cause})}
+	return strings.Join(ids[:len(ids)-1], ", ") + " and " + ids[len(ids)-1] + " have"
+}
+
+// latestPull is when the session holding the watch began its latest pull, as it
+// stamped beside the watch lock (runstate.WatchHolder.PulledAt), and the bound
+// past which a pull that has not been followed by another is said to be still
+// running. session is the holder's session, and at is zero where no stamp
+// could be read.
+type latestPull struct {
+	session string
+	at      time.Time
+	bound   time.Duration
+}
+
+// readLatestPull reads the pull stamp. The bound is forgeWaitStands, or two of
+// the scheduler's poll intervals where that is longer, so a session waiting
+// out its poll between pulls is never said to be running a pull.
+func readLatestPull(sources Sources) latestPull {
+	poll := sources.WorkPoll
+	if poll <= 0 {
+		poll = defaultWorkPoll
+	}
+	read := latestPull{bound: max(forgeWaitStands, 2*poll)}
+	if sources.WatchPulls == nil {
+		return read
+	}
+	holder, found, err := sources.WatchPulls.Holder()
+	if err != nil || !found || holder.PulledAt == nil {
+		return read
+	}
+	read.session, read.at = holder.SessionID, *holder.PulledAt
+	return read
+}
+
+// defaultWorkPoll is the scheduler's poll interval where the reading was not
+// given the configured one: the configuration's own default.
+const defaultWorkPoll = time.Minute
+
+// running reports a pull by the newest session watching that began past the
+// bound and has not been followed by another. The watch log the reading took
+// already reads a session whose process is gone as stopped
+// (SessionsAsTheyStand), so a stamp left by a dead session names no session
+// that is still watching.
+func (p latestPull) running(newest string, now time.Time) bool {
+	return !p.at.IsZero() && p.session == newest && now.Sub(p.at) >= p.bound
+}
+
+// latest is a clause naming when the scheduler's latest pull began, so a
+// reader can see the scheduler is pulling while its word stands unchanged;
+// empty where no stamp of the newest session could be read.
+func (p latestPull) latest(newest string) string {
+	if p.at.IsZero() || p.session != newest {
+		return ""
+	}
+	return "; its latest pull began at " + localMoment(p.at)
 }
 
 // freedSince is when a slot can first have stood free beside the runs waiting
