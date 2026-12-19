@@ -89,6 +89,12 @@ const (
 	// nothing and starts no run; the harness does the same by itself once the
 	// item has been closed a week, so this is how she clears one sooner.
 	TriageDecisionRetireKeptChange = "retire-kept-change"
+	// TriageDecisionStart starts one ready item that has never had a run, into
+	// the next free developer slot, without the scheduler's listing of ready
+	// work. It is the one decision keyed by an item rather than a stop, and it is
+	// kept on the item's record apart from the decisions about its runs
+	// (startdecision.go; docs/designs/starting-an-item-directly.md).
+	TriageDecisionStart = "start"
 )
 
 // TriageDecisionVocabulary lists the decisions in the order the development
@@ -98,7 +104,7 @@ func TriageDecisionVocabulary() []string {
 		TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
-		TriageDecisionRetireKeptChange,
+		TriageDecisionRetireKeptChange, TriageDecisionStart,
 	}
 }
 
@@ -203,6 +209,10 @@ func (d TriageDecision) Validate() error {
 		problems = append(problems, err)
 	}
 	switch run := strings.TrimSpace(d.RunID); {
+	case d.Decision == TriageDecisionStart:
+		if _, keyed := StartDecisionItem(run); !keyed {
+			problems = append(problems, fmt.Errorf("a %q decision is keyed %q followed by the item it starts, and this one is keyed %q", TriageDecisionStart, startDecisionKeyPrefix, d.RunID))
+		}
 	case run == "":
 		problems = append(problems, errors.New("a triage decision names the stopped run it is about"))
 	case !ValidRunID(run):
@@ -602,6 +612,9 @@ func prepareTriageDecision(decision TriageDecision, at time.Time) (TriageDecisio
 // reserved is both together, so a decision that supersedes it afterwards
 // releases what the run was reserved in total.
 func (c *TriageCounters) recordDecision(decision TriageDecision) error {
+	if decision.Decision == TriageDecisionStart {
+		return fmt.Errorf("a %q decision is keyed by its item rather than by a stop, so it is recorded by RecordStartDecision rather than among the decisions about runs", TriageDecisionStart)
+	}
 	standing := make([]TriageDecision, 0, len(c.Decisions)+1)
 	for _, existing := range c.Decisions {
 		if existing.RunID != decision.RunID {
@@ -633,7 +646,7 @@ func validTriageDecision(decision string) error {
 	case TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
-		TriageDecisionRetireKeptChange:
+		TriageDecisionRetireKeptChange, TriageDecisionStart:
 		return nil
 	default:
 		return fmt.Errorf("%q is not a triage decision; the decisions are %s",
@@ -656,6 +669,9 @@ func validateTriageDecisions(decisions []TriageDecision) []error {
 		if err := decision.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("decisions[%d]: %w", index, err))
 			continue
+		}
+		if decision.Decision == TriageDecisionStart {
+			problems = append(problems, fmt.Errorf("decisions[%d]: a %q decision is kept under start, not among the decisions about runs", index, TriageDecisionStart))
 		}
 		if decided[decision.RunID] {
 			problems = append(problems, fmt.Errorf(

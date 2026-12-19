@@ -228,6 +228,42 @@ func (b conversationTriageBudgets) RecordDecision(ctx context.Context, workItemI
 	return b.runs.RecordTriageDecision(ctx, workItemID, decision, b.clock.Now())
 }
 
+// conversationStarts wires the development manager's decision to start an item
+// directly, for her role and no other.
+func conversationStarts(parts components, role domain.AgentRole) chat.StartDecisions {
+	if role != domain.RoleDevelopmentManager || parts.store == nil {
+		return nil
+	}
+	return conversationStartDecisions{
+		check: startCheckFrom(parts),
+		store: parts.store.Triage(),
+		slots: parts.config.Execution.MaxConcurrentDevelopers,
+		clock: execution.RealClock{},
+	}
+}
+
+// conversationStartDecisions asks the harness's own refusals of the item before
+// the decision is recorded, the same ones the carry-out asks again, and holds
+// it to the limit of as many standing as there are developer slots.
+type conversationStartDecisions struct {
+	check orchestrator.StartCheck
+	store *runstate.TriageStore
+	slots int
+	clock execution.Clock
+}
+
+func (d conversationStartDecisions) RecordStart(ctx context.Context, workItemID string, decision runstate.TriageDecision) error {
+	refusal, err := d.check.Refuse(ctx, workItemID, time.Time{})
+	if err != nil {
+		return err
+	}
+	if refusal != nil {
+		return refusal
+	}
+	_, err = d.store.RecordStartDecision(ctx, workItemID, decision, d.clock.Now(), d.slots)
+	return err
+}
+
 // conversationHeldWork wires what the harness is holding for a person into the
 // conversation that corrects backlog state, so a repair is refused by the same
 // hold that keeps the item out of the queue.

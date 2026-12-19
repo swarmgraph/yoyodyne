@@ -34,7 +34,7 @@ var stillGoesOn = []Path{DecidedRepair, FinishMerge, ContinueRun, PickUpRun, Fee
 func TestPastItsBudgetAnEpicStartsNoMemberAndWorkUnderWayGoesOn(t *testing.T) {
 	t.Parallel()
 	root := budgeted(t, 10)
-	for _, path := range []Path{ReadyWork, NamedRun, HoldTest, DecidedRerun} {
+	for _, path := range []Path{ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedStart} {
 		decision := decideWith(root, product, Run(path, member), spent(10))
 		if decision.Answer != MayNot || !decision.ByBudget {
 			t.Errorf("a new start by %s at the limit is %+v, want refused by the budget", path, decision)

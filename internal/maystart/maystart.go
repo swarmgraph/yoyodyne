@@ -306,7 +306,7 @@ func decideRead(view epicprogress.View, start Start, cost func(epicscope.Epic) (
 // newStarts is each path that starts an item's work afresh. An epic's budget
 // refuses only these: a run already under way finishes its repairs, its review
 // and its landing whatever the epic has spent.
-var newStarts = map[Path]bool{ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true}
+var newStarts = map[Path]bool{ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true, DecidedStart: true}
 
 // byBudget is the answer for a new start that everything else allows: refused
 // where the epic holding the item has spent its limit.

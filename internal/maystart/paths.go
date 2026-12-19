@@ -10,6 +10,7 @@ const (
 	HoldTest         Path = "hold-test"
 	DecidedRerun     Path = "decided-rerun"
 	DecidedRepair    Path = "decided-repair"
+	DecidedStart     Path = "decided-start"
 	FinishMerge      Path = "finish-merge"
 	ContinueRun      Path = "continue-run"
 	PickUpRun        Path = "pick-up-run"
@@ -74,6 +75,7 @@ func Paths() []PathEntry {
 		{Path: NamedRun, Says: "a run the operator names", Wired: true, starts: startsRun},
 		{Path: HoldTest, Says: "the test run that checks whether a hold can lift", Wired: true, starts: startsRun},
 		{Path: DecidedRerun, Says: "a fresh run the development manager decides after a stop", Wired: true, starts: startsRun},
+		{Path: DecidedStart, Says: "a ready item the development manager decides to start directly", Wired: true, starts: startsRun},
 		{Path: DecidedRepair, Says: "a repair the development manager decides", Wired: true, starts: startsRun},
 		{Path: FinishMerge, Says: "finishing an interrupted merge", Wired: true, starts: startsRun},
 		{Path: ContinueRun, Says: "continuing a silent run or one whose checks ran out of time", Wired: true, starts: startsRun},

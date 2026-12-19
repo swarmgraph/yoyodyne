@@ -398,6 +398,11 @@ type Options struct {
 	// that spends nothing and is refused the three that do — a budget that cannot
 	// be read is never spent through as though it were empty.
 	Triage TriageBudgets
+	// Starts records the development manager's decision to start an item
+	// directly, after the refusals the harness asks of the item itself. Optional:
+	// a conversation without it refuses the decision rather than appearing to
+	// have recorded one.
+	Starts StartDecisions
 	// CapGrants is where the Lead Product Manager's grant of a further raise of
 	// an item's limit is recorded, past the development manager's own five. It is
 	// wired for her conversation alone, and a conversation without it refuses a
