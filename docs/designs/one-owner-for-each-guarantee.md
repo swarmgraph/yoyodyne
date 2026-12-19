@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 7e39796bee635be68ef7f05d9fc1facad84edc15
+checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
 parent: checks
 status: active
-revision: 28
+revision: 29
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T10:28:15.004597Z
-    reason: 'Merging the checks designs into one (yoyodyne-lssw.3): guarantee 3 linked to the heavy-check capacity design, which is about to be retired now that its rules sit in section 3 of the merged checks design. The link now points at that section, and the list of what stays unchanged is worded the way that section words it. No rule changes. Read at main 7e39796b.'
+    at: 2026-12-19T07:55:28.86609Z
+    reason: Point 4 said a critical report from the run on main is admitted at priority 0 with the reliability label. The operating rules of November 15 keep priority 0 for a bug that materially degrades usability or raises the factory's total cost by a quarter or more, and the checks part's rule 12 (document-6414.1, item yoyodyne-ifd.429.240) now says the Lead Product Manager sets that priority. This revision says the same here. Only that sentence changes; the rest of the subsection is copied from main at 19e9498c.
 approved:
     policy: approvals.designs
-    revision: 28
+    revision: 29
     by: harness
-    at: 2026-12-16T10:28:15.004597Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6264, for document-6264.1 under the automatic approval policy
+    at: 2026-12-19T07:55:28.86609Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6416, for document-6416.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -295,7 +295,7 @@ Measured October 20 to 25, the single `make race` permit was busy 72% of 130 hou
    What runs today: the whole `make race`. The Makefile target is built: `make race-macos`, from yoyodyne-ifd.429.256 on November 23, 2026, with the check in `internal/composition` that its packages stay the Makefile's list. The configuration change below is not: at commit cdd64b82 this repository's `main_checks` still names `make race`, and its reading of failing tests does not list the new target. The item that points the run on main at the target (yoyodyne-ifd.429.279) was parked when this point was last revised, and its state was not read again for this revision. Until it lands, the run on main stays the whole `make race`, and that is correct, not a defect.
    The run happens once every `execution.main_check_interval`, only when main has moved since the last clean run, and takes a permit like any other check. The setting is four hours by default; this repository sets it to 24 hours, so the run here happens at most once a day, at the operator's direction of November 24, 2026. The supervisor runs it itself; it is not one of the recurring tasks of the scheduler. The harness can now read GitHub's result for main's head in place of running a check here (yoyodyne-ifd.429.306): a check named in `main_forge_checks` is read from GitHub, and whatever stays in `main_checks` still runs here on the interval. At commit 6d16a72a this repository names no check in `main_forge_checks`, so the whole local run continues. Where GitHub's race job stops being a required check, or stops running over the whole module, the run on main goes back to the whole `make race` until it is again. When it fails, the harness does this:
    - The tests that failed, and only those, are run once more on the same commit, under the race detector, with the same settings and a permit of their own. Nothing else is run again, and no test is run a third time.
-   - If any of them fails again, if the failing tests cannot be named from the check's output, or if the second run cannot run, the harness files a critical report naming the failing tests, the commit, the last clean commit and the commits between them. That is admitted at priority 0 with the reliability label, as the operating rules require for anything that blocks reliable execution, so work enters through admission like any other.
+   - If any of them fails again, if the failing tests cannot be named from the check's output, or if the second run cannot run, the harness files a critical report naming the failing tests, the commit, the last clean commit and the commits between them. The Lead Product Manager admits the work it asks for with the reliability label and sets its priority under the operating rules, which keep priority 0 for a bug that materially degrades usability or raises the factory's total cost by a quarter or more, so work enters through admission like any other.
    - If every one of them passes the second time, the harness files a warning report instead of a critical one. It names each test that failed under load and then passed on the same commit, and keeps and shows both results.
    - If the same test fails and then passes in two runs on main within seven days, the harness files the critical report above, naming both runs. A test that keeps doing this is either a race or a test that cannot be trusted, and either blocks reliable execution.
    - A run that passed only on the second try is not a clean run. The last clean commit named in later reports stays the last commit whose run passed the first time, so a race that comes back is still traced to every commit it could have come from. The next run still waits for main to move.
