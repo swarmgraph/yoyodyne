@@ -66,6 +66,17 @@ records it yet. The failure-storm brake leaves all four out of its count, with
 other causes in this section (`runstate.StopKeptOutOfHold`); `integration-budget`
 and `provider-budget` still count.
 
+A `recovery-window` or `publish` stop is outside the work when the last place
+the run waited was the forge, a tracker write, or catching the local target
+branch up onto the remote's, and its retries there ran out; so is a
+`recovery-window` stop whose retries ran out at the AI provider. The
+failure-storm brake leaves such a stop out of its count, and it charges no
+repair attempt or review round (`runstate.StopKeptOutOfHoldAfter`). A
+`recovery-window` stop whose retries ran out anywhere else is charged and
+counted; a `publish` stop whose retries did not run out charges nothing but is
+counted. A target branch that would not catch up is `diverged-target`, below,
+and a replay that conflicted is about the work.
+
 Each stop also writes one entry in the run record's `stops` list, oldest
 first: the attempt that stopped it, the stop time, the step, the candidate
 commit, whether the change is kept, the evidence the run carried (its failure

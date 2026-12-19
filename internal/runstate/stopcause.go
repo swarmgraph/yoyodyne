@@ -155,8 +155,8 @@ func stopSideListed(class StopClass) (StopSide, bool) {
 //   - a cancellation whose origin is not recorded. A person's stop, a recorded
 //     decision's, and the product's move to a new build each record a cause of
 //     their own (StopOperator, StopManager, StopRedeploy), which stay out;
-//   - a publishing failure, except the forge's retries running out
-//     (StopKeptOutOfHoldAfter) and a merge refused for a reason not about the
+//   - a publishing failure, except the retries running out at the forge, the
+//     tracker write or the catch-up (StopKeptOutOfHoldAfter) and a merge refused for a reason not about the
 //     change, which records a cause of its own: StopForgeQueueRequired for a
 //     direct merge the forge's required merge queue refused, and
 //     CauseMergeQueueHeld for a change that protection held from the
@@ -206,21 +206,28 @@ func StopKeptOutOfHold(class StopClass) bool {
 	return listed && side == StopSideOutside
 }
 
-// forgeRetryBoundaries are the boundaries at which a run meets the forge and
-// can stop because its retries there ran out. Catching the local target up is
-// not one: it reaches the forge too, but its failure never ends a run.
-var forgeRetryBoundaries = []string{
+// outsideRetryBoundaries are the boundaries at which a run can stop because
+// its retries there ran out on something outside the work: the forge's, the
+// tracker write, and catching the local target branch up onto the remote's.
+// Step 1 of stopped-runs-design (section 4) lists all three outside the work.
+// A catch-up only waits out a failure that never answered, so one whose
+// retries ran out is never a conflict; a target that would not catch up is
+// recorded as CauseDivergedTarget, and a replay conflict as StopIntegration,
+// neither of which reads this list.
+var outsideRetryBoundaries = []string{
 	RetryPublishBranch, RetryOpenPullRequest, RetryRepublishBranch,
 	RetryRemoteTarget, RetryMerge, RetryMergeConfirmation, RetryDeleteRemoteBranch,
+	RetryTrackerWrite, RetryCatchUpTarget,
 }
 
 // StopKeptOutOfHoldAfter is StopKeptOutOfHold for a run whose recorded waits
 // are in hand. It also leaves out a publishing failure or a spent recovery
-// window where the last boundary the run waited at is the forge's and its
-// retries there ran out, and a spent recovery window at the provider's
-// boundary, which is the provider ending a session after its retries. Both are
-// on step 1's list outside the work (stopped-runs-design, section 4). A publishing
-// failure whose retries did not run out still counts.
+// window where the last boundary the run waited at is the forge's, the tracker
+// write, or the catch-up with the target branch, and its retries there ran out,
+// and a spent recovery window at the provider's boundary, which is the provider
+// ending a session after its retries. All are on step 1's list outside the work
+// (stopped-runs-design, section 4), so StopCauseOf charges none of them. A
+// publishing failure whose retries did not run out still counts.
 func StopKeptOutOfHoldAfter(class StopClass, retries []Retry) bool {
 	if StopKeptOutOfHold(class) {
 		return true
@@ -232,7 +239,7 @@ func StopKeptOutOfHoldAfter(class StopClass, retries []Retry) bool {
 	if !spent {
 		return false
 	}
-	if slices.Contains(forgeRetryBoundaries, boundary) {
+	if slices.Contains(outsideRetryBoundaries, boundary) {
 		return true
 	}
 	return class == StopRecoveryWindow && boundary == RetryProviderInvocation
