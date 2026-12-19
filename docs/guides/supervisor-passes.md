@@ -746,8 +746,13 @@ The target branch does not require a pull request to be up to date with it, so
 GitHub can merge a change onto a base nobody checked. After every landing through
 a pull request the harness reads the merge commit and checks two things: that its
 first parent is the base the change was checked and reviewed on, and that the
-merge changed exactly the files the change changed, with the same content. For a
-merge queue candidate the base is the one the queue recorded; for a run's own
+merge's files are exactly the reviewed change applied to that first parent. Where
+the merge landed on the recorded base, that is the change's own files, with the
+same content. Where the target had moved, a file that both the change and the
+target's newer commits edited holds both edits after a faithful merge, so it is
+named only where the merge left it otherwise than applying the change there
+would, and a change that does not apply cleanly to the first parent is said to
+conflict with it. For a merge queue candidate the base is the one the queue recorded; for a run's own
 pull request it is the base and head the run's review recorded. If either
 differs, the harness files one critical report naming the merge and what
 differed, because the revision that landed is not the one that was reviewed and

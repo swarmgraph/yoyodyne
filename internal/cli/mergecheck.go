@@ -96,9 +96,9 @@ func printMergeCheckUsage(writer io.Writer) {
 
 Checks each landing through a pull request on the target branch since a time,
 the way the harness checks one right after it lands: that the merge commit's
-first parent is the base the candidate was checked on, and that the merge
-changed exactly the files the candidate changed. Each difference is filed as one
-critical report naming the merge. Prints every landing and how it came out.
+first parent is the base the candidate was checked on, and that the merge's
+files are exactly the candidate's change applied to that first parent. Each
+difference is filed as one critical report naming the merge. Prints every landing and how it came out.
 
 A merge queue candidate is checked against the base it was built on, and any
 other pull request against the base and change its run's review recorded. A
