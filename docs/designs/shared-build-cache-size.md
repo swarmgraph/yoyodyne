@@ -7,26 +7,28 @@ supports:
 covers:
     - Makefile
     - internal/execution/gocache.go
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+    - internal/execution/buildcachetrim.go
+    - internal/maintain/buildcache.go
+checked_at: f6274c70214dbcaf0d79aa803a75a43676b02a09
 built: built
 parent: developer-runs
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T12:10:20.528571Z
-    reason: 'yoyodyne-ihd7.8: records the code this design covers, the Makefile its first build piece changes and the file that names the shared cache folder, so the coverage map can show it. The Rejected section is resent word for word; only the header and the revision log change.'
+    at: 2026-12-19T08:04:48.175535Z
+    reason: 'The cache moved to cache/go-build/ under the state directory (yoyodyne-ifd.435.78, landed 22:05 PST December 18). This section said it was still under .git and did not name the setting. Revised from the code on main at 19e9498c: names execution.build_cache_limit_gib and the supervisor''s own hourly turn, says the smallest limit holds where projects share a state directory, and covers the two trim files.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T11:57:37.959864Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5355, for document-5355.1 under the automatic approval policy
+    at: 2026-12-19T08:04:48.175535Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6422, for document-6422.1 under the automatic approval policy
 ---
 # Builds share the Go build cache across worktrees, and the harness holds the shared cache under a size limit
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 **Status:** Accepted, November 22, 2026. Serves the goal that spend follows the work: what a run costs in check time and disk is chosen for the work, not paid again for every worktree. It must not break the goals that the harness supports any language, isolates each run in its own worktree, and runs a week with no ready work waiting behind an idle slot.
 
@@ -52,12 +54,12 @@ How a project's code is compiled is the project's choice, so this half belongs t
 
 The harness creates and names the shared cache folder, so keeping that folder bounded is the harness's work. It does this without knowing anything about Go: it trims files in a folder it owns.
 
-- **The limit.** A project setting under `execution`, which the build piece names, gives the limit in GiB. The default is 40. Loading refuses a value under 5 or over 1000, and the bounds are held in Go code.
-- **When it runs.** At least once an hour: in the harness's recurring maintenance pass if that runs hourly or more often, otherwise on an hourly turn of its own in the scheduler.
+- **The limit.** The project setting `execution.build_cache_limit_gib` gives the limit in GiB. The default is 40. Loading refuses a value under 5 or over 1000, and the bounds are held in Go code.
+- **When it runs.** At least once an hour: as a step of the harness's recurring maintenance pass where that runs hourly or more often, and otherwise as a turn of its own that the supervisor takes, with a record of its own (`internal/maintain/buildcache.go`).
 - **What it removes.** When the folder is over the limit, it removes files oldest last change first until the folder is at 80% of the limit, so it does not trim on every pass. It never removes a file changed in the last two hours, because the Go command refreshes the time of an entry it uses at most once an hour, and a build that is running may be reading it. It removes only regular files, leaves folders and the Go command's own bookkeeping files in place, removes a link as a link and never follows one, and removes through the shared write primitive with the cache folder's parent declared as the root.
-- **Which folder.** Whatever folder the harness names as the shared build cache, read from the same function `WithGoBuildCache` uses. Today that is under `.git`; after the move into the state directory (yoyodyne-ifd.435.78) it is `cache/go-build/` there. The limit does not wait for the move.
+- **Which folder.** Whatever folder the harness names as the shared build cache, read from the same function the run's environment uses (`GoBuildCacheDirectory` in `internal/execution/gocache.go`). Since the move into the state directory (yoyodyne-ifd.435.78, landed December 18, 2026) that is `cache/go-build/` under the harness's state directory, one folder for every worktree. Where several projects share one state directory, each project's harness trims the folder to its own limit, so the smallest limit any of them sets is the one that holds.
 - **What anyone can see.** Each trim records the size before and after, the number of files removed, and the time, in the record of the pass that ran it. If the folder is still over the limit after a trim, because everything in it was changed in the last two hours, the harness files one warning report to the development manager naming the size and the limit, at most once a day.
-- **On a restart.** Nothing is held between trims, so a trim cut off by a restart is simply done again by the next one.
+- **On a restart.** Nothing is held between trims except when the last one ran, so a trim cut off by a restart is simply done again by the next one.
 
 ## Rejected
 
