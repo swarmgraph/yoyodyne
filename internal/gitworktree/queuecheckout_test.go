@@ -18,7 +18,11 @@ import (
 // cannot finish: every file under slow/ passes through a filter that, until
 // runner.released exists, writes runner.started and waits longer than any test
 // here runs. runner ends that checkout there, and every later checkout's filter
-// passes its files straight through.
+// passes its files straight through. The filter starts no process once it has
+// written started, replacing itself with the wait instead: on macOS a process
+// being started at the instant its group is killed can be missed by the kill,
+// and a wait missed that way holds the add's output open, so the add is not
+// seen to end until the wait does.
 func slowedQueueRepository(t *testing.T, runner *firstCheckoutCut) (repository, head string) {
 	t.Helper()
 	repository, head = queueRepository(t)
@@ -31,7 +35,7 @@ func slowedQueueRepository(t *testing.T, runner *firstCheckoutCut) (repository, 
 	marks := t.TempDir()
 	runner.started, runner.released = filepath.Join(marks, "started"), filepath.Join(marks, "released")
 	runGit(t, repository, "config", "filter.slow.smudge",
-		fmt.Sprintf("[ -e '%s' ] || { : > '%s'; sleep 300; }; cat", runner.released, runner.started))
+		fmt.Sprintf("[ -e '%s' ] && exec cat; : > '%s'; exec sleep 300", runner.released, runner.started))
 	runGit(t, repository, "config", "filter.slow.clean", "cat")
 	return repository, head
 }

@@ -111,9 +111,13 @@ func (c *stoppedAtItsLimit) endOnceWriting(started string, finished <-chan struc
 
 // holdFirstCheckout is the smudge filter for slow/: until released exists it
 // writes started and waits, longer than any test here runs, for the add it is
-// part of to be ended; after that it passes the file through.
+// part of to be ended; after that it passes the file through. It starts no
+// process once it has written started, replacing itself with the wait instead:
+// on macOS a process being started at the instant its group is killed can be
+// missed by the kill, and a wait missed that way holds the add's output open,
+// so the add is not seen to end until the wait does.
 func holdFirstCheckout(started, released string) string {
-	return fmt.Sprintf("[ -e '%s' ] || { : > '%s'; sleep 300; }; cat", released, started)
+	return fmt.Sprintf("[ -e '%s' ] && exec cat; : > '%s'; exec sleep 300", released, started)
 }
 
 // A candidate checkout cut off at its time limit is cleared and asked for again
