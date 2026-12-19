@@ -81,8 +81,10 @@ records how it was stopped — unless one of its document landing runs is
 still going, which is waited for first. Only a run at its promotion, a run with
 a check running, a document landing run, or a check stage a moment from
 recording its verdict is still hosted past the bound — and, while a promotion
-or a document landing is still being waited out, a run at its developer
-attempt, as the point on promotions below says:
+or a document landing is still being waited out, or a merge queue candidate's
+check is still running, a run at its developer attempt, the ones the session
+starts meanwhile included, as the points on promotions and on running checks
+below say:
 
 - Each run it still hosts at its developer attempt, its checks, or its review is
   stopped where it is and **preserved whole** — worktree, branch, claim,
