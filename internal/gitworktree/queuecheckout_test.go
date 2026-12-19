@@ -14,11 +14,12 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
-// slowedQueueRepository is queueRepository with a tree whose checkout is slow:
-// every file under slow/ passes through a filter that waits before writing it,
-// so a checkout of the target takes seconds on any machine, as a whole
-// repository does on a loaded one.
-func slowedQueueRepository(t *testing.T) (repository, head string) {
+// slowedQueueRepository is queueRepository with a tree whose first checkout
+// cannot finish: every file under slow/ passes through a filter that, until
+// runner.released exists, writes runner.started and waits longer than any test
+// here runs. runner ends that checkout there, and every later checkout's filter
+// passes its files straight through.
+func slowedQueueRepository(t *testing.T, runner *firstCheckoutCut) (repository, head string) {
 	t.Helper()
 	repository, head = queueRepository(t)
 	writeFile(t, repository, ".gitattributes", "slow/* filter=slow\n")
@@ -27,40 +28,102 @@ func slowedQueueRepository(t *testing.T) (repository, head string) {
 	}
 	runGit(t, repository, "add", "--all")
 	runGit(t, repository, "commit", "-m", "a tree that is slow to check out")
-	runGit(t, repository, "config", "filter.slow.smudge", "sleep 0.1; cat")
+	marks := t.TempDir()
+	runner.started, runner.released = filepath.Join(marks, "started"), filepath.Join(marks, "released")
+	runGit(t, repository, "config", "filter.slow.smudge",
+		fmt.Sprintf("[ -e '%s' ] || { : > '%s'; sleep 300; }; cat", runner.released, runner.started))
 	runGit(t, repository, "config", "filter.slow.clean", "cat")
 	return repository, head
 }
 
-// firstCheckoutCut holds the first `git worktree add` to a limit the slowed
-// checkout cannot finish inside, and leaves every later one, and every other
-// command, on the limit the manager gave it. It keeps the limit the manager
-// gave each add.
+// firstCheckoutCut ends the first `git worktree add` it is handed as a loaded
+// machine ends one at its time limit, and leaves every later add, and every
+// other command, on the limit the manager gave it. It keeps the limit the
+// manager gave each add.
+//
+// Where the add is ended is fixed rather than timed: once the checkout has
+// begun writing the tree, which the filter slowedQueueRepository sets up marks
+// by writing started. The add is then reported exactly as its time limit would
+// report it. A limit measured on the clock would land wherever the machine's
+// load put Git's start-up, and so would test a different stop on every run.
 type firstCheckoutCut struct {
 	delegate execution.ProcessRunner
-	limit    time.Duration
+	started  string
+	released string
 
 	mu     sync.Mutex
 	limits []time.Duration
 }
 
 func (r *firstCheckoutCut) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
-	if containsArguments(command.Args, "worktree", "add") {
-		r.mu.Lock()
-		r.limits = append(r.limits, command.Timeout)
-		first := len(r.limits) == 1
-		r.mu.Unlock()
-		if first {
-			command.Timeout = r.limit
-		}
+	if !containsArguments(command.Args, "worktree", "add") {
+		return r.delegate.Run(ctx, command, observer)
 	}
-	return r.delegate.Run(ctx, command, observer)
+	r.mu.Lock()
+	r.limits = append(r.limits, command.Timeout)
+	first := len(r.limits) == 1
+	r.mu.Unlock()
+	if !first {
+		return r.delegate.Run(ctx, command, observer)
+	}
+	limited := &stoppedAtItsLimit{Context: ctx, done: make(chan struct{})}
+	finished := make(chan struct{})
+	go limited.endOnceWriting(r.started, finished)
+	result, err := r.delegate.Run(limited, command, observer)
+	close(finished)
+	if writeErr := os.WriteFile(r.released, nil, 0o644); writeErr != nil && err == nil {
+		err = writeErr
+	}
+	return result, err
 }
 
 func (r *firstCheckoutCut) addLimits() []time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]time.Duration(nil), r.limits...)
+}
+
+// stoppedAtItsLimit is a command's context that ends once the checkout has
+// begun writing the tree, and then reads as a deadline that passed, which is
+// what the process runner reports a command stopped at its time limit by.
+type stoppedAtItsLimit struct {
+	context.Context
+	done chan struct{}
+	once sync.Once
+}
+
+func (c *stoppedAtItsLimit) Done() <-chan struct{} { return c.done }
+
+func (c *stoppedAtItsLimit) Err() error {
+	select {
+	case <-c.done:
+		if err := c.Context.Err(); err != nil {
+			return err
+		}
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+
+// endOnceWriting ends the context when the started file appears or the caller's
+// own context ends, and stops looking once the command has finished.
+func (c *stoppedAtItsLimit) endOnceWriting(started string, finished <-chan struct{}) {
+	end := func() { c.once.Do(func() { close(c.done) }) }
+	for {
+		if _, err := os.Stat(started); err == nil {
+			end()
+			return
+		}
+		select {
+		case <-finished:
+			return
+		case <-c.Context.Done():
+			end()
+			return
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
 }
 
 // A candidate checkout stopped at its time limit is said in plain words — the
@@ -70,8 +133,8 @@ func (r *firstCheckoutCut) addLimits() []time.Duration {
 func TestACandidateCheckoutStoppedAtItsLimitIsClearedAndBuiltOnTheNextAttempt(t *testing.T) {
 	t.Parallel()
 
-	repository, head := slowedQueueRepository(t)
-	runner := &firstCheckoutCut{delegate: execution.OSProcessRunner{}, limit: 500 * time.Millisecond}
+	runner := &firstCheckoutCut{delegate: execution.OSProcessRunner{}}
+	repository, head := slowedQueueRepository(t, runner)
 	manager, err := New(Options{
 		Runner:         runner,
 		RepositoryRoot: repository,
@@ -89,8 +152,8 @@ func TestACandidateCheckoutStoppedAtItsLimitIsClearedAndBuiltOnTheNextAttempt(t 
 	if !errors.As(err, &stopped) || !errors.Is(err, ErrCheckoutKilled) || !QueueCheckoutRetryable(err) {
 		t.Fatalf("BuildQueueCandidate() error = %v, want the checkout reported as stopped at its time limit", err)
 	}
-	// The runner here cut the add short of the limit the manager gave it, so the
-	// limit named is the one the manager gave, which is the one a real stop
+	// The runner here ended the add short of the limit the manager gave it, so
+	// the limit named is the one the manager gave, which is the one a real stop
 	// happens at.
 	if limits := runner.addLimits(); len(limits) != 1 || stopped.Limit != limits[0] ||
 		!strings.Contains(err.Error(), "stopped at its time limit of "+limits[0].Round(time.Second).String()) {
@@ -223,4 +286,108 @@ func TestRemovingACheckoutClearsTheRegistrationOfAnAddKilledBeforeItsGitFile(t *
 		t.Fatalf("Lstat(%s) = %v, want the half-made checkout removed", path, err)
 	}
 	runGit(t, repository, "worktree", "add", "--detach", path, head)
+}
+
+// A `git worktree add` killed at its time limit leaves its registration as far
+// as it got, and how far that is depends on the instant the kill lands. An add
+// killed before it wrote gitdir leaves an entry that names no path — an empty
+// directory, or one holding only its lock — and one killed while it wrote
+// commondir leaves that file empty, which every command that walks the
+// registrations then dies over. Removing the checkout clears each of them, so
+// the add asked for again is made under the checkout's own name rather than a
+// numbered one beside a registration nobody clears.
+func TestRemovingACheckoutClearsTheRegistrationAKilledAddLeftAtAnyPoint(t *testing.T) {
+	t.Parallel()
+
+	shapes := []struct {
+		name string
+		// leave puts the entry back the way the kill left it, from a finished
+		// add of the checkout.
+		leave func(t *testing.T, entry, path string)
+	}{
+		{"an empty registration", func(t *testing.T, entry, path string) {
+			emptyRegistration(t, entry)
+			removeTestFile(t, filepath.Join(path, ".git"))
+		}},
+		{"a registration holding only its lock", func(t *testing.T, entry, path string) {
+			emptyRegistration(t, entry)
+			writeTestFile(t, filepath.Join(entry, "locked"), "initializing")
+			removeTestFile(t, filepath.Join(path, ".git"))
+		}},
+		{"a registration whose commondir was never written", func(t *testing.T, entry, path string) {
+			removeTestFile(t, filepath.Join(entry, "index"))
+			removeTestFile(t, filepath.Join(entry, "HEAD"))
+			writeTestFile(t, filepath.Join(entry, "commondir"), "")
+			writeTestFile(t, filepath.Join(entry, "locked"), "initializing\n")
+		}},
+	}
+	for _, shape := range shapes {
+		t.Run(shape.name, func(t *testing.T) {
+			t.Parallel()
+
+			repository, head := queueRepository(t)
+			manager, err := New(Options{
+				Runner:         execution.OSProcessRunner{},
+				RepositoryRoot: repository,
+				WorktreeRoot:   filepath.Join(t.TempDir(), "worktrees"),
+				Timeout:        testGitBudget,
+			})
+			if err != nil {
+				t.Fatalf("New() error = %v", err)
+			}
+			path := filepath.Join(manager.worktreeRoot, queueCandidateDirectoryName(testQueueEntry))
+			runGit(t, repository, "worktree", "add", "--detach", path, head)
+			entry := strings.TrimSpace(gitLine(t, path, "rev-parse", "--absolute-git-dir"))
+			shape.leave(t, entry, path)
+
+			ctx, lease, err := manager.leaseRegistry(context.Background())
+			if err != nil {
+				t.Fatalf("leaseRegistry() error = %v", err)
+			}
+			removeErr := manager.removeCheckout(ctx, path)
+			_ = lease.release()
+			if removeErr != nil {
+				t.Fatalf("removeCheckout() error = %v", removeErr)
+			}
+			if _, err := os.Lstat(entry); !os.IsNotExist(err) {
+				t.Fatalf("Lstat(%s) = %v, want the killed add's registration removed", entry, err)
+			}
+			if _, err := os.Lstat(path); !os.IsNotExist(err) {
+				t.Fatalf("Lstat(%s) = %v, want the half-made checkout removed", path, err)
+			}
+			runGit(t, repository, "worktree", "add", "--detach", path, head)
+			if again := strings.TrimSpace(gitLine(t, path, "rev-parse", "--absolute-git-dir")); again != entry {
+				t.Fatalf("the add asked for again registered %s, want the checkout's own name %s", again, entry)
+			}
+		})
+	}
+}
+
+// emptyRegistration removes every file from a registration, leaving the
+// directory an add makes first.
+func emptyRegistration(t *testing.T, entry string) {
+	t.Helper()
+	files, err := os.ReadDir(entry)
+	if err != nil {
+		t.Fatalf("ReadDir(%s) error = %v", entry, err)
+	}
+	for _, file := range files {
+		if err := os.RemoveAll(filepath.Join(entry, file.Name())); err != nil {
+			t.Fatalf("RemoveAll(%s) error = %v", file.Name(), err)
+		}
+	}
+}
+
+func removeTestFile(t *testing.T, path string) {
+	t.Helper()
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("Remove(%s) error = %v", path, err)
+	}
+}
+
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("WriteFile(%s) error = %v", path, err)
+	}
 }

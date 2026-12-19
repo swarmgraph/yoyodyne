@@ -37,6 +37,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
@@ -308,6 +309,13 @@ func lastWritten(directory string) time.Time {
 // registry lease and the add that registered path was its own and has ended, so
 // nothing can still be writing the entry. A registration that is finished, or
 // names another path, is left alone.
+//
+// An add killed before it wrote gitdir leaves an entry that names no path at
+// all: an empty directory, or one holding only its lock. Such an entry is told
+// by its name instead, which Git takes from the checkout directory's own name,
+// with a number added where that name is already taken (registeredNameFor).
+// Left standing, it is never cleared by Git and pushes every later add at the
+// same path onto a numbered name.
 func (m *Manager) clearUnfinishedRegistrationFor(ctx context.Context, path string) error {
 	directory, err := m.commonGitDirectory(ctx)
 	if err != nil {
@@ -334,14 +342,15 @@ func (m *Manager) clearUnfinishedRegistrationFor(ctx context.Context, path strin
 		}
 		entry := filepath.Join(root.Path(), worktreeRegistrations, registration.Name())
 		gitdir, written := readWritten(filepath.Join(entry, "gitdir"))
-		if !written {
-			continue
-		}
-		named := filepath.Dir(gitdir)
-		if !filepath.IsAbs(named) {
-			named = filepath.Clean(filepath.Join(entry, named))
-		}
-		if !wanted[named] {
+		if written {
+			named := filepath.Dir(gitdir)
+			if !filepath.IsAbs(named) {
+				named = filepath.Clean(filepath.Join(entry, named))
+			}
+			if !wanted[named] {
+				continue
+			}
+		} else if !registeredNameFor(registration.Name(), filepath.Base(path)) {
 			continue
 		}
 		if _, unfinished := unfinishedReason(entry); !unfinished {
@@ -353,6 +362,22 @@ func (m *Manager) clearUnfinishedRegistrationFor(ctx context.Context, path strin
 		}
 	}
 	return nil
+}
+
+// registeredNameFor reports whether name is one Git would give the registration
+// of a checkout directory called base: base itself, or base followed by the
+// number Git adds when that name is already taken.
+func registeredNameFor(name, base string) bool {
+	suffix, ok := strings.CutPrefix(name, base)
+	if !ok {
+		return false
+	}
+	for _, character := range suffix {
+		if character < '0' || character > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // clearRegistration removes one registration directory, and nothing that is not

@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,35 +15,105 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 )
 
-// slowFirstCheckout stops the first `git worktree add` it is handed at a limit
-// the slowed checkout cannot finish inside, as a loaded machine stops one at
-// the limit it was given, and leaves every later add and every other command
-// on the limit the manager gave it.
+// slowFirstCheckout ends the first `git worktree add` it is handed as a loaded
+// machine ends one at its time limit, and leaves every later add and every
+// other command on the limit the manager gave it.
+//
+// Where the add is ended is fixed rather than timed. The tree it checks out
+// passes every file under slow/ through a filter (holdFirstCheckout) that, on
+// the first add, marks that the checkout has begun writing files and then
+// waits; this runner waits for that mark and ends the add there, reporting it
+// exactly as the time limit would. A limit measured on the clock would land
+// wherever the machine's load put Git's start-up, and so would test a
+// different stop on every run.
 type slowFirstCheckout struct {
 	delegate execution.ProcessRunner
-	limit    time.Duration
+	// started is the file the filter writes once the first add is writing the
+	// tree, and released the one this runner writes once that add has ended,
+	// which lets every later add's filter pass its file straight through.
+	started  string
+	released string
 
 	mu   sync.Mutex
 	adds int
 }
 
 func (r *slowFirstCheckout) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
-	if index := slices.Index(command.Args, "worktree"); index >= 0 && index+1 < len(command.Args) && command.Args[index+1] == "add" {
-		r.mu.Lock()
-		r.adds++
-		first := r.adds == 1
-		r.mu.Unlock()
-		if first {
-			command.Timeout = r.limit
-		}
+	if index := slices.Index(command.Args, "worktree"); index < 0 || index+1 >= len(command.Args) || command.Args[index+1] != "add" {
+		return r.delegate.Run(ctx, command, observer)
 	}
-	return r.delegate.Run(ctx, command, observer)
+	r.mu.Lock()
+	r.adds++
+	first := r.adds == 1
+	r.mu.Unlock()
+	if !first {
+		return r.delegate.Run(ctx, command, observer)
+	}
+	limited := &stoppedAtItsLimit{Context: ctx, done: make(chan struct{})}
+	finished := make(chan struct{})
+	go limited.endOnceWriting(r.started, finished)
+	result, err := r.delegate.Run(limited, command, observer)
+	close(finished)
+	if writeErr := os.WriteFile(r.released, nil, 0o644); writeErr != nil && err == nil {
+		err = writeErr
+	}
+	return result, err
 }
 
 func (r *slowFirstCheckout) count() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.adds
+}
+
+// stoppedAtItsLimit is a command's context that ends once the checkout has
+// begun writing the tree, and then reads as a deadline that passed, which is
+// what the process runner reports a command stopped at its time limit by.
+type stoppedAtItsLimit struct {
+	context.Context
+	done chan struct{}
+	once sync.Once
+}
+
+func (c *stoppedAtItsLimit) Done() <-chan struct{} { return c.done }
+
+func (c *stoppedAtItsLimit) Err() error {
+	select {
+	case <-c.done:
+		if err := c.Context.Err(); err != nil {
+			return err
+		}
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+
+// endOnceWriting ends the context when the started file appears or the caller's
+// own context ends, and stops looking once the command has finished.
+func (c *stoppedAtItsLimit) endOnceWriting(started string, finished <-chan struct{}) {
+	end := func() { c.once.Do(func() { close(c.done) }) }
+	for {
+		if _, err := os.Stat(started); err == nil {
+			end()
+			return
+		}
+		select {
+		case <-finished:
+			return
+		case <-c.Context.Done():
+			end()
+			return
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// holdFirstCheckout is the smudge filter for slow/: until released exists it
+// writes started and waits, longer than any test here runs, for the add it is
+// part of to be ended; after that it passes the file through.
+func holdFirstCheckout(started, released string) string {
+	return fmt.Sprintf("[ -e '%s' ] || { : > '%s'; sleep 300; }; cat", released, started)
 }
 
 // A candidate checkout cut off at its time limit is cleared and asked for again
@@ -54,17 +125,17 @@ func TestACandidateCheckoutCutOffByItsLimitIsRetriedAndItsChecksStartInTheSamePa
 
 	f := newQueueFixture(t)
 	// The target's tree is slow to check out: every file under slow/ passes
-	// through a filter that waits before writing it.
+	// through a filter that holds the first checkout until it is ended.
 	writeQueueFile(t, f.repository, ".gitattributes", "slow/* filter=slow\n")
 	for index := 0; index < 20; index++ {
 		writeQueueFile(t, f.repository, fmt.Sprintf("slow/file-%02d.txt", index), "slowly written\n")
 	}
 	runPipelineGit(t, f.repository, "add", "--all")
 	runPipelineGit(t, f.repository, "commit", "-m", "a tree that is slow to check out")
-	runPipelineGit(t, f.repository, "config", "filter.slow.smudge", "sleep 0.1; cat")
+	marks := t.TempDir()
+	runner := &slowFirstCheckout{delegate: execution.OSProcessRunner{}, started: filepath.Join(marks, "started"), released: filepath.Join(marks, "released")}
+	runPipelineGit(t, f.repository, "config", "filter.slow.smudge", holdFirstCheckout(runner.started, runner.released))
 	runPipelineGit(t, f.repository, "config", "filter.slow.clean", "cat")
-
-	runner := &slowFirstCheckout{delegate: execution.OSProcessRunner{}, limit: 300 * time.Millisecond}
 	candidates, err := gitworktree.New(gitworktree.Options{
 		Runner:         runner,
 		RepositoryRoot: f.repository,
