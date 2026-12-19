@@ -109,6 +109,7 @@ The main defaults, held in code:
 | Merge queue batch | 4 code changes |
 | Merge queue step overdue after | 2 hours |
 | Factory stalled after | 2 hours |
+| Developers with nothing to start before the review of unmet goals starts | 30 minutes |
 | Runs blocking in a row before intake is held | 3 |
 | Brake waits for the development manager | 30 minutes, then probes; raised to the Lead Product Manager after 4 rounds |
 | Pull requests waiting for a person before new work stops | 5 |

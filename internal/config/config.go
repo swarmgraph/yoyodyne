@@ -623,6 +623,11 @@ type Execution struct {
 	// run. Zero reads as DefaultMainForgeWaitLimit; at least
 	// MinMainForgeWaitLimit.
 	MainForgeWaitLimit Duration `yaml:"main_forge_wait_limit,omitempty" json:"main_forge_wait_limit,omitempty"`
+	// GoalReviewIdleAfter is how long developer slots may have nothing to start
+	// before the review of unmet goals is started, once for that stretch
+	// (docs/designs/unmet-goal-review.md, section 1). Zero reads as
+	// DefaultGoalReviewIdleAfter; at least MinGoalReviewIdleAfter.
+	GoalReviewIdleAfter Duration `yaml:"goal_review_idle_after,omitempty" json:"goal_review_idle_after,omitempty"`
 	// RedeployDrainLimit bounds how long a watch session that has found a build
 	// deployed over it waits out the runs it hosts before it restarts anyway.
 	// Past it the hosted runs are stopped and preserved — worktree, branch,
@@ -1546,6 +1551,7 @@ func (c Config) Validate() error {
 	problems = append(problems, failingTestProblems(c)...)
 	problems = append(problems, ciCheckProblems(c)...)
 	problems = append(problems, mainForgeCheckProblems(c)...)
+	problems = append(problems, goalReviewIdleProblems(c)...)
 	problems = append(problems, batchPullRequestProblems(c.Execution)...)
 	problems = append(problems, developerModelProblems(c.Execution)...)
 	problems = append(problems, cheaperFirstProblems(c)...)

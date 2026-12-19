@@ -403,11 +403,21 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 	// task does. It is a candidate only while the review owes a step, and not
 	// while the provider is answering nobody: a review whose pass would be
 	// refused waits for the provider rather than spending the day's review on a
-	// refusal (goalreview.go).
-	if name, task, wired := t.goalReviewWired(); wired && !away {
+	// refusal (goalreview.go). The warning that developers stayed idle an hour
+	// past the limit with no review finished spends no provider call, so it is
+	// filed at the pull that finds it owed, the provider answering or not.
+	if name, task, wired := t.goalReviewWired(); wired {
 		step, err := t.goalReviewOwed(now)
 		if err != nil {
 			problems = append(problems, err)
+		}
+		if step.warnIdle {
+			if err := t.warnIdleStretch(ctx, step.idleSince, step.idleReached); err != nil {
+				problems = append(problems, err)
+			}
+		}
+		if away {
+			step = goalReviewStep{}
 		}
 		switch {
 		case step.lead:
@@ -435,7 +445,23 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 				due: due, known: true,
 				find: func(context.Context) (passDue, error) {
 					return passDue{start: maystart.GoalReview(), claim: func(ctx context.Context) (claimedFiring, bool, error) {
-						return t.goalReview(ctx, name, task, due)
+						return t.goalReview(ctx, name, task, due, time.Time{})
+					}}, nil
+				},
+			})
+		case step.idle:
+			// The review for a stretch of idleness starts as the day's does.
+			first, role := name, task.Role
+			if architect, architectTask, found := t.architectTask(); found {
+				first, role = architect, architectTask.Role
+			}
+			due, since := step.due, step.idleSince
+			candidates = append(candidates, candidate{
+				name: first, role: role, conversation: roleConversationKey(role), kind: firingTask,
+				due: due, known: true,
+				find: func(context.Context) (passDue, error) {
+					return passDue{start: maystart.GoalReview(), claim: func(ctx context.Context) (claimedFiring, bool, error) {
+						return t.goalReview(ctx, name, task, due, since)
 					}}, nil
 				},
 			})
