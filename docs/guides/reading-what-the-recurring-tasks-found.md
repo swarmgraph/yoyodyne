@@ -240,13 +240,19 @@ more than one open publication pull request, and every document landing held for
 longer than three hours, are added to the pass's account as findings of their
 own. A forge that could not be read is said as not known rather than shown as an
 empty list. The same section says what moving onto new builds has cost since
-midnight, in this machine's zone: each move, from the moment its session first
-held work back for it — a pull into a free seat it declined, a recurring pass or
-merge queue pass it did not start, or a run it stopped — until the session on
-the new build wrote its first line and every merge queue whose work the restart
-set aside was working again, and the day's total against the thirty minutes a
-day may spend on them. The watch log records that first moment on the drain, as
-`paused_since`. A queue is working again once a pass on the new build starts a
+midnight, in this machine's zone: each move, from the moment its restart began
+holding work back — a pull into a free seat it declined, a recurring pass or
+merge queue pass it did not start, or a run it stopped, with no pull into a free
+seat after it — until the session on the new build wrote its first line and
+every merge queue whose work the restart set aside was working again, and the
+day's total against the thirty minutes a day may spend on them. Time a move
+spent waiting for a merge queue check while new work still started is not
+counted. A session that was winding down for a move and ended without recording
+its restart, such as one the supervisor stopped past its limit, is counted too,
+once a session on a newer build has written. The watch log records the moment
+the hold began on the drain, as `paused_since`; a pull that goes on into a free
+seat clears it. The factory health check shows the same moves and the same
+total, from the same reading. A queue is working again once a pass on the new build starts a
 candidate's checks or review, lands or hands back an entry, or finds nothing to
 move; each queue keeps its last 720 passes beside it, in `pass-history.json`,
 each saying when it got the queue moving (`moved`) and whether it ended because

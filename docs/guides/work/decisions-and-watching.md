@@ -583,14 +583,19 @@ stops before its next one; a check still running ten minutes past the bound is
 stopped and runs again on the new build — unless another developer
 slot is sitting empty with work for it, when the run is stopped part-way through
 its check and the restart goes ahead, so the session that comes back fills that
-slot; a merge queue candidate's checks are treated the same way. Each check that passed before
+slot. A merge queue candidate's check is never cut short for a free slot:
+while the restart waits for it, the session goes on starting new runs into its
+free slots as usual, leaves them working, and stops and preserves them for the
+session that comes back once the check has ended, so new work is held only
+while the restart itself runs. Each check that passed before
 the stop keeps its result: the session that comes back runs only the checks
 that had not finished, and only when the change is exactly the one they passed
 on — a changed change runs every check again. A stage that has already finished gets a brief grace
 to record its verdict. A run at its promotion is waited out past the bound
 because it holds the target branch's lease, and a document landing run is
 waited out at any step, because it is short and one stopped part-way started
-over; while either is, the session goes on filling free developer slots and
+over; while either is, as while a merge queue candidate's check is waited
+for, the session goes on filling free developer slots and
 leaves runs at their developer attempt going, stopping them once neither is
 left. Past the bound no new document landing run starts, and a document a recurring pass
 confirms then is left for the session that comes back to land. That stop is recorded as
