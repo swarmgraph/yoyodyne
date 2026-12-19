@@ -11,21 +11,21 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: 60b61ba49f118b8c2ac5eb75ba5d02e7bcb9e1cc
+checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:16:31.55366Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the five checks designs are merged into the checks design, which names this part as its parent. This part''s links to main''s checks from the forge and checks on CI, and its link-down entry naming choosing checks by change, capacity for heavy checks and repeated checks, now point at the checks design, so the five older designs can be retired. No rule or description changes. Read at main 60b61ba4.'
+    at: 2026-12-19T07:52:08.515417Z
+    reason: 'Rule 12 for the main-check report change (yoyodyne-ifd.429.240), under approved amendments 09a31d2b and 94d36c86: a critical report''s priority is the Lead Product Manager''s, not a fixed priority 0; a second run that could not be made is critical; a test failing then passing twice in seven days is reported again naming both runs. The earlier version was refused 64 bytes over the part''s size limit, so three explanatory sentences are trimmed (rule 16''s reason, which the checks design keeps; rule 8''s wording; a clause after rules 10 to 16). No other rule''s meaning changes. Read at main 19e9498c.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-16T07:16:31.55366Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6239, for document-6239.1 under the automatic approval policy
+    at: 2026-12-19T07:52:08.515417Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6414, for document-6414.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -53,17 +53,17 @@ It does six things:
 5. A run asked to stop between two checks starts no further check. The next one is recorded as not started, which judges nothing.
 6. The list stops at the first check that fails. A check that exits with an error and says it could not run, by the project's convention or because the machine refused to start its tool, judged nothing, and the list goes on. If its output also names a failing test, it did run something that failed, and it is judged a failure.
 7. Checks the project marks as heavy wait for a place among the machine's heavy checks before they launch. Time spent waiting is never counted against the list's limit. The place is given back once every process the check started is gone, whatever the check came to.
-8. Known secret values are masked in every command and line of output before anything is recorded. Every line a check prints goes to the run's event log. The copy kept for the failure report is cut to size, and the cut is said in the stream, naming the log that has the rest.
+8. Known secret values are masked in every command and line of output before anything is recorded. Every line a check prints goes to the run's event log. The copy kept for the failure report is cut to size and says so, naming the log that has the rest.
 9. Reading failing test names describes a failure and judges nothing. A check that failed has failed, whether or not its tests could be named.
 10. The run of main's checks on this machine never works in the operator's checkout and never moves a branch. It checks the head of the branch out, detached, in a worktree of its own under the product's state folder, and removes that worktree afterwards however the run ended.
 11. The run on this machine reads the head of the branch from the remote and fetches it. Where the remote cannot be read, it checks the local branch and says so in the record. A branch that has not moved since the last result runs nothing and records nothing.
-12. A check that fails in the run on this machine, and whose output names failing tests, has those tests run once more on the same commit. A test that passes then is reported as a warning: it fails when the machine is busy. A test that fails again, or a failure that names no test, is reported as critical. A critical report names the commit, the failing tests from both runs, the last commit the checks passed on, and the commits between, up to twenty, and says it is reliability work at priority 0.
+12. A check that fails in the run on this machine, and whose output names failing tests, has those tests run once more on the same commit. A test that passes then is reported as a warning: it fails when the machine is busy. A test that fails again, a failure that names no test, or a second run that could not be made is reported as critical. A critical report names the commit, the failing tests from both runs, the last commit the checks passed on, and up to twenty commits between; the Lead Product Manager sets its priority. A test that fails then passes twice in seven days is reported again, naming both runs.
 13. In the run on this machine, each failing test's output from both runs is kept, masked, in one file per run, written before any report, so the record and the report can name it.
 14. A run on this machine that could not run files one warning report for each stretch of such runs on one commit. The next try comes ten minutes after it ended, or after the full interval if that is shorter.
 15. The schedule for the run on this machine is kept in its record, not in memory. The next run is due one interval after the latest one started. A supervisor that restarts onto a new build neither starts a run early nor forgets one is due.
-16. A run on this machine that is under way holds back the supervisor's move onto a new build until it ends. A whole race suite takes longer than the gap between two landings.
+16. A run on this machine that is under way holds back the supervisor's move onto a new build until it ends.
 
-Rules 10 to 16 cover only the checks listed under `main_checks`, which run on this machine. The forge reading of the checks under `main_forge_checks` follows [the checks design](../designs/checks-design.md) and differs on purpose: its 10-minute schedule is held in code, a failure the forge reports is never run a second time, and it never holds back a move onto a new build, because nothing runs here. Both write to the same record, which keeps each source's results apart.
+Rules 10 to 16 cover only the checks listed under `main_checks`, which run on this machine. The forge reading of the checks under `main_forge_checks` follows [the checks design](../designs/checks-design.md) and differs on purpose: its 10-minute schedule is held in code, a failure the forge reports is never run a second time, and it never holds back a move onto a new build. Both write to one record, each source's results kept apart.
 
 Rules 17 to 23 cover a developer run's checks with `execution.ci_checks` turned on.
 
