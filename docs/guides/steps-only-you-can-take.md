@@ -58,13 +58,20 @@ a handling and the development manager for an escalation.
 **A reason is not enough on its own: the step it asks of you is checked too.**
 When the Lead Product Manager records a handling naming you, or the architect or
 the development manager records one of a report addressed to it, or the
-development manager records an escalation to you, the harness refuses it with the reason, and
+development manager records an escalation to you, or any role asks you a
+question, the harness refuses it with the reason, and
 records nothing, where:
 
 - it is given as `protected-file` and names no file, names a file or folder the
   repository does not have, or names one a developer run may change (only
-  Claude Code's two settings files and the role definitions under
-  .yoyodyne/roles count as beyond every grant);
+  Claude Code's two settings files, the role definitions under
+  .yoyodyne/roles, and the `intake` section of the project's configuration
+  count as beyond every grant). A step naming the configuration file passes
+  only where it names a section of it, written as a key such as
+  `intake.queries.slack-bugs.fields` or as "the intake section", and every
+  section it names is `intake`; one naming another section, such as
+  `execution.merge_queue`, or the file with no section, is refused, because
+  a work item may grant a run the rest of that file;
 - it is given as `own-hold` and no hold or pause you placed yourself stands — your
   pause, your hold on new work, and epic mode while it is on, which is what a
   request to add work to an epic you named is recorded under; a hold the

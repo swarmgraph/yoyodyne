@@ -127,29 +127,71 @@ func checkNoProductRestart(step string, remedy *PersonOnlyRemedy) error {
 
 func checkProtectedFileStep(step string, remedy *PersonOnlyRemedy, world StepWorld) error {
 	named := NamedPaths(step)
+	sections := NamedSections(step)
 	if remedy != nil {
 		named = appendNew(named, NamedPaths(remedy.Target)...)
-		if target := strings.TrimSpace(remedy.Target); target != "" {
+		if target := strings.TrimSpace(remedy.Target); target != "" && len(NamedSections(target)) == 0 {
 			named = appendNew(named, target)
 		}
 		named = appendNew(named, NamedPaths(remedy.Step)...)
+		for _, more := range append(NamedSections(remedy.Target), NamedSections(remedy.Step)...) {
+			if !containsString(sections, more) {
+				sections = append(sections, more)
+			}
+		}
 	}
-	if len(named) == 0 {
-		return errors.New(`it is given as "protected-file" and names no file, so nobody can tell which file only a person may change; name the file, such as .claude/settings.json`)
+	namesConfiguration := len(named) == 0 && len(sections) > 0
+	for _, candidate := range named {
+		namesConfiguration = namesConfiguration || isConfigurationFile(candidate)
+	}
+	if len(named) == 0 && len(sections) == 0 {
+		return errors.New(`it is given as "protected-file" and names no file, so nobody can tell which file only a person may change; name the file, such as .claude/settings.json, or the configuration section, such as the intake section of .yoyodyne/config.yaml`)
 	}
 	var problems []error
+	sectionsPersonOnly := false
+	if namesConfiguration {
+		err := checkConfigurationSections(sections)
+		if err != nil {
+			problems = append(problems, err)
+		}
+		sectionsPersonOnly = err == nil
+	}
 	for _, named := range named {
-		if err := checkProtectedPath(named, world); err != nil {
+		if err := checkProtectedPath(named, sectionsPersonOnly, world); err != nil {
 			problems = append(problems, err)
 		}
 	}
 	return errors.Join(problems...)
 }
 
+// checkConfigurationSections is a step naming the project's configuration: it
+// is a step only a person can take where it names at least one section and
+// every section it names is one every role's write refuses. The rest of the
+// file a grant reaches.
+func checkConfigurationSections(sections []string) error {
+	if len(sections) == 0 {
+		return fmt.Errorf(`it names the project's configuration and no section of it, and a work item may grant a developer run the configuration file; name the section only a person may change, which is %s`, strings.Join(PersonOnlyConfigurationSections, ", "))
+	}
+	var writable []string
+	for _, section := range sections {
+		if !personOnlySection(section) {
+			writable = append(writable, section)
+		}
+	}
+	if len(writable) == 0 {
+		return nil
+	}
+	return fmt.Errorf(`it names the configuration section %s, which a developer run may change under a grant of the configuration file, so changing it is work to admit rather than a step only a person can take; only the %s section is beyond every grant`,
+		strings.Join(writable, ", "), strings.Join(PersonOnlyConfigurationSections, ", "))
+}
+
 // checkProtectedPath is one named path: it has to exist, where the check can
 // look, and only a person may change it. A path outside the repository is out
-// of every developer run's reach, so only its existence is asked.
-func checkProtectedPath(named string, world StepWorld) error {
+// of every developer run's reach, so only its existence is asked. The
+// configuration file counts as only a person's where the step names only
+// sections of it that every role's write refuses (checkConfigurationSections),
+// which sectionsPersonOnly says.
+func checkProtectedPath(named string, sectionsPersonOnly bool, world StepWorld) error {
 	var onDisk string
 	inRepository := true
 	switch {
@@ -182,8 +224,13 @@ func checkProtectedPath(named string, world StepWorld) error {
 	}
 	// The folder the role definitions are kept in is as far beyond a grant as
 	// the definitions in it.
+	if inRepository && isConfigurationFile(named) {
+		// What the step asks of the file is judged by the sections it names,
+		// and checkConfigurationSections has said why where it fails.
+		return nil
+	}
 	if inRepository && !personOnlyFile(named) && !strings.EqualFold(path.Clean(named), ".yoyodyne/roles") {
-		return fmt.Errorf("%s is a file a developer run may change, so changing it is work to admit rather than a step only a person can take; only Claude Code's settings files and the role definitions under .yoyodyne/roles are beyond every grant", named)
+		return fmt.Errorf("%s is a file a developer run may change, so changing it is work to admit rather than a step only a person can take; only Claude Code's settings files, the role definitions under .yoyodyne/roles, and the %s section of the project's configuration are beyond every grant", named, strings.Join(PersonOnlyConfigurationSections, ", "))
 	}
 	return nil
 }
@@ -195,12 +242,17 @@ var pathPattern = regexp.MustCompile(`^[A-Za-z0-9._~/-]+$`)
 // written. A word counts as a path when it holds a slash and reads as one: it
 // starts with ".", "~/" or "/", its last part has an extension, or it ends in a
 // slash. That leaves out "and/or", a date, and a link, which hold a slash and
-// name no file.
+// name no file. The project's configuration file counts however it is written,
+// because the name it had before its folder existed holds no slash.
 func NamedPaths(step string) []string {
 	var paths []string
 	for _, word := range strings.Fields(step) {
 		word = strings.TrimLeft(word, "\"'`([{<")
 		word = strings.TrimRight(word, "\"'`)]}>,;:.!?")
+		if isConfigurationFile(word) {
+			paths = appendNew(paths, word)
+			continue
+		}
 		if !strings.Contains(word, "/") || strings.Contains(word, "://") || !pathPattern.MatchString(word) {
 			continue
 		}

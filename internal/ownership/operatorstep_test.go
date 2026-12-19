@@ -147,3 +147,56 @@ func TestAStepAskingTheOperatorForAProductRestartIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// The configuration sections a step names are the dotted keys that start with
+// a section and a section's key followed by "section"; a key standing alone in
+// prose, a path, and a word that only looks like a key name none.
+func TestNamedSectionsAreDottedKeysAndSectionsCalledSo(t *testing.T) {
+	t.Parallel()
+	got := NamedSections("Set `intake.queries.slack-bugs.fields` and the execution section; its checks run as before, see .yoyodyne/config.yaml and notes.txt, then intake.queries.other.")
+	want := []string{"intake", "execution"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("NamedSections() = %q, want %q", got, want)
+	}
+}
+
+// A "protected-file" step naming a section of the project's configuration
+// passes where every section it names is one every role's write refuses, such
+// as intake, and is refused where it names a section a developer run may change
+// under a grant of the file, or the file with no section at all.
+func TestAProtectedFileStepNamingAConfigurationSectionPassesOnlyForASectionNoRoleMayWrite(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeStepFile(t, root, ".yoyodyne/config.yaml")
+	writeStepFile(t, root, ".claude/settings.json")
+	world := StepWorld{Repository: root}
+
+	for _, tc := range []struct {
+		name, step string
+		refusal    string
+	}{
+		{"an intake key in the configuration file", "change intake.queries.slack-bugs.fields in .yoyodyne/config.yaml to where the server now puts the messages", ""},
+		{"the intake section named so", "rewrite the intake section of .yoyodyne/config.yaml by hand", ""},
+		{"an intake key with no file named", "set intake.queries.slack-bugs.items to the new shape by hand", ""},
+		{"the intake section beside a settings file", "add the hook to .claude/settings.json and set intake.queries.slack-bugs.items in .yoyodyne/config.yaml", ""},
+		{"a section a role may write", "set execution.merge_queue in .yoyodyne/config.yaml to true", "the configuration section execution, which a developer run may change"},
+		{"a writable section with no file named", "turn execution.merge_queue on by hand", "the configuration section execution, which a developer run may change"},
+		{"intake beside a writable section", "change intake.queries.a.items and triage.stuck_merge_age in .yoyodyne/config.yaml", "the configuration section triage"},
+		{"the configuration file and no section", "edit .yoyodyne/config.yaml by hand", "names the project's configuration and no section of it"},
+		{"a configuration file that is not there", "change the intake section of .yoyodyne.yaml", ".yoyodyne.yaml does not exist in the repository"},
+	} {
+		err := CheckOperatorStep(OperatorProtectedFile, tc.step, nil, world)
+		switch {
+		case tc.refusal == "" && err != nil:
+			t.Errorf("%s: CheckOperatorStep() = %v, want it to pass", tc.name, err)
+		case tc.refusal != "" && (err == nil || !strings.Contains(err.Error(), tc.refusal)):
+			t.Errorf("%s: CheckOperatorStep() = %v, want a refusal saying %q", tc.name, err, tc.refusal)
+		}
+	}
+
+	// A remedy naming the section as its target is judged the same way.
+	remedy := &PersonOnlyRemedy{Reason: PersonProtectedFile, Target: "intake.queries.slack-bugs", Step: "set its fields in .yoyodyne/config.yaml"}
+	if err := CheckOperatorStep(OperatorProtectedFile, "the query's shape changed", remedy, world); err != nil {
+		t.Fatalf("CheckOperatorStep(remedy naming intake) = %v, want it to pass", err)
+	}
+}

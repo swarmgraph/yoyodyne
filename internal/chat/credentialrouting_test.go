@@ -233,7 +233,7 @@ func TestARefusedCredentialAskIsDescribedByWhatWasWrong(t *testing.T) {
 		{name: "naming nothing", ask: exchange.Ask{Role: "operator", OperatorReason: ownership.OperatorCredential},
 			says: "without naming a secret or account only a person holds"},
 	} {
-		if said := refusedAskSays(domain.RoleArchitect, testCase.ask); !strings.Contains(said, testCase.says) {
+		if said := refusedAskSays(domain.RoleArchitect, testCase.ask, nil); !strings.Contains(said, testCase.says) {
 			t.Errorf("%s: refusedAskSays() = %q, want it to say %q", testCase.name, said, testCase.says)
 		}
 	}
