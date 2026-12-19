@@ -243,6 +243,12 @@ type TriageCounters struct {
 	// carry-out that read them from two places could act on a decision the spend
 	// beside it never authorized. See triagedecision.go.
 	Decisions []TriageDecision `json:"decisions,omitempty"`
+	// Start is the development manager's decision to start this item directly,
+	// where she recorded one: the one decision keyed by the item rather than by a
+	// stop, kept apart from the decisions above so nothing that reads those as
+	// decisions about runs reads it as one. A later one replaces it, and what
+	// became of it is on it. See startdecision.go.
+	Start *StartDecision `json:"start,omitempty"`
 	// CarryOuts are what became of the harness's own attempts to carry those
 	// decisions out, one standing per stoppage that a gate stopped. They are kept
 	// here for the reason the decisions are, and for the half the decisions cannot
@@ -348,6 +354,11 @@ func (c TriageCounters) Validate() error {
 	}
 	problems = append(problems, validateTriageOverrides(c.Overrides)...)
 	problems = append(problems, validateTriageDecisions(c.Decisions)...)
+	if c.Start != nil {
+		if err := c.Start.validate(c.WorkItemID); err != nil {
+			problems = append(problems, fmt.Errorf("start: %w", err))
+		}
+	}
 	problems = append(problems, validateTriageCarryOuts(c.CarryOuts)...)
 	problems = append(problems, validatePendingCarryOutNotes(c.PendingCarryOutNotes)...)
 	problems = append(problems, validateUndeliverableCarryOutNotes(c.UndeliverableCarryOutNotes)...)

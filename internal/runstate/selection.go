@@ -82,6 +82,10 @@ type Selection struct {
 	// only those environments' tests at the target's head before any developer
 	// turn (docs/designs/checking-a-run-environment.md, section 7).
 	Environments *EnvironmentsRecheck `json:"environments,omitempty"`
+	// StartDecision is the key of the development manager's start decision this
+	// run was started from (StartDecisionKey). It is set by that selection only,
+	// so a reader of the run can find the decision behind it.
+	StartDecision string `json:"start_decision,omitempty"`
 }
 
 // EnvironmentsRecheck is the earlier run whose change landed with environments
@@ -234,6 +238,11 @@ func (s Selection) Validate() error {
 	if s.Environments != nil {
 		if err := s.Environments.Validate(); err != nil {
 			problems = append(problems, err)
+		}
+	}
+	if s.StartDecision != "" {
+		if _, keyed := StartDecisionItem(s.StartDecision); !keyed || len(s.StartDecision) > MaxTriageDecisionSupersededBytes {
+			problems = append(problems, fmt.Errorf("selection start decision %q is not a start decision's key", s.StartDecision))
 		}
 	}
 	return errors.Join(problems...)

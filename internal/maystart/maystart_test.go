@@ -270,13 +270,13 @@ func TestADecisionNobodyMadeStartsNothing(t *testing.T) {
 func TestTheClosedListOfPaths(t *testing.T) {
 	t.Parallel()
 	want := []Path{
-		ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedRepair, FinishMerge, ContinueRun, PickUpRun,
+		ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedStart, DecidedRepair, FinishMerge, ContinueRun, PickUpRun,
 		FeedbackRepair, PublishDocument, BringUpToDate, ResolveConflict, BringInFile,
 		UpdateQueued, UpdateForPerson, AfterLogin, RecurringPass, PromptedPass, NeedsDesignPass, UnmetGoalReview, MessagesForWork,
 		TeamBranchUpdate, JoiningJudgment, WholeEpicCheck, CommentJudgment, DocumentCheck, OperatorReview,
 	}
 	wired := map[Path]bool{
-		ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true, DecidedRepair: true, FeedbackRepair: true,
+		ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true, DecidedStart: true, DecidedRepair: true, FeedbackRepair: true,
 		ResolveConflict: true, BringInFile: true, PublishDocument: true,
 		UpdateQueued: true, UpdateForPerson: true, AfterLogin: true,
 		BringUpToDate: true,

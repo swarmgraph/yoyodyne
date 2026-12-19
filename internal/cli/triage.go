@@ -873,6 +873,35 @@ func rerunnerFrom(parts components) orchestrator.Rerunner {
 	}
 }
 
+// startCheckFrom is the one reading of whether an item may be started directly,
+// shared by the conversation that records the decision and the carry-out.
+func startCheckFrom(parts components) orchestrator.StartCheck {
+	return orchestrator.StartCheck{
+		Items:     parts.tracker(),
+		Runs:      parts.store,
+		Docket:    parts.docket,
+		Decisions: parts.store.Triage(),
+	}
+}
+
+// itemStarterFrom wires the carrying out of the development manager's start
+// decisions over parts that are already built.
+func itemStarterFrom(parts components) orchestrator.ItemStarter {
+	return orchestrator.ItemStarter{
+		Check:    startCheckFrom(parts),
+		Records:  parts.store.Triage(),
+		Intake:   parts.intake,
+		MayStart: parts.mayStart(),
+		Capacity: parts.config.Execution.MaxConcurrentDevelopers,
+		Notes:    parts.tracker(),
+		Run: func(ctx context.Context, workItemID string, selection runstate.Selection) (orchestrator.Outcome, error) {
+			pipeline := pipelineFrom(parts)
+			pipeline.Selection = selection
+			return pipeline.Run(ctx, workItemID)
+		},
+	}
+}
+
 // carryOutFrom wires the firing of what the development manager decided over
 // parts that are already built, so the docket it reads, the record it reads her
 // decisions from, and the two actions it fires them through are the ones the rest
@@ -927,6 +956,9 @@ func carryOutFrom(parts components) *orchestrator.CarryOut {
 		// A re-run claim she decided to give back, given back through the same
 		// action `yoyo triage give-back` carries it out through.
 		ClaimGiver: claimGiverFrom(parts),
+		// The development manager's decisions to start an item directly, carried
+		// out through the same pipeline a re-run starts its fresh run through.
+		Starts: itemStarterFrom(parts),
 		// The same pause every run and every turn reads. A carry-out spends on a
 		// provider, so `yoyo pause` covers it exactly as it covers them — and it is
 		// read here rather than left to the pipeline because a repair writes to the

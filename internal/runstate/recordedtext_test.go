@@ -433,6 +433,7 @@ var structuredStrings = map[string]string{
 	"selection.environments.run_id":                             "matched against the run id pattern",
 	"selection.environments.landed_commit":                      "matched against the commit pattern",
 	"selection.environments.names[]":                            "an environment name the project declared, bounded where the selection is validated",
+	"selection.start_decision":                                  "a start decision's key, checked and bounded where the selection is validated",
 	"team_merge.repairs[].started_run":                          "validated against the run identifier pattern",
 	"team_merge.pull_request.feedback.approvals[].id":           "matched against the feedback identifier pattern",
 	"team_merge.pull_request.feedback.approvals[].kind":         "an enumeration",

@@ -307,6 +307,9 @@ func (p Pipeline) startPath() maystart.Path {
 		if runstate.ChosenForFeedbackRepair(p.Selection.Reason) {
 			return maystart.FeedbackRepair
 		}
+		if strings.TrimSpace(p.Selection.StartDecision) != "" {
+			return maystart.DecidedStart
+		}
 		return maystart.DecidedRerun
 	default:
 		return maystart.ReadyWork

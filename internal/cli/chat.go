@@ -1090,6 +1090,7 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// about, so a repair grant or a re-run is bounded by what the operator
 		// configured wherever it is decided from.
 		Triage:    conversationTriage(parts, role),
+		Starts:    conversationStarts(parts, role),
 		CapGrants: conversationCapGrants(parts, role),
 		// Where work of a named epic that moved up to her goes back to the role
 		// that carried it.

@@ -35,6 +35,7 @@ var drivenBy = map[maystart.Path][]drive{
 	maystart.NamedRun:         {drivePipeline(runstate.OperatorSelection("named", baseTime))},
 	maystart.HoldTest:         {drivePipeline(runstate.Selection{By: runstate.SelectedByBrake, Reason: "the test run", At: baseTime})},
 	maystart.DecidedRerun:     {drivePipeline(runstate.Selection{By: runstate.SelectedByDevelopmentManager, Reason: "decided", At: baseTime}), driveRerun},
+	maystart.DecidedStart:     {drivePipeline(runstate.Selection{By: runstate.SelectedByDevelopmentManager, Reason: "decided", At: baseTime, StartDecision: runstate.StartDecisionKey("yoyodyne-task")}), driveStart},
 	maystart.DecidedRepair:    {driveRepair},
 	maystart.FeedbackRepair:   {driveFeedbackRepair, driveFeedbackRound},
 	maystart.FinishMerge:      {driveFinishMerge},
@@ -163,6 +164,18 @@ func driveRerun(t *testing.T, decide StartDecision) int {
 	rerunner := harness.rerunner()
 	rerunner.MayStart = decide
 	_, err := rerunner.Rerun(context.Background(), rerunRequest())
+	tolerated(t, err)
+	return len(harness.started)
+}
+
+func driveStart(t *testing.T, decide StartDecision) int {
+	harness := newStartHarness(t, readyOpenItem(startedItem))
+	if err := harness.recordStart(t, startedItem, baseTime, 2); err != nil {
+		t.Fatal(err)
+	}
+	starter := harness.starter(2)
+	starter.MayStart = decide
+	_, err := starter.Start(context.Background(), StartRequest{WorkItemID: startedItem})
 	tolerated(t, err)
 	return len(harness.started)
 }

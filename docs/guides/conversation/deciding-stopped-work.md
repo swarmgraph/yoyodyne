@@ -313,3 +313,30 @@ every counter here fails in: an attempt nobody took rather than one nobody
 counted. What triage changed is that stopped work is decided by the role that
 owns it, the decision is durable on the item, and it reaches you only when the
 development manager judged it had to.
+
+## Starting an item that has never had a run
+
+Every decision above answers something that stopped. One does not: `start`
+names an item that has never had a run, and has the harness start one developer
+run on it into the next free developer slot without the scheduler's listing of
+ready work. It is for when that listing is failing and nothing else can start
+the fix for it. She records it naming the item as `id` and no `run`, with her
+reason; it spends nothing, and the item's notes say she decided it, in which
+conversation and why ([the design](../../designs/starting-an-item-directly.md)).
+
+The item is read on its own, and the decision is refused, with the reason, where
+the item does not exist, is closed, parked, carried in a role's conversation,
+labelled needs-design, waiting on unfinished work it is linked to, held after a
+stopped run, has a run in flight, or has a stop on her list still waiting for
+her decision (she decides that stop with a rerun instead). It is also refused
+once as many start decisions stand as the project has developer slots, naming
+the ones that stand. A later `start` on the same item replaces the earlier one.
+
+With no slot free the decision stands, and each pass tries it again, after work
+on changes runs already kept and before the ordinary pull. When it starts, the
+run records the decision it came from and a note on the item names the run. The
+harness settles a standing decision without a run where the item comes to be
+closed, parked, carried in a conversation or labelled needs-design, or where
+another route, such as the ordinary pull, started the item first, and says so on
+the item. A wait on linked work or a stopped run, or the intake hold, leaves it
+standing.
