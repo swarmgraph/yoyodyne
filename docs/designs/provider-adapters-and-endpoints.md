@@ -11,26 +11,26 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: 6e6fcd5bda6c75389154659e6276f94a278cf50e
+checked_at: 4898111aa384dd009e167cb2517ffa27a980f7ef
 built: partly built
 parent: provider-adapters
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:51:29.179091Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): the second reading for execution, providers and cost moved from docs/diagnoses to docs/history/diagnoses when history was moved (yoyodyne-ouh4); the file is present there on main at 6e6fcd5b. Only that one path changes.'
+    at: 2026-12-19T03:20:46.256432Z
+    reason: 'The developer sub-agents design says this design rules that an adapter refuses a sub-agent request it cannot honour, and this design did not say so. The rule is already built at main 4898111a: internal/backend/codex/backend.go refuses any request carrying sub-agents, and internal/backend/claudecode refuses the cases its test TestRunRefusesSubagentsItCannotGive names. Only the paragraph on sub-agents changes.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-08T21:51:29.179091Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5731, for document-5731.1 under the automatic approval policy
+    at: 2026-12-19T03:20:46.256432Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6368, for document-6368.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
-Part of: provider-adapters
+Part of: overview > provider-adapters
 
 **What this is for.** The goals require multiple providers behind one adapter contract. This design owns four things:
 
@@ -59,7 +59,7 @@ An adapter hands its provider's events to `internal/cost`. That package alone de
 
 Every call into an adapter returns the best result it has together with any error, never the error alone. That way a priced ending the provider already sent is kept when later output is malformed or the stream breaks.
 
-Where a provider lets a developer run hand coding to sub-agents, the adapter declares that ability and the run uses it as [developer sub-agents](developer-sub-agents.md) describes.
+Where a provider lets a developer run hand coding to sub-agents, the adapter declares that ability and the run uses it as [developer sub-agents](developer-sub-agents.md) describes. An adapter refuses a request for sub-agents it cannot honour, before it starts the provider, and never drops the request and runs without them. That covers a provider that offers no sub-agents, a role or a read-only run that may not have them, and a request that names no model for them. The run decides above the adapter whether to ask, so this refusal is the backstop and not the usual path. Both adapters refuse this way today: the Codex adapter refuses any request carrying sub-agents, and the Claude Code adapter refuses the cases above.
 
 An adapter that cannot classify refusals cannot be admitted. The waiting machinery, the capacity-blocked state and the retry taxonomy all depend on that classification.
 
