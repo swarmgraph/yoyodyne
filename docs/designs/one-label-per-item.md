@@ -11,26 +11,26 @@ covers:
     - internal/domain/label.go
     - internal/config/config.go
     - internal/config/lane.go
-checked_at: 9919a4d2b9a59d77acbecb10e76b2d8060991fa6
+checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
 built: partly built
 parent: tracker
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T22:16:30.828919Z
-    reason: 'Places the label design in the document tree under the tracker part, for the documents epic (yoyodyne-lssw). Checked against main at 9919a4d2b9: the operator-raised label is now held in code and refused from filings and lane names, while the configured list is still unbuilt, so the design is marked partly built and its What is built section says which is which. The code list adds the two files that hold the operator-raised label''s checks. No other section changes.'
+    at: 2026-12-19T04:36:21.264907Z
+    reason: 'Label list, piece 1 (yoyodyne-ifd.433.44.1): sends again the answer written on November 24 as document-3907.1, which was kept for want of a place and never sent. The section said two things about an older project whose program manager lane is not on the starter list: that validation refuses it, and that it keeps working. Now a project with no list uses the starter list plus the lane and slot preference names it already has, so it is never refused. A written list missing a lane is refused by validation, but services start, warn once and treat the lane as listed. A lane named after a state label is never treated as listed. Text copied word for word from the item''s notes, checked against main 981b735c. No other section changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T22:16:30.828919Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5506, for document-5506.1 under the automatic approval policy
+    at: 2026-12-19T04:36:21.264907Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6385, for document-6385.1 under the automatic approval policy
 ---
 # At least one label per work item, from a configured list
 
-Part of: tracker
+Part of: overview > tracker
 
 It serves the goal "Run development nearly autonomously": labels already decide which developer slot prefers which work, and 72 of 267 open items carried none when this was first designed, so the scheduler was choosing with missing information and somebody had to sort work by hand. It must not break three other goals: configuration stays configurable without weakening safety, a newcomer gets a working first run from the readme alone, and what a person reads is in ordinary words.
 
@@ -98,7 +98,7 @@ labels:
       unsorted: true
 ```
 
-Configuration validation refuses:
+Configuration validation refuses a written list that breaks any of these:
 
 - a list with no entries, more than twelve, or a repeated name;
 - a name that is not lowercase letters, digits and hyphens;
@@ -106,7 +106,21 @@ Configuration validation refuses:
 - a list with no entry, or more than one entry, marked `unsorted`;
 - a configured program manager whose lane name is not on the list, so the label the harness adds is always a listed one.
 
-A project with no `labels.area` uses the list `yoyo init` writes (section 7), supplied as a harness default, so an older configuration keeps working.
+The first four are faults in the list itself. No older file has a list, so none can meet them, and they are refused wherever the configuration is read, as any other malformed value is. The fifth, and a slot preference that is not on the list, depend on settings elsewhere in the file, so they follow the two rules below.
+
+### A project with no list
+
+A project with no `labels.area` uses a list the harness supplies: the list `yoyo init` writes (section 7), plus every name the project's own configuration already uses for a program manager's lane or a slot preference that the starter list lacks. A name added this way has the meaning "used by this project's configuration; no meaning written yet". So an older project is never refused, at validation or when a service starts, because of a lane or a preference it already had.
+
+The limit of twelve entries, and the rule on how a name is spelled, do not apply to the names added this way; they apply once a list is written. A name that equals a state label is never added. A lane or slot preference with such a name is handled by the next two parts, as if a list had been written without it, except that a lane is not treated as listed.
+
+The rule that validation refuses an unlisted lane therefore applies only to a project that has written a list, or to a lane named after a state label.
+
+### A lane not on a written list
+
+- `yoyo config validate` and `yoyo doctor` refuse a configured lane that is not on a written list, and name the list. The role's typed configuration write does the same once it is built.
+- When the scheduler or any service loads such a configuration, it starts. It writes one warning in plain words naming the program manager and the lane, and treats the lane as a listed label until the file is corrected, so that program manager's filings are accepted.
+- Where the lane is named after a state label, validation and `yoyo doctor` refuse it whether or not a list is written. A service still starts and warns once, but does not treat the name as listed. That program manager's filings are refused, saying that its lane has to be renamed, because the harness may not add a state label on its behalf.
 
 ### A slot preference naming a label not on the list
 
@@ -116,6 +130,12 @@ This is refused when the configuration is changed, never when a service starts:
 - When the scheduler or any service loads a configuration whose slot preference names such a label, it starts. It writes one warning in plain words naming the slot and the label, drops that one preference, and keeps every other.
 
 One stale entry must never stop every run until a person edits a file.
+
+### Alternatives rejected for an older project
+
+- **Refusing an older project's lane until it writes a list.** A project that worked before an upgrade would stop validating because of a setting it never had.
+- **Using the starter list alone and dropping the unlisted lane.** The program manager's filings would lose the label its authority is checked against.
+- **Stopping the service on an unlisted lane.** Every run would wait on one entry that somebody has to edit.
 
 ## 2. Enforcement at the one filing path
 
