@@ -141,7 +141,7 @@ func (f *PromotionFixture) AssertLandedOnce(generation runstate.MergeQueueGenera
 		f.T.Fatalf("completion = %#v, want the candidate of generation %d and its binding", completion, generation.Number)
 	}
 	if err := generation.Gate(f.Configured()); err != nil {
-		f.T.Fatalf("the landed generation's gate: %v", err)
+		f.T.Fatalf("the landed generation's evidence check: %v", err)
 	}
 	landed := 0
 	for _, attempt := range landing.Attempts {
