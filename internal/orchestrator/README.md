@@ -418,7 +418,13 @@ via `Tracker.RecordOutcome`, and dockets the run with
 A stop for a restart onto a new build is `pauseForRedeploy` (`redeploydrain.go`),
 including one that arrives because the session hosting the run was asked to
 stop while moving (`hostedContext`, `stopCause`); a step it cut off part-way is
-named on the stop (`redeployCutOff`). The commit of a developer attempt's
+named on the stop (`redeployCutOff`). A run stopped at its promotion before
+its change landed is taken up there again (`redeployStoppedAtPromotion`, read by
+`resumeRun` as `atPromotion`, which leaves a landing the repository already
+shows to the sweep, `landedUnrecorded`), and one stopped after it landed is
+left in flight for the sweep's `completeIntegrated` (`leaveLandedForSweep`,
+`runstate.State.LandedBeforeRestart`); `PreserveRunsOfForcedHost`
+(`forcedhost.go`) gives a killed scheduler's runs the same two answers. The commit of a developer attempt's
 leftovers (`commitAttempt`) and a run's tracker write (`recoveringTrackerWrite`)
 run under `finishingStep`, so a stop lets them finish first. Stop
 class names are in `internal/runstate/stopclass.go`. A site marks its own
