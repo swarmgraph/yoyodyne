@@ -82,7 +82,7 @@ Run the project's Go tests for `internal/doctree` and `internal/doclink`. The tr
 
 ## Known traps
 
-- **The history rule cannot always tell.** On a checkout made without its whole history that lacks the commit which created docs/history, the committed edits are not read, and the check says so rather than passing them as none; uncommitted edits are still read. The merge queue's checks run with the whole history, so they hold the rule on every landing.
+- **The history rule cannot always tell.** On a checkout made without its whole history that lacks the commit which created docs/history, the files there are not compared with what the commits that added them put there, and the check says so rather than passing them; uncommitted edits are still read. Where the whole history is there, each file is compared with what added it, so an edit later put back exactly passes. The merge queue's checks run with the whole history, so they hold the rule on every landing.
 - **A header naming two parents is refused by the loader**, so the document is not in the set; the tree check names that file anyway, so the reason is visible.
 - **The limit leaves the header out.** Size is the text below the header, trimmed, so a long revision record never pushes a document over.
 - **A link inside a code block or a code span is not a link**, and a blank line ends a paragraph, so text cannot wrap a link across it.

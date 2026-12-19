@@ -95,6 +95,14 @@ the forge reports holding it and what would let it land. A repair decided on it
 brings the kept change up to date with the target and queues the merge again,
 where the run can be replayed; the line names the re-run where it cannot.
 
+A run whose change the harness's merge queue landed is never docketed for its
+own pull request, which is not how its change reached the target. Its request
+can already be docketed, for sitting past `triage.stuck_merge_age` while the
+change waited its turn in the queue. That entry is then closed by the harness at
+the next build of the docket, once the landing is on the run's record, naming
+the commit and the queue entry. A wait the development manager recorded on it
+gives way, so it does not come back when the wait runs out.
+
 Each entry carries the evidence rather than a summary of it: the blocker in the
 words it was recorded in — or, for a death that recorded none, the failure the
 run gave, labelled as what it is so nobody goes to the item for words nobody

@@ -2,9 +2,13 @@ package doctree
 
 // The history rule (docs/designs/documents-pass.md, decision 13): a change may
 // add a file under the history folder and never edit or delete one. It is read
-// from Git: every commit since the one that created the folder that changed,
-// renamed or deleted a file under it, and every such change uncommitted in the
-// checkout.
+// from Git: every file ever added under the folder is compared with what the
+// commit that added it put there, so a file that differs at HEAD or is gone
+// fails, and so does every such change uncommitted in the checkout. It judges
+// what the folder holds rather than each commit, so an edit later put back
+// exactly passes: one mistaken commit, once landed by a merge, could never be
+// taken out of main's history, and judging commits would fail the check on
+// main for every later change.
 
 import (
 	"context"
@@ -41,9 +45,9 @@ func CheckHistory(ctx context.Context, git doccoverage.Git, folder string) (Hist
 		if shallow && !parented {
 			history.CannotTell = fmt.Sprintf("this checkout was made without its whole history, and lacks the commit that created %s, so whether a commit edited a file there could not be told", folder)
 		} else {
-			edits, err := git.EditsUnder(ctx, folder)
+			edits, err := git.DriftUnder(ctx, folder)
 			if err != nil {
-				return History{}, fmt.Errorf("read the commits that changed %s: %w", folder, err)
+				return History{}, fmt.Errorf("compare the files under %s with what added them: %w", folder, err)
 			}
 			history.Edits = edits
 		}

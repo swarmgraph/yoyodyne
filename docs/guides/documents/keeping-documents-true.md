@@ -554,8 +554,10 @@ history folder sit outside it. It checks that:
 - no code file is covered by two part descriptions, read by the most specific
   entry: a part naming the file, or a pattern matching it, takes it from a part
   naming its folder, so only two equally specific entries break the rule;
-- nothing under `docs/history` was edited or deleted, by any commit since the
-  one that created the folder or uncommitted in the checkout;
+- every file ever added under `docs/history` is still exactly as the commit
+  that added it put it there, and no uncommitted change edits or deletes one.
+  What the folder holds is judged, not each commit, so an edit later put back
+  exactly passes;
 - each `Part of` line matches its chain of parents.
 
 That every link outside `docs/history` resolves is the link check's, which

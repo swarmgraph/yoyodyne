@@ -424,6 +424,11 @@ func (d Docketer) Build() (DocketBuild, error) {
 	if _, err := d.settleSupersededRuns(recorded, now); err != nil {
 		problems = append(problems, err)
 	}
+	// And so is the publication of a run whose change the merge queue landed: see
+	// docketqueuelanded.go.
+	if _, err := d.settleQueueLandedPublications(recorded, now); err != nil {
+		problems = append(problems, err)
+	}
 	// And so is a cancelled run whose branch and checkout are both gone: see
 	// docketnothingkept.go.
 	if _, err := d.settleCancelledLeavingNothing(recorded, now); err != nil {
@@ -2153,6 +2158,13 @@ func unstartedRun(state runstate.State) bool {
 // became something waiting on the forge.
 func stuckPublication(state runstate.State, now time.Time, stuckMergeAge time.Duration) bool {
 	if state.Retirement != nil {
+		return false
+	}
+	// A change the merge queue landed is on the target whatever became of the
+	// run's own request, which the queue closes or the forge reads as merged.
+	// Its integration is settled rather than through that request, so without
+	// this it reads as a promotion nobody asked to merge (docketqueuelanded.go).
+	if landedByMergeQueue(state) {
 		return false
 	}
 	published := state.PullRequest
