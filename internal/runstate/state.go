@@ -2460,6 +2460,9 @@ func (s *State) recordedTexts() []recordedText {
 	if s.Readopted != nil {
 		nested("readopted.cut_off", "readopted.cut_off", &s.Readopted.CutOff, MaxRedeployCutOffBytes)
 	}
+	if s.LandedBeforeRestart != nil {
+		nested("landed_before_restart.cut_off", "landed_before_restart.cut_off", &s.LandedBeforeRestart.CutOff, MaxRedeployCutOffBytes)
+	}
 	if s.PathRefusal != nil {
 		for index := range s.PathRefusal.Intake {
 			nested("path_refusal.intake[]", fmt.Sprintf("path_refusal.intake[%d]", index), &s.PathRefusal.Intake[index], MaxIntakeSettingBytes)
@@ -5095,6 +5098,15 @@ type State struct {
 	// differently once it is known to have begun in the session a re-adoption
 	// resumed.
 	Readopted *RedeployStop `json:"readopted,omitempty"`
+	// LandedBeforeRestart is a restart onto a new build stopping this run after
+	// its change had landed on the target branch (Integration is recorded), at
+	// the publication or completion that follows the landing. Nothing is left
+	// for the run to do again there, so it is neither cancelled nor taken up by
+	// the session that comes back: it is left in flight for the maintenance
+	// sweep, which finishes it from the repository as it finishes any landed run
+	// whose process ended (Reconciler.completeIntegrated). It is the record that
+	// the restart, and not a failure of the step, is why the sweep finished it.
+	LandedBeforeRestart *RedeployStop `json:"landed_before_restart,omitempty"`
 	// RecoveryRequests, RecoveryHold and RecoveryContinuation are what the
 	// development manager's run.recover requests wrote on this run
 	// (recovery.go): every request that reached its write, the unresolved hold
@@ -6008,6 +6020,14 @@ func (s State) Validate() error {
 	if s.Readopted != nil {
 		if err := s.Readopted.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("readopted: %w", err))
+		}
+	}
+	if s.LandedBeforeRestart != nil {
+		if err := s.LandedBeforeRestart.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("landed_before_restart: %w", err))
+		}
+		if s.Integration == nil {
+			problems = append(problems, errors.New("landed_before_restart requires the landing it was stopped after to be recorded"))
 		}
 	}
 	if len(s.StallContinuationRefused) > MaxBlockerBytes {

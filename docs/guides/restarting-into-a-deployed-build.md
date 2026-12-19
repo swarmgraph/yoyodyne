@@ -112,8 +112,14 @@ below say:
   its lease and records a dependency wait on it at the phase it was stopped at,
   so it gives back its seat and is continued, like any other dependency wait,
   at the first pull after that work closes. A run another process holds is left
-  to that process, and so is a run interrupted inside its integration or with
-  its promotion recorded, which reconciliation settles instead.
+  to that process. A run stopped at its promotion before its change landed is
+  taken up the same way, and the promotion is made again on the approval that
+  stands, with no developer attempt, review or repair charge; where the
+  repository already shows its change on the target, it is left to the
+  maintenance sweep, which records that landing and finishes the run. A run
+  stopped after its change landed is not taken up: it is marked as stopped
+  after its landing (`landed_before_restart`) and the maintenance sweep
+  finishes it from the repository.
   `yoyo run <beads-id>` continues one the same way if no session does, and
   `yoyo reconcile` leaves it alone as a run its own pipeline can continue.
   The session that stopped a run never re-adopts it, and a draining session
@@ -290,7 +296,8 @@ below say:
 - A run the bound stops **before it recorded anything a continuation could pick
   up** — at its checks or its review with no developer session, or at a step
   nothing can re-enter (a developer attempt with no session is not one of
-  these: it is kept and resumes in a new session) — is not held with a marker nothing can act
+  these: it is kept and resumes in a new session, and neither is a run at its
+  promotion, which is taken up again there or finished by the sweep as above) — is not held with a marker nothing can act
   on. It is recorded as cancelled, with its branch and worktree preserved and
   its reason naming the redeploy, exactly as a run a killed process leaves:
   `yoyo status --failed` lists it, the item's note says why, and the item stays
@@ -333,8 +340,11 @@ the target branch's lease, and the session waits it out and restarts the moment
 it ends. That wait lasts at most thirty minutes past the session's limit for
 winding down: past that the supervisor restarts the session onto the new build
 whatever it is still waiting out, the run keeps its record, branch, worktree
-and change, and reconciliation against the remote settles a promotion cut off
-part-way. While the session waits, its line says how many runs it
+and change, a promotion cut off before its change landed is made again by the
+session that comes back on the approval that stands, and a run stopped after
+its change landed is finished by the maintenance sweep from the repository. A
+scheduler that will not stop when asked is forced to stop, and the supervisor
+records the same stops on the runs it was carrying. While the session waits, its line says how many runs it
 is waiting out at their promotion and since when, and the not-startable line
 names the restart that way, dated from when that wait began. The session says
 it again every ten minutes while the wait lasts, so a promotion still being

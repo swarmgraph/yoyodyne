@@ -393,6 +393,12 @@ func (p *passPublications) active() int {
 // naming the redeploy — never left in flight with a marker nothing can act on,
 // and never silently held.
 //
+// A run stopped at its promotion before its change landed is continued like the
+// rest: the session that comes back makes the promotion again on the approval
+// that stands (redeployStoppedAtPromotion). A run stopped after its change
+// landed, at the publication or completion that follows, has nothing to make
+// again and is left to the maintenance sweep to finish (leaveLandedForSweep).
+//
 // cause is what the run's step ended on. Where it is the stop itself, the run
 // stopped between steps or let the step it was in finish; anything else is a
 // step the stop cut off part-way, which is recorded in its own words
@@ -413,6 +419,9 @@ func (a *activeRun) pauseForRedeploy(ctx context.Context, drained RedeployDrain,
 	}
 	if a.state.Phase == runstate.PhaseChecking {
 		stopped.Checks = stoppedChecks(drained, a.outcome.Checks)
+	}
+	if a.state.Integration != nil {
+		return a.leaveLandedForSweep(ctx, stopped)
 	}
 	a.state.RedeployStop = &stopped
 	if !stoppedForRedeployIsResumable(a.state) {
@@ -518,6 +527,10 @@ func stoppedForRedeployIsResumable(state runstate.State) bool {
 	}
 	switch state.Phase {
 	case runstate.PhaseDeveloping, runstate.PhaseChecking, runstate.PhaseReviewing:
+	case runstate.PhaseIntegrating:
+		if !redeployStoppedAtPromotion(state) {
+			return false
+		}
 	default:
 		return false
 	}
@@ -530,6 +543,132 @@ func stoppedForRedeployIsResumable(state runstate.State) bool {
 		return false
 	}
 	return state.WorktreePath != "" && state.Branch != "" && state.BaseCommit != ""
+}
+
+// redeployStoppedAtPromotion reports a run a restart onto a new build stopped
+// at its promotion before its change landed: running, at the integrating phase
+// with the stop recorded there, its approval standing and no landing recorded,
+// and holding the target, branch, worktree and developer session a promotion is
+// made from and its independence is checked against. Such a run is taken up
+// again at the promotion, exactly as an integration the environment stopped is
+// (resumableIntegration): the checks passed and the reviewer approved, and the
+// restart says nothing about the change. A replay conflict on the record is
+// the one stop at a promotion that a person answers, so a run carrying one is
+// not this.
+//
+// A promotion the stop cut off after its guarded change and before the landing
+// was recorded is made again from here: the drift check before it finds the
+// target already moved, and the replay that follows finds nothing left to land,
+// as it does for an integration the environment stopped at the same point.
+func redeployStoppedAtPromotion(state runstate.State) bool {
+	if state.RedeployStop == nil || state.RedeployStop.Phase != runstate.PhaseIntegrating {
+		return false
+	}
+	return promotionTakenUpAfterRestart(state)
+}
+
+// promotionTakenUpAfterRestart is redeployStoppedAtPromotion short of the stop
+// itself: a run at its promotion that a stop for a restart may leave for the
+// session that comes back to take up there. The supervisor's forced stop asks
+// it before it writes that stop (PreserveRunsOfForcedHost).
+func promotionTakenUpAfterRestart(state runstate.State) bool {
+	if state.Status != runstate.StatusRunning || state.Phase != runstate.PhaseIntegrating {
+		return false
+	}
+	if state.ReplayConflict != nil || !state.ApprovedAwaitingIntegration() {
+		return false
+	}
+	return state.ProviderSessionID != "" && state.TargetBranch != "" &&
+		state.WorktreePath != "" && state.Branch != "" && state.BaseCommit != ""
+}
+
+// leaveLandedForSweep ends this process's part in a run a restart onto a new
+// build stopped after its change landed. What is left — the publication, the
+// item's notes and closure, and the clean-up — is what the maintenance sweep
+// does for any landed run whose process ended (Reconciler.completeIntegrated),
+// so the run is left in flight for it, recorded as stopped after its landing,
+// rather than cancelled for a decision nobody has to make or taken up by the
+// session that comes back to make a landing again.
+func (a *activeRun) leaveLandedForSweep(ctx context.Context, stopped runstate.RedeployStop) (Outcome, error) {
+	written, err := a.pipeline.Store.Update(context.WithoutCancel(ctx), a.state.RunID, runstate.StoppedAfterLanding{Stop: stopped, Landing: *a.state.Integration})
+	if err != nil {
+		return a.outcome, fmt.Errorf("record that the restart stopped run %s after its change landed: %w", a.state.RunID, err)
+	}
+	a.state = written
+	a.outcome.Status = runstate.StatusRunning
+	a.outcome.Phase = a.state.Phase
+	a.outcome.Paused = true
+	a.outcome.Branch = a.state.Branch
+	a.outcome.WorktreePath = a.state.WorktreePath
+	a.outcome.BaseCommit = a.state.BaseCommit
+	a.outcome.ProviderSessionID = a.state.ProviderSessionID
+	if !a.claimed {
+		return a.outcome, nil
+	}
+	recordCtx, cancel := runTrackerContext(a.state.RunID, a.state.WorkItemID)
+	defer cancel()
+	if _, err := a.pipeline.Tracker.RecordOutcome(recordCtx, a.state.WorkItemID, renderLandedBeforeRestartNotes(a.state)); err != nil {
+		return a.outcome, PauseNoteError{What: "the stop after the landing", Err: err}
+	}
+	return a.outcome, nil
+}
+
+// landedUnrecorded reports a run taken up at its promotion whose branch the
+// repository already shows on its target: a restart stopped the promotion after
+// it moved the target and before the landing was saved, which the supervisor's
+// forced stop can do, since it reads the run's record rather than the process.
+// A repository that cannot be read says no, and the promotion's own drift check
+// stands guard as it does for every promotion.
+func (a *activeRun) landedUnrecorded(ctx context.Context) bool {
+	observation, err := a.pipeline.Worktrees.Observe(ctx, a.worktree)
+	return err == nil && observation.BranchIntegrated
+}
+
+// leaveUnrecordedLandingForSweep leaves a run whose landing the repository
+// shows but its record does not to the maintenance sweep, which records that
+// landing from the repository and finishes the run
+// (Reconciler.recoverIntegration). Making the promotion again would find the
+// target moved and replay a change that is already there. The restart that
+// stopped it is kept on the record as the stop the run was taken up from
+// (Readopted).
+func (a *activeRun) leaveUnrecordedLandingForSweep(ctx context.Context) (Outcome, error) {
+	written, err := a.pipeline.Store.Update(context.WithoutCancel(ctx), a.state.RunID, runstate.RestartStopTakenUp{At: a.pipeline.clock().Now()})
+	if err != nil {
+		return a.outcome, fmt.Errorf("leave run %s, whose change is already on %s, to the sweep: %w", a.state.RunID, a.state.TargetBranch, err)
+	}
+	a.state = written
+	a.outcome.Status = runstate.StatusRunning
+	a.outcome.Phase = a.state.Phase
+	a.outcome.Paused = true
+	return a.outcome, nil
+}
+
+// describeLandedBeforeRestart is the stop of a run after its change landed, as
+// one clause, for the item's note and the sweep's account.
+func describeLandedBeforeRestart(state runstate.State) string {
+	stopped := state.LandedBeforeRestart
+	target := state.TargetBranch
+	if state.Integration != nil && state.Integration.TargetBranch != "" {
+		target = state.Integration.TargetBranch
+	}
+	said := fmt.Sprintf("a restart onto a new build stopped the run at its %s phase at %s, after its change had landed on %s",
+		stopped.Phase, stopped.At.UTC().Format(time.RFC3339), target)
+	if stopped.CutOff != "" {
+		said += " (it cut off " + strings.TrimSuffix(stopped.CutOff, ".") + ", which counts as the restart and not as that step failing)"
+	}
+	return said + "; the maintenance sweep finishes it from the repository, and nothing is charged"
+}
+
+// renderLandedBeforeRestartNotes is the note the item is given when a restart
+// stops its run after the change landed.
+func renderLandedBeforeRestartNotes(state runstate.State) string {
+	lines := []string{
+		"Yoyodyne restarted onto a new build while this run was finishing: " + describeLandedBeforeRestart(state) + ".",
+		"The change is on the target branch. What remains is recording the landing on this item, closing it, and removing the run's worktree, and the next maintenance sweep does that without anyone deciding anything.",
+		"Run: " + state.RunID,
+		"Branch: " + state.Branch,
+	}
+	return strings.Join(lines, "\n")
 }
 
 // describeRedeployStop is the stop as one clause, for the reconcile listing and
@@ -573,6 +712,9 @@ func renderRedeployStopNotes(outcome Outcome) string {
 		said += fmt.Sprintf(" The restart cut off a step the harness had started (%s). That is the harness's own restart, not that step failing.", strings.TrimSuffix(stopped.CutOff, "."))
 	}
 	said += fmt.Sprintf(" This run is waiting to resume on the new build from its %s step; no repair attempt or re-run is spent on it.", stopped.Phase)
+	if stopped.Phase == runstate.PhaseIntegrating {
+		said += " Its change had not landed yet, and its passed checks and the reviewer's approval stand, so the promotion is made again on the new build with nothing checked or reviewed again unless the target branch has moved."
+	}
 	if outcome.ProviderSessionID == "" && stopped.Phase == runstate.PhaseDeveloping {
 		said += " The developer had not reported a session when it was stopped, so it resumes in a new session in the same worktree, with what it had written kept."
 	}

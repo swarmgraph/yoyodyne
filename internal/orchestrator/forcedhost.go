@@ -43,8 +43,10 @@ type ForcedHostRuns struct {
 	// Preserved is each run now carrying a stop the next session continues.
 	Preserved []string
 	// Left is each run the forced session was working that is at a step the
-	// stop does not cover — its promotion, or its cleanup — and is left to the
-	// maintenance sweep, which settles those from the repository.
+	// stop does not cover, and is left to the maintenance sweep, which settles
+	// those from the repository: a run whose change had already landed, recorded
+	// as stopped after its landing (runstate.State.LandedBeforeRestart), and a
+	// run at a step nothing continues.
 	Left []string
 }
 
@@ -82,8 +84,15 @@ func PreserveRunsOfForcedHost(ctx context.Context, store *runstate.Store, host F
 		if saysHowItIsContinued(state) || owedUpdateContinuation(state) {
 			continue
 		}
-		switch state.Phase {
-		case runstate.PhaseDeveloping, runstate.PhaseChecking, runstate.PhaseReviewing:
+		// A run at its promotion is given the stop where its change has not
+		// landed and its approval stands, so the session that comes back makes
+		// the promotion again; one whose landing is recorded is marked stopped
+		// after it and left to the sweep, which finishes it.
+		landed := state.Integration != nil
+		switch {
+		case landed:
+		case state.Phase == runstate.PhaseDeveloping, state.Phase == runstate.PhaseChecking, state.Phase == runstate.PhaseReviewing:
+		case promotionTakenUpAfterRestart(state):
 		default:
 			done.Left = append(done.Left, state.RunID)
 			continue
@@ -91,6 +100,13 @@ func PreserveRunsOfForcedHost(ctx context.Context, store *runstate.Store, host F
 		written, err := store.Update(ctx, state.RunID, runstate.HostForcedStopRecorded{Host: worker, Stop: stop})
 		if err != nil {
 			problems = append(problems, fmt.Errorf("record the forced stop on run %s: %w", state.RunID, err))
+			if landed {
+				done.Left = append(done.Left, state.RunID)
+			}
+			continue
+		}
+		if landed {
+			done.Left = append(done.Left, state.RunID)
 			continue
 		}
 		// The update checks the worker's start time as well as its number, and

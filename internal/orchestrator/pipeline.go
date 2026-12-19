@@ -2371,7 +2371,14 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// refused here with its record untouched; one put back at its checks or its
 	// review invokes no developer there, and meets the refusal only if a repair
 	// is asked of it.
-	if !resumableIntegration(state) {
+	//
+	// A run a restart onto a new build stopped at its promotion before its
+	// change landed is resumed at the promotion the same way
+	// (redeployStoppedAtPromotion). Whether it is one is read here, before the
+	// stop is spent below.
+	restartedAtPromotion := redeployStoppedAtPromotion(state)
+	atPromotion := resumableIntegration(state) || restartedAtPromotion
+	if !atPromotion {
 		provider, named, err := p.developerBackendFor(state)
 		switch {
 		case err == nil:
@@ -2552,7 +2559,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// the independence check reads the two sessions off it, the notes recorded on
 	// the item and the closure read the verdict off it. A run resumed anywhere
 	// else earns a fresh verdict before any of those steps, and carries nothing.
-	if resumableIntegration(state) {
+	if atPromotion {
 		run.carryReviewEvidence()
 	}
 	// Whether this run is observed is read off its own record rather than off the
@@ -2667,12 +2674,19 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// verdict here to charge for. The one thing that leaves this path is a replay
 	// whose target moved, and that re-earns the whole gate exactly as a first
 	// promotion that lost its race does, through the loop below.
-	if resumableIntegration(state) {
+	if atPromotion {
 		// A pull request waiting for a person to merge it, which the forge check
 		// found the target moved past, is brought up to date rather than promoted
 		// (personmergeupdate.go).
 		if state.BringingPersonMergeUpToDate() {
 			return run.bringPersonMergeUpToDate(ctx)
+		}
+		// A restart that stopped the promotion after it moved the target and
+		// before the landing was saved left a change that is already on the
+		// target; the sweep records that landing and finishes the run
+		// (landedUnrecorded).
+		if restartedAtPromotion && run.landedUnrecorded(ctx) {
+			return run.leaveUnrecordedLandingForSweep(ctx)
 		}
 		run.resumedAtPromotion = resumedAfterLostRace(state)
 		outcome, replayed, err := run.promoteApproved(ctx)
@@ -3623,10 +3637,10 @@ func (a *activeRun) promotionState() string {
 
 // endPromotion is the ending a failed promotion gets. Ordinarily that is the
 // failure it always was. There are two exceptions, and both go through stop. A
-// run whose hosting session cancelled it for its own redeploy in the moment
-// between reading its phase and the promotion starting ends with its reason
-// naming the redeploy — nothing at a promotion is resumable, so it is cancelled
-// with its change preserved rather than held, and never silently. And a run the
+// run whose hosting session stopped it at its promotion for a restart onto a
+// new build is paused for the restart: one whose change has not landed is left
+// for the session that comes back to promote again, and one whose change landed
+// is left for the maintenance sweep to finish (pauseForRedeploy). And a run the
 // operator asked to stop while it waited for GitHub is recorded as stopped by
 // them, not as failed.
 func (a *activeRun) endPromotion(ctx context.Context, cause error) (Outcome, error) {
