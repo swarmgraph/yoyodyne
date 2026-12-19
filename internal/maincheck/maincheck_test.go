@@ -709,7 +709,7 @@ func TestATestFailingThenPassingTwiceWithinSevenDaysIsCriticalNamingBothOccasion
 	if got.Severity != report.SeverityCritical || got.ID != second.Run.ReportID {
 		t.Fatalf("second report = %+v, run's report %q; want the second occasion at critical, recorded on the run", got, second.Run.ReportID)
 	}
-	for _, want := range []string{"second time within seven days", third, brokenCommit, runstate.LocalStamp(firstAt), "TestQueue/empty", first.Run.ReportID, "the Lead Product Manager's to set", "not as clean"} {
+	for _, want := range []string{"second time within seven days", third, brokenCommit, runstate.LocalStamp(firstAt), "TestQueue/empty", first.Run.ReportID, "the Lead Product Manager's to set", "not as clean", "The last commit they passed on is " + cleanCommit, "2 commit(s) landed between them", "1234567 Tidy the queue"} {
 		if !strings.Contains(got.Message, want) {
 			t.Errorf("report message does not say %q:\n%s", want, got.Message)
 		}

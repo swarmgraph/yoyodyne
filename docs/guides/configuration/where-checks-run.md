@@ -553,7 +553,8 @@ second run passes, the tests fail under load rather than on the commit: the run
 is recorded as passed, `yoyo status` names them, and a warning names them with
 both runs' results. Where the same test did that in another run on this machine
 within the seven days before, the report is critical instead, naming both
-commits and when each run started. Such a run is not a clean run: the last clean commit that
+commits and when each run started, the last commit the checks passed on at the
+first try, and the commits that landed between them. Such a run is not a clean run: the last clean commit that
 `yoyo status` and a later failure's report name stays the last commit whose run
 passed on its first try. Where it fails again, where the failure named no test and
 so is not run again, or where the second run could not be made, the run files a

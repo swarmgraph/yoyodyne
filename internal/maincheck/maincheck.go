@@ -348,7 +348,7 @@ func (c *Check) run(ctx context.Context, startedAt time.Time) Outcome {
 		}
 		run.ReportID = id
 	case len(passedOnSecondRun(run.Checks)) > 0:
-		id, err := c.reportUnderLoad(run, repeatsUnderLoad(run, runs))
+		id, err := c.reportUnderLoad(ctx, run, standing, repeatsUnderLoad(run, runs))
 		if err != nil {
 			run.Detail = joinDetail(run.Detail, fmt.Sprintf("the report of the tests that passed only on a second run could not be filed: %v", err))
 		}
@@ -653,11 +653,12 @@ func passedOnSecondRunNaming(ended []runstate.MainCheckResult, name string) bool
 // fail under load rather than on that commit's code, so the report is a
 // warning: nobody has to drop what they are doing, but each is a fix of its
 // own. Where any of them did the same in an earlier run within repeatWindow,
-// the report is critical and names both occasions, because a test that keeps
+// the report is critical and names both occasions, the last clean commit and
+// the commits between, as every critical report of a run here does, because a test that keeps
 // doing this is either a race or a test that cannot be trusted, and either
 // blocks reliable execution. The run counts as passed either way, and not as
 // clean, so the last clean commit stays where it was.
-func (c *Check) reportUnderLoad(run runstate.MainCheckRun, repeats []repeat) (string, error) {
+func (c *Check) reportUnderLoad(ctx context.Context, run runstate.MainCheckRun, standing runstate.MainCheckStanding, repeats []repeat) (string, error) {
 	if c.Reports == nil {
 		return "", errors.New("no report pile is wired")
 	}
@@ -683,11 +684,11 @@ func (c *Check) reportUnderLoad(run runstate.MainCheckRun, repeats []repeat) (st
 			before = append(before, occasion)
 		}
 		message = fmt.Sprintf("The same tests failed and then passed when run once more for the second time within seven days on %s. "+
-			"This time it was commit %s, in the run of the checks on main started at %s%s: %s. Before that, %s. "+
+			"This time it was commit %s, in the run of the checks on main started at %s%s: %s. Before that, %s.%s "+
 			"A test that keeps doing this is either a race or a test that cannot be trusted, and either blocks reliable execution, so it is reliability work; "+
 			"its priority is the Lead Product Manager's to set under the operating rules. "+
 			"The run counts as passed but not as clean, so the last clean commit stays where it was, and the next run of the checks on main is at its usual time.",
-			run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), outputPointer(run), strings.Join(said, "; "), strings.Join(before, "; "))
+			run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), outputPointer(run), strings.Join(said, "; "), strings.Join(before, "; "), c.lastClean(ctx, run, standing))
 	}
 	id, err := report.NewID()
 	if err != nil {
@@ -751,15 +752,7 @@ func (c *Check) failureMessage(ctx context.Context, run runstate.MainCheckRun, s
 	if subject := c.subject(ctx, run.Commit); subject != "" {
 		message += fmt.Sprintf(" That commit is %q.", subject)
 	}
-	clean := standing.LatestPassed
-	if clean == nil || clean.Branch != run.Branch {
-		message += " No earlier run on this branch passed on its first try, so there is no last clean commit to compare with."
-	} else {
-		message += fmt.Sprintf(" The last commit they passed on is %s, at %s.", clean.Commit, runstate.LocalStamp(clean.StartedAt))
-		if between := c.between(ctx, clean.Commit, run.Commit); between != "" {
-			message += " " + between
-		}
-	}
+	message += c.lastClean(ctx, run, standing)
 	if previous := standing.LatestResult; previous != nil && previous.Outcome == runstate.MainCheckFailed {
 		message += fmt.Sprintf(" The run before this one, on %s, failed too.", short(previous.Commit))
 	}
@@ -771,6 +764,21 @@ func (c *Check) failureMessage(ctx context.Context, run runstate.MainCheckRun, s
 	}
 	message += " It blocks reliable execution, so it is reliability work; its priority is the Lead Product Manager's to set under the operating rules. More work landing on this branch lands on it."
 	return message
+}
+
+// lastClean is the sentences every critical report of a run here ends its
+// account with: the last commit whose run passed on its first try, and the
+// commits that landed between it and run's, or that there is none.
+func (c *Check) lastClean(ctx context.Context, run runstate.MainCheckRun, standing runstate.MainCheckStanding) string {
+	clean := standing.LatestPassed
+	if clean == nil || clean.Branch != run.Branch {
+		return " No earlier run on this branch passed on its first try, so there is no last clean commit to compare with."
+	}
+	said := fmt.Sprintf(" The last commit they passed on is %s, at %s.", clean.Commit, runstate.LocalStamp(clean.StartedAt))
+	if between := c.between(ctx, clean.Commit, run.Commit); between != "" {
+		said += " " + between
+	}
+	return said
 }
 
 // outputPointer is the clause a failure's report names the run's file of
