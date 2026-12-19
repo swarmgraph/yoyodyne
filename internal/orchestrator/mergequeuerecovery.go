@@ -925,18 +925,19 @@ func (p MergeQueuePromoter) targetRed(ctx context.Context, target string) func(s
 func (q *queuePromotion) decide(failure MergeQueueFailure) *runstate.MergeQueueHandback {
 	generation := failure.Generation
 	handback := &runstate.MergeQueueHandback{
-		At: q.now(), Class: failure.Class, Reason: oneline.Fold(failure.Reason, 1500), Review: failure.Review, FailedCheck: failure.FailedCheck,
+		At: q.now(), Class: failure.Class, Reason: handbackReason(failure, queueReviewReadAt(q.entry.WorkItemID, q.entry.RunID), ""), Review: failure.Review, FailedCheck: failure.FailedCheck,
 		Generation: generation.Number, Binding: generation.Binding(), TargetBase: generation.TargetBase,
 		Heads: append([]string(nil), generation.Heads...), Candidate: generation.Candidate,
 		ApprovedHead: q.entry.ApprovedHead, ResolvedHead: q.entry.ResolvedHead,
 	}
 	missing := func(why string) *runstate.MergeQueueHandback {
 		handback.Continuation, handback.Mover = runstate.MergeQueueMissingPrerequisite, ownership.MoverDevelopmentManager
-		handback.Reason = oneline.Fold(failure.Reason+"; "+why+", so it is kept where it is for the development manager", 1500)
+		handback.Reason = handbackReason(failure, queueRecordReadAt(q.entry), "; "+why+", so it is kept where it is for the development manager")
 		return handback
 	}
 	if !failure.Attributed {
 		handback.Continuation, handback.Mover = runstate.MergeQueueUnattributed, ownership.MoverDevelopmentManager
+		handback.Reason = handbackReason(failure, queueRecordReadAt(q.entry), "")
 		return handback
 	}
 	run, err := q.p.Pipeline.Store.Load(q.entry.RunID)
@@ -962,8 +963,8 @@ func (q *queuePromotion) decide(failure MergeQueueFailure) *runstate.MergeQueueH
 		return missing(fmt.Sprintf("run %s records no developer session to repair its change in", q.entry.RunID))
 	case run.RepairAttempts >= handback.RepairBudget:
 		handback.Continuation, handback.Mover = runstate.MergeQueueBudgetExhausted, ownership.MoverDevelopmentManager
-		handback.Reason = oneline.Fold(fmt.Sprintf("%s; run %s has spent %d of its %d repair attempts, so its change is kept on %s for the development manager",
-			failure.Reason, q.entry.RunID, run.RepairAttempts, handback.RepairBudget, run.Branch), 1500)
+		handback.Reason = handbackReason(failure, queueReviewReadAt(q.entry.WorkItemID, q.entry.RunID), fmt.Sprintf("; run %s has spent %d of its %d repair attempts, so its change is kept on %s for the development manager",
+			q.entry.RunID, run.RepairAttempts, handback.RepairBudget, run.Branch))
 		return handback
 	}
 	handback.Continuation, handback.Mover = runstate.MergeQueueContinueRepair, failure.Mover
@@ -1343,11 +1344,25 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	if handback.Continuation == runstate.MergeQueueBudgetExhausted {
 		notes += fmt.Sprintf(" It has spent %d of its %d repair attempts, so what follows is the development manager's decision.", handback.RepairAttempts, handback.RepairBudget)
 	}
+	// The reason holds at most the start of the reviewer's summary, so the
+	// findings themselves go on the item. Where they do not all fit, the note
+	// names the run's record, which keeps them whole once the hand-back is
+	// written on it. The run's blocker, which the development manager's list
+	// shows beside the findings it lists from that record, only says so.
+	closedNotes, blocker := notes, notes
+	if review := handback.Review; review != nil && !resumes {
+		notes += queueReviewNotes(*review, handback.Reason, queueReviewReadAt(entry.WorkItemID, entry.RunID))
+		closedNotes += queueReviewNotes(*review, handback.Reason, queueRecordReadAt(entry))
+		blocker += fmt.Sprintf("\nThe reviewer's %d finding(s) are written whole on the work item's note; %s.\n", len(review.Findings), queueReviewReadAt(entry.WorkItemID, entry.RunID))
+	}
 	if failed := handback.FailedCheck; failed != nil && failed.Output != "" && !resumes {
 		// The end of what the failed check printed goes on the item and the
 		// blocker too, so whoever decides between a repair and a fresh run reads
 		// the failure itself rather than running the check again to find it.
-		notes += "\n" + failedCheckOutputTitle + boundedTail(failed.Output, maxHandbackNoteOutputBytes)
+		said := "\n" + failedCheckOutputTitle + boundedTail(failed.Output, maxHandbackNoteOutputBytes)
+		notes += said
+		closedNotes += said
+		blocker += said
 	}
 	// The item is read before the run's record changes, because a harness
 	// run's item takes its status from that record (HarnessRunItems). The run's
@@ -1366,7 +1381,9 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 		if strings.Contains(item.Notes, marker) {
 			return nil
 		}
-		if _, err := h.Tracker.RecordOutcome(ctx, entry.WorkItemID, notes+" The item was already closed, so it is left closed."); err != nil {
+		// Nothing is written on the run here, so the findings are pointed to where
+		// the queue keeps them.
+		if _, err := h.Tracker.RecordOutcome(ctx, entry.WorkItemID, closedNotes+" The item was already closed, so it is left closed."); err != nil {
 			return fmt.Errorf("note the merge queue's hand-back on the closed %s: %w", entry.WorkItemID, err)
 		}
 		return nil
@@ -1438,7 +1455,7 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 			state.NoteConflictModelQueueReview(handback.Review.Decision)
 		}
 	}
-	state.Blocker = runstate.RecordBlocker(notes)
+	state.Blocker = runstate.RecordBlocker(blocker)
 	if state.HarnessAuthored() {
 		// Nothing repairs this run's change, so the checks it passed describe
 		// an attempt that has ended rather than one a repair continues from.
@@ -1580,6 +1597,11 @@ func (h MergeQueueRunHandback) Report(ctx context.Context, entry runstate.MergeQ
 	failure := fmt.Sprintf("The merge queue handed this change back and no single run can take it up (%s): %s", handback.Continuation, handback.Reason)
 	if handback.IsSetAside() {
 		failure = fmt.Sprintf("The merge queue set this change aside: %s. It had come back from the queue because %s", handback.SetAside, handback.Reason)
+	}
+	if review := handback.Review; review != nil {
+		// No run takes this hand-back up, so the queue's record is where the
+		// findings are kept whole.
+		failure += queueReviewNotes(*review, handback.Reason, queueRecordReadAt(entry))
 	}
 	if failed := handback.FailedCheck; failed != nil && failed.Output != "" {
 		failure += "\n" + failedCheckOutputTitle + boundedTail(failed.Output, maxHandbackNoteOutputBytes)

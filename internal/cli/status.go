@@ -1613,6 +1613,41 @@ func printRunHistory(writer io.Writer, history runstate.RunHistory, workItemID s
 	}
 }
 
+// printQueueReview prints the merge queue's review that sent a run's change
+// back: its decision, its summary and every finding, each whole and on lines of
+// its own. Unlike the reasons around it, nothing here is folded onto one line,
+// because this listing is where the item's note and the development manager's
+// list send a reader for the findings they could not hold.
+func printQueueReview(writer io.Writer, review *runstate.ReviewBefore) {
+	if review == nil {
+		return
+	}
+	fmt.Fprintf(writer, "  the merge queue's reviewer decided %q on candidate %s, with %d finding(s), each printed whole:\n",
+		review.Decision, recorded(review.ReviewedCommit, "a commit the record does not name"), len(review.Findings))
+	if summary := strings.TrimSpace(review.Summary); summary != "" {
+		fmt.Fprintf(writer, "    summary:\n%s", indentWhole(summary, "      "))
+	}
+	for index, finding := range review.Findings {
+		location := ""
+		if finding.File != "" {
+			location = " " + finding.File
+			if finding.Line > 0 {
+				location = fmt.Sprintf(" %s:%d", finding.File, finding.Line)
+			}
+		}
+		fmt.Fprintf(writer, "    finding %d [%s]%s:\n%s", index+1, finding.Severity, location, indentWhole(strings.TrimSpace(finding.Message), "      "))
+	}
+}
+
+// indentWhole is text with every line indented, ending on a newline.
+func indentWhole(text, indent string) string {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	for index, line := range lines {
+		lines[index] = indent + line
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
 // printRunReasons prints what one run recorded about how it went, and reports
 // whether it recorded anything at all. Each reason is labelled, because the
 // record keeps them apart on purpose: only the first says the work failed, and
@@ -1736,6 +1771,7 @@ func printRunReasons(writer io.Writer, run runstate.RunSummary) bool {
 	}
 	if run.FailingCheck != nil {
 		fmt.Fprintf(writer, "  failing check: %s exited %d\n", singleLine(run.FailingCheck.Command), run.FailingCheck.ExitCode)
+		printQueueReview(writer, run.FailingCheck.QueueReview)
 		printed = true
 	}
 	// The check stage is said where it is what the run is doing now or what

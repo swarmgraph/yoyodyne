@@ -36,6 +36,42 @@ func Bound(value string, limit int) string {
 	return cut(folded, limit)
 }
 
+// Shortened opens the note Shorten ends a shortened line on.
+const Shortened = "[shortened here; "
+
+// Shorten is Fold for prose a reader may need the rest of: where the folded
+// line is longer than limit bytes, it is cut at the last space that leaves room
+// for a note, never inside a word, and ends on that note, which says it was
+// shortened and then says rest, where the whole text is and how to read it. A
+// value that already fits comes back folded and unmarked. Where not even its
+// first word fits, the note is all that is left.
+func Shorten(value, rest string, limit int) string {
+	folded := strings.Join(strings.Fields(value), " ")
+	if len(folded) <= limit {
+		return folded
+	}
+	note := Shortened + strings.TrimSpace(rest) + "]"
+	room := limit - len(note) - 1
+	if room <= 0 {
+		if len(note) <= limit {
+			return note
+		}
+		return cut(note, limit)
+	}
+	// kept is a prefix of folded; it ends inside a word where the byte after it
+	// is not the space between two words.
+	kept := cut(folded, room)
+	if len(kept) < len(folded) && folded[len(kept)] != ' ' {
+		space := strings.LastIndexByte(kept, ' ')
+		kept = kept[:max(space, 0)]
+	}
+	kept = strings.TrimRight(kept, " ,;:")
+	if kept == "" {
+		return note
+	}
+	return kept + " " + note
+}
+
 func cut(folded string, limit int) string {
 	end := max(limit, 0)
 	for end > 0 && !utf8.RuneStart(folded[end]) {

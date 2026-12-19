@@ -2307,7 +2307,7 @@ func (d Docketer) stoppedRunEntryCarrying(state runstate.State, now time.Time, f
 		// would be the same fact twice on every ordinary stoppage.
 		Failure:         failure,
 		Summary:         docketSummary(state),
-		Findings:        docketFindings(stopFindings(state)),
+		Findings:        docketFindings(stopFindings(state), state),
 		Check:           docketCheck(state.CheckFailure),
 		Stop:            docketStop(state),
 		Artifacts:       docketArtifacts(state, found),
@@ -2538,7 +2538,7 @@ func (d Docketer) unvalidatedPublicationEntry(state runstate.State, now time.Tim
 		StopClass:     state.RecordedStopClass().Name(),
 		RecordedAt:    now.UTC(),
 		Summary:       docketSummary(state),
-		Findings:      docketFindings(state.ReviewFindingDetails),
+		Findings:      docketFindings(state.ReviewFindingDetails, state),
 		Artifacts:     docketArtifacts(state, d.look(state)),
 		Publication: &triage.Publication{
 			Number: published.Number,
@@ -2807,18 +2807,25 @@ func (d Docketer) unreadyCounters(workItemID string) (triage.Counters, string) {
 	return d.counters(ledger, runstate.State{}, 0, 0, publicationRearms{}), ""
 }
 
-func docketFindings(findings []runstate.Finding) []triage.Finding {
+func docketFindings(findings []runstate.Finding, state runstate.State) []triage.Finding {
 	if len(findings) == 0 {
 		return nil
 	}
 	// The reviewer's words are copied rather than summarized: what makes a
 	// finding worth carrying to a development manager is the reviewer's own
-	// account of it, and a paraphrase is a second opinion nobody asked for.
-	docketed := make([]triage.Finding, 0, len(findings))
-	for _, finding := range findings {
+	// account of it, and a paraphrase is a second opinion nobody asked for. A
+	// merge queue's reviewer's finding may be longer than an entry carries; it
+	// is shortened between words and says where it is whole, rather than the
+	// entry being refused for its length.
+	docketed := make([]triage.Finding, 0, min(len(findings), triage.MaxFindings))
+	for _, finding := range findings[:min(len(findings), triage.MaxFindings)] {
+		message := finding.Message
+		if len(message) > triage.MaxMessageBytes {
+			message = oneline.Shorten(message, queueReviewReadAt(state.WorkItemID, state.RunID), triage.MaxMessageBytes)
+		}
 		docketed = append(docketed, triage.Finding{
 			Severity: finding.Severity,
-			Message:  finding.Message,
+			Message:  message,
 			File:     finding.File,
 			Line:     finding.Line,
 		})
@@ -2873,7 +2880,14 @@ func docketFailure(state runstate.State, found triage.Found) string {
 // stopFindings are the reviewer's findings the entry carries: the run's own,
 // or, where a check failed after a review and the run's own were cleared for
 // the repair, the ones the stop kept from that review (yoyodyne-ifd.429.68).
+//
+// A change the merge queue's reviewer sent back carries that review's findings
+// whole on its failed check, and those are the ones the stop is about: the
+// run's own findings are the review that approved it before it was queued.
 func stopFindings(state runstate.State) []runstate.Finding {
+	if queued := queueReviewOf(state); queued != nil {
+		return queued.Findings
+	}
 	if len(state.ReviewFindingDetails) > 0 {
 		return state.ReviewFindingDetails
 	}
@@ -2905,7 +2919,19 @@ func docketStop(state runstate.State) *triage.StopRecord {
 	}
 }
 
+// queueReviewOf is the merge queue's review that sent the run's change back,
+// where its failed check records one.
+func queueReviewOf(state runstate.State) *runstate.ReviewBefore {
+	if failure := state.CheckFailure; failure != nil && failure.QueueReview != nil {
+		return failure.QueueReview
+	}
+	return nil
+}
+
 func docketSummary(state runstate.State) string {
+	if queued := queueReviewOf(state); queued != nil && strings.TrimSpace(queued.Summary) != "" {
+		return runstate.RecordReviewSummary(queued.Summary)
+	}
 	if len(state.ReviewFindingDetails) == 0 {
 		if stop, ok := state.CurrentStop(); ok && stop.Evidence.ReviewSummary != "" {
 			return runstate.RecordReviewSummary(stop.Evidence.ReviewSummary)

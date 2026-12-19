@@ -293,6 +293,47 @@ func TestStatusLeadsTheReasonWithTheClassThatStoppedTheRun(t *testing.T) {
 	}
 }
 
+// The item's note and the development manager's list send a reader here for a
+// merge queue reviewer's findings they could not hold, so each one is printed
+// whole, its lines kept, rather than folded onto one bounded line.
+func TestStatusPrintsAQueueReviewersFindingsWhole(t *testing.T) {
+	t.Parallel()
+
+	completedAt := time.Date(2026, 11, 20, 10, 9, 0, 0, time.UTC)
+	long := "finding a: " + strings.Repeat("the guide says the queue waits; ", 200) + "\nfinding b: the design says it does not"
+	var out bytes.Buffer
+	printRunHistory(&out, runstate.RunHistory{
+		Matched:  1,
+		Recorded: 1,
+		Runs: []runstate.RunSummary{{
+			RunID: "run-0123456789abcdef0123456789abcdef", WorkItemID: "yoyodyne-yrku",
+			Status: runstate.StatusFailed, Outcome: runstate.OutcomeStopped, Phase: runstate.PhaseIntegrating,
+			StartedAt: completedAt, CompletedAt: &completedAt, StopClass: runstate.StopChecks,
+			FailingCheck: &runstate.CheckFailure{
+				Command: "the merge queue candidate's review", ExitCode: 1,
+				QueueReview: &runstate.ReviewBefore{
+					Decision: "repair", Summary: "one document contradicts the change", ReviewedCommit: strings.Repeat("a", 40),
+					Findings: []runstate.Finding{
+						{Severity: runstate.SeverityMajor, Message: long, File: "docs/guides/work/landing-a-change.md", Line: 12},
+						{Severity: runstate.SeverityMinor, Message: "the second finding"},
+					},
+				},
+			},
+		}},
+	}, "", false)
+	rendered := out.String()
+	for _, want := range []string{
+		`the merge queue's reviewer decided "repair" on candidate ` + strings.Repeat("a", 40) + ", with 2 finding(s), each printed whole:",
+		"    summary:\n      one document contradicts the change\n",
+		"    finding 1 [major] docs/guides/work/landing-a-change.md:12:\n      finding a: " + strings.Repeat("the guide says the queue waits; ", 200) + "\n      finding b: the design says it does not\n",
+		"    finding 2 [minor]:\n      the second finding\n",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("rendered = %q, want it to contain %q", rendered, want)
+		}
+	}
+}
+
 // The bookkeeping failures are recorded apart from the run's own so neither can
 // masquerade as the other, and the listing has to keep them apart: an
 // outstanding cleanup on an integrated run is not a piece of work that failed.
