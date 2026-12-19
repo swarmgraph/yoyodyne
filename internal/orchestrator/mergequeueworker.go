@@ -1102,12 +1102,13 @@ func (w MergeQueueWorker) check(ctx context.Context, lease *runstate.Lease, key 
 	if err := w.paused(runstate.MergeQueueStageChecks); err != nil {
 		return generation, false, err
 	}
-	// A session about to restart onto a new build starts no check stage: the
-	// session that comes back runs it. One already going is left to finish, so
-	// it is noted while it goes (queueCheckStages).
+	// A session with a move onto a new build due starts no check stage, so the
+	// move's wait for the stages already going always ends: the session that
+	// comes back runs it. One already going is left to finish, each check to its
+	// own limit, so it is noted while it goes (queueCheckStages).
 	stages := queueCheckStagesOf(ctx)
 	if !stages.begin(key, generation.Number, w.now()) {
-		return generation, false, mergeQueueWait{reason: "the watch session working this queue is about to restart onto a new build, so the candidate's checks are run by the session that comes back"}
+		return generation, false, mergeQueueWait{reason: "the watch session working this queue has a move onto a new build due, so the candidate's checks are run by the session that comes back"}
 	}
 	defer stages.end(key)
 	hold, err := w.holdStage(lease, key, generation, runstate.MergeQueueStageChecks)

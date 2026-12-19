@@ -303,11 +303,10 @@ const DrainRestartAfter = 5 * time.Minute
 // DrainLimit is the moment a session winding down for a move onto a new build
 // is due to have restarted by: the end of its drain bound, or, where it said it
 // was waiting past the bound for checks already running, the latest moment
-// those checks can run to. A merge queue's candidate goes on from one check to
-// the next while the session waits on it, so where the session said it was
-// waiting on one, the limit is the latest moment it waits on that candidate
-// (runstate.WatchDrain.QueueChecksUntil) rather than the end of the check it
-// was running. A promotion or a document landing is waited out with no moment
+// those checks can run to. Where the session said it was waiting on a merge
+// queue's candidate, the limit is the latest moment it waits on that
+// candidate's running check (runstate.WatchDrain.QueueChecksUntil), which the
+// session records again as the candidate goes on to each next check. A promotion or a document landing is waited out with no moment
 // named, and is read separately (waitingOnUnstopped).
 func DrainLimit(drain runstate.WatchDrain) time.Time {
 	limit := drain.Until
