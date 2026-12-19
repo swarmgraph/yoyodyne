@@ -351,6 +351,73 @@ func TestCheckOutputNamesFailingTestsAndKeepsTheEndOfTheOutput(t *testing.T) {
 	}
 }
 
+// A whole suite's log ends with the packages that passed, so the end the
+// harness keeps carries the failing test's name nowhere near what it said.
+// The failing tests' own lines are read from the whole log and kept beside it:
+// the test's message, its package, and a test binary that ran out of time.
+func TestCheckOutputKeepsTheFailingTestsOwnLinesFromTheWholeLog(t *testing.T) {
+	t.Parallel()
+
+	stamp := "2026-12-19T13:19:09.2198546Z "
+	var log strings.Builder
+	log.WriteString(stamp + "go test -timeout 43m ./...\n")
+	log.WriteString(stamp + "--- FAIL: TestNoRunRecordWriterOutsideThisPackageIsUnlisted (1.42s)\n")
+	log.WriteString(stamp + "    runrecordwriters_audit_test.go:462: internal/orchestrator/testharness/mergequeuerecovery.go sets a run's saved status\n")
+	log.WriteString(stamp + "FAIL\n")
+	log.WriteString(stamp + "FAIL\tgithub.com/acme/thing/internal/runstate\t1.841s\n")
+	log.WriteString(stamp + "panic: test timed out after 43m0s\n")
+	log.WriteString(stamp + "running tests:\n")
+	log.WriteString(stamp + "\tTestASlowOne (43m0s)\n")
+	log.WriteString(stamp + "\n")
+	log.WriteString(stamp + "goroutine 1 [running]:\n")
+	log.WriteString(stamp + "FAIL\tgithub.com/acme/thing/internal/orchestrator\t2580.004s\n")
+	for i := 0; i < 500; i++ {
+		fmt.Fprintf(&log, "%sok  \tgithub.com/acme/thing/internal/package%d\t0.01s\n", stamp, i)
+	}
+	log.WriteString(stamp + "FAIL\n")
+	log.WriteString(stamp + "##[error]Process completed with exit code 2.\n")
+	runner := ciRunner()
+	runner.reply("actions/jobs/42/logs", execution.ProcessResult{Status: succeeded, Stdout: log.String()})
+
+	output, err := (GitHub{Runner: runner}).CheckOutput(context.Background(), RequiredCheck{Name: "test", ID: 42})
+	if err != nil {
+		t.Fatalf("CheckOutput() error = %v", err)
+	}
+	if strings.Contains(output.Tail, "runrecordwriters_audit_test.go") {
+		t.Fatalf("the end of this log should not reach the failing test; the test proves nothing: %q", output.Tail[:200])
+	}
+	want := strings.Join([]string{
+		"--- FAIL: TestNoRunRecordWriterOutsideThisPackageIsUnlisted (1.42s)",
+		"    runrecordwriters_audit_test.go:462: internal/orchestrator/testharness/mergequeuerecovery.go sets a run's saved status",
+		"FAIL\tgithub.com/acme/thing/internal/runstate\t1.841s",
+		"panic: test timed out after 43m0s",
+		"running tests:",
+		"\tTestASlowOne (43m0s)",
+		"FAIL\tgithub.com/acme/thing/internal/orchestrator\t2580.004s",
+	}, "\n")
+	if output.Failures != want || output.FailuresCut {
+		t.Errorf("failures = %q (cut %v), want %q", output.Failures, output.FailuresCut, want)
+	}
+}
+
+func TestCheckOutputKeepsTheFirstFailingLinesWithinItsBound(t *testing.T) {
+	t.Parallel()
+
+	var log strings.Builder
+	for i := 0; i < 400; i++ {
+		fmt.Fprintf(&log, "--- FAIL: TestNumber%d (0.00s)\n    number_test.go:%d: %s\n", i, i, strings.Repeat("y", 60))
+	}
+	runner := ciRunner()
+	runner.reply("actions/jobs/42/logs", execution.ProcessResult{Status: succeeded, Stdout: log.String()})
+	output, err := (GitHub{Runner: runner}).CheckOutput(context.Background(), RequiredCheck{Name: "test", ID: 42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Failures) > MaxCIFailureBytes || !output.FailuresCut || !strings.HasPrefix(output.Failures, "--- FAIL: TestNumber0 ") {
+		t.Errorf("failures are %d bytes, cut %v, starting %q", len(output.Failures), output.FailuresCut, output.Failures[:min(len(output.Failures), 30)])
+	}
+}
+
 func TestCheckOutputIsBoundedTo16KiB(t *testing.T) {
 	t.Parallel()
 

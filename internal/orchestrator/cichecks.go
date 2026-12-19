@@ -42,6 +42,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -479,8 +480,8 @@ func ciFailingTestsLine(outputs []ciCheckOutput) string {
 	return "No failing test was named in the forge's output, so only its end is kept.\n"
 }
 
-// ciFailureOutput is header followed by each failing check's section: the end
-// of its log, or why its log could not be read and where it is. The whole is
+// ciFailureOutput is header followed by each failing check's section: its
+// failing tests' own lines and the end of its log (forgeLogText), or why its log could not be read and where it is. The whole is
 // held to limit, and each check keeps an equal share of what the header
 // leaves.
 func ciFailureOutput(header string, failed []publish.RequiredCheck, outputs []ciCheckOutput, limit int) string {
@@ -494,17 +495,65 @@ func ciFailureOutput(header string, failed []publish.RequiredCheck, outputs []ci
 			if check.URL != "" {
 				tail += "\nThe log is at " + check.URL
 			}
+			tail = boundedTail(tail, max(share-len(section)-1, 0))
 		} else {
-			tail = strings.TrimRight(outputs[i].Tail, "\n")
-			if outputs[i].Cut {
-				tail = "[earlier check output truncated]\n" + tail
-			}
+			tail = forgeLogText(outputs[i].CheckOutput, max(share-len(section)-1, 0))
 		}
 		body.WriteString(section)
-		body.WriteString(boundedTail(tail, max(share-len(section)-1, 0)))
+		body.WriteString(tail)
 		body.WriteString("\n")
 	}
 	return boundedTail(header+body.String(), limit)
+}
+
+// forgeLogText is what a developer is handed of a failing check's log on the
+// forge, in at most limit bytes: the failing tests' own lines first, as the
+// whole log printed them (publish.CheckOutput.Failures), then the end of the
+// log. The failing lines take at most half of limit, kept from the front, and
+// the end of the log takes what they leave, kept from the end. A suite of many
+// packages ends with lines for the packages that passed, so without the first
+// part the test is named and what it said is not.
+func forgeLogText(output publish.CheckOutput, limit int) string {
+	tail := strings.TrimRight(output.Tail, "\n")
+	if output.Cut {
+		tail = "[earlier check output truncated]\n" + tail
+	}
+	failures := strings.TrimRight(output.Failures, "\n")
+	if failures == "" {
+		return boundedTail(tail, limit)
+	}
+	const (
+		failuresHeading = "The failing tests' own lines, from the whole log:\n"
+		failuresLeft    = "\n[later failing lines left out]"
+		tailHeading     = "\n\nThe end of the log:\n"
+	)
+	room := limit/2 - len(failuresHeading) - len(failuresLeft)
+	if room <= 0 {
+		return boundedTail(tail, limit)
+	}
+	kept, left := frontLines(failures, room)
+	part := failuresHeading + kept
+	if left || output.FailuresCut {
+		part += failuresLeft
+	}
+	return part + tailHeading + boundedTail(tail, max(limit-len(part)-len(tailHeading), 0))
+}
+
+// frontLines keeps the start of text within limit bytes, ending at a whole
+// line where one fits and otherwise at a whole character, and reports whether
+// anything was left out.
+func frontLines(text string, limit int) (string, bool) {
+	if len(text) <= limit {
+		return text, false
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	if newline := strings.LastIndexByte(text[:cut], '\n'); newline > 0 {
+		cut = newline
+	}
+	return text[:cut], true
 }
 
 type ciEvidence struct {

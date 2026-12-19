@@ -41,9 +41,16 @@ jobs:
   # homes -- leaves `only` false and the job runs in full.
   # scripts/ci-documents-only-test.sh runs the script between the two marker
   # lines against a stub of the API.
+  #
+  # The test and race jobs' limits sit above the Makefile's TEST_TIMEOUT, the
+  # most one package's test binary may run, plus the minutes the checkout of
+  # the whole history and the Go setup take before it. Below that, a package
+  # still inside its own limit has the job cancelled under it, and GitHub's log
+  # then names no failing test, only the job's time running out.
+  # internal/cli/ci_job_limits_repository_test.go fails if either falls below.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - &documents-only
         name: Pass at once when the change is only documents
