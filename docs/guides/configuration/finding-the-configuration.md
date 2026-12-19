@@ -6,20 +6,26 @@ covers:
     - internal/config
     - internal/cli
     - internal/home
-checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: setup
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T03:58:41Z
-    reason: 'Split out of the setup configuration guide (docs/guides/configuration/setup.md) so that guide and each piece split from it are under the 60 KB level 2 limit (yoyodyne-h7ln). The text is the sections Discovery, Keeping the configuration outside the repository, and Where the harness keeps its state, moved as it was, with this opening paragraph added and its links into sections now in another file pointed at that file.'
+    at: 2026-12-19T00:46:38.83858Z
+    reason: The configuration code refuses an absolute path, or one that climbs out of the repository, for the shipped documentation paths and the code folders as well as the four artifact directories, because text read from them is put in front of roles as intent or constraint. The guide named only the four; this says all of them.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-19T00:46:38.83858Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 24, for document-24.1 under the automatic approval policy
 ---
 # Where the configuration and the harness's state are kept
 
-Part of: configuration > setup
+Part of: overview > configuration > setup
 
 This guide is for an operator deciding where a project's configuration lives
 and where the harness keeps what it records. It answers where the harness looks
@@ -77,11 +83,16 @@ instead addresses the checkout the worktree was added from, which is what makes
 `yoyo run`, `yoyo review`, and `yoyo chat` work from inside a preserved worktree
 — where inspection after a failed run happens — and from an agent's own. A
 repository that is under the worktree root and is *not* a worktree of a checkout
-outside it is still refused, and the refusal names both roots. The artifact directories —
+outside it is still refused, and the refusal names both roots. The product paths
+are the exceptions, and deliberately: the artifact directories —
 `product.specifications`, `product.invariants`, `product.designs`, and
-`product.decisions` — are the exceptions, and deliberately: each names a directory
-*inside the repository being worked on*, so all four resolve against
-`product.repository` and are refused if they leave it — or, for a project that
+`product.decisions` — each shipped documentation path in
+`product.shipped_documentation`, and each folder in `product.code_folders` name
+things *inside the repository being worked on*, so they resolve against the
+repository rather than the project directory, and each is refused if it is
+absolute or climbs out of the repository, because text read from them is put in
+front of roles as intent or constraint. The four artifact directories resolve
+against `product.repository` — or, for a project that
 [keeps its intent in a companion repository](#keeping-the-intent-outside-the-repository-too),
 against that repository instead.
 
