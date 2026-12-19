@@ -131,7 +131,8 @@ type Command struct {
 	// EndsOnItsOwn has the process's own group carry its Timeout, so the
 	// command and everything it started are ended shortly after the limit even
 	// where the process that started it has gone and its timer with it; see
-	// owndeadline.go. It needs a Timeout, and cannot be combined with Gate.
+	// owndeadline.go. A command with no Timeout starts without a watcher, as
+	// there is no limit for it to carry; it cannot be combined with Gate.
 	EndsOnItsOwn bool
 	// Permission is the budget's leave for a provider call (budget.Decide),
 	// asked immediately before the call with the account it will be charged

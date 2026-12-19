@@ -75,16 +75,33 @@ func TestCommandEndingOnItsOwnIsStillTimedOutByAWaitingCaller(t *testing.T) {
 	}
 }
 
-func TestCommandEndingOnItsOwnNeedsALimitAndNoGate(t *testing.T) {
+// A command started behind a launch gate cannot also carry its own limit, and
+// is refused before it starts rather than run without one.
+func TestCommandEndingOnItsOwnCannotBeGated(t *testing.T) {
 	t.Parallel()
 
-	for name, command := range map[string]Command{
-		"no limit": {Name: "true", EndsOnItsOwn: true},
-		"gated":    {Name: "true", Timeout: time.Second, EndsOnItsOwn: true, Gate: &LaunchGate{}},
-	} {
-		if _, err := (OSProcessRunner{}).Run(context.Background(), command, nil); !errors.Is(err, ErrProcessNotStarted) {
-			t.Errorf("%s: Run() error = %v, want it refused before starting", name, err)
-		}
+	command := Command{Name: "true", Timeout: time.Second, EndsOnItsOwn: true, Gate: &LaunchGate{}}
+	if _, err := (OSProcessRunner{}).Run(context.Background(), command, nil); !errors.Is(err, ErrProcessNotStarted) {
+		t.Errorf("Run() error = %v, want it refused before starting", err)
+	}
+}
+
+// A caller that takes the limit off a command, as a test bounding its waits by
+// go test's own timeout does, gets the command run as it asked, with no
+// watcher, rather than a refusal.
+func TestCommandEndingOnItsOwnWithNoLimitRunsWithoutAWatcher(t *testing.T) {
+	t.Parallel()
+
+	result, err := OSProcessRunner{}.Run(context.Background(), Command{
+		Name:         "sh",
+		Args:         []string{"-c", "echo ran"},
+		EndsOnItsOwn: true,
+	}, nil)
+	if err != nil {
+		t.Fatalf("Run() error = %v, want the command run without a limit", err)
+	}
+	if result.Status != ProcessSucceeded || strings.TrimSpace(result.Stdout) != "ran" {
+		t.Fatalf("Run() = status %s stdout %q, want it to have run", result.Status, result.Stdout)
 	}
 }
 

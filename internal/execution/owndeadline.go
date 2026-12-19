@@ -55,10 +55,13 @@ const ownDeadlineWordsLimit = 512
 
 // prepareOwnDeadline rewrites process to start behind its own watcher. The
 // command name is resolved here, as exec.Command would have resolved it, so a
-// name found on this process's PATH runs the same program.
+// name found on this process's PATH runs the same program. A command with no
+// Timeout has no limit for a watcher to carry, so it starts as it would have
+// without one, as a caller that deliberately runs a command without a limit
+// asks.
 func prepareOwnDeadline(process *exec.Cmd, command Command, started time.Time) error {
 	if command.Timeout <= 0 {
-		return errors.New("a command that ends on its own needs a time limit to end at")
+		return nil
 	}
 	if command.Gate != nil {
 		return errors.New("a command started behind a launch gate cannot also carry its own time limit")
