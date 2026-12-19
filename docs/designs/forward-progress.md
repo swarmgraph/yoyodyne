@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 77cd7e10e75e7534f521d682a97b83fb8dd83b01
+checked_at: 6ec169fdf143d7cf9e29210fe04e41813f74776c
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:27:53.772989Z
-    reason: 'For the design merge (yoyodyne-lssw.3): the last link from this design to the capacity for heavy checks design, which is to be retired, now points to the heavy checks section of the merged checks design, which says the same thing (a waiting run keeps its developer slot). The words ''the reliability slot and'' are dropped because the operator ended the dedicated reliability seat on November 22; ''any dedicated slot'' still covers every seat. No rule changes.'
+    at: 2026-12-19T10:05:49.723118Z
+    reason: 'The fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178) landed at 092edd44 and replaced the GitHub-checks cause with two causes: a pull still running, and a free slot the scheduler has not reported. This writes the approved amendment and answers the reviewer''s report-76242191bfc8a9aea75abd9b4f0d5c14. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-16T07:27:53.772989Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6244, for document-6244.1 under the automatic approval policy
+    at: 2026-12-19T10:05:49.723118Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6434, for document-6434.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -318,10 +318,10 @@ Pieces 2, 3, 4, 6 and 8 can start at once. Piece 1 waits on the follow-up store,
 
 ### Where the code and the points above differ
 
-These were decided on November 23, 2026.
+These were decided on November 23, 2026. The list of causes was brought up to date with the code on December 19, 2026, after the fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178) landed.
 
-- **Two lists, for two questions.** The code's causes answer why a slot is empty: a hold on new work, a rule keeping work out, a slot still counted as taken, no eligible item, runs waiting on GitHub's checks, and not known. The closed list in point 2 answers why one item was not started. Both are kept, and neither replaces the other.
-- **Which causes file the bug.** Once piece 2 is complete, the causes not known, a slot still counted as taken, and runs waiting on GitHub's checks file the bug after `execution.idle_slot_after`, because in each the pull's reasons do not account for that slot. A hold on new work, a rule keeping work out, and no eligible item do not, where the pull recorded a reason for each ready item that applies to the slot. The five minutes before the code shows runs waiting on GitHub's checks is when that cause is shown, and it stays.
+- **Two lists, for two questions.** The code's causes answer why a slot is empty: a hold on new work, a rule keeping work out, a slot still counted as taken, no eligible item, a pull still running, a free slot the scheduler has not reported, and not known (`internal/ownership/emptyslot.go`). The closed list in point 2 answers why one item was not started. Both are kept, and neither replaces the other. Runs waiting on GitHub's checks are no longer a cause: such a run holds no developer slot, as piece 4 says, so naming it sent whoever read the cause after the wrong thing.
+- **Which causes file the bug.** Once piece 2 is complete, the causes not known, a slot still counted as taken, a pull still running, and a free slot the scheduler has not reported file the bug after `execution.idle_slot_after`, because in each the pull's reasons do not account for that slot. A hold on new work, a rule keeping work out, and no eligible item do not, where the pull recorded a reason for each ready item that applies to the slot. A pull still running is shown only once the pull has run far longer than a pull takes, and that delay stays.
 - **Continues the harness already makes.** The harness continues a run once itself when its AI session went silent or used its whole time. It also continues a check stage stopped by its time limit, within the limits for the checks and the review in section 2 of [stopped runs](stopped-runs-design.md). It does both whether or not the development manager is available. They stay: they are owed to the run and judge nothing. They are not acts under point 4, so they are not counted in its four an hour and do not go through the recovery tool. They do count as the one act of the harness's own on that stop, and toward the refusal of a third use of the same act on the same failure.
 - **Act 2 is not a recovery tool action.** The scheduler runs the follow-up checks and releases the hold itself when the check passes, as fresh factory health says. The sentence in point 4 that counts every act as already on the recovery tool's list, and the bound that every act goes through it, are true of the other four only.
 - **Act 4 has only a claim left to release.** A run that has ended holds no developer slot and no file reservation. What can remain is the item's claim, and giving that back is giving the item back, which the harness never does on its own. Piece 7 therefore builds no release act unless the code it reads shows something else a finished run still holds.
