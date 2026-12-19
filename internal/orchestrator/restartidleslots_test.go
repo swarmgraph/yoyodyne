@@ -380,8 +380,11 @@ func TestARestartWaitingForAQueueCandidatesCheckGoesOnStartingDeveloperRuns(t *t
 	if order := harness.pullOrder(); !slices.Equal(order, []string{next}) {
 		t.Fatalf("started = %v, want the item started by the old build while the move waited for the queue's check", order)
 	}
-	if queues.checkStopped.Load() || len(schedule.Drain.QueueChecksCut) != 0 {
-		t.Fatalf("queue checks cut = %v, want the candidate's checks let finish", schedule.Drain.QueueChecksCut)
+	if queues.checkStopped.Load() {
+		t.Fatal("the candidate's checks were stopped, want them let finish")
+	}
+	if got := schedule.Drain.QueueChecksWaited; !slices.Equal(got, []string{"main"}) {
+		t.Fatalf("queue checks waited = %v, want the main queue's candidate", got)
 	}
 	if !slices.Contains(schedule.Drain.Stopped, next) {
 		t.Fatalf("drain stopped = %v, want the run started meanwhile stopped for the session that comes back", schedule.Drain.Stopped)

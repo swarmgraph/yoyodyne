@@ -483,26 +483,29 @@ candidate's checks begin, the queue writes beside itself how long it waited
 since its last landing — from the forge's own merge time where the forge gave
 one — so the queue's weekly figures can count it. A session draining to restart
 into a new build stops its passes going round and waits for them like its
-recurring firings. Past the drain bound no pass starts, and none starts a check
-stage or a review; a pass whose candidate's checks are running is let finish
-them, each check up to its configured `check_timeout`, so the check under way is
-not thrown away — and none for more than ten minutes past the drain bound, when
-the pass is stopped and the session restarts. Every other pass is given thirty
-seconds at the restart to end the step it is in, which ends it waiting, and is
-stopped only after that. A pass its session stops part-way through a step is
+recurring firings. From the moment the move falls due, no queue starts a new
+check stage, and nothing is checked ahead of a candidate, so the move's wait
+always ends. Past the drain bound no pass starts, and none starts a review
+either. A pass whose candidate's checks are running when the move falls due is
+let finish them, each check to its own end or its configured `check_timeout`,
+whichever comes first, however far past the drain bound that is: the move never
+cuts a queue check off, and the session restarts once they have ended. Every
+other pass is given thirty seconds at the restart to end the step it is in,
+which ends it waiting, and is stopped only after that. A pass its session stops part-way through a step is
 recorded as waiting on the next pass, never as stopped: whatever the stopped
 step then failed on, such as reading where the target stands, says nothing about
-the queue. A stage stopped
-part-way keeps the checks that had already passed, as long as the candidate's
-commit and its list of checks are unchanged, and the session that comes back
-runs only the others, the one cut off included; the cut-off check is recorded
-as cut off by the restart, not as a failure, and nothing is charged for it.
-That wait too is given up while a developer slot sits empty with work for it:
-the pass is then stopped part-way, and the session that comes back keeps what
-had passed as above. Where the record of the stopped attempt cannot say which
-checks passed on that candidate, every check runs again and the candidate's
-record says why. Past the bound no queue starts a new
-check stage; the session that comes back runs it. While the session waits, its
+the queue. A move never stops a stage part-way, and a developer slot sitting
+empty with work for it does not end the wait on a queue check as it ends the
+wait on a run's check; but a session stopped by hand, or restarted by the
+supervisor once it is past its limit for winding down, can still stop one. A
+stage stopped part-way keeps the checks that had already passed, as long as the
+candidate's commit and its list of checks are unchanged, and the session that
+comes back runs only the others, the one cut off included; the cut-off check is
+recorded as cut off, not as a failure, and nothing is charged for it. Where
+the record of the stopped attempt cannot say which checks passed on that
+candidate, every check runs again and the candidate's record says why. A check
+stage the queue did not start because a move was due is run by the session that
+comes back. While the session waits, its
 line names the queue, the candidate's generation, the check, and the latest
 moment that check can run to. A candidate's checks and review write to that
 candidate's own event stream under the product's merge queues.
