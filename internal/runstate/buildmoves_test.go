@@ -100,3 +100,65 @@ func TestABuildMoveRunsUntilTheQueueItSetAsideIsWorkingAgain(t *testing.T) {
 		t.Fatalf("move = %#v costing %s, want it still costing while the queue has not moved", still, still.Cost(at(17, 20)))
 	}
 }
+
+// A session that was winding down for a move and ended without writing its
+// restart — stopped by the supervisor past its limit, as on November 20 at
+// 06:08 PST — still made a move, and it is counted from when its hold began
+// once a session on the new build has written. One still winding down, with
+// nothing after it, is not counted yet, and one replaced by a session on the
+// same build did not move at all.
+func TestBuildMovesCountAMoveWhoseSessionEndedWithoutRecordingItsRestart(t *testing.T) {
+	t.Parallel()
+
+	pst := time.FixedZone("PST", -8*60*60)
+	at := func(hour, minute int) time.Time { return time.Date(2026, 11, 20, hour, minute, 0, 0, pst) }
+	hung := &WatchDrain{Since: at(5, 47), BoundSeconds: 900, Until: at(6, 2), BoundReached: true, PausedSince: at(5, 47)}
+	transitions := []WatchTransition{
+		{SessionID: "watch-hung", State: WatchWatching, At: at(5, 0), Build: "aaa"},
+		{SessionID: "watch-hung", State: WatchIdle, At: at(6, 2), Build: "aaa", Draining: hung},
+		{SessionID: "watch-new", State: WatchWatching, At: at(6, 8), Build: "dce"},
+	}
+	moves := BuildMoves(transitions, nil)
+	if len(moves) != 1 || !moves[0].Ended {
+		t.Fatalf("BuildMoves() = %#v, want the hung move counted as ended without its restart", moves)
+	}
+	if got := moves[0].Cost(at(7, 0)); got != 21*time.Minute {
+		t.Fatalf("Cost() = %s, want 21m from 05:47 to 06:08 PST", got)
+	}
+
+	if moves := BuildMoves(transitions[:2], nil); len(moves) != 0 {
+		t.Fatalf("BuildMoves() = %#v, want nothing while the session may still be winding down", moves)
+	}
+	same := append(append([]WatchTransition{}, transitions[:2]...), WatchTransition{SessionID: "watch-new", State: WatchWatching, At: at(6, 8), Build: "aaa"})
+	if moves := BuildMoves(same, nil); len(moves) != 0 {
+		t.Fatalf("BuildMoves() = %#v, want nothing for a session that came back on the same build", moves)
+	}
+}
+
+// The day's moves are those that restarted since midnight in the reading's
+// zone, each counted only from midnight, and their total is the sum of what
+// each held.
+func TestMovesTodayCountsOnlyTodaysPartOfEachMove(t *testing.T) {
+	t.Parallel()
+
+	pst := time.FixedZone("PST", -8*60*60)
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 11, day, hour, minute, 0, 0, pst) }
+	transitions := []WatchTransition{
+		{SessionID: "watch-a", State: WatchStopped, At: at(19, 23, 50), Restarting: true, Draining: &WatchDrain{Since: at(19, 23, 30), BoundSeconds: 900, Until: at(19, 23, 45), PausedSince: at(19, 23, 48)}},
+		{SessionID: "watch-b", State: WatchWatching, At: at(19, 23, 51)},
+		{SessionID: "watch-b", State: WatchStopped, At: at(20, 0, 5), Restarting: true, Draining: &WatchDrain{Since: at(19, 23, 55), BoundSeconds: 900, Until: at(20, 0, 10), PausedSince: at(19, 23, 58)}},
+		{SessionID: "watch-c", State: WatchWatching, At: at(20, 0, 7)},
+		{SessionID: "watch-c", State: WatchStopped, At: at(20, 9, 31), Restarting: true, Draining: &WatchDrain{Since: at(20, 9, 0), BoundSeconds: 900, Until: at(20, 9, 15), PausedSince: at(20, 9, 30)}},
+		{SessionID: "watch-d", State: WatchWatching, At: at(20, 9, 36)},
+	}
+	today := MovesToday(transitions, nil, at(20, 12, 0))
+	if len(today.Moves) != 2 {
+		t.Fatalf("MovesToday() = %#v, want the two moves that restarted today", today)
+	}
+	if !today.Moves[0].HeldBack.Equal(at(20, 0, 0)) {
+		t.Fatalf("first move held from %s, want midnight", today.Moves[0].HeldBack)
+	}
+	if today.Total != 13*time.Minute {
+		t.Fatalf("Total = %s, want 7m after midnight and 6m at 09:30 PST", today.Total)
+	}
+}

@@ -281,12 +281,14 @@ func scheduleWithin(scheduler Scheduler, deadline time.Duration) (Schedule, erro
 	return scheduler.Schedule(ctx)
 }
 
-// A merge queue candidate's checks running past the wait limit keep a free
-// slot empty just as a run's check does, so with work ready for that slot the
-// session stops the queue pass part-way through its candidate's checks and
-// restarts, and the session that comes back runs those checks again whole and
-// fills the slot.
-func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlotHasReadyWork(t *testing.T) {
+// While a move waits past its bound for a merge queue candidate's check, the
+// restart cannot come before that check ends and the move never cuts it off,
+// so developer runs go on starting into free seats as usual: here an item
+// admitted while the check runs is started by the old build. The hold on new
+// starts begins only with the restart itself, once the check has ended, so
+// the moment the restart line records the hold beginning is no earlier than
+// the check's end, and the time held covers only the restart.
+func TestARestartWaitingForAQueueCandidatesCheckGoesOnStartingDeveloperRuns(t *testing.T) {
 	t.Parallel()
 
 	const next = "yoyodyne-next"
@@ -307,7 +309,8 @@ func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlot
 	}
 	harness.onSleep = func(*scheduleHarness, int) bool { return true }
 	var stage atomic.Int32
-	var pullsPast atomic.Int32
+	var nextStarted atomic.Bool
+	var checkEnded time.Time
 	harness.onPull = func(h *scheduleHarness, pulls int) {
 		switch stage.Load() {
 		case 0:
@@ -323,25 +326,46 @@ func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlot
 			h.now = began.Add(h.drainLimit + time.Second)
 			h.mu.Unlock()
 			if _, said := waitedOnCheck(sessions); said {
-				// With nothing ready for the free slot, the candidate's checks
-				// are let run.
-				if pullsPast.Add(1) < 4 {
-					return
-				}
-				if queues.checkStopped.Load() {
-					t.Error("the candidate's checks were stopped before the free slot had work")
-				}
 				h.admit(readyItems(next)...)
 				stage.Store(2)
 			}
+		case 2:
+			if !nextStarted.Load() {
+				return
+			}
+			if queues.checkStopped.Load() {
+				t.Error("the candidate's checks were stopped while the move waited for them")
+			}
+			// The check ends five minutes later; the restart begins after it.
+			h.mu.Lock()
+			h.now = began.Add(h.drainLimit + 5*time.Minute)
+			checkEnded = h.now
+			h.mu.Unlock()
+			stage.Store(3)
+			close(queues.release)
 		}
+	}
+	harness.hostedRun = func(ctx context.Context, h *scheduleHarness, id string) (Outcome, error) {
+		h.mu.Lock()
+		state := h.inFlight[id]
+		state.Phase = runstate.PhaseDeveloping
+		state.ProviderSessionID = "developer-session"
+		h.inFlight[id] = state
+		h.mu.Unlock()
+		nextStarted.Store(true)
+		<-ctx.Done()
+		outcome, err := pausedAtChecks(ctx, id)
+		if outcome.RedeployStop != nil {
+			outcome.RedeployStop.Phase = runstate.PhaseDeveloping
+		}
+		return outcome, err
 	}
 	open := func(ctx context.Context) (Pull, error) {
 		pull, err := harness.open(ctx)
 		pull.MergeQueues = queues
 		return pull, err
 	}
-	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment}
+	scheduler := Scheduler{Open: open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment, queueStepGrace: 20 * time.Millisecond}
 	schedule, err := scheduleWithin(scheduler, time.Minute)
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)
@@ -353,26 +377,27 @@ func TestARestartPastItsBoundStopsWaitingForAQueueCandidatesChecksWhileAFreeSlot
 		}
 		t.Fatalf("stopped = %q at stage %d, want the session restarted: %s\nthe session said:\n%s", schedule.Stopped, stage.Load(), schedule.Render(), strings.Join(said, "\n"))
 	}
-	if stage.Load() != 2 {
-		t.Fatalf("the session restarted before the free slot had ready work (stage %d)", stage.Load())
+	if order := harness.pullOrder(); !slices.Equal(order, []string{next}) {
+		t.Fatalf("started = %v, want the item started by the old build while the move waited for the queue's check", order)
 	}
-	if elapsed := harness.clock().Sub(began); elapsed > harness.drainLimit+time.Minute {
-		t.Fatalf("the session restarted %s after the move began, want within its %s limit and one poll", elapsed, harness.drainLimit)
+	if queues.checkStopped.Load() || len(schedule.Drain.QueueChecksCut) != 0 {
+		t.Fatalf("queue checks cut = %v, want the candidate's checks let finish", schedule.Drain.QueueChecksCut)
 	}
-	if !queues.checkStopped.Load() {
-		t.Fatal("the candidate's checks were not stopped, so the free slot stayed empty while they ran")
+	if !slices.Contains(schedule.Drain.Stopped, next) {
+		t.Fatalf("drain stopped = %v, want the run started meanwhile stopped for the session that comes back", schedule.Drain.Stopped)
 	}
-	if got := schedule.Drain.QueueChecksCut; !slices.Equal(got, []string{"main"}) {
-		t.Fatalf("queue checks cut = %v, want the main queue's candidate", got)
+	var last recordedTransition
+	for _, transition := range sessions.recorded() {
+		if transition.state == runstate.WatchStopped && transition.restarting {
+			last = transition
+		}
 	}
-	if len(schedule.Drain.QueueChecksWaited) != 0 {
-		t.Fatalf("queue checks waited = %v, want none once the wait was given up", schedule.Drain.QueueChecksWaited)
+	if last.draining == nil || last.draining.PausedSince.IsZero() {
+		t.Fatalf("the restart line carries no moment the hold began: %+v", last.draining)
 	}
-	if order := harness.pullOrder(); len(order) != 0 {
-		t.Fatalf("started = %v, want nothing started by the old build past its bound", order)
-	}
-	if reason := sessions.said(runstate.WatchStopped); !strings.Contains(reason, "stopped part-way") || !strings.Contains(reason, "main") {
-		t.Fatalf("stopped reason = %q, want the cut queue named", reason)
+	if last.draining.PausedSince.Before(checkEnded) {
+		t.Fatalf("the hold is recorded from %s, before the queue's check ended at %s: the wait for the check is counted as time held",
+			last.draining.PausedSince, checkEnded)
 	}
 }
 
