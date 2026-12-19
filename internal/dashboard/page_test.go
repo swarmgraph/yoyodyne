@@ -1121,7 +1121,28 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"no role named: 3 unhandled; no pass reads them",
 		},
 		"grouping-slots": {"developing, 15 minutes elapsed, in developer slot 1, which prefers the reliability label"},
-		"quiet":          {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
+		// Every slot held, one run in its checks, a document publication with no
+		// phase, and two runs waiting on GitHub's checks: the figure is the read
+		// model's, counting developers out of the slots and the publication
+		// apart; the run in its checks says so; the publication is titled as
+		// what it is and said as starting; each wait is drawn once as a wait,
+		// and only the one GitHub has decided as a problem.
+		"running-figure": {
+			"<span>Running: 3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication. </span>",
+			`<button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>`,
+			`aria-expanded="true">Runs and turns in flight (4), and 2 runs waiting on GitHub</button>`,
+			`<span class="phase">running the checks</span>`,
+			`<span class="card-kind">document publication</span>`,
+			`<span class="phase">starting, no phase recorded yet</span>`,
+			`<h3 class="card-title">document forward-progress (Forward progress)</h3>`,
+			`<li class="card card-wait">`,
+			`<span class="card-kind">waiting on GitHub</span>`,
+			"Waiting on the forge's checks (check) on commit 0123456789ab.",
+			`<li class="card card-wait card-wait-decided">`,
+			`<p class="problem">GitHub has decided (every required check passed`,
+		},
+		"grouping-running-figure": {"running the checks, 50 minutes elapsed, in developer slot 1, which prefers no label"},
+		"quiet":                   {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
 		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
@@ -1536,6 +1557,23 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	strict(t, "standing-run-steps", fixture(t, "standing-run-steps"), &steps)
 	if !strings.Contains(page("run-steps"), "Checks still running") || strings.Contains(page("attention-run-steps"), "run-live") {
 		t.Error("live checks must be running, absent from attention")
+	}
+	// A wait on GitHub's checks is never titled a developer run or drawn as a
+	// run with no process, however old; a publication is never listed among the
+	// developer runs; and the no-process drawing is kept for a run parked on
+	// nothing.
+	figure := page("running-figure")
+	if strings.Count(figure, `<span class="card-kind">developer run</span>`) != 3 || strings.Contains(figure, "card-run-no-process") || strings.Contains(figure, "No process can be found") {
+		t.Error("the running-figure page titles a wait or a publication as a developer run, or draws a wait as a run with no process")
+	}
+	if strings.Count(figure, `<p class="problem">GitHub has decided`) != 1 {
+		t.Error("only the wait GitHub has decided is drawn as a problem")
+	}
+	if listed := page("grouping-running-figure"); strings.Contains(listed, "forward-progress") || strings.Contains(listed, "yoyodyne-ifd.420.1") {
+		t.Error("the list of developer runs carries the publication or a wait")
+	}
+	if !strings.Contains(page("degraded"), "card-run-no-process") {
+		t.Error("a run with no process and no wait has lost its drawing")
 	}
 	if len(steps.NeedsHuman) != 4 {
 		t.Fatal("expected cleanup and dropped-merge decisions to be separate entries")

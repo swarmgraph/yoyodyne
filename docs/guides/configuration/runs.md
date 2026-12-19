@@ -454,7 +454,7 @@ on — so `yoyo status` says where a run in its checks stands in place of the
 bare phase, with the configured figure beside a bound the load raised:
 
 ```text
-Running (1 developer run):
+Running (2 developer runs: 2 in their checks):
   <item-id> (Timing-bound tests do not fail the checks under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
   <item-id> (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
 ```

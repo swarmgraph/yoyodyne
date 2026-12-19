@@ -30,8 +30,8 @@ func TestAPausedRunSaysGitHubsDecisionAndWhyHerContinuationWaits(t *testing.T) {
 	}
 	rendered := standing.renderPaused()
 	for _, want := range []string{
-		"waiting for CI: the forge's checks (test, race, vet) on commit afee2181",
-		"GitHub has decided: every required check passed on the commit pushed (read at 2026-11-20 14:58 PST); the run is continued ahead of new work",
+		"waiting on GitHub's checks, no developer working: the forge's checks (test, race, vet) on commit afee2181",
+		"problem: GitHub has decided (every required check passed on the commit pushed (read at 2026-11-20 14:58 PST)), and nothing has taken the run up yet; it is due to be continued ahead of new work",
 		"the development manager's request dm-1120-1427-429127 to continue it has not started: developer slot 2 is held by run run-a15c973e",
 		"    not continued since 2026-11-20 15:00 PST: the developer slots free at this pull went to written work ahead of it",
 		"    not continued since 2026-11-20 15:01 PST: run run-1 was paused waiting on yoyodyne-ifd.435.51",

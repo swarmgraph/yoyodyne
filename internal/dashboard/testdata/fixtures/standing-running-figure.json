@@ -1,0 +1,143 @@
+{
+  "observed_at": "2026-09-19T14:05:09Z",
+  "capacity_blocked": {
+    "runs": [],
+    "conversations": []
+  },
+  "running": [
+    {
+      "run_id": "run-428-163",
+      "work_item_id": "yoyodyne-ifd.428.163",
+      "title": "Tracker listings carry the item's labels",
+      "backend": "claude-code",
+      "model": "claude-opus-5",
+      "account": "default",
+      "phase": "checking",
+      "started_at": "2026-09-19T13:15:00Z",
+      "elapsed": 3009000000000,
+      "cost_usd": 4.1,
+      "developer_slot": 1,
+      "slot_says": "in developer slot 1, which prefers no label",
+      "stage": "checking"
+    },
+    {
+      "run_id": "run-428-181",
+      "work_item_id": "yoyodyne-ifd.428.181",
+      "title": "Stopped runs name their cause in plain words",
+      "backend": "claude-code",
+      "model": "claude-opus-5",
+      "account": "default",
+      "phase": "developing",
+      "started_at": "2026-09-19T13:25:00Z",
+      "elapsed": 2409000000000,
+      "cost_usd": 2.75,
+      "developer_slot": 2,
+      "slot_says": "in developer slot 2, which prefers no label",
+      "stage": "developing"
+    },
+    {
+      "run_id": "run-431-13",
+      "work_item_id": "yoyodyne-ifd.431.13",
+      "title": "The backlog page counts parked items apart",
+      "backend": "claude-code",
+      "model": "claude-opus-5",
+      "account": "default",
+      "phase": "developing",
+      "started_at": "2026-09-19T13:35:00Z",
+      "elapsed": 1809000000000,
+      "cost_usd": 1.3,
+      "developer_slot": 3,
+      "slot_says": "in developer slot 3, which prefers no label",
+      "stage": "developing"
+    },
+    {
+      "run_id": "run-90d46908",
+      "work_item_id": "",
+      "backend": "claude-code",
+      "model": "claude-opus-5",
+      "account": "default",
+      "started_at": "2026-09-19T14:00:00Z",
+      "elapsed": 309000000000,
+      "unknown_cost": "no priced invocation is recorded for it yet",
+      "stage": "starting",
+      "document_publication": true,
+      "publishes": "document forward-progress (Forward progress)"
+    }
+  ],
+  "working": [],
+  "developer_slots": [
+    {
+      "number": 1,
+      "run_id": "run-428-163",
+      "work_item_id": "yoyodyne-ifd.428.163",
+      "says": "developer slot 1, which prefers no label"
+    },
+    {
+      "number": 2,
+      "run_id": "run-428-181",
+      "work_item_id": "yoyodyne-ifd.428.181",
+      "says": "developer slot 2, which prefers no label"
+    },
+    {
+      "number": 3,
+      "run_id": "run-431-13",
+      "work_item_id": "yoyodyne-ifd.431.13",
+      "says": "developer slot 3, which prefers no label"
+    }
+  ],
+  "not_startable": [],
+  "admitted": 0,
+  "awaiting_decision": 0,
+  "awaiting_carry_out": 0,
+  "needs_human": [],
+  "reports": {
+    "collected": 0,
+    "unhandled": 0
+  },
+  "startable": 0,
+  "admitted_items": [],
+  "startable_items": [],
+  "running_says": "3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication",
+  "paused_runs": [
+    {
+      "run_id": "run-ci-old",
+      "work_item_id": "yoyodyne-ifd.420.1",
+      "title": "Runs waiting on GitHub hold no slot",
+      "phase": "checking",
+      "stage": "checking",
+      "started_at": "2026-09-19T09:00:00Z",
+      "elapsed": 18909000000000,
+      "cost_usd": 3.0,
+      "waiting_on": "the forge's checks (check) on commit 0123456789ab",
+      "paused_since": "2026-09-19T11:05:00Z",
+      "waiting_for_ci": true,
+      "ci_waited": 10809000000000
+    },
+    {
+      "run_id": "run-ci-decided",
+      "work_item_id": "yoyodyne-ifd.420.2",
+      "title": "A decided wait is continued ahead of new work",
+      "phase": "checking",
+      "stage": "checking",
+      "started_at": "2026-09-19T08:00:00Z",
+      "elapsed": 22509000000000,
+      "cost_usd": 3.5,
+      "waiting_on": "the forge's checks (check) on commit fedcba987654",
+      "paused_since": "2026-09-19T10:05:00Z",
+      "waiting_for_ci": true,
+      "ci_waited": 14409000000000,
+      "ci_decided": "every required check passed (read at 2026-09-19 05:05 PDT)"
+    }
+  ],
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ],
+  "report_groups": []
+}

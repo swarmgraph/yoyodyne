@@ -307,6 +307,26 @@
       "decide": "closed"
     }
   },
+  "running-figure": {
+    "page": "ready",
+    "sections": {
+      "yours": "empty",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "empty",
+      "waiting": "empty",
+      "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "slots-idle": {
     "page": "ready",
     "sections": {
@@ -1184,6 +1204,26 @@
     }
   },
   "grouping-slots": {
+    "page": "ready",
+    "sections": {
+      "yours": "empty",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "empty",
+      "waiting": "empty",
+      "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty"
+    },
+    "popups": {
+      "grouping": "ready",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "grouping-running-figure": {
     "page": "ready",
     "sections": {
       "yours": "empty",
