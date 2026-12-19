@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 8c91dce6134df9cf6cd093a0411242a506f43d2c
+checked_at: 4d878a06d34f1729323204d6f2ce4cc4d1661acc
 built: partly built
 parent: stopped-runs
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T16:28:43.208236Z
-    reason: Keeping tracker-write and catch-up stops out of the hold on new work (yoyodyne-ifd.428.99.35) landed at c748cf11 and is on main at 8c91dce6. This moves it from not built to built, as the approved amendment and the reviewer's report asked. Section 4 already states the rule. Removing piece 1 from the build pieces list follows in the next revision.
+    at: 2026-12-19T17:47:41.737789Z
+    reason: 'yoyodyne-ifd.428.99.3: answers the slice 2 developer''s question (run 23c14eae). Read at main f34be478: internal/triage/triage.go and internal/orchestrator/productdecision.go. Three kinds of entry are not stops of a run with a run record: an item dispatch declined as not ready and an attempt that never became a run, which have no run record at all, and the Lead Product Manager''s decision about a run still in progress, which is not a stop. All three keep their log lines and their decisions in the logs. The rule against new log lines is about stops, and the third retirement step stops reading old stop lines rather than retiring the files. No other section changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-19T16:28:43.208236Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6464, for document-6464.1 under the automatic approval policy
+    at: 2026-12-19T17:47:41.737789Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6468, for document-6468.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -186,15 +186,25 @@ The list is worked out from run records each time it is read, and writes nothing
 
 An entry leaves the list only when one of these is recorded for that same stop: a decision carried out and checked; the harness taking the run on, by continuing it or confirming its merge; or a wait the development manager decided that takes the stop off the list, while its follow-up is open and before its first deadline. Such a stop comes back when the follow-up's check passes or its first deadline passes. A wait that keeps the stop listed takes nothing off, whoever recorded it: every wait the harness records on its own, every wait she records with that choice, and the wait an unknown result puts on a run. A wait recorded against an earlier stop takes no later stop off. A decision carried out, or the harness taking the run on, replaces any earlier wait, whose follow-up is closed with that reason (yoyodyne-ifd.428.71).
 
-**Retiring the two logs.** Today the list is kept in `docket.jsonl`, one line for each stop, and `docket-closed.jsonl`, one line for each decision or wait, joined by key; `docket-window.json` records where her last reading stopped. Ruled on November 18 and 19, 2026 (yoyodyne-ifd.428.99.26): the logs are retired, not kept as a copy rebuilt from run records.
+**Retiring the two logs.** Today the list is kept in `docket.jsonl`, one line for each entry, and `docket-closed.jsonl`, one line for each decision or wait, joined by key; `docket-window.json` records where her last reading stopped. Ruled on November 18 and 19, 2026 (yoyodyne-ifd.428.99.26): the logs stop holding stops, rather than being kept as a copy rebuilt from run records.
 
-1. Slice 2 works the list out from run records and writes nothing new to the stop log. Every entry whose run has a run record, whatever its kind, is worked out from that record. One function lists the entries and builds each one; no caller builds one. Older lines are still read where no run record carries the entry, so nothing is lost or shown twice.
-2. Slice 3 writes each decision and wait on the run record, bound to the stop it answers, and nothing new to the decision log.
-3. Once no entry is read from either log, a small item stops reading them. The files are left in place as history.
+1. Slice 2 works the list out from run records and writes no new line to the stop log for a stop. Every entry that is a stop of a run with a run record is worked out from that record, whatever its kind: a stopped run, a run that failed before it took its item, an escalation, a stuck publication, and a merge whose run record and the target branch disagree. One function lists the entries and builds each one; no caller builds one. Older lines are still read where no run record carries the entry, so nothing is lost or shown twice.
+2. Slice 3 writes each decision and wait about a stop on the run record, bound to the stop it answers, and writes nothing new about a stop to the decision log.
+3. Once no stop is read from either log, a small item stops reading their old stop lines. The files stay, because of the three kinds below.
+
+**Three kinds of entry stay in the logs** (ruled December 19, 2026, for slice 2, yoyodyne-ifd.428.99.3, on the question run 23c14eae raised; read at main f34be478 in `internal/triage/triage.go` and `internal/orchestrator/productdecision.go`). None of them is a stop of a run with a run record, so the rules above do not reach them:
+
+- **An item dispatch declined as not ready,** because a prerequisite it states is not met by the tree. No run was started, so there is no run record.
+- **An attempt that never became a run:** the scheduler chose the item and the start failed before anything wrote a run record.
+- **The Lead Product Manager's decision about a run still in progress,** that its item is superseded, narrowed or to be retired. The run has a record, but the entry is not a stop: it asks the development manager whether to stop the run. It keeps its log line, and where the run stands is read from the run record each time the list is read, as built. It is not written on the run record: the run's own worker saves that record, and another write would make the run's next save fail as out of date, which is the reason nothing about a reading of the list is written there either.
+
+Each of the three goes on being written to `docket.jsonl` as it happens, and its decision or wait to `docket-closed.jsonl`, joined by key as today, through the same one listing function. Slice 3 does not move them. The earlier text said no entry without a run record was expected after slice 2; that was wrong for the first two kinds, and the third was not counted.
+
+Rejected: writing a run record for a start that never happened, because every count of runs and seats is built on run records and would count one that never ran; letting a second writer put the product decision on a run in progress, because only the run's worker writes its record until run records are written through narrow, version-checked updates (yoyodyne-ifd.428.126.1), and that ruling is not this item's; and a new file for the three kinds, because it would be one more waiting record and gain nothing over the line they already have.
 
 Nothing about a reading of the list is written on the run record, because that would move the record's revision under the run's own next save. Where one stop carries several decisions or waits, the latest recorded is the one shown and acted on.
 
-Must never: show a carried out decision as waiting; drop an entry because its run could not be read (it stays, marked unreadable); fold two stops of one run into one entry; bring back a stop already closed; keep a stop off the list on a wait with no open follow-up or one that keeps the stop listed; delete or rewrite either log.
+Must never: show a carried out decision as waiting; drop an entry because its run could not be read (it stays, marked unreadable); fold two stops of one run into one entry; bring back a stop already closed; keep a stop off the list on a wait with no open follow-up or one that keeps the stop listed; write a new line to `docket.jsonl` for a stop of a run that has a run record once slice 2 has landed; write the Lead Product Manager's decision about a run in progress onto that run's record; delete or rewrite either log.
 
 ## 6. Step 3: the decision
 
