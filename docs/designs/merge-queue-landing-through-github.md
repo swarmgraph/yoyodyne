@@ -14,22 +14,22 @@ covers:
     - internal/readmodel/mergequeueforgechecks.go
     - internal/publish/queuecapability.go
     - internal/queuemode
-checked_at: 3bb0b635ba2dcbfb035730e988a95d2ee40c004e
+checked_at: 2a63080afd4d595cd429f4b0182ff89775393a0f
 built: partly built
 parent: merge-queue
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-18T23:22:00.667554Z
-    reason: 'Report 7c9b42ea from the Lead Product Manager, on the operator''s assistant''s December 15 code review: a pull request of only governed documents passed every required CI job without the document tests running, so a contributor''s pull request, a person''s merge, or a queue candidate of separately checked document entries could reach main with those tests never passed. Ruled: the required test job runs make doccheck on such a change, and the other jobs still pass at once. Adds build piece 6 (not built) and its reviewer check. No other rule in the section changes.'
+    at: 2026-12-19T03:33:54.610012Z
+    reason: 'Approved amendment-aa70773f from the developer on yoyodyne-ifd.429.233: at main 2a63080a candidate pull requests are not opened as drafts, so the section''s claim that the draft rules were built was untrue. It now says they are not built and names the item that builds them.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-18T23:22:00.667554Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6326, for document-6326.1 under the automatic approval policy
+    at: 2026-12-19T03:33:54.610012Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6371, for document-6371.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -224,4 +224,10 @@ A reviewer can check:
 
 # What is built
 
-The draft pull request rules, the direct merge after reading `main`, the reading of GitHub's required checks for the exact candidate, the one rerun of a check that never started, and the refusal of queue mode where GitHub's own merge queue is required are in the code this design covers at main 54173112. The trial's build piece is not: at that commit `.github/workflows/ci.yml` installs `bd` only in the `getting-started` job, not in the `test` job. The rest of this design's text was copied from the queue's earlier design, integration through a merge queue, at the same commit, read whole; that design's evidence notes were not carried here or into [the merge queue design](merge-queue-design.md).
+The direct merge after reading `main`, the reading of GitHub's required checks for the exact candidate, the one rerun of a check that never started, and the refusal of queue mode where GitHub's own merge queue is required are in the code this design covers at main 54173112.
+
+The draft pull request rules are not built. At main 2a63080a both places that open a merge-queue candidate's pull request, `internal/orchestrator/mergequeuepromotion.go` and `internal/orchestrator/mergequeuequick.go`, open an ordinary pull request that is ready for review; only the separate push for GitHub's checks before review opens a draft. Opening every candidate's pull request as a draft and marking it ready only as the harness merges it is built by the draft pull request item (yoyodyne-ifd.429.233).
+
+The trial's build piece is not built: at main 2a63080a `.github/workflows/ci.yml` still installs `bd` only in the `getting-started` job, not in the `test` job.
+
+The rest of this design's text was copied from the queue's earlier design, integration through a merge queue, at main 54173112, read whole; that design's evidence notes were not carried here or into [the merge queue design](merge-queue-design.md).
