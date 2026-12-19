@@ -685,6 +685,11 @@ type preparedChat struct {
 	// upkeep conversation alone (docupkeep.go).
 	spendPhase       runstate.SpendPhase
 	writesPerMessage int
+	// unbriefed opens the conversation with no briefing gathered, for a caller
+	// that takes no turn in it: the scheduler offering a conversation's
+	// held-back document writes (documentoffers.go), which must not list the
+	// tracker for a picture nobody reads.
+	unbriefed bool
 }
 
 // definitionCapabilities is the capability set a conversation is held to where
@@ -974,9 +979,12 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 	}
 
 	ground := newConversationGround(parts, role)
-	briefing, err := ground.Gather(ctx)
-	if err != nil {
-		return nil, err
+	var briefing chat.Briefing
+	if !p.unbriefed {
+		briefing, err = ground.Gather(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	for _, problem := range briefing.Problems {
 		fmt.Fprintf(stderr, "warning: %s\n", problem)

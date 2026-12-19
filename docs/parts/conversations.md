@@ -67,6 +67,7 @@ Rules 1 to 6 are stated as the chats folder's own map states them; the conversat
 - The durable conversation record and the event log, kept by the run state.
 - The tracker, which it reads and writes on the role's behalf.
 - The document publisher and the merge queue, which carry a confirmed document to the target branch and return a refused one to its owner.
+- The scheduler, whose watching session runs a conversation's document step with no turn and no provider call, at most every five minutes, for a conversation holding a document something held back (`internal/orchestrator/documentoffers.go`, `internal/cli/documentoffers.go`). It takes the conversation's hold without waiting, and opens it with no briefing gathered.
 - The spending decision, which grants each turn, and is asked again with the operator's pause read immediately before every provider attempt the turn makes: the first, a move to the fallback, a retry after a wait or for size, and the reading helper's call. A side thread's turn and the answer to another role's question ask the same way before each attempt, the fallback included. An attempt already running when the pause is placed finishes.
 - The recurring triggers in the orchestrator and the command line, which open a pass, wake the role and record misses.
 - The reading helper, MCP calls, run inspection and factory health observations, each carried out when a role asks for one.

@@ -110,7 +110,8 @@ merged, say. A hold delays only the sending. The document is written, kept in
 the conversation's record ready to send, and noted on the items it answers like
 any other; it is not put to you, and the role is told it is held and why. At
 the first message in that conversation after the named item closes — a
-recurring pass's message counts — the harness checks its links again, against
+recurring pass's message counts — or at a watching session's first offer of
+it after then (below), whichever comes first, the harness checks its links again, against
 the target branch as it stands then rather than the checkout it was written
 from. Just after a change lands through GitHub the local target branch can still
 be behind it, so the check reads the local branch where it holds the commit the
@@ -134,6 +135,30 @@ stay held, the role is told why, and they are sent as the waiting ones settle. A
 an item whose finished document is held is *held for sending*, not ruled; see
 [the status line for recurring passes](../reading-where-things-stand.md#recurring-passes-over-conversation-work).
 
+**A watching session offers a held-back document without waiting for a
+message.** A document held back by something other than you — its earlier
+revision or another copy still being published, its owner's hold until an item
+closes, every waiting place taken, or a hold after returned runs the development
+manager has since released — is otherwise looked at again only when its
+conversation next takes a message, which may be hours away. So a watching
+session (`yoyo work --watch`, which `yoyo start` runs) offers each conversation
+holding such a document at its pulls, at most once every five minutes: it takes
+the conversation's hold without waiting for it, opens the conversation with no
+call to the AI provider and no turn, runs the same step a message starts with,
+saves the conversation, and puts it down. A document nothing holds back any
+more is confirmed and its reviewed run started, or it joins the documents
+waiting for a document landing, exactly as at a message; one that still waits
+stays as it was. A conversation in the middle of a turn is skipped and offered
+at the next pull, since that turn's message runs the same step. A document whose
+kind, or the project's integration setting, puts it to you is left for you, as a
+message leaves it. What became of each document is told to the role at its next
+turn, as before; nothing wakes the role for it. Your pause, the intake hold,
+and a session draining to restart onto a new build hold the offers back, as
+they hold back the documents waiting for a landing, and the time of each
+conversation's last offer is kept only in the session's memory, so a restarted
+session offers each at its first pull. The design is
+[sending a waiting document without waiting for its writer's next turn](../../designs/confirming-waiting-documents.md).
+
 This also applies to documents already waiting in a conversation's store:
 when that conversation resumes, the harness uses their saved identities and
 content before asking the role to write anything else. Confirmation and the
@@ -143,8 +168,8 @@ the same run rather than losing the document or landing it twice.
 Each role keeps one waiting revision per document, and at most eight waiting
 documents. A ninth is not refused: the harness keeps it, counted with the held
 documents among the four it keeps apart, tells the role it is kept and does not
-need writing again, and sends it at the first message after one of the eight is
-settled. Only a document beyond both limits is refused, with that reason, and
+need writing again, and sends it at the first message, or a watching
+session's first offer, after one of the eight is settled. Only a document beyond both limits is refused, with that reason, and
 nothing is recorded. A new
 revision of a document already waiting takes that document's place rather than
 another, and where it goes depends on the revision before it:
@@ -379,7 +404,8 @@ and must revise its plan, and its next revision of the document is kept, unsent,
 for the development manager. Her list and `yoyo status` say which document it is,
 who wrote it, and why it is held. She decides it with the `held_document` action
 in her conversation: `release` starts one reviewed run of that revision, at the
-writer's next message, and `decline` sends nothing. The decision and its reason
+writer's next message or a watching session's next offer of it, whichever comes
+first, and `decline` sends nothing. The decision and its reason
 are recorded on the revision, and the writer is told at their next turn. If the
 released run is returned, the next revision is held again. You are not asked, and
 `approve` and `decline` are refused on a held revision. Her decision is refused,

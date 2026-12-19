@@ -287,7 +287,11 @@ publisher refuses outright back to the operator, keeps one whose run could
 not start for the next message, and tells the role once of one waiting for a
 developer slot, which the scheduler starts as a slot frees
 (`internal/orchestrator/scheduledocuments.go`); none of these stops the
-operator's message. A document carrying a hold
+operator's message. A watching session also runs `PublishDocuments` with no
+turn, for a conversation holding a write that is not yet confirmed, at most
+every five minutes (`internal/orchestrator/documentoffers.go`), so a write
+something held back is sent once nothing does, without its writer's next
+message. A document carrying a hold
 on sending (`sendinghold.go`) is kept ready to send, not put to the operator,
 and checked at each `PublishDocuments` until the work item the hold names
 closes (`liftedHold`); its links are then checked against the target branch's
