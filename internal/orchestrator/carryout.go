@@ -935,10 +935,12 @@ func (c CarryOut) RecordUnattempted(ctx context.Context, poll time.Duration, pas
 			// An attempt already made is left to stand, except across a parking or
 			// the named epics: an item held by either is never attempted, so no later
 			// attempt replaces what an earlier one was told, and a released one held
-			// back for something else must stop naming what held it. A permanent
+			// back for something else must stop naming what held it. So is a wait on
+			// the operator's pause or the intake hold once the pass holds the
+			// decision back for something else (switchNoLongerHolds). A permanent
 			// refusal stands.
 			itemWait := standing.Cause == "" && (heldByItsItem(standing.Gate) || heldByItsItem(held.gate))
-			if (!standing.Unattempted && !itemWait) || (standing.Gate == held.gate && standing.Refusal == strings.TrimSpace(held.why)) {
+			if (!standing.Unattempted && !itemWait && !c.switchNoLongerHolds(standing)) || (standing.Gate == held.gate && standing.Refusal == strings.TrimSpace(held.why)) {
 				continue
 			}
 		}
@@ -972,6 +974,31 @@ func (c CarryOut) RecordUnattempted(ctx context.Context, poll time.Duration, pas
 		written = append(written, account)
 	}
 	return written, errors.Join(problems...)
+}
+
+// switchNoLongerHolds reports a standing finding that says the decision waits on
+// the operator's pause or the intake hold, about a decision a pass has now held
+// back for something else. A pass attempts a decision while either switch is
+// shut, so that the switch's refusal is what the item says; one it passes over
+// instead found the switch open, or something else in the way first. Left to
+// stand, the finding would go on saying the decision waits on a switch that has
+// been lifted, while what keeps it back — ready work that outranks its item, or
+// no slot free — is said nowhere the development manager reads. The pause is
+// read again here, where it can be, so a finding about a pause still in place
+// is never replaced.
+func (c CarryOut) switchNoLongerHolds(standing runstate.TriageCarryOut) bool {
+	if standing.Cause != "" || !standing.Waiting {
+		return false
+	}
+	switch standing.Gate {
+	case runstate.TriageGateSpendingPause:
+		_, held, err := c.paused()
+		return err == nil && !held
+	case runstate.TriageGateIntakeHold:
+		return true
+	default:
+		return false
+	}
 }
 
 // heldByItsItem reports a reason that holds the decision's item rather than its
