@@ -16,8 +16,8 @@ const namedLine = "named first for the architect's next pass by the Lead Product
 // leading it, as the command line's reader hands it.
 type namedWork struct{ waitingWork }
 
-func (w namedWork) Read(ctx context.Context, role domain.AgentRole, standing StandingRulings) (ConversationWorkReading, error) {
-	reading, err := w.waitingWork.Read(ctx, role, standing)
+func (w namedWork) Read(ctx context.Context, role domain.AgentRole, standing StandingRulings, _ CarriedWaits) (ConversationWorkReading, error) {
+	reading, err := w.waitingWork.Read(ctx, role, standing, nil)
 	reading.Named = "## Take these first\n\n- yoyodyne-9k1y.22: " + namedLine + "\n"
 	return reading, err
 }

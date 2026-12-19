@@ -142,8 +142,24 @@ account says which items it left and why in its `left` entries; an item it
 neither acted on in the tracker nor named in a finding it acted on is not taken.
 A pass recorded before passes carried this, and a program manager instance's
 pass, which is handed no such list, say nothing about it.
+
+Items the harness listed apart from the work to take, because each waits only
+on its own open child items or on the harness sending its document
+([reading where things stand](reading-where-things-stand.md) says which), are
+said after it and never counted as handed: `listed 1 item apart from the work to
+take, needing no decision while it waits: <item-id> (P1) waits on its open
+child items <child-id>`. A pass handed nothing else says only that. Such an item
+needed no `left` entry, so it is never written as not taken.
+
 `--json` carries, on each delivered item, `held_outside` where the tracker said
-something outside the role holds it, `left_in_a_row` on a first item the pass
+something outside the role holds it, or what an item listed apart waits on;
+`apart` on an item listed apart, which follows the work to take;
+`waits_on_children`, naming the pass whose `left` entry said the item waits on
+its own open child items, with `open_children` (the children open then, joined
+by a comma and a space, at most ten) and `more_open_children` (how many more);
+`waits_on_dropped` where a `left` entry said so of an item with no open child,
+so the word was dropped, and `waits_on_dropped_told` where a later turn of the
+same pass was told so; `left_in_a_row` on a first item the pass
 left, `settled` (`decided` or `asked`) on an item the pass decided or asked
 about, `sent_back` on the pass that was sent back to do that,
 `note_repeated` on a first item the pass left for the reason the note on it

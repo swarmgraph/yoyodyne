@@ -179,6 +179,11 @@ out: 1 refused, 1 unattempted* — because the two are fixed in different places
 A re-run held back because the item is parked is neither: it is written down at
 the next pass as waiting on the unparking, in place of any earlier wait, it is
 not put ahead of the walk, and `yoyo status` counts the item as parked work.
+A decision last refused by your pause or your intake hold and then held back for
+something else once it lifts, such as ready work that outranks its item, is
+written down as unattempted with that reason in place of the wait, so her docket
+stops saying it waits on a pause that has already lifted. While the pause or
+hold still stands, the wait stays as it is.
 A fresh run or a repair held back because its item is
 [outside the epics you named](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on) is
 neither as well: it is written down at the next pass as waiting on those epics,

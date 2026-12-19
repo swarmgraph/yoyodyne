@@ -414,7 +414,16 @@ type Left struct {
 	Item string `json:"item"`
 	// Reason is why the pass did not take it.
 	Reason string `json:"reason"`
+	// WaitsOn is LeftWaitsOnChildren where the role says the item waits only on
+	// its own open child items, and empty otherwise. The harness keeps the word
+	// only for an item with an open child, and then lists the item apart from
+	// the work to take until its last open child closes
+	// (docs/designs/waiting-apart-in-a-pass.md).
+	WaitsOn string `json:"waits_on,omitempty"`
 }
+
+// LeftWaitsOnChildren is the one value a "left" entry's waits_on may take.
+const LeftWaitsOnChildren = "children"
 
 // Validate reports every contract violation in the entry at once.
 func (l Left) Validate() error {
@@ -431,6 +440,9 @@ func (l Left) Validate() error {
 	case len(reason) > maxLeftBytes:
 		problems = append(problems, fmt.Errorf("reason is %d bytes, limit is %d", len(reason), maxLeftBytes))
 	}
+	if waits := strings.TrimSpace(l.WaitsOn); waits != "" && waits != LeftWaitsOnChildren {
+		problems = append(problems, fmt.Errorf("waits_on is %q, and the only value it takes is %q", waits, LeftWaitsOnChildren))
+	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid left item: %w", err)
 	}
@@ -441,14 +453,27 @@ func (l Left) Validate() error {
 // where it gives none. A later entry for the same item stands over an earlier
 // one, as a later turn's status stands over an earlier turn's.
 func (r Result) LeftReason(item string) (string, bool) {
+	left, found := r.leftEntry(item)
+	return strings.TrimSpace(left.Reason), found
+}
+
+// LeftWaitingOnChildren reports whether the account's entry for the item says
+// it waits on its own open child items, read as LeftReason reads the reason.
+func (r Result) LeftWaitingOnChildren(item string) bool {
+	left, found := r.leftEntry(item)
+	return found && strings.TrimSpace(left.WaitsOn) == LeftWaitsOnChildren
+}
+
+func (r Result) leftEntry(item string) (Left, bool) {
 	item = strings.TrimSpace(item)
-	reason, found := "", false
+	var entry Left
+	found := false
 	for _, left := range r.Left {
 		if strings.TrimSpace(left.Item) == item {
-			reason, found = strings.TrimSpace(left.Reason), true
+			entry, found = left, true
 		}
 	}
-	return reason, found
+	return entry, found
 }
 
 // MaxAssumptions bounds how many assumptions one decision writes down. A
@@ -1106,6 +1131,8 @@ func LeftContract() string {
 		`Your block also carries "left": one entry for each item of the work waiting in your conversation that this pass did not take, starting with the first item in the order you were handed, at most ` + maxLeftText + ` in one turn:`,
 		"",
 		`"left":[{"item":"beads-id","reason":"why you did not take it on this pass, in a sentence"}]`,
+		"",
+		`Where you leave an item because it waits only on its own open child items, such as a coordinating item whose pieces are still being built, add "waits_on":"children" to its entry. The harness keeps that only for an item with at least one open child item, and then lists the item apart from your work to take, naming its open children, until the last of them closes; it comes back to your work to take on the next pass after that. Items listed apart need no entry here.`,
 		"",
 		`The harness judges which items you took from the tracker actions you took on them and from this block. Where the first item in the order is not taken, the harness writes a note on that item naming this pass and the time, with your reason or, where you gave none, "no reason given". A person reads that note, so write the reason for them.`,
 		"",

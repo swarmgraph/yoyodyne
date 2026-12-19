@@ -339,7 +339,7 @@ func tookRuled(id string, delivered []runstate.DeliveredWork, actedOn []string, 
 // and is the snapshots the pass records with any problem doing so.
 func (t Trigger) closingRulings(ctx context.Context, role domain.AgentRole, watch rulingWatch, took func(id string) bool) ([]runstate.RulingSnapshot, string) {
 	at := t.now()
-	work, err := t.ConversationWork.Read(ctx, role, nil)
+	work, err := t.ConversationWork.Read(ctx, role, nil, nil)
 	if err != nil {
 		return nil, fmt.Sprintf("the work waiting in the %s's conversation could not be read again once the pass was over, so the next pass is handed every item, its rulings included: %v", role.Title(), err)
 	}

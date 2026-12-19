@@ -82,9 +82,11 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 		Roles:              roleConversation{configPath: configPath, stderr: stderr, config: parts.config},
 		MissingReportLimit: parts.config.Execution.MissingReportLimit(),
 		ConversationWork: sweepConversationWork{
-			items: withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls),
-			roots: documentRoots(parts.config.Product, parts.repository),
-			homes: documentHomes(parts.config.Product),
+			items:         withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls),
+			roots:         documentRoots(parts.config.Product, parts.repository),
+			homes:         documentHomes(parts.config.Product),
+			runs:          parts.store,
+			conversations: publicationConversations(parts),
 		},
 		// Where the note goes on an item first in a pass's order that the pass
 		// did not take, so the item itself says it was passed over.
@@ -350,6 +352,24 @@ type sweepConversationWork struct {
 	// the snapshot of a ruling that stands (orchestrator/standingrulings.go).
 	roots []string
 	homes []string
+	// runs is where whether the harness holds a publication item's document from
+	// being sent is read (orchestrator.PublicationHeld); without it every
+	// publication item is listed as work to take.
+	runs orchestrator.PublicationRuns
+	// conversations is where a document its role holds until a named item
+	// closes, or kept until a waiting place frees, is read; nil asks neither.
+	conversations orchestrator.PublicationConversations
+}
+
+// publicationConversations is the conversations' records, read for a
+// publication item's document held on one, and nil where they cannot be
+// opened, which leaves those holds unasked and the item listed as work.
+func publicationConversations(parts components) orchestrator.PublicationConversations {
+	store, err := runstate.NewConversationStore(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	return store
 }
 
 // documentRoots is where an item's cited documents may be: the project's
@@ -371,8 +391,11 @@ func documentHomes(product config.Product) []string {
 // order it names them: the section lists at most contextbundle's bound, and
 // the pass is judged against what it was shown rather than what it was not.
 // For a role that keeps standing rulings, an item whose ruling stands is left
-// out of both and named in Standing.
-func (w sweepConversationWork) Read(ctx context.Context, role domain.AgentRole, standing orchestrator.StandingRulings) (orchestrator.ConversationWorkReading, error) {
+// out of both and named in Standing. An item that waits only on its own open
+// child items, as its role said on the pass carried names, or a publication
+// item whose document the harness holds from being sent, is listed apart from
+// the work to take and recorded after it (docs/designs/waiting-apart-in-a-pass.md).
+func (w sweepConversationWork) Read(ctx context.Context, role domain.AgentRole, standing orchestrator.StandingRulings, carried orchestrator.CarriedWaits) (orchestrator.ConversationWorkReading, error) {
 	items, err := w.items.List(ctx, "")
 	if err != nil {
 		problem := fmt.Errorf("read the work waiting in the %s's conversation: %w", role.Title(), err)
@@ -399,22 +422,80 @@ func (w sweepConversationWork) Read(ctx context.Context, role domain.AgentRole, 
 		}
 		waiting = kept
 	}
-	reading.Section = contextbundle.ConversationWorkSection(role, waiting, "")
-	reading.Named = contextbundle.ConversationWorkNamed(role, waiting)
 	unfinished := map[string]struct{}{}
+	children := map[string][]string{}
 	for _, item := range items {
 		if item.Status != "closed" {
 			unfinished[item.ID] = struct{}{}
+			if parent := strings.TrimSpace(item.Parent); parent != "" {
+				children[parent] = append(children[parent], item.ID)
+			}
 		}
 	}
-	for _, item := range contextbundle.ConversationWorkListed(waiting) {
+	for parent := range children {
+		slices.Sort(children[parent])
+	}
+	toTake, apart, says, entries := w.apart(role, waiting, carried, children)
+	reading.Section = contextbundle.ConversationWorkSectionApart(role, toTake, says, apart, "")
+	reading.Named = contextbundle.ConversationWorkNamed(role, toTake)
+	reading.OpenChildren = map[string][]string{}
+	for _, item := range contextbundle.ConversationWorkListed(toTake) {
 		delivered := runstate.DeliveredWork{ID: item.ID, Priority: item.Priority, HeldOutside: heldOutside(item, unfinished)}
 		if named := item.FirstInPassOf(role); named != nil {
 			delivered.NamedFirst = named.Line()
 		}
+		if open := children[item.ID]; len(open) > 0 {
+			reading.OpenChildren[item.ID] = open
+		}
 		reading.Items = append(reading.Items, delivered)
 	}
+	for _, waits := range contextbundle.ConversationWorkApartListed(apart) {
+		reading.Items = append(reading.Items, entries[waits.Item.ID])
+	}
 	return reading, nil
+}
+
+// apart splits the waiting work into the work to take and the items listed
+// apart from it, with the line said under an item back in the work to take and
+// the pass record's entry for each item listed apart. An item named first for
+// this pass is always work to take, because naming it asks for this pass's step.
+func (w sweepConversationWork) apart(role domain.AgentRole, waiting []beads.WorkItem, carried orchestrator.CarriedWaits, children map[string][]string) ([]beads.WorkItem, []contextbundle.WaitingApart, map[string]string, map[string]runstate.DeliveredWork) {
+	var toTake []beads.WorkItem
+	var apart []contextbundle.WaitingApart
+	says := map[string]string{}
+	entries := map[string]runstate.DeliveredWork{}
+	for _, item := range waiting {
+		if item.FirstInPassOf(role) != nil {
+			toTake = append(toTake, item)
+			continue
+		}
+		if word, said := carried[item.ID]; said {
+			if open := children[item.ID]; len(open) > 0 {
+				bounded, more := runstate.BoundedChildren(open)
+				entry := runstate.DeliveredWork{ID: item.ID, Priority: item.Priority, Apart: true,
+					WaitsOnChildren: word.WaitsOnChildren, OpenChildren: bounded, MoreOpenChildren: more}
+				entry.HeldOutside = orchestrator.WaitsOnChildrenSays(entry.Children(), more)
+				entries[item.ID] = entry
+				apart = append(apart, contextbundle.WaitingApart{Item: item, WaitsOn: entry.HeldOutside})
+				continue
+			}
+			says[item.ID] = orchestrator.ChildrenClosedSays(word)
+		}
+		if filed, found := orchestrator.DocumentFiledWrite(item.Notes); found && w.runs != nil {
+			held, err := orchestrator.PublicationHeld(w.runs, w.conversations, item.ID, filed)
+			switch {
+			case err != nil:
+				says[item.ID] = strings.TrimSpace(says[item.ID] + " Whether the harness holds its document from being sent could not be read, so it is listed here: " + err.Error())
+			case held != "":
+				entry := runstate.DeliveredWork{ID: item.ID, Priority: item.Priority, Apart: true, HeldOutside: held}
+				entries[item.ID] = entry
+				apart = append(apart, contextbundle.WaitingApart{Item: item, WaitsOn: held})
+				continue
+			}
+		}
+		toTake = append(toTake, item)
+	}
+	return toTake, apart, says, entries
 }
 
 // citedContents is the documents an item cites by file, as they stand in every
@@ -1671,30 +1752,52 @@ func describeDelivered(recorded runstate.Sweep) string {
 		return ""
 	}
 	answered := recorded.Turns > 0 && recorded.Result != nil
-	var named []string
-	for index, item := range recorded.Delivered {
-		if index == maxRenderedDelivered {
-			named = append(named, fmt.Sprintf("and %d further", len(recorded.Delivered)-index))
-			break
+	var toTake, apart []runstate.DeliveredWork
+	for _, item := range recorded.Delivered {
+		if item.Apart {
+			apart = append(apart, item)
+		} else {
+			toTake = append(toTake, item)
 		}
-		state := "taken"
-		switch {
-		case item.Taken:
-		case !answered:
-			state = "not acted on, and no account says why"
-		case item.Reason != "":
-			state = "NOT TAKEN — " + item.Reason
-		default:
-			state = "NOT TAKEN — no reason given"
+	}
+	var said []string
+	if len(toTake) > 0 {
+		var named []string
+		for index, item := range toTake {
+			if index == maxRenderedDelivered {
+				named = append(named, fmt.Sprintf("and %d further", len(toTake)-index))
+				break
+			}
+			state := "taken"
+			switch {
+			case item.Taken:
+			case !answered:
+				state = "not acted on, and no account says why"
+			case item.Reason != "":
+				state = "NOT TAKEN — " + item.Reason
+			default:
+				state = "NOT TAKEN — no reason given"
+			}
+			named = append(named, fmt.Sprintf("%s (P%d) %s", item.ID, item.Priority, state))
 		}
-		named = append(named, fmt.Sprintf("%s (P%d) %s", item.ID, item.Priority, state))
+		said = append(said, fmt.Sprintf("handed %s of the work waiting in the %s's conversation, in order: %s",
+			plural(len(toTake), "item", "items"), recorded.Role.Title(), strings.Join(named, "; ")))
 	}
-	noun := "items"
-	if len(recorded.Delivered) == 1 {
-		noun = "item"
+	if len(apart) > 0 {
+		// Items listed apart from the work to take needed no "left" entry, so
+		// they are said apart, with what each waits on, never as left.
+		var named []string
+		for index, item := range apart {
+			if index == maxRenderedDelivered {
+				named = append(named, fmt.Sprintf("and %d further", len(apart)-index))
+				break
+			}
+			named = append(named, fmt.Sprintf("%s (P%d) %s", item.ID, item.Priority, item.HeldOutside))
+		}
+		said = append(said, fmt.Sprintf("listed %s apart from the work to take, needing no decision while it waits: %s",
+			plural(len(apart), "item", "items"), strings.Join(named, "; ")))
 	}
-	return fmt.Sprintf("handed %d %s of the work waiting in the %s's conversation, in order: %s",
-		len(recorded.Delivered), noun, recorded.Role.Title(), strings.Join(named, "; "))
+	return strings.Join(said, "; and ")
 }
 
 // describeRulingsStanding says which waiting items a pass was not handed

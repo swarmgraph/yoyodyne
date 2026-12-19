@@ -683,19 +683,63 @@ const MaxSweepDelivered = 200
 // NamedFirst is, on an item the Lead Product Manager named for this pass to
 // take first (beads.PassFirst), the line saying who named it, when, and why.
 // Such items lead the order, so a pass that left one is what status names.
+//
+// Apart marks an item listed apart from the work to take, because it waits only
+// on its own open child items or on the harness sending its document
+// (docs/designs/waiting-apart-in-a-pass.md); its HeldOutside says what it waits
+// on, so it is never counted as left. Such items follow the work to take, and a
+// pass handed only them has no first item (FirstDelivered).
+//
+// WaitsOnChildren names the pass whose account said, in its "left" entry, that
+// the item waits on its own open child items, and OpenChildren are those
+// children as this pass found them, joined by a comma and a space, at most
+// MaxOpenChildren with
+// MoreOpenChildren counting the rest. The harness carries the word to the next
+// pass's entry while any child is open. WaitsOnDropped marks a "left" entry that
+// said so of an item with no open child: the word was dropped, the entry stands
+// as an ordinary left entry, and the role is told at its next turn: a further
+// turn of the same pass where it had one (WaitsOnDroppedTold), and the task's
+// next pass otherwise.
 type DeliveredWork struct {
-	ID             string `json:"id"`
-	Priority       int    `json:"priority"`
-	Taken          bool   `json:"taken,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-	HeldForSending string `json:"held_for_sending,omitempty"`
-	HeldOutside    string `json:"held_outside,omitempty"`
-	Settled        string `json:"settled,omitempty"`
-	LeftInARow     int    `json:"left_in_a_row,omitempty"`
-	SentBack       bool   `json:"sent_back,omitempty"`
-	NoteRepeated   bool   `json:"note_repeated,omitempty"`
-	NoteUnwritten  bool   `json:"note_unwritten,omitempty"`
-	NamedFirst     string `json:"named_first,omitempty"`
+	ID                 string `json:"id"`
+	Priority           int    `json:"priority"`
+	Taken              bool   `json:"taken,omitempty"`
+	Reason             string `json:"reason,omitempty"`
+	HeldForSending     string `json:"held_for_sending,omitempty"`
+	HeldOutside        string `json:"held_outside,omitempty"`
+	Settled            string `json:"settled,omitempty"`
+	LeftInARow         int    `json:"left_in_a_row,omitempty"`
+	SentBack           bool   `json:"sent_back,omitempty"`
+	NoteRepeated       bool   `json:"note_repeated,omitempty"`
+	NoteUnwritten      bool   `json:"note_unwritten,omitempty"`
+	NamedFirst         string `json:"named_first,omitempty"`
+	Apart              bool   `json:"apart,omitempty"`
+	WaitsOnChildren    string `json:"waits_on_children,omitempty"`
+	OpenChildren       string `json:"open_children,omitempty"`
+	MoreOpenChildren   int    `json:"more_open_children,omitempty"`
+	WaitsOnDropped     bool   `json:"waits_on_dropped,omitempty"`
+	WaitsOnDroppedTold bool   `json:"waits_on_dropped_told,omitempty"`
+}
+
+// MaxOpenChildren bounds how many open child items one delivered entry names.
+const MaxOpenChildren = 10
+
+// BoundedChildren is children held to MaxOpenChildren and joined as
+// OpenChildren keeps them, with the count of the rest. They are kept as one
+// string so an entry stays comparable.
+func BoundedChildren(children []string) (string, int) {
+	if len(children) <= MaxOpenChildren {
+		return strings.Join(children, ", "), 0
+	}
+	return strings.Join(children[:MaxOpenChildren], ", "), len(children) - MaxOpenChildren
+}
+
+// Children is OpenChildren as a list.
+func (d DeliveredWork) Children() []string {
+	if strings.TrimSpace(d.OpenChildren) == "" {
+		return nil
+	}
+	return strings.Split(d.OpenChildren, ", ")
 }
 
 // What a pass did about an item it was told not to leave again.
@@ -787,12 +831,25 @@ func PassedOverRepeats(passes []Sweep, task, id string) (LeftAgain, bool) {
 }
 
 // FirstDelivered is the item first in the order the pass was handed, and false
-// where it was handed none.
+// where it was handed none. Items listed apart follow the work to take, so a
+// pass handed only those was handed nothing to take first.
 func (s Sweep) FirstDelivered() (DeliveredWork, bool) {
-	if len(s.Delivered) == 0 {
+	if len(s.Delivered) == 0 || s.Delivered[0].Apart {
 		return DeliveredWork{}, false
 	}
 	return s.Delivered[0], true
+}
+
+// ToTake counts the items the pass was handed as work to take, leaving out
+// those listed apart from it.
+func (s Sweep) ToTake() int {
+	count := 0
+	for _, item := range s.Delivered {
+		if !item.Apart {
+			count++
+		}
+	}
+	return count
 }
 
 // Waited is how long the pass stood due before it was taken, and false where
