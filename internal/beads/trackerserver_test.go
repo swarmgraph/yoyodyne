@@ -294,7 +294,7 @@ func TestARehearsalPassesOnAStoreHoldingTheServersLinkAndNoOther(t *testing.T) {
 func TestAMeasurementIsNotHeldBackByTheServer(t *testing.T) {
 	t.Parallel()
 	project, store := liveStore(t)
-	bd := &fakeTracker{shrinkTo: map[string]int{"gc": 2048, "compact": 1024, "flatten": 512}}
+	bd := &fakeTracker{shrinkTo: map[string]int{"gc": 2048}}
 	server, person := StoreHolder{PID: 4242, Command: "dolt sql-server"}, StoreHolder{PID: 777, Command: "bd list"}
 	recordServer(t, store, ServerRecord{State: ServerRunning, PID: server.PID, Port: 1, Credentials: "/c"})
 	if err := os.Symlink(t.TempDir(), filepath.Join(store, serverLinkPath)); err != nil {

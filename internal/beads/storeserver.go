@@ -43,9 +43,9 @@ import (
 //     it changed, and the tables it changed them in.
 //
 // The server is started on a second copy, made from the measurement's own copy
-// before the cleanup and the squashes run on that one, so nothing the server
-// does to its data directory reaches the figures of the stages, and so the
-// history is read before any squash removes it. bd is run there with server
+// before the cleanup runs on that one, so nothing the server does to its data
+// directory reaches the figures of the stages, and so the history is read as
+// the live store holds it. bd is run there with server
 // mode turned on and every variable that could point it at another data
 // directory or a server shared between projects taken out (Client.environment),
 // and a server whose data directory bd names outside the second copy is
