@@ -436,9 +436,21 @@ func (d conversationDocketLog) Close(_ context.Context, closure chat.DocketClosu
 		}
 		revisit = decidedAt.Add(d.revisitAfter)
 	}
-	// The run's open entries: an entry a standing decision already settled is not
-	// this one's; one whose decision has lapsed is, because that entry is a
-	// question again and this is the answer to it.
+	// What is recorded on each entry, less its key and whose it is.
+	decided := triage.Closure{
+		Decision:     closure.Decision,
+		Reason:       closure.Reason,
+		DecidedBy:    closure.DecidedBy,
+		ClosedAt:     decidedAt,
+		RevisitAfter: revisit,
+		WaitsOn:      waitsOn,
+	}
+	// The run's open entries: one whose decision has lapsed is, because that
+	// entry is a question again and this is the answer to it. So is one a decision
+	// of hers still holds over, because the latest decision recorded about a stop
+	// is the one the docket shows and the harness acts on: a later wait replaces
+	// an earlier one, whatever that one waited on (runstate.RoleDecisionReplaces
+	// says when one does not). An entry the harness settled is not this one's.
 	//
 	// A decision naming no run is about an item's entries that name none, and
 	// answers only those of its classes: there is no run whose other entries it
@@ -446,7 +458,7 @@ func (d conversationDocketLog) Close(_ context.Context, closure chat.DocketClosu
 	var open []triage.Entry
 	answers := false
 	for _, entry := range entries {
-		if entry.RunID != closure.RunID || (entry.Closed != nil && entry.Closed.Holds(decidedAt)) {
+		if entry.RunID != closure.RunID || (entry.Closed != nil && entry.Closed.Holds(decidedAt) && !runstate.RoleDecisionReplaces(decided, *entry.Closed)) {
 			continue
 		}
 		if closure.RunID == "" && (entry.WorkItemID != closure.WorkItemID || !slices.Contains(closure.Classes, entry.Class)) {
@@ -464,19 +476,13 @@ func (d conversationDocketLog) Close(_ context.Context, closure chat.DocketClosu
 	closed := 0
 	var problems []error
 	for _, entry := range open {
-		took, err := d.store.Close(triage.Closure{
-			SchemaVersion: triage.ClosureSchemaVersion,
-			Key:           entry.Key,
-			ProductID:     entry.ProductID,
-			RunID:         entry.RunID,
-			WorkItemID:    entry.WorkItemID,
-			Decision:      closure.Decision,
-			Reason:        closure.Reason,
-			DecidedBy:     closure.DecidedBy,
-			ClosedAt:      decidedAt,
-			RevisitAfter:  revisit,
-			WaitsOn:       waitsOn,
-		})
+		recorded := decided
+		recorded.SchemaVersion = triage.ClosureSchemaVersion
+		recorded.Key = entry.Key
+		recorded.ProductID = entry.ProductID
+		recorded.RunID = entry.RunID
+		recorded.WorkItemID = entry.WorkItemID
+		took, err := d.store.Decide(recorded)
 		if err != nil {
 			if entry.RunID == "" {
 				problems = append(problems, fmt.Errorf("close the docket entry of an attempt at %s: %w", entry.WorkItemID, err))
