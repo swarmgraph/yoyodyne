@@ -566,6 +566,7 @@ func buildComponents(configPath string) (components, error) {
 	if err != nil {
 		return components{}, err
 	}
+	docket = docket.WithStuckMergeAge(cfg.Triage.StuckMergeAge.Duration())
 	mergeQueues, err := runstate.NewMergeQueueStore(stateRoot, cfg.Product.ID)
 	if err != nil {
 		return components{}, err
