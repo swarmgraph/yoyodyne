@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: conversations
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T04:30:52.029216Z
-    reason: Design for the merge queue's review being shown the intake message (yoyodyne-dqwds), carrying the ruling already in 'What is enforced in code' into section 3 with how it is built; also replaces a pointer to an example with plain words.
+    at: 2026-12-20T05:46:07.224484Z
+    reason: 'yoyodyne-ifd.435.55: decides amendment 70570314. An unanswered question''s three- and seven-day times live on the intake record and are checked by the intake pass, not as a follow-up; the reminder to whoever the question waits on stays the report''s own follow-up. No other part of section 7 changes.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-20T04:30:52.029216Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6485, for document-6485.1 under the automatic approval policy
+    at: 2026-12-20T05:46:07.224484Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6489, for document-6489.1 under the automatic approval policy
 ---
 # Scheduled message intake
 
@@ -250,10 +250,14 @@ Both go only by direct message, or on the line listing what needs him where Slac
 
 **His answer.** He answers with `yoyo intake answer <number> ignore` or `yoyo intake answer <number> start <rule>`, for a question on either route, and for a message already ended as ignored. The piece that adds answering from Slack reads the Slack design first. An answer picks only from ignore and the rules the document holds now, so it cannot start work no rule allows. Starting then goes through section 5. Anything further he says about the rules goes to the Lead Product Manager as any direction does.
 
-**An unanswered question holds only its own message.** It holds no query, no other message, and no developer slot. Its wait is recorded as a follow-up with these deadlines, whoever owns it:
+**An unanswered question holds only its own message.** It holds no query, no other message, and no developer slot. When the question is asked, the harness writes two times on the message's intake record, through the way that record is already saved: three days and seven days after the question was asked. The intake pass compares them with the clock on every run it already makes, whoever the question is waiting on:
 
 - **After three days,** if the rules have changed since the message was read, the reader reads it again, and a clear answer ends it. If the question still stands, it stays open.
 - **After seven days,** it ends as ignored, with the reason question unanswered, and the question is withdrawn. Nothing is reported for this beyond the count on `yoyo status`, because a person not answering is an answer of a kind. A late answer can still start the work.
+
+Whoever the question waits on is reminded the way any report is. The question on her list is a report addressed to her, kept by the follow-up whose check is that its handling is recorded. A question reserved for him is a request naming him, kept by the follow-up for that step. Ending the question as ignored records its handling, which closes that follow-up.
+
+Ruled December 19, 2026, on amendment 70570314 from the run for piece 6 (yoyodyne-ifd.435.55). The earlier text said the wait was recorded as a follow-up with these deadlines. It is not one, for two reasons. No check on the follow-ups list says that a question was answered. And a follow-up's deadlines send work back to whoever has to act, while these two make the harness act on its own. Two times on a record that already exists, checked by a pass that already runs, add no record and no schedule. That meets the rule that new records of waiting work need a ruling. Rejected: a new follow-up check that a question was answered, because nothing runs most checks yet, and it would keep the same two times in a second place.
 
 **The limit on questions.** Past `questions_per_day`, a question waits unasked, and its seven days start only when it is asked. So a run of confusing messages cannot flood anyone.
 
