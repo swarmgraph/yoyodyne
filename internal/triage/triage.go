@@ -2600,6 +2600,16 @@ func (e Entry) renderIntegrationStop() string {
 		if waiting := strings.TrimSpace(stopped.Waiting); waiting != "" {
 			fmt.Fprintf(&rendered, "      The harness's resumption is %s.\n", waiting)
 		}
+	case e.integrationResumable() && e.finishMergeSetAside() != nil:
+		// The resume this stop would otherwise name is what the set-aside request
+		// was, so naming it here would send the reader to the verb the harness
+		// already declined; the next mover below says why.
+		stoppedBy := fmt.Sprintf("the environment stopped it at the %s phase — %s (%s)", stopped.Phase, stopped.Cause, title)
+		if stopped.Cause == CauseMergeQueueReleased {
+			stoppedBy = "the merge queue let it go without landing it, for something that says nothing about the change"
+		}
+		fmt.Fprintf(&rendered, "      Run %s's change is approved and %s, but your request to finish its merge was set aside because it no longer applies, so the run is not to be resumed; the next mover below says why. Nothing here is a verdict on the change, and this item's counters stay where the review left them.\n",
+			e.RunID, stoppedBy)
 	case e.integrationResumable():
 		fmt.Fprintf(&rendered, "      %s. Nothing here is a verdict on the change, and this item's counters stay where the review left them.\n",
 			ResumeIntegrationSays(e.RunID, stopped.Phase, stopped.Cause, title))
@@ -2692,6 +2702,14 @@ func (e Entry) renderNextMover() string {
 func (e Entry) nextMover() string {
 	gone := ""
 	if e.IntegrationStop != nil {
+		// A request to finish this run's merge that the harness set aside answers
+		// the stop: the resume named below is the request it declined, because
+		// another item carries the work or the item closed. So the line says that,
+		// with the harness's reason, rather than send the reader to resume it.
+		if setAside := e.finishMergeSetAside(); setAside != nil && e.integrationResumable() && !e.IntegrationStop.HarnessResumes {
+			return fmt.Sprintf("      Next mover: nobody — your request to finish this run's merge was set aside because it no longer applies, so the run is not to be resumed and nothing here needs a decision or a command: %s\n",
+				strings.TrimSuffix(strings.TrimSpace(setAside.Refusal), ".")+".")
+		}
 		if e.integrationResumable() && e.IntegrationStop.Cause == CauseMergeQueueReleased {
 			if e.IntegrationStop.HarnessResumes {
 				return "      Next mover: the harness — this change is approved and the merge queue let it go for something that says nothing about the change, so " + HarnessResumesWhen(CauseMergeQueueReleased) + "; nothing here needs a decision or a command.\n"
@@ -2787,6 +2805,18 @@ func (e Entry) nextMover() string {
 // of its run's change.
 func (e Entry) integrationResumable() bool {
 	return IntegrationResumable(e.Artifacts.Found, e.Artifacts.BranchRemoved)
+}
+
+// finishMergeSetAside is this entry's finding that the development manager's
+// request to finish its run's merge was set aside because it no longer
+// applies, and nil where there is none. A finding about another run's decision
+// is not one about this run's merge.
+func (e Entry) finishMergeSetAside() *CarryOut {
+	found := e.CarryOut
+	if !found.NoLongerApplies() || found.Decision != FinishMergeRequest || (found.RunID != "" && found.RunID != e.RunID) {
+		return nil
+	}
+	return found
 }
 
 // changeHeld is Found.Holds over what this entry last found of its run's

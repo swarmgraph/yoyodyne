@@ -864,6 +864,15 @@ func heldReasons(runs []runstate.State, escalated []runstate.Escalation, decided
 func stoppageHold(run, latest runstate.State, decided standing, found triage.Found) backlog.Hold {
 	preserved := found.Holds()
 	if run.IntegrationStop != nil && StoppageMover(run, &found, false) == MoverHarness {
+		// A request to finish the merge that the harness set aside answers the stop
+		// as the docket's next mover says it does (triage.Entry.renderNextMover):
+		// the resume is the request it declined, so the hold names nobody to resume
+		// it and gives the same reason. It still holds the item, so nothing pulls it
+		// fresh beside the item that carries its work, and it is decided because
+		// nothing about it is the development manager's to decide.
+		if why, setAside := run.FinishMergeSetAside(); setAside && !run.IntegrationStop.HarnessResumes() {
+			return backlog.Hold{Reason: setAsideIntegration(run, why), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
+		}
 		return backlog.Hold{Reason: stoppedIntegration(run, found, preserved), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
 	reading := decided.of(run.WorkItemID, run).carriedOutBy(run, latest)
@@ -1118,7 +1127,10 @@ func UnlandedAccount(run runstate.State) string {
 // reading the hold above takes and the docket's next mover says
 // (triage.Entry.renderNextMover), as a token rather than a sentence, so a
 // surface that has to weigh a stoppage by who moves next — the channel's
-// severity among them — asks it here instead of deriving it again.
+// severity among them — asks it here instead of deriving it again. A request
+// to finish the merge that the harness set aside still reads as the harness's
+// here, since nothing about it is the development manager's; the hold and the
+// docket's next mover then both say nobody is to resume the run, and why.
 //
 // found is what the repository held of the run's change, and nil where nothing
 // looked, which answers from the run's own removal flag.
@@ -1289,6 +1301,18 @@ func stoppedIntegration(run runstate.State, found triage.Found, preserved bool) 
 	default:
 		return account + " (" + whatWasFound(found) + ")"
 	}
+}
+
+// setAsideIntegration says why an item is held whose approved change the
+// environment stopped and whose request to finish its merge the harness set
+// aside because it no longer applies: nobody is to resume the run, and why,
+// in the reason written onto the request, the one the docket entry gives. The
+// fact that decides what anybody does comes first, for the reason
+// stoppedIntegration's account is ordered as it is.
+func setAsideIntegration(run runstate.State, why string) string {
+	return fmt.Sprintf(
+		"run %s stopped on it with its change approved, and the request to finish its merge was set aside because it no longer applies, so the run is not to be resumed and nobody needs to do anything: %s",
+		run.RunID, strings.TrimSuffix(strings.TrimSpace(why), "."))
 }
 
 // continuedStoppage says why an item whose stopped run left nothing behind is

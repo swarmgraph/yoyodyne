@@ -572,7 +572,7 @@ func (c CarryOut) recordNoLongerApplies(ctx context.Context, task CarryOutTask, 
 		if setter, ok := c.Integrations.(interface {
 			SetAside(context.Context, string, string) error
 		}); ok {
-			why := fmt.Sprintf("%s%s. %s", finishMergeSetAside, strings.TrimSpace(account), clears)
+			why := fmt.Sprintf("%s%s. %s", runstate.FinishMergeSetAsidePrefix, strings.TrimSpace(account), clears)
 			if err := setter.SetAside(ctx, task.RunID, why); err != nil {
 				carried.RecordProblem = fmt.Sprintf("and that could not be written onto run %s's request, so the next pass finds it again: %v", task.RunID, err)
 			}
@@ -625,27 +625,23 @@ func (c CarryOut) recordNoLongerApplies(ctx context.Context, task CarryOutTask, 
 	return carried
 }
 
-// finishMergeSetAside opens what is written onto a request to finish a merge
-// that was set aside because it no longer applies. The docket reads it back by
-// this opening (setAsideFinishMerge), so the development manager is told on the
-// run's entry, as she is of a repair or re-run set aside, even though the
-// request lives on the run rather than on the item's triage record.
-const finishMergeSetAside = "it was not carried out because it no longer applies: "
-
 // setAsideFinishMerge is the docket's finding for a run whose request to
 // finish its merge was set aside since the entry was recorded, and nil for
-// every other run.
+// every other run. The request lives on the run rather than on the item's
+// triage record, so it is read from the run (runstate's FinishMergeSetAside),
+// as the hold the other surfaces show reads it, and the development manager is
+// told on the run's entry as she is of a repair or re-run set aside.
 func setAsideFinishMerge(entry triage.Entry, run runstate.State) *triage.CarryOut {
+	why, setAside := run.FinishMergeSetAside()
 	asked := run.RecoveryContinuation
-	if asked == nil || asked.Action != runstate.RecoverFinishMerge || asked.RefusedAt == nil ||
-		!strings.HasPrefix(asked.Refused, finishMergeSetAside) || asked.RefusedAt.Before(entry.RecordedAt) {
+	if !setAside || asked.RefusedAt.Before(entry.RecordedAt) {
 		return nil
 	}
 	return &triage.CarryOut{
 		Cause:     triage.CarryOutNoLongerApplies,
 		Decision:  DecisionFinishMerge,
 		Gate:      runstate.TriageGateWorkItem,
-		Refusal:   fmt.Sprintf("you asked for it as request %s, and it was not carried out: %s", asked.RequestID, strings.TrimPrefix(asked.Refused, finishMergeSetAside)),
+		Refusal:   fmt.Sprintf("you asked for it as request %s, and it was not carried out: %s", asked.RequestID, why),
 		Clears:    "Nothing needs to be done about it; what would make it apply again is said above",
 		RefusedAt: *asked.RefusedAt,
 		DecidedAt: asked.RequestedAt,

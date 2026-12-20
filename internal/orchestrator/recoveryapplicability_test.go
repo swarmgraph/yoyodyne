@@ -571,6 +571,10 @@ func TestAFinishRequestIsSetAsideForAnItemThatRebuildsTheRunsChange(t *testing.T
 		!strings.Contains(rendered, replacementItem) || strings.Contains(rendered, `"finish-merge"`) {
 		t.Fatalf("docket renders %q; want it to say her request was set aside and for which item", rendered)
 	}
+	// And the next-step lines above agree with it rather than send her to resume.
+	if strings.Contains(rendered, "yoyo triage resume") || !strings.Contains(rendered, "Next mover: nobody — your request to finish this run's merge was set aside") {
+		t.Fatalf("docket renders %q; want its next mover to say the request was set aside, and no resume named", rendered)
+	}
 }
 
 // Condition 4's shape: a request decided on a stopped run whose item has since

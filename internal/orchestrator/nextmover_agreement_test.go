@@ -22,6 +22,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
@@ -325,5 +326,60 @@ func TestAnApprovedChangeWhoseBranchIsGoneIsNeverSentToTheResume(t *testing.T) {
 					test.mover, held.Decided(docketedItem), rendered, reason)
 			}
 		})
+	}
+}
+
+// A request to finish an approved change's merge that the harness set aside,
+// because another item carries the work or the item closed, answers the stop on
+// both surfaces alike. The docket names nobody to resume it and gives the
+// harness's reason; the hold the pull and every operator surface read says the
+// same, with the same reason, still holds the item so nothing is pulled beside
+// the work that replaced it, and does not send the operator to the development
+// manager, who has nothing left to decide about it. Neither names the resume.
+func TestAFinishMergeSetAsideIsSaidAlikeOnBothSurfaces(t *testing.T) {
+	t.Parallel()
+
+	const why = "the request to finish the merge was set aside for the replacement yoyodyne-docketed.1, which carries the work now. Nobody needs to do anything about it"
+	stopped := approvedStoppedState()
+	refusedAt := docketedNow.Add(3 * time.Hour)
+	stopped.RecoveryContinuation = &runstate.RecoveryContinuation{
+		RequestID: "dm-1017-finish", Action: runstate.RecoverFinishMerge, Reason: "finish landing it", RequestedAt: docketedNow,
+		Refused: runstate.FinishMergeSetAsidePrefix + why, RefusedAt: &refusedAt,
+	}
+	recorded := &recordedDecisions{counters: map[string]runstate.TriageCounters{docketedItem: {}}}
+
+	docket := &memoryDocket{}
+	docketer := docketerDeciding([]runstate.State{stopped}, docket, recorded, recorded)
+	if _, err := docketer.RecordStoppedRun(stopped); err != nil {
+		t.Fatalf("RecordStoppedRun() error = %v", err)
+	}
+	built, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	if len(built.Entries) != 1 {
+		t.Fatalf("built = %#v, want the one stoppage on the docket", built)
+	}
+	rendered := built.Entries[0].Render()
+	if !strings.Contains(rendered, "Next mover: nobody — your request to finish this run's merge was set aside") ||
+		!strings.Contains(rendered, why) || strings.Contains(rendered, "triage resume") {
+		t.Fatalf("the docket entry does not name nobody, with the reason, and no resume:\n%s", rendered)
+	}
+
+	held, err := readmodel.HeldForAPerson(context.Background(),
+		nextMoverStoppages{states: []runstate.State{stopped}}, recorded, nil, nil)
+	if err != nil {
+		t.Fatalf("HeldForAPerson() error = %v", err)
+	}
+	reason, holding := held.Reason(docketedItem)
+	if !holding {
+		t.Fatalf("held = %+v, want the item still held, so nothing is pulled beside its replacement", held)
+	}
+	if !strings.Contains(reason, "the request to finish its merge was set aside") || !strings.Contains(reason, why) ||
+		strings.Contains(reason, "triage resume") {
+		t.Fatalf("hold = %q, want it to say the request was set aside with the docket's reason, and no resume\ndocket:\n%s", reason, rendered)
+	}
+	if !held.Decided(docketedItem) {
+		t.Fatalf("hold = %q is put to the development manager, while the docket says nothing is hers to decide", reason)
 	}
 }
