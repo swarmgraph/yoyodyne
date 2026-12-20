@@ -116,12 +116,33 @@ with a note naming that run, because what became of the item is that run's to
 say, and it is docketed on its own if it stops. An attempt whose item has not
 been dispatched since stays; like every entry, it also closes when its item does,
 and the same refusal met again later is docketed again. Where she wants to decide
-one before then, `wait` and `escalate` may name the item and no run — waiting is
-the usual answer to a refusal the next dispatch will clear, such as a dirty
-primary checkout, which is no reason on your closed list, and escalating is
-held to the ladder exactly as below. Either lands on the item as a note or a blocker and closes the item's
-open attempts; neither spends anything, and no other decision may leave out the
-run.
+one before then, `wait`, `escalate` and `cause-cleared` may name the item and no
+run — waiting is the usual answer to a refusal the next dispatch will clear but
+has not yet, such as a dirty primary checkout, which is no reason on your closed
+list, and escalating is held to the ladder exactly as below. Each lands on the
+item as a note or a blocker and closes the item's open attempts; none spends
+anything, and no other decision may leave out the run.
+
+**A start failure whose cause has cleared.** A run that died before it took its
+item, and an attempt that never became a run, kept no change and hold nothing:
+the item was never taken. Where she judges the cause has gone, she records
+`cause-cleared`, naming the run, or naming the item and no run for an attempt,
+with her reason saying what the cause was and why she judges it cleared; the
+harness does not check that judgement. It settles the entry for good: unlike a
+wait it does not come back after a while, and the harness does not look at it
+again. It uses up none of the item's limits, starts nothing and releases
+nothing, and it is not written to the item's record of what triage spent and
+decided. Its whole record is the decision on the list and a note on the item,
+"Triaged: its start failure's cause has cleared; the item waits for its ordinary
+turn", and the item is then picked up in its ordinary turn in the pull. It is
+refused on every other kind of entry, naming the two kinds it answers, and on a
+run whose record says it kept a change or that still holds the item's claim or a
+developer slot, naming what it holds; she then takes the decision that deals
+with that. An attempt is refused too where the item has no open attempt on the
+list, as an item the target branch is not ready for has none. If the cause had
+not cleared after all, the next start failure comes back to her: a later run
+that dies before taking the item is a new entry, and the same attempt failing
+the same way again is listed again, because it is recorded after the decision.
 
 **A wait can name the work it depends on.** Some stoppages can only wait on
 admitted work that is days away — a fix that has to merge first, or a recovery
