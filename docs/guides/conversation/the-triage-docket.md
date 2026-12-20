@@ -117,6 +117,10 @@ a decision turns on it: a repair carries it on, and a re-run discards it along
 with whatever it left uncommitted — which is most of what there is to decide
 about a run [a stall stopped](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work), where the
 entry says outright that the session is resumable and what continuing it costs.
+An entry for a re-run that was to start from a kept change and started from the
+target branch without it says so under "Started without its kept change", in
+the words the item's note was given: which run's change it was, why it was not
+brought in, and what branch the run started from.
 
 An entry states that something stopped; it decides nothing, and nothing decides
 it for the development manager. Docketing is keyed to what stopped, so a run
