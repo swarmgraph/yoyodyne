@@ -488,6 +488,12 @@ func decisionWithin(decisions []triage.Closure, from, until time.Time) (triage.C
 	return latest, found
 }
 
+// Lines is the docket as its lines alone stand, one entry per key, each joined
+// to its decision. It is not a listing of the docket, which is List's: it is
+// what a writer asks whether a stop already has its line, so a stop the listing
+// works out from a run record is still given one while lines are written.
+func (s *DocketStore) Lines() ([]triage.Entry, error) { return s.listedLines() }
+
 // listedLines is the docket as its lines alone stand, one entry per key, each
 // joined to its decision: what RecordOnce asks whether a line is already
 // written against.

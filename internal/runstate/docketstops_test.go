@@ -307,8 +307,11 @@ func TestARunWhoseRecordCannotBeReadStaysListedMarkedUnreadable(t *testing.T) {
 }
 
 // An entry whose run's other files were cleaned up is still listed: from its
-// record where only the record is left, and from its line where the record has
-// gone too.
+// record where only the record is left, and from its lines where the record has
+// gone too. Both stops have their lines, as the harness writes them: the first
+// as the run stopped, and the second once a decision settled the first and the
+// run stopped again. So with the record gone the latest stop is still listed,
+// undecided, rather than the run reading as settled by the first stop's repair.
 func TestAnEntryWhoseRunsOtherFilesWereCleanedUpIsStillListed(t *testing.T) {
 	t.Parallel()
 	stopped := time.Date(2026, 8, 14, 13, 0, 0, 0, time.UTC)
@@ -316,8 +319,16 @@ func TestAnEntryWhoseRunsOtherFilesWereCleanedUpIsStillListed(t *testing.T) {
 		run := newListedRun(t)
 		run.stop(t, stopped, StopChecks)
 		run.line(t, stopped.Add(time.Minute))
+		run.decide(t, TriageDecisionRepair, stopped.Add(2*time.Minute), "the development manager in conversation chat-1", nil)
 		run.resume(t)
 		run.stop(t, stopped.Add(time.Hour), StopChecks)
+		if created, err := run.docket.RecordOnce(func() triage.Entry {
+			second := testDocketEntry(run.state.RunID, run.state.WorkItemID)
+			second.RecordedAt = stopped.Add(time.Hour + time.Minute)
+			return second
+		}()); err != nil || !created {
+			t.Fatalf("RecordOnce() of the second stop = %t, %v, want its line written after the decision on the first", created, err)
+		}
 		removing := []func(string) (string, error){run.runs.eventPath}
 		if recordGone {
 			removing = append(removing, run.runs.statePath)
@@ -331,13 +342,11 @@ func TestAnEntryWhoseRunsOtherFilesWereCleanedUpIsStillListed(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		stops := stopsOf(run.list(t, stopped.Add(2*time.Hour)), run.state.RunID)
-		want := 2
-		if recordGone {
-			want = 1
-		}
-		if len(stops) != want || stops[0].RunUnreadable != "" {
-			t.Fatalf("record gone %t: stops = %+v, want %d listed and none marked unreadable", recordGone, stops, want)
+		now := stopped.Add(2 * time.Hour)
+		stops := stopsOf(run.list(t, now), run.state.RunID)
+		if len(stops) != 2 || stops[0].RunUnreadable != "" || !stops[0].Undecided(now) ||
+			stops[1].Closed == nil || stops[1].Closed.Decision != TriageDecisionRepair {
+			t.Fatalf("record gone %t: stops = %+v, want both listed, the latest undecided and the first carrying its repair", recordGone, stops)
 		}
 	}
 }

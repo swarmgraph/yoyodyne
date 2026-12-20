@@ -361,7 +361,12 @@ func (d Docketer) Build() (DocketBuild, error) {
 	// What is already docketed is read once rather than once per candidate. The
 	// store refuses a repeated key anyway; this is what stops a build over a long
 	// history from re-reading the whole docket for every run in it.
-	docketed, err := d.Docket.List()
+	//
+	// Whether a stop still needs its line is asked of the lines alone, as the
+	// store's own RecordOnce asks it: a later stop the listing works out from a
+	// run record is still given its line, so it stays on the docket if that
+	// record later cannot be read or is removed.
+	docketed, err := docketLinesOf(d.Docket)
 	if err != nil {
 		return DocketBuild{}, fmt.Errorf("read the triage docket: %w", err)
 	}
@@ -715,11 +720,23 @@ func openDocket(entries []triage.Entry, now time.Time) ([]triage.Entry, int) {
 // that settled that entry, or to nothing where nobody has decided about it.
 type standingDocket map[string]*triage.Closure
 
+// docketLinesOf is the docket as its lines alone stand, one entry per key, where
+// the docket can say so (runstate.DocketStore.Lines), and its listing otherwise:
+// a docket that keeps nothing but lines lists exactly that.
+func docketLinesOf(docket Docket) ([]triage.Entry, error) {
+	if lined, ok := docket.(interface {
+		Lines() ([]triage.Entry, error)
+	}); ok {
+		return lined.Lines()
+	}
+	return docket.List()
+}
+
 func docketStanding(entries []triage.Entry) standingDocket {
 	standing := make(standingDocket, len(entries))
 	for _, entry := range entries {
-		// A key with several stops lists its latest first (runstate's
-		// DocketStore.List), and that stop is what the key stands at.
+		// A listing with several stops under a key lists its latest first
+		// (runstate's DocketStore.List), and that stop is what the key stands at.
 		if _, seen := standing[entry.Key]; !seen {
 			standing[entry.Key] = entry.Closed
 		}
