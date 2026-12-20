@@ -726,16 +726,11 @@ func (r Rerunner) undocketedEntry(priorRunID string, missing NoDocketedStoppageE
 	if prior.CompletedAt != nil {
 		recorded = *prior.CompletedAt
 	}
-	return triage.Entry{
-		SchemaVersion: triage.SchemaVersion,
-		Key:           triage.Key(triage.ClassStoppedRun, prior.RunID),
-		Class:         triage.ClassStoppedRun,
-		ProductID:     prior.ProductID,
-		RunID:         prior.RunID,
-		WorkItemID:    prior.WorkItemID,
-		WorkItemTitle: prior.WorkItemTitle,
-		RecordedAt:    recorded,
-	}, nil
+	entry := runstate.UndocketedStopEntry(prior, recorded)
+	// Only what names the run and its item: the claim is taken under the key, and
+	// an integration stop here would be read as one the harness resumes.
+	entry.IntegrationStop = nil
+	return entry, nil
 }
 
 // docketedRaise finds the raise one run put on the docket, and whether there is

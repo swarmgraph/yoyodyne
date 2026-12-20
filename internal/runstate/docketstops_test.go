@@ -139,10 +139,16 @@ func TestASecondStopOfOneRunIsASecondEntry(t *testing.T) {
 		t.Fatalf("latest = %+v, want what the record kept of the second stop", latest)
 	}
 	rendered := latest.Render()
-	for _, want := range []string{listedRunTitle, run.state.WorkItemID, "outside the work", "has waited 1 hour 30 minutes", "the change is kept", "Triage decisions recorded"} {
+	for _, want := range []string{listedRunTitle, run.state.WorkItemID, "outside the work", "has waited 1 hour 30 minutes", "the change is kept", "the item's triage record is joined only where the docket is built"} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("the entry does not say %q:\n%s", want, rendered)
 		}
+	}
+	// The bare listing does not read the item's triage record, so it says so
+	// rather than showing zeros as the item's budget; the docket's build joins
+	// the real figures (orchestrator's TestASecondStopListedFromItsRecordCarriesTheItemsBudget).
+	if latest.CountersProblem == "" || latest.Counters.RepairGrantsCap != 0 {
+		t.Fatalf("latest counters = %+v, problem %q, want them marked unread", latest.Counters, latest.CountersProblem)
 	}
 	if folded := triage.Fold(stops); len(folded) != 2 {
 		t.Fatalf("folding the two stops left %d entries, want two stops kept apart", len(folded))

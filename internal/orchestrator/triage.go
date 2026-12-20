@@ -2104,15 +2104,6 @@ func stageBoundHolding(state runstate.State, found triage.Found) bool {
 	return state.StoppedUnfinishedAtChecks() && found.Holds()
 }
 
-// stageBoundFailure is where the bound stopped the stage, in the words the run
-// ended on, for a run the bound stopped and for no other.
-func stageBoundFailure(state runstate.State) string {
-	if !state.StoppedUnfinishedAtChecks() {
-		return ""
-	}
-	return runstate.RecordFailure(state.Failure)
-}
-
 // unstartedRun reports a run that died before it took its work item.
 //
 // This was the one way a run could fail and reach nobody. Every other stoppage is
@@ -2306,49 +2297,19 @@ func (d Docketer) stoppedRunEntryCarrying(state runstate.State, now time.Time, f
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	entry := triage.Entry{
-		SchemaVersion: triage.SchemaVersion,
-		Key:           triage.Key(triage.ClassStoppedRun, state.RunID),
-		Class:         triage.ClassStoppedRun,
-		ProductID:     state.ProductID,
-		RunID:         state.RunID,
-		WorkItemID:    state.WorkItemID,
-		WorkItemTitle: state.WorkItemTitle,
-		StopClass:     state.RecordedStopClass().Name(),
-		RecordedAt:    now.UTC(),
-		Blocker:       state.Blocker,
-		// The reason the run gave for dying is carried only where it is what makes
-		// this a stoppage. Every other entry has a blocker that says the same thing
-		// in the words the work item carries, and printing the failure beside it
-		// would be the same fact twice on every ordinary stoppage.
-		Failure:         failure,
-		Summary:         docketSummary(state),
-		Findings:        docketFindings(stopFindings(state), state),
-		Check:           docketCheck(state.CheckFailure),
-		Stop:            docketStop(state),
-		Artifacts:       docketArtifacts(state, found),
-		Environmental:   docketEnvironmental(state.Environmental),
-		IntegrationStop: docketIntegrationStop(state.IntegrationStop),
-		// Whether the session this run stopped in can simply be carried on is read
-		// from the same predicate the repair carry-out admits a stall by, so the
-		// entry cannot offer a continuation the verb then refuses.
-		SessionResumable: continuableStall(state) && !found.Unknown && found.BranchThere && found.WorktreeThere,
-		// And where it is carried on, from the predicate that decides the phase the
-		// carry-out puts the run back at, for the same reason.
-		ResumesAt: resumesAtOf(state),
-		// A stage the bound stopped says so in the run's own sentence, which the
-		// channel says too, and whether the harness is the one that continues it.
-		CheckStageStop:         singleLine(state.CheckStageStopSays(), triage.MaxMessageBytes),
-		CheckStageFailure:      stageBoundFailure(state),
-		HarnessContinuesChecks: state.HarnessContinuesCheckStage(),
-		// A silent-stream stall says so in the run's own sentence, whether it began
-		// in a session a re-adoption resumed, and whether the harness still
-		// continues it itself.
-		StallStop:             singleLine(state.StallStopSays(), triage.MaxMessageBytes),
-		HarnessContinuesStall: state.HarnessContinuesStall(),
-		ReplayConflict:        docketReplayConflict(state.ReplayConflict),
-		Counters:              counters,
-	}
+	// What the run's record says is built beside the docket's listing
+	// (runstate.StoppedRunEntry); what is added here is what the repository holds
+	// of the change and what the item's triage record has spent.
+	entry := runstate.StoppedRunEntry(state, now, failure)
+	entry.Artifacts.Found = &found
+	// Whether the session this run stopped in can simply be carried on is read
+	// from the same predicate the repair carry-out admits a stall by, so the
+	// entry cannot offer a continuation the verb then refuses.
+	entry.SessionResumable = continuableStall(state) && !found.Unknown && found.BranchThere && found.WorktreeThere
+	// And where it is carried on, from the predicate that decides the phase the
+	// carry-out puts the run back at, for the same reason.
+	entry.ResumesAt = resumesAtOf(state)
+	entry.Counters = counters
 	// A document publication has no work item to carry a blocker, so the reason
 	// it stopped is carried on its document, which is joined here rather than by
 	// the caller: validated without it, the entry carries no reason and is
@@ -2394,42 +2355,6 @@ func resumesAtOf(state runstate.State) string {
 		return ""
 	}
 	return string(state.Phase)
-}
-
-// docketReplayConflict carries the run's record of its approved change
-// conflicting on replay onto the entry, in the docket's own shape. It is what
-// tells the development manager the stoppage is hers or a person's, and not
-// the resume verb's — which, on the one run where the blocker write failed, the
-// entry could otherwise only have said from the failure's prose.
-func docketReplayConflict(conflicted *runstate.ReplayConflict) *triage.ReplayConflict {
-	if conflicted == nil {
-		return nil
-	}
-	return &triage.ReplayConflict{
-		TargetBranch: conflicted.TargetBranch,
-		Detail:       singleLine(conflicted.Detail, triage.MaxMessageBytes),
-		Phase:        string(conflicted.Phase),
-		BeforeReview: conflicted.BeforeReview(),
-	}
-}
-
-// docketIntegrationStop carries the run's record of the environment stopping
-// its approved change onto the entry, in the docket's own shape. It is the whole
-// of what tells the development manager this stoppage asks her for nothing.
-func docketIntegrationStop(stopped *runstate.IntegrationStop) *triage.IntegrationStop {
-	if stopped == nil {
-		return nil
-	}
-	return &triage.IntegrationStop{
-		Cause:  string(stopped.Cause),
-		Detail: singleLine(stopped.Detail, triage.MaxMessageBytes),
-		Phase:  string(stopped.Phase),
-		Title:  stopped.Cause.Title(),
-		// Whether nobody has a step to take for it, and what the harness's own
-		// resumption last found, read from the record that resumption writes.
-		HarnessResumes: stopped.HarnessResumes(),
-		Waiting:        singleLine(stopped.WaitingSays(), triage.MaxMessageBytes),
-	}
 }
 
 // unstartedRunEntry is one dispatch that died before it took its item, as the
@@ -2503,8 +2428,8 @@ func (d Docketer) escalationEntry(state runstate.State, now time.Time) (triage.E
 			// which is the silence the whole verb exists to end.
 			Reason: runstate.RecordEscalationReason(state.EscalationReason()),
 		},
-		Artifacts:     docketArtifacts(state, d.look(state)),
-		Environmental: docketEnvironmental(state.Environmental),
+		Artifacts:     lookedAt(state, d.look(state)),
+		Environmental: runstate.DocketEnvironmental(state.Environmental),
 		Counters:      counters,
 	}
 	if err := entry.Validate(); err != nil {
@@ -2553,9 +2478,9 @@ func (d Docketer) unvalidatedPublicationEntry(state runstate.State, now time.Tim
 		WorkItemTitle: state.WorkItemTitle,
 		StopClass:     state.RecordedStopClass().Name(),
 		RecordedAt:    now.UTC(),
-		Summary:       docketSummary(state),
-		Findings:      docketFindings(state.ReviewFindingDetails, state),
-		Artifacts:     docketArtifacts(state, d.look(state)),
+		Summary:       runstate.DocketSummary(state),
+		Findings:      runstate.DocketFindings(state.ReviewFindingDetails, state),
+		Artifacts:     lookedAt(state, d.look(state)),
 		Publication: &triage.Publication{
 			Number: published.Number,
 			URL:    published.URL,
@@ -2823,57 +2748,6 @@ func (d Docketer) unreadyCounters(workItemID string) (triage.Counters, string) {
 	return d.counters(ledger, runstate.State{}, 0, 0, publicationRearms{}), ""
 }
 
-func docketFindings(findings []runstate.Finding, state runstate.State) []triage.Finding {
-	if len(findings) == 0 {
-		return nil
-	}
-	// The reviewer's words are copied rather than summarized: what makes a
-	// finding worth carrying to a development manager is the reviewer's own
-	// account of it, and a paraphrase is a second opinion nobody asked for. A
-	// merge queue's reviewer's finding may be longer than an entry carries; it
-	// is shortened between words and says where it is whole, rather than the
-	// entry being refused for its length.
-	docketed := make([]triage.Finding, 0, min(len(findings), triage.MaxFindings))
-	for _, finding := range findings[:min(len(findings), triage.MaxFindings)] {
-		message := finding.Message
-		if len(message) > triage.MaxMessageBytes {
-			message = oneline.Shorten(message, queueReviewReadAt(state.WorkItemID, state.RunID), triage.MaxMessageBytes)
-		}
-		docketed = append(docketed, triage.Finding{
-			Severity: finding.Severity,
-			Message:  message,
-			File:     finding.File,
-			Line:     finding.Line,
-		})
-	}
-	return docketed
-}
-
-// docketEnvironmental carries the run's account of a round the environment
-// refused onto the entry. It is written into the entry rather than joined where
-// the docket is read, unlike the decisions beside it, because it is settled as
-// the run ends: what a development manager needs from it is what the counters on
-// the entry already do or do not include, and that was decided before the entry
-// was made.
-func docketEnvironmental(refused *runstate.EnvironmentalRefusal) *triage.Environmental {
-	if refused == nil {
-		return nil
-	}
-	return &triage.Environmental{
-		Cause:         string(refused.Cause),
-		Detail:        refused.Detail,
-		Settled:       refused.Settled,
-		Refused:       refused.Refused,
-		RoundReturned: refused.RoundReturned,
-		GrantReturned: refused.GrantReturned,
-		Problem:       refused.Problem,
-		// The accounting sentence is carried rather than re-derived from the flags
-		// beside it, so the docket, the thread, and the run's own notes say the same
-		// words about what this round cost.
-		Account: refused.Describe(),
-	}
-}
-
 // docketFailure is the reason a preserved death gives for having died, bounded to
 // what an entry may carry. The run record is bounded to the same size at the
 // write that makes it, so this is a no-op over anything the harness records
@@ -2885,112 +2759,6 @@ func docketFailure(state runstate.State, found triage.Found) string {
 		return ""
 	}
 	return runstate.RecordFailure(state.Failure)
-}
-
-// docketSummary is what the reviewer said about the change, bounded to what an
-// entry may carry. The run record is bounded to the same size at the write that
-// makes it, so this is a no-op over anything the harness records today; it stays
-// for the reason the failure's cut does — the entry must not depend on a bound
-// somebody else was supposed to have applied, and an entry refused for its
-// length is a stopped run the development manager never hears about.
-// stopFindings are the reviewer's findings the entry carries: the run's own,
-// or, where a check failed after a review and the run's own were cleared for
-// the repair, the ones the stop kept from that review (yoyodyne-ifd.429.68).
-//
-// A change the merge queue's reviewer sent back carries that review's findings
-// whole on its failed check, and those are the ones the stop is about: the
-// run's own findings are the review that approved it before it was queued.
-func stopFindings(state runstate.State) []runstate.Finding {
-	if queued := queueReviewOf(state); queued != nil {
-		return queued.Findings
-	}
-	if len(state.ReviewFindingDetails) > 0 {
-		return state.ReviewFindingDetails
-	}
-	if stop, ok := state.CurrentStop(); ok {
-		return stop.Evidence.Findings
-	}
-	return nil
-}
-
-// docketStop carries the stop the run recorded as it stopped onto the entry,
-// with the cause decided then. A run picked up again since its last stop, or
-// one that stopped before stops were kept, carries none.
-func docketStop(state runstate.State) *triage.StopRecord {
-	stop, ok := state.CurrentStop()
-	if !ok {
-		return nil
-	}
-	return &triage.StopRecord{
-		Attempt:      stop.Attempt,
-		StoppedAt:    stop.StoppedAt,
-		Step:         string(stop.Step),
-		Candidate:    stop.Candidate,
-		Kept:         stop.Kept,
-		Reason:       stop.Reason.Name(),
-		Cause:        stop.Cause.Name(),
-		CauseSays:    stop.Cause.Describe(),
-		Charged:      stop.Charged,
-		Unrecognised: stop.Unrecognised,
-	}
-}
-
-// queueReviewOf is the merge queue's review that sent the run's change back,
-// where its failed check records one.
-func queueReviewOf(state runstate.State) *runstate.ReviewBefore {
-	if failure := state.CheckFailure; failure != nil && failure.QueueReview != nil {
-		return failure.QueueReview
-	}
-	return nil
-}
-
-func docketSummary(state runstate.State) string {
-	if queued := queueReviewOf(state); queued != nil && strings.TrimSpace(queued.Summary) != "" {
-		return runstate.RecordReviewSummary(queued.Summary)
-	}
-	if len(state.ReviewFindingDetails) == 0 {
-		if stop, ok := state.CurrentStop(); ok && stop.Evidence.ReviewSummary != "" {
-			return runstate.RecordReviewSummary(stop.Evidence.ReviewSummary)
-		}
-	}
-	return runstate.RecordReviewSummary(state.ReviewSummary)
-}
-
-func docketCheck(failure *runstate.CheckFailure) *triage.Check {
-	if failure == nil {
-		return nil
-	}
-	return &triage.Check{Command: failure.Command, ExitCode: failure.ExitCode, Output: failure.Output, ForgeHeadCommit: failure.ForgeHeadCommit}
-}
-
-func docketArtifacts(state runstate.State, found triage.Found) triage.Artifacts {
-	artifacts := triage.Artifacts{
-		// What the repository held as the entry was written, which is what the
-		// entry says; the flags beside it are kept for what reads them as a record.
-		Found:           &found,
-		Branch:          state.Branch,
-		WorktreePath:    state.WorktreePath,
-		TargetBranch:    state.TargetBranch,
-		BaseCommit:      state.BaseCommit,
-		BranchRemoved:   state.BranchRemoved,
-		WorktreeRemoved: state.WorktreeRemoved,
-		// The session the developer was working in is an artifact of the run in
-		// the way the branch is: a repair continues it, and a re-run discards it
-		// along with whatever it had not committed. Which of those two to decide
-		// is what the entry is for.
-		DeveloperSession: state.ProviderSessionID,
-	}
-	// The request the run published through is an artifact of the run the way
-	// its branch is: a stopped or escalated run leaves it open on the forge, and
-	// the entry is where the development manager learns that without going to
-	// the forge for it.
-	if state.PullRequest != nil {
-		artifacts.PullRequest = state.PullRequest.Number
-		artifacts.PullRequestURL = state.PullRequest.URL
-		artifacts.PullRequestMerged = state.PullRequest.Merged
-		artifacts.PullRequestMergeQueued = state.PullRequest.MergeQueued
-	}
-	return artifacts
 }
 
 func (d Docketer) validate() error {
@@ -3012,4 +2780,12 @@ func (d Docketer) now() time.Time {
 		return execution.RealClock{}.Now()
 	}
 	return d.Clock.Now()
+}
+
+// lookedAt is the artifacts a run recorded, with what the repository was found
+// to hold of them as the entry was written.
+func lookedAt(state runstate.State, found triage.Found) triage.Artifacts {
+	artifacts := runstate.DocketArtifacts(state)
+	artifacts.Found = &found
+	return artifacts
 }

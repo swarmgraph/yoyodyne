@@ -498,8 +498,9 @@ same file keeps those findings readable elsewhere: the hand-back's reason is
 shortened between words and says where the whole review is (`handbackReason`),
 the item's note carries each finding whole or says where the rest is
 (`queueReviewNotes`), and the development manager's list takes the queue's
-review over the run's own approval (`stopFindings`, `docketFindings` in
-`triage.go`). Relevant goals and the
+review over the run's own approval (`StoppedRunEntry` in
+`internal/runstate/docketentry.go`, which builds every stopped-run entry from a
+run record beside the docket's one listing function, `DocketStore.List`). Relevant goals and the
 context bundle come from `internal/contextbundle`. The documents covering the
 code an item names (`itemCovering`) or a change touches (`changeCovering`,
 for `reviewedContext`) are chosen in `coveringdocuments.go`, and so is what

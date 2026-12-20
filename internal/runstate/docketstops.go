@@ -110,15 +110,13 @@ func stopEntry(state State, stop RunStop) triage.Entry {
 		StopClassUnknown: stop.Reason != "" && !stop.Reason.Valid(),
 		Failure:          boundRecordedText(evidence.Says, triage.MaxBlockerBytes, stopEvidenceCutNote),
 		Summary:          boundRecordedText(evidence.ReviewSummary, triage.MaxMessageBytes, stopEvidenceCutNote),
-		Artifacts: triage.Artifacts{
-			Branch:           state.Branch,
-			WorktreePath:     state.WorktreePath,
-			TargetBranch:     state.TargetBranch,
-			BaseCommit:       state.BaseCommit,
-			BranchRemoved:    state.BranchRemoved,
-			WorktreeRemoved:  state.WorktreeRemoved,
-			DeveloperSession: state.ProviderSessionID,
-		},
+		Artifacts:        DocketArtifacts(state),
+		// The item's budget is its triage record's, which this package reads but
+		// cannot measure against the configured limits. The docket's build joins
+		// the record onto every entry it lists and clears this; a reader of the
+		// bare listing is told the figures were not read rather than shown zeros.
+		Counters:        triage.Counters{RepairAttempts: state.RepairAttempts},
+		CountersProblem: stopCountersUnread,
 	}
 	if strings.TrimSpace(evidence.CheckCommand) != "" {
 		entry.Check = &triage.Check{
@@ -140,6 +138,10 @@ func stopEntry(state State, stop RunStop) triage.Entry {
 	}
 	return entry
 }
+
+// stopCountersUnread is what an entry worked out from a run record says of its
+// counters until the docket's build joins the item's triage record onto it.
+const stopCountersUnread = "this stop was listed from the run's record, and the item's triage record is joined only where the docket is built for the development manager"
 
 // docketStopRecord is a recorded stop in the shape an entry carries it, with how
 // long it has waited at the moment the docket is listed.
