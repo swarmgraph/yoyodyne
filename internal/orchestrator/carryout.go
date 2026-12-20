@@ -737,12 +737,7 @@ func (c CarryOut) read() (carryOutReading, error) {
 					continue
 				}
 			}
-			consider(triage.Entry{
-				Key:        triage.Key(triage.ClassStoppedRun, decision.RunID),
-				Class:      triage.ClassStoppedRun,
-				RunID:      decision.RunID,
-				WorkItemID: workItemID,
-			}, item)
+			consider(runstate.UndocketedStopEntry(runstate.State{RunID: decision.RunID, WorkItemID: workItemID}, time.Time{}), item)
 		}
 	}
 	// A request to finish a merge is recorded on the run, so it is walked from
@@ -762,12 +757,7 @@ func (c CarryOut) read() (carryOutReading, error) {
 				if item.problem != nil {
 					continue
 				}
-				consider(triage.Entry{
-					Key:        triage.Key(triage.ClassStoppedRun, state.RunID),
-					Class:      triage.ClassStoppedRun,
-					RunID:      state.RunID,
-					WorkItemID: state.WorkItemID,
-				}, item)
+				consider(runstate.UndocketedStopEntry(runstate.State{RunID: state.RunID, WorkItemID: state.WorkItemID}, time.Time{}), item)
 			}
 		}
 	}
@@ -785,14 +775,8 @@ func (c CarryOut) read() (carryOutReading, error) {
 				if item.problem != nil {
 					continue
 				}
-				consider(triage.Entry{
-					Key:             triage.Key(triage.ClassStoppedRun, state.RunID),
-					Class:           triage.ClassStoppedRun,
-					RunID:           state.RunID,
-					WorkItemID:      state.WorkItemID,
-					RecordedAt:      state.IntegrationStop.RecordedAt,
-					IntegrationStop: docketIntegrationStop(state.IntegrationStop),
-				}, item)
+				consider(runstate.UndocketedStopEntry(runstate.State{RunID: state.RunID, WorkItemID: state.WorkItemID, IntegrationStop: state.IntegrationStop},
+					state.IntegrationStop.RecordedAt), item)
 			}
 		}
 	}
