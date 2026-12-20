@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
@@ -102,7 +101,7 @@ func countQuestion(counts *IntakeQueryCounts, message intake.Recorded) {
 	case message.Asked == nil:
 		counts.QuestionsUnasked++
 	default:
-		answer := ownership.Resolve(ownership.KindIntakeQuestion, ownership.Record{QuestionsToPerson: message.Asked.To == config.IntakeQuestionsPerson})
+		answer := ownership.Resolve(ownership.KindIntakeQuestion, ownership.Record{QuestionsToPerson: message.AskedOfPerson()})
 		if answer.Owner.IsOperator() {
 			counts.QuestionsForOperator++
 		} else {

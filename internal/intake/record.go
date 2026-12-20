@@ -133,7 +133,7 @@ const (
 
 	// KindAsked is a question put to whoever the query's questions go to.
 	KindAsked Kind = "asked"
-	// KindTested is one yes-or-no test of a message: a line when it starts,
+	// KindTested is one test of a message, a question answered yes or no: a line when it starts,
 	// written before the reader is called, and a line with its word.
 	KindTested Kind = "tested"
 	// KindAnswered is the answer to a question: ignore, or a rule to start.

@@ -6,7 +6,7 @@ package chat
 // She is never shown the message: the question she is given holds its number,
 // its query, the sender where the query lists it, the candidate rules with
 // their wording, its size and when it was sent. "intake.test" has a fresh
-// message reader answer one yes-or-no question of hers about it, and hands back
+// message reader answer one question of hers about it, to be answered yes or no, and hands back
 // only yes, no or unclear, at most three times for one message. "intake.answer"
 // answers it with ignore or a rule the rules document holds now. Neither names
 // a work item: a message is not one. Both are carried out by internal/intake,

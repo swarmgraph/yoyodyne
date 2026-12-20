@@ -645,7 +645,7 @@ type TrackerAction struct {
 	Proposal string `json:"proposal,omitempty"`
 	// IntakeMessage, IntakeQuestion and IntakeRule are taken by intake.test and
 	// intake.answer and by nothing else: the intake message's number, the
-	// yes-or-no question a test asks, and the rule an answer starts
+	// question a test asks, to be answered yes or no, and the rule an answer starts
 	// (intakequestion.go).
 	IntakeMessage  string `json:"message,omitempty"`
 	IntakeQuestion string `json:"question,omitempty"`
