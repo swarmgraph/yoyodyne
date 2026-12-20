@@ -6,22 +6,22 @@ supports:
     - v1-goals
 parent: conversations
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-11-23T07:17:27.925776Z
-    reason: 'yoyodyne-ifd.435.53: the reader is a session the harness starts outside the six roles, never a role under agents. Its provider and model are set by the operator on each query, in a reader setting taking exactly provider and model. An adapter unable to launch with no tools is refused as its provider at load. The containment test runs this launch on each provider. Written from a read of the whole design at main e687feea; section 1''s example, build piece 4 and the invariant note follow later.'
+    at: 2026-12-20T03:52:09.632403Z
+    reason: 'Approves amendment da70b56c with its timing corrected: piece 4''s limits are built and leave the not-yet list; piece 5''s are listed as coming, since it has not landed. Records the ruling on report 011b44a6 that every review of a message-started change, the merge queue''s included, gets the message per item, with the gap stated until a follow-up builds it.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-09T21:57:06.766132Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5815, for document-5815.1 under the automatic approval policy
+    at: 2026-12-20T03:52:09.632403Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6482, for document-6482.1 under the automatic approval policy
 ---
 # Scheduled message intake
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 
@@ -329,6 +329,7 @@ Pieces 5 and 6 can go side by side.
 - The reader is launched with no tools, and only its block is carried out.
 - Goal, priority, type, label, title, done criteria and workflow come from the rule, and no message text or source identifier is written to the tracker.
 - A run of an item started from a message is launched with no MCP tools.
+- Every review of a change made for an item started from a message is given that message's text, marked as untrusted text from outside, with secrets removed. This holds for the run's own review and for the merge queue's review alike. Where the merge queue reviews several changes together, each item started from a message gets its own section, headed by that item. Where the intake record cannot be read, the review is told so, as the developer is.
 - What reaches the Lead Product Manager about a question holds no message text, reader's words or source link, and a test returns only yes, no or unclear.
 - A rule with priority 0, an inactive goal, or a workflow other than delivery is refused.
 - No item is admitted from a rule while the intake hold or the brake is on.
@@ -336,13 +337,12 @@ Pieces 5 and 6 can go side by side.
 - A question names the operator only under `questions: person`, with the reason `human-gate`.
 - The operator's pause stops a query run before it spends anything. This is built with piece 3, the query run, and tested.
 
-**Not yet in the code.** Three things this design enforces in code are not built yet. Each comes with piece 4, the message reader, which the build pieces above give them to:
+**Built with piece 4, the message reader.** The limits on messages read in one run and in one day, the limit of three starts of the reader for one message, and readers stopping under the operator's pause are in the code and are no longer listed below.
 
-- the daily limits under `limits`: the configuration reads them, and nothing yet holds a run or a day to them;
-- the limit of three starts of the reader for one message;
-- the operator's pause stopping readers. Query runs already stop under it, as above.
+**Not yet in the code.** Two things this design enforces in code are not built yet:
 
-Until piece 4 lands no reader runs, so nothing yet spends against these limits.
+- What piece 5, starting work (yoyodyne-ifd.435.54), builds: the limit `starts_per_day`, the search for an item carrying the message's number before one is created, the message's text in the evidence of the developer and of the run's own reviewer, and launching a run of a started item with no MCP tools. Piece 5 is being built and has not landed, so no item is started from a message yet.
+- The merge queue's review is not yet given the message's text. A follow-up after piece 5 builds it, and it must land before piece 8, the first real query, because until then no real message reaches the factory.
 
 Left to role instructions: the reader's judgment, and not copying message text further than the fix needs.
 
