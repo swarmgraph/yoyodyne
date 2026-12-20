@@ -750,6 +750,14 @@ Manager's standing decision to admit that kind of work.
   values the harness holds as secrets removed. If the record cannot be read
   there, the run is told so. A developer run of such an item holds no MCP
   tool, whatever its agent's `mcp_tools` names.
+- **What the merge queue's reviewer is given.** Where the merge queue is on,
+  its review of a candidate carrying the change is given the same section,
+  read again from the intake record each time the review is put together and
+  never copied into the queue's records. A candidate carrying several changes
+  gives each change made for an item started from a message a section of its
+  own, headed by that change and its item, after every change's description;
+  changes made for other items get none. The text plays no part in choosing
+  which architectural invariants the review is shown.
 - **Landing** follows the project's merge policy unchanged: where a person
   merges pull requests, the change waits for one.
 
