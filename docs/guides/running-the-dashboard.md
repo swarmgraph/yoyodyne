@@ -464,6 +464,15 @@ token like every other reading; a new tab already has the token from the
 browser's storage. An id that names no document in the tree is answered as any
 path the dashboard does not serve.
 
+Under the document's heading, above the text in either view, a line names the
+document's parent: "Part of:" and the parent's title, linked to the parent's
+own page here, in the same tab, so you can climb the tree one document at a
+time to the overview. The overview says instead that it is the top of the
+document tree and has no parent. A document that records no parent says it is
+not placed in the tree yet, and one whose recorded parent is no document in the
+tree at that commit names the id it records and says there is no page to link
+to, rather than showing a link that leads nowhere.
+
 The text has two views, and a switch above it, **Formatted** and **Raw**,
 changes between them. Formatted, which the page opens on, shows the Markdown
 as headings, lists, tables, code and links; Raw shows the text exactly as
