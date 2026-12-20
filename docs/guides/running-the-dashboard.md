@@ -58,7 +58,7 @@ summary](reading-where-things-stand.md#where-things-stand-in-five-answers-the-su
 capacity state carried under them, what the harness is spending, and what
 landed — to a browser on this machine, as one page of nine sections opening
 with what waits on you and then the summary, with the reports not yet handled,
-the merge queues, your interventions, and the MCP calls shown in their places
+the merge queues, your interventions, the MCP calls, and the intake queries shown in their places
 only where there are any, and keeps serving it until you stop it. With
 [`services.dashboard.hide_summary`](configuration/configuration-services.md#services) set, the page
 leaves the summary out:

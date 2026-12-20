@@ -51,8 +51,10 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and five more in their places only where the
-product has something for them to list, in the order
+Nine sections, top to bottom, and six more in their places only where the
+product has something for them to list (the reports not yet handled, the merge
+queues, the operator's interventions, the items he raised on purpose, the MCP
+calls, and the intake queries), in the order
 [the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
 each drawn from the read model and from nothing else, and each figure shown in
 one section only. Above them, one banner and only one, while it stands: the same sentence
@@ -336,6 +338,16 @@ that says nothing of the mode leaves the line out.
 14. **MCP calls** — shown only where the product has made some: the calls the
     harness made to MCP servers in the last 24 hours, by tool and how each
     ended.
+15. **Intake messages** — shown only where a scheduled intake query has run
+    or its record could not be read: one line for each query, in the words
+    `yoyo status` prints for it — how far it has read, how many messages it
+    recorded, how they ended (started work, ignored, of which how many because
+    the sender is not listed, or could not start), how many wait and for what,
+    the minutes it skipped as too large to read, how many of its last runs
+    failed, and its questions and whom each waits on. No message's text,
+    sender or link is in the standing, so none is shown; `yoyo intake list`
+    at your terminal reads them
+    ([message intake](setting-up-message-intake.md#reading-and-answering-at-your-terminal)).
 
 Every section has four states and shows exactly one. **Loading** says it is
 reading, and for the spend box that it is pricing the last thirty days, with one

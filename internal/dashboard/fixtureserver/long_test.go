@@ -140,8 +140,9 @@ func TestTheLongSampleCarriesWhatMakesAPageHardToLayOut(t *testing.T) {
 			t.Errorf("%s %s has no run of %d characters with no space", list.reading, list.path, longUnbroken)
 		}
 		// A list whose rows carry no prose (the conversations working, the MCP
-		// tools) is held only to the unbroken run, which its names carry.
-		if !titleFound && list.path != "working" && list.path != "mcp_calls.tools" {
+		// tools, the intake queries) is held only to the unbroken run, which
+		// its names carry.
+		if !titleFound && list.path != "working" && list.path != "mcp_calls.tools" && list.path != "intake_queries.queries" {
 			t.Errorf("%s %s has no title of %d characters", list.reading, list.path, longTitle)
 		}
 	}

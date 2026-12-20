@@ -112,6 +112,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return resumeWorkItem(args[1:], stdout, stderr)
 	case "release":
 		return releaseIntake(args[1:], stdout, stderr)
+	case "intake":
+		return runIntake(ctx, args[1:], stdout, stderr)
 	case "landing":
 		return runLanding(args[1:], stdout, stderr)
 	case "gate":
@@ -966,6 +968,7 @@ Commands:
   pause             pause everything the harness would spend on a provider
   resume            lift that pause, or release one run's wait on the provider
   release           lift a hold on intake, so the harness chooses work again
+  intake            read the messages the scheduled intake queries kept, and answer a question about one
   landing           hold the harness's landing on one branch for a while, or end that hold
   gate              read the steps only a person can take, and record taking one
   queue             move a queued change between the harness's merge queue and the forge's

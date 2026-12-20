@@ -282,6 +282,20 @@
       </div>
     </section>
 
+    <section id="intake" class="panel intake" data-state="loading" aria-labelledby="intake-heading" hidden>
+      <div class="panel-head">
+        <h2 id="intake-heading">Intake messages</h2>
+        <p class="panel-note">each scheduled intake query, counted: how its messages ended, how many wait, and the minutes it skipped; no message's text, sender or link is shown here, and <code>yoyo intake list</code> at your terminal reads them</p>
+      </div>
+      <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
+      <div class="section-error" role="alert"><p id="intake-problem" class="problem"></p><p id="intake-remedy" class="remedy"></p></div>
+      <div class="section-empty"><p id="intake-empty" class="empty"></p></div>
+      <div class="section-ready">
+        <ul id="intake-problems" class="degraded"></ul>
+        <ul id="intake-list" class="held-list"></ul>
+      </div>
+    </section>
+
     <div id="epic-progress" class="epic-progress" aria-label="Where each open epic stands" hidden></div>
 
     <div id="grouping" class="popup" role="dialog" aria-modal="true" aria-labelledby="grouping-heading" data-state="loading" hidden>
