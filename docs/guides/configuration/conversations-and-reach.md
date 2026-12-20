@@ -542,6 +542,7 @@ intake:
       arguments: {query: in-bugs}    # literals, sent on every call
       since_argument: after          # filled with the start of the time window
       until_argument: before         # filled with its end
+      time_format: unix_seconds      # or rfc3339, the default
       more_field: has_more           # optional: says the source held some back
       every: 1h                      # the default; never less than 5m
       items: messages                # where the messages are in the answer
@@ -560,6 +561,8 @@ Loading refuses, saying what is wrong in plain words:
 - a query without both `since_argument` and `until_argument`, or naming one
   argument for both, or setting either among its literal `arguments`;
 - a query with neither a `senders` list nor `anyone: true`, or with both;
+- a `time_format` other than `rfc3339` or `unix_seconds`, naming the query and
+  the two values;
 - an `every` shorter than five minutes;
 - any `intake` section while `team.enabled` is on, because each machine keeps
   its own record of the messages it has read, so two machines could both start
@@ -575,8 +578,19 @@ Loading refuses, saying what is wrong in plain words:
   value other than the two above, and a limit below 1. A limit left out takes
   the value shown above.
 
+`time_format` says how the harness writes the two times it fills in and how it
+reads each message's `sent_at`. `rfc3339`, the default, is a date and time in
+UTC to the whole second, such as `2026-11-20T08:00:00Z`; a query that names no
+format reads and writes times exactly as one from before the setting existed.
+`unix_seconds` is the whole seconds since the start of 1970, such as
+`1795161600` for that same moment, written into the arguments as text; a
+`sent_at` in that format may be text or a number, and a part after a decimal
+point, as Slack writes a message's time, is accepted and dropped. A `sent_at`
+that cannot be read in the query's format makes the answer one that does not
+hold `fields` as declared, which fails the run as below.
+
 `yoyo config show` prints one line for each query, saying what it calls, how
-often, whose messages it takes, and the model and provider that read them, with `anyone: true` named in that line and
+often, the time format it writes and reads, whose messages it takes, and the model and provider that read them, with `anyone: true` named in that line and
 in the effective configuration below it wherever it is set. The whole section
 is yours alone: a role's write to the configuration is refused for `intake` and
 everything under it.
@@ -594,8 +608,9 @@ paused run spends nothing.
   switching a query on never reads old messages.
 - **A run reads one time window to a call**, from the time the query has read
   up to and never closer than ten minutes to now. The harness fills
-  `since_argument` and `until_argument` with the window's start and end, as
-  times in RFC 3339, in UTC, to the second (`<date>T<hh:mm:ss>Z`).
+  `since_argument` and `until_argument` with the window's start and end, in
+  the query's `time_format`: RFC 3339 in UTC to the second
+  (`<date>T<hh:mm:ss>Z`) by default, or whole seconds since 1970.
 - **An answer that is cut** — more than the 32 KiB one call may return, or
   `more_field` true — writes nothing down and halves the window. **An answer
   that fits** has every message in it written down, then moves the time read up

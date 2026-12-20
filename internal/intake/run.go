@@ -23,7 +23,8 @@ package intake
 // catching up move forward with nobody changing anything.
 //
 // The arguments the harness fills with a window's start and end are times
-// written in RFC 3339, in UTC, to the second.
+// written in the query's time_format: RFC 3339 in UTC to the second by
+// default, or whole seconds since 1970 (windowTime).
 //
 // No provider is called here at all: what is written down waits for the
 // message reader (reader.go). A message from a
@@ -301,8 +302,8 @@ func (q *queryRun) call(ctx context.Context, caller mcpcall.Caller, window Windo
 	for argument, value := range q.query.Arguments {
 		arguments[argument] = value
 	}
-	arguments[q.query.SinceArgument] = window.From.UTC().Format(time.RFC3339)
-	arguments[q.query.UntilArgument] = window.Until.UTC().Format(time.RFC3339)
+	arguments[q.query.SinceArgument] = windowTime(window.From, q.query.Format())
+	arguments[q.query.UntilArgument] = windowTime(window.Until, q.query.Format())
 	encoded, err := json.Marshal(arguments)
 	if err != nil {
 		q.fail(FailureCall, "the query's arguments could not be written as JSON: "+err.Error())

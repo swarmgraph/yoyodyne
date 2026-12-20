@@ -1745,9 +1745,12 @@ func (r Rerunner) recordRemoval(stopped runstate.State, freshRunID string, retir
 	// When the run ended is what dates it; this dates the last thing the harness
 	// did to what it left behind, which is what UpdatedAt has always meant.
 	stopped.UpdatedAt = r.now()
+	// A refused write is not left standing: the maintenance sweep writes it again
+	// on every pass from the re-run's own record, and hands it to the development
+	// manager if it keeps failing (rerunretirementretry.go).
 	if err := r.Runs.Save(stopped); err != nil {
 		return joinProblems(fmt.Sprintf(
-			"what run %s left behind was retired, and its own record still says otherwise, so anything reading that run will name artifacts that are gone: %v",
+			"what run %s left behind was retired, and its own record still says otherwise, so anything reading that run will name artifacts that are gone until the next maintenance pass writes it again: %v",
 			stopped.RunID, err), scratchProblem)
 	}
 	return scratchProblem

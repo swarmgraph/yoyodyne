@@ -263,8 +263,22 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 	closedItems, closedItemsErr := r.sweepClosedItemPublications(ctx, recorded, handled)
 	convergence.ClosedItems = closedItems
 	convergence.Unsuperseded = withoutClosed(convergence.Unsuperseded, closedItems)
+	// A re-run's retirement its stopped run's record never took is written first,
+	// so the checkout and branch sweeps below read that run as it really is. A run
+	// the retry reported on is left out of both this pass, so their result for it
+	// does not overwrite the retry's in its finding (rerunretirementretry.go).
+	retried, rerunErr := r.retryRerunRetirements(ctx, recorded)
+	retriedRuns := make(map[string]bool, len(retried.Worktrees)+len(retried.Branches))
+	for _, sweep := range retried.Worktrees {
+		retriedRuns[sweep.RunID] = true
+	}
+	for _, sweep := range retried.Branches {
+		retriedRuns[sweep.RunID] = true
+	}
+	convergence.Worktrees = append(convergence.Worktrees, retried.Worktrees...)
+	convergence.Branches = append(convergence.Branches, retried.Branches...)
 	for _, state := range sweepableWorktrees(recorded) {
-		if r.putOff(state.RunID, runstate.ReconcileWorktree) != "" {
+		if retriedRuns[state.RunID] || r.putOff(state.RunID, runstate.ReconcileWorktree) != "" {
 			continue
 		}
 		sweep, swept := r.sweepWorktree(ctx, state)
@@ -275,7 +289,7 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 	convergence.Registrations = r.pruneRegistrations(ctx)
 	released := r.releasedClaims()
 	for _, state := range recorded {
-		if r.putOff(state.RunID, runstate.ReconcileBranch) != "" {
+		if retriedRuns[state.RunID] || r.putOff(state.RunID, runstate.ReconcileBranch) != "" {
 			continue
 		}
 		sweep, swept := r.sweepBranch(ctx, state, released)
@@ -296,7 +310,7 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 		result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileBranch, strings.Join(nonEmptyProblems(result.Failure, result.RecordProblem, result.ItemProblem), "; "))
 	}
 	convergence.Findings, err = r.maintainReconcileFindings(ctx)
-	return convergence, errors.Join(err, closedItemsErr)
+	return convergence, errors.Join(err, closedItemsErr, rerunErr)
 }
 
 // withoutClosed drops from the list of requests left open the ones the
