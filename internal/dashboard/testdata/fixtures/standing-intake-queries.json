@@ -1,0 +1,53 @@
+{
+  "observed_at": "2026-09-19T14:05:09Z",
+  "capacity_blocked": {
+    "runs": [],
+    "conversations": []
+  },
+  "running": [],
+  "working": [],
+  "not_startable": [],
+  "admitted": 0,
+  "awaiting_decision": 0,
+  "awaiting_carry_out": 0,
+  "needs_human": [],
+  "reports": {
+    "collected": 0,
+    "unhandled": 0
+  },
+  "startable": 0,
+  "admitted_items": [],
+  "startable_items": [],
+  "intake_queries": {
+    "queries": [
+      {
+        "query": "ideas",
+        "messages": 0
+      },
+      {
+        "query": "slack-bugs",
+        "read_up_to": "2026-09-19T13:50:00Z",
+        "messages": 12,
+        "ignored": 2,
+        "started": 4,
+        "ended_ignored": 5,
+        "could_not_start": 1,
+        "waiting": 2,
+        "unread": 1,
+        "skipped_minutes": 3,
+        "questions_for_operator": 1
+      }
+    ]
+  },
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ],
+  "report_groups": []
+}

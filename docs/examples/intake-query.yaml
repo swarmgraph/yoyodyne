@@ -1,0 +1,58 @@
+# AN EXAMPLE TO COPY AND ADAPT. Yoyodyne never loads this file.
+#
+# It is the worked example docs/guides/configuration/message-intake.md walks
+# through: one scheduled query that reads new messages from a Slack channel
+# every hour, so that a bug report posted there can start ordinary delivery
+# work under the rule in docs/examples/intake-rules.md. The server, its program,
+# its tool and its fields are made up; which source you read, what its tool is
+# called, and where its answer keeps each message's parts are yours to find out
+# and write in. Nothing here is a default, and a project that copies none of it
+# runs no query at all.
+#
+# To use it, copy both sections into your .yoyodyne/config.yaml, change the
+# server to your own, and put your own Slack member ids under senders. The
+# whole intake section is yours alone: no role's change to the configuration
+# can alter it. A test under `make test` loads this example into the
+# configuration `yoyo init` writes, so it stays an example the harness accepts.
+
+mcp:
+  servers:
+    slack:
+      # A program the harness starts on this machine for each batch of calls.
+      command: [example-slack-mcp, --stdio]
+      # What `yoyo mcp login slack` runs at your terminal, once per machine.
+      login: [example-slack-mcp, login]
+      tools:
+        # A query may call only a tool marked read: it runs with nobody
+        # watching, so it must change nothing outside the harness.
+        search_messages: read
+
+intake:
+  queries:
+    slack-bugs:
+      tool: slack.search_messages
+      # Literals, sent on every call.
+      arguments: {channel: bugs}
+      # The two arguments the harness fills with the start and the end of the
+      # time window it is reading. Both are required.
+      since_argument: after
+      until_argument: before
+      # Optional: a field of the answer saying the source held messages back.
+      more_field: has_more
+      every: 1h
+      # Where the messages are in the tool's answer, and each message's parts.
+      items: messages
+      fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}
+      # Only these senders' messages are read. A message from anybody else is
+      # recorded as ignored, with none of its text.
+      senders: [U0123EXAMPLE]
+      # The message reader: a session with no tools, on this provider and
+      # model, which only decides ignore, start a rule, or ask. Both are
+      # required; the provider has to be one your configuration declares.
+      reader: {provider: claude-code, model: claude-haiku-5-5}
+      # The rules document, by its path in the repository.
+      rules: docs/product/intake/intake-rules.md
+      # Questions go to the Lead Product Manager, who is never shown the
+      # message. Write person instead to have them put to you.
+      questions: lead-product-manager
+      limits: {messages_per_run: 20, messages_per_day: 100, starts_per_day: 5, questions_per_day: 5, text_bytes: 4096}

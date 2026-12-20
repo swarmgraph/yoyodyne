@@ -1688,6 +1688,68 @@ var standingWarningAgeSeconds = 5 * 60;
     section("mcp", "ready");
   }
 
+  // The intake queries are shown only where one has run, as the MCP calls
+  // are. Each query is one row of the read model's counts: how its messages
+  // ended, how many wait and for what, the minutes it skipped, and the
+  // questions waiting and on whom. The standing carries no message's text,
+  // sender or link, so none of it can be drawn here.
+  function intakeQuerySays(query) {
+    var parts = [];
+    parts.push(named(query.read_up_to) ? "read up to " + moment(query.read_up_to) : "not switched on yet");
+    parts.push(count(query.messages, "message") + " recorded");
+    var ended = [];
+    if (query.started) { ended.push(query.started + " started work"); }
+    if (query.ended_ignored) { ended.push(query.ended_ignored + " ignored"); }
+    if (query.could_not_start) { ended.push(query.could_not_start + " could not start"); }
+    if (ended.length) { parts.push("ended: " + ended.join(", ")); }
+    if (query.ignored) { parts.push(query.ignored + " of them ignored because the sender is not listed"); }
+    if (query.waiting) {
+      var what = [];
+      var questions = query.waiting - (query.unread || 0) - (query.awaiting_start || 0);
+      if (query.unread) { what.push(query.unread + " to be read"); }
+      if (questions > 0) { what.push(questions + " with a question open"); }
+      if (query.awaiting_start) { what.push(query.awaiting_start + " decided to start and not yet admitted"); }
+      parts.push(query.waiting + " waiting (" + what.join(", ") + ")");
+    }
+    if (query.skipped_minutes) { parts.push(count(query.skipped_minutes, "minute") + " skipped as too large to read"); }
+    if (query.failed_in_a_row) { parts.push("its last " + count(query.failed_in_a_row, "run") + " failed"); }
+    if (query.questions_for_operator) { parts.push(query.questions_for_operator + " question(s) waiting on you; yoyo intake list names them"); }
+    if (query.questions_for_product_manager) { parts.push(query.questions_for_product_manager + " question(s) waiting on the Lead Product Manager"); }
+    if (query.questions_unasked) { parts.push(query.questions_unasked + " question(s) not yet asked, past the day's limit"); }
+    if (query.questions_unanswered) { parts.push(query.questions_unanswered + " question(s) ended unanswered"); }
+    return query.query + ": " + parts.join("; ");
+  }
+
+  function renderIntake() {
+    var standing = model.standing;
+    var node = document.getElementById("intake");
+    var intake = standing && standing.intake_queries;
+    var problem = standing && standing.intake_queries_problem;
+    setHidden(node, !intake && !problem);
+    if (!intake) {
+      if (problem) {
+        section("intake", "error", problem, whatToDoAboutTheStanding());
+      }
+      return;
+    }
+    listProblems("intake-problems", [intake.unreadable ? intake.unreadable + " line(s) of the intake record" : ""]);
+    var list = document.getElementById("intake-list");
+    clear(list);
+    var head = el("li", "held");
+    var title = el("h3", "held-title");
+    head.appendChild(title);
+    var queries = el("ul", "held-list");
+    (intake.queries || []).forEach(function (query) {
+      queries.appendChild(el("li", "held-reason", intakeQuerySays(query)));
+    });
+    head.appendChild(queries);
+    var more = el("p", "show-all-line");
+    head.appendChild(more);
+    foldList("intake-queries", title, "Intake queries: " + (intake.queries || []).length, queries, more);
+    list.appendChild(head);
+    section("intake", "ready");
+  }
+
   // ---- the problems: not working, stalled, slowed, and cleanup -------------
 
   // problemKinds is the read model's kinds of problem, in the order the
@@ -3934,6 +3996,7 @@ var standingWarningAgeSeconds = 5 * 60;
     renderInterventions();
     renderRaised();
     renderMCP();
+    renderIntake();
     // An open grouping, and an open entry card, are drawn again from the
     // reading just taken, so each stays as live as what it was opened from.
     renderGrouping();

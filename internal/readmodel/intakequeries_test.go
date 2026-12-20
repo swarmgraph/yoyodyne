@@ -100,3 +100,40 @@ func TestStatusCountsQuestionsByWhomTheyWaitOn(t *testing.T) {
 		t.Errorf("status shows the reader's words:\n%s", rendered)
 	}
 }
+
+func TestStatusCountsMessagesByHowTheyEndedAndHowManyWait(t *testing.T) {
+	ignore := &intake.Decided{Decision: intake.DecisionIgnore, Reason: "marmalade is not a bug"}
+	start := &intake.Decided{Decision: intake.DecisionStart, Rule: "slack-bug-report"}
+	ask := &intake.Decided{Decision: intake.DecisionAsk}
+	state := intake.State{
+		Messages: map[string]*intake.Recorded{
+			"unlisted":  {Message: intake.Message{Query: "bugs", Ending: intake.EndingIgnored, EndingReason: intake.ReasonSenderNotListed}},
+			"read-out":  {Message: intake.Message{Query: "bugs", Text: "marmalade"}, Decided: ignore},
+			"started":   {Message: intake.Message{Query: "bugs", Ending: intake.EndingStarted}, Decided: start, Item: "yoyodyne-1"},
+			"refused":   {Message: intake.Message{Query: "bugs", Ending: intake.EndingCouldNotStart}, Decided: start},
+			"unread":    {Message: intake.Message{Query: "bugs"}},
+			"to-start":  {Message: intake.Message{Query: "bugs"}, Decided: start},
+			"question":  {Message: intake.Message{Query: "bugs"}, Decided: ask, Asked: &intake.Asked{To: config.IntakeQuestionsPerson}},
+			"late-yes":  {Message: intake.Message{Query: "bugs", Ending: intake.EndingIgnored, EndingReason: intake.ReasonQuestionUnanswered}, Decided: ask, Answer: &intake.Answer{Decision: intake.DecisionStart, Rule: "slack-bug-report"}},
+			"answer-no": {Message: intake.Message{Query: "bugs"}, Decided: ask, Answer: &intake.Answer{Decision: intake.DecisionIgnore}},
+		},
+		Queries: map[string]*intake.QueryState{"bugs": {Messages: 9, Ignored: 1, Skipped: []intake.Window{{}}}},
+	}
+	counted, _ := ReadIntakeQueries(fakeIntakeRecord{state: state})
+	bugs := counted.Queries[0]
+	if bugs.Started != 1 || bugs.EndedIgnored != 3 || bugs.CouldNotStart != 1 {
+		t.Fatalf("endings = %+v, want 1 started, 3 ignored, 1 could not start", bugs)
+	}
+	if bugs.Waiting != 4 || bugs.Unread != 1 || bugs.AwaitingStart != 2 || bugs.QuestionsForOperator != 1 {
+		t.Fatalf("waiting = %+v, want 4: 1 unread, 2 to start, 1 question", bugs)
+	}
+	rendered := Standing{IntakeQueries: counted}.RenderIntakeQueries()
+	for _, want := range []string{"ended: 1 started work, 3 ignored, 1 could not start", "4 waiting (1 to be read, 1 with a question open, 2 decided to start and not yet admitted)", "1 minute(s) skipped", "`yoyo intake list`"} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("status does not say %q:\n%s", want, rendered)
+		}
+	}
+	if strings.Contains(rendered, "marmalade") {
+		t.Errorf("status shows words from a message or the reader:\n%s", rendered)
+	}
+}

@@ -336,6 +336,16 @@ that says nothing of the mode leaves the line out.
 14. **MCP calls** — shown only where the product has made some: the calls the
     harness made to MCP servers in the last 24 hours, by tool and how each
     ended.
+15. **Intake messages** — shown only where a scheduled intake query has run
+    or its record could not be read: one line for each query, in the words
+    `yoyo status` prints for it — how far it has read, how many messages it
+    recorded, how they ended (started work, ignored, of which how many because
+    the sender is not listed, or could not start), how many wait and for what,
+    the minutes it skipped as too large to read, how many of its last runs
+    failed, and its questions and whom each waits on. No message's text,
+    sender or link is in the standing, so none is shown; `yoyo intake list`
+    at your terminal reads them
+    ([message intake](configuration/message-intake.md#reading-and-answering-at-your-terminal)).
 
 Every section has four states and shows exactly one. **Loading** says it is
 reading, and for the spend box that it is pricing the last thirty days, with one

@@ -55,13 +55,13 @@ var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "fact
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
 // was before they existed: the reports not yet handled, the merge queues, the
-// operator's interventions, the items he raised on purpose, and the MCP calls. Each opens hidden in its loading
+// operator's interventions, the items he raised on purpose, the MCP calls, and the intake queries. Each opens hidden in its loading
 // state, carries the same four states as the rest, and is left out of a
 // scenario's render and matrix while it is hidden.
-var shownWhenPresent = []string{"reports", "queues", "interventions", "raised", "mcp"}
+var shownWhenPresent = []string{"reports", "queues", "interventions", "raised", "mcp", "intake"}
 
 // pageOrder is every section in the order the page carries them.
-var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp"}
+var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -1044,6 +1044,19 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"1 act call(s) in the record may or may not have happened",
 		},
 		"mcp-calls-unreadable": {"Could not be read: the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied"},
+		// Each intake query from its counts alone: how its messages ended, how
+		// many wait and for what, the minutes it skipped, and its questions;
+		// the standing carries no message's text, sender or link.
+		"intake-queries": {
+			"Intake messages",
+			"Intake queries: 2",
+			"slack-bugs: read up to ",
+			"12 messages recorded; ended: 4 started work, 5 ignored, 1 could not start; 2 of them ignored because the sender is not listed; 2 waiting (1 to be read, 1 with a question open)",
+			"3 minutes skipped as too large to read",
+			"1 question(s) waiting on you; yoyo intake list names them",
+			"ideas: not switched on yet; no messages recorded",
+		},
+		"intake-queries-unreadable": {"Could not be read: the intake record could not be read: read the intake record in /state/intake: permission denied"},
 		"busy": {
 			// Each run names the developer slot it is in and what that slot
 			// prefers, a slot with no preference included.

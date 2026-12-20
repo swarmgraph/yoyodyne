@@ -19,9 +19,9 @@ package intake
 //     role's write refuses the whole intake section, the question is his,
 //     under the reason human-gate, resolved through the ownership registry and
 //     passed through the existing check on requests to him
-//     (ownership.CheckOperatorStep). Showing it to him, with its link, and his
-//     answering it are the surfaces piece; until then it is counted on
-//     `yoyo status`.
+//     (ownership.CheckOperatorStep). It is shown to him, with its link and one
+//     line of the reader's words, on his own surfaces only (operator.go), and
+//     he answers it with `yoyo intake answer` or a reply on Slack.
 //
 // A question holds only its own message. Past questions_per_day it waits
 // unasked, and its days count from when it is asked. Three days after it was
@@ -614,8 +614,8 @@ func (r *Reader) Answer(ctx context.Context, number string, decision Decision, r
 		return Answer{}, fmt.Errorf("message %s was already answered %s", message.Number, message.Answer.Decision)
 	case message.Ending == EndingIgnored && message.EndingReason == ReasonSenderNotListed:
 		return Answer{}, fmt.Errorf("message %s came from a sender query %s does not list, so nothing of it was kept to answer", message.Number, message.Query)
-	case !message.QuestionOpen() && message.Ending != EndingIgnored:
-		return Answer{}, fmt.Errorf("message %s has no question to answer", message.Number)
+	case !message.QuestionOpen() && !message.EndedIgnored():
+		return Answer{}, fmt.Errorf("message %s has no question to answer, and its handling did not end as ignored", message.Number)
 	}
 	answer := Answer{Decision: decision, By: by}
 	switch decision {
