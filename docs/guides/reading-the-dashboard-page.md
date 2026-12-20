@@ -51,8 +51,10 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and five more in their places only where the
-product has something for them to list, in the order
+Nine sections, top to bottom, and six more in their places only where the
+product has something for them to list (the reports not yet handled, the merge
+queues, the operator's interventions, the items he raised on purpose, the MCP
+calls, and the intake queries), in the order
 [the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
 each drawn from the read model and from nothing else, and each figure shown in
 one section only. Above them, one banner and only one, while it stands: the same sentence
