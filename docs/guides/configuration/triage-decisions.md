@@ -214,10 +214,17 @@ that is gone. The fourth is `branch_swept_at`, written by the same sweep when it
 deletes a branch whose work the target provably carries; it earns the branch
 alone, and it is recorded because `Preserved()` asks `branch_removed` and nothing
 else — a deletion nothing wrote down leaves the run advertising a branch that is
-not there. A
-retirement the harness could not write onto that run is reported rather than
-swallowed: the artifacts are gone and its record still says otherwise, which is
-a thing to go and correct.
+not there. If the
+harness cannot write a retirement onto that run, the re-run reports it: the
+branch and worktree are gone, and the run's record still says they are there.
+You do not have to fix the record yourself. Every `yoyo reconcile` pass reads
+the re-run's own record, looks in the repository, and writes onto the stopped
+run whatever really is gone, naming the fresh run as the re-run would have. A
+write that still fails is printed as retired but not recorded, and is counted
+with the pass's other cleanups that keep failing. After three passes failing the
+same way it goes to the development manager, who decides it with
+`retry-cleanup` or `stop-cleanup`
+([deciding stopped work](../conversation/deciding-stopped-work.md)).
 
 The pull request the stopped run published is the third artifact, and it is
 retired at the same moment: once the fresh run has integrated, that request
