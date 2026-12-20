@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: a7d44502cb448341c258bb7436dab9b7efda33e3
+checked_at: 26ac453e3104bc03657d42a68c89d45b711d3464
 built: partly built
 parent: stopped-runs
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T11:43:25.16145Z
-    reason: 'Rules the question run c15ad35c raised for the stopped-run list piece 7 (yoyodyne-ifd.428.99.3.7): the mark is set only on a stop the development manager has to decide, by one function read from the run record, with the stop''s own kept reading in place of the repository look; the filter is not on the index field or in the listing. Also records that a run landed with environments left is not a stop and keeps its line.'
+    at: 2026-12-20T13:29:48.806497Z
+    reason: 'Rules the question run 8678ef92 raised for stopped-run list piece 5 (yoyodyne-ifd.428.99.3.5): a start failure whose cause has cleared is settled by a twelfth decision, cause-cleared, which uses up nothing, starts nothing and leaves the item to the ordinary pull, rather than by giving a rerun, a wait or retiring a raise a second meaning.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-20T11:43:25.16145Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6512, for document-6512.1 under the automatic approval policy
+    at: 2026-12-20T13:29:48.806497Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6516, for document-6516.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -236,6 +236,7 @@ The development manager reads the entry, the run as `run.inspect` reports it, th
 - **Give the item back:** the run is retired with its change kept, the claim and slot released, and the item returns to the queue with the stop named in a note.
 - **Ask the Lead Product Manager,** when the decision needs a priority or scope she owns.
 - **Retire a kept change on a closed item,** as [clearing leftovers of finished work](clearing-leftovers-of-finished-work.md) says.
+- **Settle a start failure whose cause has cleared** (`cause-cleared`), on an entry for a run that died before it took its item or an attempt that never became a run, as below.
 
 A grant is taken from the budget when the decision is recorded; a decision asking for more is refused, naming what is left. Only the development manager decides. The harness's own acts while she is unavailable are not decisions and never include a repair, a rerun or giving an item back.
 
@@ -243,7 +244,19 @@ A grant is taken from the budget when the decision is recorded; a decision askin
 
 **Raising an item's limit on attempts.** Ruled on October 22, 2026 (yoyodyne-ifd.432.25.12) and built (yoyodyne-ifd.432.25.13). The development manager may raise an item's limit five times, each with her reason. After that she asks the Lead Product Manager, naming the attempts, the item's cost so far and why another raise would succeed; she may grant up to five more, one at a time, or refuse. After ten in all no role raises it again: the item is rewritten, split or closed. The operator is told afterwards in his summary, never asked, and may still use `yoyo triage override` himself as an override.
 
-Must never: decide on a stop a later stop has replaced; widen a budget except by a raise within those bounds; take the same act a third time on the same failure; be taken by a program manager, the architect, or a person on a role's behalf.
+**A start failure whose cause has cleared** (ruled December 20, 2026, for piece 5, yoyodyne-ifd.428.99.3.5, on the question run 8678ef92 raised, read at main 26ac453e in `internal/runstate/triagedecision.go`, `internal/chat/triage.go`, `internal/triage/triage.go` and `internal/orchestrator/docketredispatch.go`). A run that died before it took its item, and an attempt that never became a run, kept no change and hold nothing: the item was never taken. Today no decision settles such an entry for good without using something up. A wait lapses and the entry comes back; a rerun uses up the item's rerun and has the harness start a run ahead of the ordinary pull; and the harness settles an attempt by itself only once its item has run again, so until then the entry is put to her on every pass. Start failures came back to her about eight times a day this way.
+
+1. **The decision.** The development manager's decisions gain a twelfth, `cause-cleared`, declared beside the other eleven in `internal/runstate/triagedecision.go` and listed in `TriageDecisionVocabulary`. Her reason says what the cause was and why she judges it cleared; the harness does not check that judgment, as it does not check the reason for a wait.
+2. **What it answers.** It answers an entry for a run that died before it took its item (`unstarted_run`) and an attempt that never became a run (`unstarted_attempt`), and nothing else. On the attempt it is one of the decisions that name no run, beside wait and escalate. On any other kind of entry it is refused, naming the two kinds it answers. On a run that died before it took its item it is refused where that run's record says a change was kept, or where the run still holds the item's claim or a developer slot, naming what it holds, so she takes the decision that deals with that instead.
+3. **What it does.** It uses up nothing from the item's limits and is not written to the item's record of what triage spent and decided, because nothing carries it out. Nothing is started and nothing is released. Its whole record is the decision on the list, in `docket-closed.jsonl` until slice 3 moves decisions about runs onto the run record, and a note on the item in plain words, such as "Triaged: its start failure's cause has cleared; the item waits for its ordinary turn". It settles the entry for good: it does not lapse and the harness does not look at it again. The item is then picked up in its ordinary turn, in pull order, which is the Lead Product Manager's.
+4. **A later start failure.** A start failure of the same item after the decision is a new entry. A run that dies before taking its item is a new run with its own key. An attempt that fails the same way again carries the same key, and is listed again because it is recorded after the decision that settled that key (`DocketStore.RecordOnce`). Every recurrence is listed, so a cause she judged cleared that has not cleared comes back to her on the next failure, and she then decides again.
+5. **What the harness still does on its own.** It still settles an attempt once its item has been started again, and an older run that died before taking its item once a later run of the item has had its change approved. Neither changes.
+
+Tests this piece names: a run that died before it took its item, settled as cleared, is not listed on the next reading of the list or the one after; an attempt that never became a run, settled as cleared, is not listed on the next two readings; a later run of the same item that dies before taking it is listed as a new entry; the same attempt failing the same way after the decision is listed again; the decision is refused on a stopped run, an escalation, a publication and an item the target branch is not ready for, naming the two kinds it answers; it is refused on a run that died before taking its item whose record says a change was kept; and the item's limits and its record of what triage spent are unchanged by it.
+
+Rejected: a rerun that uses up nothing on this kind of entry, because one decision would then mean two things depending on the entry, and a rerun is carried out by the harness ahead of the ordinary pull, which is not what the cleared cause calls for; a wait that does not lapse, because a wait means not yet, and a wait that never comes back is a decision nobody looks at again; retiring a raise, because it answers only an item raised as unmeetable and takes the item off a raise that does not exist here; the harness settling a run that died before taking its item once the item has run again, as it does for attempts, because it settles the entry only after the next start, which leaves the entry in front of her on every pass until then, which is the failure this piece ends; and the harness checking that the cause has cleared, because the causes of a failed start are open-ended, and the next failure being listed again is already the check.
+
+Must never: decide on a stop a later stop has replaced; widen a budget except by a raise within those bounds; take the same act a third time on the same failure; be taken by a program manager, the architect, or a person on a role's behalf; record `cause-cleared` on an entry other than a run that died before it took its item or an attempt that never became a run; let it use up any of the item's limits, start a run, or keep a later start failure of the same item off the list.
 
 ## 7. Step 4: carrying out the decision
 
