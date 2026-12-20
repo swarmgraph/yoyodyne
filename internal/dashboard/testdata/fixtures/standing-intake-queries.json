@@ -22,7 +22,8 @@
     "queries": [
       {
         "query": "ideas",
-        "messages": 0
+        "messages": 0,
+        "says": "not switched on yet; 0 message(s) recorded"
       },
       {
         "query": "slack-bugs",
@@ -35,7 +36,8 @@
         "waiting": 2,
         "unread": 1,
         "skipped_minutes": 3,
-        "questions_for_operator": 1
+        "questions_for_operator": 1,
+        "says": "read up to 2026-09-19 06:50 PDT; 12 message(s) recorded; ended: 4 started work, 5 ignored, 1 could not start; 2 of them ignored because the sender is not listed; 2 waiting (1 to be read, 1 with a question open); 3 minute(s) skipped as too large to read; 1 question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself; `yoyo intake list` names them and `yoyo intake answer` answers one"
       }
     ]
   },

@@ -1044,17 +1044,16 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"1 act call(s) in the record may or may not have happened",
 		},
 		"mcp-calls-unreadable": {"Could not be read: the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied"},
-		// Each intake query from its counts alone: how its messages ended, how
-		// many wait and for what, the minutes it skipped, and its questions;
-		// the standing carries no message's text, sender or link.
+		// Each intake query by its name and the line the read model writes for
+		// it, the words yoyo status prints; the standing carries no message's
+		// text, sender or link.
 		"intake-queries": {
 			"Intake messages",
 			"Intake queries: 2",
-			"slack-bugs: read up to ",
-			"12 messages recorded; ended: 4 started work, 5 ignored, 1 could not start; 2 of them ignored because the sender is not listed; 2 waiting (1 to be read, 1 with a question open)",
-			"3 minutes skipped as too large to read",
-			"1 question(s) waiting on you; yoyo intake list names them",
-			"ideas: not switched on yet; no messages recorded",
+			"slack-bugs: read up to 2026-09-19 06:50 PDT; 12 message(s) recorded; ended: 4 started work, 5 ignored, 1 could not start; 2 of them ignored because the sender is not listed; 2 waiting (1 to be read, 1 with a question open)",
+			"3 minute(s) skipped as too large to read",
+			"1 question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself",
+			"ideas: not switched on yet; 0 message(s) recorded",
 		},
 		"intake-queries-unreadable": {"Could not be read: the intake record could not be read: read the intake record in /state/intake: permission denied"},
 		"busy": {

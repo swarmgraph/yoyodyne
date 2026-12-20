@@ -71,6 +71,10 @@ type IntakeQueryCounts struct {
 	QuestionsForOperator       int `json:"questions_for_operator,omitempty"`
 	QuestionsUnasked           int `json:"questions_unasked,omitempty"`
 	QuestionsUnanswered        int `json:"questions_unanswered,omitempty"`
+	// Says is the counts above as the one line `yoyo status` prints after the
+	// query's name, in the machine's local time with the zone named. The
+	// dashboard shows it as it stands and works nothing out itself.
+	Says string `json:"says"`
 }
 
 // ReadIntakeQueries counts the intake record. A product with no record wired,
@@ -101,6 +105,9 @@ func ReadIntakeQueries(record IntakeRecord) (*IntakeQueries, string) {
 				countQuestion(&counted.Queries[index], *message)
 			}
 		}
+	}
+	for index := range counted.Queries {
+		counted.Queries[index].Says = counted.Queries[index].says()
 	}
 	sort.Slice(counted.Queries, func(i, j int) bool { return counted.Queries[i].Query < counted.Queries[j].Query })
 	return counted, ""
@@ -154,45 +161,14 @@ func (s Standing) RenderIntakeQueries() string {
 	if s.IntakeQueries == nil {
 		return ""
 	}
-	const layout = "2006-01-02 15:04 MST"
 	var text strings.Builder
 	text.WriteString("\nIntake queries:\n")
 	for _, query := range s.IntakeQueries.Queries {
-		parts := []string{}
-		if query.ReadUpTo.IsZero() {
-			parts = append(parts, "not switched on yet")
-		} else {
-			parts = append(parts, "read up to "+query.ReadUpTo.Local().Format(layout))
+		says := query.Says
+		if says == "" {
+			says = query.says()
 		}
-		parts = append(parts, fmt.Sprintf("%d message(s) recorded", query.Messages))
-		if ended := endedSays(query); ended != "" {
-			parts = append(parts, ended)
-		}
-		if query.Ignored > 0 {
-			parts = append(parts, fmt.Sprintf("%d of them ignored because the sender is not listed", query.Ignored))
-		}
-		if waiting := waitingSays(query); waiting != "" {
-			parts = append(parts, waiting)
-		}
-		if query.SkippedMinutes > 0 {
-			parts = append(parts, fmt.Sprintf("%d minute(s) skipped as too large to read", query.SkippedMinutes))
-		}
-		if query.FailedInARow > 0 {
-			parts = append(parts, fmt.Sprintf("its last %d run(s) failed", query.FailedInARow))
-		}
-		if query.QuestionsForProductManager > 0 {
-			parts = append(parts, fmt.Sprintf("%d question(s) waiting on the Lead Product Manager", query.QuestionsForProductManager))
-		}
-		if query.QuestionsForOperator > 0 {
-			parts = append(parts, fmt.Sprintf("%d question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself; `yoyo intake list` names them and `yoyo intake answer` answers one", query.QuestionsForOperator))
-		}
-		if query.QuestionsUnasked > 0 {
-			parts = append(parts, fmt.Sprintf("%d question(s) not yet asked, past the day's limit", query.QuestionsUnasked))
-		}
-		if query.QuestionsUnanswered > 0 {
-			parts = append(parts, fmt.Sprintf("%d question(s) ended unanswered after %d days", query.QuestionsUnanswered, int(intake.QuestionLife.Hours()/24)))
-		}
-		fmt.Fprintf(&text, "  %s: %s\n", query.Query, strings.Join(parts, "; "))
+		fmt.Fprintf(&text, "  %s: %s\n", query.Query, says)
 	}
 	if s.IntakeQueries.Unreadable > 0 {
 		fmt.Fprintf(&text, "  %d line(s) of the intake record could not be read\n", s.IntakeQueries.Unreadable)
@@ -236,4 +212,46 @@ func waitingSays(query IntakeQueryCounts) string {
 		what = append(what, fmt.Sprintf("%d decided to start and not yet admitted", query.AwaitingStart))
 	}
 	return fmt.Sprintf("%d waiting (%s)", query.Waiting, strings.Join(what, ", "))
+}
+
+// says is one query's counts as one line, the words `yoyo status` prints after
+// the query's name and the dashboard shows beside it: both read Says, which
+// ReadIntakeQueries fills from this, so the two cannot word it differently.
+func (query IntakeQueryCounts) says() string {
+	const layout = "2006-01-02 15:04 MST"
+	parts := []string{}
+	if query.ReadUpTo.IsZero() {
+		parts = append(parts, "not switched on yet")
+	} else {
+		parts = append(parts, "read up to "+query.ReadUpTo.Local().Format(layout))
+	}
+	parts = append(parts, fmt.Sprintf("%d message(s) recorded", query.Messages))
+	if ended := endedSays(query); ended != "" {
+		parts = append(parts, ended)
+	}
+	if query.Ignored > 0 {
+		parts = append(parts, fmt.Sprintf("%d of them ignored because the sender is not listed", query.Ignored))
+	}
+	if waiting := waitingSays(query); waiting != "" {
+		parts = append(parts, waiting)
+	}
+	if query.SkippedMinutes > 0 {
+		parts = append(parts, fmt.Sprintf("%d minute(s) skipped as too large to read", query.SkippedMinutes))
+	}
+	if query.FailedInARow > 0 {
+		parts = append(parts, fmt.Sprintf("its last %d run(s) failed", query.FailedInARow))
+	}
+	if query.QuestionsForProductManager > 0 {
+		parts = append(parts, fmt.Sprintf("%d question(s) waiting on the Lead Product Manager", query.QuestionsForProductManager))
+	}
+	if query.QuestionsForOperator > 0 {
+		parts = append(parts, fmt.Sprintf("%d question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself; `yoyo intake list` names them and `yoyo intake answer` answers one", query.QuestionsForOperator))
+	}
+	if query.QuestionsUnasked > 0 {
+		parts = append(parts, fmt.Sprintf("%d question(s) not yet asked, past the day's limit", query.QuestionsUnasked))
+	}
+	if query.QuestionsUnanswered > 0 {
+		parts = append(parts, fmt.Sprintf("%d question(s) ended unanswered after %d days", query.QuestionsUnanswered, int(intake.QuestionLife.Hours()/24)))
+	}
+	return strings.Join(parts, "; ")
 }

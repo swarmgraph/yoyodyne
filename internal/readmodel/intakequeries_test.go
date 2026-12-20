@@ -128,6 +128,11 @@ func TestStatusCountsMessagesByHowTheyEndedAndHowManyWait(t *testing.T) {
 		t.Fatalf("waiting = %+v, want 4: 1 unread, 2 to start, 1 question", bugs)
 	}
 	rendered := Standing{IntakeQueries: counted}.RenderIntakeQueries()
+	// The dashboard shows Says beside the query's name; status prints the
+	// same line, so the two surfaces cannot word it differently.
+	if !strings.Contains(rendered, "  bugs: "+bugs.Says+"\n") || bugs.Says == "" {
+		t.Errorf("status does not print the read model's line %q:\n%s", bugs.Says, rendered)
+	}
 	for _, want := range []string{"ended: 1 started work, 3 ignored, 1 could not start", "4 waiting (1 to be read, 1 with a question open, 2 decided to start and not yet admitted)", "1 minute(s) skipped", "`yoyo intake list`"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("status does not say %q:\n%s", want, rendered)
