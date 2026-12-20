@@ -347,17 +347,20 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 // or to a run record.
 //
 // A stop of a run that has a run record is worked out from that record, one
-// entry per stop, named by its run and the moment it stopped. Which stops of a
-// run are listed starts from the docket's lines: the earliest stop a line was
-// written for, and every stop the run has made since. A stop that has a line is
-// listed once, with the line's account of it and the stop as the record keeps
-// it; a later stop with no line is listed from the record alone. Earlier stops
-// nobody docketed stay off the list, as they always have.
+// entry per stop and kind, named by its run and the moment it stopped. The kinds
+// are a stopped run, a run that died before it took its item, and an
+// escalation. Which stops of a run are listed starts from the docket's lines:
+// the earliest stop a line was written for, and every stop the run has made
+// since. A stop that has a line is listed once for each kind, and a kind the
+// record shows for it with no line is listed from the record alone
+// (runStopEntries). Earlier stops nobody docketed stay off the list, as they
+// always have.
 //
 // Every other entry is read from its line: a stop of a run the store holds no
-// record for, an unfinished publication, an escalation, an item dispatch declined
-// as not ready, an attempt that never became a run, the Lead Product Manager's
-// decision about a run in progress, a merge queue run set aside. Lines under one
+// record for, or whose record no longer keeps it, an unfinished publication, an
+// item dispatch declined as not ready, an attempt that never became a run, the
+// Lead Product Manager's decision about a run in progress, a merge queue run set
+// aside. Lines under one
 // key with no decision between them are one event written twice, and the first
 // is listed; a line written after the decision that settled the last one is a
 // new event (listedLines).
@@ -385,14 +388,15 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	}
 	runs, unreadable := s.namedRuns(recorded)
 	now := s.clock()
-	// The stopped-run lines of each run whose record keeps the stop they are about
-	// are listed from that record; every other line is listed as itself.
+	// The lines for a stop of a run (a stopped run, a run that died before it took
+	// its item, an escalation) whose record keeps the stop they are about are
+	// listed from that record; every other line is listed as itself.
 	stopLine := make([]bool, len(recorded))
 	byRun := make(map[string][]triage.Entry)
 	var lines []triage.Entry
 	var lineAt []int
 	for index, entry := range recorded {
-		if state, known := runs[entry.RunID]; known && entry.Class == triage.ClassStoppedRun && stopOfLine(state, entry) >= 0 {
+		if state, known := runs[entry.RunID]; known && isDocketStopKind(entry.Class) && stopOfLine(state, entry) >= 0 {
 			stopLine[index] = true
 			byRun[entry.RunID] = append(byRun[entry.RunID], entry)
 			continue
