@@ -17,6 +17,10 @@ type publicationRun struct {
 	state  State
 }
 
+// publishedAge is the stuck-merge age the store lists against, where a test
+// gives it one.
+const publishedAge = 6 * time.Hour
+
 const (
 	publishedNumber  = 92
 	publishedTitle   = "Publications are listed from their run records"
@@ -79,6 +83,14 @@ func stuck(state *State) {
 	state.StopClass = StopPublish
 	state.PublishFailure = publishedFailure
 	state.Blocker = "Yoyodyne stopped this item: " + publishedFailure
+}
+
+// waiting leaves the publication waiting on the forge with its merge queued
+// and nothing recorded as gone wrong: stuck only once it has waited the
+// configured age.
+func waiting(state *State) {
+	state.Status = StatusSucceeded
+	state.PullRequest.MergeQueued = true
 }
 
 // disagreeing records the run as merged through its pull request while a read
@@ -151,7 +163,14 @@ func (r *publicationRun) decide(t *testing.T, key, decision string, at time.Time
 
 func (r *publicationRun) publications(t *testing.T, now time.Time) []triage.Entry {
 	t.Helper()
-	listed, err := r.docket.WithClock(func() time.Time { return now }).List()
+	return r.publicationsAged(t, now, 0)
+}
+
+// publicationsAged lists the docket as a store given the configured stuck-merge
+// age lists it, or as one opened without it where the age is zero.
+func (r *publicationRun) publicationsAged(t *testing.T, now time.Time, age time.Duration) []triage.Entry {
+	t.Helper()
+	listed, err := r.docket.WithClock(func() time.Time { return now }).WithStuckMergeAge(age).List()
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
@@ -369,4 +388,64 @@ func TestAPublicationLineIsReadAsItIsWhereTheRecordNoLongerCarriesIt(t *testing.
 	if len(listed) != 1 || listed[0].Publication.Message != line.Publication.Message || listed[0].Publication.Merged {
 		t.Fatalf("publication entries = %+v, want the line as it was written", listed)
 	}
+}
+
+// A publication stuck only because it has waited on the forge past the
+// configured age is worked out from its run's record alone once that age has
+// passed, and not before: a store given the age lists it from the record with
+// no line, and one opened without the age lists it from the record wherever a
+// line was already written for it. Either way it is listed once, and a
+// decision on it is never shown as waiting.
+func TestAPublicationStuckOnItsAgeIsListedFromItsRunRecord(t *testing.T) {
+	t.Parallel()
+	ended := time.Date(2026, 8, 19, 9, 0, 0, 0, time.UTC)
+	key := func(run *publicationRun) string { return triage.PublicationKey(run.state.RunID, publishedNumber) }
+
+	t.Run("from its record alone", func(t *testing.T) {
+		t.Parallel()
+		run := newPublishedRun(t, ended, waiting)
+		run.name(t, ended.Add(time.Minute))
+		if early := run.publicationsAged(t, ended.Add(publishedAge-time.Minute), publishedAge); len(early) != 0 {
+			t.Fatalf("before the age the listing shows %+v, want nothing", early)
+		}
+		listed := run.publicationsAged(t, ended.Add(publishedAge+time.Minute), publishedAge)
+		if len(listed) != 1 || listed[0].Key != key(run) || !listed[0].RecordedAt.Equal(ended) ||
+			!listed[0].Publication.MergeQueued || listed[0].CountersProblem == "" {
+			t.Fatalf("past the age the listing shows %+v, want the publication from the record, dated when the run ended", listed)
+		}
+	})
+
+	t.Run("with an older line, by a store without the age", func(t *testing.T) {
+		t.Parallel()
+		run := newPublishedRun(t, ended, waiting)
+		lined := ended.Add(publishedAge + time.Hour)
+		line := run.line(t, key(run), lined, false)
+		listed := run.publications(t, lined.Add(time.Hour))
+		if len(listed) != 1 {
+			t.Fatalf("publication entries = %+v, want the publication once", listed)
+		}
+		entry := listed[0]
+		if !entry.RecordedAt.Equal(line.RecordedAt) || entry.Publication.State != "OPEN" || entry.Publication.Message == line.Publication.Message ||
+			entry.Counters != line.Counters {
+			t.Fatalf("entry = %+v, want the record's account with the line's date and counters", entry)
+		}
+	})
+
+	t.Run("a decision on it is never shown as waiting", func(t *testing.T) {
+		t.Parallel()
+		run := newPublishedRun(t, ended, waiting)
+		run.name(t, ended.Add(time.Minute))
+		decided := ended.Add(publishedAge + time.Hour)
+		if listed := run.publicationsAged(t, decided, publishedAge); len(listed) != 1 {
+			t.Fatalf("publication entries = %+v, want the publication listed before it is decided", listed)
+		}
+		run.docket = run.docket.WithStuckMergeAge(publishedAge)
+		run.decide(t, key(run), TriageDecisionRearm, decided)
+		for _, now := range []time.Time{decided.Add(time.Minute), decided.Add(30 * 24 * time.Hour)} {
+			listed := run.publicationsAged(t, now, publishedAge)
+			if len(listed) != 1 || listed[0].Closed == nil || listed[0].Undecided(now) || listed[0].WaitStands(now) {
+				t.Fatalf("at %s the listing shows %+v, want the publication decided and not waiting", now, listed)
+			}
+		}
+	})
 }

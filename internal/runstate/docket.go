@@ -52,6 +52,12 @@ type DocketStore struct {
 	runs *Store
 	// now is the listing's clock, for how long each stop has waited.
 	now func() time.Time
+	// stuckMergeAge is how long a publication may wait on the forge before the
+	// listing works it out from its run's record as stuck (triage.stuck_merge_age).
+	// Zero is a store opened without the configuration, which works out only the
+	// publications stuck whatever their age, and those an earlier build already
+	// lined (recordedPublication).
+	stuckMergeAge time.Duration
 }
 
 func NewDocketStore(root string, productID domain.ProductID) (*DocketStore, error) {
@@ -78,6 +84,15 @@ func NewDocketStore(root string, productID domain.ProductID) (*DocketStore, erro
 func (s *DocketStore) WithClock(now func() time.Time) *DocketStore {
 	copied := *s
 	copied.now = now
+	return &copied
+}
+
+// WithStuckMergeAge is the store listing a publication waiting on the forge as
+// stuck once it has waited the configured age (triage.stuck_merge_age), as the
+// docket's build dockets one.
+func (s *DocketStore) WithStuckMergeAge(age time.Duration) *DocketStore {
+	copied := *s
+	copied.stuckMergeAge = age
 	return &copied
 }
 
@@ -418,9 +433,15 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	// merge whose record and target branch disagree) is listed from that record:
 	// for the line written for it where there is one, and on its own, at the
 	// place of the run's first line, where there is none.
+	publicationLine := make(map[string]bool)
+	for _, entry := range recorded {
+		if entry.Class == triage.ClassPublication && !disagreementLine(entry) {
+			publicationLine[entry.RunID] = true
+		}
+	}
 	publications := make(map[string]triage.Entry)
 	for run, state := range runs {
-		if publication, made := recordedPublication(state); made {
+		if publication, made := recordedPublication(state, now, s.stuckMergeAge, publicationLine[run]); made {
 			publications[run] = publication
 		}
 	}

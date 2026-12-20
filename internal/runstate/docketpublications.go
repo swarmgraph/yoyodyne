@@ -39,15 +39,43 @@ import (
 // instead — measured from when the run that made it ended, which is when it
 // became something waiting on the forge.
 func PublicationStuck(state State, now time.Time, stuckMergeAge time.Duration) bool {
+	switch publicationStanding(state) {
+	case publicationRecorded:
+		return true
+	case publicationAging:
+		// A threshold of no time at all would docket every publication the
+		// instant it was made, which the configuration refuses; this refuses to
+		// act on one anyway, because a docket built from a configuration nobody
+		// validated must not be a docket of everything.
+		return stuckMergeAge > 0 && now.Sub(PublicationApprovedAt(state)) >= stuckMergeAge
+	}
+	return false
+}
+
+// publicationStand is where an approved publication stands, before its age is
+// weighed: finished with or not one at all, unfinished on the record's own
+// account and so stuck whatever its age, or waiting on the forge and stuck once
+// it has waited the configured age.
+type publicationStand int
+
+const (
+	publicationFinished publicationStand = iota
+	publicationRecorded
+	publicationAging
+)
+
+// publicationStanding is where the run's publication stands before its age is
+// weighed (PublicationStuck says why each case is what it is).
+func publicationStanding(state State) publicationStand {
 	if state.Retirement != nil {
-		return false
+		return publicationFinished
 	}
 	// A change the merge queue landed is on the target whatever became of the
 	// run's own request, which the queue closes or the forge reads as merged.
 	// Its integration is settled rather than through that request, so without
 	// this it reads as a promotion nobody asked to merge (docketqueuelanded.go).
 	if LandedByMergeQueue(state) {
-		return false
+		return publicationFinished
 	}
 	published := state.PullRequest
 	if published == nil {
@@ -56,31 +84,34 @@ func PublicationStuck(state State, now time.Time, stuckMergeAge time.Duration) b
 		// publication the harness has no request to finish, and an entry that
 		// waited for the request would wait for exactly the sweep whose failure
 		// leaves this standing.
-		return state.PublicationUnrecorded()
+		if state.PublicationUnrecorded() {
+			return publicationRecorded
+		}
+		return publicationFinished
 	}
 	// A run still in flight owns its own publication, and a parked one is owed
 	// the rest of its own step. Neither is work that has stopped.
 	if !state.Status.Terminal() {
-		return false
+		return publicationFinished
 	}
 	// A publication handed back for a fresh run has been decided and carried
 	// out: the change is the fresh run's, and docketing the request again on its
 	// age would put a question to the development manager she has answered.
 	if published.HandedBack != nil {
-		return false
+		return publicationFinished
 	}
 	// A publication the harness retired as superseded is finished with, for the
 	// opposite reason a merged one is: its work landed by another vehicle and
 	// the request itself is closed. Docketing it would send the development
 	// manager to a pull request the harness has already dealt with.
 	if strings.TrimSpace(published.Superseded) != "" {
-		return false
+		return publicationFinished
 	}
 	// Only an approved publication is stuck. A pull request from a run that was
 	// never approved is a branch nobody authorized merging, and the run's own
 	// blocker is what says so.
 	if state.ReviewDecision != ReviewApprove {
-		return false
+		return publicationFinished
 	}
 	// An outstanding publication the harness recorded is docketable whichever
 	// way the merge went, and there are two of those: a merge the forge dropped,
@@ -88,11 +119,11 @@ func PublicationStuck(state State, now time.Time, stuckMergeAge time.Duration) b
 	// reason this is asked before the merged publication below is dismissed —
 	// the merge happened and the publication still did not finish.
 	if state.PublishFailure != "" {
-		return true
+		return publicationRecorded
 	}
 	// Past that, a merged publication is finished work.
 	if published.Merged {
-		return false
+		return publicationFinished
 	}
 	// A request nothing ever asked the forge to merge is docketed at once, like
 	// the recorded ones above rather than on its age: nothing is waiting for the
@@ -100,16 +131,9 @@ func PublicationStuck(state State, now time.Time, stuckMergeAge time.Duration) b
 	// only exit was a person merging it by hand. The development manager decides
 	// it — a re-arm the harness carries out, or a re-run.
 	if state.PublicationUnasked() {
-		return true
+		return publicationRecorded
 	}
-	// A threshold of no time at all would docket every publication the instant
-	// it was made, which the configuration refuses; this refuses to act on one
-	// anyway, because a docket built from a configuration nobody validated must
-	// not be a docket of everything.
-	if stuckMergeAge <= 0 {
-		return false
-	}
-	return now.Sub(PublicationApprovedAt(state)) >= stuckMergeAge
+	return publicationAging
 }
 
 // LandedByMergeQueue reports a run whose approved change the harness's merge
@@ -285,18 +309,20 @@ func publicationChecks(published PullRequest, state State) string {
 }
 
 // recordedPublication is the publication entry the run's record makes, where it
-// makes one: a merge disagreement where the record carries one, and otherwise
-// a stuck publication the record alone shows (PublicationStuck with no age, so
-// one stuck only on its age is left to the line its build writes, since how old
-// is too old is configured and this package is not given it). A merge
-// disagreement is the one entry the publication gets once it stands: a stuck
-// publication beside it would list the same request twice. A document's run and
-// a run bringing in an outside file are settled by their own paths and make
-// none. It is dated at the moment the record says the publication stopped
+// makes one: a merge disagreement where the record carries one, and otherwise a
+// stuck publication (PublicationStuck), weighed at the listing's moment against
+// the configured age. A publication that is stuck only on its age is also
+// worked out from the record where a publication line was already written for
+// the run, whatever age the store was given: a build writes that line only once
+// the age has passed, so the line says the record's publication reached it. A
+// merge disagreement is the one entry the publication gets once it stands: a
+// stuck publication beside it would list the same request twice. A document's
+// run and a run bringing in an outside file are settled by their own paths and
+// make none. It is dated at the moment the record says the publication stopped
 // moving, which is when its wait began, and its counters are marked unread
 // until the docket's build joins the item's triage record. An entry the record
 // cannot make valid is not made, so a line written for it stands as it is.
-func recordedPublication(state State) (triage.Entry, bool) {
+func recordedPublication(state State, now time.Time, stuckMergeAge time.Duration, lined bool) (triage.Entry, bool) {
 	if state.OutsideFile != nil || state.Document != nil {
 		return triage.Entry{}, false
 	}
@@ -304,7 +330,7 @@ func recordedPublication(state State) (triage.Entry, bool) {
 	switch {
 	case state.MergeDisagreement != nil:
 		entry = DisagreementEntry(state, PublicationApprovedAt(state))
-	case PublicationStuck(state, time.Time{}, 0):
+	case PublicationStuck(state, now, stuckMergeAge), lined && publicationStanding(state) == publicationAging:
 		entry = PublicationEntry(state, PublicationApprovedAt(state))
 	default:
 		return triage.Entry{}, false
