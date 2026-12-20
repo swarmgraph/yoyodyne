@@ -100,6 +100,22 @@ its ordinary clock. While it is backed off the page says so where it says when
 it asks again: `asks again in 20 seconds, less often while the dashboard answers
 slowly or not at all`.
 
+**The header says which mode the factory is in.** Under the time of the
+reading, one line says the mode in the words `yoyo status` prints after
+`Mode:`, read from the same part of the standing. In goal mode it reads `Mode:
+goal mode; epic mode is off, so the factory works the whole backlog in priority
+order` and names no epic; that is also what a product that never named an epic
+reads. In epic mode it reads `Mode: epic mode; only work in the epics you named
+starts`, and under it each open epic by its title and identifier, with its
+members counted as status counts them — `Open epic: Local services
+(yoyodyne-ifd.428) — 5 members, 2 open: 3 done, 1 running, 1 ready, 0 waiting`
+— or, where the members could not be counted, why. Each epic's name links to
+where it stands, at the foot of the page: the lines `yoyo status` prints under
+that epic. With epic mode on and every epic ended, the line under the mode says
+`Every epic you named has ended.` Each reading redraws the line whole, so a
+mode turned on or off since the last reading shows at the next one. A standing
+that says nothing of the mode leaves the line out.
+
 1. **Waiting on you** — every entry waiting on the operator with a step he can
    take now: the first group of [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups),
    whole and open when the page loads, its count in the section's heading.
