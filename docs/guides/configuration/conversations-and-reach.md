@@ -530,7 +530,10 @@ start work under a written rule
 watching session runs each query on its schedule, writes down every message it
 returns, has the message reader decide about each one, admits one work item
 for each decision to start, and puts a question to the Lead Product Manager,
-or to you, about a message the reader could not place.** A project that says nothing has no queries, and its
+or to you, about a message the reader could not place.** [Setting up scheduled
+message intake](../setting-up-message-intake.md) walks through declaring a query and its
+rules from two worked examples, and how you read and answer intake messages at
+your terminal and on Slack. A project that says nothing has no queries, and its
 configuration and its revision are exactly what they were before the key
 existed.
 
@@ -640,8 +643,9 @@ query's calls with the size and digest of each answer and whether it was cut,
 and never the answer itself, so `yoyo mcp calls` shows a query's calls with no
 content and the intake record is the only copy of any message. `yoyo status`
 prints one line for each query: how far it has read, how many messages it has
-recorded and ignored, the minutes it skipped, and how many of its last runs
-failed.
+recorded, how they ended and how many wait, the minutes it skipped, and how
+many of its last runs failed. `yoyo intake list` and `yoyo intake show` read
+the messages themselves, at your terminal only.
 
 ### The rules document
 
@@ -796,17 +800,21 @@ can change, because every role's write refuses the whole `intake` section.
   Only the word yes, no or unclear comes back; any other reply counts as
   unclear. A message gets at most three tests, and each is counted before the
   reader starts.
-- **She answers it** with `intake.answer`: `ignore`, or `start` with a rule the
+- **She answers it** with `intake.answer`, and you may answer it too with
+  `yoyo intake answer`: `ignore`, or `start` with a rule the
   rules document holds when she answers. A start is admitted at the query's
   next reading pass, exactly as a decision to start is (above), within the
   same holds and the same day's limit.
 - **With `questions: person` the question is yours**, under the reason
   `human-gate`: a step only you can take because you reserved the query's
   questions for yourself. Nothing about it goes to any role, and her two
-  actions are refused for that query's messages. In this build it is counted
-  on `yoyo status`; the message to you with a link to the source, and
-  answering from the command line or Slack, come with the piece that adds
-  those surfaces.
+  actions are refused for that query's messages. Each operator who bound a
+  Slack member id is sent it once, in a direct message and never in a channel,
+  with the query, the sender, the rules that might apply, the link to the
+  source message, and one line of at most 300 bytes of the reader's words,
+  marked as written by the AI reader and not checked. You answer it with a
+  reply in that message's thread, or with `yoyo intake answer`
+  ([reading and answering at your terminal](../setting-up-message-intake.md#reading-and-answering-at-your-terminal)).
 - **A question holds only its own message.** Other messages, later runs and
   developer slots carry on. Past `questions_per_day` a question waits unasked,
   oldest first, and is asked on a later day; its days are counted from when it
@@ -827,9 +835,12 @@ can change, because every role's write refuses the whole `intake` section.
   question, so it leaves her list without her handling it. A pass that could
   not record that records it on a later pass.
 
-`yoyo status` counts, for each query, the questions waiting on the Lead
-Product Manager, those waiting on you, those not yet asked, and those that
-ended unanswered, with none of the message's content.
+`yoyo status` and the dashboard count, for each query, how its messages ended
+(started work, ignored, or could not start), how many wait and for what, the
+questions waiting on the Lead Product Manager, those waiting on you, those not
+yet asked, and those that ended unanswered, with none of the message's
+content. A message the reader decided to ignore, or one whose question ended
+unanswered, can still be started by an answer, yours or hers.
 
 ## Slack review threads
 
