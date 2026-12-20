@@ -2,7 +2,9 @@
 // the Design Documents page's tree links to: hold the token, read
 // /api/documents/<id> with it, and show the document's header and its text
 // with the commit they were read at, in one of two views
-// (docs/designs/documents-pass-what-is-shown.md, Formatted and Raw).
+// (docs/designs/documents-pass-what-is-shown.md, Formatted and Raw). Under
+// its heading, above both views, a line links to the document's parent, or
+// says in words why there is no parent to link to.
 //
 // Formatted is the text as headings, lists, tables, code and links, and is
 // what the page opens on; Raw is the text exactly as written. The switch
@@ -136,12 +138,35 @@
     text("document-heading", reading.title + " (" + reading.kind + ")");
     text("document-where", reading.path + ", as the target branch holds it at commit " +
       String(reading.commit).slice(0, 12) + ", the commit the Design Documents page was read at.");
-    text("document-header", reading.header || "This file has no header the harness can read, so all of it is shown below.");
+    drawParent(reading.parent || {});
+    text("document-header", reading.header ||"This file has no header the harness can read, so all of it is shown below.");
     text("document-text", reading.text);
     formatted = format(reading);
     show("ready");
     setView(wanted(), false);
     toHeading();
+  }
+
+  // drawParent fills the line under the document's heading, above both views:
+  // a link to the parent's page in this same tab where the parent is in the
+  // tree, and otherwise the plain words the reading gives for why there is
+  // none (readmodel.DocumentParent).
+  function drawParent(parent) {
+    var line = document.getElementById("document-parent");
+    while (line.firstChild) {
+      line.removeChild(line.firstChild);
+    }
+    if (parent.address) {
+      line.appendChild(document.createTextNode("Part of: "));
+      var a = document.createElement("a");
+      a.setAttribute("href", parent.address);
+      a.textContent = parent.title || parent.id;
+      line.appendChild(a);
+      line.setAttribute("data-parent", "linked");
+      return;
+    }
+    line.textContent = parent.says || "The dashboard's reading does not say what this document's parent is.";
+    line.setAttribute("data-parent", "none");
   }
 
   // The two views.
