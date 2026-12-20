@@ -1355,10 +1355,14 @@ func (s *TriageStore) recordMergeRearm(ctx context.Context, workItemID, publicat
 		return TriageCounters{}, err
 	}
 	return s.update(ctx, workItemID, when, func(counters *TriageCounters) error {
-		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided); err != nil {
-			return err
-		}
+		// A re-run this re-arm replaces is settled only once nothing below can
+		// refuse the re-arm: settling pushes the re-run's return to the team's
+		// shared records, and a refusal after it would leave that return standing
+		// beside a re-run that still stands.
 		if made >= 0 && counters.RearmsOf(publication) > made {
+			if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided); err != nil {
+				return err
+			}
 			return counters.recordDecision(decided)
 		}
 		permitted := caps.Overridden(counters.Overrides)
@@ -1393,6 +1397,9 @@ func (s *TriageStore) recordMergeRearm(ctx context.Context, workItemID, publicat
 		// carries a total with no breakdown behind it, which the total must go on
 		// including.
 		counters.MergeRearms++
+		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided); err != nil {
+			return err
+		}
 		return counters.recordDecision(decided)
 	})
 }

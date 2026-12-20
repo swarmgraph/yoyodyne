@@ -492,4 +492,7 @@ moves a cap and asks for nothing either — what it makes recordable is the
 decision it was for, and that decision is carried out as above. The budget is
 spent when the decision is recorded, which is the same order every counter here
 is written in — an attempt nobody took rather than one nobody counted — so a
-decision nobody acts on has still cost the item its budget.
+decision nobody acts on has still cost the item its budget. The one exception is
+a re-run that a later decision about the same stopped run replaces before the
+harness started it: its re-run is given back, and the same re-run decided again
+spends nothing more.

@@ -336,6 +336,31 @@ func TestAReplacedReRunIsGivenBackAcrossFactories(t *testing.T) {
 	}
 }
 
+// A re-arm refused at its cap records nothing, so the re-run it would have
+// replaced keeps its spend on the shared records as well as on this machine.
+func TestARefusedReArmGivesNoReRunBack(t *testing.T) {
+	t.Parallel()
+	a, _, _ := newFactories(t)
+	a.hold(t)
+	ctx := context.Background()
+	if _, err := a.runs.Triage().RecordMergeRearm(ctx, item, "run-1:#4", decided(runstate.TriageDecisionRearm, runTwo), epoch, caps); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runs.Triage().RecordRerun(ctx, item, decided(runstate.TriageDecisionRerun, runOne), epoch.Add(time.Minute), caps); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runs.Triage().RecordMergeRearm(ctx, item, "run-1:#4", decided(runstate.TriageDecisionRearm, runOne), epoch.Add(time.Hour), caps); !errors.Is(err, runstate.ErrTriageCapReached) {
+		t.Fatalf("the second re-arm of the publication error = %v, want the cap reached", err)
+	}
+	if got := remoteSpends(t, a); got != 2 {
+		t.Errorf("remote records = %d, want the re-arm and the re-run and no return", got)
+	}
+	counters := a.counters(t)
+	if standing, _ := counters.DecisionOf(runOne); counters.Reruns != 1 || standing.Decision != runstate.TriageDecisionRerun {
+		t.Errorf("re-runs = %d, decision = %q; want the re-run still standing and spent", counters.Reruns, standing.Decision)
+	}
+}
+
 func TestReviewRoundsAreCountedFromTheSharedRecords(t *testing.T) {
 	t.Parallel()
 	a, b, _ := newFactories(t)
