@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: conversations
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T03:52:09.632403Z
-    reason: 'Approves amendment da70b56c with its timing corrected: piece 4''s limits are built and leave the not-yet list; piece 5''s are listed as coming, since it has not landed. Records the ruling on report 011b44a6 that every review of a message-started change, the merge queue''s included, gets the message per item, with the gap stated until a follow-up builds it.'
+    at: 2026-12-20T04:30:52.029216Z
+    reason: Design for the merge queue's review being shown the intake message (yoyodyne-dqwds), carrying the ruling already in 'What is enforced in code' into section 3 with how it is built; also replaces a pointer to an example with plain words.
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-20T03:52:09.632403Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6482, for document-6482.1 under the automatic approval policy
+    at: 2026-12-20T04:30:52.029216Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6485, for document-6485.1 under the automatic approval policy
 ---
 # Scheduled message intake
 
@@ -133,7 +133,7 @@ A seventh role under `agents` was rejected. It would bring a persona, a tool lis
 
 - `provider` names a provider the configuration already declares, and is required.
 - `model` names the model for this reading, and is required, so the cost is chosen for this task rather than for any role.
-- Nothing else is accepted under `reader`. A plain name, such as the agent name shown in section 1's example, is refused when the configuration loads, saying the two fields it takes. No project runs a query yet, so no existing setting has to be converted.
+- Nothing else is accepted under `reader`. A plain name, such as an agent name, is refused when the configuration loads, saying the two fields it takes. No project runs a query yet, so no existing setting has to be converted.
 - `reader` sits inside `intake`, so it is the operator's like the rest of that section, and the refusals of section 1 cover it, a work item's grant included.
 
 **How it is launched.** Each adapter gains one launch beside the six roles: a session with no tools, no MCP servers, no resuming and no memory, given the fixed instructions and the one message. An adapter says whether it can make that launch. Where it cannot, as Codex cannot today because it has no way to start a session with no tools at all, a query naming that provider is refused when the configuration loads, naming the query and the provider. The launch uses that provider's ordinary choice of account and endpoint, as any other launch does. The containment test of the MCP design runs this launch on each provider beside the six roles, and shows it starts no server and holds no tool. Its spend is reported under its own kind, the message reader.
@@ -160,6 +160,18 @@ The harness carries out only that block:
 - the independent reviewer, which holds no MCP tools and can write nothing.
 
 Role instructions say not to copy the text into a commit or pull request beyond what the fix needs. The harness cannot tell, so this is not enforced.
+
+**Every review sees the message, the merge queue's included.** A change made for an item started from a message is reviewed twice: by the run's own reviewer, and again by the merge queue's review of the candidate built on the target branch. Both are given the message, because a review that never saw the report a change answers can only judge it against the rule's done criteria, and cannot tell whether the change does what the sender reported. Piece 5 gives it to the run's own reviewer. The merge queue's review is built as follows (yoyodyne-dqwds, after piece 5):
+
+- Where the queue's review is assembled, in `review` in `internal/orchestrator/mergequeueworker.go`, the harness calls the same function piece 5 adds for the run, `intakeMessageEvidence` in `internal/orchestrator/intakemessage.go`, once for each work item the review covers. It returns nothing for an item not started from a message, so a review of such items reads exactly as it does today.
+- For a candidate of one entry, the section follows that item's context from `candidateReviewContext`. For a candidate of several entries, each item started from a message gets its own section, headed with that item's identifier and title, placed after the context of all the entries in the order the queue holds them, so the reviewer can tell which message belongs to which change.
+- The text is marked as untrusted text from outside and has secrets removed exactly as for the run, because it comes from the same function. Where the intake record cannot be read, or this machine's record holds no message with that number, the section says so in the same words the run is given.
+- The message text is not added to the texts used to choose which architectural invariants the review is given, so text from outside cannot change what else the reviewer is shown.
+- Nothing new is kept. The section is read from the machine's intake record each time a review is assembled, so a review of a later candidate, or one started again after a restart, reads it afresh, and no copy of the text is written to the queue's records. The intake record stays the only copy, as section 4 requires.
+- The text is at most the query's `text_bytes` for each message, so the review gains no unbounded input; it counts against the review's existing size limits like any other context.
+- The queue's reviewer already holds no MCP tools and can write nothing, so the four limits above hold for it unchanged.
+
+Copying the text onto the queue entry when the change is admitted was rejected: it would write a second copy of the message to disk, which section 4 forbids, and it would go stale if the record were corrected. Wording of its own for the queue was rejected too: both reviews read the same section, so they cannot drift apart.
 
 ## 4. Whose messages count
 
