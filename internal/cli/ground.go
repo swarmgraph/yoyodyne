@@ -777,6 +777,16 @@ func (r conversationStoppedRuns) Raised(_ context.Context, runID string) (bool, 
 	return state.Escalated(), nil
 }
 
+// CauseClearedRefusal says why a decision that a start failure's cause has
+// cleared cannot answer the run, read from the run's own record.
+func (r conversationStoppedRuns) CauseClearedRefusal(_ context.Context, runID string) (string, error) {
+	state, err := r.store.Read(runID)
+	if err != nil {
+		return "", err
+	}
+	return runstate.CauseClearedRefusal(state), nil
+}
+
 // UnlandedChange reports the change an item's own work produced that never
 // reached the integration target, which is the substrate a child decomposed out
 // of that item would be written against.

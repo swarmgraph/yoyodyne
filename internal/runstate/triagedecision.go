@@ -95,6 +95,14 @@ const (
 	// kept on the item's record apart from the decisions about its runs
 	// (startdecision.go; docs/designs/starting-an-item-directly.md).
 	TriageDecisionStart = "start"
+	// TriageDecisionCauseCleared settles a start failure whose cause the
+	// development manager judges has cleared: a run that died before it took its
+	// item, or an attempt that never became a run. It uses up none of the item's
+	// limits, starts nothing, releases nothing, and is not written to the item's
+	// record of what triage spent and decided, because nothing carries it out. It
+	// settles the entry for good, and the item waits for its ordinary turn in the
+	// pull (docs/designs/stopped-runs-design.md, section 5).
+	TriageDecisionCauseCleared = "cause-cleared"
 )
 
 // TriageDecisionVocabulary lists the decisions in the order the development
@@ -104,8 +112,56 @@ func TriageDecisionVocabulary() []string {
 		TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
-		TriageDecisionRetireKeptChange, TriageDecisionStart,
+		TriageDecisionRetireKeptChange, TriageDecisionStart, TriageDecisionCauseCleared,
 	}
+}
+
+// CauseClearedAnswers names the two kinds of entry a cause-cleared decision
+// answers, for every refusal that has to say so.
+const CauseClearedAnswers = "a run that died before it took its item, or an attempt that never became a run"
+
+// CauseClearedRefusal says why a cause-cleared decision cannot answer the run
+// whose record this is, or nothing where it can. It answers only a run that
+// died before it took its item, and only one that holds nothing: a run that took
+// its item, or was raised as unmeetable, is another kind of entry, and one that
+// still holds the item's claim or a developer slot, or whose record says a
+// change was kept, is refused naming what it holds, so the decision that deals
+// with that is taken instead.
+func CauseClearedRefusal(state State) string {
+	run := state.RunID
+	notThatKind := func(why string) string {
+		return fmt.Sprintf("run %s %s, and %q answers only %s", run, why, TriageDecisionCauseCleared, CauseClearedAnswers)
+	}
+	var holds []string
+	if state.WorkItemClaimedAt != nil {
+		holds = append(holds, "the item's claim")
+	}
+	if state.HoldsDeveloperSlot() {
+		holds = append(holds, "a developer slot")
+	}
+	switch {
+	case state.Escalated():
+		return notThatKind("raised its item as one that cannot be met as it stands")
+	case state.Status.InFlight() && len(holds) > 0:
+		return fmt.Sprintf("run %s is still in flight and holds %s, so %q cannot settle it; it answers only %s", run, strings.Join(holds, " and "), TriageDecisionCauseCleared, CauseClearedAnswers)
+	case state.Status.InFlight():
+		return notThatKind("is still in flight")
+	case state.Status != StatusFailed:
+		return notThatKind(fmt.Sprintf("ended %s rather than dying before it took its item", state.Status))
+	case state.WorkItemClaimedAt != nil || strings.TrimSpace(state.Blocker) != "":
+		return notThatKind("took its item and stopped on it")
+	}
+	var kept []string
+	if worktree := strings.TrimSpace(state.WorktreePath); worktree != "" && !state.WorktreeRemoved {
+		kept = append(kept, "its worktree "+worktree)
+	}
+	if stop, stopped := state.CurrentStop(); stopped && stop.Kept {
+		kept = append(kept, "a kept change")
+	}
+	if len(kept) > 0 {
+		return fmt.Sprintf("run %s died before it took its item, but its record says it holds %s, so %q cannot settle it: take the decision that deals with what it holds", run, strings.Join(kept, " and "), TriageDecisionCauseCleared)
+	}
+	return ""
 }
 
 // The bounds one decision is held to. The reasoning is the whole of what makes a
@@ -816,7 +872,7 @@ func validTriageDecision(decision string) error {
 	case TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
-		TriageDecisionRetireKeptChange, TriageDecisionStart:
+		TriageDecisionRetireKeptChange, TriageDecisionStart, TriageDecisionCauseCleared:
 		return nil
 	default:
 		return fmt.Errorf("%q is not a triage decision; the decisions are %s",

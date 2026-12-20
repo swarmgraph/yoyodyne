@@ -1298,6 +1298,10 @@ type fakeStoppedRuns struct {
 	// missing from it stopped, which is every run in every test that is not about
 	// a raise.
 	raised map[string]bool
+	// refusals is what the run's record says against a decision that its start
+	// failure's cause has cleared. A run missing from it died before it took its
+	// item and holds nothing.
+	refusals map[string]string
 }
 
 func (f fakeStoppedRuns) WorkItemOf(_ context.Context, runID string) (string, error) {
@@ -1313,6 +1317,13 @@ func (f fakeStoppedRuns) Raised(_ context.Context, runID string) (bool, error) {
 		return false, fmt.Errorf("no run %s is recorded", runID)
 	}
 	return f.raised[runID], nil
+}
+
+func (f fakeStoppedRuns) CauseClearedRefusal(_ context.Context, runID string) (string, error) {
+	if _, recorded := f.items[runID]; !recorded {
+		return "", fmt.Errorf("no run %s is recorded", runID)
+	}
+	return f.refusals[runID], nil
 }
 
 func (f fakeStoppedRuns) UnlandedChange(_ context.Context, workItemID string) (UnlandedChange, bool, error) {
