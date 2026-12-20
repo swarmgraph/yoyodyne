@@ -1,21 +1,4 @@
----
-id: intake-rules
-kind: rules
-title: Intake rules
-supports:
-    - brief
-parent: brief
-status: active
-revision: 1
-changed:
-    action: created
-    by: product-manager
-    at: 2026-12-20T00:00:00Z
-    reason: 'An example to copy and adapt: the one rule that starts ordinary delivery work from a bug report posted in Slack.'
----
 # Intake rules
-
-Part of: brief
 
 **An example to copy and adapt. Yoyodyne never loads this file.** It is the
 worked example the message intake guide
@@ -26,7 +9,10 @@ developer, reviewed by a role that did not write it, and landed under the
 project's merge policy. Nothing here is a default.
 
 To use it, ask the Lead Product Manager to file a rules document like this one
-at the path your query names, such as docs/product/intake/intake-rules.md. The
+at the path your query names, such as docs/product/intake/intake-rules.md; filed
+there, it carries the identity header her documents carry, with `kind: rules`
+and `status: active`, which this example leaves out because it is filed where
+no document is read from. The
 rules are hers: a rule is her standing decision to admit one kind of work. Put
 one of your own goals' identifiers in place of `nearly-autonomous`, which is a
 goal of Yoyodyne's own. A test under `make test` reads this example with the

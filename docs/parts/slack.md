@@ -93,7 +93,7 @@ The channel is a view of the records, never the record itself. Everything it say
 
 **The operators directly.** Messages about the harness itself being degraded also go to the operators as direct messages. Messages that are theirs to act on name them in the channel, so the workspace notifies them. A reply in a direct message is the answer to a decision the sink asked for there.
 
-**The intake record.** Where a scheduled intake query reserves its questions for the operator (`questions: person`), each open question is sent once to every operator as a direct message, never to a channel, holding the query, the sender, the rules that might apply, the source's link and one line of the AI reader's words marked as not checked. The ask is remembered in the same map as the stopped-line asks, and a reply of `ignore` or `start <rule>` in its thread is recorded through the intake package, as `yoyo intake answer` records it (`intakequestion.go`).
+**The intake record.** Where a scheduled intake query reserves its questions for the operator (`questions: person`), each open question is sent once to every operator as a direct message, never to a channel, holding the query, the sender, the rules that might apply, the source's link and one line of the AI reader's words marked as not checked. The ask is remembered in the same map as the asks about a stopped line, and a reply of `ignore` or `start <rule>` in its thread is recorded through the intake package, as `yoyo intake answer` records it (`intakequestion.go`).
 
 **The doctor check.** The process writes down what it is running as (its process number, channel, workspace and start time), so `yoyo doctor` can see it. It removes that note when it stops.
 
