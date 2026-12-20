@@ -177,7 +177,13 @@ work on itself — resumed its integration, continued it at its checks or after 
 stall, or confirmed its merge — or a later run of the item has held or landed
 its approved change: the harness's own closure replaces the wait, so
 a merge finished on her request does not return to her when the wait would have
-run out. **A repair or
+run out. **A later decision of hers about the same stoppage replaces the one
+standing**, so the entry shows the decision the harness acts on: a second wait
+replaces the first, whatever the first waited on. Two things are left in place:
+the same decision recorded again, and a wait naming nothing recorded over a repair
+or a re-run, which stays standing as it does on the item's own record because it is
+what she is waiting for. A closure the harness made itself is not replaced by a
+later decision. **A repair or
 a re-run the harness tried to carry out and could not comes back the same way**:
 the entry is listed again carrying the decision she made and the check that
 stopped it — which check, what it said, and what would clear it — so a decision

@@ -193,6 +193,71 @@ func (s *DocketStore) RecordOnce(entry triage.Entry) (bool, error) {
 // nothing ever joins. So is a decision made before the stoppage it claims to
 // settle was docketed: nothing would ever join that either.
 func (s *DocketStore) Close(closure triage.Closure) (bool, error) {
+	return s.recordClosure(closure, triage.Closure.Supersedes)
+}
+
+// Decide records a decision a role made about one docketed stoppage, in the
+// conversation it was made in, and reports whether this call recorded it. It is
+// Close for a role's decision rather than the harness's own closure, and differs
+// in one thing: the latest decision a role records about a stop is the one the
+// docket shows and the harness acts on (docs/designs/stopped-runs-design.md,
+// step 2), so it replaces a role's decision already standing over the entry
+// rather than being dropped beside it (RoleDecisionReplaces says when). A wait
+// recorded over an earlier wait is the case this is for: the earlier one, and
+// whatever it named to wait on, is what the docket would otherwise go on
+// showing.
+//
+// A closure the harness made stands against it, as it does against Close: the
+// harness settling or taking on a stoppage is not a decision a later one
+// answers, and replacing it would put a settled stoppage back on the docket
+// once the new decision lapsed.
+func (s *DocketStore) Decide(closure triage.Closure) (bool, error) {
+	return s.recordClosure(closure, RoleDecisionReplaces)
+}
+
+// RoleDecisionReplaces reports a role's decision taking the place of the
+// decision standing over the same stoppage. Only a role's own decision is
+// replaced, never a closure the harness made, and three cases leave the standing
+// one where it is:
+//
+//   - the same decision recorded again, with the same reason, the same work
+//     waited on, by the same conversation, which says nothing new;
+//   - a wait naming no work, recorded over a repair or a re-run, which the
+//     item's own record keeps standing in the same case
+//     (TriageDecision.KeepsStanding): it is what is being waited for, and the
+//     docket showing the wait would say the harness is not about to act when it
+//     is;
+//   - a closure the harness may supersede anyway (Closure.Supersedes), which is
+//     answered as Close answers it.
+func RoleDecisionReplaces(decided, standing triage.Closure) bool {
+	if decided.Supersedes(standing) {
+		return true
+	}
+	if validTriageDecision(strings.TrimSpace(standing.Decision)) != nil {
+		return false
+	}
+	if strings.TrimSpace(decided.Decision) == TriageDecisionWait && !decided.WaitsOnWork() {
+		switch strings.TrimSpace(standing.Decision) {
+		case TriageDecisionRepair, TriageDecisionRerun:
+			return false
+		}
+	}
+	return !sameRoleDecision(decided, standing)
+}
+
+// sameRoleDecision reports two closures saying the same thing: the same word,
+// reason, work waited on, and the same one deciding.
+func sameRoleDecision(a, b triage.Closure) bool {
+	return strings.TrimSpace(a.Decision) == strings.TrimSpace(b.Decision) &&
+		strings.TrimSpace(a.Reason) == strings.TrimSpace(b.Reason) &&
+		strings.TrimSpace(a.WaitsOn) == strings.TrimSpace(b.WaitsOn) &&
+		strings.TrimSpace(a.DecidedBy) == strings.TrimSpace(b.DecidedBy)
+}
+
+// recordClosure is Close and Decide: it records one closure against the entry
+// its key names, unless a decision still holding over that entry is one the new
+// closure does not replace.
+func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decided, standing triage.Closure) bool) (bool, error) {
 	// The reasoning is a role's own prose and nothing bounds what a role writes,
 	// so it is cut to what a record may carry rather than refused. A settled
 	// stoppage left on the docket because the decision behind it was wordy is the
@@ -218,7 +283,7 @@ func (s *DocketStore) Close(closure triage.Closure) (bool, error) {
 		// has lapsed has not, and what is being recorded is the next decision. A wait
 		// on named work is the one holding decision a later closure may end: the
 		// harness ends it when that work, or the entry's own item, is closed.
-		if entry.Closed != nil && entry.Closed.Holds(closure.ClosedAt) && !closure.Supersedes(*entry.Closed) {
+		if entry.Closed != nil && entry.Closed.Holds(closure.ClosedAt) && !replaces(closure, *entry.Closed) {
 			return false, nil
 		}
 		encoded, err := encodeDocketClosure(closure)

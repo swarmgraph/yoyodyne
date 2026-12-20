@@ -1014,3 +1014,55 @@ func TestADecisionNamingNoRunClosesOnlyThatItemsAttempts(t *testing.T) {
 		}
 	}
 }
+
+// A decision recorded in the development manager's conversation over one of hers
+// that still holds replaces it, so the docket shows the decision the harness
+// acts on: her November wait on one item replaces her October wait on another
+// (the agents-in-Slack-threads case, yoyodyne-ifd.68.25), and recording the same
+// decision again records nothing.
+func TestALaterDecisionInTheConversationReplacesOneThatStillHolds(t *testing.T) {
+	t.Parallel()
+
+	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("runstate.NewDocketStore() error = %v", err)
+	}
+	const runID = "run-0123456789abcdef0123456789abcdef"
+	stopped := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
+	entry := triage.Entry{
+		SchemaVersion: triage.SchemaVersion, Key: triage.Key(triage.ClassStoppedRun, runID), Class: triage.ClassStoppedRun,
+		ProductID: "yoyodyne", RunID: runID, WorkItemID: "yoyodyne-ifd.68.25", RecordedAt: stopped,
+		Blocker: "Yoyodyne stopped this item: the repair budget was spent.",
+	}
+	if _, err := store.RecordOnce(entry); err != nil {
+		t.Fatalf("RecordOnce() error = %v", err)
+	}
+	waitOn := func(item string) chat.DocketClosure {
+		return chat.DocketClosure{
+			RunID:     runID,
+			Classes:   []triage.Class{triage.ClassStoppedRun, triage.ClassUnstartedRun, triage.ClassEscalation},
+			Decision:  "wait",
+			Reason:    "the change needs " + item + " first",
+			WaitsOn:   item,
+			DecidedBy: "the development manager in conversation chat-0123456789abcdef",
+		}
+	}
+	october := conversationDocketLog{store: store, clock: stoppedClock{at: stopped.Add(time.Hour)}, revisitAfter: 2 * time.Hour}
+	if closed, err := october.Close(context.Background(), waitOn("yoyodyne-ifd.68.31")); err != nil || closed != 1 {
+		t.Fatalf("first Close() = %d, error = %v, want the entry closed", closed, err)
+	}
+	november := conversationDocketLog{store: store, clock: stoppedClock{at: time.Date(2026, 11, 19, 22, 0, 0, 0, time.UTC)}, revisitAfter: 2 * time.Hour}
+	if closed, err := november.Close(context.Background(), waitOn("yoyodyne-ifd.68.32")); err != nil || closed != 1 {
+		t.Fatalf("second Close() = %d, error = %v, want the later wait to replace the first", closed, err)
+	}
+	if closed, err := november.Close(context.Background(), waitOn("yoyodyne-ifd.68.32")); err != nil || closed != 0 {
+		t.Fatalf("repeated Close() = %d, error = %v, want the same decision recorded once", closed, err)
+	}
+	entries, err := store.List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(entries) != 1 || entries[0].Closed == nil || entries[0].Closed.WaitsOn != "yoyodyne-ifd.68.32" {
+		t.Fatalf("List() = %#v, want the entry showing the later wait on yoyodyne-ifd.68.32", entries)
+	}
+}
