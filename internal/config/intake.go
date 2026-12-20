@@ -64,6 +64,11 @@ type IntakeQuery struct {
 	// required: a source that cannot be asked for a window cannot be read.
 	SinceArgument string `yaml:"since_argument" json:"since_argument"`
 	UntilArgument string `yaml:"until_argument" json:"until_argument"`
+	// TimeFormat is how the harness writes the window's two times and reads
+	// each message's sent_at. It is kept as written, so a query that names none
+	// serializes and digests as one built before the setting existed; Format
+	// says the format that applies.
+	TimeFormat IntakeTimeFormat `yaml:"time_format,omitempty" json:"time_format,omitempty"`
 	// MoreField optionally names the field saying the source held back more
 	// than it returned.
 	MoreField string `yaml:"more_field,omitempty" json:"more_field,omitempty"`
@@ -98,6 +103,28 @@ type IntakeQuery struct {
 	// serialized.
 	readerWritten *intakeReaderDocument
 }
+
+// Format is the time format the query's times are written and read in:
+// the one it names, or RFC 3339 where it names none.
+func (q IntakeQuery) Format() IntakeTimeFormat {
+	if q.TimeFormat == "" {
+		return IntakeTimeRFC3339
+	}
+	return q.TimeFormat
+}
+
+// IntakeTimeFormat is how a query's times are written: the start and end of the
+// window the harness asks for, and each message's sent_at in the answer.
+type IntakeTimeFormat string
+
+const (
+	// IntakeTimeRFC3339 is a date and time in UTC to the whole second, such as
+	// 2026-11-20T08:00:00Z. It is the default.
+	IntakeTimeRFC3339 IntakeTimeFormat = "rfc3339"
+	// IntakeTimeUnixSeconds is the whole seconds since the start of 1970 in UTC,
+	// such as 1795161600. A sent_at may carry a decimal part, which is dropped.
+	IntakeTimeUnixSeconds IntakeTimeFormat = "unix_seconds"
+)
 
 // IntakeFields names the field of a message that holds each of its parts.
 type IntakeFields struct {
@@ -209,6 +236,7 @@ type intakeQueryDocument struct {
 	Arguments     map[string]any        `yaml:"arguments"`
 	SinceArgument string                `yaml:"since_argument"`
 	UntilArgument string                `yaml:"until_argument"`
+	TimeFormat    IntakeTimeFormat      `yaml:"time_format"`
 	MoreField     string                `yaml:"more_field"`
 	Every         *Duration             `yaml:"every"`
 	Items         string                `yaml:"items"`
@@ -244,6 +272,7 @@ func resolveIntake(document intakeDocument) Intake {
 			Arguments:     copyIntakeArguments(written.Arguments),
 			SinceArgument: strings.TrimSpace(written.SinceArgument),
 			UntilArgument: strings.TrimSpace(written.UntilArgument),
+			TimeFormat:    IntakeTimeFormat(strings.TrimSpace(string(written.TimeFormat))),
 			MoreField:     strings.TrimSpace(written.MoreField),
 			Every:         DefaultIntakeEvery,
 			Items:         strings.TrimSpace(written.Items),
@@ -354,6 +383,12 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 		if _, written := query.Arguments[filled]; filled != "" && written {
 			problems = append(problems, fmt.Sprintf("%s.arguments sets %q, which is the argument the harness fills with the time window; leave it out of arguments", key, filled))
 		}
+	}
+
+	switch query.TimeFormat {
+	case "", IntakeTimeRFC3339, IntakeTimeUnixSeconds:
+	default:
+		problems = append(problems, fmt.Sprintf("intake query %s sets time_format to %q; it is %q, the default, or %q", name, query.TimeFormat, IntakeTimeRFC3339, IntakeTimeUnixSeconds))
 	}
 
 	if query.Every < MinimumIntakeEvery {

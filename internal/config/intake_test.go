@@ -115,6 +115,35 @@ func TestAnIntakeQueryTakesTheDefaultsItLeavesOut(t *testing.T) {
 	if query.Every != DefaultIntakeEvery || query.Questions != IntakeQuestionsLeadProductManager || query.Limits != want || query.MoreField != "" || query.Fields.Link != "" {
 		t.Fatalf("query = %#v, want the defaults with starts_per_day 2", query)
 	}
+	// A query that names no time format is kept as written, so it digests as
+	// one from before the setting existed, and its times are RFC 3339.
+	if query.TimeFormat != "" || query.Format() != IntakeTimeRFC3339 {
+		t.Fatalf("time format = %q, format %q, want none written and rfc3339 applied", query.TimeFormat, query.Format())
+	}
+}
+
+// A query may name either time format, and the one it names is the one that
+// applies; naming the default changes the configuration's revision, naming
+// none does not.
+func TestAnIntakeQueryNamesItsTimeFormat(t *testing.T) {
+	t.Parallel()
+
+	without, err := Decode(strings.NewReader(intakeProject))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	for _, format := range []IntakeTimeFormat{IntakeTimeRFC3339, IntakeTimeUnixSeconds} {
+		cfg, err := Decode(strings.NewReader(intakeWith(t, "items: messages", "items: messages\n      time_format: "+string(format))))
+		if err != nil {
+			t.Fatalf("%s: Decode() error = %v", format, err)
+		}
+		if query := cfg.Intake.Queries["slack-bugs"]; query.TimeFormat != format || query.Format() != format {
+			t.Fatalf("%s: query time format = %q, format %q", format, query.TimeFormat, query.Format())
+		}
+		if cfg.Revision() == without.Revision() {
+			t.Fatalf("%s: naming a time format left the revision unchanged", format)
+		}
+	}
 }
 
 func TestAQueryMayTakeMessagesFromAnyoneAndSendQuestionsToAPerson(t *testing.T) {
@@ -170,6 +199,8 @@ func TestTheIntakeSectionIsRefusedInPlainWords(t *testing.T) {
 		{"rules by an absolute path", intakeWith(t, "rules: docs/intake/rules.md", "rules: /etc/rules.md"), []string{`"/etc/rules.md" is absolute`}},
 		{"rules by an id rather than a path", intakeWith(t, "rules: docs/intake/rules.md", "rules: intake-rules"), []string{`"intake-rules" does not name a Markdown file ending in .md`, "by its path in the repository"}},
 		{"rules by a path not written plainly", intakeWith(t, "rules: docs/intake/rules.md", "rules: docs/./intake/rules.md"), []string{`write it as "docs/intake/rules.md"`}},
+		{"a time format nobody has", intakeWith(t, "items: messages", "items: messages\n      time_format: iso8601"), []string{`intake query slack-bugs sets time_format to "iso8601"`, `"rfc3339", the default, or "unix_seconds"`}},
+		{"a time format of whole days", intakeWith(t, "items: messages", "items: messages\n      time_format: date"), []string{`time_format to "date"`, `"rfc3339", the default, or "unix_seconds"`}},
 		{"a questions setting nobody has", intakeWith(t, "questions: lead-product-manager", "questions: operator"), []string{`questions is "operator"`, `"lead-product-manager", the default, or "person"`}},
 		{"a zero limit", intakeWith(t, "limits: {messages_per_run: 20, messages_per_day: 100, starts_per_day: 5, questions_per_day: 5, text_bytes: 4096}", "limits: {starts_per_day: 0}"), []string{"limits.starts_per_day is 0; it must be at least 1"}},
 		{"a key nobody has", intakeWith(t, "items: messages", "items: messages\n      cursor: next"), []string{"field cursor not found"}},

@@ -16,7 +16,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -63,7 +63,7 @@ func readAnswer(result string, query config.IntakeQuery) (messages []sourceMessa
 		return nil, false, fmt.Sprintf("the answer's %q field, which items names, is not a list", query.Items)
 	}
 	for index, item := range items {
-		message, problem := readMessage(item, query.Fields)
+		message, problem := readMessage(item, query.Fields, query.Format())
 		if problem != "" {
 			return nil, false, fmt.Sprintf("message %d of the answer's %q list %s", index+1, query.Items, problem)
 		}
@@ -89,7 +89,7 @@ func answerObject(result string) (map[string]json.RawMessage, string) {
 	return nil, "the answer is not one JSON object"
 }
 
-func readMessage(item json.RawMessage, fields config.IntakeFields) (sourceMessage, string) {
+func readMessage(item json.RawMessage, fields config.IntakeFields, format config.IntakeTimeFormat) (sourceMessage, string) {
 	var object map[string]json.RawMessage
 	if err := decode(item, &object); err != nil || object == nil {
 		return sourceMessage{}, "is not an object"
@@ -111,7 +111,7 @@ func readMessage(item json.RawMessage, fields config.IntakeFields) (sourceMessag
 			return sourceMessage{}, fmt.Sprintf("has a %q field, which fields.text names, that is not text", fields.Text)
 		}
 	}
-	if message.SentAt, problem = sentAt(object, fields.SentAt); problem != "" {
+	if message.SentAt, problem = sentAt(object, fields.SentAt, format); problem != "" {
 		return sourceMessage{}, problem
 	}
 	if fields.Link != "" {
@@ -144,10 +144,11 @@ func identifier(object map[string]json.RawMessage, field, part string) (string, 
 	return "", fmt.Sprintf("has a %q field, which fields.%s names, that is neither text nor a number", field, part)
 }
 
-// sentAt reads when a message was sent: a time written in RFC 3339, or a count
-// of seconds since 1970, written as a number or as text, with or without a
-// fraction, which is how several services write their message times.
-func sentAt(object map[string]json.RawMessage, field string) (time.Time, string) {
+// sentAt reads when a message was sent, in the query's time format, written as
+// text or as a number. A time that cannot be read in that format makes the
+// answer one that does not hold the fields the query declares, so the run
+// fails rather than guessing which format the source meant.
+func sentAt(object map[string]json.RawMessage, field string, format config.IntakeTimeFormat) (time.Time, string) {
 	raw, ok := object[field]
 	if !ok || isNull(raw) {
 		return time.Time{}, fmt.Sprintf("has no %q field, which fields.sent_at names", field)
@@ -160,15 +161,52 @@ func sentAt(object map[string]json.RawMessage, field string) (time.Time, string)
 		}
 		text = number.String()
 	}
-	text = strings.TrimSpace(text)
-	if when, err := time.Parse(time.RFC3339Nano, text); err == nil {
-		return when.UTC(), ""
+	if when, ok := parseTime(strings.TrimSpace(text), format); ok {
+		return when, ""
 	}
-	if seconds, err := strconv.ParseFloat(text, 64); err == nil && seconds >= 0 && seconds < math.MaxInt32*4 {
-		whole, fraction := math.Modf(seconds)
-		return time.Unix(int64(whole), int64(fraction*1e9)).UTC(), ""
+	if format == config.IntakeTimeUnixSeconds {
+		return time.Time{}, fmt.Sprintf("has a %q field, which fields.sent_at names, that is not a time written as whole seconds since 1970, as time_format unix_seconds says", field)
 	}
-	return time.Time{}, fmt.Sprintf("has a %q field, which fields.sent_at names, that is not a time written in RFC 3339 or as seconds since 1970", field)
+	return time.Time{}, fmt.Sprintf("has a %q field, which fields.sent_at names, that is not a time written in RFC 3339, as time_format rfc3339 says", field)
+}
+
+// unixSeconds is a count of whole seconds since 1970, with an optional decimal
+// part, which some sources, Slack among them, write a message's time with.
+var unixSeconds = regexp.MustCompile(`^([0-9]{1,12})(\.[0-9]*)?$`)
+
+// parseTime reads one time in a query's format. For unix_seconds a decimal
+// part is accepted and dropped.
+func parseTime(text string, format config.IntakeTimeFormat) (time.Time, bool) {
+	switch format {
+	case config.IntakeTimeUnixSeconds:
+		match := unixSeconds.FindStringSubmatch(text)
+		if match == nil {
+			return time.Time{}, false
+		}
+		seconds, err := strconv.ParseInt(match[1], 10, 64)
+		if err != nil {
+			return time.Time{}, false
+		}
+		return time.Unix(seconds, 0).UTC(), true
+	case config.IntakeTimeRFC3339:
+		when, err := time.Parse(time.RFC3339Nano, text)
+		if err != nil {
+			return time.Time{}, false
+		}
+		return when.UTC(), true
+	}
+	return time.Time{}, false
+}
+
+// windowTime is one end of a window as the harness writes it into the query's
+// arguments: RFC 3339 in UTC to the whole second, or whole seconds since 1970.
+// Both are written as text: the unix_seconds form is the digits alone, as
+// Slack, the source the design names for it, takes its message times.
+func windowTime(when time.Time, format config.IntakeTimeFormat) string {
+	if format == config.IntakeTimeUnixSeconds {
+		return strconv.FormatInt(when.Unix(), 10)
+	}
+	return when.UTC().Truncate(time.Second).Format(time.RFC3339)
 }
 
 func decode(data []byte, into any) error {
