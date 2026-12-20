@@ -447,6 +447,12 @@ func (d Docketer) Build() (DocketBuild, error) {
 	if _, err := d.settleCancelledLeavingNothing(recorded, now); err != nil {
 		problems = append(problems, err)
 	}
+	// And so is the stop a run's record kept only because an older build left
+	// the stall's reason on a run the harness continued: see
+	// docketcontinuedstall.go.
+	if _, err := d.settleStopsLeftByStallContinuation(recorded, now); err != nil {
+		problems = append(problems, err)
+	}
 	// And an item held for what its text said is read again as it now reads, so
 	// the development manager is never listed a hold whose words the item no
 	// longer carries.
