@@ -1688,6 +1688,45 @@ var standingWarningAgeSeconds = 5 * 60;
     section("mcp", "ready");
   }
 
+  // The intake queries are shown only where one has run, as the MCP calls
+  // are. Each query is one row: its name and the line the read model writes
+  // for it, the same words `yoyo status` prints, shown as they stand. The
+  // standing carries no message's text, sender or link, so none of it can be
+  // drawn here.
+  function intakeQuerySays(query) {
+    return query.query + ": " + (query.says || "");
+  }
+
+  function renderIntake() {
+    var standing = model.standing;
+    var node = document.getElementById("intake");
+    var intake = standing && standing.intake_queries;
+    var problem = standing && standing.intake_queries_problem;
+    setHidden(node, !intake && !problem);
+    if (!intake) {
+      if (problem) {
+        section("intake", "error", problem, whatToDoAboutTheStanding());
+      }
+      return;
+    }
+    listProblems("intake-problems", [intake.unreadable ? intake.unreadable + " line(s) of the intake record" : ""]);
+    var list = document.getElementById("intake-list");
+    clear(list);
+    var head = el("li", "held");
+    var title = el("h3", "held-title");
+    head.appendChild(title);
+    var queries = el("ul", "held-list");
+    (intake.queries || []).forEach(function (query) {
+      queries.appendChild(el("li", "held-reason", intakeQuerySays(query)));
+    });
+    head.appendChild(queries);
+    var more = el("p", "show-all-line");
+    head.appendChild(more);
+    foldList("intake-queries", title, "Intake queries: " + (intake.queries || []).length, queries, more);
+    list.appendChild(head);
+    section("intake", "ready");
+  }
+
   // ---- the problems: not working, stalled, slowed, and cleanup -------------
 
   // problemKinds is the read model's kinds of problem, in the order the
@@ -3934,6 +3973,7 @@ var standingWarningAgeSeconds = 5 * 60;
     renderInterventions();
     renderRaised();
     renderMCP();
+    renderIntake();
     // An open grouping, and an open entry card, are drawn again from the
     // reading just taken, so each stays as live as what it was opened from.
     renderGrouping();

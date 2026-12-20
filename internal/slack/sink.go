@@ -155,6 +155,11 @@ type Options struct {
 	// from a phone must be told something, and the conversation's own call can
 	// wait far longer than anybody watching a thread will.
 	ConversationDeadline time.Duration
+	// IntakeQuestions is the questions about intake messages a query reserved
+	// for the operator, each put to every operator in a direct message and
+	// answered by a reply in its thread (intakequestion.go). It is optional, and
+	// a sink assembled without one asks about none.
+	IntakeQuestions IntakeQuestions
 	// Inbound is what to do with a message that arrives on the connection. It is
 	// how a test drives the connection without a workspace; a sink the harness
 	// builds leaves it unset and gets the steering above.
@@ -243,6 +248,10 @@ type Sink struct {
 	// goroutine, which is what makes it safe to sit above the divide with the rest
 	// of what New wrote once.
 	sources *readmodel.Sources
+	// intakeQuestions is the questions about intake messages reserved for the
+	// operator, read by the delivery pass and answered from the connection;
+	// written once, by New, and nil on a sink that asks about none.
+	intakeQuestions IntakeQuestions
 	// citing is what every post's text is read through on its way out, so each
 	// work item it names is shown with its priority, labels, and title. It is
 	// nil on a sink with no tracker to list, which posts text as it was written.
@@ -327,6 +336,8 @@ func New(options Options) (*Sink, error) {
 		wait:     sleepUntil,
 		now:      options.Now,
 		sources:  options.Standing,
+		// Questions reserved for the operator about intake messages.
+		intakeQuestions: options.IntakeQuestions,
 		// A product that named nobody is told nothing directly, which is the same
 		// answer it gets for steering: the workspace changes nothing about how this
 		// behaves until an operator names themselves.
@@ -706,6 +717,9 @@ func (s *Sink) pass(ctx context.Context) error {
 	// direct message and goes to look should find the state already said where the
 	// work is discussed, rather than arriving ahead of it.
 	s.ask(ctx, batch.Asking)
+	// And every question about an intake message a query reserved for the
+	// operator, in the same direct message, once to each of them.
+	s.askIntake(ctx)
 
 	// Cursors for streams that no longer exist are dropped only after a pass
 	// that read them all, so a feed that failed halfway, or read a record past

@@ -163,6 +163,11 @@ func (s *steering) decideThread(ctx context.Context, message inboundMessage) {
 	if !s.first(message.ts) {
 		return
 	}
+	if asked.IntakeQuestion != "" {
+		s.sayInThread(ctx, message, s.answerIntake(ctx, asked, message),
+			"an answer about an intake message was acted on but could not be answered in the direct message it was made in; `yoyo intake show "+asked.IntakeQuestion+"` says what was recorded")
+		return
+	}
 	s.answerDecision(ctx, message, s.decide(ctx, asked, message, time.Now()))
 }
 
@@ -203,6 +208,9 @@ func (s *steering) standingMark() (string, bool) {
 // the one decision the line is waiting on.
 func misplaced(latest Decision, standing string, known bool) string {
 	const unrecorded = "Nothing was recorded: a decision has to be a reply inside the thread that asked, and this was said in the conversation instead. "
+	if latest.IntakeQuestion != "" {
+		return unrecorded + fmt.Sprintf("The last question here was about intake message %s; reply under that message with `ignore` or `start <rule>`, or answer it at your terminal with `yoyo intake answer`.", latest.IntakeQuestion)
+	}
 	if !known {
 		return unrecorded + fmt.Sprintf("The last ask here was about %s. Whether it still stands could not be read just now; if it does, reply under that message and what you say is recorded.", latest.Stopped)
 	}

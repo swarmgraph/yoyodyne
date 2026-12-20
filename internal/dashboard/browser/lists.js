@@ -107,6 +107,7 @@ const lists = [
   panelList("Items the operator raised on purpose", "raised-items", 50),
   heldEntry("Merge queue for main", "queues-list", 63),
   heldEntry("MCP calls by tool", "mcp-list", 51),
+  heldEntry("Intake queries", "intake-list", 50),
 ];
 
 // shownRows counts the rows a person can see: laid out, with a size, and not

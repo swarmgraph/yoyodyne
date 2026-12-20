@@ -347,6 +347,13 @@ func TestARoleMayNotApplyTheIntakeSection(t *testing.T) {
 // query's limits and its reader's provider and model, and writes only the
 // intake record; the reader's launch, built in internal/cli/intakequeries.go,
 // is no role's launch and holds no tools.
+//
+// The operator's own surfaces read it in three more, none of which builds a
+// role's launch or instructions: internal/cli/intakecommand.go, which serves
+// `yoyo intake list`, `show` and `answer` at his terminal and builds what the
+// Slack process asks him with; internal/cli/slack.go, which builds that only
+// where a query is declared; and internal/intake/operator.go, which says who
+// a sender is from a query's list for the question he is shown.
 var intakeReaders = map[string]bool{
 	"internal/intake/reader.go":                 true,
 	"internal/config/config.go":                 true,
@@ -363,6 +370,9 @@ var intakeReaders = map[string]bool{
 	"internal/intake/question.go":               true,
 	"internal/cli/intakequeries.go":             true,
 	"internal/mcpcall/path.go":                  true,
+	"internal/cli/intakecommand.go":             true,
+	"internal/cli/slack.go":                     true,
+	"internal/intake/operator.go":               true,
 }
 
 // intakeNames is every exported name the section's types and values go by.
