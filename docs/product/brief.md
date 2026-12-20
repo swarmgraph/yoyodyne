@@ -4,18 +4,18 @@ kind: brief
 title: Product brief
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: product-manager
-    at: 2026-12-08T15:32:04.506489Z
-    reason: 'yoyodyne-ja9v: intent: consistent. Adds a ''Documents under this brief'' section linking the six goals and rules documents that name the brief as their parent, so the document tree''s parent-links rule holds for the product home (architect''s ruling, Dec 8). No goal is added, removed or reworded; the goals admit and refuse exactly the work they did before.'
+    at: 2026-12-20T16:22:53.889292Z
+    reason: 'yoyodyne-ifd.435.57: intent: consistent. Links the intake rules, filed for the intake trial with the brief as parent, from the brief''s list of documents under it, so the parent-link rule holds. No goal is added, removed or reworded; the goals admit and refuse exactly the work they did before.'
     intent: consistent
 approved:
-    revision: 5
+    revision: 6
     by: product-manager
-    at: 2026-12-12T07:20:14.33788Z
-    reason: yoyodyne-sd2t - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    at: 2026-12-20T16:22:53.889292Z
+    reason: yoyodyne-ifd.435.57 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Product brief
 
@@ -96,3 +96,4 @@ stops, not limits on what the product is for.
 - [The milestone goals](milestone-goals.md): the goals that mark each milestone on the way to general use.
 - [The project groups goals](project-groups-goals.md): what running several projects together must deliver.
 - [The operating rules](operating-rules.md): the standing rules every role follows while it works.
+- [The intake rules](intake-rules.md): which messages from outside the project may start work, and as what.
