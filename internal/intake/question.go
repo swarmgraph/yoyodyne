@@ -152,6 +152,8 @@ func (r *Recorded) applyQuestion(line Line) {
 			reread := *line.Decided
 			r.Reread = &reread
 		}
+	case KindQuestionHandled:
+		r.QuestionReportHandled = true
 	}
 }
 
@@ -192,13 +194,91 @@ func (r Recorded) StartRule() (string, bool) {
 }
 
 // questions runs the question part of a pass: questions past their seven days
-// end, unasked questions are asked within the day's limit, and asked ones whose
-// rules changed are read again after three days.
+// end, unasked questions are asked within the day's limit, asked ones whose
+// rules changed are read again after three days, and the report of each
+// question now settled is recorded as handled.
 func (p *readerPass) questions(ctx context.Context) error {
 	if err := p.askQuestions(); err != nil {
 		return err
 	}
-	return p.rereadQuestions(ctx)
+	if err := p.rereadQuestions(ctx); err != nil {
+		return err
+	}
+	return p.handleSettledQuestions()
+}
+
+// ReportHandlings is where the handling of a question's report is recorded:
+// the product's report store, which *runstate.ReportStore is.
+type ReportHandlings interface {
+	Handle(handling report.Handling) error
+}
+
+// handleSettledQuestions records, for every question of the query that was put
+// to the Lead Product Manager as a report and has since settled, that the
+// report is handled, saying what became of the question. Settled is answered,
+// ended unanswered after QuestionLife, or settled by the reading again. The
+// mark on the intake record is written only after the handling, so a pass that
+// stops between the two records the handling once more, which the report store
+// keeps as a second record of the same decision.
+func (p *readerPass) handleSettledQuestions() error {
+	for _, message := range p.state.Messages {
+		if message.Query != p.name {
+			continue
+		}
+		handled, err := p.reader.handleQuestionReport(*message, p.now)
+		if err != nil {
+			p.problems = append(p.problems, err)
+			continue
+		}
+		if handled {
+			if err := p.append(Line{Kind: KindQuestionHandled, Message: messageKeyOnly(*message)}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// handleQuestionReport records the handling of a settled question's report,
+// and says whether it recorded one. A question still open, one put to the
+// operator, one already handled, and a reader with nowhere to record a
+// handling record nothing.
+func (r *Reader) handleQuestionReport(message Recorded, now time.Time) (bool, error) {
+	if r.Handlings == nil || message.Asked == nil || message.Asked.Report == "" || message.QuestionReportHandled || message.QuestionOpen() || !message.Asks() {
+		return false, nil
+	}
+	handling := report.Handling{
+		SchemaVersion: report.HandlingSchemaVersion,
+		ReportID:      message.Asked.Report,
+		Role:          report.HarnessReporter,
+		RunID:         "intake-question:" + message.Number,
+		ProductID:     r.Attribution.ProductID,
+		RepositoryID:  r.Attribution.RepositoryID,
+		RecordedAt:    now,
+		Reason:        QuestionSettled(message),
+	}
+	if err := r.Handlings.Handle(handling); err != nil {
+		return false, fmt.Errorf("the report the question about intake message %s was put in could not be recorded as handled: %w", message.Number, err)
+	}
+	return true, nil
+}
+
+// QuestionSettled says what became of a settled question, as its report's
+// handling records it. It names no word of the message.
+func QuestionSettled(message Recorded) string {
+	switch {
+	case message.Answer != nil && message.Answer.Decision == DecisionStart:
+		return fmt.Sprintf("The question about intake message %s was answered: start rule %s; the rule's work is admitted from it.", message.Number, message.Answer.Rule)
+	case message.Answer != nil:
+		return fmt.Sprintf("The question about intake message %s was answered: ignore.", message.Number)
+	case message.Reread != nil && message.Reread.Decision == DecisionStart:
+		return fmt.Sprintf("The question about intake message %s was settled when the message was read again after the rules changed: it falls under rule %s, whose work is admitted from it.", message.Number, message.Reread.Rule)
+	case message.EndingReason == ReasonRereadIgnored:
+		return fmt.Sprintf("The question about intake message %s was settled when the message was read again after the rules changed: it falls under none of them, so it ended as ignored.", message.Number)
+	case message.EndingReason == ReasonQuestionUnanswered:
+		return fmt.Sprintf("The question about intake message %s had no answer %d days after it was asked, so it ended as ignored. An answer can still start its work.", message.Number, int(QuestionLife.Hours()/24))
+	}
+	return fmt.Sprintf("The question about intake message %s is settled: its handling ended as %s.", message.Number, message.Ending)
 }
 
 // questionMessages is the query's messages with an open question, oldest
@@ -234,7 +314,7 @@ func (p *readerPass) endQuestions() error {
 		}
 		p.result.QuestionsEnded++
 	}
-	return nil
+	return p.handleSettledQuestions()
 }
 
 // askQuestions asks the query's unasked questions, oldest first, up to its
@@ -561,6 +641,15 @@ func (r *Reader) Answer(ctx context.Context, number string, decision Decision, r
 	}
 	if err := r.Records.append(Line{Kind: KindAnswered, Query: message.Query, At: r.now(), Message: messageKeyOnly(message), Answer: &answer}); err != nil {
 		return Answer{}, err
+	}
+	// The question's report is recorded as handled now; where that cannot be
+	// written, the next reading pass records it.
+	// An answer after the question ended unanswered is recorded too, as a later
+	// handling of the same report, since it says what became of the question.
+	answered := message
+	answered.Answer, answered.QuestionReportHandled = &answer, false
+	if handled, err := r.handleQuestionReport(answered, r.now()); err == nil && handled {
+		_ = r.Records.append(Line{Kind: KindQuestionHandled, Query: message.Query, At: r.now(), Message: messageKeyOnly(message)})
 	}
 	return answer, nil
 }

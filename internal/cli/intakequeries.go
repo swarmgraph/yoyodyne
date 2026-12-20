@@ -83,6 +83,7 @@ func intakeQueriesFrom(parts components) orchestrator.ScheduleIntake {
 		runner.Notes = parts.reports
 		if reader != nil {
 			reader.Notes = parts.reports
+			reader.Handlings = parts.reports
 		}
 	}
 	return intakeQueries{runner: runner, reader: reader}
@@ -273,8 +274,15 @@ func conversationIntakeQuestions(parts components, role domain.AgentRole) chat.I
 	if err != nil {
 		return nil
 	}
-	return intakeQuestionHand{reader: &intake.Reader{Config: cfg, Records: records, Hold: parts.holds, IntakeHold: parts.intake,
-		Rules: intakeRulesSource(parts), Launch: messageReaderLaunch(parts), Attribution: passFailureAttribution(cfg)}}
+	reader := &intake.Reader{Config: cfg, Records: records, Hold: parts.holds, IntakeHold: parts.intake,
+		Rules: intakeRulesSource(parts), Launch: messageReaderLaunch(parts), Attribution: passFailureAttribution(cfg)}
+	// The answered question's report is recorded as handled where the report
+	// store is open; the store is assigned only then, since a nil store in the
+	// interface reads as set.
+	if parts.reports != nil {
+		reader.Handlings = parts.reports
+	}
+	return intakeQuestionHand{reader: reader}
 }
 
 // intakeQuestionHand adapts the message reader to the conversation's actions,

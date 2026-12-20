@@ -163,7 +163,11 @@ type Reader struct {
 	Readiness Readiness
 	// Notes is where the harness's own warnings are filed, under Attribution's
 	// product, repository and build. Nil files none.
-	Notes       mcpcall.Notes
+	Notes mcpcall.Notes
+	// Handlings is where the handling of a settled question's report is
+	// recorded (question.go). Nil records none, and the report stays in the
+	// Lead Product Manager's pile until she handles it.
+	Handlings   ReportHandlings
 	Attribution report.Attribution
 	Now         func() time.Time
 }

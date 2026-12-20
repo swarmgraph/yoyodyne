@@ -798,6 +798,12 @@ can change, because every role's write refuses the whole `intake` section.
   answer can still start the work; a start someone answered is not ended by
   the seven days a held-back start otherwise waits.
 
+- **Her report is closed by the harness.** Once a question put to her is
+  answered, settled by the reading again, or ended unanswered, the harness
+  records the report it was put in as handled, saying what became of the
+  question, so it leaves her list without her handling it. A pass that could
+  not record that records it on a later pass.
+
 `yoyo status` counts, for each query, the questions waiting on the Lead
 Product Manager, those waiting on you, those not yet asked, and those that
 ended unanswered, with none of the message's content.

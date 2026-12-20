@@ -10,6 +10,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/intakerules"
+	"github.com/mason-bryant/yoyodyne/internal/report"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const (
@@ -336,5 +338,113 @@ func TestAnAnswerToStartAdmitsTheItemThroughTheStart(t *testing.T) {
 		if f.read(t); len(tracker.created) != 1 {
 			t.Fatalf("late=%v: a second pass admitted another item", late)
 		}
+	}
+}
+
+// questionReportStore puts the real report store under the fixture, for the
+// questions to be filed in and their handlings recorded in.
+func questionReportStore(t *testing.T, f *readerFixture) *runstate.ReportStore {
+	t.Helper()
+	store, err := runstate.NewReportStore(f.root, testProduct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reader.Notes, f.reader.Handlings = store, store
+	return store
+}
+
+// unhandledQuestion says whether the question's report still waits in the
+// pile, and returns the reason of its latest handling.
+func unhandledQuestion(t *testing.T, store *runstate.ReportStore, id string) (bool, string) {
+	t.Helper()
+	reports, _, err := store.Scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handlings, err := store.Handlings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reason := ""
+	for _, handling := range handlings {
+		if handling.ReportID == id {
+			reason = handling.Reason
+		}
+	}
+	for _, waiting := range report.Unhandled(reports, handlings) {
+		if waiting.ID == id {
+			return true, reason
+		}
+	}
+	return false, reason
+}
+
+// Each way a question settles records its report as handled, once, saying
+// what became of the question.
+func TestASettledQuestionsReportIsRecordedAsHandled(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		settle func(t *testing.T, f *readerFixture, number string)
+		want   string
+	}{
+		{"answered", func(t *testing.T, f *readerFixture, number string) {
+			if _, err := f.reader.Answer(context.Background(), number, DecisionIgnore, "", AnsweredByProductManager); err != nil {
+				t.Fatal(err)
+			}
+		}, "was answered: ignore"},
+		{"ended unanswered", func(t *testing.T, f *readerFixture, _ string) {
+			f.now = f.now.Add(QuestionLife)
+			f.read(t)
+		}, "had no answer 7 days after it was asked"},
+		{"settled by the reading again", func(t *testing.T, f *readerFixture, _ string) {
+			f.now = f.now.Add(RereadAfter)
+			f.rules.Commit = "beef5678"
+			f.replies = []string{block(`{"decision":"ignore","reason":"not a report"}`)}
+			f.read(t)
+		}, "falls under none of them"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newQuestionFixture(t, config.DefaultIntakeLimits, config.IntakeQuestionsLeadProductManager)
+			store := questionReportStore(t, f)
+			number := f.askedMessage(t, "m1")
+			f.read(t)
+			id := f.recorded(t, number).Asked.Report
+			if waiting, _ := unhandledQuestion(t, store, id); !waiting {
+				t.Fatal("the open question's report is not waiting in her pile")
+			}
+			tc.settle(t, f, number)
+			waiting, reason := unhandledQuestion(t, store, id)
+			if waiting || !strings.Contains(reason, tc.want) || strings.Contains(reason, "marmalade") {
+				t.Fatalf("waiting %v, reason %q; want it handled saying %q", waiting, reason, tc.want)
+			}
+			if !f.recorded(t, number).QuestionReportHandled {
+				t.Fatal("the intake record does not say the report was handled")
+			}
+			handlings, _ := store.Handlings()
+			f.read(t)
+			if again, _ := store.Handlings(); len(again) != len(handlings) {
+				t.Fatalf("a later pass recorded the handling again: %d then %d", len(handlings), len(again))
+			}
+		})
+	}
+}
+
+// A pass that could not record the handling records it on a later pass.
+func TestAHandlingThatCouldNotBeRecordedIsRecordedLater(t *testing.T) {
+	f := newQuestionFixture(t, config.DefaultIntakeLimits, config.IntakeQuestionsLeadProductManager)
+	store := questionReportStore(t, f)
+	number := f.askedMessage(t, "m1")
+	f.read(t)
+	f.reader.Handlings = nil
+	f.now = f.now.Add(QuestionLife)
+	f.read(t)
+	id := f.recorded(t, number).Asked.Report
+	if waiting, _ := unhandledQuestion(t, store, id); !waiting {
+		t.Fatal("with nowhere to record it, the report was handled anyway")
+	}
+	f.reader.Handlings = store
+	f.read(t)
+	if waiting, _ := unhandledQuestion(t, store, id); waiting {
+		t.Fatal("a later pass did not record the handling")
 	}
 }

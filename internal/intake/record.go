@@ -141,6 +141,9 @@ const (
 	// KindReread is the one reading of a question's message again, three days
 	// after it was asked, once the rules changed.
 	KindReread Kind = "reread"
+	// KindQuestionHandled is the handling recorded for the report a settled
+	// question was put to the Lead Product Manager in, so it is recorded once.
+	KindQuestionHandled Kind = "question_handled"
 )
 
 // Phase is which of a run's two lines a run line is.
@@ -343,6 +346,9 @@ type Recorded struct {
 	Tests  []Test
 	Answer *Answer
 	Reread *Decided
+	// QuestionReportHandled says the handling of the report its question was
+	// put in has been recorded, now the question is settled.
+	QuestionReportHandled bool
 }
 
 // AwaitingStart reports a message whose handling decided to start, by its
@@ -541,7 +547,7 @@ func (s *State) apply(line Line) {
 		case KindStartWaiting:
 			existing.StartReported = true
 		}
-	case KindAsked, KindTested, KindAnswered, KindReread:
+	case KindAsked, KindTested, KindAnswered, KindReread, KindQuestionHandled:
 		if line.Message == nil {
 			return
 		}
