@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: ba7032b87ee35611a76b18d7aabebbbffa471823
+checked_at: 9b45befe743e302e03dd37fe43bc2dda5acb33fd
 built: partly built
 parent: stopped-runs
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T03:34:51.988979Z
-    reason: 'yoyodyne-ifd.428.99.3: decides amendment 11e7b036 from slice 2''s run 7eb6b4f0. Read at main ba7032b8: internal/orchestrator/mergequeuestopped.go (setAsideStopped) and internal/orchestrator/mergequeuerecovery.go (reportSetAside). A merge queue run the development manager set aside is not a stop of the run, whose record still says it succeeded, so it is a fourth kind of entry that keeps its log line, keyed and joined as today. Rejected: building it from the queue''s record, passing it in as data, and writing a stop on the run record. No other section changes.'
+    at: 2026-12-20T10:57:33.062416Z
+    reason: 'Rules how the list finds a stopped run once docket.jsonl lines stop being written for stops (piece 7, yoyodyne-ifd.428.99.3.7, from report-50ca9142): a mark on each stop, a run index field worked out from it, and no separate marker or startup check. Everything else in the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-20T03:34:51.988979Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6480, for document-6480.1 under the automatic approval policy
+    at: 2026-12-20T10:57:33.062416Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6509, for document-6509.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -207,7 +207,20 @@ Rejected for the set-aside: working the entry out from the merge queue's record,
 
 Nothing about a reading of the list is written on the run record, because that would move the record's revision under the run's own next save. Where one stop carries several decisions or waits, the latest recorded is the one shown and acted on.
 
-Must never: show a carried out decision as waiting; drop an entry because its run could not be read (it stays, marked unreadable); fold two stops of one run into one entry, or a set-aside into a stop of its run; bring back a stop already closed; keep a stop off the list on a wait with no open follow-up or one that keeps the stop listed; write a new line to `docket.jsonl` for a stop of a run that has a run record once slice 2 has landed; write the Lead Product Manager's decision about a run in progress, or a set-aside, onto that run's record; delete or rewrite either log.
+**How the list finds a stopped run** (ruled December 20, 2026, for piece 7, yoyodyne-ifd.428.99.3.7, on the gap report-50ca9142 named, read at main 9b45befe in `internal/runstate/runindex.go`, `runstop.go`, `store.go`, `runupdate.go`, `docket.go` and `docketstops.go`). Today the listing reads only the runs its lines name, and lists a run's stops from the earliest stop a line is about. Once lines stop being written for stops, a run that stops afterwards would be named by nothing. It is found this way instead:
+
+1. **A mark on each stop.** Every stop written from this piece on carries a mark saying it is listed from its record (a field on the recorded stop, such as `"listed": true`). It is set only where the store appends the stop to the record (`withStopRecorded`), never by a caller, and never changed or cleared afterwards, as no part of a recorded stop is. Stops written by earlier builds carry no mark.
+2. **One field in the run index.** The run index gains one field for each run, either set or not, like its other flags: it is set where the run's record keeps at least one stop carrying the mark. It is worked out from the record in `runIndexEntryOf`, like every other field the index holds, and stored in the index in the same act as the record; it is not worked out when the list is read, because the index never reads a record to answer. `covers` and `widened` treat it as they treat the other flags, so once set it only widens. The index format moves on by one, and its comment says why.
+3. **A crash.** The store adds the stop to the record before it works out the index entry (`store.go` save and create, `runupdate.go`), and `writeIndexed` writes an index that says more about a run before it writes the record. A crash between the two leaves the index naming a run whose record has no new stop; the listing reads that record, finds nothing more to list, and lists what the record keeps. The reverse, a marked stop the index does not name, cannot come from a crash. A record changed by something that went round the store is caught as every other field is: the index is rebuilt from every record when a record it chose will not read, as a watch session starts, and on every maintenance pass. There is no separate marker and no separate check at startup.
+4. **Runs that stopped before this piece.** Nothing is filled in. The format change makes the first reader rebuild the index from every record. Their stops carry no mark, so the new field is not set for them, and they are found through their lines as today: every stop of a run that had a line when this piece lands still has that line, and an earlier stop nobody docketed stays off the list, as it always has.
+5. **The listing.** `DocketStore.List` reads the runs its lines name, as today, and the runs the index names by the new field, through the run store's index rather than by reading every record. A run found both ways is read once and listed once. For each run, the stops listed start at the earliest stop a line is about or the earliest stop carrying the mark, whichever comes first, and run through every stop after it, as `runStopEntries` lists them today; decisions are joined by key and time, unchanged. A record the index names by the new field that will not read is listed as unreadable with the entries its lines give it, or with one entry saying only that the run's record could not be read where it has no line, so it is never dropped.
+6. **What it costs.** Until slice 3 writes decisions on the run record, the field says that a run has a marked stop, not that the stop is still unsettled, so the runs read grow by each run that stops from this piece on. Those are ended records, read through the store's existing memory of ended records it has read. Slice 3 (yoyodyne-ifd.428.99.4) narrows the field to a run with a marked stop that no decision recorded on its record settles, and moves the format again; that is part of slice 3, not a later item.
+
+Tests this piece names: a stop whose record was written and whose final index write was lost is listed after the harness starts again; the index file removed, or left in the earlier format, is rebuilt and the run listed; a run with no stop is not named by the field and not listed; a stop from before this piece with a line is listed through its line, and one with neither mark nor line is not listed; a marked stop with no line is listed; a run with both a line and a marked stop is listed once.
+
+Rejected: reading every run record each time the list is read, because the list is read every minute by the status and the dashboard and the store's bounded reading check refuses a routine read of every record; a marker written into the index by the code that records a stop, record first and marker second, because a crash between them loses the run, which is the reverse of the index's own rule, and because the index is rebuilt from records, so anything in it not worked out from a record is lost at the next rebuild; a file holding the moment lines stopped being written, because it is one more record to keep and each product would hold a different moment; and naming every run with any stop, because it would bring back stops since slice 1 began that nobody docketed and nothing settled.
+
+Must never: show a carried out decision as waiting; drop an entry because its run could not be read (it stays, marked unreadable); fold two stops of one run into one entry, or a set-aside into a stop of its run; bring back a stop already closed; keep a stop off the list on a wait with no open follow-up or one that keeps the stop listed; write a new line to `docket.jsonl` for a stop of a run that has a run record once slice 2 has landed; write the Lead Product Manager's decision about a run in progress, or a set-aside, onto that run's record; delete or rewrite either log; set the mark on a stop anywhere but where the store appends it, or clear it; leave a run with a marked stop unnamed by the run index after the record is written.
 
 ## 6. Step 3: the decision
 
