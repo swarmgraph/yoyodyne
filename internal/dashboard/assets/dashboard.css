@@ -962,6 +962,12 @@ input:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* An intake query's row opens with the query's name, which may be one long
+   word, so the row breaks inside it rather than running off a narrow window. */
+.intake .held-reason {
+  overflow-wrap: anywhere;
+}
+
 .held-remedy {
   color: var(--ink-soft);
   font-size: 0.9rem;

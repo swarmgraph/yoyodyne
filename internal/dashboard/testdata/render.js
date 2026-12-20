@@ -476,6 +476,8 @@ const pages = [
   { name: "queues-unreadable", token: "t", standing: ok(fixture("standing-queues-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls", token: "t", standing: ok(fixture("standing-mcp-calls")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls-unreadable", token: "t", standing: ok(fixture("standing-mcp-calls-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "intake-queries", token: "t", standing: ok(fixture("standing-intake-queries")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "intake-queries-unreadable", token: "t", standing: ok(fixture("standing-intake-queries-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "run-steps", token: "t", standing: ok(fixture("standing-run-steps")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "signin", token: "", standing: pending, throughput: pending, spend: pending },
   { name: "loading", token: "t", standing: pending, throughput: pending, spend: pending },
@@ -898,7 +900,7 @@ async function run(scenario, shared) {
   // A section shown only where the product has what it lists is dropped from
   // the render and the matrix while it is hidden, so a page without it renders
   // exactly as it did before the section existed.
-  const shownWhenPresent = ["reports", "queues", "interventions", "raised", "mcp"];
+  const shownWhenPresent = ["reports", "queues", "interventions", "raised", "mcp", "intake"];
   const popups = ["grouping", "card", "report", "decide"];
   sections.forEach((id) => {
     matrix.sections[id] = document.getElementById(id).getAttribute("data-state");
@@ -1080,8 +1082,8 @@ async function main() {
     if (scenario.name === "summary-hidden" || scenario.name === "busy") {
       const hidden = scenario.name === "summary-hidden";
       const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
-      const optional = ["reports", "queues", "interventions", "raised", "mcp"];
-      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp"]
+      const optional = ["reports", "queues", "interventions", "raised", "mcp", "intake"];
+      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
         .filter((id) => !(hidden && id === "summary"))
         .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);
