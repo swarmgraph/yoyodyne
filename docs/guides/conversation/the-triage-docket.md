@@ -177,13 +177,18 @@ another kind. An escalation about an earlier stop stays its own entry beside a
 later stop of the same run rather than being folded beneath it. A stop a line
 on the docket and the run's record both hold is listed once. A stop the
 development manager has to decide is marked on the run's record as it is
-written, and the index of run records names every run keeping such a stop, so
+written, an escalation and a run that died before it took its item always among
+them, and the index of run records names every run keeping such a stop, so
 it is listed even where no line on the docket names it; a stop written before
-that mark existed is listed only through its line. Each says when it stopped, in your local time with the zone, and
+that mark existed is listed only through its line. The index also names every
+run whose record says its publication is unfinished or carries a merge
+disagreement, and stops naming it once the record says the publication is
+finished, so a stuck publication or a disagreement is listed with no line too:
+one stuck only on its age once that age has passed. Each says when it stopped, in your local time with the zone, and
 how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why; one
-the index names for a marked stop with no line is listed once, saying only that
-its record could not be read.
+the index names for a marked stop or an unfinished publication with no line is
+listed once, saying only that its record could not be read.
 Listing the docket writes nothing, to the docket or to any run's record.
 **A decision to `wait` is the one that lapses rather than
 settling anything**: it says nothing is to be done yet — the forge still has the

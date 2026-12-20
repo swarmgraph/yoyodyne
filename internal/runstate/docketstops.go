@@ -10,11 +10,14 @@ package runstate
 // of them were put in front of the development manager. DocketStore.List reads
 // the two together through the functions here, and writes nothing to either.
 //
-// The runs it reads are the ones its lines name and the ones the run index
-// names as keeping a stop listed from the record (RunStop.Listed,
-// runIndexEntry.ListedStops), so a stop that has no line is still found
-// (docs/designs/stopped-runs-design.md, how the list finds a stopped run). A
-// run found both ways is read once and listed once.
+// The runs it reads are the ones its lines name, the ones the run index names
+// as keeping a stop listed from the record (RunStop.Listed,
+// runIndexEntry.ListedStops), and the ones it names for a publication the
+// record may list (runIndexEntry.Publication), so a stop or a publication that
+// has no line is still found (docs/designs/stopped-runs-design.md, how the
+// list finds a stopped run, and finding escalations, start failures and
+// publications without their lines). A run found more than one way is read
+// once and listed once.
 
 import (
 	"errors"
@@ -276,10 +279,14 @@ func docketStopRecord(stop RunStop, now time.Time) *triage.StopRecord {
 }
 
 // unreadableListedRun is a run the run index names as keeping a stop listed
-// from its record, whose record would not read.
+// from its record, or for a publication its record may list, whose record would
+// not read.
 type unreadableListedRun struct {
 	RunID      string
 	WorkItemID string
+	// PublicationOnly is a run the index named for its publication alone, with
+	// no stop it keeps listed from its record.
+	PublicationOnly bool
 	// Says is what the listing says of it (unreadableRecordSays).
 	Says string
 	// At is the latest moment the index knows of the run: when it ended where
@@ -288,20 +295,22 @@ type unreadableListedRun struct {
 	At time.Time
 }
 
-// runsWithListedStops is every run the run index names as keeping a stop listed
-// from its record (runIndexEntry.ListedStops), read through the store, in run
-// order, and every such run whose record would not read. It chooses the runs
-// through the index rather than reading every record. A record the index names
-// that will not read is returned as unreadable rather than left out, and so is
-// one the index already holds as unreadable whose stops still show the mark.
-func (s *Store) runsWithListedStops() ([]State, []unreadableListedRun, error) {
+// runsForTheDocket is every run the run index names as keeping a stop listed
+// from its record (runIndexEntry.ListedStops) or for a publication its record
+// may list (runIndexEntry.Publication), read through the store once each, in
+// run order, and every such run whose record would not read. It chooses the
+// runs through the index rather than reading every record. A record the index
+// names that will not read is returned as unreadable rather than left out, and
+// so is one the index already holds as unreadable that it still names either
+// way.
+func (s *Store) runsForTheDocket() ([]State, []unreadableListedRun, error) {
 	index, err := s.runIndex()
 	if err != nil {
 		return nil, nil, err
 	}
 	var states []State
 	var unreadable []unreadableListedRun
-	for _, runID := range chosenBy(index, func(entry runIndexEntry) bool { return entry.ListedStops }) {
+	for _, runID := range chosenBy(index, func(entry runIndexEntry) bool { return entry.ListedStops || entry.Publication }) {
 		state, err := s.Read(runID)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -312,21 +321,23 @@ func (s *Store) runsWithListedStops() ([]State, []unreadableListedRun, error) {
 			if at.IsZero() {
 				at = entry.StartedAt
 			}
-			unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: entry.WorkItemID, Says: unreadableRecordSays(runID, err.Error()), At: at})
+			unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: entry.WorkItemID, PublicationOnly: !entry.ListedStops,
+				Says: unreadableRecordSays(runID, err.Error()), At: at})
 			continue
 		}
 		states = append(states, state)
 	}
 	ids := make([]string, 0, len(index.Unreadable))
 	for runID, left := range index.Unreadable {
-		if left.ListedStops {
+		if left.ListedStops || left.Publication {
 			ids = append(ids, runID)
 		}
 	}
 	sort.Strings(ids)
 	for _, runID := range ids {
 		left := index.Unreadable[runID]
-		unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: left.WorkItemID, Says: unreadableRecordSays(runID, left.Reason), At: left.Modified.UTC()})
+		unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: left.WorkItemID, PublicationOnly: !left.ListedStops,
+			Says: unreadableRecordSays(runID, left.Reason), At: left.Modified.UTC()})
 	}
 	return states, unreadable, nil
 }
@@ -357,17 +368,28 @@ func unlinedStopEntries(runs map[string]State, placed map[string]bool, now time.
 }
 
 // unreadableStopEntries is one entry for each run the run index names as
-// keeping a stop listed from its record, whose record would not read and which
-// no line for a stop names. It says only that the record could not be read
-// (List puts that on it), so the run is never dropped from the list. A run a
-// line for a stop names is listed through that line instead; a merge queue
-// set-aside is never one of its run's stops (stopOfLine), so its line does not
-// stand for them.
+// keeping a stop listed from its record, or for its publication, whose record
+// would not read and which no line for a stop, or for a run named for its
+// publication alone no publication line, names. It says only that the record
+// could not be read (List puts that on it), so the run is never dropped from
+// the list. A run such a line names is listed through that line instead; a
+// merge queue set-aside is never one of its run's stops (stopOfLine), so its
+// line does not stand for them.
+//
+// It is listed as a stopped run whichever field named it, because a
+// publication entry has to name the request or branch the forge is asked by,
+// and a record that will not read names neither.
 func unreadableStopEntries(productID domain.ProductID, unreadable []unreadableListedRun, recorded []triage.Entry) []triage.Entry {
 	var entries []triage.Entry
 	for _, left := range unreadable {
 		lined := slices.ContainsFunc(recorded, func(line triage.Entry) bool {
-			return isDocketStopKind(line.Class) && line.SetAside == nil && strings.TrimSpace(line.RunID) == left.RunID
+			if strings.TrimSpace(line.RunID) != left.RunID {
+				return false
+			}
+			if left.PublicationOnly && line.Class == triage.ClassPublication {
+				return true
+			}
+			return isDocketStopKind(line.Class) && line.SetAside == nil
 		})
 		if lined {
 			continue
@@ -377,19 +399,29 @@ func unreadableStopEntries(productID domain.ProductID, unreadable []unreadableLi
 			at = time.Unix(0, 0).UTC()
 		}
 		entries = append(entries, triage.Entry{
-			SchemaVersion: triage.SchemaVersion,
-			Key:           triage.Key(triage.ClassStoppedRun, left.RunID),
-			Class:         triage.ClassStoppedRun,
-			ProductID:     productID,
-			RunID:         left.RunID,
-			WorkItemID:    left.WorkItemID,
-			RecordedAt:    at,
-			StopUnrecorded: "the run's record could not be read, so nothing of why the run stopped " +
-				"could be listed from it",
+			SchemaVersion:  triage.SchemaVersion,
+			Key:            triage.Key(triage.ClassStoppedRun, left.RunID),
+			Class:          triage.ClassStoppedRun,
+			ProductID:      productID,
+			RunID:          left.RunID,
+			WorkItemID:     left.WorkItemID,
+			RecordedAt:     at,
+			StopUnrecorded: unreadableRunSays(left.PublicationOnly),
 			// The item's budget is joined by the docket's build, as for every
 			// entry listed from a record (stopCountersUnread).
 			CountersProblem: stopCountersUnread,
 		})
 	}
 	return entries
+}
+
+// unreadableRunSays is what an entry for a run whose record would not read says
+// was lost with it.
+func unreadableRunSays(publicationOnly bool) string {
+	if publicationOnly {
+		return "the run's record could not be read, so nothing of its unfinished publication " +
+			"could be listed from it"
+	}
+	return "the run's record could not be read, so nothing of why the run stopped " +
+		"could be listed from it"
 }

@@ -1103,10 +1103,13 @@ func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
 		}
 		return d.Docket.RecordOnce(entry)
 	}
-	// Which stops are docketed is the one rule the store marks stops by
-	// (runstate's StopGoesOnTheList), asked here with what the repository holds.
+	// Which stops get a stopped-run line is the part of the rule the store marks
+	// stops by that lists a stop as a stopped run (runstate's
+	// StopListedAsStoppedRun), asked here with what the repository holds. An
+	// escalation and a run that died before it took its item are marked and
+	// listed from their record as their own kinds, so they get no line here.
 	found := d.look(state)
-	if !state.StopGoesOnTheList(found.Holds()) {
+	if !state.StopListedAsStoppedRun(found.Holds()) {
 		return false, nil
 	}
 	entry, err := d.stoppedRunEntry(state, d.now(), found)

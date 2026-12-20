@@ -381,7 +381,8 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 // branch was not found to carry it, is worked out from the run's record in the
 // same way, one entry for the publication (recordedPublication): with the
 // account of its line where one was written, and from the record alone where
-// none was, for a run the docket's lines name.
+// none was, for a run the docket's lines name or the run index names for its
+// publication (runIndexEntry.Publication).
 //
 // Every other entry is read from its line: a stop of a run the store holds no
 // record for, or whose record no longer keeps it, a publication whose run's
@@ -488,6 +489,9 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	// will not read and that no line for a stop names is listed as unreadable
 	// rather than dropped.
 	listed = append(listed, unlinedStopEntries(runs, placed, now)...)
+	// A publication the record makes that no line placed, of a run the run
+	// index names for it, is listed after them, from its record alone.
+	listed = append(listed, unlinedPublications(publications, publicationLined, publicationPlaced)...)
 	listed = append(listed, unreadableStopEntries(s.productID, unreadableListed, recorded)...)
 	listed = joinedByKey(listed, decisions)
 	for index := range listed {
@@ -637,9 +641,10 @@ func lineIdentity(entry triage.Entry) string {
 	return entry.Key + "\x00set-aside\x00" + entry.SetAside.EntryID
 }
 
-// stoppedRuns reads the run record of every run whose stops can be listed: the
-// runs the run index names as keeping a stop listed from the record
-// (runsWithListedStops), and the runs the docket's lines name, each read once.
+// stoppedRuns reads the run record of every run whose stops or publication can
+// be listed: the runs the run index names as keeping a stop listed from the
+// record or for a publication the record may list (runsForTheDocket), and the
+// runs the docket's lines name, each read once.
 // Nothing here reads every record the store holds: the index and the lines name
 // the runs needed. A run with no record left is simply not known, and its lines
 // are listed as they are; one whose record is there and will not read is named
@@ -651,7 +656,7 @@ func (s *DocketStore) stoppedRuns(recorded []triage.Entry) (runs map[string]Stat
 	if s.runs == nil {
 		return runs, unreadable, nil, nil
 	}
-	listedRuns, unreadableListed, err := s.runs.runsWithListedStops()
+	listedRuns, unreadableListed, err := s.runs.runsForTheDocket()
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("list the docket: %w", err)
 	}
