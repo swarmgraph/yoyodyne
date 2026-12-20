@@ -110,7 +110,7 @@ hold at all is fixed in the harness, and no line of configuration widens it:
 | --- | --- |
 | Lead Product Manager, architect, development manager | `read` and `act` tools |
 | program manager | `read` tools only |
-| developer | `read` tools only, because an act taken during a run would happen before review |
+| developer | `read` tools only, because an act taken during a run would happen before review; none at all in a run of an item started from an intake message, whose text that run is given ([scheduled message intake](conversations-and-reach.md#starting-work-from-a-decision)) |
 | reviewer | none |
 
 The configuration is refused when it loads if a list names a server or tool the

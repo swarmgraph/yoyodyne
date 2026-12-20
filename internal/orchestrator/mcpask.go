@@ -65,12 +65,16 @@ type developerAsks struct {
 }
 
 // newDeveloperAsks is this attempt's caller, or nil where the developer holds
-// no MCP tool: no path is wired, the developer agent names none, or none it
-// names is a read tool its role holds. The caller carries the run's own
+// no MCP tool: no path is wired, the developer agent names none, none it names
+// is a read tool its role holds, or the item was started from a message. A run
+// of such an item is given the message's text, so it holds no MCP tool
+// whatever the agent's list names, and the text cannot send anything out
+// through the arguments of a call (docs/designs/scheduled-message-intake.md,
+// section 3). The caller carries the run's own
 // worktree, which every server its calls start is handed as the repository
 // (mcpcall.RepositoryVariable).
 func (a *activeRun) newDeveloperAsks() *developerAsks {
-	if a.pipeline.MCP == nil {
+	if a.pipeline.MCP == nil || a.item.Origin.FromMessage() {
 		return nil
 	}
 	caller, err := mcpcall.DeveloperCaller(a.pipeline.Config, a.pipeline.developerName(), a.state.RunID, a.state.RepairAttempts, a.state.WorktreePath)

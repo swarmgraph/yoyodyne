@@ -678,6 +678,11 @@ type Pipeline struct {
 	// optional: nil where the project declares no MCP server, and the review then
 	// shows nothing about MCP.
 	MCPRecords MCPCallRecords
+	// IntakeMessages is this machine's intake record, read for the text of the
+	// message an item was started from, which that item's developer and
+	// reviewer are given (intakemessage.go). It is optional: nil where the
+	// project declares no intake query.
+	IntakeMessages IntakeMessages
 }
 
 // AccountChooser picks the provider account the next run is served by. It is an
@@ -1933,7 +1938,7 @@ func (a *activeRun) claim(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("assemble claimed work item context: %w", err)
 	}
-	a.context = bundle.Text
+	a.context = bundle.Text + a.pipeline.intakeMessageEvidence(item)
 	a.state.ContextTruncation = recordedContextTruncation(bundle)
 	a.state.ItemAtStart = itemAtStart(item)
 	return nil
@@ -2483,7 +2488,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		pipeline:   p,
 		state:      state,
 		item:       item,
-		context:    bundle.Text,
+		context:    bundle.Text + p.intakeMessageEvidence(item),
 		claimed:    true,
 		publishing: publishing,
 		invariants: invariants,
@@ -10934,7 +10939,7 @@ func (a *activeRun) reviewedContext(ctx context.Context, baseCommit string) (str
 	if err != nil {
 		return "", fmt.Errorf("assemble reviewed work item context at %s: %w", baseCommit, err)
 	}
-	return bundle.Text + a.dependencyEvidence(ctx), nil
+	return bundle.Text + p.intakeMessageEvidence(a.item) + a.dependencyEvidence(ctx), nil
 }
 
 // refusedReviewForServerOverload reports a review the provider's own servers
