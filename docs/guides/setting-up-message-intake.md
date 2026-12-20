@@ -208,5 +208,22 @@ messages section shows the same: how far it has read, how many messages it
 recorded, how they ended (started work, ignored, of which how many because the
 sender is not listed, or could not start), how many wait and for what, the
 minutes it skipped as too large to read, how many of its last runs failed, and
-its questions and whom each waits on. Neither shows any message's text, sender
-or link.
+its questions and whom each waits on. Neither line shows any message's text,
+sender or link.
+
+Where the project has no Slack configured (`slack.enabled` is off), a question
+a query reserved for you (`questions: person`) has nowhere to be sent, so
+`yoyo status` lists each open one on its `Needs a human` line, under
+`Yours to decide`, counted with the rest of what is yours. Each entry carries
+what the direct message would: the message's number, the query, the sender (or
+the words a sender not on a list), the rules that might apply with their
+wording, when it was sent and asked in your local time with the zone named, the
+source's link on a line of its own exactly as the source gave it, and one line
+of at most 300 bytes written by the AI reader, marked as written by the AI
+reader from the message and not checked, with secrets removed. A link that is
+not a plain `http` or `https` web address is left out rather than shown
+changed, and the entry says `yoyo intake show` shows it. This list is printed
+only at your terminal: `yoyo status --json`, the dashboard, Slack channels and
+every role's briefing carry the count alone, and a process the harness started
+for a role is shown none of it. Where Slack is configured, `yoyo status` shows
+the question as a count only, and the direct message carries the rest.

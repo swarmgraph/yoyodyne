@@ -9,7 +9,8 @@ package cli
 // launched for a role before they read anything: no role holds a way to read
 // the record, and the text reaches only the operator at his terminal. The
 // counts on `yoyo status` and the dashboard are the read model's, and carry
-// none of it.
+// none of it; where Slack is not in use, `yoyo status` also lists each question
+// reserved for him with its link and the reader's line (intakestatus.go).
 
 import (
 	"context"
