@@ -503,7 +503,8 @@ the item's note carries each finding whole or says where the rest is
 (`queueReviewNotes`), and the development manager's list takes the queue's
 review over the run's own approval (`StoppedRunEntry` in
 `internal/runstate/docketentry.go`, which builds every stopped-run entry from a
-run record beside the docket's one listing function, `DocketStore.List`). Relevant goals and the
+run record beside the docket's one listing function, `DocketStore.List`, as
+`docketpublications.go` there builds every publication entry). Relevant goals and the
 context bundle come from `internal/contextbundle`. The documents covering the
 code an item names (`itemCovering`) or a change touches (`changeCovering`,
 for `reviewedContext`) are chosen in `coveringdocuments.go`, and so is what

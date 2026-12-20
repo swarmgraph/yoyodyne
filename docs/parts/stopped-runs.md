@@ -129,7 +129,7 @@ These designs and guides sit under this description:
 
 The recovery tool is in the run recovery folder, `internal/runrecover`. Waiting out dropped connections is in the recovery folder, `internal/recovery`, and the forge's own wait is one file of the orchestrator folder. The follow-up record is in the follow-up folder, `internal/followup`, and the runner that checks open follow-ups is one file of the orchestrator folder.
 
-What a docket entry is, its seven kinds and how the development manager is shown a part of the list at a time, is in the triage folder, `internal/triage`. The two logs, the item's record of what triage spent and decided, the raises of its limits, the rerun record, the delivery record and the record of an integration taken up again are files of the run state folder, `internal/runstate`, named in the code list. Entries are built from run records beside the one listing function, in the run state folder's `docketentry.go` and `docketstops.go`. Delivering them, carrying decisions out, reruns, continuing a repair, and the three entries the harness settles itself are files of the orchestrator folder, `internal/orchestrator`.
+What a docket entry is, its seven kinds and how the development manager is shown a part of the list at a time, is in the triage folder, `internal/triage`. The two logs, the item's record of what triage spent and decided, the raises of its limits, the rerun record, the delivery record and the record of an integration taken up again are files of the run state folder, `internal/runstate`, named in the code list. Entries are built from run records beside the one listing function, in the run state folder's `docketentry.go`, `docketstops.go` and `docketpublications.go`. Delivering them, carrying decisions out, reruns, continuing a repair, and the three entries the harness settles itself are files of the orchestrator folder, `internal/orchestrator`.
 
 This description covers, but does not yet describe:
 
@@ -142,7 +142,7 @@ This description covers, but does not yet describe:
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
-`DocketStore.List` lists the docket: a stopped run, a run that died before taking its item, or an escalation, whose record keeps the stop, is listed from it, one entry per stop and kind, and other entries from their lines, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2.
+`DocketStore.List` lists the docket: a stopped run, a run that died before taking its item, an escalation, or an unfinished publication, that its run's record keeps, is listed from it, one entry per stop and kind, and other entries from their lines, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2.
 
 ## How to test it
 

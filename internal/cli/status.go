@@ -973,7 +973,7 @@ func standingSources(configPath string) readmodel.Sources {
 	// The triage docket, for the Lead Product Manager's decisions about runs in
 	// flight that the development manager has not yet answered.
 	if store, err := runstate.NewDocketStore(stateRoot, cfg.Product.ID); err == nil {
-		sources.Docket = store
+		sources.Docket = store.WithStuckMergeAge(cfg.Triage.StuckMergeAge.Duration())
 	}
 	if store, err := runstate.NewUsageLimitStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.UsageLimits = store

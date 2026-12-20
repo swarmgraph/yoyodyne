@@ -483,7 +483,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		Interventions:       interventions,
 		// The triage docket, so the channel names an unanswered product decision
 		// about a run in flight exactly as the terminal does.
-		Docket: slackDocket(stateRoot, resolved.Config.Product.ID),
+		Docket: slackDocket(stateRoot, resolved.Config.Product.ID, resolved.Config.Triage.StuckMergeAge.Duration()),
 		Gates:  runs,
 		// The recurring passes, for what an owning role recommended on the
 		// proposed changes put to it: the lines say the batch the operator has
@@ -1231,12 +1231,12 @@ func slackLandingHolds(stateRoot string, productID domain.ProductID) readmodel.L
 	return store
 }
 
-func slackDocket(stateRoot string, productID domain.ProductID) readmodel.Docket {
+func slackDocket(stateRoot string, productID domain.ProductID, stuckMergeAge time.Duration) readmodel.Docket {
 	store, err := runstate.NewDocketStore(stateRoot, productID)
 	if err != nil {
 		return nil
 	}
-	return store
+	return store.WithStuckMergeAge(stuckMergeAge)
 }
 
 // slackTurnLimit is how long a turn taken from the channel may take: the Lead
