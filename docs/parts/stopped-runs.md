@@ -142,7 +142,7 @@ This description covers, but does not yet describe:
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
-`DocketStore.List` lists the docket: a stop of a run with a record is listed from it, one entry per stop, and other entries from their lines, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2.
+`DocketStore.List` lists the docket: a stopped run, a run that died before taking its item, or an escalation, whose record keeps the stop, is listed from it, one entry per stop and kind, and other entries from their lines, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2.
 
 ## How to test it
 
