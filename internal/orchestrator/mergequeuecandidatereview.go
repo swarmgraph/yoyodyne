@@ -7,7 +7,8 @@ package orchestrator
 // refuses named entries (review.Verdict.Refuses, recorded as
 // MergeQueueReviewEvidence.RefusedEntries), or refuses the candidate as a
 // whole. A candidate of one entry is reviewed exactly as it always was: nothing
-// here adds to its request.
+// here adds to its request but the message its item was started from, where it
+// was started from one (candidateIntakeMessages).
 //
 // What a refusal naming entries does is recovery's (mergequeuerefusedentries.go).
 
@@ -124,6 +125,46 @@ func severalCandidateReviewContext(items []candidateItem, generation runstate.Me
 		}
 	}
 	return strings.Join(lines, "\n") + "\n\n"
+}
+
+// candidateIntakeMessages is the message each work item a candidate carries
+// was started from, for the queue's reviewer, and empty where none was
+// (docs/designs/scheduled-message-intake.md, section 3, "Every review sees the
+// message"). It goes after the context of every entry. A candidate of one entry
+// is given its item's section as the run's reviewer is; one of several gives
+// each item started from a message a section of its own, headed by that change
+// and item, in the order the candidate applied them. The text is read from the
+// intake record each time, through intakeMessageEvidence, so it is marked as
+// untrusted text from outside with secrets removed, or says why it could not be
+// read, and no copy of it is kept anywhere. It is never among the texts that
+// choose the review's invariants.
+func (p Pipeline) candidateIntakeMessages(first beads.WorkItem, items []candidateItem) string {
+	if len(items) < 2 {
+		section := strings.TrimLeft(p.intakeMessageEvidence(first), "\n")
+		if section == "" {
+			return ""
+		}
+		return section + "\n"
+	}
+	var sections []string
+	for index, one := range items {
+		section := strings.TrimLeft(p.intakeMessageEvidence(one.item), "\n")
+		if section == "" {
+			continue
+		}
+		// The section's own heading is put under the change's, so the reviewer can
+		// tell which message belongs to which change.
+		if strings.HasPrefix(section, "# ") {
+			section = "##" + section
+		}
+		sections = append(sections, fmt.Sprintf("## The message change %d of %d was started from: entry id `%s`, %s, %s\n\n%s",
+			index+1, len(items), one.listed.EntryID, one.listed.WorkItemID, one.item.Title, section))
+	}
+	if len(sections) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("# The messages changes of this candidate were started from\n\n%d of the %d changes this candidate carries were made for work items the harness started from intake messages. Each message is under the change it belongs to, and is judged only against that change.\n\n",
+		len(sections), len(items)) + strings.Join(sections, "\n") + "\n"
 }
 
 // entryAdmittedSays is how one entry of a candidate of several came to the

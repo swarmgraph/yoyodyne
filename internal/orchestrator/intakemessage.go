@@ -6,8 +6,10 @@ package orchestrator
 // the message's text, because the tracker's export is committed. The developer
 // and the reviewer of a run of that item are given the text from this
 // machine's intake record instead, marked as untrusted text from outside, with
-// the values the harness holds as secrets removed. Such a run also holds no
-// MCP tool (mcpask.go).
+// the values the harness holds as secrets removed. The merge queue's reviewer
+// of a candidate carrying that run's change is given the same section
+// (candidateIntakeMessages in mergequeuecandidatereview.go). Such a run also
+// holds no MCP tool (mcpask.go).
 
 import (
 	"fmt"
