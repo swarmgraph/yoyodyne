@@ -14,12 +14,15 @@
 // the harness starts outside the six roles, whose one decision about each
 // message is recorded here. A decision to start then admits one work item
 // through ordinary admission, with everything about the work taken from the
-// rule and nothing from the message (start.go). Nothing here asks anybody
-// anything: that is a later piece of the same design. What this package
-// settles is that every message a query returns is written down once, that the
-// query keeps moving forward whatever its source does, that each message is
-// read within the query's limits and decided once, and that a decision to start
-// admits at most one item.
+// rule and nothing from the message (start.go). A decision to ask becomes a
+// question put to the Lead Product Manager, or to the operator where he
+// reserved the query's questions, and is tested, answered, read again and
+// ended here (question.go); an answer or a reading again that starts goes
+// through the same start. What this package settles is that every message a
+// query returns is written down once, that the query keeps moving forward
+// whatever its source does, that each message is read within the query's
+// limits and decided once, and that a decision to start admits at most one
+// item.
 package intake
 
 // The intake record (record.go). Everything is one stream of lines, appended
@@ -125,6 +128,22 @@ const (
 	// KindRules is a change in whether the query's rules document stands
 	// reported as unreadable, with the commit it was reported at.
 	KindRules Kind = "rules"
+
+	// The question's lines (question.go).
+
+	// KindAsked is a question put to whoever the query's questions go to.
+	KindAsked Kind = "asked"
+	// KindTested is one test of a message, a question answered yes or no: a line when it starts,
+	// written before the reader is called, and a line with its word.
+	KindTested Kind = "tested"
+	// KindAnswered is the answer to a question: ignore, or a rule to start.
+	KindAnswered Kind = "answered"
+	// KindReread is the one reading of a question's message again, three days
+	// after it was asked, once the rules changed.
+	KindReread Kind = "reread"
+	// KindQuestionHandled is the handling recorded for the report a settled
+	// question was put to the Lead Product Manager in, so it is recorded once.
+	KindQuestionHandled Kind = "question_handled"
 )
 
 // Phase is which of a run's two lines a run line is.
@@ -238,6 +257,11 @@ type Line struct {
 	// RulesReported is, on a rules line, the commit the query's rules document
 	// was reported unreadable at, and empty once it reads again.
 	RulesReported string `json:"rules_reported,omitempty"`
+
+	// Asked, Test and Answer are what an asked, tested or answered line says.
+	Asked  *Asked  `json:"asked,omitempty"`
+	Test   *Test   `json:"test,omitempty"`
+	Answer *Answer `json:"answer,omitempty"`
 }
 
 // Seconds is a duration kept as whole seconds.
@@ -314,12 +338,29 @@ type Recorded struct {
 	// was reported for it.
 	StartAttempts int
 	StartReported bool
+	// Asked is its question as put, nil while it is unasked; Tests are the
+	// tests of it, in order, one for each started, with its word once it came;
+	// Answer is the answer to it; Reread is the one reading again after the
+	// rules changed.
+	Asked  *Asked
+	Tests  []Test
+	Answer *Answer
+	Reread *Decided
+	// QuestionReportHandled says the handling of the report its question was
+	// put in has been recorded, now the question is settled.
+	QuestionReportHandled bool
 }
 
-// AwaitingStart reports a message decided to start whose item has not been
-// admitted, and whose handling has not ended.
+// AwaitingStart reports a message whose handling decided to start, by its
+// reading, its reading again or the answer to its question (StartRule), and
+// whose item has not been admitted. An answer to start counts even where the
+// question had ended as ignored, so a late answer still starts the work.
 func (r Recorded) AwaitingStart() bool {
-	return r.Ending == "" && r.Decided != nil && r.Decided.Decision == DecisionStart
+	if r.Item != "" || r.Ending == EndingStarted || r.Ending == EndingCouldNotStart {
+		return false
+	}
+	_, ok := r.StartRule()
+	return ok
 }
 
 // Waiting reports a message still to be read: one from a listed sender whose
@@ -487,7 +528,11 @@ func (s *State) apply(line Line) {
 				existing.Decided = &decided
 			}
 		case KindEnded:
-			if existing.Ending == "" {
+			// A late answer to start may end, as started or could not start, a
+			// message whose question had already ended as ignored.
+			lateStart := existing.Ending == EndingIgnored && existing.Answer != nil &&
+				(line.Message.Ending == EndingStarted || line.Message.Ending == EndingCouldNotStart)
+			if existing.Ending == "" || lateStart {
 				existing.Ending, existing.EndingReason = line.Message.Ending, line.Message.EndingReason
 				existing.Item = line.Item
 				if line.Message.Ending == EndingStarted {
@@ -501,6 +546,13 @@ func (s *State) apply(line Line) {
 			existing.StartAttempts++
 		case KindStartWaiting:
 			existing.StartReported = true
+		}
+	case KindAsked, KindTested, KindAnswered, KindReread, KindQuestionHandled:
+		if line.Message == nil {
+			return
+		}
+		if existing, ok := s.Messages[line.Message.Key()]; ok {
+			existing.applyQuestion(line)
 		}
 	case KindReaderHeld:
 		if query.HeldDays == nil {

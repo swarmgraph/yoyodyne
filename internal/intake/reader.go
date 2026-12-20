@@ -19,9 +19,9 @@ package intake
 //     decode. An unreadable reply is tried once more, and a second becomes the
 //     harness's own question.
 //   - What the reader decides is recorded. A decision to start then admits its
-//     item (start.go); putting questions to anybody is a later piece of the
-//     design, and the reader's reason and question, which are written from the
-//     message, are never delivered to a role.
+//     item (start.go), and a decision to ask becomes a question the harness
+//     writes itself (question.go). The reader's reason and question, which are
+//     written from the message, are never delivered to a role.
 //   - A query reads at most messages_per_run messages in one pass and
 //     messages_per_day in one day; the rest stay recorded and unread, oldest
 //     first. One still unread, or decided to start and not yet started, seven
@@ -163,7 +163,11 @@ type Reader struct {
 	Readiness Readiness
 	// Notes is where the harness's own warnings are filed, under Attribution's
 	// product, repository and build. Nil files none.
-	Notes       mcpcall.Notes
+	Notes mcpcall.Notes
+	// Handlings is where the handling of a settled question's report is
+	// recorded (question.go). Nil records none, and the report stays in the
+	// Lead Product Manager's pile until she handles it.
+	Handlings   ReportHandlings
 	Attribution report.Attribution
 	Now         func() time.Time
 }
@@ -184,6 +188,11 @@ type ReadResult struct {
 	// many such messages the readiness checks ended, and StartsWaiting how many
 	// decisions to start wait for the hold, the day's limit or their rule.
 	Started, CouldNotStart, StartsWaiting int
+	// Asked is how many questions were put, QuestionsWaiting how many wait
+	// unasked past questions_per_day, QuestionsEnded how many ended
+	// unanswered, and Reread how many messages were read again after the
+	// rules changed (question.go).
+	Asked, QuestionsWaiting, QuestionsEnded, Reread int
 	// Reason says, in words, why the pass stopped short where it did.
 	Reason string
 }
@@ -255,6 +264,9 @@ func (p *readerPass) do(ctx context.Context) error {
 	if err := p.expire(); err != nil {
 		return err
 	}
+	if err := p.endQuestions(); err != nil {
+		return err
+	}
 	rules, err := p.reader.Rules(ctx, p.name, p.query)
 	if err != nil {
 		// A read that failed is tried again on the next pass; nothing is marked.
@@ -278,8 +290,12 @@ func (p *readerPass) do(ctx context.Context) error {
 	if err := p.readWaiting(ctx); err != nil {
 		return errors.Join(append(p.problems, err)...)
 	}
-	// What this pass decided to start is started in this pass, within the
-	// holds and the day's limit.
+	if err := p.questions(ctx); err != nil {
+		return errors.Join(append(p.problems, err)...)
+	}
+	// What this pass decided to start, and every question answered or read
+	// again to start, is started in this pass, within the holds and the day's
+	// limit.
 	return errors.Join(append(p.problems, p.startDecided(ctx))...)
 }
 
@@ -393,8 +409,10 @@ func (p *readerPass) expire() error {
 	ended := 0
 	held := p.waiting()
 	for _, message := range p.awaitingStart() {
-		// One whose item may already have been made is searched for, never ended.
-		if !message.StartReported && message.StartAttempts == 0 {
+		// One whose item may already have been made is searched for, never ended,
+		// and so is one a person answered to start: the limits held back no
+		// reading of it, and its answer is not undone by waiting.
+		if !message.StartReported && message.StartAttempts == 0 && message.Answer == nil {
 			held = append(held, message)
 		}
 	}
@@ -485,23 +503,32 @@ func (p *readerPass) append(line Line) error {
 
 // file files one of the harness's own warnings, and says whether it was filed.
 func (p *readerPass) file(entry report.Entry, runID string) bool {
+	_, filed := p.fileReport(entry, runID)
+	return filed
+}
+
+// fileReport files one of the harness's own reports, and returns its
+// identifier where it was filed.
+func (p *readerPass) fileReport(entry report.Entry, runID string) (string, bool) {
 	if p.reader.Notes == nil {
-		return false
+		return "", false
 	}
 	attribution := p.reader.Attribution
 	attribution.Role, attribution.Agent, attribution.WorkItemID, attribution.RunID = report.HarnessReporter, "", "", runID
 	collected, err := report.Collect([]report.Entry{entry}, attribution, p.now)
 	if err != nil {
-		p.problems = append(p.problems, fmt.Errorf("a warning about intake query %s could not be made: %w", p.name, err))
-		return false
+		p.problems = append(p.problems, fmt.Errorf("a report about intake query %s could not be made: %w", p.name, err))
+		return "", false
 	}
+	id := ""
 	for _, reported := range collected {
 		if err := p.reader.Notes.Append(reported); err != nil {
-			p.problems = append(p.problems, fmt.Errorf("a warning about intake query %s could not be filed: %w", p.name, err))
-			return false
+			p.problems = append(p.problems, fmt.Errorf("a report about intake query %s could not be filed: %w", p.name, err))
+			return "", false
 		}
+		id = reported.ID
 	}
-	return true
+	return id, true
 }
 
 // ReaderPrompt is what one start of the reader is given beside its

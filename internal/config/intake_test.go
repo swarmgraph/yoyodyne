@@ -329,6 +329,7 @@ var intakeReaders = map[string]bool{
 	"internal/orchestrator/pipeline.go":         true,
 	"internal/intake/run.go":                    true,
 	"internal/intake/answer.go":                 true,
+	"internal/intake/question.go":               true,
 	"internal/cli/intakequeries.go":             true,
 	"internal/mcpcall/path.go":                  true,
 }
