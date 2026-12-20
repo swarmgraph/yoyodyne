@@ -142,7 +142,7 @@ This description covers, but does not yet describe:
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
-The docket is planned to be worked out from run records rather than kept in its two logs, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2, the development manager's list. That is not built: rule 22 is how the list is kept today.
+One function lists the docket, `DocketStore.List`: a stop of a run with a run record is listed from it, one entry per stop (`docketstops.go`), and every other entry from its line, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2. Stops still get lines.
 
 ## How to test it
 
