@@ -9,12 +9,22 @@ package runstate
 // record says which stops there were and when, and the docket's lines say which
 // of them were put in front of the development manager. DocketStore.List reads
 // the two together through the functions here, and writes nothing to either.
+//
+// The runs it reads are the ones its lines name and the ones the run index
+// names as keeping a stop listed from the record (RunStop.Listed,
+// runIndexEntry.ListedStops), so a stop that has no line is still found
+// (docs/designs/stopped-runs-design.md, how the list finds a stopped run). A
+// run found both ways is read once and listed once.
 
 import (
+	"errors"
+	"os"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
@@ -73,7 +83,9 @@ var docketStopKinds = []triage.Class{triage.ClassStoppedRun, triage.ClassUnstart
 func isDocketStopKind(class triage.Class) bool { return slices.Contains(docketStopKinds, class) }
 
 // runStopEntries is the entries for each stop of a run the docket lists: the
-// earliest stop one of its lines is about, and every stop the run made after it.
+// earlier of the earliest stop one of its lines is about and the earliest stop
+// carrying the mark that it is listed from the record, and every stop the run
+// made after it.
 // Which kinds of entry a stop is comes from its lines and, for the stop the run
 // is stopped on now, from the record as well (recordedKinds), so a kind the
 // record shows and no line was written for is still listed. Each carries the
@@ -96,6 +108,9 @@ func runStopEntries(state State, lines []triage.Entry, now time.Time) []triage.E
 			covering[at][line.Class] = line
 		}
 		first = min(first, at)
+	}
+	if marked := state.earliestListedStop(); marked >= 0 {
+		first = min(first, marked)
 	}
 	var entries []triage.Entry
 	current, stopped := state.CurrentStop()
@@ -258,4 +273,123 @@ func docketStopRecord(stop RunStop, now time.Time) *triage.StopRecord {
 		record.Waited = waited
 	}
 	return record
+}
+
+// unreadableListedRun is a run the run index names as keeping a stop listed
+// from its record, whose record would not read.
+type unreadableListedRun struct {
+	RunID      string
+	WorkItemID string
+	// Says is what the listing says of it (unreadableRecordSays).
+	Says string
+	// At is the latest moment the index knows of the run: when it ended where
+	// it holds that, or else when it started; for a record the index already
+	// holds as unreadable, when its file last changed.
+	At time.Time
+}
+
+// runsWithListedStops is every run the run index names as keeping a stop listed
+// from its record (runIndexEntry.ListedStops), read through the store, in run
+// order, and every such run whose record would not read. It chooses the runs
+// through the index rather than reading every record. A record the index names
+// that will not read is returned as unreadable rather than left out, and so is
+// one the index already holds as unreadable whose stops still show the mark.
+func (s *Store) runsWithListedStops() ([]State, []unreadableListedRun, error) {
+	index, err := s.runIndex()
+	if err != nil {
+		return nil, nil, err
+	}
+	var states []State
+	var unreadable []unreadableListedRun
+	for _, runID := range chosenBy(index, func(entry runIndexEntry) bool { return entry.ListedStops }) {
+		state, err := s.Read(runID)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			entry := index.Runs[runID]
+			at := entry.EndedAt
+			if at.IsZero() {
+				at = entry.StartedAt
+			}
+			unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: entry.WorkItemID, Says: unreadableRecordSays(runID, err.Error()), At: at})
+			continue
+		}
+		states = append(states, state)
+	}
+	ids := make([]string, 0, len(index.Unreadable))
+	for runID, left := range index.Unreadable {
+		if left.ListedStops {
+			ids = append(ids, runID)
+		}
+	}
+	sort.Strings(ids)
+	for _, runID := range ids {
+		left := index.Unreadable[runID]
+		unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: left.WorkItemID, Says: unreadableRecordSays(runID, left.Reason), At: left.Modified.UTC()})
+	}
+	return states, unreadable, nil
+}
+
+// unlinedStopEntries is the entries of every run read for the listing that
+// keeps a stop listed from its record and that no line has placed, each listed
+// from its record alone. The runs go in the order of their earliest such stop,
+// then by run.
+func unlinedStopEntries(runs map[string]State, placed map[string]bool, now time.Time) []triage.Entry {
+	var pending []State
+	for runID, state := range runs {
+		if !placed[runID] && state.earliestListedStop() >= 0 {
+			pending = append(pending, state)
+		}
+	}
+	slices.SortFunc(pending, func(a, b State) int {
+		if order := a.Stops[a.earliestListedStop()].StoppedAt.Compare(b.Stops[b.earliestListedStop()].StoppedAt); order != 0 {
+			return order
+		}
+		return strings.Compare(a.RunID, b.RunID)
+	})
+	var entries []triage.Entry
+	for _, state := range pending {
+		placed[state.RunID] = true
+		entries = append(entries, runStopEntries(state, nil, now)...)
+	}
+	return entries
+}
+
+// unreadableStopEntries is one entry for each run the run index names as
+// keeping a stop listed from its record, whose record would not read and which
+// no line for a stop names. It says only that the record could not be read
+// (List puts that on it), so the run is never dropped from the list. A run a
+// line for a stop names is listed through that line instead; a merge queue
+// set-aside is never one of its run's stops (stopOfLine), so its line does not
+// stand for them.
+func unreadableStopEntries(productID domain.ProductID, unreadable []unreadableListedRun, recorded []triage.Entry) []triage.Entry {
+	var entries []triage.Entry
+	for _, left := range unreadable {
+		lined := slices.ContainsFunc(recorded, func(line triage.Entry) bool {
+			return isDocketStopKind(line.Class) && line.SetAside == nil && strings.TrimSpace(line.RunID) == left.RunID
+		})
+		if lined {
+			continue
+		}
+		at := left.At
+		if at.IsZero() {
+			at = time.Unix(0, 0).UTC()
+		}
+		entries = append(entries, triage.Entry{
+			SchemaVersion: triage.SchemaVersion,
+			Key:           triage.Key(triage.ClassStoppedRun, left.RunID),
+			Class:         triage.ClassStoppedRun,
+			ProductID:     productID,
+			RunID:         left.RunID,
+			WorkItemID:    left.WorkItemID,
+			RecordedAt:    at,
+			StopUnrecorded: "the run's record could not be read, so nothing of why the run stopped " +
+				"could be listed from it",
+			// The item's budget is joined by the docket's build, as for every
+			// entry listed from a record (stopCountersUnread).
+			CountersProblem: stopCountersUnread,
+		})
+	}
+	return entries
 }

@@ -139,6 +139,16 @@ type RunStop struct {
 	// new work. A reader is told so each time.
 	Unrecognised bool         `json:"unrecognised,omitempty"`
 	Evidence     StopEvidence `json:"evidence"`
+	// Listed says the development manager's list finds this stop from the run's
+	// record, whether or not a line on the docket names it: the run index names
+	// every run keeping such a stop (runIndexEntry.ListedStops), and the listing
+	// starts the run's stops at its earliest one (runStopEntries). It is set only
+	// on a stop the development manager has to decide (State.StopGoesOnTheList),
+	// only where the store appends the stop (withStopRecorded) and, like the rest of a
+	// recorded stop, never changed or cleared afterwards. Stops written by
+	// earlier builds carry none and are found through their docket lines alone
+	// (docs/designs/stopped-runs-design.md, how the list finds a stopped run).
+	Listed bool `json:"listed,omitempty"`
 }
 
 // StopEvidence is what the run carried about why it stopped, copied as it
@@ -264,6 +274,9 @@ func (s State) withStopRecorded(prior stopHistory) State {
 	if latest := len(s.Stops) - 1; latest >= 0 && s.Stops[latest].StoppedAt.Equal(stop.StoppedAt) {
 		return s
 	}
+	// The mark rests on this write alone, with the stop's own reading of whether
+	// the change is kept, and is never set or cleared by a later one.
+	stop.Listed = s.StopGoesOnTheList(stop.Kept)
 	s.Stops = append(s.Stops, stop)
 	if extra := len(s.Stops) - MaxRunStops; extra > 0 {
 		s.Stops = slices.Clone(s.Stops[extra:])
@@ -277,6 +290,52 @@ func sameStopTime(a, b *time.Time) bool {
 		return a == nil && b == nil
 	}
 	return a.Equal(*b)
+}
+
+// StopGoesOnTheList reports a stopped run the development manager has to
+// decide about, which is the one rule for which stops her list shows. The store
+// asks it as it appends a stop, with the stop's own reading of whether the
+// change is kept (RunStop.Kept), and sets the stop's mark from the answer
+// (RunStop.Listed); the orchestrator's RecordStoppedRun asks it with what the
+// repository holds of the change, looked at as the run ends, while it still
+// writes a line for each stop (docs/designs/stopped-runs-design.md, how the
+// list finds a stopped run, point 1).
+//
+// A run whose stops another route owns is never on it (StopsDecidedElsewhere).
+// Otherwise a run is on it where it ended carrying a blocker, and, only where
+// the change is kept, where it died in its own process, was stopped unfinished
+// at its checks, or was cancelled holding its item. A stop at the checks is the
+// one deliberate stop listed: it ends a run whose change is finished and on its
+// branch, and the entry is what the harness's own continuation of it is fired
+// from, and what she decides from once those continuations are spent.
+func (s State) StopGoesOnTheList(kept bool) bool {
+	if s.StopsDecidedElsewhere() {
+		return false
+	}
+	if s.Blocker != "" && s.Status.Terminal() {
+		return true
+	}
+	if !kept {
+		return false
+	}
+	return s.DiedInItsOwnProcess() || s.StoppedUnfinishedAtChecks() || s.CancelledHoldingItem(kept)
+}
+
+// StopsDecidedElsewhere reports a run whose stops are not the development
+// manager's list's: a document run not yet handed over to her, which its owning
+// conversation retries or hands back to its owner, and a run bringing in an
+// outside file, which the harness reports to her once by its own route.
+func (s State) StopsDecidedElsewhere() bool {
+	if s.Document != nil && (s.DocumentRetry == nil || !s.DocumentRetry.HandedOver) {
+		return true
+	}
+	return s.OutsideFile != nil
+}
+
+// earliestListedStop is the index of the run's earliest stop carrying the mark
+// that it is listed from the record (RunStop.Listed), or -1 where none does.
+func (s State) earliestListedStop() int {
+	return slices.IndexFunc(s.Stops, func(stop RunStop) bool { return stop.Listed })
 }
 
 // LatestStop is the run's most recent stop, where it has one.

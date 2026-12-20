@@ -147,6 +147,7 @@
           "says": "reconciled after an interrupted run: the run was interrupted in the developing phase with nothing integrated, and no attempt of the harness can finish it"
         },
         "kept": true,
+        "listed": true,
         "reason": "process-vanished",
         "step": "developing",
         "stopped_at": "\u003ctime\u003e"

@@ -66,8 +66,11 @@ const (
 	// flag, format 11 the items each document run answers, and format 12 the
 	// item an approval a document run recorded names among them
 	// (ApprovalAnswers), and format 13 when each finished run ended (EndedAt),
-	// with the account and start of a record that will not read.
-	runIndexVersion = 13
+	// with the account and start of a record that will not read. Format 14 added
+	// the ListedStops flag: an older index never flagged the runs keeping a stop
+	// the development manager's list finds from the record, so the list would
+	// find none of them that no docket line names.
+	runIndexVersion = 14
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -139,6 +142,12 @@ type runIndexEntry struct {
 	// zero never leaves a run out (RunsEndedOrStartedSince). Format 12 did not
 	// hold it.
 	EndedAt time.Time `json:"ended_at,omitzero"`
+	// ListedStops is a run whose record keeps at least one stop carrying the
+	// mark that it is listed from the record (RunStop.Listed), which the
+	// development manager's list reads to find runs no docket line names
+	// (Store.RunsWithListedStops). A recorded stop is never changed or dropped
+	// but past MaxRunStops, so once set it stays set. Format 13 did not hold it.
+	ListedStops bool `json:"listed_stops,omitempty"`
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
@@ -161,6 +170,7 @@ func runIndexEntryOf(state State) runIndexEntry {
 		DesignPieces:  state.DesignPiecesWaiting(),
 		Answers:       answersOf(state),
 		EndedAt:       endedAtOf(state),
+		ListedStops:   state.earliestListedStop() >= 0,
 	}
 }
 
@@ -211,6 +221,7 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		(e.ConflictModel || !next.ConflictModel) &&
 		(e.LeftProcesses || !next.LeftProcesses) &&
 		(e.DesignPieces || !next.DesignPieces) &&
+		(e.ListedStops || !next.ListedStops) &&
 		!slices.ContainsFunc(next.Answers, func(id string) bool { return !slices.Contains(e.Answers, id) }) &&
 		!e.ConflictAt.Before(next.ConflictAt) &&
 		!e.SlotAskedAt.Before(next.SlotAskedAt)
@@ -227,6 +238,7 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	next.ConflictModel = next.ConflictModel || e.ConflictModel
 	next.LeftProcesses = next.LeftProcesses || e.LeftProcesses
 	next.DesignPieces = next.DesignPieces || e.DesignPieces
+	next.ListedStops = next.ListedStops || e.ListedStops
 	answers := slices.Clone(next.Answers)
 	for _, id := range e.Answers {
 		if !slices.Contains(answers, id) {
@@ -280,6 +292,11 @@ type unreadableRun struct {
 	// Unopened is a file that could not be read at all, rather than one read
 	// and refused. That can pass on its own, so it is tried again every time.
 	Unopened bool `json:"unopened,omitempty"`
+	// ListedStops is a record whose stops, decoded on their own, still show one
+	// carrying the mark that it is listed from the record, so the development
+	// manager's list names the run as unreadable rather than dropping it
+	// (Store.RunsWithListedStops).
+	ListedStops bool `json:"listed_stops,omitempty"`
 }
 
 // stale reports an unreadable record worth trying again: one whose file is not
@@ -553,6 +570,18 @@ func (s *Store) whatIsLeft(runID string, refused error) unreadableRun {
 	}
 	if json.Unmarshal(encoded, &started) == nil && !started.StartedAt.IsZero() {
 		left.StartedAt = started.StartedAt.UTC()
+	}
+	// The stops' marks are decoded on their own too, so a run the development
+	// manager's list finds from its record is still named when the rest of the
+	// record will not read.
+	type listedMark struct {
+		Listed bool `json:"listed"`
+	}
+	var stops struct {
+		Stops []listedMark `json:"stops"`
+	}
+	if json.Unmarshal(encoded, &stops) == nil {
+		left.ListedStops = slices.ContainsFunc(stops.Stops, func(stop listedMark) bool { return stop.Listed })
 	}
 	left.WorkItemID = read.WorkItemID
 	if read.Status.Terminal() || read.Status.InFlight() {

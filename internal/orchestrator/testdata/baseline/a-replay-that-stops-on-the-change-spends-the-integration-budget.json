@@ -259,6 +259,7 @@
           "says": "the change replayed onto its moved target stopped on the change with 1 of 0 permitted replay stop(s) spent: independent review requires repair: the change misses the acceptance criteria"
         },
         "kept": true,
+        "listed": true,
         "reason": "integration-budget",
         "step": "reviewing",
         "stopped_at": "\u003ctime\u003e"

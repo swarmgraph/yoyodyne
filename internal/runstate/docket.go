@@ -413,7 +413,10 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	runs, unreadable := s.namedRuns(recorded)
+	runs, unreadable, unreadableListed, err := s.stoppedRuns(recorded)
+	if err != nil {
+		return nil, err
+	}
 	now := s.clock()
 	// The lines for a stop of a run (a stopped run, a run that died before it took
 	// its item, an escalation) whose record keeps the stop they are about are
@@ -480,6 +483,12 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 			listed = append(listed, publication)
 		}
 	}
+	// A run the run index names for a stop listed from its record, and no line
+	// placed, is listed after the lines, from its record alone; one whose record
+	// will not read and that no line for a stop names is listed as unreadable
+	// rather than dropped.
+	listed = append(listed, unlinedStopEntries(runs, placed, now)...)
+	listed = append(listed, unreadableStopEntries(s.productID, unreadableListed, recorded)...)
 	listed = joinedByKey(listed, decisions)
 	for index := range listed {
 		run := strings.TrimSpace(listed[index].RunID)
@@ -628,17 +637,37 @@ func lineIdentity(entry triage.Entry) string {
 	return entry.Key + "\x00set-aside\x00" + entry.SetAside.EntryID
 }
 
-// namedRuns reads the run record of every run the docket's lines name, one by
-// one, by run: the runs whose stops can be listed. Nothing here reads every
-// record the store holds, because the docket names the few runs it needs. A run
-// with no record left is simply not known, and its lines are listed as they
-// are; one whose record is there and will not read is named with why.
-func (s *DocketStore) namedRuns(recorded []triage.Entry) (runs map[string]State, unreadable map[string]string) {
+// stoppedRuns reads the run record of every run whose stops can be listed: the
+// runs the run index names as keeping a stop listed from the record
+// (runsWithListedStops), and the runs the docket's lines name, each read once.
+// Nothing here reads every record the store holds: the index and the lines name
+// the runs needed. A run with no record left is simply not known, and its lines
+// are listed as they are; one whose record is there and will not read is named
+// with why, and those the index named are returned as well so that they are
+// listed even with no line.
+func (s *DocketStore) stoppedRuns(recorded []triage.Entry) (runs map[string]State, unreadable map[string]string, unreadableListed []unreadableListedRun, err error) {
 	runs = make(map[string]State)
 	unreadable = make(map[string]string)
 	if s.runs == nil {
-		return runs, unreadable
+		return runs, unreadable, nil, nil
 	}
+	listedRuns, unreadableListed, err := s.runs.runsWithListedStops()
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("list the docket: %w", err)
+	}
+	for _, state := range listedRuns {
+		runs[state.RunID] = state
+	}
+	for _, left := range unreadableListed {
+		unreadable[left.RunID] = left.Says
+	}
+	s.namedRuns(recorded, runs, unreadable)
+	return runs, unreadable, unreadableListed, nil
+}
+
+// namedRuns reads the run record of every run the docket's lines name that is
+// not already read or refused, one by one, by run.
+func (s *DocketStore) namedRuns(recorded []triage.Entry, runs map[string]State, unreadable map[string]string) {
 	for _, entry := range recorded {
 		run := strings.TrimSpace(entry.RunID)
 		if run == "" {
@@ -657,10 +686,15 @@ func (s *DocketStore) namedRuns(recorded []triage.Entry) (runs map[string]State,
 		case errors.Is(err, os.ErrNotExist):
 			// The record is gone, which says nothing about the stop the line records.
 		default:
-			unreadable[run] = fmt.Sprintf("the run record %s could not be read: %v", run, err)
+			unreadable[run] = unreadableRecordSays(run, err.Error())
 		}
 	}
-	return runs, unreadable
+}
+
+// unreadableRecordSays is what an entry says of a run whose record would not
+// read.
+func unreadableRecordSays(runID, reason string) string {
+	return fmt.Sprintf("the run record %s could not be read: %s", runID, reason)
 }
 
 func (s *DocketStore) clock() time.Time {
