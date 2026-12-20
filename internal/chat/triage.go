@@ -137,6 +137,11 @@ const (
 	// next free developer slot, without the scheduler's listing of ready work.
 	// It names the item and no run.
 	decisionStart = runstate.TriageDecisionStart
+	// decisionCauseCleared settles a start failure whose cause she judges has
+	// cleared: a run that died before it took its item, or an attempt that never
+	// became a run. It uses up nothing, starts nothing and releases nothing; the
+	// item waits for its ordinary turn in the pull.
+	decisionCauseCleared = runstate.TriageDecisionCauseCleared
 	// decisionStop stops a run still in flight whose work is superseded,
 	// narrowed, or mis-launched, with its change preserved. It names a run that
 	// has not stopped, which is the one way it differs from every decision above.
@@ -226,6 +231,10 @@ var triageSettles = map[string]triageSettlement{
 	// Retiring a kept change answers the run and its publication alike: what is
 	// left of either is the pull request the harness is to close.
 	decisionRetireKeptChange: {classes: append(slices.Clone(runEntryClasses), triage.ClassPublication)},
+	// A start failure whose cause has cleared answers a run that died before it
+	// took its item, and settles it for good. Named with no run it answers an
+	// attempt that never became a run, through runlessClasses.
+	decisionCauseCleared: {classes: []triage.Class{triage.ClassUnstartedRun}},
 	// A stopped document publication is docketed as a stopped run and nothing
 	// else, so that is the entry both of its decisions answer.
 	decisionRetryDocument:  {classes: []triage.Class{triage.ClassStoppedRun}},
@@ -243,14 +252,15 @@ var triageSettles = map[string]triageSettlement{
 // docketredispatch.go), so what is left for her is the attempt nothing has
 // overtaken: waiting says nothing is to be done about it yet, and escalating
 // hands it to the operator — a dirty primary checkout is the common cause, and
-// only a person can clean it. Every other decision acts on a run, and is refused
-// without one.
+// only a person can clean it — and settling it as cleared says the cause has
+// gone and the item waits for its ordinary turn. Every other decision acts on a
+// run, and is refused without one.
 //
-// Neither is written to the item's durable triage record, which holds one
-// decision per run and is read only by the carry-outs of the decisions that
-// spend; neither of these spends or is carried out. The note or blocker on the
-// item and the closure on the docket are the whole of the record.
-var runlessDecisions = map[string]bool{decisionWait: true, decisionEscalate: true}
+// None is written to the item's durable triage record, which holds one decision
+// per run and is read only by the carry-outs of the decisions that spend; none
+// of these spends or is carried out. The note or blocker on the item and the
+// closure on the docket are the whole of the record.
+var runlessDecisions = map[string]bool{decisionWait: true, decisionEscalate: true, decisionCauseCleared: true}
 
 // runlessClasses are the entries a runless decision answers.
 var runlessClasses = []triage.Class{triage.ClassUnstartedAttempt}
@@ -292,6 +302,7 @@ var triageVerbs = map[string]string{
 	decisionRetireRaise:      "Triaged: its unmeetable raise retired, the raising run's change moot under the amended item",
 	decisionRetireKeptChange: "Triaged: its kept change retired; the harness closes its pull request at its next maintenance pass and keeps its branch",
 	decisionStart:            "Triaged: to be started directly, into the next free developer slot, without the scheduler's listing of ready work",
+	decisionCauseCleared:     "Triaged: its start failure's cause has cleared; the item waits for its ordinary turn",
 	// The crossing's own sentence is built where it is recorded rather than taken
 	// from here, because which cap was crossed and which of the five crossings this
 	// was are the whole of what makes the note answerable. This is the fallback
@@ -436,6 +447,10 @@ type Stoppages interface {
 	// for — so the decisions that answer it are not the ones that answer a
 	// stoppage, and this is what tells the two apart.
 	Raised(ctx context.Context, runID string) (bool, error)
+	// CauseClearedRefusal says why a decision that a start failure's cause has
+	// cleared cannot answer the named run, read from the run's own record, or
+	// nothing where it can (runstate.CauseClearedRefusal).
+	CauseClearedRefusal(ctx context.Context, runID string) (string, error)
 	// UnlandedChange reports the change one work item's own runs made that never
 	// reached the integration target, and whether there is one at all. Work the
 	// harness never ran, and work whose change is on the target branch, both
@@ -498,8 +513,8 @@ func (a TrackerAction) triageProblems() []error {
 	case run == "" && a.decidesCleanup():
 		problems = append(problems, fmt.Errorf("triage %q requires \"run\", the run the report handing you the clean-up names", strings.TrimSpace(a.Decision)))
 	case run == "" && !runlessDecisions[strings.TrimSpace(a.Decision)]:
-		problems = append(problems, fmt.Errorf("triage requires \"run\", the run the docket entry names; only %q and %q may leave it out, for an attempt that never became a run, which names none",
-			decisionWait, decisionEscalate))
+		problems = append(problems, fmt.Errorf("triage requires \"run\", the run the docket entry names; only %q, %q and %q may leave it out, for an attempt that never became a run, which names none",
+			decisionWait, decisionEscalate, decisionCauseCleared))
 	case run == "":
 	case !runstate.ValidRunID(run):
 		problems = append(problems, fmt.Errorf("triage run %q is not a run identifier; a docket entry names the run it is about", run))
@@ -926,6 +941,10 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 		outcome.fail(err)
 		return
 	}
+	if decision == decisionCauseCleared {
+		s.carryOutCauseCleared(ctx, outcome, id, run)
+		return
+	}
 	// A crossing is not one of the decisions the budget bounds — it is what raises
 	// one of those budgets — so it is carried out on its own path rather than
 	// through the record below. It still lands on the item, in a note naming the
@@ -1098,6 +1117,10 @@ func (s *Session) carryOutRunlessTriage(ctx context.Context, outcome *TrackerOut
 		verb = action.escalationVerb()
 	}
 	note := s.trackerProvenance(verb+", on an attempt to dispatch it that never became a run", action.Reason)
+	if decision == decisionCauseCleared {
+		s.carryOutRunlessCauseCleared(ctx, outcome, id, note)
+		return
+	}
 	if decision == decisionEscalate {
 		if _, err := s.options.Tracker.Block(ctx, id, note); err != nil {
 			outcome.fail(err)
@@ -1115,6 +1138,95 @@ func (s *Session) carryOutRunlessTriage(ctx context.Context, outcome *TrackerOut
 	}
 	outcome.applied("triaged %s as %q%s, on an attempt to dispatch it that never became a run%s",
 		id, decision, waitsOnClause(waitsOn), s.closeRunlessDocketEntries(ctx, id, decision, action.Reason, waitsOn))
+}
+
+// carryOutCauseCleared settles a run that died before it took its item, once its
+// record shows it is that kind of entry and holds nothing. It is checked before
+// anything is written, closes the run's entry for good, and then writes the
+// note on the item. Nothing is spent, started or released, and nothing is
+// written to the item's triage record (docs/designs/stopped-runs-design.md,
+// section 5).
+func (s *Session) carryOutCauseCleared(ctx context.Context, outcome *TrackerOutcome, id, run string) {
+	action := outcome.Action
+	if s.options.Stoppages == nil || s.options.Docket == nil {
+		outcome.refused(fmt.Errorf("%q on run %s was not recorded, because this conversation cannot read the run's record or the list of stopped work, so nothing says the run died before it took %s or that its entry can be settled", decisionCauseCleared, run, id))
+		return
+	}
+	refusal, err := s.options.Stoppages.CauseClearedRefusal(ctx, run)
+	if err != nil {
+		outcome.refused(fmt.Errorf("run %s could not be read, so nothing says it died before it took %s; nothing was recorded: %w", run, id, err))
+		return
+	}
+	if refusal != "" {
+		outcome.refused(fmt.Errorf("%s; nothing was recorded", refusal))
+		return
+	}
+	closed, err := s.options.Docket.Close(ctx, DocketClosure{
+		RunID:     run,
+		Classes:   triageSettles[decisionCauseCleared].classes,
+		Decision:  decisionCauseCleared,
+		Reason:    action.Reason,
+		DecidedBy: fmt.Sprintf("the %s in conversation %s", RoleTitle(s.state.Role), s.state.ConversationID),
+	})
+	if closed == 0 {
+		if err != nil {
+			outcome.fail(fmt.Errorf("the entry of run %s could not be settled, so nothing was recorded and it will be put to you again: %w", run, err))
+			return
+		}
+		outcome.refused(fmt.Errorf("no open entry on the list of stopped work is a run %s that died before it took %s, and %q answers only %s; nothing was recorded", run, id, decisionCauseCleared, runstate.CauseClearedAnswers))
+		return
+	}
+	note := s.trackerProvenance(triageVerbs[decisionCauseCleared]+", on run "+run+", which died before it took the item", action.Reason)
+	if _, err := s.options.Tracker.Update(ctx, id, beads.WorkItemChange{AppendNotes: note}); err != nil {
+		outcome.fail(err)
+		s.settleTrackerNote(ctx, outcome, id, note, "the decision recorded on the item")
+		return
+	}
+	outcome.applied("triaged %s as %q, on run %s, which died before it took the item; its entry is settled for good, nothing was spent or started, and the item waits for its ordinary turn%s",
+		id, decisionCauseCleared, run, settledProblem(err))
+}
+
+// carryOutRunlessCauseCleared settles an item's open attempts that never became
+// a run. The entry is closed before the note is written, because an item with
+// no open attempt is refused: a decision that settles nothing is not recorded
+// as though it had.
+func (s *Session) carryOutRunlessCauseCleared(ctx context.Context, outcome *TrackerOutcome, id, note string) {
+	action := outcome.Action
+	if s.options.Docket == nil {
+		outcome.refused(fmt.Errorf("%q on %s was not recorded, because this conversation cannot reach the list of stopped work to settle the attempt", decisionCauseCleared, id))
+		return
+	}
+	closed, err := s.options.Docket.Close(ctx, DocketClosure{
+		WorkItemID: id,
+		Classes:    runlessClasses,
+		Decision:   decisionCauseCleared,
+		Reason:     action.Reason,
+		DecidedBy:  fmt.Sprintf("the %s in conversation %s", RoleTitle(s.state.Role), s.state.ConversationID),
+	})
+	if closed == 0 {
+		if err != nil {
+			outcome.fail(fmt.Errorf("the attempts at %s could not be settled, so nothing was recorded and they will be put to you again: %w", id, err))
+			return
+		}
+		outcome.refused(fmt.Errorf("no open attempt at %s that never became a run is on the list of stopped work, and %q answers only %s; nothing was recorded", id, decisionCauseCleared, runstate.CauseClearedAnswers))
+		return
+	}
+	if _, err := s.options.Tracker.Update(ctx, id, beads.WorkItemChange{AppendNotes: note}); err != nil {
+		outcome.fail(err)
+		s.settleTrackerNote(ctx, outcome, id, note, "the decision recorded on the item")
+		return
+	}
+	outcome.applied("triaged %s as %q, on %d attempt(s) to dispatch it that never became a run; settled for good, nothing was spent or started, and the item waits for its ordinary turn%s",
+		id, decisionCauseCleared, closed, settledProblem(err))
+}
+
+// settledProblem says a closing that settled some entries and failed on others,
+// so the ones still open are known to come back.
+func settledProblem(err error) string {
+	if err == nil {
+		return ""
+	}
+	return fmt.Sprintf("; another entry could not be settled and will be put to you again: %v", err)
 }
 
 // closeRunlessDocketEntries is closeDocketEntry for a decision that names an item

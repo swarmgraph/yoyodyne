@@ -109,6 +109,21 @@ runs its lines name, so a marked stop is listed from the run's record even with
 no line. Stops written before the mark existed carry none and are listed only
 through their lines.
 
+When the harness continues a run whose AI session went silent or ran out of
+its total budget, it clears the run's stop reason with the failure. Older
+builds left the reason on the run, so a run they continued that then finished
+approved or landed was recorded as stopped once more, at the moment it
+finished, under the stall's reason, and that stop was listed open for her.
+Every build of her list closes such an entry itself, with the decision
+`continued after a stall` and a reason on the decision log saying the run did
+not stop there and which continuation answered it
+(`runstate.State.StopLeftByStallContinuation`,
+`internal/orchestrator/docketcontinuedstall.go`). It closes only a stop that is
+the run's latest, carries the same reason as the stall before it, and follows
+the harness's own continuation of that stall, on a run that succeeded with no
+blocker. A second stall, or any other latest stop, stays open, and an entry
+closed once is passed over, so building the list again changes nothing.
+
 The set of causes outside the work currently has twenty-five values. A named cause alone does not forgive a
 round: normally the settlement must also find an empty delivery. With a change
 present it spends as an ordinary round does. `usage-window`,
