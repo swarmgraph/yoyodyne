@@ -143,6 +143,9 @@ type DocumentPage struct {
 	// below it.
 	Header string `json:"header"`
 	Text   string `json:"text"`
+	// Parent is the document this one sits under, as the page shows it near
+	// the top in both views.
+	Parent DocumentParent `json:"parent"`
 	// Documents is every document in the tree at the same commit, by its
 	// repository path, so the page's script turns a relative link to one of
 	// them into a link to its page by looking it up here, and counts nothing
@@ -156,6 +159,40 @@ type DocumentPath struct {
 	Path    string `json:"path"`
 	ID      string `json:"id"`
 	Address string `json:"address"`
+}
+
+// DocumentParent is the parent a document records, as the page for that
+// document shows it. Where the parent is in the tree, Address is its page and
+// the page links to it by Title; where there is no page to link to, Address is
+// empty and Says is what the page shows instead, in plain words: the overview
+// has no parent, a document may record none, and the one it records may be no
+// document in the tree at the reading's commit.
+type DocumentParent struct {
+	ID      string `json:"id,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Address string `json:"address,omitempty"`
+	Says    string `json:"says,omitempty"`
+}
+
+// parentOf is the parent of the document line names, looked up in the
+// reading's tree.
+func parentOf(reading DesignDocuments, line TreeDocument) DocumentParent {
+	if line.Parent == "" {
+		if line.Kind == string(artifact.KindOverview) || line.ID == reading.Overview {
+			return DocumentParent{Says: "This is the overview, the top of the document tree, so it has no parent."}
+		}
+		return DocumentParent{Says: "This document records no parent, so it is not placed in the document tree yet."}
+	}
+	parent, found := reading.FindTreeDocument(line.Parent)
+	if !found {
+		return DocumentParent{ID: line.Parent, Says: fmt.Sprintf(
+			"This document records %s as its parent, but no document in the tree is recorded under that id at this commit, so there is no page to link to.", line.Parent)}
+	}
+	title := parent.Title
+	if title == "" {
+		title = parent.ID
+	}
+	return DocumentParent{ID: parent.ID, Title: title, Address: parent.Address}
 }
 
 // FindTreeDocument is the line for id in the reading's tree.
@@ -180,7 +217,7 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	if err != nil {
 		return DocumentPage{}, fmt.Errorf("read %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
 	}
-	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit, Documents: []DocumentPath{}}
+	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit, Parent: parentOf(reading, line), Documents: []DocumentPath{}}
 	for _, document := range reading.Tree {
 		page.Documents = append(page.Documents, DocumentPath{Path: document.Path, ID: document.ID, Address: document.Address})
 	}

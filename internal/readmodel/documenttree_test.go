@@ -169,6 +169,56 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 	}
 }
 
+// The page for one document names its parent: a link to the parent's page,
+// by its title, for every kind in the tree, guides and part descriptions
+// among them; plain words for the overview, which has none; and plain words,
+// with no address, for a document that records no parent or one the tree
+// does not hold.
+func TestTheDocumentPageNamesItsParent(t *testing.T) {
+	t.Parallel()
+
+	reading := DesignDocuments{Commit: "abc", Overview: "overview", Tree: []TreeDocument{
+		{ID: "overview", Title: "Yoyodyne", Kind: "overview", Path: "docs/overview.md", Address: DocumentAddress("overview")},
+		{ID: "dashboard", Title: "Dashboard", Kind: "part", Path: "docs/parts/dashboard.md", Parent: "overview", Address: DocumentAddress("dashboard")},
+		{ID: "running", Title: "Running the dashboard", Kind: "guide", Path: "docs/guides/running.md", Parent: "dashboard", Address: DocumentAddress("running")},
+		{ID: "pass", Title: "", Kind: "design", Path: "docs/designs/pass.md", Parent: "running", Address: DocumentAddress("pass")},
+		{ID: "stray", Title: "A stray", Kind: "design", Path: "docs/designs/stray.md", Parent: "gone", Address: DocumentAddress("stray")},
+		{ID: "child", Title: "Child", Kind: "design", Path: "docs/designs/child.md", Parent: "pass", Address: DocumentAddress("child")},
+		{ID: "loose", Title: "Loose", Kind: "design", Path: "docs/designs/loose.md", Address: DocumentAddress("loose")},
+	}}
+	read := func(context.Context, string, string) ([]byte, error) { return []byte("---\nid: x\n---\n# X\n"), nil }
+	parent := func(id string) DocumentParent {
+		t.Helper()
+		page, err := ReadDocumentPage(context.Background(), reading, id, read)
+		if err != nil {
+			t.Fatalf("ReadDocumentPage(%s) error = %v", id, err)
+		}
+		return page.Parent
+	}
+
+	for id, want := range map[string]DocumentParent{
+		"dashboard": {ID: "overview", Title: "Yoyodyne", Address: "/documents/overview"},
+		"running":   {ID: "dashboard", Title: "Dashboard", Address: "/documents/dashboard"},
+		"pass":      {ID: "running", Title: "Running the dashboard", Address: "/documents/running"},
+		// A parent with no title is linked by its id.
+		"child": {ID: "pass", Title: "pass", Address: "/documents/pass"},
+	} {
+		if got := parent(id); got != want {
+			t.Fatalf("%s's parent = %#v, want %#v", id, got, want)
+		}
+	}
+	if got := parent("stray"); got.Address != "" || got.ID != "gone" ||
+		got.Says != "This document records gone as its parent, but no document in the tree is recorded under that id at this commit, so there is no page to link to." {
+		t.Fatalf("a parent the tree does not hold = %#v", got)
+	}
+	if got := parent("overview"); got.Address != "" || got.Says != "This is the overview, the top of the document tree, so it has no parent." {
+		t.Fatalf("the overview's parent = %#v", got)
+	}
+	if got := parent("loose"); got.Address != "" || got.Says != "This document records no parent, so it is not placed in the document tree yet." {
+		t.Fatalf("a document that records no parent = %#v", got)
+	}
+}
+
 func TestValidDocumentIDRefusesWhatNoDocumentIsNamed(t *testing.T) {
 	t.Parallel()
 	for id, want := range map[string]bool{
