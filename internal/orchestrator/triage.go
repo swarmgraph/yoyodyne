@@ -1950,7 +1950,7 @@ func (d Docketer) updateRefused(state runstate.State, now time.Time) bool {
 	var path maystart.Path
 	switch {
 	case state.WaitingForPersonMerge():
-		if state.PersonMerge.RepairInFlight() || cannotUpdatePersonMerge(state) != "" {
+		if state.PersonMerge.RepairHoldsRequest() || cannotUpdatePersonMerge(state) != "" {
 			return false
 		}
 		path = maystart.UpdateForPerson

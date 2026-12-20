@@ -324,3 +324,54 @@ func TestAnInterruptedPassIsSettledByTheRunItStartedOrGivenBackWhenNoneCame(t *t
 		t.Fatalf("CarryOut() = %#v, %v; want the existing run recorded and none started", carried, err)
 	}
 }
+
+// The two notes a repair from feedback writes say which wait the change is in:
+// landed on the target and waiting for the team's merge, or only on a pull
+// request the harness opened for a person to merge.
+func TestRepairFromFeedbackNotesSayWhereTheChangeIsAndWhereTheRepairStarts(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	landing := strings.Repeat("a", 40)
+	repair := runstate.TeamFeedbackRepair{
+		PullRequest: 7, FeedbackID: "comment-41", WorkItemID: "yoyodyne-a", Reason: "fair", DecidedBy: "Development Manager", Conversation: "chat-dm", Turn: 3, DecidedAt: at,
+		Feedback: runstate.ForgeFeedbackItem{ID: "comment-41", Kind: runstate.FeedbackComment, Author: "teammate", At: at, Body: "why?"},
+	}
+	team := runstate.State{RunID: "run-" + strings.Repeat("b", 32), Branch: "yoyodyne/a", TeamMerge: &runstate.TeamMerge{LandingCommit: landing}}
+	if note := renderFeedbackRepairNote(runstate.State{RunID: "run-" + strings.Repeat("b", 32), TeamMerge: &runstate.TeamMerge{LandingCommit: landing}}, repair, "h"); !strings.Contains(note, landing) {
+		t.Fatalf("developer's note = %q, want the landing commit named", note)
+	}
+	person := runstate.State{RunID: "run-" + strings.Repeat("c", 32), Branch: "yoyodyne/a-run", PullRequest: &runstate.PullRequest{Number: 7, Branch: "yoyodyne/a-request"}, PersonMerge: &runstate.PersonMerge{Number: 7, Since: at}}
+
+	for _, tc := range []struct {
+		name        string
+		landed      runstate.State
+		want, wrong []string
+	}{
+		{"landed and waiting for the team", team,
+			[]string{"landed", "team"},
+			[]string{"for a person to merge", "request's branch"}},
+		{"only on a pull request a person is to merge", person,
+			[]string{"pull request", "for a person to merge", "change kept on the request's branch yoyodyne/a-request"},
+			[]string{"landed this item's change as", "landed the change and ended as integrated", "team has not merged", "team's merge", "from the target branch as it stands"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			notes := map[string]string{
+				"developer's note": renderFeedbackRepairNote(tc.landed, repair, feedbackRepairHeadline(repair)),
+				"release note":     renderFeedbackRepairReleaseNote(tc.landed, repair),
+			}
+			for name, note := range notes {
+				for _, want := range tc.want {
+					if !strings.Contains(note, want) {
+						t.Errorf("%s = %q, want it to say %q", name, note, want)
+					}
+				}
+				for _, wrong := range tc.wrong {
+					if strings.Contains(note, wrong) {
+						t.Errorf("%s = %q, want nothing saying %q", name, note, wrong)
+					}
+				}
+			}
+		})
+	}
+}
