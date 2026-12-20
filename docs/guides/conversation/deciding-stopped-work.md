@@ -265,7 +265,12 @@ to it uncommitted before the developer is invoked, and the run records the
 commit it started from. So a change that was finished and stopped only on
 something outside the work, such as a refused push, is carried forward rather
 than written again. Where the branch is gone, the fresh run starts from the
-target branch. Where the kept change conflicts with the target, it is merged in
+target branch, and says so: it writes a note on the item naming the run whose
+change was dropped, that its branch is no longer in the repository, and that
+the run starts from the target branch as a fresh start, and if the fresh run
+stops, its docket entry says the same. Where the target branch already has
+everything the kept branch carries, the note says that instead, and that nothing
+was dropped. Where the kept change conflicts with the target, it is merged in
 anyway with its conflict markers left in the files that conflict, the run
 records those files, and the developer is told to resolve them and not to
 commit; a change Git cannot merge at all ends the run before the developer

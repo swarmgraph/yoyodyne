@@ -804,6 +804,7 @@ func (d Docketer) joinDecisions(entries []triage.Entry, docketedRuns map[string]
 		entry.Counters = d.counters(decisions.counters, run, entry.Counters.RepairAttempts, len(decisions.claimed), publication)
 		entry.Rerun = rerunOf(*entry, decisions.claimed)
 		entry.SpentClaim = spentClaimOf(*entry, decisions.claimed, runs)
+		entry.LiftSkipped = liftSkippedOf(run)
 		// Joined here and never written, exactly as the re-run above is: an override
 		// answers the escalation this entry produced, so it is always made after the
 		// entry exists.
@@ -991,6 +992,17 @@ func spentClaimOf(entry triage.Entry, claimed []runstate.Rerun, runs map[string]
 		return spent
 	}
 	return nil
+}
+
+// liftSkippedOf is what a docket entry says of a run that was selected to start
+// from a kept change and started from the target branch without it, in the
+// words the run's item was told (runstate.LiftSkip.Describe), and nothing for
+// every other run.
+func liftSkippedOf(run runstate.State) string {
+	if run.LiftSkipped == "" || run.Selection == nil || run.Selection.Lift == nil {
+		return ""
+	}
+	return run.LiftSkipped.Describe(*run.Selection.Lift, run.TargetBranch)
 }
 
 // runStartedSince reports a recorded run of the item started at or after a

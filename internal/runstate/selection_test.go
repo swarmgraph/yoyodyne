@@ -113,3 +113,42 @@ func TestAnUnstatedSelectionIsStillNothing(t *testing.T) {
 		}
 	}
 }
+
+// A run records why it started without its kept change only as one of the
+// recorded reasons, only where its selection asked for a lift, and never beside
+// a lifted commit.
+func TestALiftSkippedIsRecordedOnlyWhereItCanBeTrue(t *testing.T) {
+	t.Parallel()
+
+	lifting := func() State {
+		state := testState(t, StatusRunning)
+		state.Selection = &Selection{
+			By:     SelectedByDevelopmentManager,
+			Reason: "re-run of the stopped run",
+			At:     state.StartedAt,
+			Lift:   &Lift{RunID: state.RunID, Branch: "yoyodyne/xdj/01234567", FallBackToTarget: true},
+		}
+		return state
+	}
+	for _, skip := range []LiftSkip{LiftSkipBranchGone, LiftSkipAlreadyOnTarget} {
+		state := lifting()
+		state.LiftSkipped = skip
+		if err := state.Validate(); err != nil {
+			t.Fatalf("Validate() with %q = %v, want it accepted", skip, err)
+		}
+	}
+	for name, change := range map[string]func(*State){
+		"unknown-reason": func(s *State) { s.LiftSkipped = "the branch looked odd" },
+		"no-lift":        func(s *State) { s.LiftSkipped = LiftSkipBranchGone; s.Selection.Lift = nil },
+		"lifted-too": func(s *State) {
+			s.LiftSkipped = LiftSkipBranchGone
+			s.LiftedCommit = strings.Repeat("c", 40)
+		},
+	} {
+		state := lifting()
+		change(&state)
+		if err := state.Validate(); err == nil || !strings.Contains(err.Error(), "lift_skipped") {
+			t.Fatalf("%s: Validate() = %v, want lift_skipped refused", name, err)
+		}
+	}
+}

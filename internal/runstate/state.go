@@ -4113,8 +4113,12 @@ type State struct {
 	// the lifted change conflicted with the target: the change was brought in
 	// anyway and the developer is told to resolve them. It is absent on a lift
 	// that applied cleanly and on every run that lifted nothing.
-	LiftConflicts []string       `json:"lift_conflicts,omitempty"`
-	Backend       domain.Backend `json:"backend"`
+	LiftConflicts []string `json:"lift_conflicts,omitempty"`
+	// LiftSkipped is why this run started from the target branch alone although
+	// its selection named a kept change to start from (LiftSkip). It is absent
+	// on a run that lifted its change and on every run selected to lift none.
+	LiftSkipped LiftSkip       `json:"lift_skipped,omitempty"`
+	Backend     domain.Backend `json:"backend"`
 	// AccountAlias is the provider account this run's agents ran under, named by
 	// the alias the configuration gives it. It is written when the run is reserved
 	// and never rewritten, because it is a fact about what was spent rather than
@@ -5518,6 +5522,17 @@ func (s State) Validate() error {
 				problems = append(problems, fmt.Errorf("lift_conflicts names %q, which is not a file path", path))
 				break
 			}
+		}
+	}
+	if s.LiftSkipped != "" {
+		if !s.LiftSkipped.Valid() {
+			problems = append(problems, fmt.Errorf("lift_skipped %q is not a recorded reason", s.LiftSkipped))
+		}
+		if s.Selection == nil || s.Selection.Lift == nil {
+			problems = append(problems, errors.New("lift_skipped requires the selection that asked for the lift"))
+		}
+		if s.LiftedCommit != "" {
+			problems = append(problems, errors.New("lift_skipped and lifted_commit cannot both be recorded"))
 		}
 	}
 	// All three are absent from every record written before they were carried, so
