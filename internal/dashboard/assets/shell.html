@@ -13,6 +13,10 @@
     <h1>{{.Product}}</h1>
   </div>
   <p class="observed">last read <time id="observed-at">—</time><span id="read-ago"></span> <span id="freshness" class="freshness"></span></p>
+  <div id="factory-mode" class="factory-mode" hidden>
+    <p id="factory-mode-says" class="factory-mode-says"></p>
+    <ul id="factory-epics" class="factory-epics" aria-label="The open epics" hidden></ul>
+  </div>
   <p class="header-links"><a id="yours-link" class="page-link yours-link" href="#yours" hidden></a> <a class="page-link" href="/backlog">The backlog over time</a> · <a class="page-link" href="/delivery">How the work ships</a> · <a class="page-link" href="/documents">Design Documents</a> <span id="documents-due"></span></p>
   <p class="switch-token"><button type="button" id="switch-token" class="switch-token-button" hidden>Use a different token</button></p>
 </header>
@@ -277,6 +281,8 @@
         <ul id="mcp-list" class="held-list"></ul>
       </div>
     </section>
+
+    <div id="epic-progress" class="epic-progress" aria-label="Where each open epic stands" hidden></div>
 
     <div id="grouping" class="popup" role="dialog" aria-modal="true" aria-labelledby="grouping-heading" data-state="loading" hidden>
       <div id="grouping-backdrop" class="popup-backdrop"></div>
