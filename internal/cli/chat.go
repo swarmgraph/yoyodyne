@@ -1140,6 +1140,10 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// whose run is in flight, for the development manager to decide the run
 		// from. Wired for her conversation alone.
 		InFlight: conversationInFlight(parts, role),
+		// The hand that carries out her tests and answers of questions about
+		// intake messages. Wired for her conversation alone, and only where the
+		// project declares an intake query.
+		IntakeQuestions: conversationIntakeQuestions(parts, role),
 		// What the harness is holding for a person, which is what a repair of stale
 		// backlog state is refused by. It is the same derivation the scheduler and
 		// every operator surface read, so an item this conversation reports as held

@@ -312,8 +312,13 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // moved up to her, and neither parking nor releasing the item gave them back.
 // Who takes work next is ordering, so it is held under backlog.order, which only
 // she holds, with no lane-scoped name.
+//
+// The product manager's `intake.test` and `intake.answer` test and answer a
+// question about an intake message, section 7 of the scheduled message intake
+// design (yoyodyne-ifd.435.55): whether a message falls under the intake rules
+// she owns is a judgment about what work may enter, held under backlog.admit.
 var grantedSinceTheConversion = map[domain.AgentRole][]string{
-	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back"},
+	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer"},
 	domain.RoleArchitect:          {"handle", "amendment", "agree"},
 	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle"},
 }

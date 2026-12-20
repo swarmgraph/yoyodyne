@@ -132,7 +132,9 @@ const (
 
 // startOne admits the item for one message.
 func (p *readerPass) startOne(ctx context.Context, message Recorded) (startResult, error) {
-	id := message.Decided.Rule
+	// The rule is the answer's, the reading again's or the reading's, in that
+	// order (StartRule).
+	id, _ := message.StartRule()
 	rule, ok := p.rules.Rule(id)
 	if !ok {
 		if !message.StartReported {
