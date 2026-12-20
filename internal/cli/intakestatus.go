@@ -14,7 +14,9 @@ package cli
 // them and nothing that reads a standing — a channel message, a role's
 // briefing, the dashboard, `yoyo status --json` — can carry them. A process
 // the harness launched for a role gets none of it, as `yoyo intake show` is
-// refused to one.
+// refused to one. What reads the configuration's intake section to find the
+// questions is in intakecommand.go, one of the few files allowed to read it
+// (internal/config/intake_test.go).
 
 import (
 	"context"
@@ -25,10 +27,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
-	"github.com/mason-bryant/yoyodyne/internal/intakerules"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
 
@@ -62,45 +62,6 @@ func statusIntakeQuestions(ctx context.Context, configPath string) []string {
 	parts := components{config: cfg, repository: roots.repository, stateRoot: roots.stateRoot, worktreeRoot: roots.worktreeRoot}
 	return intakeQuestionEntries(ctx, records, cfg, intakeRulesSource(parts),
 		execution.NewRedactor(execution.SensitiveEnvironmentValues(os.Environ())...).Redact, operatorZone())
-}
-
-// intakeQuestionsOnStatus reports a project whose questions reserved for the
-// operator are listed on `yoyo status`: one that declares an intake query and
-// has no Slack configured. Where Slack is configured they reach him by direct
-// message, and the status shows them as a count, as it did before.
-func intakeQuestionsOnStatus(cfg config.Config) bool {
-	return !cfg.Slack.Enabled && cfg.Intake.Declared()
-}
-
-// intakeQuestionEntries renders each open question reserved for the operator
-// that the record holds. A question whose rules cannot be read is still
-// listed, saying so, because the question waits on him either way.
-func intakeQuestionEntries(ctx context.Context, record interface {
-	Read() (intake.State, error)
-}, cfg config.Config, rules intake.RulesSource, redact func(string) string, zone *time.Location) []string {
-	state, err := record.Read()
-	if err != nil {
-		return nil
-	}
-	var entries []string
-	for _, number := range state.OpenOperatorQuestions() {
-		message, ok := state.ByNumber(number)
-		if !ok {
-			continue
-		}
-		declared := cfg.Intake.Queries[message.Query]
-		var held intakerules.Rules
-		var problem string
-		if _, ok := cfg.Intake.Queries[message.Query]; !ok {
-			problem = "the configuration no longer declares query " + message.Query
-		} else if read, err := rules(ctx, message.Query, declared); err != nil {
-			problem = err.Error()
-		} else {
-			held = read
-		}
-		entries = append(entries, intakeQuestionEntry(intake.QuestionForOperator(message, declared, held, redact), problem, zone))
-	}
-	return entries
 }
 
 // intakeQuestionEntry is one question as an entry under "Yours to decide": a

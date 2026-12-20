@@ -25,6 +25,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
+	"github.com/mason-bryant/yoyodyne/internal/intakerules"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
@@ -504,4 +505,43 @@ func (q operatorIntakeQuestions) Question(ctx context.Context, number string) (i
 
 func (q operatorIntakeQuestions) Answer(ctx context.Context, number string, decision intake.Decision, rule string) (string, error) {
 	return q.answer(ctx, number, decision, rule)
+}
+
+// intakeQuestionsOnStatus reports a project whose questions reserved for the
+// operator are listed on `yoyo status`: one that declares an intake query and
+// has no Slack configured. Where Slack is configured they reach him by direct
+// message, and the status shows them as a count, as it did before.
+func intakeQuestionsOnStatus(cfg config.Config) bool {
+	return !cfg.Slack.Enabled && cfg.Intake.Declared()
+}
+
+// intakeQuestionEntries renders each open question reserved for the operator
+// that the record holds. A question whose rules cannot be read is still
+// listed, saying so, because the question waits on him either way.
+func intakeQuestionEntries(ctx context.Context, record interface {
+	Read() (intake.State, error)
+}, cfg config.Config, rules intake.RulesSource, redact func(string) string, zone *time.Location) []string {
+	state, err := record.Read()
+	if err != nil {
+		return nil
+	}
+	var entries []string
+	for _, number := range state.OpenOperatorQuestions() {
+		message, ok := state.ByNumber(number)
+		if !ok {
+			continue
+		}
+		declared := cfg.Intake.Queries[message.Query]
+		var held intakerules.Rules
+		var problem string
+		if _, ok := cfg.Intake.Queries[message.Query]; !ok {
+			problem = "the configuration no longer declares query " + message.Query
+		} else if read, err := rules(ctx, message.Query, declared); err != nil {
+			problem = err.Error()
+		} else {
+			held = read
+		}
+		entries = append(entries, intakeQuestionEntry(intake.QuestionForOperator(message, declared, held, redact), problem, zone))
+	}
+	return entries
 }
