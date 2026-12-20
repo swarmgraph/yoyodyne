@@ -18,10 +18,17 @@ package intake
 //     a rule the document does not hold is unreadable, like one that does not
 //     decode. An unreadable reply is tried once more, and a second becomes the
 //     harness's own question.
+<<<<<<< HEAD
 //   - What the reader decides is recorded. A decision to start then admits its
 //     item (start.go); putting questions to anybody is a later piece of the
 //     design, and the reader's reason and question, which are written from the
 //     message, are never delivered to a role.
+=======
+//   - What the reader decides is recorded. A decision to ask becomes a question
+//     the harness writes itself (question.go); starting work is a later piece
+//     of the design. The reader's reason and question, which are written from
+//     the message, are never delivered to a role.
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 //   - A query reads at most messages_per_run messages in one pass and
 //     messages_per_day in one day; the rest stay recorded and unread, oldest
 //     first. One still unread, or decided to start and not yet started, seven
@@ -180,10 +187,18 @@ type ReadResult struct {
 	Starts, Decided, Questions, Ended int
 	// Waiting is how many messages the limits left unread.
 	Waiting int
+<<<<<<< HEAD
 	// Started is how many items decisions to start admitted, CouldNotStart how
 	// many such messages the readiness checks ended, and StartsWaiting how many
 	// decisions to start wait for the hold, the day's limit or their rule.
 	Started, CouldNotStart, StartsWaiting int
+=======
+	// Asked is how many questions were put, QuestionsWaiting how many wait
+	// unasked past questions_per_day, QuestionsEnded how many ended
+	// unanswered, and Reread how many messages were read again after the
+	// rules changed (question.go).
+	Asked, QuestionsWaiting, QuestionsEnded, Reread int
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 	// Reason says, in words, why the pass stopped short where it did.
 	Reason string
 }
@@ -255,6 +270,9 @@ func (p *readerPass) do(ctx context.Context) error {
 	if err := p.expire(); err != nil {
 		return err
 	}
+	if err := p.endQuestions(); err != nil {
+		return err
+	}
 	rules, err := p.reader.Rules(ctx, p.name, p.query)
 	if err != nil {
 		// A read that failed is tried again on the next pass; nothing is marked.
@@ -278,9 +296,13 @@ func (p *readerPass) do(ctx context.Context) error {
 	if err := p.readWaiting(ctx); err != nil {
 		return errors.Join(append(p.problems, err)...)
 	}
+<<<<<<< HEAD
 	// What this pass decided to start is started in this pass, within the
 	// holds and the day's limit.
 	return errors.Join(append(p.problems, p.startDecided(ctx))...)
+=======
+	return errors.Join(append(p.problems, p.questions(ctx))...)
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 }
 
 // readWaiting reads the query's waiting messages, oldest first, within its
@@ -485,23 +507,32 @@ func (p *readerPass) append(line Line) error {
 
 // file files one of the harness's own warnings, and says whether it was filed.
 func (p *readerPass) file(entry report.Entry, runID string) bool {
+	_, filed := p.fileReport(entry, runID)
+	return filed
+}
+
+// fileReport files one of the harness's own reports, and returns its
+// identifier where it was filed.
+func (p *readerPass) fileReport(entry report.Entry, runID string) (string, bool) {
 	if p.reader.Notes == nil {
-		return false
+		return "", false
 	}
 	attribution := p.reader.Attribution
 	attribution.Role, attribution.Agent, attribution.WorkItemID, attribution.RunID = report.HarnessReporter, "", "", runID
 	collected, err := report.Collect([]report.Entry{entry}, attribution, p.now)
 	if err != nil {
-		p.problems = append(p.problems, fmt.Errorf("a warning about intake query %s could not be made: %w", p.name, err))
-		return false
+		p.problems = append(p.problems, fmt.Errorf("a report about intake query %s could not be made: %w", p.name, err))
+		return "", false
 	}
+	id := ""
 	for _, reported := range collected {
 		if err := p.reader.Notes.Append(reported); err != nil {
-			p.problems = append(p.problems, fmt.Errorf("a warning about intake query %s could not be filed: %w", p.name, err))
-			return false
+			p.problems = append(p.problems, fmt.Errorf("a report about intake query %s could not be filed: %w", p.name, err))
+			return "", false
 		}
+		id = reported.ID
 	}
-	return true
+	return id, true
 }
 
 // ReaderPrompt is what one start of the reader is given beside its

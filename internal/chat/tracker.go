@@ -357,6 +357,8 @@ var trackerActionArguments = map[string][]string{
 	actionAgree:          {"document", "revision", "item_changed"},
 	actionOperatorRaised: {"decision", "turn", "words"},
 	actionSendBack:       {},
+	actionIntakeTest:     {"message", "question"},
+	actionIntakeAnswer:   {"message", "decision", "rule"},
 }
 
 // trackerCapabilities is which authority each operation belongs to. It is the
@@ -437,6 +439,11 @@ var trackerCapabilities = map[string]capability.Capability{
 	// admitting and retiring work are, and it is the Lead Product Manager's alone,
 	// so it has no lane-scoped name.
 	actionGrant: capability.BacklogAdmit,
+	// Testing and answering a question about an intake message is judging
+	// whether it falls under the intake rules, which say what work may enter
+	// the backlog: admission, held by the Lead Product Manager, who owns them.
+	actionIntakeTest:   capability.BacklogAdmit,
+	actionIntakeAnswer: capability.BacklogAdmit,
 	// The agreement note is the one write the architect has on an item, and it
 	// is a capability of its own so holding it grants no other tracker write.
 	actionAgree: capability.WorkItemAgreementNote,
@@ -489,7 +496,7 @@ var trackerActionNames = []string{
 	actionReprioritize, actionPark, actionUnpark, actionPlace, actionUnplace, actionPutFirst, actionDropFirst, actionLink, actionUnlink, actionRepair,
 	actionClose, actionRetire, actionInFlight, actionTriage, actionHandle, actionBrake, actionKeepVersion, actionWithdraw,
 	actionDirective, actionAmendment, actionQueue, actionHeldDocument, actionTeamConflict, actionGrant, actionAgree, actionOperatorRaised,
-	actionSendBack,
+	actionSendBack, actionIntakeTest, actionIntakeAnswer,
 }
 
 // providerPathClause is what every role that writes an item's text is told
@@ -636,6 +643,13 @@ type TrackerAction struct {
 	// Proposal names the undecided proposal a withdrawal takes back, exactly as
 	// it was listed, and is taken by a withdrawal and by nothing else.
 	Proposal string `json:"proposal,omitempty"`
+	// IntakeMessage, IntakeQuestion and IntakeRule are taken by intake.test and
+	// intake.answer and by nothing else: the intake message's number, the
+	// yes-or-no question a test asks, and the rule an answer starts
+	// (intakequestion.go).
+	IntakeMessage  string `json:"message,omitempty"`
+	IntakeQuestion string `json:"question,omitempty"`
+	IntakeRule     string `json:"rule,omitempty"`
 	// Entry names the merge queue entry a "queue" action releases, exactly as
 	// the status shows it (mqe-...), and is taken by that action and by nothing
 	// else.
@@ -1309,6 +1323,12 @@ func (a TrackerAction) validateSubject() error {
 			return errors.New("amendment does not take an id; it names the proposed change it decides in \"amendment\", and a proposed change is not a work item")
 		}
 		return nil
+	case a.Action == actionIntakeTest || a.Action == actionIntakeAnswer:
+		// A message is not a work item: it names the message by its number.
+		if id != "" {
+			return fmt.Errorf("%s does not take an id; it names the intake message in \"message\", and a message is not a work item", a.Action)
+		}
+		return nil
 	case a.Action == actionHeldDocument:
 		if id != "" {
 			return errors.New("held_document does not take an id; it names the held document it decides in \"document\", and a document is not a work item")
@@ -1346,7 +1366,8 @@ func (a TrackerAction) actsOnExistingItem() bool {
 		return false
 	}
 	switch a.Action {
-	case actionCreate, actionSurvey, actionHandle, actionBrake, actionWithdraw, actionDirective, actionAmendment, actionHeldDocument:
+	case actionCreate, actionSurvey, actionHandle, actionBrake, actionWithdraw, actionDirective, actionAmendment, actionHeldDocument,
+		actionIntakeTest, actionIntakeAnswer:
 		return false
 	default:
 		return true
@@ -1526,6 +1547,8 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.grantProblems()...)
 	case actionInFlight:
 		problems = append(problems, a.inFlightProblems()...)
+	case actionIntakeTest, actionIntakeAnswer:
+		problems = append(problems, a.intakeProblems()...)
 	case actionHandle:
 		switch reported := strings.TrimSpace(a.Report); {
 		case reported == "":
@@ -1848,6 +1871,15 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(string(a.Hand)) != "" {
 		carried = append(carried, "hand")
+	}
+	if strings.TrimSpace(a.IntakeMessage) != "" {
+		carried = append(carried, "message")
+	}
+	if strings.TrimSpace(a.IntakeQuestion) != "" {
+		carried = append(carried, "question")
+	}
+	if strings.TrimSpace(a.IntakeRule) != "" {
+		carried = append(carried, "rule")
 	}
 	return carried
 }
@@ -2726,6 +2758,8 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		s.carryOutTriage(ctx, outcome)
 	case actionInFlight:
 		s.carryOutInFlightDecision(ctx, outcome)
+	case actionIntakeTest, actionIntakeAnswer:
+		s.carryOutIntakeQuestion(ctx, outcome)
 	case actionHandle:
 		s.recordReportHandling(ctx, outcome)
 	case actionBrake:

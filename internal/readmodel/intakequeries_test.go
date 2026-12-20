@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
 )
 
@@ -68,5 +69,34 @@ func TestStatusSaysNothingAboutIntakeWhereNoQueryHasRun(t *testing.T) {
 	}
 	if _, problem := ReadIntakeQueries(fakeIntakeRecord{err: errors.New("disk gone")}); !strings.Contains(problem, "disk gone") {
 		t.Fatalf("a record that cannot be read says %q", problem)
+	}
+}
+
+func TestStatusCountsQuestionsByWhomTheyWaitOn(t *testing.T) {
+	ask := &intake.Decided{Decision: intake.DecisionAsk, Question: "marmalade?"}
+	asked := func(to config.IntakeQuestions) *intake.Asked { return &intake.Asked{To: to} }
+	state := intake.State{
+		Messages: map[string]*intake.Recorded{
+			"a": {Message: intake.Message{Query: "bugs"}, Decided: ask, Asked: asked(config.IntakeQuestionsLeadProductManager)},
+			"b": {Message: intake.Message{Query: "bugs"}, Decided: ask, Asked: asked(config.IntakeQuestionsPerson)},
+			"c": {Message: intake.Message{Query: "bugs"}, Decided: ask},
+			"d": {Message: intake.Message{Query: "bugs", Ending: intake.EndingIgnored, EndingReason: intake.ReasonQuestionUnanswered}, Decided: ask, Asked: asked(config.IntakeQuestionsLeadProductManager)},
+			"e": {Message: intake.Message{Query: "bugs"}, Decided: ask, Asked: asked(config.IntakeQuestionsLeadProductManager), Answer: &intake.Answer{Decision: intake.DecisionIgnore}},
+		},
+		Queries: map[string]*intake.QueryState{"bugs": {Messages: 5}},
+	}
+	counted, _ := ReadIntakeQueries(fakeIntakeRecord{state: state})
+	bugs := counted.Queries[0]
+	if bugs.QuestionsForProductManager != 1 || bugs.QuestionsForOperator != 1 || bugs.QuestionsUnasked != 1 || bugs.QuestionsUnanswered != 1 {
+		t.Fatalf("bugs = %+v", bugs)
+	}
+	rendered := Standing{IntakeQueries: counted}.RenderIntakeQueries()
+	for _, want := range []string{"1 question(s) waiting on the Lead Product Manager", "1 question(s) waiting on you", "1 question(s) not yet asked", "1 question(s) ended unanswered after 7 days"} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("status does not say %q:\n%s", want, rendered)
+		}
+	}
+	if strings.Contains(rendered, "marmalade") {
+		t.Errorf("status shows the reader's words:\n%s", rendered)
 	}
 }

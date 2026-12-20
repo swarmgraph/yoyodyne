@@ -12,6 +12,7 @@
 //
 // The message reader then reads what a query recorded (reader.go): a session
 // the harness starts outside the six roles, whose one decision about each
+<<<<<<< HEAD
 // message is recorded here. A decision to start then admits one work item
 // through ordinary admission, with everything about the work taken from the
 // rule and nothing from the message (start.go). Nothing here asks anybody
@@ -20,6 +21,16 @@
 // query keeps moving forward whatever its source does, that each message is
 // read within the query's limits and decided once, and that a decision to start
 // admits at most one item.
+=======
+// message is recorded here. A decision to ask becomes a question put to the
+// Lead Product Manager, or to the operator where he reserved the query's
+// questions, and is tested, answered and ended here (question.go). Nothing
+// here starts work: that is a later piece of the same design, which reads
+// Recorded.StartRule. What this package settles is that
+// every message a query returns is written down once, that the query keeps
+// moving forward whatever its source does, and that each message is read
+// within the query's limits and decided once.
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 package intake
 
 // The intake record (record.go). Everything is one stream of lines, appended
@@ -125,6 +136,19 @@ const (
 	// KindRules is a change in whether the query's rules document stands
 	// reported as unreadable, with the commit it was reported at.
 	KindRules Kind = "rules"
+
+	// The question's lines (question.go).
+
+	// KindAsked is a question put to whoever the query's questions go to.
+	KindAsked Kind = "asked"
+	// KindTested is one yes-or-no test of a message: a line when it starts,
+	// written before the reader is called, and a line with its word.
+	KindTested Kind = "tested"
+	// KindAnswered is the answer to a question: ignore, or a rule to start.
+	KindAnswered Kind = "answered"
+	// KindReread is the one reading of a question's message again, three days
+	// after it was asked, once the rules changed.
+	KindReread Kind = "reread"
 )
 
 // Phase is which of a run's two lines a run line is.
@@ -238,6 +262,11 @@ type Line struct {
 	// RulesReported is, on a rules line, the commit the query's rules document
 	// was reported unreadable at, and empty once it reads again.
 	RulesReported string `json:"rules_reported,omitempty"`
+
+	// Asked, Test and Answer are what an asked, tested or answered line says.
+	Asked  *Asked  `json:"asked,omitempty"`
+	Test   *Test   `json:"test,omitempty"`
+	Answer *Answer `json:"answer,omitempty"`
 }
 
 // Seconds is a duration kept as whole seconds.
@@ -307,6 +336,7 @@ type Recorded struct {
 	StartDays []string
 	// Decided is the decision its reading came to, and nil while it has none.
 	Decided *Decided
+<<<<<<< HEAD
 	// Item is the work item a decision to start admitted, once it has.
 	Item string
 	// StartAttempts is how many times the item a decision to start names was
@@ -320,6 +350,16 @@ type Recorded struct {
 // admitted, and whose handling has not ended.
 func (r Recorded) AwaitingStart() bool {
 	return r.Ending == "" && r.Decided != nil && r.Decided.Decision == DecisionStart
+=======
+	// Asked is its question as put, nil while it is unasked; Tests are the
+	// tests of it, in order, one for each started, with its word once it came;
+	// Answer is the answer to it; Reread is the one reading again after the
+	// rules changed.
+	Asked  *Asked
+	Tests  []Test
+	Answer *Answer
+	Reread *Decided
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 }
 
 // Waiting reports a message still to be read: one from a listed sender whose
@@ -501,6 +541,13 @@ func (s *State) apply(line Line) {
 			existing.StartAttempts++
 		case KindStartWaiting:
 			existing.StartReported = true
+		}
+	case KindAsked, KindTested, KindAnswered, KindReread:
+		if line.Message == nil {
+			return
+		}
+		if existing, ok := s.Messages[line.Message.Key()]; ok {
+			existing.applyQuestion(line)
 		}
 	case KindReaderHeld:
 		if query.HeldDays == nil {

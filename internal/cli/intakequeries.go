@@ -10,8 +10,13 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+<<<<<<< HEAD
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+=======
+	"github.com/mason-bryant/yoyodyne/internal/chat"
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/intakerules"
@@ -255,4 +260,42 @@ func (q intakeQueries) Run(ctx context.Context, query string) error {
 	}
 	_, readErr := q.reader.Read(ctx, query)
 	return errors.Join(err, readErr)
+}
+
+// conversationIntakeQuestions is how the Lead Product Manager's intake.test
+// and intake.answer reach the intake record, through the same message reader a
+// watching session runs (internal/intake/question.go). It is nil for every
+// other role and for a project that declares no intake query, whose
+// conversation then refuses both actions.
+func conversationIntakeQuestions(parts components, role domain.AgentRole) chat.IntakeQuestions {
+	cfg := parts.config
+	if role != domain.RoleProductManager || !cfg.Intake.Declared() || parts.holds == nil || parts.spend == nil {
+		return nil
+	}
+	records, err := intake.NewRecords(parts.stateRoot, cfg.Product.ID)
+	if err != nil {
+		return nil
+	}
+	return intakeQuestionHand{reader: &intake.Reader{Config: cfg, Records: records, Hold: parts.holds, IntakeHold: parts.intake,
+		Rules: intakeRulesSource(parts), Launch: messageReaderLaunch(parts), Attribution: passFailureAttribution(cfg)}}
+}
+
+// intakeQuestionHand adapts the message reader to the conversation's actions,
+// answering as the Lead Product Manager.
+type intakeQuestionHand struct{ reader *intake.Reader }
+
+func (h intakeQuestionHand) Test(ctx context.Context, message, question string) (string, error) {
+	word, err := h.reader.Test(ctx, message, question)
+	return string(word), err
+}
+
+func (h intakeQuestionHand) Answer(ctx context.Context, message, decision, rule string) (string, error) {
+	answer, err := h.reader.Answer(ctx, message, intake.Decision(decision), rule, intake.AnsweredByProductManager)
+	if err != nil {
+		return "", err
+	}
+	if answer.Decision == intake.DecisionStart {
+		return fmt.Sprintf("start rule %s, as the rules document holds it at commit %s; the work is admitted from the rule when starting work from a message is built", answer.Rule, answer.Commit), nil
+	}
+	return "ignore", nil
 }

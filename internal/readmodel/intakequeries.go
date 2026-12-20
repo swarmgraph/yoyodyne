@@ -7,7 +7,8 @@ package readmodel
 // reaches a surface: what is projected here is each query by name, how many
 // messages it recorded, how many it ignored because their sender is not
 // listed, how many minutes it skipped as too large to read, how far it has
-// read, and how many runs in a row have failed. IntakeQueries and
+// read, how many runs in a row have failed, and how many questions wait, and
+// on whom. IntakeQueries and
 // IntakeQueryCounts carry no field a message's text, sender or link could be
 // put in.
 
@@ -17,7 +18,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
 
 // IntakeRecord is the intake record. It is satisfied by *intake.Records.
@@ -47,6 +50,14 @@ type IntakeQueryCounts struct {
 	SkippedMinutes int `json:"skipped_minutes,omitempty"`
 	// FailedInARow is how many of its runs in a row have failed.
 	FailedInARow int `json:"failed_in_a_row,omitempty"`
+	// QuestionsOpen is how many of its questions wait for an answer: those
+	// asked, split by whose they are as the ownership registry resolves them,
+	// and those waiting unasked past questions_per_day. QuestionsUnanswered is
+	// how many ended as ignored with nobody answering.
+	QuestionsForProductManager int `json:"questions_for_product_manager,omitempty"`
+	QuestionsForOperator       int `json:"questions_for_operator,omitempty"`
+	QuestionsUnasked           int `json:"questions_unasked,omitempty"`
+	QuestionsUnanswered        int `json:"questions_unanswered,omitempty"`
 }
 
 // ReadIntakeQueries counts the intake record. A product with no record wired,
@@ -70,8 +81,34 @@ func ReadIntakeQueries(record IntakeRecord) (*IntakeQueries, string) {
 			SkippedMinutes: len(query.Skipped), FailedInARow: query.FailedInARow,
 		})
 	}
+	for _, message := range state.Messages {
+		for index := range counted.Queries {
+			if counted.Queries[index].Query == message.Query {
+				countQuestion(&counted.Queries[index], *message)
+			}
+		}
+	}
 	sort.Slice(counted.Queries, func(i, j int) bool { return counted.Queries[i].Query < counted.Queries[j].Query })
 	return counted, ""
+}
+
+// countQuestion counts one message's question, where it has one. Whose an
+// asked question is comes from the ownership registry, never from here.
+func countQuestion(counts *IntakeQueryCounts, message intake.Recorded) {
+	switch {
+	case message.Ending == intake.EndingIgnored && message.EndingReason == intake.ReasonQuestionUnanswered && message.Answer == nil:
+		counts.QuestionsUnanswered++
+	case !message.QuestionOpen():
+	case message.Asked == nil:
+		counts.QuestionsUnasked++
+	default:
+		answer := ownership.Resolve(ownership.KindIntakeQuestion, ownership.Record{QuestionsToPerson: message.Asked.To == config.IntakeQuestionsPerson})
+		if answer.Owner.IsOperator() {
+			counts.QuestionsForOperator++
+		} else {
+			counts.QuestionsForProductManager++
+		}
+	}
 }
 
 // RenderIntakeQueries is the intake queries as `yoyo status` prints them:
@@ -102,6 +139,18 @@ func (s Standing) RenderIntakeQueries() string {
 		}
 		if query.FailedInARow > 0 {
 			parts = append(parts, fmt.Sprintf("its last %d run(s) failed", query.FailedInARow))
+		}
+		if query.QuestionsForProductManager > 0 {
+			parts = append(parts, fmt.Sprintf("%d question(s) waiting on the Lead Product Manager", query.QuestionsForProductManager))
+		}
+		if query.QuestionsForOperator > 0 {
+			parts = append(parts, fmt.Sprintf("%d question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself", query.QuestionsForOperator))
+		}
+		if query.QuestionsUnasked > 0 {
+			parts = append(parts, fmt.Sprintf("%d question(s) not yet asked, past the day's limit", query.QuestionsUnasked))
+		}
+		if query.QuestionsUnanswered > 0 {
+			parts = append(parts, fmt.Sprintf("%d question(s) ended unanswered after %d days", query.QuestionsUnanswered, int(intake.QuestionLife.Hours()/24)))
 		}
 		fmt.Fprintf(&text, "  %s: %s\n", query.Query, strings.Join(parts, "; "))
 	}

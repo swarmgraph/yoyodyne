@@ -528,8 +528,14 @@ messages from a source such as a Slack channel so that a matching message can
 start work under a written rule
 ([the design](../../designs/scheduled-message-intake.md)). **In this build a
 watching session runs each query on its schedule, writes down every message it
+<<<<<<< HEAD
 returns, has the message reader decide about each one, and admits one work item
 for each decision to start; nothing asks anybody about a message yet.** A project that says nothing has no queries, and its
+=======
+returns, has the message reader decide about each one, and puts a question to
+the Lead Product Manager, or to you, about a message the reader could not
+place; nothing starts work from a decision yet.** A project that says nothing has no queries, and its
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 configuration and its revision are exactly what they were before the key
 existed.
 
@@ -709,6 +715,7 @@ that might apply.
 
 What the reader decided, with its reason and question, is kept on this
 machine's intake record and is never handed to a role, because it is written
+<<<<<<< HEAD
 from the message. **Putting a question to anybody is a later piece of the
 design and is not built yet**: a decision to ask is kept on the record.
 
@@ -752,6 +759,57 @@ Manager's standing decision to admit that kind of work.
   tool, whatever its agent's `mcp_tools` names.
 - **Landing** follows the project's merge policy unchanged: where a person
   merges pull requests, the change waits for one.
+=======
+from the message. **Starting work from a decision is a later piece of the
+design and is not built yet.**
+
+### Questions about a message
+
+A reading that answers `ask` leaves a question, and the harness writes it, not
+the reader. Where it goes is the query's `questions` setting, which only you
+can change, because every role's write refuses the whole `intake` section.
+
+- **By default the Lead Product Manager gets it, without the message.** It
+  reaches her as a report addressed to her, holding only the message's number,
+  the query, the sender where the query lists that sender (otherwise "a sender
+  not on a list"), the rules the reader named that the rules document holds,
+  with their wording, how long the text is, and when it was sent, in your local
+  time. It holds no text of the message, none of the reader's words, and no
+  link to it, because a sender can write a message on purpose to draw a
+  question.
+- **She tests it without reading it.** Her `intake.test` action has a fresh
+  reader, set up exactly as above, answer one question of hers about the
+  message, such as "does this report something in the product that is broken?".
+  Only the word yes, no or unclear comes back; any other reply counts as
+  unclear. A message gets at most three tests, and each is counted before the
+  reader starts.
+- **She answers it** with `intake.answer`: `ignore`, or `start` with a rule the
+  rules document holds when she answers. Starting is recorded on the intake
+  record and waits for the piece that starts work from a message.
+- **With `questions: person` the question is yours**, under the reason
+  `human-gate`: a step only you can take because you reserved the query's
+  questions for yourself. Nothing about it goes to any role, and her two
+  actions are refused for that query's messages. In this build it is counted
+  on `yoyo status`; the message to you with a link to the source, and
+  answering from the command line or Slack, come with the piece that adds
+  those surfaces.
+- **A question holds only its own message.** Other messages, later runs and
+  developer slots carry on. Past `questions_per_day` a question waits unasked,
+  oldest first, and is asked on a later day; its days are counted from when it
+  is asked.
+- **Three days after it was asked**, if the rules document has changed since
+  the message was read, the reader reads it once more. A clear answer settles
+  it: ignore ends it as ignored, and start is recorded as a start. Another ask
+  leaves it open.
+- **Seven days after it was asked** an unanswered question ends as ignored,
+  with the reason question unanswered, and nothing is reported for it beyond
+  the count on `yoyo status`. An answer after that still counts, so a late
+  answer can still start the work.
+
+`yoyo status` counts, for each query, the questions waiting on the Lead
+Product Manager, those waiting on you, those not yet asked, and those that
+ended unanswered, with none of the message's content.
+>>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 
 ## Slack review threads
 
