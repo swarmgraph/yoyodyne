@@ -61,6 +61,7 @@ func commandHelp() string {
 		printSlackUsage,
 		printDoctorUsage,
 		printMCPUsage,
+		printIntakeUsage,
 		printDashboardUsage,
 		printStateRootUsage,
 		printProjectUsage,

@@ -487,6 +487,10 @@ type Decision struct {
 	// today — an ask answered after an upgrade still means what it said.
 	Options []string  `json:"options,omitempty"`
 	AskedAt time.Time `json:"asked_at"`
+	// IntakeQuestion is, on an ask about an intake message, the message's
+	// number: a reply in its thread is the answer to that question
+	// (intakequestion.go) rather than a decision about the line.
+	IntakeQuestion string `json:"intake_question,omitempty"`
 }
 
 // DecisionMap is every ask this sink has put to an operator, as it is stored.

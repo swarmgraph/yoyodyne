@@ -270,6 +270,48 @@
       "decide": "closed"
     }
   },
+  "intake-queries": {
+    "page": "ready",
+    "sections": {
+      "yours": "empty",
+      "summary": "ready",
+      "live": "empty",
+      "pipeline": "empty",
+      "waiting": "empty",
+      "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty",
+      "intake": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "intake-queries-unreadable": {
+    "page": "ready",
+    "sections": {
+      "yours": "empty",
+      "summary": "ready",
+      "live": "empty",
+      "pipeline": "empty",
+      "waiting": "empty",
+      "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty",
+      "intake": "error"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "run-steps": {
     "page": "ready",
     "sections": {
