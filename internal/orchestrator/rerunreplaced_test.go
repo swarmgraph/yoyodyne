@@ -2,6 +2,8 @@ package orchestrator
 
 import (
 	"context"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,6 +154,115 @@ func TestADecisionRecordedAfterTheReRunClaimedKeepsTheAllowanceSpent(t *testing.
 	if standing, _ := counters.DecisionOf(docketedRunID); counters.Reruns != 1 || standing.Replaces != nil {
 		t.Fatalf("re-runs = %d, replaces = %#v; want the started re-run's allowance kept", counters.Reruns, standing.Replaces)
 	}
+}
+
+// signallingDecisions is the item's triage record that says, once, when the
+// re-run is about to take the item's triage lock, without holding the re-run
+// back: whatever waits on the signal then contends for the lock with it.
+type signallingDecisions struct {
+	RerunDecisions
+	once     sync.Once
+	locking  chan struct{}
+	lockings atomic.Int32
+}
+
+func (d *signallingDecisions) LockCounters(ctx context.Context, workItemID string) (runstate.TriageCounters, func(), error) {
+	d.lockings.Add(1)
+	d.once.Do(func() { close(d.locking) })
+	return d.RerunDecisions.LockCounters(ctx, workItemID)
+}
+
+// A re-run starting and a wait replacing its decision, run at the same moment,
+// end in exactly one of two ways however they interleave: the run starts and its
+// re-run stays spent, or nothing starts and the re-run is given back once. A run
+// that starts with its re-run given back would let the item run once more than
+// its cap allows.
+//
+// Half the rounds start both together, so the wait can land before the re-run
+// reads its decision, while it reads, or after it claims. The other half release
+// the wait just as the re-run goes for the item's triage lock, so the two contend
+// for that lock directly, which is the moment the claim and the give-back used to
+// be able to cross. The rounds are many so that make race sees each order.
+func TestAReRunStartingWhileItsDecisionIsReplacedEitherRunsOrGivesItsReRunBack(t *testing.T) {
+	t.Parallel()
+
+	const rounds = 32
+	var started, refused int
+	for round := 0; round < rounds; round++ {
+		atLock := round%2 == 1
+		harness := newRerunHarness(t, stoppedState())
+		decisions := &signallingDecisions{RerunDecisions: harness.runs.Triage(), locking: make(chan struct{})}
+		rerunner := harness.rerunner()
+		rerunner.Decisions = decisions
+
+		begin := make(chan struct{})
+		var wg sync.WaitGroup
+		var rerunErr, waitErr error
+		var result RerunResult
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-begin
+			result, rerunErr = rerunner.Rerun(context.Background(), rerunRequest())
+		}()
+		go func() {
+			defer wg.Done()
+			<-begin
+			if atLock {
+				<-decisions.locking
+			}
+			waited := triageDecided(runstate.TriageDecisionWait, docketedRunID)
+			waited.WaitsOn = "yoyodyne-ifd.428.99.31"
+			_, waitErr = harness.runs.RecordTriageDecision(context.Background(), docketedItem, waited, docketedNow.Add(time.Hour))
+		}()
+		close(begin)
+		wg.Wait()
+
+		if waitErr != nil {
+			t.Fatalf("round %d: RecordTriageDecision() error = %v", round, waitErr)
+		}
+		if atLock && decisions.lockings.Load() == 0 {
+			t.Fatalf("round %d: the re-run never went for the triage lock, so the wait was never released", round)
+		}
+		counters, err := harness.runs.Triage().Counters(docketedItem)
+		if err != nil {
+			t.Fatalf("round %d: Counters() error = %v", round, err)
+		}
+		standing, _ := counters.DecisionOf(docketedRunID)
+		if standing.Decision != runstate.TriageDecisionWait {
+			t.Fatalf("round %d: standing = %q, want the wait recorded whichever came first", round, standing.Decision)
+		}
+		rerun, claimed, err := harness.reruns.Find(triage.Key(triage.ClassStoppedRun, docketedRunID))
+		if err != nil {
+			t.Fatalf("round %d: Find() error = %v", round, err)
+		}
+		ran := result.Started || len(harness.started) != 0
+
+		if ran {
+			started++
+			if rerunErr != nil || len(harness.started) != 1 {
+				t.Fatalf("round %d: started %d run(s), error = %v; want one run and no error", round, len(harness.started), rerunErr)
+			}
+			if !claimed || rerun.GivenBack != nil {
+				t.Fatalf("round %d: a run started with claimed = %t, given back = %#v; want its re-run claimed and kept", round, claimed, rerun.GivenBack)
+			}
+			if counters.Reruns != 1 || standing.Replaces != nil {
+				t.Fatalf("round %d: a run started with re-runs = %d, replaces = %#v; want its re-run spent and nothing given back", round, counters.Reruns, standing.Replaces)
+			}
+			continue
+		}
+		refused++
+		if cause := carryOutCause(rerunErr); cause != triage.CarryOutDecisionSuperseded {
+			t.Fatalf("round %d: nothing started, cause = %q (%v); want the re-run refused as superseded", round, cause, rerunErr)
+		}
+		if claimed {
+			t.Fatalf("round %d: nothing started but the stoppage's re-run was claimed: %#v", round, rerun)
+		}
+		if counters.Reruns != 0 || standing.Replaces == nil || standing.Replaces.Allowance != runstate.RerunAllowanceGivenBack {
+			t.Fatalf("round %d: nothing started with re-runs = %d, replaces = %#v; want the re-run given back exactly once", round, counters.Reruns, standing.Replaces)
+		}
+	}
+	t.Logf("%d of %d rounds started the run and kept the re-run spent; %d started nothing and gave it back", started, rounds, refused)
 }
 
 // A decision nothing replaced is carried out as before: the lock is taken once,
