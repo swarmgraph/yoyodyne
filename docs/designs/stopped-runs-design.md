@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 4d878a06d34f1729323204d6f2ce4cc4d1661acc
+checked_at: ba7032b87ee35611a76b18d7aabebbbffa471823
 built: partly built
 parent: stopped-runs
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T17:47:41.737789Z
-    reason: 'yoyodyne-ifd.428.99.3: answers the slice 2 developer''s question (run 23c14eae). Read at main f34be478: internal/triage/triage.go and internal/orchestrator/productdecision.go. Three kinds of entry are not stops of a run with a run record: an item dispatch declined as not ready and an attempt that never became a run, which have no run record at all, and the Lead Product Manager''s decision about a run still in progress, which is not a stop. All three keep their log lines and their decisions in the logs. The rule against new log lines is about stops, and the third retirement step stops reading old stop lines rather than retiring the files. No other section changes.'
+    at: 2026-12-20T03:34:51.988979Z
+    reason: 'yoyodyne-ifd.428.99.3: decides amendment 11e7b036 from slice 2''s run 7eb6b4f0. Read at main ba7032b8: internal/orchestrator/mergequeuestopped.go (setAsideStopped) and internal/orchestrator/mergequeuerecovery.go (reportSetAside). A merge queue run the development manager set aside is not a stop of the run, whose record still says it succeeded, so it is a fourth kind of entry that keeps its log line, keyed and joined as today. Rejected: building it from the queue''s record, passing it in as data, and writing a stop on the run record. No other section changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-19T17:47:41.737789Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6468, for document-6468.1 under the automatic approval policy
+    at: 2026-12-20T03:34:51.988979Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6480, for document-6480.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -190,21 +190,24 @@ An entry leaves the list only when one of these is recorded for that same stop: 
 
 1. Slice 2 works the list out from run records and writes no new line to the stop log for a stop. Every entry that is a stop of a run with a run record is worked out from that record, whatever its kind: a stopped run, a run that failed before it took its item, an escalation, a stuck publication, and a merge whose run record and the target branch disagree. One function lists the entries and builds each one; no caller builds one. Older lines are still read where no run record carries the entry, so nothing is lost or shown twice.
 2. Slice 3 writes each decision and wait about a stop on the run record, bound to the stop it answers, and writes nothing new about a stop to the decision log.
-3. Once no stop is read from either log, a small item stops reading their old stop lines. The files stay, because of the three kinds below.
+3. Once no stop is read from either log, a small item stops reading their old stop lines. The files stay, because of the four kinds below.
 
-**Three kinds of entry stay in the logs** (ruled December 19, 2026, for slice 2, yoyodyne-ifd.428.99.3, on the question run 23c14eae raised; read at main f34be478 in `internal/triage/triage.go` and `internal/orchestrator/productdecision.go`). None of them is a stop of a run with a run record, so the rules above do not reach them:
+**Four kinds of entry stay in the logs** (the first three ruled December 19, 2026, for slice 2, yoyodyne-ifd.428.99.3, on the question run 23c14eae raised, read at main f34be478 in `internal/triage/triage.go` and `internal/orchestrator/productdecision.go`; the fourth ruled the same evening on amendment 11e7b036 from run 7eb6b4f0, read at main ba7032b8 in `internal/orchestrator/mergequeuestopped.go` and `internal/orchestrator/mergequeuerecovery.go`). None of them is a stop of a run with a run record, so the rules above do not reach them:
 
 - **An item dispatch declined as not ready,** because a prerequisite it states is not met by the tree. No run was started, so there is no run record.
 - **An attempt that never became a run:** the scheduler chose the item and the start failed before anything wrote a run record.
 - **The Lead Product Manager's decision about a run still in progress,** that its item is superseded, narrowed or to be retired. The run has a record, but the entry is not a stop: it asks the development manager whether to stop the run. It keeps its log line, and where the run stands is read from the run record each time the list is read, as built. It is not written on the run record: the run's own worker saves that record, and another write would make the run's next save fail as out of date, which is the reason nothing about a reading of the list is written there either.
+- **A merge queue run the development manager set aside.** Setting an entry aside writes only the merge queue's own record of the entry; the run's record is left as it stands, still saying the run succeeded with its change approved, and is often the very record that refused what handing the entry back would have written. The run did not stop, so its record carries no stop to work the entry out from. The entry keeps the line the queue's report of the set-aside writes to `docket.jsonl` today, keyed on the run as today, so a decision or wait already recorded on such an entry stays joined to it and nothing settled comes back. It is listed as its own entry, never folded into an earlier stop of the same run, and the code that writes its line moves with the rest of the code that builds entries. Her answer to readmit the entry, or any other decision on it, is recorded in `docket-closed.jsonl` as today.
 
-Each of the three goes on being written to `docket.jsonl` as it happens, and its decision or wait to `docket-closed.jsonl`, joined by key as today, through the same one listing function. Slice 3 does not move them. The earlier text said no entry without a run record was expected after slice 2; that was wrong for the first two kinds, and the third was not counted.
+Each of the four goes on being written to `docket.jsonl` as it happens, and its decision or wait to `docket-closed.jsonl`, joined by key as today, through the same one listing function. Slice 3 does not move them. The earlier text said no entry without a run record was expected after slice 2; that was wrong for the first two kinds, and the third and fourth were not counted.
 
-Rejected: writing a run record for a start that never happened, because every count of runs and seats is built on run records and would count one that never ran; letting a second writer put the product decision on a run in progress, because only the run's worker writes its record until run records are written through narrow, version-checked updates (yoyodyne-ifd.428.126.1), and that ruling is not this item's; and a new file for the three kinds, because it would be one more waiting record and gain nothing over the line they already have.
+Rejected: writing a run record for a start that never happened, because every count of runs and seats is built on run records and would count one that never ran; letting a second writer put the product decision on a run in progress, because only the run's worker writes its record until run records are written through narrow, version-checked updates (yoyodyne-ifd.428.126.1), and that ruling is not this item's; and a new file for these kinds, because it would be one more waiting record and gain nothing over the line they already have.
+
+Rejected for the set-aside: working the entry out from the merge queue's record, because it would need a key that matches the decisions already recorded against today's lines, and a key that does not match brings a settled entry back to her as undecided, which is the failure this slice exists to end; handing the entry to the listing function as data from the merge queue, because that is a caller building an entry; and having slice 1 write a stop on the run record when an entry is set aside, because the record says the run succeeded with its change approved, a stop there would contradict that, the record is often the one refusing writes, and it is a change to slice 1 rather than this slice. The earlier ruling against writing on the run record was about a reading of the list; this rejection is a separate one, for these reasons.
 
 Nothing about a reading of the list is written on the run record, because that would move the record's revision under the run's own next save. Where one stop carries several decisions or waits, the latest recorded is the one shown and acted on.
 
-Must never: show a carried out decision as waiting; drop an entry because its run could not be read (it stays, marked unreadable); fold two stops of one run into one entry; bring back a stop already closed; keep a stop off the list on a wait with no open follow-up or one that keeps the stop listed; write a new line to `docket.jsonl` for a stop of a run that has a run record once slice 2 has landed; write the Lead Product Manager's decision about a run in progress onto that run's record; delete or rewrite either log.
+Must never: show a carried out decision as waiting; drop an entry because its run could not be read (it stays, marked unreadable); fold two stops of one run into one entry, or a set-aside into a stop of its run; bring back a stop already closed; keep a stop off the list on a wait with no open follow-up or one that keeps the stop listed; write a new line to `docket.jsonl` for a stop of a run that has a run record once slice 2 has landed; write the Lead Product Manager's decision about a run in progress, or a set-aside, onto that run's record; delete or rewrite either log.
 
 ## 6. Step 3: the decision
 
