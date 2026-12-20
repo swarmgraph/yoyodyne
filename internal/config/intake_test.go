@@ -350,8 +350,9 @@ func TestARoleMayNotApplyTheIntakeSection(t *testing.T) {
 //
 // The operator's own surfaces read it in three more, none of which builds a
 // role's launch or instructions: internal/cli/intakecommand.go, which serves
-// `yoyo intake list`, `show` and `answer` at his terminal and builds what the
-// Slack process asks him with; internal/cli/slack.go, which builds that only
+// `yoyo intake list`, `show` and `answer` at his terminal, builds what the
+// Slack process asks him with, and finds the questions `yoyo status` lists for
+// him where Slack is not in use; internal/cli/slack.go, which builds that only
 // where a query is declared; and internal/intake/operator.go, which says who
 // a sender is from a query's list for the question he is shown.
 var intakeReaders = map[string]bool{

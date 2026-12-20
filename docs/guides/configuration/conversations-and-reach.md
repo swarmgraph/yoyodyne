@@ -812,7 +812,11 @@ can change, because every role's write refuses the whole `intake` section.
   Slack member id is sent it once, in a direct message and never in a channel,
   with the query, the sender, the rules that might apply, the link to the
   source message, and one line of at most 300 bytes of the reader's words,
-  marked as written by the AI reader and not checked. You answer it with a
+  marked as written by the AI reader and not checked. Where the project has no
+  Slack configured, `yoyo status` lists the same on its `Needs a human` line
+  instead, at your terminal only
+  ([what status and the dashboard show](../setting-up-message-intake.md#what-status-and-the-dashboard-show)).
+  You answer it with a
   reply in that message's thread, or with `yoyo intake answer`
   ([reading and answering at your terminal](../setting-up-message-intake.md#reading-and-answering-at-your-terminal)).
 - **A question holds only its own message.** Other messages, later runs and

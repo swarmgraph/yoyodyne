@@ -5,10 +5,12 @@ package intake
 //
 // `yoyo intake list`, `show` and `answer` read the record at his terminal,
 // and a question a query reserved for him (questions: person) is put to him in
-// a direct message on Slack. Both are his surfaces only: no role holds a tool
-// that reads the record, and nothing here is delivered to a role's briefing or
-// to a channel. The counts `yoyo status` and the dashboard show are the read
-// model's, and carry none of this.
+// a direct message on Slack, or, where Slack is not in use, listed under
+// "Yours to decide" by `yoyo status` at his terminal
+// (internal/cli/intakestatus.go). All are his surfaces only: no role holds a
+// tool that reads the record, and nothing here is delivered to a role's
+// briefing or to a channel. The counts the dashboard and the rest of
+// `yoyo status` show are the read model's, and carry none of this.
 
 import (
 	"sort"

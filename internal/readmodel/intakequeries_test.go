@@ -1,6 +1,7 @@
 package readmodel
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -140,5 +141,46 @@ func TestStatusCountsMessagesByHowTheyEndedAndHowManyWait(t *testing.T) {
 	}
 	if strings.Contains(rendered, "marmalade") {
 		t.Errorf("status shows words from a message or the reader:\n%s", rendered)
+	}
+}
+
+// A question a query reserved for the operator reaches a role's briefing only
+// as a count: the opening of a recurring pass, the standing a channel message
+// carries, and the operator's own four lines all hold neither the source's
+// link nor the reader's line. Those are listed only by `yoyo status` at his
+// terminal, which hands them to RenderLinesWithQuestions and never to the
+// standing (internal/cli/intakestatus.go).
+func TestARolesBriefingHoldsNeitherAnIntakeQuestionsLinkNorTheReadersLine(t *testing.T) {
+	t.Parallel()
+
+	const link = "https://chat.example.test/archives/C1/p17"
+	const readerLine = "does the export button crash the page"
+	state := intake.State{
+		Messages: map[string]*intake.Recorded{"k1": {
+			Message: intake.Message{Number: "4f2a", Query: "bugs", Sender: "U-listed", Link: link, Text: "the export button does nothing"},
+			Decided: &intake.Decided{Decision: intake.DecisionAsk, Question: readerLine, Reason: readerLine},
+			Asked:   &intake.Asked{To: config.IntakeQuestionsPerson, At: moment.Add(-time.Hour)},
+		}},
+		Numbers: map[string]string{"4f2a": "k1"},
+		Queries: map[string]*intake.QueryState{"bugs": {Messages: 1, ReadUpTo: moment}},
+	}
+	sources, throughput := openingSources()
+	sources.IntakeQueries = fakeIntakeRecord{state: state}
+	opening := ReadPassOpening(context.Background(), sources, throughput)
+	standing := ReadStanding(context.Background(), sources)
+	if standing.IntakeQueries == nil || standing.IntakeQueries.Queries[0].QuestionsForOperator != 1 {
+		t.Fatalf("the standing does not count the operator's question: %+v", standing.IntakeQueries)
+	}
+	for surface, rendered := range map[string]string{
+		"a pass's opening":            opening.Render("factory-pgm"),
+		"the channel's standing":      standing.Render() + standing.RenderBrief(),
+		"the operator's waits":        standing.RenderOperatorWaits(moment),
+		"the intake line on a status": standing.RenderIntakeQueries(),
+	} {
+		for _, content := range []string{link, "chat.example.test", readerLine, "export button"} {
+			if strings.Contains(rendered, content) {
+				t.Errorf("%s holds %q:\n%s", surface, content, rendered)
+			}
+		}
 	}
 }
