@@ -1113,12 +1113,17 @@ func TestOneStoppageDocketedThreeWaysIsOneLiveEntry(t *testing.T) {
 		return docketer
 	}
 
-	// The run dockets its own stoppage, and the escalation it ended on, as it ends.
-	if created, err := at(ended).RecordStoppedRun(state); err != nil || !created {
-		t.Fatalf("RecordStoppedRun() = %t, error = %v, want the stoppage docketed", created, err)
+	// The run writes no stopped-run line for an escalation as it ends: the store
+	// lists it from its record (runstate's StopListedAsStoppedRun). The scan
+	// dockets its stoppage from its blocker, and the escalation it ended on.
+	if created, err := at(ended).RecordStoppedRun(state); err != nil || created {
+		t.Fatalf("RecordStoppedRun() = %t, error = %v, want no stopped-run line for an escalation", created, err)
 	}
-	if created, err := at(ended.Add(time.Second)).RecordEscalation(state); err != nil || !created {
-		t.Fatalf("RecordEscalation() = %t, error = %v, want the escalation docketed", created, err)
+	if first, err := at(ended).Build(); err != nil || first.Added != 2 {
+		t.Fatalf("first build = %#v, error = %v, want the stoppage and the escalation docketed", first, err)
+	}
+	if created, err := at(ended.Add(time.Second)).RecordEscalation(state); err != nil || created {
+		t.Fatalf("RecordEscalation() = %t, error = %v, want the escalation already docketed", created, err)
 	}
 	// A sweep re-derives both, and a later scan finds the publication stuck.
 	if swept, err := at(ended.Add(30 * time.Minute)).Build(); err != nil || swept.Added != 0 {

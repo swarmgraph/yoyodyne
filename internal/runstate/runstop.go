@@ -292,24 +292,47 @@ func sameStopTime(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-// StopGoesOnTheList reports a stopped run the development manager has to
-// decide about, which is the one rule for which stops her list shows. The store
-// asks it as it appends a stop, with the stop's own reading of whether the
-// change is kept (RunStop.Kept), and sets the stop's mark from the answer
-// (RunStop.Listed); the orchestrator's RecordStoppedRun asks it with what the
-// repository holds of the change, looked at as the run ends, while it still
-// writes a line for each stop (docs/designs/stopped-runs-design.md, how the
-// list finds a stopped run, point 1).
+// StopGoesOnTheList reports a stop the development manager has to decide
+// about, which is the one rule for which stops her list shows. The store asks
+// it as it appends a stop, with the stop's own reading of whether the change is
+// kept (RunStop.Kept), and sets the stop's mark from the answer
+// (RunStop.Listed). Which kind of entry a marked stop is listed as is not this
+// function's question but recordedKinds'
+// (docs/designs/stopped-runs-design.md, how the list finds a stopped run, point
+// 1, and finding escalations, start failures and publications without their
+// lines, point 1).
 //
 // A run whose stops another route owns is never on it (StopsDecidedElsewhere).
-// Otherwise a run is on it where it ended carrying a blocker, and, only where
-// the change is kept, where it died in its own process, was stopped unfinished
-// at its checks, or was cancelled holding its item. A stop at the checks is the
-// one deliberate stop listed: it ends a run whose change is finished and on its
-// branch, and the entry is what the harness's own continuation of it is fired
-// from, and what she decides from once those continuations are spent.
+// A run that escalated, or died before it took its item, is always on it,
+// whatever was kept: both have always been put to her. Every other stop is on
+// it where StopListedAsStoppedRun says so.
 func (s State) StopGoesOnTheList(kept bool) bool {
 	if s.StopsDecidedElsewhere() {
+		return false
+	}
+	if s.Escalated() || s.DiedBeforeClaiming() {
+		return true
+	}
+	return s.StopListedAsStoppedRun(kept)
+}
+
+// StopListedAsStoppedRun reports a stop listed as a stopped run in its own
+// right, which is the question the orchestrator's RecordStoppedRun asks, with
+// what the repository holds of the change looked at as the run ends, while it
+// still writes a stopped-run line for each such stop. An escalation and a run
+// that died before it took its item are never this: each is listed as its own
+// kind from the record (StopGoesOnTheList, recordedKinds), so no stopped-run
+// line is written for either.
+//
+// Otherwise a run is listed this way where it ended carrying a blocker, and,
+// only where the change is kept, where it died in its own process, was stopped
+// unfinished at its checks, or was cancelled holding its item. A stop at the
+// checks is the one deliberate stop listed: it ends a run whose change is
+// finished and on its branch, and the entry is what the harness's own
+// continuation of it is fired from, and what she decides from once those
+// continuations are spent.
+func (s State) StopListedAsStoppedRun(kept bool) bool {
+	if s.StopsDecidedElsewhere() || s.Escalated() || s.DiedBeforeClaiming() {
 		return false
 	}
 	if s.Blocker != "" && s.Status.Terminal() {
