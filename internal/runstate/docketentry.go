@@ -66,6 +66,41 @@ func StoppedRunEntry(state State, at time.Time, failure string) triage.Entry {
 	}
 }
 
+// SetAsideRunEntry is the entry for the run of a merge queue entry the
+// development manager set aside, recorded at a moment. The run did not stop:
+// its record still says it succeeded with its change approved, and nothing is
+// written on it. So the entry is a line of its own, keyed on the run as a
+// stopped run's is, carrying the set-aside as its failure (SetAsideSays) and
+// marked as a set-aside, which is what keeps the listing from taking it for
+// one of the run's stops (docs/designs/stopped-runs-design.md, section 5). It
+// carries no stop. What the repository holds of the change and the item's
+// counters are the caller's to add, and it is not validated.
+func SetAsideRunEntry(state State, at time.Time, entry MergeQueueEntry, handback MergeQueueHandback) triage.Entry {
+	built := StoppedRunEntry(state, at, oneline.Bound(SetAsideSays(entry, handback), triage.MaxMessageBytes))
+	built.Stop = nil
+	setAt := at.UTC()
+	if handback.SetAsideAt != nil {
+		setAt = handback.SetAsideAt.UTC()
+	}
+	built.SetAside = &triage.QueueSetAside{
+		TargetBranch: entry.TargetBranch,
+		Order:        entry.Order,
+		EntryID:      entry.EntryID,
+		By:           oneline.Bound(handback.SetAsideBy, triage.MaxMessageBytes),
+		At:           setAt,
+	}
+	return built
+}
+
+// SetAsideSays is what the development manager's list and the work item say
+// of a merge queue entry somebody set aside: the queue, the entry, who set it
+// aside and why, that the run was left as it stands, and how the change goes
+// back.
+func SetAsideSays(entry MergeQueueEntry, handback MergeQueueHandback) string {
+	return fmt.Sprintf("The merge queue for %s set aside entry %d (%s): %s set it aside because %s. Nothing was written to run %s, which keeps its approved commit %s and its approval; the development manager's \"readmit\" answer naming this entry puts the same change back in the queue.",
+		entry.TargetBranch, entry.Order, entry.EntryID, handback.SetAsideBy, handback.SetAside, entry.RunID, handback.ApprovedHead)
+}
+
 // UnstartedRunEntry is the entry for a run that died before it took its work
 // item, recorded at a moment, as its record holds it. It carries no change
 // evidence, because nothing was claimed, cut, written, reviewed or checked: the

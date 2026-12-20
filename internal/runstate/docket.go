@@ -192,8 +192,14 @@ func (s *DocketStore) RecordOnce(entry triage.Entry) (bool, error) {
 		return false, err
 	}
 	for _, existing := range listed {
-		if existing.Key != entry.Key {
+		if lineIdentity(existing) != lineIdentity(entry) {
 			continue
+		}
+		// A merge queue set-aside is one event, the queue entry she set aside, so
+		// a second line for it is the same set-aside written twice, decided or
+		// not.
+		if entry.SetAside != nil {
+			return false, nil
 		}
 		// An entry nobody has decided about is this stoppage already docketed.
 		if existing.Closed == nil {
@@ -583,25 +589,43 @@ func (s *DocketStore) listedLines() ([]triage.Entry, error) {
 // the last one, and then the later stoppage is what the key stands at. What
 // tells those apart is the decision between them: a line written after it is a
 // stoppage that decision was not about.
+//
+// A line marked as a merge queue set-aside stands apart from the stops written
+// under its run's key (lineIdentity), so neither is ever taken for the other
+// written twice.
 func standingIndexes(recorded []triage.Entry, decisions map[string][]triage.Closure) []int {
 	standing := make(map[string]int, len(recorded))
 	for index, entry := range recorded {
-		held, found := standing[entry.Key]
+		identity := lineIdentity(entry)
+		held, found := standing[identity]
 		if !found {
-			standing[entry.Key] = index
+			standing[identity] = index
 			continue
 		}
 		if decidedBetween(decisions[entry.Key], recorded[held].RecordedAt, entry.RecordedAt) {
-			standing[entry.Key] = index
+			standing[identity] = index
 		}
 	}
 	indexes := make([]int, 0, len(standing))
 	for index, entry := range recorded {
-		if standing[entry.Key] == index {
+		if standing[lineIdentity(entry)] == index {
 			indexes = append(indexes, index)
 		}
 	}
 	return indexes
+}
+
+// lineIdentity is which event a line on the docket is about, for telling a line
+// written twice from a line about something else. It is the line's key, except
+// for a merge queue set-aside, which shares its run's key so that decisions are
+// recorded and joined against it as before, and is told apart by the queue
+// entry it set aside: a set-aside is never one of its run's stops, and a change
+// readmitted and set aside again is set aside from a new queue entry.
+func lineIdentity(entry triage.Entry) string {
+	if entry.SetAside == nil {
+		return entry.Key
+	}
+	return entry.Key + "\x00set-aside\x00" + entry.SetAside.EntryID
 }
 
 // namedRuns reads the run record of every run the docket's lines name, one by
