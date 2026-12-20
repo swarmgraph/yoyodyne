@@ -56,10 +56,20 @@ decision spends the item's re-run budget in the same write and authorizes exactl
 one re-run, so what has already been claimed is read back against what was
 decided. A stoppage nothing was decided about is refused, and so is one decided
 otherwise; an item whose decisions have all been carried out is refused too. A
-second stoppage needs a second decision — the counter is a total nothing clears,
-so neither it nor a decision about the first stoppage says anything about this
-one — which past the once-per-item cap is an escalation rather than a larger
-budget. It is refused, finally, unless the work item itself is one
+second stoppage needs a second decision — the counter is a total across the
+item's stoppages, so neither it nor a decision about the first stoppage says
+anything about this one — which past the once-per-item cap is an escalation
+rather than a larger budget. The one thing that lowers the counter is a re-run
+replaced before the harness started it: a later decision about the same stopped
+run gives that re-run back to the item, and a re-run decided again about the same
+run stands on what the first one spent rather than spending a second. Either
+way the new decision names the re-run it replaced, and with team mode on the
+return is recorded for the whole team. Whether the harness started it is read
+from the item's re-run claims: a claim taken since the decision and not given
+back means it started, and its re-run stays spent. The same replacement clears
+what the harness last found trying to carry the replaced decision out, such as a
+refusal for full developer slots, so status, the health check and the docket no
+longer show the item waiting on it. It is refused, finally, unless the work item itself is one
 a run may start on — open or blocked, with nothing it depends on outstanding.
 Blocked is deliberately among them: stopping the run blocked the item, and a
 status written when work stops and never rewritten when what stopped it clears is
@@ -482,4 +492,7 @@ moves a cap and asks for nothing either — what it makes recordable is the
 decision it was for, and that decision is carried out as above. The budget is
 spent when the decision is recorded, which is the same order every counter here
 is written in — an attempt nobody took rather than one nobody counted — so a
-decision nobody acts on has still cost the item its budget.
+decision nobody acts on has still cost the item its budget. The one exception is
+a re-run that a later decision about the same stopped run replaces before the
+harness started it: its re-run is given back, and the same re-run decided again
+spends nothing more.

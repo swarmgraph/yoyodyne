@@ -851,7 +851,9 @@ func TestTheDevelopmentManagerIsWiredTheProductsTriageBudget(t *testing.T) {
 	if _, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second grant through the wired budget error = %v, want a cap refusal", err)
 	}
-	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
+	// The second re-run is of another stopped run: the same re-run decided again
+	// about the first, which nothing has started, spends nothing more.
+	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, published.RunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second re-run through the wired budget error = %v, want a cap refusal", err)
 	}
 }
@@ -891,8 +893,10 @@ func TestTheDocketReportsWhatTheWiredBudgetSpent(t *testing.T) {
 		t.Fatalf("the entry does not show the decision as authorized:\n%s", entry.Render())
 	}
 	// The guard refuses a second against the same record the entry just showed,
-	// which is the whole of what makes what it showed worth reading.
-	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
+	// which is the whole of what makes what it showed worth reading. It is a
+	// re-run of another stoppage: the same re-run decided again about this one,
+	// which nothing has started, spends nothing more.
+	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, "run-00000000000000000000000000000002")); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second re-run through the wired budget error = %v, want a cap refusal", err)
 	}
 }
