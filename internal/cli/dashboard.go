@@ -842,8 +842,9 @@ where the token every request for the read model has to carry as
 `+"`generated`"+` default, the token itself, once, and a restart makes a new one; with
 it set to `+"`keychain`"+` or `+"`file`"+`, the token is read from the keychain item
 yoyo-dashboard.<product id> under the account yoyo or the file
-<state root>/projects/<product id>/state/dashboard.token, is never printed, and the
-same one serves after a restart. A store that does not hold the token refuses to
+<state root>/services/dashboard-<product id>/dashboard.token, in the harness's
+services folder, which no session the harness starts can read; it is never
+printed, and the same one serves after a restart. A store that does not hold the token refuses to
 start with the command that stores it, the one `+"`yoyo doctor`"+` prints. The page
 asks for the token and keeps it in the browser's local storage, scoped to this
 port and shared by its tabs and windows, and never in a URL or a cookie. It serves
@@ -882,7 +883,7 @@ document. Asking decides nothing. Only a person acts: the token printed or read
 above reads only, and the operator -- for now the one person holding own-intent
 -- binds a token of their own under operators.<name>.dashboard_token --
 `+"`keychain`"+`, the item yoyo-dashboard.<product id>.<name> under the account yoyo,
-or `+"`file`"+`, <state root>/projects/<product id>/state/dashboard.<name>.token, which
+or `+"`file`"+`, <state root>/services/dashboard-<product id>/dashboard.<name>.token, which
 the dashboard creates with a fresh token where it is not there and never replaces --
 and acts only where they hold the grant: own-intent for a document or proposed work, and
 decide-amendments for a proposed change, with own-intent beside it for a change
@@ -894,8 +895,8 @@ the harness.
 With services.dashboard.enabled, `+"`yoyo start`"+` starts it as a part of the product
 on services.dashboard.port, and `+"`yoyo stop`"+` stops it. A dashboard the product
 starts prints no token: a generated one is written to
-<state root>/projects/<product id>/state/dashboard/token, readable by its owner
-alone, and the dashboard serves nothing but /api/health until the supervisor has
+<state root>/services/dashboard-<product id>/token, readable by its owner
+alone and by no session the harness starts, and the dashboard serves nothing but /api/health until the supervisor has
 made a request carrying that token. One started by hand writes the same file
 unless the product's dashboard is running.
 
