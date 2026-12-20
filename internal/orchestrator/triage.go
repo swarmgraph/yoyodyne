@@ -371,6 +371,14 @@ func (d Docketer) Build() (DocketBuild, error) {
 		return DocketBuild{}, fmt.Errorf("read the triage docket: %w", err)
 	}
 	already := docketStanding(docketed)
+	// A publication the listing works out from its run's record before any line
+	// is written for it can be decided from the listing alone. Its decision is
+	// what stands under its key, so the line this build would write, dated now,
+	// is not then read as an unfinished publication newer than that decision. A
+	// listing that cannot be read here is reported where the build reads it below.
+	if listed, err := d.Docket.List(); err == nil {
+		alreadyDecidedPublications(already, listed)
+	}
 	now := d.now()
 	copies := documentCopiesOf(recorded)
 	added := 0
@@ -742,6 +750,21 @@ func docketStanding(entries []triage.Entry) standingDocket {
 		}
 	}
 	return standing
+}
+
+// alreadyDecidedPublications adds to what is already docketed each publication
+// entry the listing shows decided under a key no line stands for, which is a
+// publication worked out from its run's record alone and decided before its line
+// was written (runstate's DocketStore.List).
+func alreadyDecidedPublications(already standingDocket, listed []triage.Entry) {
+	for _, entry := range listed {
+		if entry.Class != triage.ClassPublication || entry.Closed == nil {
+			continue
+		}
+		if _, lined := already[entry.Key]; !lined {
+			already[entry.Key] = entry.Closed
+		}
+	}
 }
 
 // dockets reports a stoppage this build records under one key: one the docket
@@ -2166,99 +2189,16 @@ func unstartedRun(state runstate.State) bool {
 }
 
 // stuckPublication reports an approved publication that did not finish and is
-// not going to without somebody looking at it. There are two kinds, and they
-// are one class because they need the same thing from the same reader.
-//
-// The first is a publication the harness already recorded as outstanding: a
-// merge the forge dropped because a requirement of the base branch went unmet,
-// which the harness never merges past, or one the forge performed that the
-// harness could not then confirm. Nothing about either changes with time, so
-// both are docketable the moment they are recorded.
-//
-// The second is a publication nothing has recorded anything about, which is
-// what a merge that is simply not happening looks like. Nothing happened to it,
-// so there is no event to hang a deadline on, and it is docketed on its age
-// instead — measured from when the run that made it ended, which is when it
-// became something waiting on the forge.
+// not going to without somebody looking at it (runstate.PublicationStuck).
 func stuckPublication(state runstate.State, now time.Time, stuckMergeAge time.Duration) bool {
-	if state.Retirement != nil {
-		return false
-	}
-	// A change the merge queue landed is on the target whatever became of the
-	// run's own request, which the queue closes or the forge reads as merged.
-	// Its integration is settled rather than through that request, so without
-	// this it reads as a promotion nobody asked to merge (docketqueuelanded.go).
-	if landedByMergeQueue(state) {
-		return false
-	}
-	published := state.PullRequest
-	if published == nil {
-		// A promotion whose record holds no request is docketed from the record's
-		// own account of that, before anything has asked the forge: it is the one
-		// publication the harness has no request to finish, and an entry that
-		// waited for the request would wait for exactly the sweep whose failure
-		// leaves this standing.
-		return state.PublicationUnrecorded()
-	}
-	// A run still in flight owns its own publication, and a parked one is owed
-	// the rest of its own step. Neither is work that has stopped.
-	if !state.Status.Terminal() {
-		return false
-	}
-	// A publication handed back for a fresh run has been decided and carried
-	// out: the change is the fresh run's, and docketing the request again on its
-	// age would put a question to the development manager she has answered.
-	if published.HandedBack != nil {
-		return false
-	}
-	// A publication the harness retired as superseded is finished with, for the
-	// opposite reason a merged one is: its work landed by another vehicle and
-	// the request itself is closed. Docketing it would send the development
-	// manager to a pull request the harness has already dealt with.
-	if strings.TrimSpace(published.Superseded) != "" {
-		return false
-	}
-	// Only an approved publication is stuck. A pull request from a run that was
-	// never approved is a branch nobody authorized merging, and the run's own
-	// blocker is what says so.
-	if state.ReviewDecision != runstate.ReviewApprove {
-		return false
-	}
-	// An outstanding publication the harness recorded is docketable whichever
-	// way the merge went, and there are two of those: a merge the forge dropped,
-	// and one it performed that the harness could not confirm. The second is the
-	// reason this is asked before the merged publication below is dismissed —
-	// the merge happened and the publication still did not finish.
-	if state.PublishFailure != "" {
-		return true
-	}
-	// Past that, a merged publication is finished work.
-	if published.Merged {
-		return false
-	}
-	// A request nothing ever asked the forge to merge is docketed at once, like
-	// the recorded ones above rather than on its age: nothing is waiting for the
-	// forge, so no amount of time changes it, and until yoyodyne-ifd.429.31 its
-	// only exit was a person merging it by hand. The development manager decides
-	// it — a re-arm the harness carries out, or a re-run.
-	if state.PublicationUnasked() {
-		return true
-	}
-	// A threshold of no time at all would docket every publication the instant
-	// it was made, which the configuration refuses; this refuses to act on one
-	// anyway, because a docket built from a configuration nobody validated must
-	// not be a docket of everything.
-	if stuckMergeAge <= 0 {
-		return false
-	}
-	return now.Sub(publicationApprovedAt(state)) >= stuckMergeAge
+	return runstate.PublicationStuck(state, now, stuckMergeAge)
 }
 
 // publicationApprovedAt is when the publication became something waiting on the
-// forge. It is the moment the run ended rather than the moment the record was
-// last touched: a sweep that walks past a stuck publication and writes nothing
-// must not be able to reset its age, and one that does write must not either.
-func publicationApprovedAt(state runstate.State) time.Time { return stoppedAt(state) }
+// forge (runstate.PublicationApprovedAt).
+func publicationApprovedAt(state runstate.State) time.Time {
+	return runstate.PublicationApprovedAt(state)
+}
 
 // stoppedAt is when this run's work stopped moving, which is what a build
 // compares against a decision already made about it: a run that was repaired and
@@ -2433,113 +2373,18 @@ func (d Docketer) publicationEntry(state runstate.State, now time.Time) (triage.
 }
 
 // unvalidatedPublicationEntry is publicationEntry before it is checked, for an
-// entry that adds to it first (disagreementEntry).
+// entry that adds to it first (disagreementEntry): the entry the run's record
+// gives (runstate.PublicationEntry), with what the item has spent and what the
+// repository holds of the run's change, which are read from outside the record.
 func (d Docketer) unvalidatedPublicationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
 	counters, err := d.recordedCounters(state, rearmsOf(state))
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	// The publication is keyed to the run and the pull request together, so what
-	// an entry is about is two durable facts a reader can check rather than
-	// something anybody has to infer from the state of the item. A record that
-	// holds no request is keyed to the run alone, which is the shape the re-arm
-	// and the docketed check both already read; the request the sweep recovers
-	// afterwards joins the same entry rather than opening a second.
-	var published runstate.PullRequest
-	key := triage.Key(triage.ClassPublication, state.RunID)
-	if state.PullRequest != nil {
-		published = *state.PullRequest
-		key = triage.PublicationKey(state.RunID, published.Number)
-	}
-	entry := triage.Entry{
-		SchemaVersion: triage.SchemaVersion,
-		Key:           key,
-		Class:         triage.ClassPublication,
-		ProductID:     state.ProductID,
-		RunID:         state.RunID,
-		WorkItemID:    state.WorkItemID,
-		WorkItemTitle: state.WorkItemTitle,
-		StopClass:     state.RecordedStopClass().Name(),
-		RecordedAt:    now.UTC(),
-		Summary:       runstate.DocketSummary(state),
-		Findings:      runstate.DocketFindings(state.ReviewFindingDetails, state),
-		Artifacts:     lookedAt(state, d.look(state)),
-		Publication: &triage.Publication{
-			Number: published.Number,
-			URL:    published.URL,
-			// The branch is the run's own where no request is recorded: it is
-			// what the forge is asked by, and the one handle the entry can name.
-			Branch:      nonEmpty(published.Branch, state.Branch),
-			HeadCommit:  published.HeadCommit,
-			State:       published.State,
-			Merged:      published.Merged,
-			MergeQueued: published.MergeQueued,
-			MergeMethod: published.MergeMethod,
-			MergeCommit: published.MergeCommit,
-			Message:     publicationMessage(state),
-			Checks:      publicationChecks(published, state),
-			WaitingOn:   publicationWaitingOn(published),
-			ApprovedAt:  publicationApprovedAt(state).UTC(),
-		},
-		Counters: counters,
-	}
+	entry := runstate.PublicationEntry(state, now)
+	entry.Artifacts = lookedAt(state, d.look(state))
+	entry.Counters = counters
 	return entry, nil
-}
-
-// publicationMessage is what the entry says went wrong with the publication:
-// the run's own account where it wrote one, and for a request nothing ever asked
-// the forge to merge — which carries no account, because nothing failed — the
-// two decisions that answer it, so the entry never reads as a publication with
-// nothing to say about it.
-func publicationMessage(state runstate.State) string {
-	if !state.PublicationUnasked() {
-		return state.PublishFailure
-	}
-	target := state.TargetBranch
-	if state.Integration != nil {
-		target = state.Integration.TargetBranch
-	}
-	if state.PullRequest.Closed() {
-		return oneline.Bound(closedUnaskedPublication(state.PullRequest.Number, target), triage.MaxBlockerBytes)
-	}
-	return oneline.Bound(unarmedPublication(state.PullRequest.Number, target), triage.MaxBlockerBytes)
-}
-
-// closedUnaskedPublication is the account of a request nothing ever asked the
-// forge to merge that the forge has since closed: there is nothing left to arm,
-// so the one decision that answers it is a re-run.
-func closedUnaskedPublication(number int, target string) string {
-	return fmt.Sprintf("nothing ever asked the forge to merge pull request %d into %s, and the forge has closed it unmerged, so there is nothing left to arm: a re-run hands the change back for a fresh run",
-		number, target)
-}
-
-// unarmedPublication is the account of a request nothing ever asked the forge
-// to merge, in the words the docket entry and the arming's refusals share.
-func unarmedPublication(number int, target string) string {
-	return fmt.Sprintf("nothing ever asked the forge to merge pull request %d into %s: a re-arm decision has the harness arm it as the run would have, under the same landing checks, and a re-run hands the change back for a fresh run",
-		number, target)
-}
-
-// publicationWaitingOn is the entry's account of a merge withdrawn for its
-// target's red check, in the sentence every surface says of it, or nothing.
-func publicationWaitingOn(published runstate.PullRequest) string {
-	if published.TargetRed == nil || published.MergeQueued || published.Merged {
-		return ""
-	}
-	return oneline.Bound(published.TargetRed.Describe(), triage.MaxBlockerBytes)
-}
-
-// publicationChecks is the entry's account of the request's checks, in the
-// sentence every surface says of them, or nothing where no sweep has read them.
-func publicationChecks(published runstate.PullRequest, state runstate.State) string {
-	if published.Checks == nil {
-		return ""
-	}
-	target := state.TargetBranch
-	if state.Integration != nil {
-		target = state.Integration.TargetBranch
-	}
-	return oneline.Bound(published.Checks.Describe(target), triage.MaxBlockerBytes)
 }
 
 // counters are what the item has already spent and been given, beside what it is

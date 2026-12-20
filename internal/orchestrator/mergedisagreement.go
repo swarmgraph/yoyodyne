@@ -366,37 +366,17 @@ func publicationNumber(state runstate.State) int {
 	return state.PullRequest.Number
 }
 
-// disagreementEntry is the publication entry a merge disagreement is listed as:
-// the request, the forge's state, what was read of the target branch, and the
-// uncertain cause.
+// disagreementEntry is the publication entry a merge disagreement is listed as
+// (runstate.DisagreementEntry), with what the item has spent and what the
+// repository holds of the run's change beside it.
 func (d Docketer) disagreementEntry(state runstate.State, now time.Time) (triage.Entry, error) {
-	entry, err := d.unvalidatedPublicationEntry(state, now)
+	counters, err := d.recordedCounters(state, rearmsOf(state))
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	disagreement := state.MergeDisagreement
-	entry.Key = triage.DisagreementKey(state.RunID, entry.Publication.Number)
-	// The entry is dated by the disagreement on the run rather than by the sweep
-	// that lists it, because every sweep re-derives it from that one record. Dated
-	// by the sweep, each one after a decision would read as a newer stoppage than
-	// the decision (DocketStore.RecordOnce), list the run again with a new time,
-	// and drop the wait the development manager had recorded on it. A run whose
-	// record carries a later disagreement is the one that is listed again.
-	if !disagreement.FoundAt.IsZero() {
-		entry.RecordedAt = disagreement.FoundAt.UTC()
-	}
-	if forgeState := strings.TrimSpace(disagreement.ForgeState); forgeState != "" {
-		entry.Publication.State = forgeState
-	}
-	entry.Publication.Message = oneline.Bound(disagreement.Detail, triage.MaxBlockerBytes)
-	entry.Publication.Disagreement = &triage.MergeDisagreement{
-		FoundAt:      disagreement.FoundAt.UTC(),
-		TargetBranch: disagreement.TargetBranch,
-		Commit:       disagreement.Commit,
-		TargetTip:    disagreement.TargetTip,
-		Cause:        triage.MergeDisagreementCause,
-		Detail:       oneline.Bound(disagreement.Detail, triage.MaxBlockerBytes),
-	}
+	entry := runstate.DisagreementEntry(state, now)
+	entry.Artifacts = lookedAt(state, d.look(state))
+	entry.Counters = counters
 	if err := entry.Validate(); err != nil {
 		return triage.Entry{}, fmt.Errorf("docket the merge disagreement of run %s: %w", state.RunID, err)
 	}

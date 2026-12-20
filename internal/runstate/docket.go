@@ -356,11 +356,17 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 // (runStopEntries). Earlier stops nobody docketed stay off the list, as they
 // always have.
 //
+// A run's unfinished publication, stuck or recorded as merged while its target
+// branch was not found to carry it, is worked out from the run's record in the
+// same way, one entry for the publication (recordedPublication): with the
+// account of its line where one was written, and from the record alone where
+// none was, for a run the docket's lines name.
+//
 // Every other entry is read from its line: a stop of a run the store holds no
-// record for, or whose record no longer keeps it, an unfinished publication, an
-// item dispatch declined as not ready, an attempt that never became a run, the
-// Lead Product Manager's decision about a run in progress, a merge queue run set
-// aside. Lines under one
+// record for, or whose record no longer keeps it, a publication whose run's
+// record no longer shows it unfinished, an item dispatch declined as not ready,
+// an attempt that never became a run, the Lead Product Manager's decision about
+// a run in progress, a merge queue run set aside. Lines under one
 // key with no decision between them are one event written twice, and the first
 // is listed; a line written after the decision that settled the last one is a
 // new event (listedLines).
@@ -408,18 +414,43 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	for _, at := range standingIndexes(lines, decisions) {
 		standing[lineAt[at]] = lines[at]
 	}
+	// The publication entry each run's record makes (a stuck publication, or a
+	// merge whose record and target branch disagree) is listed from that record:
+	// for the line written for it where there is one, and on its own, at the
+	// place of the run's first line, where there is none.
+	publications := make(map[string]triage.Entry)
+	for run, state := range runs {
+		if publication, made := recordedPublication(state); made {
+			publications[run] = publication
+		}
+	}
+	publicationLined := make(map[string]bool, len(publications))
+	for _, entry := range recorded {
+		if publication, made := publications[entry.RunID]; made && publicationCovers(entry, publication) {
+			publicationLined[entry.RunID] = true
+		}
+	}
 	var listed []triage.Entry
 	placed := make(map[string]bool, len(byRun))
+	publicationPlaced := make(map[string]bool, len(publications))
 	for index, entry := range recorded {
-		if stopLine[index] {
+		switch {
+		case stopLine[index]:
 			if !placed[entry.RunID] {
 				placed[entry.RunID] = true
 				listed = append(listed, runStopEntries(runs[entry.RunID], byRun[entry.RunID], now)...)
 			}
-			continue
+		default:
+			if line, kept := standing[index]; kept {
+				if publication, made := publications[line.RunID]; made && publicationCovers(line, publication) {
+					line = publicationFromRecord(publication, line)
+				}
+				listed = append(listed, line)
+			}
 		}
-		if line, kept := standing[index]; kept {
-			listed = append(listed, line)
+		if publication, made := publications[entry.RunID]; made && !publicationLined[entry.RunID] && !publicationPlaced[entry.RunID] {
+			publicationPlaced[entry.RunID] = true
+			listed = append(listed, publication)
 		}
 	}
 	listed = joinedByKey(listed, decisions)
