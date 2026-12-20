@@ -484,8 +484,10 @@ Her third answer, `set-aside`, is for an entry that cannot be handed back
 whatever the cause, such as a run whose own record refuses what a hand-back
 writes. It writes only the queue's record of the entry and never the run's: the
 run keeps its approved commit, its checks and its approval as they stand, and
-comes to her docket as a stopped run naming that commit, and the work item gets
-a note saying who set the entry aside and why. It is refused for an entry that
+comes to her docket as an entry of its own naming that commit, kept under the
+run's name as a stopped run's entry is. An earlier stop of the same run stays a
+separate entry beside it, and a decision on either stays with the one it was
+made on. The work item gets a note saying who set the entry aside and why. It is refused for an entry that
 is not the head, one the queue does not have, and one whose approved commit the
 target already holds, which is recorded as landed instead. `yoyo status` and the
 dashboard show the entry as set aside, with who set it aside and why.

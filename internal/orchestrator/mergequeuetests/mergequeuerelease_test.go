@@ -275,6 +275,12 @@ func TestTheDevelopmentManagerSetsAsideTheHeadEntryWritingNothingToItsRun(t *tes
 		!strings.Contains(listed.Failure, f.Entry.ApprovedHead) || !strings.Contains(listed.Failure, testharness.ReleasedBy) || !strings.Contains(listed.Failure, reason) {
 		t.Fatalf("docket entry = %#v, want the stopped run naming its approved commit, who set it aside, and why", listed)
 	}
+	// It is marked as the set-aside of this queue entry and carries no stop, so
+	// the listing never takes it for one of the run's stops.
+	if listed.SetAside == nil || listed.SetAside.EntryID != f.Entry.EntryID || listed.SetAside.By != testharness.ReleasedBy || listed.Stop != nil ||
+		listed.Key != triage.Key(triage.ClassStoppedRun, f.Entry.RunID) {
+		t.Fatalf("docket entry = %#v, want it keyed on the run and marked as the set-aside of entry %s", listed, f.Entry.EntryID)
+	}
 	if note := f.Tracker.Item.Notes; !strings.Contains(note, testharness.ReleasedBy) || !strings.Contains(note, reason) || f.Tracker.Blocked {
 		t.Fatalf("work item notes %q, blocked %t; want a note saying who set it aside and why", note, f.Tracker.Blocked)
 	}
