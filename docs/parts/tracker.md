@@ -32,7 +32,7 @@ The harness keeps its work items in Beads, a tracker that stores them in a datab
 
 It does five things:
 
-- Reads one item at a time, and lists the unfinished items and the ready items.
+- Reads one item at a time, lists the unfinished items and the ready items, and searches for the items started from one intake message by the number their origin carries.
 - Writes to items: status, labels, notes, claims, prices, the mark saying which revision an item was closed on, origins, and an item's place first in line.
 - Takes exports of the store into the repository, so a worktree and a commit carry the work items as they stand.
 - Brings in rows exported on another machine.

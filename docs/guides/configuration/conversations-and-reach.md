@@ -528,8 +528,8 @@ messages from a source such as a Slack channel so that a matching message can
 start work under a written rule
 ([the design](../../designs/scheduled-message-intake.md)). **In this build a
 watching session runs each query on its schedule, writes down every message it
-returns, and has the message reader decide about each one; nothing starts work
-from a decision, or asks anybody about a message, yet.** A project that says nothing has no queries, and its
+returns, has the message reader decide about each one, and admits one work item
+for each decision to start; nothing asks anybody about a message yet.** A project that says nothing has no queries, and its
 configuration and its revision are exactly what they were before the key
 existed.
 
@@ -695,8 +695,8 @@ that might apply.
 - **The limits.** A pass reads at most `messages_per_run` messages, and a query
   at most `messages_per_day` in a day (days are counted in UTC); the rest stay
   recorded and unread, and are read oldest first on later passes. A message a
-  limit held back that is still unread seven days after it was recorded ends as
-  ignored, with the reason over the daily limit, and one warning that day goes
+  limit held back that is still unread, or decided to start and not started,
+  seven days after it was recorded ends as ignored, with the reason over the daily limit, and one warning that day goes
   to the Lead Product Manager. A day on which a pass found your `yoyo pause` or
   the intake hold on does not count toward the seven.
 - **What stops it.** Your `yoyo pause` stops every reading before it starts,
@@ -709,8 +709,49 @@ that might apply.
 
 What the reader decided, with its reason and question, is kept on this
 machine's intake record and is never handed to a role, because it is written
-from the message. **Starting work from a decision, and putting a question to
-anybody, are later pieces of the design and are not built yet.**
+from the message. **Putting a question to anybody is a later piece of the
+design and is not built yet**: a decision to ask is kept on the record.
+
+### Starting work from a decision
+
+A decision to start admits one work item to the backlog, in the same pass, as
+work the harness files itself under the rule, which is the Lead Product
+Manager's standing decision to admit that kind of work.
+
+- **Everything about the item comes from the rule.** Its title, type, priority
+  and label are the rule's; its description says the rule, the rules document
+  and the commit it was read at, what the rule covers, its done criteria and
+  its workflow; its notes record the rule's goal as the goal it serves. Its
+  origin names the rule, the rules commit and the message's short number, and
+  `yoyo` shows it as filed by the harness itself, admitted by the Lead Product
+  Manager, from that intake message. Nothing the message said, and neither the
+  source's identifier for it nor its link, is written to the tracker.
+- **The holds.** While the intake hold or the intake brake is on, nothing is
+  admitted from a rule: the decision waits, the query keeps reading, and the
+  first pass after the hold lifts starts it. Your `yoyo pause` stops it too.
+  Once admitted, the item is pulled like any other.
+- **The day's limit.** A query starts at most `starts_per_day` items a day.
+  A decision past that is kept, costs no second reading, and starts on a later
+  day, oldest first.
+- **Made once.** An attempt is written to the intake record before the tracker
+  is asked to create the item. If the harness stops before it records the item
+  it made, the next pass searches the tracker for an item carrying the
+  message's number, closed ones included, and creates one only if there is
+  none.
+- **What can stop it.** The readiness checks the scheduler asks of every item
+  are asked of the item first; an item they refuse ends the message as could
+  not start, and one warning, holding no message text, goes to the Lead Product
+  Manager. A rule the rules document no longer holds, or now refuses (for
+  example because its goal has ended), starts nothing: the message waits for
+  the rule, and the Lead Product Manager is told once.
+- **What the run is given.** When a run of the item starts, its developer and
+  its reviewer are given the message's sender, time and text from this
+  machine's intake record, marked as untrusted text from outside, with the
+  values the harness holds as secrets removed. If the record cannot be read
+  there, the run is told so. A developer run of such an item holds no MCP
+  tool, whatever its agent's `mcp_tools` names.
+- **Landing** follows the project's merge policy unchanged: where a person
+  merges pull requests, the change waits for one.
 
 ## Slack review threads
 

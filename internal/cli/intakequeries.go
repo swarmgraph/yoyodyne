@@ -10,11 +10,13 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/intakerules"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/readiness"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/spend"
@@ -67,7 +69,10 @@ func intakeQueriesFrom(parts components) orchestrator.ScheduleIntake {
 	var reader *intake.Reader
 	if parts.intake != nil && parts.spend != nil {
 		reader = &intake.Reader{Config: cfg, Records: records, Hold: parts.holds, IntakeHold: parts.intake,
-			Rules: intakeRulesSource(parts), Launch: messageReaderLaunch(parts), Attribution: passFailureAttribution(cfg)}
+			Rules: intakeRulesSource(parts), Launch: messageReaderLaunch(parts), Attribution: passFailureAttribution(cfg),
+			// A decision to start admits its item in the harness's own tracker,
+			// after the readiness checks the scheduler asks of every item.
+			Tracker: parts.tracker(), Readiness: intakeReadiness(parts.repository)}
 	}
 	// The store is assigned only when there is one, since a nil store in the
 	// interface reads as set.
@@ -79,6 +84,37 @@ func intakeQueriesFrom(parts components) orchestrator.ScheduleIntake {
 		}
 	}
 	return intakeQueries{runner: runner, reader: reader}
+}
+
+// intakeMessagesFrom is the intake record a run reads the message an item was
+// started from out of, or nil for a project that declares no intake query. It
+// is returned as an interface, nil as a value, for the reason
+// intakeQueriesFrom's is.
+func intakeMessagesFrom(parts components) orchestrator.IntakeMessages {
+	if !parts.config.Intake.Declared() {
+		return nil
+	}
+	records, err := intake.NewRecords(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	return records
+}
+
+// intakeReadiness is the readiness checks the scheduler asks of an item before
+// it is pulled (readiness.ReadWith), asked of the item a rule describes before
+// it is admitted: what the item says it needs, read against the repository
+// as it stands. What they find unmet is the refusal, in their own words.
+func intakeReadiness(repository string) intake.Readiness {
+	return func(candidate beads.WorkItem) string {
+		// What could not be read refuses nothing, as at a pull: only what was
+		// read and found unmet does.
+		reading, _ := readiness.Read(candidate, &readiness.Repository{Root: repository})
+		if len(reading.Unmet) == 0 {
+			return ""
+		}
+		return readiness.Describe(reading.Unmet)
+	}
 }
 
 // intakeRulesSource reads a query's rules document as the branch the

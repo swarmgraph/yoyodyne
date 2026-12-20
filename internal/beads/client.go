@@ -199,6 +199,13 @@ const (
 	originReportKey     = "yoyodyne_origin_report"
 	originReportedByKey = "yoyodyne_origin_reported_by"
 	originDirectiveKey  = "yoyodyne_origin_directive"
+	// The intake keys say an item was started from a message under an intake
+	// rule (domain.WorkItemOrigin.FromMessage). The message key is what a
+	// restarted harness searches for before it creates an item for a message a
+	// second time (ListFromIntakeMessage).
+	originIntakeRuleKey    = "yoyodyne_origin_intake_rule"
+	originIntakeCommitKey  = "yoyodyne_origin_intake_commit"
+	originIntakeMessageKey = "yoyodyne_origin_intake_message"
 )
 
 // originEntries is the metadata an origin is written as. A key whose value is
@@ -213,6 +220,10 @@ func originEntries(origin domain.WorkItemOrigin) map[string]string {
 		originReportKey:     strings.TrimSpace(origin.Report),
 		originReportedByKey: string(origin.ReportedBy),
 		originDirectiveKey:  strings.TrimSpace(origin.Directive),
+
+		originIntakeRuleKey:    strings.TrimSpace(origin.IntakeRule),
+		originIntakeCommitKey:  strings.TrimSpace(origin.IntakeRulesCommit),
+		originIntakeMessageKey: strings.TrimSpace(origin.IntakeMessage),
 	}
 	for key, value := range entries {
 		if value == "" {
@@ -232,6 +243,10 @@ func originIn(metadata map[string]json.RawMessage) domain.WorkItemOrigin {
 		Report:     metadataString(metadata, originReportKey),
 		ReportedBy: domain.AgentRole(metadataString(metadata, originReportedByKey)),
 		Directive:  metadataString(metadata, originDirectiveKey),
+
+		IntakeRule:        metadataString(metadata, originIntakeRuleKey),
+		IntakeRulesCommit: metadataString(metadata, originIntakeCommitKey),
+		IntakeMessage:     metadataString(metadata, originIntakeMessageKey),
 	}
 }
 
@@ -865,6 +880,39 @@ func (c Client) ListUnfinished(ctx context.Context) ([]WorkItem, error) {
 	c.recordListing(ctx, err)
 	return items, err
 }
+
+// ListFromIntakeMessage reports every item, closed included, whose origin names
+// the intake message with this number. It is the search a restarted harness
+// makes before it creates an item for a message whose start it had decided and
+// not recorded as made (docs/designs/scheduled-message-intake.md, section 2):
+// one bd listing narrowed by the origin's metadata key, read as List reads
+// every status otherwise. TestIntakeMessageListingConformance pins the filter
+// against bd itself.
+func (c Client) ListFromIntakeMessage(ctx context.Context, number string) ([]WorkItem, error) {
+	number = strings.TrimSpace(number)
+	if !intakeNumberPattern.MatchString(number) {
+		return nil, fmt.Errorf("invalid intake message number %q", number)
+	}
+	items, err := c.listPatiently(ctx, []string{everyStatus, "--metadata-field=" + originIntakeMessageKey + "=" + number})
+	c.recordListing(ctx, err)
+	if err != nil {
+		return nil, err
+	}
+	// The listing is narrowed by bd; what it answers is read again here, so an
+	// older bd that ignored the filter could never make one message's search
+	// find every item.
+	var found []WorkItem
+	for _, item := range items {
+		if item.Origin.IntakeMessage == number {
+			found = append(found, item)
+		}
+	}
+	return found, nil
+}
+
+// intakeNumberPattern is an intake message's number: lower-case hex digits
+// (intake.MessageNumber), so it is safe on a bd command line.
+var intakeNumberPattern = regexp.MustCompile(`^[0-9a-f]{1,64}$`)
 
 // ListClosedSince reports the closed items bd last changed after since, which
 // is every item closed after it and every closed item edited after it. It is

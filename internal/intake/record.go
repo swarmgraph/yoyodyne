@@ -12,11 +12,14 @@
 //
 // The message reader then reads what a query recorded (reader.go): a session
 // the harness starts outside the six roles, whose one decision about each
-// message is recorded here. Nothing here starts work or asks anybody anything:
-// those are later pieces of the same design. What this package settles is that
-// every message a query returns is written down once, that the query keeps
-// moving forward whatever its source does, and that each message is read
-// within the query's limits and decided once.
+// message is recorded here. A decision to start then admits one work item
+// through ordinary admission, with everything about the work taken from the
+// rule and nothing from the message (start.go). Nothing here asks anybody
+// anything: that is a later piece of the same design. What this package
+// settles is that every message a query returns is written down once, that the
+// query keeps moving forward whatever its source does, that each message is
+// read within the query's limits and decided once, and that a decision to start
+// admits at most one item.
 package intake
 
 // The intake record (record.go). Everything is one stream of lines, appended
@@ -110,6 +113,15 @@ const (
 	// KindLimitWarned is the one warning of the day that messages ended as
 	// ignored over the daily limit.
 	KindLimitWarned Kind = "limit_warned"
+	// KindStarting is an attempt to admit the item a decision to start names,
+	// written before the tracker is asked to create it, so a restart knows to
+	// search for an item carrying the message's number before creating one
+	// (start.go).
+	KindStarting Kind = "starting"
+	// KindStartWaiting is a decision to start whose rule cannot be used under
+	// the rules as last read, reported once to the Lead Product Manager; the
+	// message waits for the rule.
+	KindStartWaiting Kind = "start_waiting"
 	// KindRules is a change in whether the query's rules document stands
 	// reported as unreadable, with the commit it was reported at.
 	KindRules Kind = "rules"
@@ -160,6 +172,12 @@ type Ending string
 const (
 	// EndingIgnored is a message that will not be read.
 	EndingIgnored Ending = "ignored"
+	// EndingStarted is a message whose decision to start admitted its item,
+	// which the ended line names.
+	EndingStarted Ending = "started"
+	// EndingCouldNotStart is a message whose decision to start the readiness
+	// checks refused, with the reason they gave.
+	EndingCouldNotStart Ending = "could_not_start"
 )
 
 // ReasonSenderNotListed is why a message from a sender the query does not list
@@ -215,6 +233,8 @@ type Line struct {
 	Model    string `json:"model,omitempty"`
 	// Decided is what a decided line decided.
 	Decided *Decided `json:"decided,omitempty"`
+	// Item is, on an ended line for a started message, the item it started.
+	Item string `json:"item,omitempty"`
 	// RulesReported is, on a rules line, the commit the query's rules document
 	// was reported unreadable at, and empty once it reads again.
 	RulesReported string `json:"rules_reported,omitempty"`
@@ -287,6 +307,19 @@ type Recorded struct {
 	StartDays []string
 	// Decided is the decision its reading came to, and nil while it has none.
 	Decided *Decided
+	// Item is the work item a decision to start admitted, once it has.
+	Item string
+	// StartAttempts is how many times the item a decision to start names was
+	// about to be created, and StartReported says a rule that could not be used
+	// was reported for it.
+	StartAttempts int
+	StartReported bool
+}
+
+// AwaitingStart reports a message decided to start whose item has not been
+// admitted, and whose handling has not ended.
+func (r Recorded) AwaitingStart() bool {
+	return r.Ending == "" && r.Decided != nil && r.Decided.Decision == DecisionStart
 }
 
 // Waiting reports a message still to be read: one from a listed sender whose
@@ -333,6 +366,9 @@ type QueryState struct {
 	// RulesReported is the commit the rules document stands reported
 	// unreadable at, and empty while no such report stands.
 	RulesReported string
+	// StartsByDay is how many items the query's messages started on each day,
+	// by Day, which starts_per_day is held against.
+	StartsByDay map[string]int
 }
 
 // Window is a stretch of time a query asked for.
@@ -431,7 +467,7 @@ func (s *State) apply(line Line) {
 		if line.Message.Ending == EndingIgnored && line.Message.EndingReason == ReasonSenderNotListed {
 			query.Ignored++
 		}
-	case KindReaderStarted, KindDecided, KindEnded:
+	case KindReaderStarted, KindDecided, KindEnded, KindStarting, KindStartWaiting:
 		if line.Message == nil {
 			return
 		}
@@ -453,7 +489,18 @@ func (s *State) apply(line Line) {
 		case KindEnded:
 			if existing.Ending == "" {
 				existing.Ending, existing.EndingReason = line.Message.Ending, line.Message.EndingReason
+				existing.Item = line.Item
+				if line.Message.Ending == EndingStarted {
+					if query.StartsByDay == nil {
+						query.StartsByDay = map[string]int{}
+					}
+					query.StartsByDay[Day(line.At)]++
+				}
 			}
+		case KindStarting:
+			existing.StartAttempts++
+		case KindStartWaiting:
+			existing.StartReported = true
 		}
 	case KindReaderHeld:
 		if query.HeldDays == nil {

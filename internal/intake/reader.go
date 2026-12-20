@@ -18,14 +18,14 @@ package intake
 //     a rule the document does not hold is unreadable, like one that does not
 //     decode. An unreadable reply is tried once more, and a second becomes the
 //     harness's own question.
-//   - What the reader decides is recorded and nothing more: starting work and
-//     putting questions to anybody are later pieces of the design, and the
-//     reader's reason and question, which are written from the message, are
-//     never delivered to a role.
+//   - What the reader decides is recorded. A decision to start then admits its
+//     item (start.go); putting questions to anybody is a later piece of the
+//     design, and the reader's reason and question, which are written from the
+//     message, are never delivered to a role.
 //   - A query reads at most messages_per_run messages in one pass and
 //     messages_per_day in one day; the rest stay recorded and unread, oldest
-//     first. One still unread seven counted days after a limit held it back
-//     ends as ignored, over the daily limit, with one warning a day to the Lead
+//     first. One still unread, or decided to start and not yet started, seven
+//     counted days after a limit held it back ends as ignored, over the daily limit, with one warning a day to the Lead
 //     Product Manager. A day on which a pass found the operator's pause or the
 //     intake hold on does not count.
 //
@@ -39,7 +39,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -156,6 +155,12 @@ type Reader struct {
 	IntakeHold IntakeHold
 	Rules      RulesSource
 	Launch     Launch
+	// Tracker is where a decision to start admits its item, and Readiness the
+	// checks asked of that item first (start.go). A nil Tracker starts nothing,
+	// and every decision to start is kept until a pass that has one; a nil
+	// Readiness refuses nothing.
+	Tracker   StartTracker
+	Readiness Readiness
 	// Notes is where the harness's own warnings are filed, under Attribution's
 	// product, repository and build. Nil files none.
 	Notes       mcpcall.Notes
@@ -175,6 +180,10 @@ type ReadResult struct {
 	Starts, Decided, Questions, Ended int
 	// Waiting is how many messages the limits left unread.
 	Waiting int
+	// Started is how many items decisions to start admitted, CouldNotStart how
+	// many such messages the readiness checks ended, and StartsWaiting how many
+	// decisions to start wait for the hold, the day's limit or their rule.
+	Started, CouldNotStart, StartsWaiting int
 	// Reason says, in words, why the pass stopped short where it did.
 	Reason string
 }
@@ -266,7 +275,12 @@ func (p *readerPass) do(ctx context.Context) error {
 		p.result.Reason = "the rules document cannot be read as rules, so the messages wait until it can"
 		return errors.Join(p.problems...)
 	}
-	return errors.Join(append(p.problems, p.readWaiting(ctx))...)
+	if err := p.readWaiting(ctx); err != nil {
+		return errors.Join(append(p.problems, err)...)
+	}
+	// What this pass decided to start is started in this pass, within the
+	// holds and the day's limit.
+	return errors.Join(append(p.problems, p.startDecided(ctx))...)
 }
 
 // readWaiting reads the query's waiting messages, oldest first, within its
@@ -313,16 +327,7 @@ func (p *readerPass) waiting() []*Recorded {
 			waiting = append(waiting, message)
 		}
 	}
-	sort.Slice(waiting, func(i, j int) bool {
-		a, b := waiting[i], waiting[j]
-		if !a.SentAt.Equal(b.SentAt) {
-			return a.SentAt.Before(b.SentAt)
-		}
-		if !a.RecordedAt.Equal(b.RecordedAt) {
-			return a.RecordedAt.Before(b.RecordedAt)
-		}
-		return a.Number < b.Number
-	})
+	sortOldestFirst(waiting)
 	return waiting
 }
 
@@ -380,11 +385,20 @@ func (p *readerPass) decide(message Recorded, decided Decided) error {
 }
 
 // expire ends as ignored every waiting message a limit held back that has
-// waited seven counted days since it was recorded, and files one warning a
-// day for the Lead Product Manager while any do.
+// waited seven counted days since it was recorded, unread or decided to start
+// and not started, and files one warning a day for the Lead Product Manager
+// while any do. A start waiting for its rule is not held back by a limit, and
+// does not end this way.
 func (p *readerPass) expire() error {
 	ended := 0
-	for _, message := range p.waiting() {
+	held := p.waiting()
+	for _, message := range p.awaitingStart() {
+		// One whose item may already have been made is searched for, never ended.
+		if !message.StartReported && message.StartAttempts == 0 {
+			held = append(held, message)
+		}
+	}
+	for _, message := range held {
 		recorded := Day(message.RecordedAt)
 		if !limitedSince(p.standing.LimitedDays, recorded) || countedDays(recorded, p.today, p.standing.HeldDays) < WaitingDays {
 			continue
@@ -403,7 +417,7 @@ func (p *readerPass) expire() error {
 	}
 	entry := report.Entry{Severity: report.SeverityWarning, For: domain.RoleProductManager, Message: fmt.Sprintf(
 		"Intake query %s ended %d messages as ignored today, over the daily limit: each waited %d days, not counting days the harness was paused or new work was held, "+
-			"without being read, because more messages arrived than the query's limits under intake.queries.%s.limits let it read. They stay on this machine's intake record with that reason, "+
+			"without being read, or decided to start and not started, because more messages arrived than the query's limits under intake.queries.%s.limits let it read or start. They stay on this machine's intake record with that reason, "+
 			"and no further warning is filed today. If this goes on, the limits may be too low for how many messages arrive, and only the operator can change them.",
 		p.name, ended, WaitingDays, p.name)}
 	if p.file(entry, "intake-limit:"+p.name+"@"+p.today) {
