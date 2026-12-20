@@ -191,9 +191,14 @@ type RerunRuns interface {
 // that is happening, which reads exactly like the silence the finding exists to
 // end.
 //
+// LockCounters reads the record under the item's triage lock, which every
+// decision about the item is recorded under; the re-run holds it while it
+// confirms its decision still stands and takes its claim (claimStanding).
+//
 // It is satisfied by runstate.TriageStore.
 type RerunDecisions interface {
 	Counters(workItemID string) (runstate.TriageCounters, error)
+	LockCounters(ctx context.Context, workItemID string) (runstate.TriageCounters, func(), error)
 	ClearCarryOut(ctx context.Context, workItemID, runID string, at time.Time) (runstate.TriageCounters, error)
 }
 
@@ -554,7 +559,7 @@ func (r Rerunner) Rerun(ctx context.Context, request RerunRequest) (RerunResult,
 		result.SupersededClaim = note
 	}
 
-	claimed, err := r.Reruns.Claim(ctx, runstate.Rerun{
+	claimed, err := r.claimStanding(ctx, entry, decision, runstate.Rerun{
 		DocketKey:  entry.Key,
 		PriorRunID: entry.RunID,
 		WorkItemID: entry.WorkItemID,
@@ -971,6 +976,47 @@ func (r Rerunner) decided(entry triage.Entry) (decided runstate.TriageCounters, 
 			counters.Reruns, entry.WorkItemID, len(claimed))
 	}
 	return counters, len(claimed), recorded, nil
+}
+
+// claimStanding takes the stoppage's one re-run claim only while the decision
+// this carry-out read is still the one standing about the run, matched by
+// decision and by when it was decided.
+//
+// decided reads the record without the item's triage lock, and a decision can
+// replace this one between that reading and the claim. A decision that replaces
+// a re-run nothing has claimed gives the re-run's allowance back
+// (runstate.TriageStore.settleReplacedRerun, asked under the same lock), so a
+// claim taken after it would start a run on a decision that no longer stands and
+// leave the item one re-run more than it was allowed. Holding the lock from the
+// confirmation through the claim makes the two one act against every decision:
+// one recorded first is found here and nothing starts, and one recorded after
+// finds the claim and keeps the allowance spent.
+//
+// The item's triage lock is taken before the stopped run's own claim lock, which
+// RerunStore.Claim takes; nothing takes them the other way round. It is released
+// before anything else here writes the item's triage record, since that write
+// takes the same lock.
+//
+// A replaced decision is refused as superseded. The refusal is recorded against
+// the decision this carry-out read, so it does not hold back the one that
+// replaced it.
+func (r Rerunner) claimStanding(ctx context.Context, entry triage.Entry, read runstate.TriageDecision, claim runstate.Rerun) (runstate.Rerun, error) {
+	counters, release, err := r.Decisions.LockCounters(ctx, entry.WorkItemID)
+	if err != nil {
+		return runstate.Rerun{}, unspentRefusal(fmt.Errorf("lock what triage has recorded about %s to confirm the re-run decided about run %s still stands: %w", entry.WorkItemID, entry.RunID, err))
+	}
+	defer release()
+	standing, found := counters.DecisionOf(entry.RunID)
+	if !found || standing.Decision != read.Decision || !standing.DecidedAt.Equal(read.DecidedAt) {
+		now := "nothing is recorded about it now"
+		if found {
+			now = fmt.Sprintf("the decision standing now is %q, %s", standing.Decision, standing.Cite())
+		}
+		return runstate.Rerun{}, permanentCarryOut(triage.CarryOutDecisionSuperseded, fmt.Errorf(
+			"the re-run %s about the stoppage of run %s was replaced before its run started, so no run was started and nothing was claimed: %s",
+			read.Cite(), entry.RunID, now))
+	}
+	return r.Reruns.Claim(ctx, claim)
 }
 
 // unspentRefusal says what a refusal made before the claim cost the stoppage,
@@ -1517,7 +1563,9 @@ func (result *RerunResult) note(problem string) {
 // write is made under a context detached from the action's own, for the reason
 // every record written as a run starts is: a shutdown that lands here cancels the
 // very context the action ran under.
-func clearCarryOutFinding(ctx context.Context, decisions RerunDecisions, workItemID, runID string, at time.Time) string {
+func clearCarryOutFinding(ctx context.Context, decisions interface {
+	ClearCarryOut(ctx context.Context, workItemID, runID string, at time.Time) (runstate.TriageCounters, error)
+}, workItemID, runID string, at time.Time) string {
 	write, stopWriting := recordContext(ctx)
 	defer stopWriting()
 	if _, err := decisions.ClearCarryOut(write, workItemID, runID, at); err != nil {

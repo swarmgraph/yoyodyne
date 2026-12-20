@@ -312,7 +312,14 @@ recorded whether or not the harness acts on it, which is the same direction
 every counter here fails in: an attempt nobody took rather than one nobody
 counted. The one exception is a re-run that a later decision about the same
 stopped run replaces before the harness started it: its re-run is given back to
-the item, and the same re-run decided again spends nothing more. What triage changed is that stopped work is decided by the role that
+the item, and the same re-run decided again spends nothing more. The harness
+checks, as it takes the re-run, that the decision it is carrying out is still
+the one standing about that run, decided at the same time, and no decision can
+be recorded about the item while it checks. So a re-run replaced at the moment
+it would have started starts nothing: the refusal is written against the
+replaced decision as `decision-superseded`, and the item is not given a re-run
+it was not allowed. A decision recorded once the re-run has been taken finds it
+started, and its re-run stays spent. What triage changed is that stopped work is decided by the role that
 owns it, the decision is durable on the item, and it reaches you only when the
 development manager judged it had to.
 
