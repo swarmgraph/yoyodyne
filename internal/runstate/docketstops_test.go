@@ -312,6 +312,8 @@ func TestARunWhoseRecordCannotBeReadStaysListedMarkedUnreadable(t *testing.T) {
 // as the run stopped, and the second once a decision settled the first and the
 // run stopped again. So with the record gone the latest stop is still listed,
 // undecided, rather than the run reading as settled by the first stop's repair.
+// (The harness writing that second line is the orchestrator's
+// TestASecondStopKeepsItsLineSoAnUnreadableRecordLeavesItListed.)
 func TestAnEntryWhoseRunsOtherFilesWereCleanedUpIsStillListed(t *testing.T) {
 	t.Parallel()
 	stopped := time.Date(2026, 8, 14, 13, 0, 0, 0, time.UTC)
@@ -344,9 +346,19 @@ func TestAnEntryWhoseRunsOtherFilesWereCleanedUpIsStillListed(t *testing.T) {
 		}
 		now := stopped.Add(2 * time.Hour)
 		stops := stopsOf(run.list(t, now), run.state.RunID)
-		if len(stops) != 2 || stops[0].RunUnreadable != "" || !stops[0].Undecided(now) ||
-			stops[1].Closed == nil || stops[1].Closed.Decision != TriageDecisionRepair {
-			t.Fatalf("record gone %t: stops = %+v, want both listed, the latest undecided and the first carrying its repair", recordGone, stops)
+		if len(stops) == 0 || stops[0].RunUnreadable != "" || !stops[0].Undecided(now) ||
+			!stops[0].RecordedAt.After(stopped.Add(time.Hour)) {
+			t.Fatalf("record gone %t: stops = %+v, want the latest stop listed first and undecided", recordGone, stops)
+		}
+		// With the record there, both stops are listed, the first carrying its
+		// repair. With it gone, the lines alone list one entry per key, the
+		// latest stop, as they always have; the settled first stop asks nothing.
+		want := 2
+		if recordGone {
+			want = 1
+		}
+		if len(stops) != want || (!recordGone && (stops[1].Closed == nil || stops[1].Closed.Decision != TriageDecisionRepair)) {
+			t.Fatalf("record gone %t: stops = %+v, want %d listed", recordGone, stops, want)
 		}
 	}
 }
