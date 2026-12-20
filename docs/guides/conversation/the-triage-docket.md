@@ -39,7 +39,7 @@ The development manager is given one more thing: the **triage docket**, the work
 that has stopped moving. It reaches that conversation the way the backlog
 reaches the Lead Product Manager's — carried in the context rather than by you
 noticing something went quiet. What she is shown is a window onto it, described
-below: the live entries, one per stopped run, every stoppage nobody has decided
+below: the live entries, one per stop of a run, every stoppage nobody has decided
 before any she has, oldest first with anything critical ahead, and a count of
 what did not fit.
 
@@ -165,7 +165,16 @@ compares the two: work that stopped after the decision about it goes back on the
 docket with the blocker it stopped on this time — and is delivered into her
 conversation by the watching pass as the first stoppage was, since the record of
 that delivery is about the stoppage it delivered and not the run — and work
-nothing has happened to since stays settled. **A decision to `wait` is the one that lapses rather than
+nothing has happened to since stays settled. Each stop of a run is its own
+entry, worked out from the run's own record of its stops: a run that stopped,
+was taken up again and stopped again is two entries, and a decision or wait is
+joined to the stop it was made about, so a wait on the first stop leaves the
+second listed. A stop a line on the docket and the run's record both hold is
+listed once. Each says when it stopped, in your local time with the zone, and
+how long it has waited since. A run whose record cannot be read is still listed
+from the docket's own line, saying its record could not be read and why.
+Listing the docket writes nothing, to the docket or to any run's record.
+**A decision to `wait` is the one that lapses rather than
 settling anything**: it says nothing is to be done yet — the forge still has the
 merge, or the stopped run is waiting on something that moves without her — so
 the entry comes back once it has been sitting there for another
