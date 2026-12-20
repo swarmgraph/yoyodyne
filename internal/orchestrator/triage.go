@@ -734,10 +734,13 @@ func docketLinesOf(docket Docket) ([]triage.Entry, error) {
 
 func docketStanding(entries []triage.Entry) standingDocket {
 	standing := make(standingDocket, len(entries))
+	latest := make(map[string]time.Time, len(entries))
 	for _, entry := range entries {
-		// A listing with several stops under a key lists its latest first
-		// (runstate's DocketStore.List), and that stop is what the key stands at.
-		if _, seen := standing[entry.Key]; !seen {
+		// A key can carry several entries: several stops of one run, or a stop
+		// and a merge queue set-aside of it, which stand apart. The latest is
+		// what the key stands at.
+		if at, seen := latest[entry.Key]; !seen || entry.RecordedAt.After(at) {
+			latest[entry.Key] = entry.RecordedAt
 			standing[entry.Key] = entry.Closed
 		}
 	}
@@ -1142,14 +1145,16 @@ func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopR
 // RecordSetAsideRun dockets the run of a merge queue entry the development
 // manager set aside (orchestrator's setAsideStopped). Its record is read as it
 // stands and never written, so it still says the run succeeded with its change
-// approved, which is not a shape RecordStoppedRun dockets; the failure the
-// entry carries is the set-aside, naming who set it aside, why, and the
-// approved commit the run keeps.
-func (d Docketer) RecordSetAsideRun(state runstate.State, failure string) (bool, error) {
+// approved, which is not a shape RecordStoppedRun dockets. The entry is built
+// beside the docket's listing (runstate.SetAsideRunEntry), marked as a
+// set-aside so it is listed as an entry of its own and never as one of the
+// run's stops; what is added here is what the repository holds of the change
+// and what the item's triage record has spent.
+func (d Docketer) RecordSetAsideRun(state runstate.State, queued runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (bool, error) {
 	if err := d.validate(); err != nil {
 		return false, err
 	}
-	entry, err := d.stoppedRunEntryCarrying(state, d.now(), d.look(state), singleLine(failure, triage.MaxMessageBytes))
+	entry, err := d.joinedStoppedRunEntry(state, runstate.SetAsideRunEntry(state, d.now(), queued, handback), d.look(state))
 	if err != nil {
 		return false, err
 	}
@@ -2322,14 +2327,21 @@ func (d Docketer) requestedStop(state runstate.State) *triage.RequestedStop {
 // is its failure while it carries no blocker and did not die, which is not a
 // shape docketFailure reads, so the caller that dockets one says so itself.
 func (d Docketer) stoppedRunEntryCarrying(state runstate.State, now time.Time, found triage.Found, failure string) (triage.Entry, error) {
+	// What the run's record says is built beside the docket's listing
+	// (runstate.StoppedRunEntry); what is added here is what the repository holds
+	// of the change and what the item's triage record has spent.
+	return d.joinedStoppedRunEntry(state, runstate.StoppedRunEntry(state, now, failure), found)
+}
+
+// joinedStoppedRunEntry adds to a stopped run's entry, as runstate built it
+// from the run's record, what is read from outside that record: what the
+// repository holds of the change, the item's counters, whether the session can
+// be carried on, and the run's document, and validates the result.
+func (d Docketer) joinedStoppedRunEntry(state runstate.State, entry triage.Entry, found triage.Found) (triage.Entry, error) {
 	counters, err := d.recordedCounters(state, publicationRearms{})
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	// What the run's record says is built beside the docket's listing
-	// (runstate.StoppedRunEntry); what is added here is what the repository holds
-	// of the change and what the item's triage record has spent.
-	entry := runstate.StoppedRunEntry(state, now, failure)
 	entry.Artifacts.Found = &found
 	// Whether the session this run stopped in can simply be carried on is read
 	// from the same predicate the repair carry-out admits a stall by, so the

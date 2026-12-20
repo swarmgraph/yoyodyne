@@ -420,6 +420,18 @@ type RequestedStop struct {
 	SupersededBy string `json:"superseded_by,omitempty"`
 }
 
+// QueueSetAside is the merge queue entry a set-aside entry is about: the
+// queue it waited in, its place and identifier there, who set it aside, and
+// when. The entry identifier is what tells one set-aside of a run from
+// another, since a change readmitted and set aside again is a new queue entry.
+type QueueSetAside struct {
+	TargetBranch string    `json:"target_branch"`
+	Order        uint64    `json:"order"`
+	EntryID      string    `json:"entry_id"`
+	By           string    `json:"by"`
+	At           time.Time `json:"at"`
+}
+
 // Says is the stop in one sentence: who asked, when, and why.
 func (s RequestedStop) Says() string {
 	said := fmt.Sprintf("%s asked this run to stop at %s", strings.TrimSpace(s.By), s.At.UTC().Format(time.RFC3339))
@@ -1667,6 +1679,14 @@ type Entry struct {
 	// integration stop it is written into the entry, because the request is made
 	// before the run stops and so before the entry exists.
 	StopRequested *RequestedStop `json:"stop_requested,omitempty"`
+	// SetAside marks the entry for a merge queue run the development manager
+	// set aside, and names the queue entry she set aside. Such a run did not
+	// stop: its record still says it succeeded with its change approved, so the
+	// entry is its line, keyed on the run like a stopped run's, and listed as
+	// an entry of its own, never as one of the run's stops
+	// (docs/designs/stopped-runs-design.md, section 5). Lines written before
+	// the mark carry none.
+	SetAside *QueueSetAside `json:"set_aside,omitempty"`
 	// Cancelled is how a run that ended cancelled while it held its work item
 	// ended, and who or what cancelled it. It is empty on every other entry.
 	Cancelled string `json:"cancelled,omitempty"`
@@ -2117,6 +2137,20 @@ func (e Entry) Validate() error {
 		}
 		if e.Class != ClassStoppedRun {
 			problems = append(problems, fmt.Errorf("stop_requested: only a stopped run was asked to stop, and this entry is a %s", e.Class))
+		}
+	}
+	if e.SetAside != nil {
+		if strings.TrimSpace(e.SetAside.EntryID) == "" || strings.TrimSpace(e.SetAside.By) == "" || e.SetAside.At.IsZero() {
+			problems = append(problems, errors.New("set_aside: the queue entry, who set it aside, and when are required"))
+		}
+		if len(e.SetAside.By) > MaxMessageBytes || len(e.SetAside.TargetBranch) > MaxMessageBytes || len(e.SetAside.EntryID) > MaxKeyBytes {
+			problems = append(problems, fmt.Errorf("set_aside: a field is over its limit of %d bytes", MaxMessageBytes))
+		}
+		if e.Class != ClassStoppedRun {
+			problems = append(problems, fmt.Errorf("set_aside: only a merge queue run is set aside, which is listed beside its stops, and this entry is a %s", e.Class))
+		}
+		if e.Stop != nil {
+			problems = append(problems, errors.New("set_aside: a set-aside is not a stop of its run, so it carries none"))
 		}
 	}
 	// Each class is held to the evidence that makes it the thing it claims to

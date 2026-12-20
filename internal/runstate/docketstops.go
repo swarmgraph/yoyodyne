@@ -28,10 +28,13 @@ import (
 // stop from before stops were kept, and one written after the run ended some
 // other way than its last stop is about that ending, such as a merge queue run
 // set aside or a change landed with environments still to check: neither is a
-// stop on the record, and each is listed from its line.
+// stop on the record, and each is listed from its line. A line marked as a
+// merge queue set-aside (triage.Entry.SetAside) is about none of the run's
+// stops, whenever it was written; an older set-aside line, written before the
+// mark, is told apart by the moment rule above.
 func stopOfLine(state State, line triage.Entry) int {
 	stops := state.Stops
-	if len(stops) == 0 {
+	if len(stops) == 0 || line.SetAside != nil {
 		return -1
 	}
 	if line.Stop != nil {
