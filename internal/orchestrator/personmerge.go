@@ -173,10 +173,12 @@ func (r Reconciler) settlePersonMerge(ctx context.Context, answers forgeAnswers,
 		r.updateNotDue(maystart.UpdateForPerson, recorded)
 	default:
 		result.Found = PersonMergeOpen
-		// A repair the development manager decided is running on this request and
-		// will replace its head, so the request is not brought up to date under it.
-		if recorded.PersonMerge.RepairInFlight() {
-			result.Kept = fmt.Sprintf("a repair of pull request %d, decided from feedback on it, is running and will replace its head, so it is not brought up to date meanwhile", published.Number)
+		// A repair the development manager decided holds this request, running or
+		// stopped, and its run's work starts from this run's branch, so this run is
+		// never put back to push to the request under it
+		// (runstate.PersonMerge.RepairHoldsRequest).
+		if recorded.PersonMerge.RepairHoldsRequest() {
+			result.Kept = fmt.Sprintf("a repair of pull request %d, decided from feedback on it, holds the request and its branch, whether its run is running or has stopped, so this earlier run does not bring it up to date under the repair", published.Number)
 			return result
 		}
 		return r.updatePersonMerge(ctx, recorded, observed, result)

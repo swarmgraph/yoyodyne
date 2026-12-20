@@ -505,8 +505,8 @@ func (s State) WaitingOnAPersonsMerge() bool {
 		return false
 	}
 	// A later run of the item replaced this run's change on the request and waits
-	// on it now, and a decided repair running there is answering feedback itself.
-	if s.PersonMerge != nil && (s.PersonMerge.Superseded() || s.PersonMerge.RepairInFlight()) {
+	// on it now, and a decided repair holding the request answers feedback itself.
+	if s.PersonMerge != nil && (s.PersonMerge.Superseded() || s.PersonMerge.RepairHoldsRequest()) {
 		return false
 	}
 	published := s.PullRequest
