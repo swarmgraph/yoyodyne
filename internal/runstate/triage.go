@@ -737,6 +737,11 @@ type TriageStore struct {
 	// shared counts and records every spend through the team's shared records,
 	// and is nil with team mode off (sharedspends.go).
 	shared SharedSpends
+	// rerunStarted reports whether the harness has started the re-run one
+	// decision decided, read from the item's re-run claims. It is set by the run
+	// store that made this one and nil on a store made alone, which cannot tell
+	// and gives no re-run allowance back (settleReplacedRerun).
+	rerunStarted func(workItemID string, decision TriageDecision) bool
 }
 
 func NewTriageStore(root string, productID domain.ProductID) (*TriageStore, error) {
@@ -758,9 +763,10 @@ func NewTriageStore(root string, productID domain.ProductID) (*TriageStore, erro
 // having to be told the state root a second time.
 func (s *Store) Triage() *TriageStore {
 	return &TriageStore{
-		root:      filepath.Join(filepath.Dir(s.root), "triage"),
-		productID: s.productID,
-		shared:    s.sharedSpends,
+		root:         filepath.Join(filepath.Dir(s.root), "triage"),
+		productID:    s.productID,
+		shared:       s.sharedSpends,
+		rerunStarted: s.rerunStarted,
 	}
 }
 
@@ -1172,6 +1178,9 @@ func (s *TriageStore) GrantRepair(ctx context.Context, workItemID string, decisi
 		// to.
 		decided.Rounds = granted.Rounds
 		decided.Truncated = granted.Truncated
+		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided); err != nil {
+			return err
+		}
 		return counters.recordDecision(decided)
 	})
 	if err != nil {
@@ -1224,8 +1233,19 @@ func (s *TriageStore) RecordRerun(ctx context.Context, workItemID string, decisi
 		// spend, or it is refused for them — which is what yoyodyne-ifd.309 was.
 		// Nothing is saved on a refusal, so a decision recorded here and then
 		// refused below was never recorded.
+		//
+		// A re-run decided again in place of one the harness has not started is
+		// that same re-run, standing on what the first one spent, so it is
+		// recorded without asking the caps again (settleReplacedRerun).
+		carriedOver, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided)
+		if err != nil {
+			return err
+		}
 		if err := counters.recordDecision(decided); err != nil {
 			return err
+		}
+		if carriedOver {
+			return nil
 		}
 		// The caps as the operator's own recorded decisions leave them, for the
 		// reason a grant's are: this refusal is the one that deadlocked the
@@ -1335,7 +1355,14 @@ func (s *TriageStore) recordMergeRearm(ctx context.Context, workItemID, publicat
 		return TriageCounters{}, err
 	}
 	return s.update(ctx, workItemID, when, func(counters *TriageCounters) error {
+		// A re-run this re-arm replaces is settled only once nothing below can
+		// refuse the re-arm: settling pushes the re-run's return to the team's
+		// shared records, and a refusal after it would leave that return standing
+		// beside a re-run that still stands.
 		if made >= 0 && counters.RearmsOf(publication) > made {
+			if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided); err != nil {
+				return err
+			}
 			return counters.recordDecision(decided)
 		}
 		permitted := caps.Overridden(counters.Overrides)
@@ -1370,6 +1397,9 @@ func (s *TriageStore) recordMergeRearm(ctx context.Context, workItemID, publicat
 		// carries a total with no breakdown behind it, which the total must go on
 		// including.
 		counters.MergeRearms++
+		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &decided); err != nil {
+			return err
+		}
 		return counters.recordDecision(decided)
 	})
 }

@@ -1580,7 +1580,7 @@ func (s *Session) recordTriageDecision(ctx context.Context, workItemID string, d
 		if err != nil {
 			return triageSpend{}, err
 		}
-		return triageSpend{clause: keptStanding(decided, counters) + replacedStanding(counters)}, nil
+		return triageSpend{clause: keptStanding(decided, counters) + replacedStanding(decided, counters)}, nil
 	}
 	if s.options.Triage == nil {
 		return triageSpend{}, errors.New("no triage budget is wired to this conversation, so a repair, a re-run, or a re-arm cannot be bounded and was not recorded")
@@ -1604,6 +1604,12 @@ func (s *Session) recordTriageDecision(ctx context.Context, workItemID string, d
 		counters, err := s.options.Triage.RecordRerun(ctx, workItemID, decided)
 		if err != nil {
 			return triageSpend{}, err
+		}
+		if replaced, found := replacement(decided, counters); found && replaced.Allowance == runstate.RerunAllowanceCarriedOver {
+			return triageSpend{
+				clause: fmt.Sprintf("; it replaces the re-run you decided on this run at %s, which the harness had not started, so it stands on the re-run that one spent and nothing more is spent; %d re-run(s) of it are recorded",
+					replaced.DecidedAt.Local().Format("15:04 MST on January 2"), counters.Reruns),
+			}, nil
 		}
 		return triageSpend{
 			clause: fmt.Sprintf("; %d re-run(s) of it are now recorded", counters.Reruns),
@@ -1659,17 +1665,41 @@ func keptStanding(decided runstate.TriageDecision, counters runstate.TriageCount
 // clause she is told only that she is waiting, and reads the re-run as still
 // queued, waiting on a developer slot nothing is asking for. The store says what
 // it replaced (runstate.TriageCounters.Replaced).
-func replacedStanding(counters runstate.TriageCounters) string {
+//
+// Where what it replaced was a re-run the harness had not started, the re-run
+// allowance that re-run spent was given back (runstate.TriageReplacement), and
+// the clause says so: deciding the re-run again then needs no cap crossed.
+func replacedStanding(decided runstate.TriageDecision, counters runstate.TriageCounters) string {
+	returned, gaveBack := replacement(decided, counters)
+	gaveBack = gaveBack && returned.Allowance == runstate.RerunAllowanceGivenBack
 	if counters.Replaced == nil {
-		return ""
+		if !gaveBack {
+			return ""
+		}
+		return fmt.Sprintf("; this replaces the re-run you decided on run %s at %s, which the harness had not started, and the re-run it spent was given back to the item",
+			decided.RunID, returned.DecidedAt.Local().Format("15:04 MST on January 2"))
 	}
 	replaced := *counters.Replaced
 	what := "re-run"
 	if replaced.Decision == decisionRepair {
 		what = "repair"
 	}
-	return fmt.Sprintf("; this replaces the %s you decided on run %s at %s, which had not been carried out yet, so the harness will not carry it out. If you meant that %s to stand, decide it again",
+	said := fmt.Sprintf("; this replaces the %s you decided on run %s at %s, which had not been carried out yet, so the harness will not carry it out. If you meant that %s to stand, decide it again",
 		what, replaced.RunID, replaced.DecidedAt.Local().Format("15:04 MST on January 2"), what)
+	if gaveBack {
+		said += "; the re-run it spent was given back to the item, so deciding it again needs no cap crossed"
+	}
+	return said
+}
+
+// replacement is the re-run the decision just recorded replaced before the
+// harness started it, where the store recorded one on it.
+func replacement(decided runstate.TriageDecision, counters runstate.TriageCounters) (runstate.TriageReplacement, bool) {
+	recorded, found := counters.DecisionOf(decided.RunID)
+	if !found || recorded.Decision != decided.Decision || recorded.Replaces == nil {
+		return runstate.TriageReplacement{}, false
+	}
+	return *recorded.Replaces, true
 }
 
 // releasedRaise is what an item's parking said about an unmeetable raise at the

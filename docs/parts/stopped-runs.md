@@ -156,5 +156,5 @@ Run the project's Go tests for the run recovery, recovery, follow-up and triage 
 - **Unreachable is narrower than recoverable.** Only a connection that was never opened means nothing was asked of the remote. A connection that reset part way may have delivered the request before the reply was lost.
 - **Do not make release say applied.** It is refused on purpose. Giving back an item's claim is giving the item back, which is not built yet.
 - **A wait clears an outstanding continuation.** Otherwise the work session would take up a run that is meant to be waiting.
-- **Spending is not carrying out.** A decision spends the item's limits when it is recorded. A rerun that never ran is given back on the rerun record, not by editing the item's record by hand.
+- **Spending is not carrying out.** A decision spends the item's limits when it is recorded. A rerun replaced before it ran is given back by the replacing decision, not by editing the item's record by hand.
 - **A key is not a stop.** One run's key can carry a second stop after a repair. Compare when the stop was recorded with when the last decision was made.

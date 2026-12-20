@@ -310,7 +310,9 @@ carried out as they are recorded rather than by a pass, and neither spends
 anything. The budget is spent when the decision is
 recorded whether or not the harness acts on it, which is the same direction
 every counter here fails in: an attempt nobody took rather than one nobody
-counted. What triage changed is that stopped work is decided by the role that
+counted. The one exception is a re-run that a later decision about the same
+stopped run replaces before the harness started it: its re-run is given back to
+the item, and the same re-run decided again spends nothing more. What triage changed is that stopped work is decided by the role that
 owns it, the decision is durable on the item, and it reaches you only when the
 development manager judged it had to.
 
