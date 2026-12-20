@@ -2,6 +2,13 @@ package dashboard
 
 // Where a supplied bearer token lives, named once, and read from there.
 //
+// A token kept in a file is kept in the dashboard's folder under the harness's
+// services folder (runstate.DashboardSecretsFolder), which every session the
+// harness starts is refused, so no developer run, reviewer, or management role
+// can read a token and take the operator's acts with it
+// (docs/decisions/developer-runs-and-local-services.md). One an earlier build
+// kept in the product's state directory is moved there as it is read.
+//
 // Under the `generated` default the token is made at each start and printed
 // once, and nothing here is consulted. A token the operator supplied — because
 // the dashboard is bound outside loopback, where a token printed to one terminal
@@ -31,7 +38,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
@@ -53,23 +60,27 @@ func PersonTokenSecret(productID domain.ProductID, operator string) string {
 }
 
 // PersonTokenFile is where one person's file-sourced token lives, beside the
-// shared one under the product's state directory. Where it is not there, the
-// dashboard creates it as it reads who it accepts (internal/cli/dashboardaccess.go),
-// so nobody is asked to make it by hand.
+// shared one in the dashboard's folder under the services folder. Where it is
+// not there, the dashboard creates it as it reads who it accepts
+// (internal/cli/dashboardaccess.go), so nobody is asked to make it by hand.
 func PersonTokenFile(stateRoot string, productID domain.ProductID, operator string) string {
-	return filepath.Join(home.ProductDirectory(stateRoot, string(productID)), "dashboard."+operator+".token")
+	return filepath.Join(runstate.DashboardSecretsFolder(stateRoot, productID), PersonTokenFileName(operator))
 }
 
-// TokenFileName is the file a token is kept in under the product's state
-// directory, on a machine with no keychain or by an operator's choice.
+// PersonTokenFileName is one person's token file's name, without its folder.
+func PersonTokenFileName(operator string) string {
+	return "dashboard." + operator + ".token"
+}
+
+// TokenFileName is the file a token is kept in, on a machine with no keychain
+// or by an operator's choice.
 const TokenFileName = "dashboard.token"
 
-// TokenFile is where the file-sourced token lives: under the state root, in
-// the product's own directory beside its runs and conversations, so it is
-// outside the repository and belongs to this machine like everything else
-// there.
+// TokenFile is where the file-sourced token lives: in the dashboard's folder
+// under the harness's services folder, outside the repository and out of every
+// session's reach.
 func TokenFile(stateRoot string, productID domain.ProductID) string {
-	return filepath.Join(home.ProductDirectory(stateRoot, string(productID)), TokenFileName)
+	return filepath.Join(runstate.DashboardSecretsFolder(stateRoot, productID), TokenFileName)
 }
 
 // NewToken is a fresh token of the shape the server generates for itself and a
@@ -96,9 +107,10 @@ func keychainStoreCommand(secret string) string {
 }
 
 // FileStoreCommand is the command that makes the token file where there is
-// none: its directory, and then a fresh token in it readable by nobody else.
+// none: its folder, opened to nobody else as the services folder has to be,
+// and then a fresh token in it readable by nobody else.
 func FileStoreCommand(file string) string {
-	return fmt.Sprintf("mkdir -p %s && %s", shellQuote(filepath.Dir(file)), FileRewriteCommand(file))
+	return fmt.Sprintf("(umask 077 && mkdir -p %s) && %s", shellQuote(filepath.Dir(file)), FileRewriteCommand(file))
 }
 
 // FileRewriteCommand writes a fresh token over a file that is there and holds
@@ -143,6 +155,9 @@ var ErrTokenUnavailable = errors.New("the dashboard's token could not be read")
 // `generated` source names no store and is refused here: the caller generates
 // that one, and asking this for it would be a caller that misread the entry.
 func (s TokenStores) Read(ctx context.Context, source config.DashboardTokenSource, productID domain.ProductID) (SuppliedToken, error) {
+	if err := s.moveLegacy(source, productID, TokenFileName); err != nil {
+		return SuppliedToken{}, err
+	}
 	return s.read(ctx, source, "services.dashboard.token", TokenSecret(productID), TokenFile(s.StateRoot, productID))
 }
 
@@ -152,7 +167,27 @@ func (s TokenStores) Read(ctx context.Context, source config.DashboardTokenSourc
 // the shared token's does.
 func (s TokenStores) ReadPerson(ctx context.Context, source config.DashboardTokenSource, productID domain.ProductID, operator string) (SuppliedToken, error) {
 	key := "operators." + operator + "." + string(config.NamespaceDashboardToken)
+	if err := s.moveLegacy(source, productID, PersonTokenFileName(operator)); err != nil {
+		return SuppliedToken{}, err
+	}
 	return s.read(ctx, source, key, PersonTokenSecret(productID, operator), PersonTokenFile(s.StateRoot, productID, operator))
+}
+
+// moveLegacy moves a file-stored token an earlier build kept in the product's
+// state directory into the services folder before it is read, so the token a
+// person's browser already holds goes on being accepted (runstate.MoveSecret).
+func (s TokenStores) moveLegacy(source config.DashboardTokenSource, productID domain.ProductID, name string) error {
+	if source != config.DashboardTokenFile {
+		return nil
+	}
+	store, err := runstate.NewDashboardStore(s.StateRoot, productID)
+	if err != nil {
+		return fmt.Errorf("%w: the dashboard's token folder could not be found: %v", ErrTokenUnavailable, err)
+	}
+	if _, err := store.MoveSecret(name); err != nil {
+		return fmt.Errorf("%w: %v", ErrTokenUnavailable, err)
+	}
+	return nil
 }
 
 func (s TokenStores) read(ctx context.Context, source config.DashboardTokenSource, key, secret, file string) (SuppliedToken, error) {

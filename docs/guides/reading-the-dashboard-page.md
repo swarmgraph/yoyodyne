@@ -649,7 +649,8 @@ operators:
 and, for the keychain, store the token where it names: `security
 add-generic-password -s yoyo-dashboard.<product id>.<name> -a yoyo -w`. For the
 file there is nothing to do: where
-<state root>/projects/<product id>/state/dashboard.<name>.token is not there,
+<state root>/services/dashboard-<product id>/dashboard.<name>.token, in the
+harness's services folder, is not there,
 the dashboard creates it with a fresh token, readable and writable by the user
 the harness runs as alone, and says in its log where it is; paste the token in
 that file into the page. A token file that is there is never replaced or

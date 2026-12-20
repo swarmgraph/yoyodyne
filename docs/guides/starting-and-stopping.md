@@ -58,7 +58,7 @@ came up and says so, one line per part:
 ```text
 started the supervisor for yoyodyne as pid 48211, logging to …/projects/yoyodyne/state/supervisor/supervisor.log
   slack: running as pid 48214, logging to …/projects/yoyodyne/state/slack/sink.log
-  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-09-29 10:00 PDT), its token in …/projects/yoyodyne/state/dashboard/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log
+  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-09-29 10:00 PDT), its token in …/services/dashboard-yoyodyne/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log
   scheduler: running as pid 48215, logging to …/projects/yoyodyne/state/scheduler.log
   maintenance: the supervisor's own pass, every 10m0s; next at 2026-09-29 10:10 PDT
 stop it with `yoyo stop`; `yoyo status` says how each part stands
@@ -459,7 +459,7 @@ Services (supervisor running as pid 48211; the binary on disk is build 3d3d367a1
   supervisor: started at 2026-09-28 09:40 PDT; its launch agent com.yoyodyne.supervisor.yoyodyne started it when you logged in, after the machine started at 2026-09-28 09:39 PDT
   at login: the launch agent com.yoyodyne.supervisor.yoyodyne starts the supervisor when you log in, so a restart of the machine brings the product back by itself
   slack: running as pid 48214, logging to …/projects/yoyodyne/state/slack/sink.log, on build 3d3d367a1b2c since 2026-09-28 09:40 PDT (restarted into a deployed build once)
-  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-09-28 09:40 PDT), its token in …/projects/yoyodyne/state/dashboard/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log, on build 3d3d367a1b2c since 2026-09-28 09:40 PDT (restarted into a deployed build once)
+  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-09-28 09:40 PDT), its token in …/services/dashboard-yoyodyne/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log, on build 3d3d367a1b2c since 2026-09-28 09:40 PDT (restarted into a deployed build once)
   scheduler: running as pid 48215, logging to …/projects/yoyodyne/state/scheduler.log, on build 1a2b3c4d5e6f since 2026-09-27 20:56 PDT; on build 1a2b3c4d5e6f, behind the deployed 3d3d367a1b2c; the watch restarts itself into it as soon as it is installed, winding down the runs it hosts under execution.redeploy_drain_limit and pausing the rest with their work kept, and is restarted into it by the supervisor if it has not begun its move within 15 minutes of falling behind, or has not restarted five minutes past its limit for winding down (thirty while it waits out a promotion or a document landing)
   maintenance: the supervisor's own pass, every 10m0s; last pass at 2026-09-28 09:30 PDT (4 step(s) ran, 2 skipped, 0 failed); next at 2026-09-28 09:40 PDT
 ```
