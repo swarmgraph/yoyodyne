@@ -10,11 +10,8 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
-<<<<<<< HEAD
 	"github.com/mason-bryant/yoyodyne/internal/beads"
-=======
 	"github.com/mason-bryant/yoyodyne/internal/chat"
->>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
@@ -295,7 +292,7 @@ func (h intakeQuestionHand) Answer(ctx context.Context, message, decision, rule 
 		return "", err
 	}
 	if answer.Decision == intake.DecisionStart {
-		return fmt.Sprintf("start rule %s, as the rules document holds it at commit %s; the work is admitted from the rule when starting work from a message is built", answer.Rule, answer.Commit), nil
+		return fmt.Sprintf("start rule %s, as the rules document holds it at commit %s; its item is admitted from the rule at the query's next reading pass", answer.Rule, answer.Commit), nil
 	}
 	return "ignore", nil
 }

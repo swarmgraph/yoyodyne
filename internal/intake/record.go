@@ -12,25 +12,17 @@
 //
 // The message reader then reads what a query recorded (reader.go): a session
 // the harness starts outside the six roles, whose one decision about each
-<<<<<<< HEAD
 // message is recorded here. A decision to start then admits one work item
 // through ordinary admission, with everything about the work taken from the
-// rule and nothing from the message (start.go). Nothing here asks anybody
-// anything: that is a later piece of the same design. What this package
-// settles is that every message a query returns is written down once, that the
-// query keeps moving forward whatever its source does, that each message is
-// read within the query's limits and decided once, and that a decision to start
-// admits at most one item.
-=======
-// message is recorded here. A decision to ask becomes a question put to the
-// Lead Product Manager, or to the operator where he reserved the query's
-// questions, and is tested, answered and ended here (question.go). Nothing
-// here starts work: that is a later piece of the same design, which reads
-// Recorded.StartRule. What this package settles is that
-// every message a query returns is written down once, that the query keeps
-// moving forward whatever its source does, and that each message is read
-// within the query's limits and decided once.
->>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
+// rule and nothing from the message (start.go). A decision to ask becomes a
+// question put to the Lead Product Manager, or to the operator where he
+// reserved the query's questions, and is tested, answered, read again and
+// ended here (question.go); an answer or a reading again that starts goes
+// through the same start. What this package settles is that every message a
+// query returns is written down once, that the query keeps moving forward
+// whatever its source does, that each message is read within the query's
+// limits and decided once, and that a decision to start admits at most one
+// item.
 package intake
 
 // The intake record (record.go). Everything is one stream of lines, appended
@@ -336,7 +328,6 @@ type Recorded struct {
 	StartDays []string
 	// Decided is the decision its reading came to, and nil while it has none.
 	Decided *Decided
-<<<<<<< HEAD
 	// Item is the work item a decision to start admitted, once it has.
 	Item string
 	// StartAttempts is how many times the item a decision to start names was
@@ -344,13 +335,6 @@ type Recorded struct {
 	// was reported for it.
 	StartAttempts int
 	StartReported bool
-}
-
-// AwaitingStart reports a message decided to start whose item has not been
-// admitted, and whose handling has not ended.
-func (r Recorded) AwaitingStart() bool {
-	return r.Ending == "" && r.Decided != nil && r.Decided.Decision == DecisionStart
-=======
 	// Asked is its question as put, nil while it is unasked; Tests are the
 	// tests of it, in order, one for each started, with its word once it came;
 	// Answer is the answer to it; Reread is the one reading again after the
@@ -359,7 +343,18 @@ func (r Recorded) AwaitingStart() bool {
 	Tests  []Test
 	Answer *Answer
 	Reread *Decided
->>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
+}
+
+// AwaitingStart reports a message whose handling decided to start, by its
+// reading, its reading again or the answer to its question (StartRule), and
+// whose item has not been admitted. An answer to start counts even where the
+// question had ended as ignored, so a late answer still starts the work.
+func (r Recorded) AwaitingStart() bool {
+	if r.Item != "" || r.Ending == EndingStarted || r.Ending == EndingCouldNotStart {
+		return false
+	}
+	_, ok := r.StartRule()
+	return ok
 }
 
 // Waiting reports a message still to be read: one from a listed sender whose
@@ -527,7 +522,11 @@ func (s *State) apply(line Line) {
 				existing.Decided = &decided
 			}
 		case KindEnded:
-			if existing.Ending == "" {
+			// A late answer to start may end, as started or could not start, a
+			// message whose question had already ended as ignored.
+			lateStart := existing.Ending == EndingIgnored && existing.Answer != nil &&
+				(line.Message.Ending == EndingStarted || line.Message.Ending == EndingCouldNotStart)
+			if existing.Ending == "" || lateStart {
 				existing.Ending, existing.EndingReason = line.Message.Ending, line.Message.EndingReason
 				existing.Item = line.Item
 				if line.Message.Ending == EndingStarted {

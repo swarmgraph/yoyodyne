@@ -528,14 +528,9 @@ messages from a source such as a Slack channel so that a matching message can
 start work under a written rule
 ([the design](../../designs/scheduled-message-intake.md)). **In this build a
 watching session runs each query on its schedule, writes down every message it
-<<<<<<< HEAD
-returns, has the message reader decide about each one, and admits one work item
-for each decision to start; nothing asks anybody about a message yet.** A project that says nothing has no queries, and its
-=======
-returns, has the message reader decide about each one, and puts a question to
-the Lead Product Manager, or to you, about a message the reader could not
-place; nothing starts work from a decision yet.** A project that says nothing has no queries, and its
->>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
+returns, has the message reader decide about each one, admits one work item
+for each decision to start, and puts a question to the Lead Product Manager,
+or to you, about a message the reader could not place.** A project that says nothing has no queries, and its
 configuration and its revision are exactly what they were before the key
 existed.
 
@@ -715,9 +710,7 @@ that might apply.
 
 What the reader decided, with its reason and question, is kept on this
 machine's intake record and is never handed to a role, because it is written
-<<<<<<< HEAD
-from the message. **Putting a question to anybody is a later piece of the
-design and is not built yet**: a decision to ask is kept on the record.
+from the message.
 
 ### Starting work from a decision
 
@@ -759,9 +752,6 @@ Manager's standing decision to admit that kind of work.
   tool, whatever its agent's `mcp_tools` names.
 - **Landing** follows the project's merge policy unchanged: where a person
   merges pull requests, the change waits for one.
-=======
-from the message. **Starting work from a decision is a later piece of the
-design and is not built yet.**
 
 ### Questions about a message
 
@@ -784,8 +774,9 @@ can change, because every role's write refuses the whole `intake` section.
   unclear. A message gets at most three tests, and each is counted before the
   reader starts.
 - **She answers it** with `intake.answer`: `ignore`, or `start` with a rule the
-  rules document holds when she answers. Starting is recorded on the intake
-  record and waits for the piece that starts work from a message.
+  rules document holds when she answers. A start is admitted at the query's
+  next reading pass, exactly as a decision to start is (above), within the
+  same holds and the same day's limit.
 - **With `questions: person` the question is yours**, under the reason
   `human-gate`: a step only you can take because you reserved the query's
   questions for yourself. Nothing about it goes to any role, and her two
@@ -799,17 +790,17 @@ can change, because every role's write refuses the whole `intake` section.
   is asked.
 - **Three days after it was asked**, if the rules document has changed since
   the message was read, the reader reads it once more. A clear answer settles
-  it: ignore ends it as ignored, and start is recorded as a start. Another ask
-  leaves it open.
+  it: ignore ends it as ignored, and start admits the rule's item as above.
+  Another ask leaves it open.
 - **Seven days after it was asked** an unanswered question ends as ignored,
   with the reason question unanswered, and nothing is reported for it beyond
   the count on `yoyo status`. An answer after that still counts, so a late
-  answer can still start the work.
+  answer can still start the work; a start someone answered is not ended by
+  the seven days a held-back start otherwise waits.
 
 `yoyo status` counts, for each query, the questions waiting on the Lead
 Product Manager, those waiting on you, those not yet asked, and those that
 ended unanswered, with none of the message's content.
->>>>>>> 5b8edb87b3 (yoyodyne: yoyodyne-ifd.435.55 Scheduled message intake, piece 6: questions go to the Lead Product Mana)
 
 ## Slack review threads
 
