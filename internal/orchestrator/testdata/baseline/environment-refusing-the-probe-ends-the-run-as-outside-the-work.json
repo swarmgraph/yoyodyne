@@ -134,6 +134,7 @@
           "says": "the developer could not start make build in this worktree: could not start /bin/sh: operation not permitted"
         },
         "kept": true,
+        "listed": true,
         "reason": "sandbox-spawn-failure",
         "step": "developing",
         "stopped_at": "\u003ctime\u003e"

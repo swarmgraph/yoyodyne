@@ -97,6 +97,18 @@ stop changes its cause; a run picked up again and stopped again gets a second
 entry. The development manager's list entry for a stopped run carries its
 current stop.
 
+A stop she has to decide is also marked `listed` as it is written, and the
+mark is never changed afterwards. That is a stop of a run that ended carrying a
+blocker, or, where the stop says the change was kept, of a run that died in its
+own process, was stopped unfinished at its checks, or was cancelled holding its
+item; a document run not yet handed to her and a run bringing in an outside
+file are never marked (`runstate.State.StopGoesOnTheList`, the same rule that
+decides which stops get a line on her list). The index of run records names
+every run keeping a marked stop, and her list reads those runs as well as the
+runs its lines name, so a marked stop is listed from the run's record even with
+no line. Stops written before the mark existed carry none and are listed only
+through their lines.
+
 The set of causes outside the work currently has twenty-five values. A named cause alone does not forgive a
 round: normally the settlement must also find an empty delivery. With a change
 present it spends as an ordinary round does. `usage-window`,

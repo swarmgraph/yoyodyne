@@ -1078,13 +1078,10 @@ func runStartedSince(runs map[string]runstate.State, workItemID string, at time.
 // A run that neither dockets anything and is not an error: that is every run that
 // ended for a reason nobody has to decide about, which is most of them.
 func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
-	if state.Document != nil && !documentHandedOver(state) {
-		return false, nil
-	}
-	// A run that brings a file in that stopped is reported to the development
-	// manager by the harness once, against its record (outsidefilelanding.go),
-	// rather than docketed as a stopped run nobody can continue.
-	if state.OutsideFile != nil {
+	// A document run not handed over, and a run that brings a file in, which the
+	// harness reports to the development manager once against its record
+	// (outsidefilelanding.go), are not docketed as stopped runs.
+	if state.StopsDecidedElsewhere() {
 		return false, nil
 	}
 	if err := d.validate(); err != nil {
@@ -1100,8 +1097,10 @@ func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
 		}
 		return d.Docket.RecordOnce(entry)
 	}
+	// Which stops are docketed is the one rule the store marks stops by
+	// (runstate's StopGoesOnTheList), asked here with what the repository holds.
 	found := d.look(state)
-	if !stoppedRun(state) && !diedHolding(state, found) && !stageBoundHolding(state, found) && !state.CancelledHoldingItem(found.Holds()) {
+	if !state.StopGoesOnTheList(found.Holds()) {
 		return false, nil
 	}
 	entry, err := d.stoppedRunEntry(state, d.now(), found)
@@ -2147,18 +2146,6 @@ func stoppedRun(state runstate.State) bool {
 // guards that carry out a decision about that stoppage.
 func diedHolding(state runstate.State, found triage.Found) bool {
 	return state.DiedInItsOwnProcess() && found.Holds()
-}
-
-// stageBoundHolding reports a run the check stage bound stopped with its change
-// still there. It is the one deliberate stop that is docketed: a deadline
-// otherwise hands nobody anything, but this one ends a run whose change is
-// finished and sitting on its branch, and until yoyodyne-ifd.429.25 the claim
-// audit gave its item back half an hour later to a fresh run that redid the
-// development. The entry is what the harness's own continuation of it is
-// fired from, and what the development manager decides from once those
-// continuations are spent.
-func stageBoundHolding(state runstate.State, found triage.Found) bool {
-	return state.StoppedUnfinishedAtChecks() && found.Holds()
 }
 
 // unstartedRun reports a run that died before it took its work item.

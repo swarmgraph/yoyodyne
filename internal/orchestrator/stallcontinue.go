@@ -298,6 +298,10 @@ func continuedAfterStall(prior runstate.State, reason string, now time.Time) run
 		})
 	continued.Blocker = ""
 	continued.Failure = ""
+	// The stop reason goes with the failure, as a repair's continuation clears
+	// it (RepairContinuer.supersedeOnRun): left on a run going again, the store
+	// would read the run's later success as one more stop of it.
+	continued.StopClass = ""
 	continued.Environmental = nil
 	continued.Status = runstate.StatusRunning
 	continued.Phase = prior.Phase

@@ -175,9 +175,15 @@ and a stop that was escalated, or a death before the item was taken, is listed
 as that even where the only line on the docket naming the run was written for
 another kind. An escalation about an earlier stop stays its own entry beside a
 later stop of the same run rather than being folded beneath it. A stop a line
-on the docket and the run's record both hold is listed once. Each says when it stopped, in your local time with the zone, and
+on the docket and the run's record both hold is listed once. A stop the
+development manager has to decide is marked on the run's record as it is
+written, and the index of run records names every run keeping such a stop, so
+it is listed even where no line on the docket names it; a stop written before
+that mark existed is listed only through its line. Each says when it stopped, in your local time with the zone, and
 how long it has waited since. A run whose record cannot be read is still listed
-from the docket's own line, saying its record could not be read and why.
+from the docket's own line, saying its record could not be read and why; one
+the index names for a marked stop with no line is listed once, saying only that
+its record could not be read.
 Listing the docket writes nothing, to the docket or to any run's record.
 **A decision to `wait` is the one that lapses rather than
 settling anything**: it says nothing is to be done yet — the forge still has the

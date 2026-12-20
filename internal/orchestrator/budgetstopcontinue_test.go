@@ -65,9 +65,14 @@ func TestARunWhoseReviewRanOutOfBudgetIsContinuedLikeASilentSession(t *testing.T
 	if parked.Phase != runstate.PhaseReviewing {
 		t.Fatalf("stopped at phase %s, want the review", parked.Phase)
 	}
+	// Every part of the harness reads the one real clock here, as in a running
+	// harness, and the sweep's grace is a nanosecond so it settles the stalled
+	// run at once. A sweep clock moved past the grace would date the stop after
+	// the docket's line about it and the run's later writes, and a line dated
+	// before the stop it is about reads as a stop from before stops were kept.
 	reconciler := Reconciler{
 		Tracker: tracker, Worktrees: newObserver(t, repository, worktreeRoot), Store: store, Docket: docketer,
-		Clock: &pausingClock{now: parked.UpdatedAt.Add(DefaultVanishedGrace)},
+		VanishedGrace: time.Nanosecond,
 	}
 	if results, err := reconciler.Reconcile(context.Background()); err != nil || len(results) != 1 || results[0].Action != ActionBlocked {
 		t.Fatalf("Reconcile() = %#v, %v; want the stopped run settled after the grace", results, err)
