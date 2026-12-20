@@ -499,7 +499,11 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	if processGoneFailure != "" {
 		fmt.Fprintln(stderr, processGoneFailure)
 	}
-	printStanding(stdout, standing, summary, *detail, *blocked)
+	var questions []string
+	if standing != nil {
+		questions = statusIntakeQuestions(ctx, *configPath)
+	}
+	printStanding(stdout, standing, summary, questions, *detail, *blocked)
 	if weekly != nil {
 		fmt.Fprint(stdout, weekly.Render())
 		fmt.Fprintln(stdout)
@@ -598,8 +602,10 @@ func statusHolder(ctx context.Context, configPath, workItemID string) (*readmode
 // printStanding is what is true now, as `yoyo status` opens with it: the
 // banner where the harness is paused on the provider's usage window, then the
 // summary, then the four lines without the banner and what is printed under
-// them. Either half may be absent, when an item was named.
-func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *readmodel.OwnerSummary, detail, blocked bool) {
+// them. Either half may be absent, when an item was named. questions are the
+// questions about intake messages reserved for the operator, listed on the
+// needs-a-human line where Slack is not in use (statusIntakeQuestions).
+func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *readmodel.OwnerSummary, questions []string, detail, blocked bool) {
 	if standing != nil {
 		fmt.Fprint(stdout, standing.RenderBanner())
 	}
@@ -608,7 +614,7 @@ func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *read
 		fmt.Fprintln(stdout)
 	}
 	if standing != nil {
-		fmt.Fprint(stdout, standing.RenderLines())
+		fmt.Fprint(stdout, standing.RenderLinesWithQuestions(questions))
 		fmt.Fprint(stdout, standing.RenderBlocked(blocked))
 		fmt.Fprint(stdout, standing.RenderReports())
 		fmt.Fprint(stdout, standing.RenderEpics())

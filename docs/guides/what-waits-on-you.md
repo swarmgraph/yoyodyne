@@ -318,6 +318,20 @@ against what the product is for. Each answer decides what the goals admit, so
 it is under **Yours to decide**, for a change of fundamental intent, whichever
 role asked, and it leaves the line once you answer it.
 
+A question about an intake message, from a query whose questions you reserved
+for yourself (`questions: person`), is under **Yours to decide** on
+`yoyo status` only where the project has no Slack configured; where it has,
+the question is sent to you as a direct message instead. Its entry names the
+message's number and query and what to type, and under it the sender, the
+rules that might apply, the source's link on a line of its own exactly as the
+source gave it, and one line written by the AI reader from the message and not
+checked. It is printed at your terminal only, and is counted on the line there
+but not on the dashboard, in `--json`, or in a channel message, which carry the
+question as a count on the intake line instead
+([what status and the dashboard show](setting-up-message-intake.md#what-status-and-the-dashboard-show)).
+It leaves the line once you answer it with `yoyo intake answer`, or when it
+ends as ignored seven days after it was asked.
+
 ## Who owns each kind of entry
 
 
