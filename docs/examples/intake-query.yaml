@@ -1,6 +1,6 @@
 # AN EXAMPLE TO COPY AND ADAPT. Yoyodyne never loads this file.
 #
-# It is the worked example docs/guides/configuration/message-intake.md walks
+# It is the worked example docs/guides/setting-up-message-intake.md walks
 # through: one scheduled query that reads new messages from a Slack channel
 # every hour, so that a bug report posted there can start ordinary delivery
 # work under the rule in docs/examples/intake-rules.md. The server, its program,

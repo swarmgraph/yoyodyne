@@ -13,7 +13,7 @@ import (
 )
 
 // The worked rules document the message intake guide ships
-// (docs/guides/configuration/message-intake.md), and the goals its rule's
+// (docs/guides/setting-up-message-intake.md), and the goals its rule's
 // goal is checked against.
 var (
 	rulesExample = filepath.Join("..", "..", "docs", "examples", "intake-rules.md")

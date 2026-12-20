@@ -11,7 +11,7 @@ import (
 )
 
 // intakeExample is the worked query the message intake guide ships
-// (docs/guides/configuration/message-intake.md): an example to copy and adapt,
+// (docs/guides/setting-up-message-intake.md): an example to copy and adapt,
 // which nothing loads as a default.
 var intakeExample = filepath.Join("..", "..", "docs", "examples", "intake-query.yaml")
 

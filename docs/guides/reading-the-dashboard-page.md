@@ -345,7 +345,7 @@ that says nothing of the mode leaves the line out.
     failed, and its questions and whom each waits on. No message's text,
     sender or link is in the standing, so none is shown; `yoyo intake list`
     at your terminal reads them
-    ([message intake](configuration/message-intake.md#reading-and-answering-at-your-terminal)).
+    ([message intake](setting-up-message-intake.md#reading-and-answering-at-your-terminal)).
 
 Every section has four states and shows exactly one. **Loading** says it is
 reading, and for the spend box that it is pricing the last thirty days, with one

@@ -19,7 +19,7 @@ Part of: brief
 
 **An example to copy and adapt. Yoyodyne never loads this file.** It is the
 worked example the message intake guide
-(docs/guides/configuration/message-intake.md) walks through, for the query in
+(docs/guides/setting-up-message-intake.md) walks through, for the query in
 docs/examples/intake-query.yaml. Its one rule turns a bug report posted in
 Slack into ordinary delivery work: an item admitted to the backlog, built by a
 developer, reviewed by a role that did not write it, and landed under the
