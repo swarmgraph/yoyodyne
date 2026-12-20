@@ -122,6 +122,7 @@
           "says": "the operator stopped this run at \u003ctime\u003e: it is rewriting the wrong file; it took effect at the run's next step (a stop waits at most 10 minutes for the step a run is in the middle of)"
         },
         "kept": true,
+        "listed": true,
         "reason": "operator-stop",
         "step": "checking",
         "stopped_at": "\u003ctime\u003e"

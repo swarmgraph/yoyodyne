@@ -16,6 +16,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // The two stalls of 2026-09-27 and 09-28, with the half hour turned into a
@@ -141,16 +142,17 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	}
 	settle := func() runstate.State {
 		t.Helper()
-		stopped, err := store.Load(paused.RunID)
-		if err != nil {
-			t.Fatalf("Load() error = %v", err)
-		}
+		// Every part of the harness reads the one real clock here, as in a running
+		// harness, and the sweep's grace is a nanosecond so it settles the stalled
+		// run at once. A sweep clock moved past the grace would date the stop after
+		// the docket's line about it and the run's later writes, and a line dated
+		// before the stop it is about reads as a stop from before stops were kept.
 		reconciler := Reconciler{
-			Tracker:   tracker,
-			Worktrees: newObserver(t, repository, worktreeRoot),
-			Store:     store,
-			Docket:    docketer,
-			Clock:     &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)},
+			Tracker:       tracker,
+			Worktrees:     newObserver(t, repository, worktreeRoot),
+			Store:         store,
+			Docket:        docketer,
+			VanishedGrace: time.Nanosecond,
 		}
 		results, err := reconciler.Reconcile(context.Background())
 		if err != nil {
@@ -336,11 +338,26 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	if !second.SettledSilentStreamStall() || second.HarnessContinuesStall() || second.HarnessStallContinuations() != 1 || second.RepairAttempts != first.RepairAttempts {
 		t.Fatalf("second settled run = %#v, want a stall whose one harness continuation is spent, with no attempt charged", second)
 	}
+	// Each stop is its own entry: the first stall stays listed, closed as the
+	// harness's continuation, and the second is listed open.
 	entries, err = docket.List()
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("second docket = %#v, %v", entries, err)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("second docket = %#v, %v; want the two stalls", entries, err)
 	}
-	latest := entries[0]
+	var latest triage.Entry
+	open := 0
+	for _, entry := range entries {
+		switch {
+		case entry.Closed == nil:
+			latest = entry
+			open++
+		case entry.Closed.Decision != continuedStallDocketDecision:
+			t.Fatalf("second docket closes the first stall with %q, want it closed as continued by the harness", entry.Closed.Decision)
+		}
+	}
+	if open != 1 {
+		t.Fatalf("second docket = %#v; want the second stall the one open entry", entries)
+	}
 	if latest.HarnessContinuesStall {
 		t.Fatalf("second entry = %#v, want it the development manager's", latest)
 	}
