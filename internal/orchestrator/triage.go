@@ -2387,38 +2387,16 @@ func resumesAtOf(state runstate.State) string {
 }
 
 // unstartedRunEntry is one dispatch that died before it took its item, as the
-// development manager reads it.
-//
-// It carries none of the change evidence a stopped run carries, and that is the
-// entry rather than an omission: nothing was claimed, cut, written, reviewed or
-// checked, so a findings list or an artifacts block on it would send somebody
-// after a change that was never made. What it carries is the failure — the whole
-// of what there is to decide from — and the counters, which say what the item can
-// still afford once somebody works out why the dispatch could not start.
+// development manager reads it: the record's account (runstate.UnstartedRunEntry)
+// with the item's counters, which say what the item can still afford once
+// somebody works out why the dispatch could not start.
 func (d Docketer) unstartedRunEntry(state runstate.State, now time.Time) (triage.Entry, error) {
 	counters, err := d.recordedCounters(state, publicationRearms{})
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	entry := triage.Entry{
-		SchemaVersion: triage.SchemaVersion,
-		Key:           triage.Key(triage.ClassUnstartedRun, state.RunID),
-		Class:         triage.ClassUnstartedRun,
-		ProductID:     state.ProductID,
-		RunID:         state.RunID,
-		WorkItemID:    state.WorkItemID,
-		// The title is what makes the entry readable, and it is the one thing a run
-		// that never claimed still has: it is written onto the record when the run is
-		// reserved, off the item the dispatch was made for.
-		WorkItemTitle: state.WorkItemTitle,
-		StopClass:     state.RecordedStopClass().Name(),
-		RecordedAt:    now.UTC(),
-		// Bounded to what an entry may carry, for the reason a preserved death's
-		// failure is: an entry refused for its length is a failure the development
-		// manager never hears about, which is the silence this class exists to end.
-		Failure:  runstate.RecordFailure(state.Failure),
-		Counters: counters,
-	}
+	entry := runstate.UnstartedRunEntry(state, now)
+	entry.Counters = counters
 	if err := entry.Validate(); err != nil {
 		return triage.Entry{}, fmt.Errorf("docket the death of run %s before it claimed %s: %w", state.RunID, state.WorkItemID, err)
 	}
@@ -2426,41 +2404,17 @@ func (d Docketer) unstartedRunEntry(state runstate.State, now time.Time) (triage
 }
 
 // escalationEntry is one role's judgement that the item cannot be met, as the
-// development manager reads it.
-//
-// It carries none of the change evidence the stopped-run entry carries, and that
-// is the entry rather than an omission: an escalated run integrated nothing,
-// failed no check, and touched no protected path, so a findings list or a check
-// block on it would be evidence about a change nobody is deciding about. What it
-// does carry is what was preserved — the worktree and the branch are still there,
-// and whatever the developer had written is in them — and the counters, which are
-// what says the item can still afford whatever she decides.
+// development manager reads it: the record's account (runstate.EscalationEntry)
+// with what the repository still holds of the change and the item's counters,
+// which say what the item can still afford whatever she decides.
 func (d Docketer) escalationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
 	counters, err := d.recordedCounters(state, publicationRearms{})
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	entry := triage.Entry{
-		SchemaVersion: triage.SchemaVersion,
-		Key:           triage.Key(triage.ClassEscalation, state.RunID),
-		Class:         triage.ClassEscalation,
-		ProductID:     state.ProductID,
-		RunID:         state.RunID,
-		WorkItemID:    state.WorkItemID,
-		WorkItemTitle: state.WorkItemTitle,
-		StopClass:     state.RecordedStopClass().Name(),
-		RecordedAt:    now.UTC(),
-		Escalation: &triage.Escalation{
-			RaisedBy: state.EscalatedBy(),
-			// Bounded to what an entry may carry, for the reason a preserved death's
-			// failure is: an entry refused for its length is one she never hears about,
-			// which is the silence the whole verb exists to end.
-			Reason: runstate.RecordEscalationReason(state.EscalationReason()),
-		},
-		Artifacts:     lookedAt(state, d.look(state)),
-		Environmental: runstate.DocketEnvironmental(state.Environmental),
-		Counters:      counters,
-	}
+	entry := runstate.EscalationEntry(state, now)
+	entry.Artifacts = lookedAt(state, d.look(state))
+	entry.Counters = counters
 	if err := entry.Validate(); err != nil {
 		return triage.Entry{}, fmt.Errorf("docket the escalation raised by run %s: %w", state.RunID, err)
 	}
