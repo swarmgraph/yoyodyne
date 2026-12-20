@@ -386,6 +386,15 @@ If delivery of a preservation or finding note fails after retirement, later
 passes retry the note under the run's lease even though the checkout is gone.
 The item is checked for a note already delivered before appending it again,
 and the finding clears once those delivery obligations are settled.
+Before the checkouts, the sweep finishes any re-run's retirement that never
+reached its stopped run's record. A re-run removes the stopped run's branch and
+checkout once its fresh run lands, and writes that onto the stopped run. If that
+write fails, the record goes on naming both, and the re-run decision standing
+on the run would keep every other step here away from it. So each pass reads the
+re-run records, looks in the repository, and writes onto the stopped run what
+really is gone, naming the fresh run. A write that still fails is printed as
+retired but not recorded, and after three passes failing the same way it goes
+to the development manager like any other cleanup that keeps failing.
 Because the sweep is part of `yoyo reconcile`, this is owned and recurring rather
 than something anybody has to remember.
 

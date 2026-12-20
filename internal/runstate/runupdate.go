@@ -675,6 +675,42 @@ func (u CleanupRecorded) apply(state *State) (bool, error) {
 	return true, nil
 }
 
+// RerunRetirementRecorded writes onto a stopped run what the re-run that
+// superseded it removed, naming that re-run's fresh run as RetiredBy, as the
+// re-run itself writes it. The maintenance sweep makes it when the re-run's own
+// write was refused (orchestrator's rerunretirementretry.go). It only ever marks
+// an artifact removed, never back, and changes nothing where the record already
+// says so. It is refused on a run whose removals another run is recorded as
+// retiring, or that was retired after its item merged.
+type RerunRetirementRecorded struct {
+	RetiredBy       string
+	WorktreeRemoved bool
+	BranchRemoved   bool
+	At              time.Time
+}
+
+func (u RerunRetirementRecorded) apply(state *State) (bool, error) {
+	if !ValidRunID(u.RetiredBy) {
+		return false, fmt.Errorf("%q is not a run, so it cannot be recorded as retiring what run %s left behind", u.RetiredBy, state.RunID)
+	}
+	if state.Retirement != nil {
+		return false, fmt.Errorf("run %s was retired after its item merged, so a re-run's retirement is not recorded on it", state.RunID)
+	}
+	if by := strings.TrimSpace(state.ArtifactsRetiredBy); by != "" && by != u.RetiredBy {
+		return false, fmt.Errorf("run %s records run %s as retiring what it left behind, not run %s", state.RunID, by, u.RetiredBy)
+	}
+	worktree := u.WorktreeRemoved && !state.WorktreeRemoved
+	branch := u.BranchRemoved && !state.BranchRemoved
+	if !worktree && !branch {
+		return false, nil
+	}
+	state.WorktreeRemoved = state.WorktreeRemoved || worktree
+	state.BranchRemoved = state.BranchRemoved || branch
+	state.ArtifactsRetiredBy = u.RetiredBy
+	state.UpdatedAt = u.At
+	return true, nil
+}
+
 func nonEmptyPhase(phase Phase) string {
 	if phase == "" {
 		return "at no recorded step"
