@@ -1686,6 +1686,11 @@ type Entry struct {
 	// decision about it are made after the entry. It is what puts a claim the
 	// harness could not give back by itself in front of the development manager.
 	SpentClaim *SpentClaim `json:"spent_claim,omitempty"`
+	// LiftSkipped says, in a sentence, that this entry's run was selected to
+	// start from a kept change and started from the target branch without it,
+	// and why. It is joined from the run's record where the docket is read, as
+	// the claim above is, and is empty on every other entry.
+	LiftSkipped string `json:"lift_skipped,omitempty"`
 	// Overrides are the operator's own recorded decisions to cross this item's
 	// caps. Every cap in Counters is already the configured one as these leave it,
 	// so they are not arithmetic a reader has to do — they are the account of why a
@@ -2381,6 +2386,9 @@ func (e Entry) Render() string {
 		return rendered.String()
 	}
 	rendered.WriteString(e.renderSpentClaim())
+	if skipped := strings.TrimSpace(e.LiftSkipped); skipped != "" {
+		rendered.WriteString(indented("Started without its kept change", skipped))
+	}
 	fmt.Fprintf(&rendered, "      Triage counters: %d of %s review round(s) used%s; %d repair attempt(s) spent in this run; a grant would hand it %d\n",
 		e.Counters.ReviewRounds, capFigure(e.Counters.ReviewRoundsCap), roundsNote(e.Counters),
 		e.Counters.RepairAttempts, e.Counters.RepairGrantAttempts)

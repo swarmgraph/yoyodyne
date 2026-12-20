@@ -10161,7 +10161,10 @@ type ChangeLifter interface {
 // no change to start from, so the run starts from the target as any run does.
 // A lift that may fall back to the target (runstate.Lift.FallBackToTarget) does
 // the same where its branch has gone, and the record shows it by naming no
-// lifted commit.
+// lifted commit. Either start from the target records why on the run
+// (runstate.State.LiftSkipped) and says so in a note on the item
+// (recordLiftSkipped), so a re-run taken ahead of fresh work for its kept change
+// never starts without it unsaid.
 //
 // A change that conflicts with the target is lifted with its conflicts left in
 // the worktree, and the files are recorded (runstate.State.LiftConflicts) so the
@@ -10182,9 +10185,11 @@ func (a *activeRun) liftPreserved(ctx context.Context) error {
 	}
 	lifted, err := lifter.LiftChange(ctx, a.worktree, lift.Branch)
 	if errors.Is(err, gitworktree.ErrNothingToLift) {
+		a.recordLiftSkipped(ctx, lift, runstate.LiftSkipAlreadyOnTarget)
 		return nil
 	}
 	if lift.FallBackToTarget && errors.Is(err, gitworktree.ErrLiftBranchGone) {
+		a.recordLiftSkipped(ctx, lift, runstate.LiftSkipBranchGone)
 		return nil
 	}
 	if err != nil {
@@ -10203,6 +10208,30 @@ func (a *activeRun) liftPreserved(ctx context.Context) error {
 		a.state.ConflictSpending = &runstate.ConflictSpending{Unclear: true}
 	}
 	return nil
+}
+
+// recordLiftSkipped records why this run starts from the target branch without
+// the kept change its selection named, and says so on the item. The reason is
+// saved with the running state the caller saves next, which is what the
+// development manager's docket entry reads it from (liftSkippedOf). The note is
+// written here, once, because this is the one place a run starts: a decided
+// re-run is taken ahead of fresh work as work on a kept change, and one that
+// starts without it would otherwise pass for that work. A note that cannot be
+// written costs the run nothing; the reason is still on its record.
+func (a *activeRun) recordLiftSkipped(ctx context.Context, lift runstate.Lift, skip runstate.LiftSkip) {
+	a.state.LiftSkipped = skip
+	if a.pipeline.Tracker == nil || strings.TrimSpace(a.state.WorkItemID) == "" {
+		return
+	}
+	recordCtx, cancel := trackerCallContext(ctx)
+	defer cancel()
+	_, _ = a.pipeline.Tracker.RecordOutcome(recordCtx, a.state.WorkItemID, renderLiftSkippedNotes(a.state, lift, skip))
+}
+
+// renderLiftSkippedNotes is the item's note for a run that started without the
+// kept change its selection named.
+func renderLiftSkippedNotes(state runstate.State, lift runstate.Lift, skip runstate.LiftSkip) string {
+	return skip.Describe(lift, state.TargetBranch) + "\nRun: " + state.RunID
 }
 
 // liftSection tells a developer what its worktree was given to start from,

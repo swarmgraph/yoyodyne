@@ -113,6 +113,7 @@ var structuredStrings = map[string]string{
 	"selection.lift.run_id":                       "matched against the run id pattern",
 	"selection.lift.branch":                       "a branch name the harness cut, bounded where the selection is validated",
 	"lifted_commit":                               "matched against the commit pattern",
+	"lift_skipped":                                "one of the LiftSkip values, refused otherwise by State.Validate",
 	"backend":                                     "an enumeration",
 	"account_alias":                               "matched against the account alias pattern",
 	"config_revision":                             "matched against the configuration revision pattern",

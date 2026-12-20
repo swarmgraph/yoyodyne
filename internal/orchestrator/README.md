@@ -220,7 +220,10 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     `pauseForDependency`, `pauseForTracker`, `pauseForOperatorHold`, `fail`
     (terminal failure, failure notes, docket entry),
     `recordEndingAfterRefusedSave`, `recordPrice`.
-16. **Bookkeeping.** `sink` (events), `recordWorktree`, `liftPreserved`,
+16. **Bookkeeping.** `sink` (events), `recordWorktree`, `liftPreserved`
+    (a start from the target without the kept change is recorded as
+    `runstate.State.LiftSkipped` and told to the item by `recordLiftSkipped`;
+    the docket entry reads it back through `liftSkippedOf` in `triage.go`),
     `prepareScratch`, `verifyPreservation`, `recordChanges`,
     `recordHarnessCommit`, `reportCompletionRecordingFailure`,
     `reportOutstandingCleanup`.
