@@ -169,8 +169,13 @@ nothing has happened to since stays settled. Each stop of a run is its own
 entry, worked out from the run's own record of its stops: a run that stopped,
 was taken up again and stopped again is two entries, and a decision or wait is
 joined to the stop it was made about, so a wait on the first stop leaves the
-second listed. A stop a line on the docket and the run's record both hold is
-listed once. Each says when it stopped, in your local time with the zone, and
+second listed. This holds for a run that died before it took its item and for
+an escalation as for a stopped run: each is worked out from the run's record,
+and a stop that was escalated, or a death before the item was taken, is listed
+as that even where the only line on the docket naming the run was written for
+another kind. An escalation about an earlier stop stays its own entry beside a
+later stop of the same run rather than being folded beneath it. A stop a line
+on the docket and the run's record both hold is listed once. Each says when it stopped, in your local time with the zone, and
 how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why.
 Listing the docket writes nothing, to the docket or to any run's record.

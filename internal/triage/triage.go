@@ -1762,18 +1762,19 @@ type Entry struct {
 func Fold(entries []Entry) []Entry {
 	// Two stops of one run are two entries, never one folded beneath the other
 	// (docs/designs/stopped-runs-design.md, step 2): each run's latest stop is the
-	// one the rest of its entries fold beneath, and a stopped-run entry about an
-	// earlier stop of the same run stands on its own.
+	// one the rest of its entries fold beneath, and an entry about an earlier stop
+	// of the same run, of whatever kind, stands on its own. Only an entry listed
+	// from the run's record carries its stop.
 	latestStop := make(map[string]time.Time, len(entries))
 	for _, entry := range entries {
-		if run := strings.TrimSpace(entry.RunID); run != "" && entry.Class == ClassStoppedRun && entry.Stop != nil &&
+		if run := strings.TrimSpace(entry.RunID); run != "" && entry.Stop != nil &&
 			entry.Stop.StoppedAt.After(latestStop[run]) {
 			latestStop[run] = entry.Stop.StoppedAt
 		}
 	}
 	runOf := func(entry Entry) string {
 		run := strings.TrimSpace(entry.RunID)
-		if run != "" && entry.Class == ClassStoppedRun && entry.Stop != nil && !entry.Stop.StoppedAt.Equal(latestStop[run]) {
+		if run != "" && entry.Stop != nil && !entry.Stop.StoppedAt.Equal(latestStop[run]) {
 			return ""
 		}
 		return run

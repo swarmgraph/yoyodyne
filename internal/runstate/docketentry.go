@@ -4,10 +4,11 @@ package runstate
 //
 // The docket is listed in one place, DocketStore.List, and the entries it
 // lists are built here, beside it: a stop worked out from a run's record
-// (docketstops.go), and the stopped-run entry the harness writes as a line on
-// the docket as a run stops (StoppedRunEntry), which the orchestrator adds only
-// what the repository and the item's triage record say to. Nothing outside this
-// package builds a stopped-run entry from a run record.
+// (docketstops.go), and the entries the harness writes as a line on the docket
+// as a run stops — a stopped run (StoppedRunEntry), a run that died before it
+// took its item (UnstartedRunEntry) and an escalation (EscalationEntry) — which
+// the orchestrator adds only what the repository and the item's triage record
+// say to. Nothing outside this package builds one of these from a run record.
 
 import (
 	"fmt"
@@ -62,6 +63,59 @@ func StoppedRunEntry(state State, at time.Time, failure string) triage.Entry {
 		StallStop:             oneline.Bound(state.StallStopSays(), triage.MaxMessageBytes),
 		HarnessContinuesStall: state.HarnessContinuesStall(),
 		ReplayConflict:        docketReplayConflict(state.ReplayConflict),
+	}
+}
+
+// UnstartedRunEntry is the entry for a run that died before it took its work
+// item, recorded at a moment, as its record holds it. It carries no change
+// evidence, because nothing was claimed, cut, written, reviewed or checked: the
+// failure is the whole of what there is to decide from. The item's counters are
+// the caller's to add. It is not validated: the caller validates what it adds
+// to.
+func UnstartedRunEntry(state State, at time.Time) triage.Entry {
+	return triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           triage.Key(triage.ClassUnstartedRun, state.RunID),
+		Class:         triage.ClassUnstartedRun,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		// The title is the one thing a run that never claimed still has: it is
+		// written onto the record when the run is reserved.
+		WorkItemTitle: state.WorkItemTitle,
+		StopClass:     state.RecordedStopClass().Name(),
+		RecordedAt:    at.UTC(),
+		// Bounded to what an entry may carry: an entry refused for its length is a
+		// failure the development manager never hears about.
+		Failure: RecordFailure(state.Failure),
+	}
+}
+
+// EscalationEntry is the entry for a run a developer or reviewer ended by
+// saying its work item cannot be met as it stands, recorded at a moment, as its
+// record holds it: who raised it and in what words, the branch and worktree as
+// recorded, and any round the environment refused. It carries no findings or
+// check, because an escalated run is a judgement about the item rather than a
+// change somebody is deciding about. What the repository holds of the change
+// and the item's counters are the caller's to add. It is not validated: the
+// caller validates what it adds to.
+func EscalationEntry(state State, at time.Time) triage.Entry {
+	return triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           triage.Key(triage.ClassEscalation, state.RunID),
+		Class:         triage.ClassEscalation,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		WorkItemTitle: state.WorkItemTitle,
+		StopClass:     state.RecordedStopClass().Name(),
+		RecordedAt:    at.UTC(),
+		Escalation: &triage.Escalation{
+			RaisedBy: state.EscalatedBy(),
+			Reason:   RecordEscalationReason(state.EscalationReason()),
+		},
+		Artifacts:     DocketArtifacts(state),
+		Environmental: DocketEnvironmental(state.Environmental),
 	}
 }
 
