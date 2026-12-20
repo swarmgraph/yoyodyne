@@ -218,7 +218,8 @@ closed item or the replacement, with a note on the item, and her docket says
 it was set aside and for which item; a request to finish a merge is written
 onto the run's own request as not carried out, so it is not asked again, and
 the run's entry then names nobody as its next mover, with the reason it was set
-aside, rather than telling her to resume the run. A
+aside, rather than telling her to resume the run; the item's hold, which
+`yoyo status` and the other surfaces show, says the same. A
 recovery she decides after the replacement was made is her deciding past it,
 and is carried out as before. A re-run or a repair she decides after the close
 is not set aside: while the item stays closed it is refused once and put to her,

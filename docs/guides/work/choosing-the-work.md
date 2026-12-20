@@ -354,7 +354,13 @@ the next pull. The
 look and gives such a run's claim back once branch and checkout are both gone, so
 where nothing is decided the pull and the audit both let the item go; where a
 re-run is decided the hold is the harness's carry-out, which takes a claim of its
-own, and neither names a resume.
+own, and neither names a resume. Where the development manager asked for the
+merge to be finished and the harness set that request aside, because the item
+closed since or another item carries its work, the hold and the docket both say
+the request was set aside and give the harness's reason, and neither names
+`yoyo triage resume`, which is the request it declined. The item stays held in
+the second wait, so nothing pulls it fresh beside the item that carries its
+work, and nothing about it is the development manager's to decide.
 Reporting both as a single class is what made thirty-three already-decided items
 read as a decision backlog for days. And an item **the tree is not ready
 for** — one that pinpoints code the repository no longer has, or that says in its
