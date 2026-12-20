@@ -12,10 +12,14 @@ package runstate
 // docket's line for one, where one was written, keeps only what the record
 // cannot say: when it was listed, which the decisions are joined by, the item's
 // counters as they were read then, and what the repository was found to hold.
-// DocketStore.List reads the two together through recordedPublications.
+// DocketStore.List reads the two together through recordedPublication, for the
+// runs its lines name and the runs the run index names by the field
+// publicationMayBeListed decides (runIndexEntry.Publication), so a publication
+// with no line is still found.
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -323,7 +327,7 @@ func publicationChecks(published PullRequest, state State) string {
 // until the docket's build joins the item's triage record. An entry the record
 // cannot make valid is not made, so a line written for it stands as it is.
 func recordedPublication(state State, now time.Time, stuckMergeAge time.Duration, lined bool) (triage.Entry, bool) {
-	if state.OutsideFile != nil || state.Document != nil {
+	if !publicationMayBeListed(state) {
 		return triage.Entry{}, false
 	}
 	var entry triage.Entry
@@ -340,6 +344,26 @@ func recordedPublication(state State, now time.Time, stuckMergeAge time.Duration
 		return triage.Entry{}, false
 	}
 	return entry, true
+}
+
+// publicationMayBeListed reports a run whose record alone says its publication
+// may be on the development manager's list: it carries a merge disagreement, or
+// its publication is not finished (publicationStanding), whatever its age. It
+// is the one rule for both the run index's field naming such runs
+// (runIndexEntry.Publication), which the listing reads them by, and
+// recordedPublication, which asks it before it weighs the publication's age
+// (docs/designs/stopped-runs-design.md, finding escalations, start failures and
+// publications without their lines, point 2). A document's run and a run
+// bringing in an outside file are settled by their own paths and never are.
+//
+// Unlike the mark on a stop, the answer goes back to no once the record says
+// the publication is finished, merged, handed back, superseded or retired,
+// except while the record keeps a merge disagreement.
+func publicationMayBeListed(state State) bool {
+	if state.OutsideFile != nil || state.Document != nil {
+		return false
+	}
+	return state.MergeDisagreement != nil || publicationStanding(state) != publicationFinished
 }
 
 // publicationCovers reports a line on the docket that is about the publication
@@ -374,4 +398,25 @@ func publicationFromRecord(recorded, line triage.Entry) triage.Entry {
 	entry.Counters, entry.CountersProblem = line.Counters, line.CountersProblem
 	entry.Artifacts.Found = line.Artifacts.Found
 	return entry
+}
+
+// unlinedPublications is the publication entries the runs' records make that no
+// line covers and the walk over the lines has not placed, in the order of when
+// each was dated, then by run.
+func unlinedPublications(publications map[string]triage.Entry, lined, placed map[string]bool) []triage.Entry {
+	var entries []triage.Entry
+	for run, entry := range publications {
+		if lined[run] || placed[run] {
+			continue
+		}
+		placed[run] = true
+		entries = append(entries, entry)
+	}
+	slices.SortFunc(entries, func(a, b triage.Entry) int {
+		if order := a.RecordedAt.Compare(b.RecordedAt); order != 0 {
+			return order
+		}
+		return strings.Compare(a.RunID, b.RunID)
+	})
+	return entries
 }

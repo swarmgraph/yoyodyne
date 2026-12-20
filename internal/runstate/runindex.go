@@ -69,8 +69,11 @@ const (
 	// with the account and start of a record that will not read. Format 14 added
 	// the ListedStops flag: an older index never flagged the runs keeping a stop
 	// the development manager's list finds from the record, so the list would
-	// find none of them that no docket line names.
-	runIndexVersion = 14
+	// find none of them that no docket line names. Format 15 added the
+	// Publication flag for the same reason: an older index never flagged the
+	// runs whose unfinished publication the list finds from the record, so the
+	// list would find none of them that no docket line names.
+	runIndexVersion = 15
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -148,6 +151,13 @@ type runIndexEntry struct {
 	// (Store.RunsWithListedStops). A recorded stop is never changed or dropped
 	// but past MaxRunStops, so once set it stays set. Format 13 did not hold it.
 	ListedStops bool `json:"listed_stops,omitempty"`
+	// Publication is a run whose record alone says its publication may be on the
+	// development manager's list (publicationMayBeListed), which the list reads
+	// to find runs no docket line names (Store.runsForTheDocket). Unlike
+	// ListedStops it clears once the record says the publication is finished, so
+	// it is kept as InFlight and Outstanding are: wider than the record during a
+	// write, exact after it. Format 14 did not hold it.
+	Publication bool `json:"publication,omitempty"`
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
@@ -171,6 +181,7 @@ func runIndexEntryOf(state State) runIndexEntry {
 		Answers:       answersOf(state),
 		EndedAt:       endedAtOf(state),
 		ListedStops:   state.earliestListedStop() >= 0,
+		Publication:   publicationMayBeListed(state),
 	}
 }
 
@@ -222,6 +233,7 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		(e.LeftProcesses || !next.LeftProcesses) &&
 		(e.DesignPieces || !next.DesignPieces) &&
 		(e.ListedStops || !next.ListedStops) &&
+		(e.Publication || !next.Publication) &&
 		!slices.ContainsFunc(next.Answers, func(id string) bool { return !slices.Contains(e.Answers, id) }) &&
 		!e.ConflictAt.Before(next.ConflictAt) &&
 		!e.SlotAskedAt.Before(next.SlotAskedAt)
@@ -239,6 +251,7 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	next.LeftProcesses = next.LeftProcesses || e.LeftProcesses
 	next.DesignPieces = next.DesignPieces || e.DesignPieces
 	next.ListedStops = next.ListedStops || e.ListedStops
+	next.Publication = next.Publication || e.Publication
 	answers := slices.Clone(next.Answers)
 	for _, id := range e.Answers {
 		if !slices.Contains(answers, id) {
@@ -297,6 +310,12 @@ type unreadableRun struct {
 	// manager's list names the run as unreadable rather than dropping it
 	// (Store.RunsWithListedStops).
 	ListedStops bool `json:"listed_stops,omitempty"`
+	// Publication is a record the index named for its publication
+	// (runIndexEntry.Publication) before it stopped reading, or whose merge
+	// disagreement still decodes on its own, so the development manager's list
+	// names the run as unreadable rather than dropping it
+	// (Store.runsForTheDocket).
+	Publication bool `json:"publication,omitempty"`
 }
 
 // stale reports an unreadable record worth trying again: one whose file is not
@@ -518,8 +537,12 @@ func (s *Store) indexRecord(index *runIndex, runID string) {
 		return
 	}
 	if err != nil {
+		// Whether the publication may be listed cannot be worked out from a record
+		// that will not read, so a run the index named for it stays named.
+		named := index.Runs[runID].Publication || index.Unreadable[runID].Publication
 		delete(index.Runs, runID)
 		left := s.whatIsLeft(runID, err)
+		left.Publication = left.Publication || named
 		index.Unreadable[runID] = left
 		noteUnreadableRun(runID, left)
 		return
@@ -582,6 +605,14 @@ func (s *Store) whatIsLeft(runID string, refused error) unreadableRun {
 	}
 	if json.Unmarshal(encoded, &stops) == nil {
 		left.ListedStops = slices.ContainsFunc(stops.Stops, func(stop listedMark) bool { return stop.Listed })
+	}
+	// So is a merge disagreement, which keeps the run's publication on the list
+	// for as long as the record carries it (publicationMayBeListed).
+	var disagreement struct {
+		MergeDisagreement json.RawMessage `json:"merge_disagreement"`
+	}
+	if json.Unmarshal(encoded, &disagreement) == nil && len(disagreement.MergeDisagreement) > 0 && string(disagreement.MergeDisagreement) != "null" {
+		left.Publication = true
 	}
 	left.WorkItemID = read.WorkItemID
 	if read.Status.Terminal() || read.Status.InFlight() {
@@ -761,9 +792,21 @@ func (s *Store) RebuildRunIndex() error {
 		return err
 	}
 	defer unlock()
+	// An index that cannot be read is what a rebuild is for, so it only costs
+	// the flags carried over below.
+	earlier, known, readErr := s.readRunIndex()
+	known = known && readErr == nil
 	index, err := s.buildRunIndex()
 	if err != nil {
 		return err
+	}
+	// Whether a publication may be listed cannot be worked out from a record
+	// that will not read, so a run the index named for it stays named.
+	if known {
+		for runID, left := range index.Unreadable {
+			left.Publication = left.Publication || earlier.Runs[runID].Publication || earlier.Unreadable[runID].Publication
+			index.Unreadable[runID] = left
+		}
 	}
 	return s.writeRunIndex(index)
 }

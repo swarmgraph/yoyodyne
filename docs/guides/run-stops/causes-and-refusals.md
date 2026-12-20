@@ -98,16 +98,22 @@ entry. The development manager's list entry for a stopped run carries its
 current stop.
 
 A stop she has to decide is also marked `listed` as it is written, and the
-mark is never changed afterwards. That is a stop of a run that ended carrying a
-blocker, or, where the stop says the change was kept, of a run that died in its
+mark is never changed afterwards. That is a stop of a run that escalated or
+died before it took its item, whatever was kept; of a run that ended carrying a
+blocker; or, where the stop says the change was kept, of a run that died in its
 own process, was stopped unfinished at its checks, or was cancelled holding its
-item; a document run not yet handed to her and a run bringing in an outside
-file are never marked (`runstate.State.StopGoesOnTheList`, the same rule that
-decides which stops get a line on her list). The index of run records names
-every run keeping a marked stop, and her list reads those runs as well as the
-runs its lines name, so a marked stop is listed from the run's record even with
-no line. Stops written before the mark existed carry none and are listed only
-through their lines.
+item. A document run not yet handed to her and a run bringing in an outside
+file are never marked (`runstate.State.StopGoesOnTheList`). Which stops still
+get a stopped-run line on her list is the same rule less the escalations and
+the runs that died before they took their item
+(`runstate.State.StopListedAsStoppedRun`): those two are listed from the
+record as their own kinds. The index of run records names every run keeping a
+marked stop, and every run whose record says its publication is unfinished or
+carries a merge disagreement (a name it drops once the publication is
+finished), and her list reads those runs as well as the runs its lines name, so
+a marked stop or an unfinished publication is listed from the run's record even
+with no line. Stops written before the mark existed carry none and are listed
+only through their lines.
 
 When the harness continues a run whose AI session went silent or ran out of
 its total budget, it clears the run's stop reason with the failure. Older

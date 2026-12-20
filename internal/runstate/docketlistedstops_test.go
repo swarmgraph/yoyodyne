@@ -402,8 +402,11 @@ func TestAnUnmarkedStopWithNoLineIsNotListed(t *testing.T) {
 			s.Status, s.StopClass, s.Blocker = StatusTimedOut, StopProviderBudget, ""
 			nothingMade(s)
 		},
+		// It took its item first: one that died before taking it is always marked
+		// (TestAnEscalationOrAStartFailureIsMarkedWhateverWasKept).
 		"a run that died with nothing kept": func(s *State) {
-			s.Blocker, s.Failure = "", "the developer's process exited"
+			claimed := s.StartedAt
+			s.Blocker, s.Failure, s.WorkItemClaimedAt = "", "the developer's process exited", &claimed
 			nothingMade(s)
 		},
 	} {
