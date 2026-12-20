@@ -1731,6 +1731,12 @@ type Entry struct {
 	// an item nothing has been decided about — the one reading that turns an
 	// unreadable record into a second decision nobody meant to make.
 	CountersProblem string `json:"counters_problem,omitempty"`
+	// RunUnreadable is why the run this entry is about could not be read when the
+	// docket was listed. The entry is listed all the same, from its line on the
+	// docket, because a stop dropped for an unreadable record is one nobody can
+	// decide; this says the record's own account of it was not read. The listing
+	// works it out each time and nothing writes it.
+	RunUnreadable string `json:"run_unreadable,omitempty"`
 }
 
 // Fold makes the open docket one live entry per stopped run. Entries of one run
@@ -1749,9 +1755,27 @@ type Entry struct {
 // settled its last stoppage is docketed afresh, and the settled one is not open
 // to fold beneath it.
 func Fold(entries []Entry) []Entry {
+	// Two stops of one run are two entries, never one folded beneath the other
+	// (docs/designs/stopped-runs-design.md, step 2): each run's latest stop is the
+	// one the rest of its entries fold beneath, and a stopped-run entry about an
+	// earlier stop of the same run stands on its own.
+	latestStop := make(map[string]time.Time, len(entries))
+	for _, entry := range entries {
+		if run := strings.TrimSpace(entry.RunID); run != "" && entry.Class == ClassStoppedRun && entry.Stop != nil &&
+			entry.Stop.StoppedAt.After(latestStop[run]) {
+			latestStop[run] = entry.Stop.StoppedAt
+		}
+	}
+	runOf := func(entry Entry) string {
+		run := strings.TrimSpace(entry.RunID)
+		if run != "" && entry.Class == ClassStoppedRun && entry.Stop != nil && !entry.Stop.StoppedAt.Equal(latestStop[run]) {
+			return ""
+		}
+		return run
+	}
 	latest := make(map[string]int, len(entries))
 	for index, entry := range entries {
-		run := strings.TrimSpace(entry.RunID)
+		run := runOf(entry)
 		if run == "" {
 			continue
 		}
@@ -1762,7 +1786,7 @@ func Fold(entries []Entry) []Entry {
 	}
 	earlier := make(map[string][]Entry, len(latest))
 	for index, entry := range entries {
-		run := strings.TrimSpace(entry.RunID)
+		run := runOf(entry)
 		if run == "" || latest[run] == index {
 			continue
 		}
@@ -1773,7 +1797,7 @@ func Fold(entries []Entry) []Entry {
 	}
 	folded := make([]Entry, 0, len(latest))
 	for index, entry := range entries {
-		run := strings.TrimSpace(entry.RunID)
+		run := runOf(entry)
 		if run != "" && latest[run] != index {
 			continue
 		}
@@ -2324,6 +2348,9 @@ func (e Entry) Render() string {
 	}
 	if e.StopUnrecorded != "" {
 		rendered.WriteString(indented("No reason for this stop was recorded; read the run's record before deciding it", e.StopUnrecorded))
+	}
+	if e.RunUnreadable != "" {
+		rendered.WriteString(indented("The run's record could not be read; this is listed from the docket's own line", e.RunUnreadable))
 	}
 	rendered.WriteString(e.renderStopRequested())
 	rendered.WriteString(e.renderStop())

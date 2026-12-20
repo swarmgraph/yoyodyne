@@ -718,7 +718,11 @@ type standingDocket map[string]*triage.Closure
 func docketStanding(entries []triage.Entry) standingDocket {
 	standing := make(standingDocket, len(entries))
 	for _, entry := range entries {
-		standing[entry.Key] = entry.Closed
+		// A key with several stops lists its latest first (runstate's
+		// DocketStore.List), and that stop is what the key stands at.
+		if _, seen := standing[entry.Key]; !seen {
+			standing[entry.Key] = entry.Closed
+		}
 	}
 	return standing
 }
