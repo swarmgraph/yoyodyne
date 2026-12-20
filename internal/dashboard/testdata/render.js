@@ -456,7 +456,17 @@ const interventions = fixture("standing-unhandled-reports").owner_interventions;
 // the one fixture that carries any, which the long sample borrows too.
 const raisedItems = fixture("standing-unhandled-reports").raised_items;
 
+// The busy page in each mode, with the mode and the open epics as the read
+// model words them for `yoyo status` too; and the page read in epic mode and
+// then again once epic mode is off, which names no epic any more.
+const epicModeOn = Object.assign(fixture("standing-busy"), { epics: fixture("epics-on") });
+const epicModeOff = Object.assign(fixture("standing-busy"), { epics: fixture("epics-off") });
+
 const pages = [
+  { name: "mode-epic", token: "t", standing: ok(epicModeOn), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "mode-goal", token: "t", standing: ok(epicModeOff), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "mode-changed", token: "t", standing: ok(epicModeOn), then: { "/api/standing": ok(epicModeOff) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "mode-turned-on", token: "t", standing: ok(epicModeOff), then: { "/api/standing": ok(epicModeOn) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "pass-failures", token: "t", standing: ok(failingPasses), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },

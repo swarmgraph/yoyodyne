@@ -330,13 +330,21 @@ The conversation that wrote the document is told which answer you gave the next
 time the harness looks at the named epics, once; one mid-turn then is told at
 the next look.
 
-For a product that has named one, `yoyo status` says the mode under its four
-lines, and `yoyo status --json` carries the same under `standing.epics`. With
-epic mode on it also says:
+`yoyo status` says the mode under its four lines, and `yoyo status --json`
+carries the same under `standing.epics`, with the sentence itself in
+`mode_says`. A product that never named an epic is in goal mode and says `Mode:
+goal mode; epic mode is off, so the factory works the whole backlog in priority
+order`, as one that turned epic mode off does. The dashboard's main page says
+the same sentence in its header, from the same reading. With epic mode on
+status also says:
 
 - how many ways of starting work do not ask yet, where there are any;
-- each open epic, with how many of its recorded items are done, running, ready
-  and waiting, and [where it stands](#where-a-named-epic-stands);
+- each open epic, with how many of its recorded items there are, how many are
+  open, and how many are done, running, ready and waiting, such as `5 members,
+  2 open: 3 done, 1 running, 1 ready, 0 waiting`, and
+  [where it stands](#where-a-named-epic-stands). The dashboard's header names
+  each open epic with the same counts, linking to the same lines of where it
+  stands;
 - each epic you ended and have not named again, with whether it was delivered first;
 - how many unfinished items outside the open epics were admitted from a report filed
   during one of them. Each such report names the epic, and the items start nothing;

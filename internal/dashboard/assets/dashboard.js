@@ -633,6 +633,60 @@ var standingWarningAgeSeconds = 5 * 60;
     renderTeamMerge(standing);
     renderTeamBranchUpdate(standing);
     renderYoursLink(standing);
+    renderMode(standing);
+  }
+
+  // renderMode says in the header which mode the factory is in, in the
+  // sentence `yoyo status` prints after "Mode: " (Epics.ModeSays), and in epic
+  // mode names each open epic by title and id with its members as status counts
+  // them (OpenEpic.MembersSays). Each name links to that epic's progress, at
+  // the foot of the page: the lines status prints under the epic
+  // (OpenEpic.Progress). In goal mode it names no epic. Where the standing says
+  // nothing of the mode, as one read before anything could read the epics, the
+  // header says nothing of it either.
+  function renderMode(standing) {
+    var mode = document.getElementById("factory-mode");
+    var says = document.getElementById("factory-mode-says");
+    var list = document.getElementById("factory-epics");
+    var progress = document.getElementById("epic-progress");
+    clear(list);
+    clear(progress);
+    var epics = standing && standing.epics && standing.epics.mode_says ? standing.epics : null;
+    says.textContent = epics ? "Mode: " + epics.mode_says : "";
+    setHidden(mode, !epics);
+    if (epics && epics.mode === "epic") {
+      if (epics.none_open_says) {
+        list.appendChild(el("li", null, epics.none_open_says));
+      }
+      (epics.open || []).forEach(function (epic) {
+        var name = epic.title + " (" + epic.work_item_id + ")";
+        var counted = epic.members_says
+          ? epic.members_says
+          : "its members could not be counted" + (epics.items_problem ? ": " + epics.items_problem : "");
+        var line = el("li", "factory-epic");
+        line.appendChild(el("span", null, "Open epic: "));
+        var link = el("a", "page-link", name);
+        link.setAttribute("href", "#epic-" + epic.work_item_id);
+        line.appendChild(link);
+        line.appendChild(el("span", null, " \u2014 " + counted));
+        list.appendChild(line);
+
+        var entry = el("div", "epic-progress-entry");
+        entry.setAttribute("id", "epic-" + epic.work_item_id);
+        entry.appendChild(el("h3", null, "Open epic: " + name));
+        entry.appendChild(el("p", "epic-members", counted));
+        var lines = el("ul", "epic-lines");
+        (epic.progress || []).forEach(function (said) {
+          lines.appendChild(el("li", null, said));
+        });
+        if (lines.firstChild) {
+          entry.appendChild(lines);
+        }
+        progress.appendChild(entry);
+      });
+    }
+    setHidden(list, !list.firstChild);
+    setHidden(progress, !progress.firstChild);
   }
 
   // renderYoursLink is the header's one link to what waits on the operator,

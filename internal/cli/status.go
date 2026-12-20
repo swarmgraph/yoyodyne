@@ -2155,6 +2155,10 @@ answers each takes, then each role, other work, and faults in the harness. While
 epic mode is on, the work outside every open epic is one last group, not counted
 as blocked. --blocked prints every entry of every group.
 
+After the reports comes the line saying which mode the factory is in: goal mode,
+working the whole backlog in priority order, or epic mode, with each open epic,
+its members and where it stands. The dashboard's header says the same.
+
 Under them, what this product recorded about having gone quiet: each stretch where
 nothing started at all while the tracker reported work ready and no hold, no full
 machine and no run in flight accounted for it, with what the thing that chooses
