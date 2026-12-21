@@ -2508,6 +2508,10 @@ func (s *State) recordedTexts() []recordedText {
 		unstated("late_stop.requested_by", "late_stop.requested_by", &s.LateStop.RequestedBy, MaxStopRequestedByBytes)
 		unstated("late_stop.reason", "late_stop.reason", &s.LateStop.Reason, MaxStopReasonBytes)
 	}
+	if s.DecidedStop != nil {
+		unstated("decided_stop.by", "decided_stop.by", &s.DecidedStop.By, MaxStopRequestedByBytes)
+		unstated("decided_stop.reason", "decided_stop.reason", &s.DecidedStop.Reason, MaxStopReasonBytes)
+	}
 	if s.InstallWait != nil {
 		unstated("install_wait.name", "install_wait.name", &s.InstallWait.Name, MaxRecordedTextBytes)
 	}
@@ -2670,6 +2674,10 @@ func (s *State) recordedTexts() []recordedText {
 			path := at("stops", index, "evidence.findings")
 			unstated("stops[].evidence.findings[].message", at(path, findingIndex, "message"), &finding.Message, MaxRecordedTextBytes)
 			unstated("stops[].evidence.findings[].file", at(path, findingIndex, "file"), &finding.File, MaxRecordedTextBytes)
+		}
+		if requested := s.Stops[index].Requested; requested != nil {
+			unstated("stops[].requested.by", at("stops", index, "requested.by"), &requested.By, MaxStopRequestedByBytes)
+			unstated("stops[].requested.reason", at("stops", index, "requested.reason"), &requested.Reason, MaxStopReasonBytes)
 		}
 	}
 	s.untouchedRerunTexts(unstated)
@@ -4686,6 +4694,11 @@ type State struct {
 	// its checks had passed, so the change was kept for its review rather than
 	// cancelled (stop.go). Absent on every run no stop reached late.
 	LateStop *LateStop `json:"late_stop,omitempty"`
+	// DecidedStop is the development manager's request that this run stop,
+	// written by the run's worker on the record that ends the run cancelled on it,
+	// so the store copies it onto the stop it records in the same write
+	// (RunStop.Requested). Absent on every run she did not stop.
+	DecidedStop *AskedStop `json:"decided_stop,omitempty"`
 	// StartingTarget is the target this run's worktree was cut from, whether the
 	// remote was fetched for it, and how old it was where that fetch failed.
 	// Absent is a run with no target branch, and every run recorded before the
@@ -5823,6 +5836,11 @@ func (s State) Validate() error {
 	if s.LateStop != nil {
 		if err := s.LateStop.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("late_stop: %w", err))
+		}
+	}
+	if s.DecidedStop != nil {
+		if err := s.DecidedStop.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("decided_stop: %w", err))
 		}
 	}
 	if s.StartingTarget != nil {

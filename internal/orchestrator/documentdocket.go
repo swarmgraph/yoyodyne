@@ -102,8 +102,12 @@ func documentCopiesOf(recorded []runstate.State) documentCopies {
 
 // docketable reports a document run that is the development manager's to
 // decide: see the top of this file.
+//
+// It asks first the one rule that decides which document runs the run index
+// names for the list (runstate.DocumentMayBeListed), so the build never dockets
+// a run the listing would not find from its record.
 func (c documentCopies) docketable(state runstate.State, now time.Time, stuckMergeAge time.Duration) bool {
-	if !state.DocumentDecidable() {
+	if !runstate.DocumentMayBeListed(state) {
 		return false
 	}
 	if documentHandedOver(state) {
@@ -119,11 +123,9 @@ func (c documentCopies) docketable(state runstate.State, now time.Time, stuckMer
 }
 
 // openDocumentPublication reports a document run whose pull request is still
-// open as far as its record says.
+// open as far as its record says (runstate.OpenDocumentPublication).
 func openDocumentPublication(state runstate.State) bool {
-	published := state.PullRequest
-	return published != nil && published.Number > 0 && !published.Merged && stillOpen(*published) &&
-		published.Superseded == "" && published.HandedBack == nil
+	return runstate.OpenDocumentPublication(state)
 }
 
 // landedSince is the latest run that landed the same document after this one

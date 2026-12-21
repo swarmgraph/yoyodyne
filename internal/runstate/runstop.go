@@ -149,6 +149,61 @@ type RunStop struct {
 	// earlier builds carry none and are found through their docket lines alone
 	// (docs/designs/stopped-runs-design.md, how the list finds a stopped run).
 	Listed bool `json:"listed,omitempty"`
+	// Requested is the development manager's request that the run stop, where
+	// this stop is the run carrying it out: copied from the record's DecidedStop
+	// in the write that records the stop, so the list builds the entry's
+	// requested stop from the stop itself rather than from the store of stop
+	// requests (docs/designs/stopped-runs-list.md, three more kinds the docket
+	// build still writes lines for, point 3).
+	Requested *AskedStop `json:"requested,omitempty"`
+}
+
+// AskedStop is the development manager's request that a run stop, as the run
+// that carried it out records it: who asked, when, why, the decision it carries
+// out, and the item doing the run's work instead where she named one.
+type AskedStop struct {
+	By           string    `json:"by"`
+	At           time.Time `json:"at"`
+	Reason       string    `json:"reason,omitempty"`
+	Decision     string    `json:"decision"`
+	SupersededBy string    `json:"superseded_by,omitempty"`
+}
+
+// AskedStopOf is request as the run carrying it out records it, with the item
+// her decision named as doing the run's work instead.
+func AskedStopOf(request StopRequest, supersededBy string) AskedStop {
+	return AskedStop{
+		By:           strings.TrimSpace(request.StoppedBy()),
+		At:           request.RequestedAt.UTC(),
+		Reason:       strings.TrimSpace(request.Reason),
+		Decision:     strings.TrimSpace(request.Decision),
+		SupersededBy: strings.TrimSpace(supersededBy),
+	}
+}
+
+// Validate refuses a request that names nobody, no moment, or a decision other
+// than a stop, and one whose words pass their bounds.
+func (a AskedStop) Validate() error {
+	var problems []error
+	if strings.TrimSpace(a.By) == "" {
+		problems = append(problems, errors.New("by is required"))
+	}
+	if len(a.By) > MaxStopRequestedByBytes {
+		problems = append(problems, fmt.Errorf("by is %d bytes, more than %d", len(a.By), MaxStopRequestedByBytes))
+	}
+	if a.At.IsZero() {
+		problems = append(problems, errors.New("at is required"))
+	}
+	if len(a.Reason) > MaxStopReasonBytes {
+		problems = append(problems, fmt.Errorf("reason is %d bytes, more than %d", len(a.Reason), MaxStopReasonBytes))
+	}
+	if strings.TrimSpace(a.Decision) != TriageDecisionStop {
+		problems = append(problems, fmt.Errorf("decision is %q, and a stop the development manager asked for carries out %q", a.Decision, TriageDecisionStop))
+	}
+	if len(a.SupersededBy) > MaxTriageDecisionSupersededBytes {
+		problems = append(problems, fmt.Errorf("superseded_by is %d bytes, more than %d", len(a.SupersededBy), MaxTriageDecisionSupersededBytes))
+	}
+	return errors.Join(problems...)
 }
 
 // StopEvidence is what the run carried about why it stopped, copied as it
@@ -203,6 +258,10 @@ func stopOf(state State) RunStop {
 	}
 	if stop.Candidate == "" {
 		stop.Candidate = state.ReviewHeadCommit
+	}
+	if state.StopCarriesItsRequest() {
+		asked := *state.DecidedStop
+		stop.Requested = &asked
 	}
 	return stop
 }
@@ -304,16 +363,39 @@ func sameStopTime(a, b *time.Time) bool {
 //
 // A run whose stops another route owns is never on it (StopsDecidedElsewhere).
 // A run that escalated, or died before it took its item, is always on it,
-// whatever was kept: both have always been put to her. Every other stop is on
-// it where StopListedAsStoppedRun says so.
+// whatever was kept: both have always been put to her. So, whatever was kept,
+// is a run she stopped herself, whose stop carries her request
+// (StopCarriesItsRequest), and a re-run she decided that ended failed or out of
+// time with no blocker and no integration (EndedRerunWithNoBlocker): neither is
+// read from anything but this one record (docs/designs/stopped-runs-list.md,
+// three more kinds the docket build still writes lines for, points 2 and 3).
+// Every other stop is on it where StopListedAsStoppedRun says so.
 func (s State) StopGoesOnTheList(kept bool) bool {
 	if s.StopsDecidedElsewhere() {
 		return false
 	}
-	if s.Escalated() || s.DiedBeforeClaiming() {
+	if s.Escalated() || s.DiedBeforeClaiming() || s.StopCarriesItsRequest() || s.EndedRerunWithNoBlocker() {
 		return true
 	}
 	return s.StopListedAsStoppedRun(kept)
+}
+
+// StopCarriesItsRequest reports a run that ended cancelled carrying out the
+// development manager's request that it stop (DecidedStop), whose stop the
+// store writes with that request on it (RunStop.Requested).
+func (s State) StopCarriesItsRequest() bool {
+	return s.DecidedStop != nil && s.Status == StatusCancelled && !s.StopsDecidedElsewhere()
+}
+
+// EndedRerunWithNoBlocker reports a re-run the harness started from the
+// development manager's decision (Selection.RerunOf) that ended failed or out
+// of time with no blocker on its item and nothing integrated: no other rule puts
+// such a run in front of her, and her decision about the run it answers is
+// already carried out by it.
+func (s State) EndedRerunWithNoBlocker() bool {
+	return s.Selection != nil && strings.TrimSpace(s.Selection.RerunOf) != "" && !s.HarnessAuthored() &&
+		strings.TrimSpace(s.WorkItemID) != "" && strings.TrimSpace(s.Blocker) == "" && s.Integration == nil &&
+		(s.Status == StatusFailed || s.Status == StatusTimedOut)
 }
 
 // StopListedAsStoppedRun reports a stop listed as a stopped run in its own
@@ -415,6 +497,11 @@ func (r RunStop) Validate() error {
 	for _, text := range []string{r.Evidence.Says, r.Evidence.CheckCommand, r.Evidence.CheckOutput, r.Evidence.ReviewSummary, r.Evidence.Provider} {
 		if len(text) > MaxStopEvidenceBytes {
 			problems = append(problems, fmt.Errorf("evidence text is %d bytes, more than %d", len(text), MaxStopEvidenceBytes))
+		}
+	}
+	if r.Requested != nil {
+		if err := r.Requested.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("requested: %w", err))
 		}
 	}
 	return errors.Join(problems...)

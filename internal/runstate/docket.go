@@ -377,6 +377,11 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 // (runStopEntries). Earlier stops nobody docketed stay off the list, as they
 // always have.
 //
+// A document run handed to the development manager, or whose pull request its
+// conversation is not going to land, is worked out from its record where no
+// line was written for it, for a run the run index names for it
+// (runIndexEntry.DocumentListed, unlinedDocuments).
+//
 // A run's unfinished publication, stuck or recorded as merged while its target
 // branch was not found to carry it, is worked out from the run's record in the
 // same way, one entry for the publication (recordedPublication): with the
@@ -492,6 +497,9 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	// A publication the record makes that no line placed, of a run the run
 	// index names for it, is listed after them, from its record alone.
 	listed = append(listed, unlinedPublications(publications, publicationLined, publicationPlaced)...)
+	// A document run the run index names as one the list may show, that no line
+	// for a stopped run names, is listed after them, from its record alone.
+	listed = append(listed, s.unlinedDocuments(runs, recorded, placed, now)...)
 	listed = append(listed, unreadableStopEntries(s.productID, unreadableListed, recorded)...)
 	listed = joinedByKey(listed, decisions)
 	for index := range listed {

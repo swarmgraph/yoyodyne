@@ -2420,6 +2420,7 @@ func (r Reconciler) settleStopRequest(ctx context.Context, state runstate.State,
 	state.UpdatedAt = completedAt
 	state.CompletedAt = &completedAt
 	state.Failure = runstate.RecordFailure(reason)
+	state.DecidedStop = r.Docket.askedStop(state, request)
 	state.CheckStage.CloseInterrupted(completedAt)
 	// The item is told before the record goes terminal, so an interruption here
 	// leaves the run outstanding for the next sweep rather than a stopped run
