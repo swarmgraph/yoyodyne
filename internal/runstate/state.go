@@ -2679,6 +2679,16 @@ func (s *State) recordedTexts() []recordedText {
 			unstated("stops[].requested.by", at("stops", index, "requested.by"), &requested.By, MaxStopRequestedByBytes)
 			unstated("stops[].requested.reason", at("stops", index, "requested.reason"), &requested.Reason, MaxStopReasonBytes)
 		}
+		if failed := s.Stops[index].WhatFailed; failed != nil {
+			nested("stops[].what_failed.check", at("stops", index, "what_failed.check"), &failed.Check, MaxStopEvidenceBytes)
+			nested("stops[].what_failed.provider", at("stops", index, "what_failed.provider"), &failed.Provider, MaxStopEvidenceBytes)
+			for testIndex := range failed.Tests {
+				test := &failed.Tests[testIndex]
+				path := at("stops", index, "what_failed.tests")
+				unstated("stops[].what_failed.tests[].name", at(path, testIndex, "name"), &test.Name, MaxRecordedTextBytes)
+				unstated("stops[].what_failed.tests[].file", at(path, testIndex, "file"), &test.File, MaxRecordedTextBytes)
+			}
+		}
 	}
 	s.untouchedRerunTexts(unstated)
 	if s.CheckFailure != nil {
@@ -5662,6 +5672,9 @@ func (s State) Validate() error {
 	for index, stop := range s.Stops {
 		if !stop.Cause.Valid() {
 			problems = append(problems, UnknownValueError{Field: "stops.cause", Value: string(stop.Cause)})
+		}
+		if stop.WhatFailed != nil && !stop.WhatFailed.Kind.Valid() {
+			problems = append(problems, UnknownValueError{Field: "stops.what_failed.kind", Value: string(stop.WhatFailed.Kind)})
 		}
 		if err := stop.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("stop %d: %w", index+1, err))
