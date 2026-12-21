@@ -423,7 +423,7 @@ func TestAStoppedRunEntrySaysWhetherTheStopItCarriesLanded(t *testing.T) {
 
 			state := stoppedState()
 			state.Status = tc.status
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			docketer := docketerOver([]runstate.State{state}, docket)
 			docketer.Stops = fixedStops{request: request}
 			if _, err := docketer.RecordStoppedRun(state); err != nil {

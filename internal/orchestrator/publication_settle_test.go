@@ -54,7 +54,7 @@ func TestReconcileFinishesAMergeThatLandedAmongOthers(t *testing.T) {
 	tip := landAnotherChange(t, fixture.remote)
 	completes := len(fixture.tracker.Record().Calls)
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOverStore(docket, fixture.store, config.Config{
 		Execution: config.Execution{IntegrationRetriesBeforeReconciliation: 1},
 		Triage:    docketedTriage,
@@ -123,7 +123,7 @@ func TestReconcileFinishesAMergeThatLandedAmongOthers(t *testing.T) {
 	if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
 		t.Errorf("docket after the settlement = %#v, want the publication entry closed and nothing re-docketed", rebuilt)
 	}
-	if closed := docket.closed[triage.PublicationKey(pipelineRunID, after.PullRequest.Number)]; closed.Decision != settledPublicationDecision {
+	if closed, _ := docket.Decision(triage.PublicationKey(pipelineRunID, after.PullRequest.Number)); closed.Decision != settledPublicationDecision {
 		t.Errorf("docket closure = %#v, want the harness's settlement recorded on it", closed)
 	}
 	// The local target: caught up onto the remote, which now carries both merges.

@@ -48,7 +48,7 @@ func redTargetSweep(t *testing.T, filer *orchestratortest.RecordingFiler) (queue
 	}
 	forge := &orchestratortest.CheckedForge{Forge: fixture.forge}
 	forge.Reading = redTargetReading()
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 	logs := &orchestratortest.JobLogs{Tail: "--- FAIL: TestAdoption (0.01s)\n    adoption_test.go:12: bd is not installed"}
 	reconciler.Filer = filer
@@ -133,7 +133,7 @@ func TestAQueuedHeadLevelWithItsTargetFailingAnUntouchedFileWaitsOnTheTargetsFil
 		t.Fatalf("Build() error = %v", err)
 	}
 	var publication triage.Entry
-	for _, entry := range fixture.docket.entries {
+	for _, entry := range fixture.docket.Entries() {
 		switch entry.Class {
 		case triage.ClassPublication:
 			publication = entry
@@ -142,7 +142,7 @@ func TestAQueuedHeadLevelWithItsTargetFailingAnUntouchedFileWaitsOnTheTargetsFil
 		}
 	}
 	if publication.Publication == nil {
-		t.Fatalf("docket = %#v, want the publication docketed", fixture.docket.entries)
+		t.Fatalf("docket = %#v, want the publication docketed", fixture.docket.Entries())
 	}
 	rendered := publication.Render()
 	for _, want := range []string{"Waiting on the target", "adoption (filed as yoyodyne-red-1)", "Next mover: the harness"} {

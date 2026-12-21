@@ -425,7 +425,7 @@ func TestARepairOfARunThatLostItsRaceReplaysItOntoTheTargetBeforeItsChecksAndLan
 	runPipelineGit(t, repository, "add", "while-stopped.txt")
 	runPipelineGit(t, repository, "commit", "-m", "work that landed while the run was stopped")
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -573,7 +573,7 @@ func TestARepairedRunWhoseTargetMovesOnceReplaysAndLandsWhateverItsEarlierStintL
 			stopped.LostItsRace(), stopped.IntegrationRetries, stopped.Failure, lostRacesBeforeGivingBackTheSlot-1)
 	}
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}

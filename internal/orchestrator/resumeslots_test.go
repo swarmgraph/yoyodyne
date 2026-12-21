@@ -199,7 +199,7 @@ func TestAStallContinuationWhoseSlotIsHeldTakesAFreeSlot(t *testing.T) {
 	}
 	stalled = pinToSlot(t, store, loadRecoveryRun(t, store, stalled.RunID), 2)
 	writeSweepFile(t, filepath.Join(stalled.WorktreePath, "half-done.txt"), "the developer got this far\n")
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOver(nil, docket).RecordStoppedRun(stalled); err != nil {
 		t.Fatal(err)
 	}

@@ -97,11 +97,11 @@ func TestAnApprovedChangeTheTrackerStoppedIsResumedByTheHarnessOnceItAnswers(t *
 	if err != nil {
 		t.Fatalf("Counters() error = %v", err)
 	}
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	if _, err := testharness.DocketerOverStore(docket, store, build().Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
-	if rendered := docket.Entries[0].Render(); !strings.Contains(rendered, "Next mover: the harness") || strings.Contains(rendered, "yoyo triage resume") {
+	if rendered := docket.Entries()[0].Render(); !strings.Contains(rendered, "Next mover: the harness") || strings.Contains(rendered, "yoyo triage resume") {
 		t.Fatalf("docket entry does not say the harness resumes it by itself:\n%s", rendered)
 	}
 

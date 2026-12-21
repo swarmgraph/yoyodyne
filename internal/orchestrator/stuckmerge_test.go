@@ -36,7 +36,7 @@ func queuedFor(t *testing.T, waited time.Duration) (queuedFixture, *orchestrator
 		t.Fatalf("pull request = %#v, want the moment the merge was queued recorded", outcome.PullRequest)
 	}
 	forge.Reading = publish.CheckReading{Files: []string{"feature.txt"}, Passing: 3}
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, false)
 	reconciler.Drops = forge
 	reconciler.StuckMergeAge = stuckLimit
@@ -73,11 +73,8 @@ func settledStuck(t *testing.T, fixture queuedFixture, reconciler Reconciler) (r
 	if !record.Blocked || record.Closed {
 		t.Fatalf("item blocked = %t, closed = %t; want it handed back unclosed", record.Blocked, record.Closed)
 	}
-	entries, err := fixture.docket.List()
-	if err != nil {
-		t.Fatalf("List() error = %v", err)
-	}
-	if len(entries) != 1 || entries[0].Class != triage.ClassStoppedRun || entries[0].RunID != pipelineRunID {
+	entries := ofClass(fixture.docket.Entries(), triage.ClassStoppedRun)
+	if len(entries) != 1 || entries[0].RunID != pipelineRunID {
 		t.Fatalf("docket = %#v, want the run on the development manager's list of stopped runs", entries)
 	}
 	if !strings.Contains(record.BlockReason, "the next move is the development manager's") {

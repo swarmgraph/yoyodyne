@@ -613,7 +613,7 @@ func TestAnIntegrationStoppedRunIsNeitherReleasedNorRestartedAndItsResumePromote
 	if err := os.Remove(dirtying); err != nil {
 		t.Fatalf("Remove() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}

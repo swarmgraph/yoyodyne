@@ -362,13 +362,18 @@ func TestARepairContinueCarriesOutOnARunTheSweepSettledForAVanishedProcess(t *te
 	}
 	tracker.Item.Status = "in_progress"
 
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
+	// The docket writes its line on the sweep's clock, as it does in the harness,
+	// where both read the one clock.
+	sweepClock := &testharness.PausingClock{Instant: stopped.UpdatedAt.Add(orchestrator.DefaultVanishedGrace)}
+	docketer := testharness.DocketerOverStore(docket, store, pipeline.Config)
+	docketer.Clock = sweepClock
 	reconciler := orchestrator.Reconciler{
 		Tracker:   tracker,
 		Worktrees: testharness.NewObserver(t, repository, worktreeRoot),
 		Store:     store,
-		Docket:    testharness.DocketerOverStore(docket, store, pipeline.Config),
-		Clock:     &testharness.PausingClock{Instant: stopped.UpdatedAt.Add(orchestrator.DefaultVanishedGrace)},
+		Docket:    docketer,
+		Clock:     sweepClock,
 	}
 	results, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -377,8 +382,8 @@ func TestARepairContinueCarriesOutOnARunTheSweepSettledForAVanishedProcess(t *te
 	if len(results) != 1 || results[0].Action != orchestrator.ActionBlocked {
 		t.Fatalf("reconciliation = %#v, want the vanished run settled as blocked", results)
 	}
-	if len(docket.Entries) != 1 || docket.Entries[0].Check == nil || docket.Entries[0].Environmental == nil {
-		t.Fatalf("docket = %#v, want the stoppage docketed with the failing check and the vanished process on it", docket.Entries)
+	if len(docket.Entries()) != 1 || docket.Entries()[0].Check == nil || docket.Entries()[0].Environmental == nil {
+		t.Fatalf("docket = %#v, want the stoppage docketed with the failing check and the vanished process on it", docket.Entries())
 	}
 
 	// The development manager decides repair-continue about the docketed

@@ -24,7 +24,7 @@ func TestASlotHeldByARunTheCheckoutRefusedIsGivenBackAsARefusal(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	reEnterAt(t, store, tracker, stopped.RunID, runstate.PhaseReviewing)
 
 	turnedAway := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
