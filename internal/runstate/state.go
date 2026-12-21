@@ -5273,6 +5273,13 @@ type State struct {
 	// on every stop recorded before stops were kept.
 	Stops        []RunStop `json:"stops,omitempty"`
 	StopsDropped int       `json:"stops_dropped,omitempty"`
+	// StopDecisions is every decision recorded answering one of the run's stops,
+	// oldest first, each naming the stop it answers. It is written only by
+	// Store.RecordStopDecision, through a narrow update, and a whole save keeps
+	// it as stored whatever the caller's copy says, so a recorded decision is
+	// never changed or removed (stopdecisionrecord.go). Absent on a run nobody
+	// has decided about on its own record.
+	StopDecisions []RecordedStopDecision `json:"stop_decisions,omitempty"`
 	// Blocker is the durable blocker exactly as it was recorded on the work item
 	// when this run stopped on something no further attempt of the harness could
 	// resolve. The tracker holds the authoritative copy; this one is kept because
@@ -5668,6 +5675,14 @@ func (s State) Validate() error {
 	}
 	if s.StopsDropped < 0 {
 		problems = append(problems, errors.New("stops_dropped cannot be negative"))
+	}
+	if len(s.StopDecisions) > MaxStopDecisions {
+		problems = append(problems, fmt.Errorf("stop_decisions: %d recorded, more than %d", len(s.StopDecisions), MaxStopDecisions))
+	}
+	for index, decision := range s.StopDecisions {
+		if err := decision.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("stop decision %d: %w", index+1, err))
+		}
 	}
 	for index, stop := range s.Stops {
 		if !stop.Cause.Valid() {
