@@ -210,7 +210,13 @@
         "kept": true,
         "reason": "cleanup",
         "step": "cleaning_up",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "cleanup",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "cleaning_up"
+        }
       }
     ],
     "target_branch": "main",

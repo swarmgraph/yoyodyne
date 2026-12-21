@@ -254,7 +254,13 @@
         "listed": true,
         "reason": "repair-budget",
         "step": "reviewing",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "repair-budget",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "reviewing"
+        }
       }
     ],
     "target_branch": "main",

@@ -97,6 +97,17 @@ stop changes its cause; a run picked up again and stopped again gets a second
 entry. The development manager's list entry for a stopped run carries its
 current stop.
 
+Each stop also records what failed, under `what_failed`, in four parts: the
+stop reason; the step the run was at; the failing tests with their files where
+the project's reading named them, otherwise the failing check by its command,
+otherwise the kind of provider error (the harness stopping the provider, or the
+environment's refusal by its cause), or `none` where nothing of those failed,
+as for a stop somebody asked for; and the item. Two stops are the same failure
+when all four parts match, and nothing else is compared, so a check that fails
+again with different output is the same failure
+(`runstate.SameFailure`). A stop written before these parts were recorded
+carries none, still reads, and is the same failure as no other stop.
+
 A stop she has to decide is also marked `listed` as it is written, and the
 mark is never changed afterwards. That is a stop of a run that escalated or
 died before it took its item, whatever was kept; of a run she stopped herself,
