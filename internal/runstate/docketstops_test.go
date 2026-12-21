@@ -135,8 +135,10 @@ func TestASecondStopOfOneRunIsASecondEntry(t *testing.T) {
 	if earlier.Stop == nil || !earlier.Stop.StoppedAt.Equal(first) || earlier.Closed == nil || earlier.Closed.Decision != TriageDecisionRepair {
 		t.Fatalf("earlier = %+v, want the first stop carrying its repair", earlier)
 	}
-	if !strings.Contains(latest.Failure, string(StopReviewBudget)) || latest.WorkItemTitle != listedRunTitle {
-		t.Fatalf("latest = %+v, want what the record kept of the second stop", latest)
+	// The stop the run is stopped on now is built from the record as it stands,
+	// so its blocker is what says why it stopped.
+	if !strings.Contains(latest.Blocker+latest.Failure, string(StopReviewBudget)) || latest.WorkItemTitle != listedRunTitle {
+		t.Fatalf("latest = %+v, want what the record says of the second stop", latest)
 	}
 	rendered := latest.Render()
 	for _, want := range []string{listedRunTitle, run.state.WorkItemID, "outside the work", "has waited 1 hour 30 minutes", "the change is kept", "the item's triage record is joined only where the docket is built"} {

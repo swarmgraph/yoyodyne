@@ -235,7 +235,7 @@ func TestAStopTheRunNeverReachedLeavesItsLaterStoppageUndecided(t *testing.T) {
 	}, repairVerdict)
 	pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
 	pipeline.Config.Execution.RepairAttemptsBeforeReplan = 1
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -299,11 +299,14 @@ func TestAStopTheRunNeverReachedLeavesItsLaterStoppageUndecided(t *testing.T) {
 	}
 
 	// The docket: one fresh entry, open, naming the review that stopped the run
-	// and the stop that was asked and never reached.
-	entries, err := docket.List()
+	// and the stop that was asked and never reached. The entry is listed from the
+	// run's record, and the build joins the stop asked from the store of stop
+	// requests.
+	joined, err := pipeline.Docket.Build()
 	if err != nil {
-		t.Fatalf("List() error = %v", err)
+		t.Fatalf("Build() error = %v", err)
 	}
+	entries := joined.Entries
 	if len(entries) != 1 || entries[0].RunID != outcome.RunID || entries[0].Class != triage.ClassStoppedRun {
 		t.Fatalf("docket = %#v, want the stopped run docketed once", entries)
 	}
@@ -368,7 +371,7 @@ func TestAnOperatorStopIsDocketedForTheDevelopmentManager(t *testing.T) {
 		})
 	}, approveVerdict)
 	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, []string{"exit 0"}), provider)
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -378,10 +381,13 @@ func TestAnOperatorStopIsDocketedForTheDevelopmentManager(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "the operator stopped this run") {
 		t.Fatalf("Run() error = %v, want the operator named", err)
 	}
-	entries, err := docket.List()
+	// Listed from the run's record; the build joins the account of the
+	// cancellation, which rests on the store of stop requests.
+	built, err := pipeline.Docket.Build()
 	if err != nil {
-		t.Fatalf("List() error = %v", err)
+		t.Fatalf("Build() error = %v", err)
 	}
+	entries := built.Entries
 	if len(entries) != 1 || entries[0].Closed != nil || !strings.Contains(entries[0].Cancelled, "cancelled by the operator") {
 		t.Fatalf("docket = %#v, want the operator's stop docketed undecided, naming who cancelled it", entries)
 	}
@@ -426,10 +432,9 @@ func TestAStoppedRunEntrySaysWhetherTheStopItCarriesLanded(t *testing.T) {
 			docket := newStoreDocket(t)
 			docketer := docketerOver([]runstate.State{state}, docket)
 			docketer.Stops = fixedStops{request: request}
-			if _, err := docketer.RecordStoppedRun(state); err != nil {
-				t.Fatalf("RecordStoppedRun() error = %v", err)
-			}
-			entries, err := docket.List()
+			// Listed from the run's record; the build joins the stop asked of it.
+			built, err := docketer.Build()
+			entries := built.Entries
 			if err != nil || len(entries) != 1 {
 				t.Fatalf("docket = %#v, %v; want the stopped run", entries, err)
 			}

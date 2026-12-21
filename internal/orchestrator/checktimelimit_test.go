@@ -144,7 +144,7 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 	}
 	continueChecks := func(pipeline Pipeline, runID string) error {
 		continuer := CheckStageContinuer{
-			Docket: docket, Redocket: pipeline.Docket, Runs: store, Intake: newIntakeHoldStore(t), Items: tracker, Worktrees: pipeline.Worktrees.(*gitworktree.Manager),
+			Docket: docket, Runs: store, Intake: newIntakeHoldStore(t), Items: tracker, Worktrees: pipeline.Worktrees.(*gitworktree.Manager),
 			Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 			Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
 				// The rerun is on the record before the checks run again.

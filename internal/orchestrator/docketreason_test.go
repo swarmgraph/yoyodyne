@@ -70,12 +70,12 @@ func TestAStoppedRunWithNoRecordedReasonIsListedSayingSo(t *testing.T) {
 	if len(built.Entries) != 1 || built.Entries[0].RunID != state.RunID {
 		t.Fatalf("docket = %+v, want the run on it", built.Entries)
 	}
-	if len(built.Unrecorded) != 1 || built.Unrecorded[0] != state.RunID {
-		t.Fatalf("unrecorded = %v, want the run named", built.Unrecorded)
+	if _, unrecorded := NewlyListed(nil, built); len(unrecorded) != 1 || unrecorded[0] != state.RunID {
+		t.Fatalf("unrecorded = %v, want the run named", unrecorded)
 	}
 	entry := built.Entries[0]
-	if !strings.Contains(entry.StopUnrecorded, "ended failed at its reviewing step") {
-		t.Fatalf("stop_unrecorded = %q, want how the record says it ended", entry.StopUnrecorded)
+	if !strings.Contains(entry.StopUnrecorded, "the run's record kept no words of its own for this stop") {
+		t.Fatalf("stop_unrecorded = %q, want it to say the record kept no reason", entry.StopUnrecorded)
 	}
 	if rendered := entry.Render(); !strings.Contains(rendered, "No reason for this stop was recorded") {
 		t.Fatalf("entry does not say no reason was recorded:\n%s", rendered)
@@ -83,9 +83,11 @@ func TestAStoppedRunWithNoRecordedReasonIsListedSayingSo(t *testing.T) {
 }
 
 // One build meeting every shape at once finishes: the stoppage with no
-// recorded reason is listed saying so, the run whose line cannot be written is
-// named and still listed from its record, and the ordinary stoppage beside them
-// is docketed as it always was.
+// recorded reason is listed saying so, and the ordinary stoppage and a run the
+// docket would refuse a line for are listed beside it from their records. No
+// line is written for any of them, so a docket that refuses lines for one run
+// costs that run nothing, and what the build put on the list is read from the
+// list (NewlyListed).
 func TestADocketBuildFinishesPastARunWithNoReasonAndARunItCannotWrite(t *testing.T) {
 	t.Parallel()
 
@@ -102,14 +104,17 @@ func TestADocketBuildFinishesPastARunWithNoReasonAndARunItCannotWrite(t *testing
 	if err != nil {
 		t.Fatalf("Build() error = %v, want it to finish past both", err)
 	}
-	// The run whose line could not be written is still listed, from its record.
-	if built.Added != 2 || len(built.Entries) != 3 {
-		t.Fatalf("build = %+v, want both lines written and all three stoppages listed", built)
+	if built.Added != 0 || len(built.Entries) != 3 || len(built.NotDocketed) != 0 {
+		t.Fatalf("build = %+v, want no line written and all three stoppages listed from their records", built)
 	}
-	if len(built.Unrecorded) != 1 || built.Unrecorded[0] != unexplained.RunID {
-		t.Fatalf("unrecorded = %v, want the run with no reason named", built.Unrecorded)
+	added, unrecorded := NewlyListed(nil, built)
+	if added != 3 {
+		t.Fatalf("newly listed = %d, want all three stoppages", added)
 	}
-	if len(built.NotDocketed) != 1 || built.NotDocketed[0].RunID != unwritable.RunID {
-		t.Fatalf("not docketed = %#v, want the unwritable run named", built.NotDocketed)
+	if len(unrecorded) != 1 || unrecorded[0] != unexplained.RunID {
+		t.Fatalf("unrecorded = %v, want the run with no reason named", unrecorded)
+	}
+	if again, unrecordedAgain := NewlyListed(built.Entries, built); again != 0 || len(unrecordedAgain) != 0 {
+		t.Fatalf("newly listed against the same listing = %d, %v; want nothing new", again, unrecordedAgain)
 	}
 }

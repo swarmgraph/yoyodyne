@@ -49,7 +49,6 @@ func gitHubIdentityStopsFrom(parts components) *orchestrator.GitHubIdentityStops
 	resumer := integrationResumerFrom(parts)
 	return &orchestrator.GitHubIdentityStops{
 		Docket:    continuer.Docket,
-		Redocket:  continuer.Redocket,
 		Runs:      continuer.Runs,
 		Intake:    continuer.Intake,
 		MayStart:  parts.mayStart(),

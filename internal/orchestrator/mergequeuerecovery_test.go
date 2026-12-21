@@ -492,7 +492,7 @@ func TestTheRunHandbackBlocksTheSameRunOnceAndChargesNothing(t *testing.T) {
 	f.run.admittedRun.state.WorktreePath = f.repository
 	f.run.admittedRun.state.BaseCommit = f.local("main")
 	store := f.run.admittedRun.StateStore.(*runstate.Store)
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -528,9 +528,16 @@ func TestTheRunHandbackBlocksTheSameRunOnceAndChargesNothing(t *testing.T) {
 	if err := continuableRepair(saved, triage.Found{BranchThere: true, WorktreeThere: true}); err != nil {
 		t.Fatalf("the repair continuation refuses the handed-back run: %v", err)
 	}
-	entries, err := docket.List()
-	if err != nil || len(entries) != 1 || entries[0].RunID != f.entry.RunID || entries[0].WorkItemID != f.entry.WorkItemID {
-		t.Fatalf("docket = %#v, %v; want the same run docketed once", entries, err)
+	// Its stop is one the store marks for the development manager's list as it
+	// records it, and the list works it out from the run's record: the hand-back
+	// writes no line for it. The fixture saves the run through a recording store
+	// rather than the real one, so the rule the store marks the stop by is asked
+	// directly.
+	if !saved.StopGoesOnTheList(true) {
+		t.Fatalf("run = %#v, want its stop one the development manager's list shows", saved)
+	}
+	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
+		t.Fatalf("docket lines = %#v, %v; want none written", lines, err)
 	}
 	// Asked again for the same candidate — a process that stopped after the
 	// hand-back and before writing it down — it makes nothing twice.
@@ -541,8 +548,8 @@ func TestTheRunHandbackBlocksTheSameRunOnceAndChargesNothing(t *testing.T) {
 	if f.run.saveCount() != 1 || len(f.tracker.Calls) != calls {
 		t.Fatal("handing the same candidate back again wrote to the run or the item again")
 	}
-	if again, err := docket.List(); err != nil || len(again) != 1 {
-		t.Fatalf("docket after a second hand-back = %#v, %v; want one entry", again, err)
+	if again, err := docket.Lines(); err != nil || len(again) != 0 {
+		t.Fatalf("docket lines after a second hand-back = %#v, %v; want none", again, err)
 	}
 }
 

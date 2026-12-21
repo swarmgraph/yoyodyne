@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
@@ -103,8 +104,10 @@ func TestAProductDecisionWhoseRunEndedIsSettledOrFoldedBeneathItsStoppage(t *tes
 		t.Fatalf("closure = %#v (closed=%t), want the harness's settlement", closure, closed)
 	}
 
+	// The decision is recorded while the run is in flight, before it stops; the
+	// stop is listed from the run's record, dated when it stopped.
 	stopped := newStoreDocket(t)
-	if _, err := (ProductDecisionDocketer{Docket: stopped, Clock: docketClock{}}).RecordProductDecision(inFlightState(), supersession()); err != nil {
+	if _, err := (ProductDecisionDocketer{Docket: stopped, Clock: docketClockAt{at: docketedNow.Add(-2 * time.Hour)}}).RecordProductDecision(inFlightState(), supersession()); err != nil {
 		t.Fatalf("RecordProductDecision() error = %v", err)
 	}
 	built, err = docketerOver([]runstate.State{stoppedState()}, stopped).Build()

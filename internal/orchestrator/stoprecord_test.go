@@ -61,8 +61,9 @@ func listedAfterStopping(t *testing.T, stop func(*runstate.State)) (triage.Entry
 	cfg := config.Config{Triage: docketedTriage}
 	docketer := docketerOverStore(docket, store, cfg)
 	docketer.Clock = fixedClock{at: docketedNow}
-	if listed, err := docketer.RecordStoppedRun(stored); err != nil || !listed {
-		t.Fatalf("RecordStoppedRun() = %t, %v, want the stop listed", listed, err)
+	// The stop is listed from the run's record; no line is written for it.
+	if lined, err := docketer.RecordStoppedRun(stored); err != nil || lined {
+		t.Fatalf("RecordStoppedRun() = %t, %v, want no line written", lined, err)
 	}
 	entries, err := docket.List()
 	if err != nil || len(entries) != 1 {

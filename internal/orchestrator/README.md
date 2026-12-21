@@ -417,10 +417,16 @@ directive, dependency, tracker, operator hold, redeploy drain — see
 `redeploydrain.go`) or an ending (usage window, escalation, operator stop).
 Everything else goes to `fail`, which records any environmental cause, sets
 the stop class with `classifyStop`, writes `renderFailureNotes` to the item
-via `Tracker.RecordOutcome`, and dockets the run with
-`Docket.RecordStoppedRun` (`triage.go`). A run that died before it took its
-item, like an escalation, gets no docket line: the terminal save marks its stop
-and the list works it out from the run's record (`runstate.DocketStore.List`).
+via `Tracker.RecordOutcome`, and calls `Docket.RecordStoppedRun`
+(`triage.go`), which writes a docket line only for a run that landed with
+environments still to be checked. Every stop of a run that has a run record —
+a stopped or cancelled run, a re-run that ended with no blocker, a run that
+died before it took its item, an escalation — gets no line: the terminal save
+marks its stop and the list works it out from the run's record
+(`runstate.DocketStore.List`). A sweep that settles an ended run with a
+blocker, and the merge queue's hand-back of a run that had already ended
+(`MergeQueueRunHandback`), record a fresh stop where the run's current one is
+not on her list (`stopsAfresh`, `reconcile.go`).
 A stop for a restart onto a new build is `pauseForRedeploy` (`redeploydrain.go`),
 including one that arrives because the session hosting the run was asked to
 stop while moving (`hostedContext`, `stopCause`), and one that arrives because
@@ -438,9 +444,12 @@ leftovers (`commitAttempt`) and a run's tracker write (`recoveringTrackerWrite`)
 run under `finishingStep`, so a stop lets them finish first. Stop
 class names are in `internal/runstate/stopclass.go`. A site marks its own
 class with `stoppedBy(runstate.Stop…, err)`. A re-run the harness carried out
-that then ended without any of those rules docketing it is docketed by
-`Docketer.Build` itself (`endedReruns`), so the development manager is asked
-about it.
+that then ended failed or out of time with no blocker is listed from its own
+record, which names the stopped run it answers
+(`runstate.State.EndedRerunWithNoBlocker`), so the development manager is asked
+about it. A continuation the harness declines (`StallContinuer.refuse`,
+`CheckStageContinuer.refuse`) writes its refusal on the run and leaves the stop
+open on her list.
 
 ### Why is a stop counted as the environment's and not the work's?
 `environmentalCauseOf` / `integrationStopCauseOf` map errors to
@@ -540,7 +549,7 @@ keep it to names and leave out sizes and counts.
 | `needsdesignlift.go` | the needs-design label taken off once an architect's document answering the item lands (`documentItemRecorder.liftDesignHolds`, called from `settledDocumentAttempt` in `documentpublication.go` and from `HarnessRunItems.Complete` in `outsidefilequeue.go` for a merge queue landing): every open item `runstate.DocumentPublication.AnsweredItems` names that carries the label, through `NeedsDesignLifter` (`beads.Client.LiftNeedsDesign`), with a note naming the document, its revision and the commit (`designLandedNote`) |
 | `designlandingwake.go` | the Lead Product Manager woken when an architect's document lands naming build pieces, whether or not epic mode is on: what waits is read from the landed document run's record through the run index (`runstate.Store.DesignPiecesWaitingSince`, `runstate.State.DesignPieces`, pieces read by `internal/buildpieces`), matched by their own words against the tracker (`matchPieces`), and delivered as a firing of her task in place of its own, asked as `maystart.PromptedPass` (`designLandingsWaiting`, `designLandingCandidate`, `wakeForDesignLandings`, `designLandingMessage`); a completed pass marks each run with `runstate.DesignPiecesWokenRecorded` |
 | `goalreview.go` | the review of unmet goals, daily from 09:00 local (`goalReviewOwed`, `goalReview`, `goalReviewArchitectPass`, `goalReviewLead`, `goalReviewLeadPass`, `warnGoalReview`, `goalReviewArchitectMessage`, `goalReviewMessage`): each goal's fingerprint compared through `internal/goalreview`, the review recorded in `runstate.GoalReviewStore`, and, only where a goal changed, the architect's task summoned first, her `goals` entries recorded through the firing's `account`, then the Lead Product Manager's task once hers ends or an hour has passed, with one warning report where the review could not run; and the same review started once for each stretch in which developer slots had nothing to start for `execution.goal_review_idle_after` (`goalReviewIdle`, read from `readmodel.CurrentIdleStretch` and `runstate.Store.LastRunStartedSince`), with one warning report per stretch an hour past that limit with no review finished (`warnIdleStretch`) |
-| `triage.go` | `Docketer`: `RecordStoppedRun`, `RecordUnstartedAttempt`, `SettleClosedItem`, `Build` (and `endedReruns`, which it dockets); an escalation, a run that died before it took its item, a stuck publication and a merge disagreement get no line from any of them, and are listed from the run's record |
+| `triage.go` | `Docketer`: `RecordStoppedRun` (a line only for a run that landed with environments still to be checked), `RecordUnstartedAttempt`, `SettleClosedItem`, `Build` (which joins onto each listed entry what the record cannot say: `joinWhatTheRecordCannotSay`, `joinRequestedStop`), and `NewlyListed`, which `yoyo reconcile` counts from; a stop of a run that has a run record gets no line from any of them and is listed from the run's record |
 | `docketsupersededruns.go` | `Docketer.settleSupersededRuns`, run by every `Build`: an earlier run's stopped-run, unstarted-run, escalation or publication entry is closed by the harness (`triage.SupersededByLaterRunDecision`, naming the later run) once a later run of the same item holds a change the reviewer approved or has landed one (`laterApprovedRun`); a wait standing over the entry gives way to it, any other decision stands |
 | `docketqueuelanded.go` | `Docketer.settleQueueLandedPublications`, run by every `Build`: the publication entry of a run whose change the merge queue landed (`landedByMergeQueue`: admitted to the queue, with a settled integration the queue wrote and no unfinished publication recorded) is closed by the harness (`triage.SettledDecision`, naming the commit and the queue entry); a wait standing over the entry gives way to it, any other decision stands. `runstate.PublicationStuck` lists no such run in the first place, and only a publication line an earlier build wrote can need settling |
 | `docketnothingkept.go` | `Docketer.settleCancelledLeavingNothing`, run by every `Build`: the open stopped-run entry of a run that ended cancelled holding its item is closed by the harness (`triage.NothingKeptDecision`) once neither its branch nor its checkout is in the repository, as looked for rather than as its record says, so the item leaves her list as it leaves the hold (`runstate.CancelledHoldingItem`) and is pulled again in its ordinary order; a decision standing over the entry stands |

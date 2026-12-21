@@ -135,7 +135,9 @@ func TestARepairContinuesAFirstAttemptStallInItsOwnSession(t *testing.T) {
 	if len(docket.Entries()) != 1 {
 		t.Fatalf("docket = %#v, want the stalled run docketed once", docket.Entries())
 	}
-	entry := docket.Entries()[0]
+	// What she reads is the build, which joins whether the session can be
+	// carried on from what the repository holds.
+	entry := openEntryOf(t, docketerOverStore(docket, store, pipeline.Config), docket.Entries()[0].RunID)
 	if !entry.SessionResumable || entry.Artifacts.DeveloperSession != stopped.ProviderSessionID {
 		t.Fatalf("entry = %#v, want the preserved session named and reported resumable", entry)
 	}
@@ -299,7 +301,9 @@ func TestARepairContinuesAFirstAttemptStalledInItsReviewAtTheReview(t *testing.T
 	if len(docket.Entries()) != 1 {
 		t.Fatalf("docket = %#v, want the stalled review docketed once", docket.Entries())
 	}
-	entry := docket.Entries()[0]
+	// What she reads is the build, which joins whether the session can be
+	// carried on from what the repository holds.
+	entry := openEntryOf(t, docketerOverStore(docket, store, pipeline.Config), docket.Entries()[0].RunID)
 	if !entry.SessionResumable || entry.ResumesAt != string(runstate.PhaseReviewing) {
 		t.Fatalf("entry = %#v, want the stall reported resumable at the review", entry)
 	}
@@ -454,7 +458,9 @@ func TestARepairContinuesAFirstAttemptStalledAtItsChecksAtTheChecks(t *testing.T
 	if len(docket.Entries()) != 1 {
 		t.Fatalf("docket = %#v, want the stall docketed once", docket.Entries())
 	}
-	entry := docket.Entries()[0]
+	// What she reads is the build, which joins whether the session can be
+	// carried on from what the repository holds.
+	entry := openEntryOf(t, docketerOverStore(docket, store, pipeline.Config), docket.Entries()[0].RunID)
 	entry.ResumesAt = resumesAtOf(settled)
 	if !entry.SessionResumable || entry.ResumesAt != string(runstate.PhaseChecking) {
 		t.Fatalf("entry = %#v, want the stall reported resumable at the checks", entry)

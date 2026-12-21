@@ -47,8 +47,9 @@ func continuedStallRun(t *testing.T, runs *runstate.Store, docketer Docketer, ru
 	if err := runs.Save(stalled); err != nil {
 		t.Fatalf("Save(stalled %s) error = %v", runID, err)
 	}
-	if took, err := docketer.RecordStoppedRun(stalled); err != nil || !took {
-		t.Fatalf("RecordStoppedRun(%s) = %t, %v; want the stall docketed", runID, took, err)
+	// The stall is listed from the run's record; no line is written for it.
+	if took, err := docketer.RecordStoppedRun(stalled); err != nil || took {
+		t.Fatalf("RecordStoppedRun(%s) = %t, %v; want no line written", runID, took, err)
 	}
 	continuedAt := stalledAt.Add(10 * time.Minute)
 	entries, err := docketer.Docket.List()

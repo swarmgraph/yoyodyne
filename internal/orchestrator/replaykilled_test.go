@@ -142,7 +142,7 @@ func TestAReplayStoppedOnItsTimeLimitEveryTimeIsHeldForTheDevelopmentManager(t *
 	pipeline.Worktrees = replays
 	waits := &recordedWaits{}
 	pipeline.Sleep = waits.sleep
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}

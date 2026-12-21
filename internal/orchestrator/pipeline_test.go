@@ -1661,11 +1661,12 @@ func TestAReplayConflictWhoseBlockerWriteTimedOutIsAConflictAndNeverAnIntegratio
 	}
 	// The docket entry names the conflict and sends the development manager to a
 	// person or the repair-continue, not to the resume.
-	docket := newStoreDocket(t)
-	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(state); err != nil {
-		t.Fatalf("RecordStoppedRun() error = %v", err)
+	// It is listed from the run's record, and what she reads is the build.
+	docketer := docketerOverStore(newStoreDocket(t), store, pipeline.Config)
+	if lined, err := docketer.RecordStoppedRun(state); err != nil || lined {
+		t.Fatalf("RecordStoppedRun() = %t, %v; want no line written", lined, err)
 	}
-	entry := docket.Entries()[0]
+	entry := openEntryOf(t, docketer, state.RunID)
 	if entry.IntegrationStop != nil || entry.ReplayConflict == nil || entry.ReplayConflict.TargetBranch != "main" {
 		t.Fatalf("docket entry = %#v, want the conflict carried onto it and no integration stop", entry)
 	}

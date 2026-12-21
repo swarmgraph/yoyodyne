@@ -54,11 +54,8 @@ type GitHubIdentityStops struct {
 	// Docket is where the stoppages are listed, and where a taken-up run's entry
 	// is closed.
 	Docket ResumeDocket
-	// Redocket is accepted for wiring beside CheckStageContinuer; a run that
-	// cannot be taken up is left on the docket as it is, so nothing is put back.
-	Redocket CheckStageRedocket
-	Runs     RepairRuns
-	Intake   IntakeHolds
+	Runs   RepairRuns
+	Intake IntakeHolds
 	// MayStart is the decision on what may start under the named epics. See
 	// StartDecision.
 	MayStart  StartDecision

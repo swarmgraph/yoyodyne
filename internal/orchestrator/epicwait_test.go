@@ -302,10 +302,11 @@ func TestAStoppedRunOutsideTheNamedEpicsIsNotResumed(t *testing.T) {
 			if err := store.Save(stalled); err != nil {
 				t.Fatal(err)
 			}
-			docket := newStoreDocket(t)
-			if _, err := docketerOver(nil, docket).RecordStoppedRun(stalled); err != nil {
-				t.Fatal(err)
-			}
+			// The fixture writes the stall's blocker after the save that recorded
+			// its stop, so the stall is put on the docket by the line an earlier
+			// build wrote for it.
+			docket := newStoreDocket(t).Over(store)
+			docket.RecordLine(lineAsAnEarlierBuildWroteIt(stalled))
 			continuer := StallContinuer{
 				Docket: docket, Runs: store, Intake: newIntakeHoldStore(t), Worktrees: worktrees, MayStart: decide,
 				Items:    &orchestratortest.Tracker{Item: beads.WorkItem{ID: stalled.WorkItemID, Title: "Interrupted developer", Status: "blocked"}},

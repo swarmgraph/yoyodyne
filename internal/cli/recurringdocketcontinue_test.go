@@ -66,10 +66,7 @@ func docketPassFixture(t *testing.T, count, turns int, role *docketPassRole) (or
 			t.Fatal(err)
 		}
 	}
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatal(err)
-	}
+	docket := docketBeside(t, runs)
 	sweeps, err := runstate.NewSweepStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatal(err)

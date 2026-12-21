@@ -379,7 +379,7 @@ func TestAHarnessContinuationKeepsTheSessionItContinuesUnder(t *testing.T) {
 	}
 	tracker.Item.Status = "in_progress"
 	continuer := StallContinuer{
-		Docket: docket, Redocket: docketer, Runs: store, Intake: newIntakeHoldStore(t), Items: tracker, Worktrees: worktrees,
+		Docket: docket, Runs: store, Intake: newIntakeHoldStore(t), Items: tracker, Worktrees: worktrees,
 		Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 		Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
 			continued := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, continuing, []string{"test -f feature.txt"}), continuing)
