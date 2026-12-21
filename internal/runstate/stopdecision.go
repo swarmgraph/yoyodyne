@@ -281,13 +281,26 @@ func (s *Store) CheckStopDecision(request StopDecisionRequest) (State, error) {
 
 // DecisionsAccepted is DecisionsAccepted over the run's record with the item's
 // re-run claims read beside it: a stop already re-run accepts no second re-run,
-// which is recorded on the run the re-run started instead.
+// which is recorded on the run the re-run started instead, and a repair or
+// re-run carried out twice already on the same failure of the item is not
+// accepted a third time (Store.SameActRefusal).
 func (s *Store) DecisionsAccepted(state State) (accepted []string, refused map[string]string) {
 	return s.decisionsAccepted(state)
 }
 
 func (s *Store) decisionsAccepted(state State) ([]string, map[string]string) {
 	accepted, refused := DecisionsAccepted(state)
+	// A repair or a re-run already carried out twice on this failure of the
+	// item is refused a third time (sameact.go), and the list offers neither.
+	for decision, action := range map[string]RecoveryAction{TriageDecisionRepair: RecoverRepair, TriageDecisionRerun: RecoverRerun} {
+		if _, already := refused[decision]; already {
+			continue
+		}
+		if err := s.SameActRefusal(state, action); err != nil {
+			refused[decision] = err.Error()
+			accepted = slices.DeleteFunc(accepted, func(offered string) bool { return offered == decision })
+		}
+	}
 	if _, already := refused[TriageDecisionRerun]; already {
 		return accepted, refused
 	}
