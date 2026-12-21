@@ -58,7 +58,7 @@ func forgeCheckRepairCarryOut(t *testing.T, makeFixture func(*testing.T) (queued
 	t.Helper()
 	ctx := context.Background()
 	fixture, forge, original := makeFixture(t)
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = newStoreDocket(t).Over(fixture.store)
 	forge.Reading = redOnTheChange()
 	reconciler := fixture.sweep(t, forge, false)
 	reconciler.JobLogs = &orchestratortest.JobLogs{Tail: "feature.txt:3: line is longer than 100 characters"}
@@ -187,6 +187,9 @@ func TestAnOlderForgeCheckHandbackNamesTheSupportedRepairAlternative(t *testing.
 	// check only on the publication. Its docket could be a publication alone.
 	prior.PullRequest, prior.MergeDrop = older.PullRequest, older.MergeDrop
 	prior.PublishFailure, prior.Blocker = older.PublishFailure, older.Blocker
+	// The stop the sweep recorded is the one the record keeps: rewriting the
+	// record's end time back would record a second stop.
+	prior.CompletedAt, prior.UpdatedAt = older.CompletedAt, older.UpdatedAt
 	older = prior
 	if err := fixture.store.Save(older); err != nil {
 		t.Fatal(err)

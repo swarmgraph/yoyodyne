@@ -6,11 +6,13 @@ package orchestrator
 // run stops with its change still there — on a durable blocker the harness
 // recorded, or by dying before anything could record one — and an approved
 // change is published to a forge that then never merges it. The first is an
-// event the harness is present for, so it is docketed where it happens. The
+// event the harness is present for: the store marks the stop for the list as it
+// records it on the run (runstate.State.StopGoesOnTheList), and the list works
+// the entry out from the run's record, so no line is written for it. The
 // second is the absence of an event, which nothing can be present for, so it is
 // worked out from the run's record each time the list is read (runstate's
-// recordedPublication), and no line is written for it; so is a merge whose run
-// record and target branch disagree (mergedisagreement.go).
+// recordedPublication), and no line is written for it either; so is a merge
+// whose run record and target branch disagree (mergedisagreement.go).
 //
 // The two shapes of the first are one class here because they are one fact to
 // whoever reads them: the work is still there and nothing is going to pick it up.
@@ -21,8 +23,8 @@ package orchestrator
 // publication is on the list from the moment it has waited that long, whatever
 // has or has not scanned since.
 //
-// A stoppage's line is one idempotent write keyed to the event, so a run that
-// dockets its own stoppage and a sweep that settles the same run afterwards
+// A line this file still writes is one idempotent write keyed to the event, so
+// a run that dockets itself and a sweep that settles the same run afterwards
 // produce one entry between them rather than two accounts of one stoppage.
 //
 // A third thing stops work before it moves at all, and it is docketed here for
@@ -282,7 +284,10 @@ type DocketBuild struct {
 	// A run docketed again since the wait is a question again, and is in Entries
 	// instead.
 	Waiting []triage.Entry `json:"waiting,omitempty"`
-	Added   int            `json:"added"`
+	// Added is how many lines this build wrote to the docket's log. A stop of a
+	// run that has a run record gets none, so what a sweep put on the list is
+	// read from the list instead (NewlyListed).
+	Added int `json:"added"`
 	// Closed is how many of the docket's entries have been decided and are
 	// therefore not among Entries; the waits in Waiting are counted in it. It is reported rather than dropped because a docket
 	// that silently shows a subset is one a reader takes for the whole: the number
@@ -293,10 +298,6 @@ type DocketBuild struct {
 	// comes to: they are still open, and a decision about the entry above them
 	// settles them with it.
 	Folded int `json:"folded,omitempty"`
-	// Unrecorded names each run this build put on the docket whose record
-	// carries no reason it stopped, so the sweep that built it can say so; the
-	// entry itself says so to the development manager (triage.Entry.StopUnrecorded).
-	Unrecorded []string `json:"unrecorded,omitempty"`
 	// NotDocketed is each run whose record could not supply an entry, or whose
 	// entry could not be written, with why. It is kept apart from the build's
 	// error because it is about one run rather than the docket: the runs beside
@@ -304,6 +305,46 @@ type DocketBuild struct {
 	// than failing over it. Incomplete is the same problems as one error, for a
 	// reader that says the docket is partial.
 	NotDocketed []NotDocketed `json:"not_docketed,omitempty"`
+}
+
+// NewlyListed is what the development manager's list gained between two
+// readings of it: how many of the open entries in built, the ones folded
+// beneath another included, the listing read before did not show, and the
+// runs among them whose record carries no reason they stopped, each named once
+// (triage.Entry.StopUnrecorded). It is how a sweep says what it put in front of
+// her, read from the list rather than from the lines it wrote, since a stop of
+// a run that has a run record is listed from that record and given no line
+// (docs/designs/stopped-runs-list.md, retiring the two logs).
+//
+// An entry is the same entry in both readings where its key and the moment it
+// was recorded are the same: a stop listed from its record is dated by the stop.
+func NewlyListed(before []triage.Entry, built DocketBuild) (int, []string) {
+	type identity struct {
+		key string
+		at  time.Time
+	}
+	listed := make(map[identity]bool, len(before))
+	for _, entry := range before {
+		listed[identity{entry.Key, entry.RecordedAt.UTC()}] = true
+	}
+	added := 0
+	var unrecorded []string
+	count := func(entry triage.Entry) {
+		if listed[identity{entry.Key, entry.RecordedAt.UTC()}] {
+			return
+		}
+		added++
+		if entry.StopUnrecorded != "" && !slices.Contains(unrecorded, entry.RunID) {
+			unrecorded = append(unrecorded, entry.RunID)
+		}
+	}
+	for _, entry := range built.Entries {
+		count(entry)
+		for _, earlier := range entry.Earlier {
+			count(earlier)
+		}
+	}
+	return added, unrecorded
 }
 
 // NotDocketed is one run a docket build could not put on the docket, and why.
@@ -389,24 +430,16 @@ func (d Docketer) Build() (DocketBuild, error) {
 	added := 0
 	var problems []error
 	var missed []NotDocketed
-	var unrecorded []string
-	rerunEnded := d.endedReruns(recorded, already)
-	cancelled := d.cancelledHolding(recorded, already)
+	// A stop of a run that has a run record is listed from that record and given
+	// no line (docs/designs/stopped-runs-list.md, retiring the two logs): a
+	// stopped run, a cancelled one and a re-run that ended with no blocker among
+	// them. What this scan still writes lines for is entriesFor's.
 	for _, state := range recorded {
 		// A run whose record supplies some entries and refuses another has the
 		// ones it supplied docketed: entriesFor returns both.
 		entries, err := d.entriesFor(state, now, already, copies)
 		if err != nil {
 			missed = append(missed, NotDocketed{RunID: state.RunID, Problem: err.Error()})
-		}
-		if rerunEnded(state) || cancelled(state) {
-			entry, err := d.stoppedRunEntryCarrying(state, now, d.look(state), runstate.RecordFailure(state.Failure))
-			entry.StopRequested = d.requestedStop(state)
-			if err != nil {
-				missed = append(missed, NotDocketed{RunID: state.RunID, Problem: err.Error()})
-			} else {
-				entries = append(entries, entry)
-			}
 		}
 		for _, entry := range entries {
 			created, err := d.Docket.RecordOnce(entry)
@@ -416,9 +449,6 @@ func (d Docketer) Build() (DocketBuild, error) {
 			}
 			if created {
 				added++
-				if entry.StopUnrecorded != "" {
-					unrecorded = append(unrecorded, state.RunID)
-				}
 			}
 		}
 	}
@@ -467,7 +497,7 @@ func (d Docketer) Build() (DocketBuild, error) {
 	entries, err := d.Docket.List()
 	if err != nil {
 		problems = append(problems, fmt.Errorf("read the triage docket: %w", err))
-		return DocketBuild{Added: added, Unrecorded: unrecorded, NotDocketed: missed}, errors.Join(problems...)
+		return DocketBuild{Added: added, NotDocketed: missed}, errors.Join(problems...)
 	}
 	// A decided entry leaves the docket here rather than in each reader of it. The
 	// entry stays on the log, which is what stops the same stoppage being docketed
@@ -499,88 +529,7 @@ func (d Docketer) Build() (DocketBuild, error) {
 	// decides between stopping it and letting it finish from.
 	joinProductDecisions(live, byID, now)
 	return DocketBuild{Entries: live, Waiting: waitingDocket(waiting, live), Added: added, Closed: closed + unlisted, Folded: len(open) - len(live),
-		Unrecorded: unrecorded, NotDocketed: missed}, errors.Join(problems...)
-}
-
-// endedReruns answers, for one recorded run, whether it is a re-run the harness
-// carried out of the development manager's decision that has since ended without
-// any stoppage rule docketing it, and is still its item's latest run.
-//
-// Her decision closed the entry of the run she decided about, and that closure
-// never lapses; the hold then reads the decision as carried out by this run
-// (readmodel's carriedOutBy) and names her as the one to decide what follows. A
-// re-run that ended failed or timed out with no blocker — a check that ran past
-// its limit before the record said which limit stopped it, say — is docketed by
-// no other rule, so without this entry the item stays held for her with nothing
-// on her docket asking her (yoyodyne-0t9). It is asked of the history at every
-// build, unlike a death, because it is narrow by construction: one run per re-run
-// claim, and only while that run is the latest its item has.
-//
-// A claim list that cannot be read dockets nothing for its item, which is the
-// state before this rule existed; the next build asks again.
-func (d Docketer) endedReruns(recorded []runstate.State, already standingDocket) func(runstate.State) bool {
-	latest := latestRunOf(recorded)
-	claimed := make(map[string]map[string]bool)
-	return func(state runstate.State) bool {
-		if state.HarnessAuthored() || state.WorkItemID == "" || latest[state.WorkItemID] != state.RunID ||
-			strings.TrimSpace(state.Blocker) != "" || state.Integration != nil ||
-			(state.Status != runstate.StatusFailed && state.Status != runstate.StatusTimedOut) {
-			return false
-		}
-		if _, docketed := already[triage.Key(triage.ClassStoppedRun, state.RunID)]; docketed {
-			return false
-		}
-		runs, read := claimed[state.WorkItemID]
-		if !read {
-			runs = make(map[string]bool)
-			if claims, err := d.Reruns.Claimed(state.WorkItemID); err == nil {
-				for _, claim := range claims {
-					runs[claim.RunID] = true
-				}
-			}
-			claimed[state.WorkItemID] = runs
-		}
-		return runs[state.RunID]
-	}
-}
-
-// latestRunOf is each item's latest run, by run id.
-func latestRunOf(recorded []runstate.State) map[string]string {
-	latest := make(map[string]string)
-	ordered := append([]runstate.State(nil), recorded...)
-	runstate.NewestFirst(ordered)
-	for _, state := range ordered {
-		if _, seen := latest[state.WorkItemID]; !seen && state.WorkItemID != "" {
-			latest[state.WorkItemID] = state.RunID
-		}
-	}
-	return latest
-}
-
-// cancelledHolding answers, for one recorded run, whether it ended cancelled
-// holding its item and is still that item's latest run, which is when the hold
-// names it as hers (readmodel's heldReasons). It is asked of the history at
-// every build because not every ending has a docketer at hand: the claim audit
-// cancels a run whose process is gone and dockets nothing itself.
-//
-// A run whose decided re-run the harness has still to make, or one she decided
-// to stop, is not asked about again here.
-func (d Docketer) cancelledHolding(recorded []runstate.State, already standingDocket) func(runstate.State) bool {
-	latest := latestRunOf(recorded)
-	return func(state runstate.State) bool {
-		if latest[state.WorkItemID] != state.RunID || state.Status != runstate.StatusCancelled ||
-			!already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) ||
-			!state.CancelledHoldingItem(d.look(state).Holds()) || d.carryOutAwaited(state) {
-			return false
-		}
-		counters, err := d.Decisions.Counters(state.WorkItemID)
-		if err != nil {
-			return true
-		}
-		decision, decided := counters.DecisionOf(state.RunID)
-		return !decided || decision.DecidedAt.Before(stoppedAt(state)) ||
-			decision.Decision != runstate.TriageDecisionStop
-	}
+		NotDocketed: missed}, errors.Join(problems...)
 }
 
 // lookAgain puts what the repository holds now onto every open entry whose run
@@ -606,20 +555,34 @@ func (d Docketer) lookAgain(entries []triage.Entry, recorded []runstate.State) {
 	}
 }
 
-// joinRequestedStop puts the stop asked of a cancelled run onto its stopped-run
-// entry where the entry carries none: an entry the listing worked out from the
-// run's record, whose stop was written before stops carried the request, or for
-// a stop nobody decided (runstate's requestedStopOf). It is read from the store
-// of stop requests, as a line's entry was written with it.
+// joinRequestedStop puts the stop asked of a run onto the stopped-run entry
+// of the stop it ended on, where the entry carries none: an entry the listing
+// worked out from the run's record, whose stop was written before stops carried
+// the request, or for a stop nobody decided (runstate's requestedStopOf). It is
+// read from the store of stop requests, as a line's entry was written with it:
+// a stop that landed for a cancelled run, and one the run never reached for a
+// run that ended some other way (requestedStop).
 func (d Docketer) joinRequestedStop(entry *triage.Entry, byID map[string]runstate.State) {
 	if entry.Class != triage.ClassStoppedRun || entry.StopRequested != nil || entry.SetAside != nil {
 		return
 	}
 	state, known := byID[entry.RunID]
-	if !known || state.Status != runstate.StatusCancelled {
+	if !known || !aboutCurrentStop(*entry, state) {
 		return
 	}
 	entry.StopRequested = d.requestedStop(state)
+}
+
+// aboutCurrentStop reports an entry about the stop the run is stopped on now.
+// An entry that carries no stop, or a run whose record keeps none, as one
+// written before stops were kept, is read as about the run's ending where the
+// run has ended.
+func aboutCurrentStop(entry triage.Entry, state runstate.State) bool {
+	if entry.Stop == nil || len(state.Stops) == 0 {
+		return state.Status.Terminal()
+	}
+	stop, stopped := state.CurrentStop()
+	return stopped && stop.StoppedAt.Equal(entry.Stop.StoppedAt)
 }
 
 func (d Docketer) lookAt(entry *triage.Entry, byID map[string]runstate.State) {
@@ -635,6 +598,35 @@ func (d Docketer) lookAt(entry *triage.Entry, byID map[string]runstate.State) {
 	if entry.Class == triage.ClassStoppedRun {
 		entry.HarnessContinuesChecks = state.HarnessContinuesCheckStage()
 		entry.CheckStageStop = singleLine(state.CheckStageStopSays(), triage.MaxMessageBytes)
+		d.joinWhatTheRecordCannotSay(entry, state, found)
+	}
+}
+
+// joinWhatTheRecordCannotSay puts on a stopped-run entry of the stop the run is
+// stopped on now what a line written as the run stopped carried and the run's
+// record alone cannot say, because it rests on what the repository holds of
+// the change or on the store of stop requests (joinedStoppedRunEntry): whether
+// the session it stopped in can be carried on and at which step, and, for a run
+// cancelled holding its item, the account of that cancellation. A field the
+// entry already carries is left as it is, so an entry from a line keeps what
+// its line said (docs/designs/stopped-runs-list.md, three more kinds the docket
+// build still writes lines for, point 4).
+func (d Docketer) joinWhatTheRecordCannotSay(entry *triage.Entry, state runstate.State, found triage.Found) {
+	if entry.SetAside != nil || entry.Document != nil || !aboutCurrentStop(*entry, state) {
+		return
+	}
+	if !entry.SessionResumable {
+		entry.SessionResumable = continuableStall(state) && !found.Unknown && found.BranchThere && found.WorktreeThere
+	}
+	if entry.ResumesAt == "" {
+		entry.ResumesAt = resumesAtOf(state)
+	}
+	if strings.TrimSpace(entry.Cancelled) == "" && state.CancelledHoldingItem(found.Holds()) {
+		requestedBy := ""
+		if requested := d.requestedStop(state); requested != nil {
+			requestedBy = requested.By
+		}
+		entry.Cancelled = oneline.Fold(state.CancelledSays(requestedBy), triage.MaxMessageBytes)
 	}
 }
 
@@ -1098,50 +1090,30 @@ func runStartedSince(runs map[string]runstate.State, workItemID string, at time.
 	return false
 }
 
-// RecordStoppedRun dockets one run that stopped with its change still there, at
-// the moment it ended. It reports whether this call is what created the entry, so
-// a caller can tell docketing a stoppage from finding it already docketed.
+// RecordStoppedRun writes the docket's line for a run that ended with its
+// change landed and environments its item names still to be checked, at the
+// moment it ended, and reports whether this call is what wrote it. It is called
+// wherever a run becomes terminal: by the pipeline as it ends one, and by the
+// sweep as it settles one.
 //
-// It is the wider of the two questions asked in this file. A run that ended on a
-// durable blocker is docketed here and re-derived by the scan; a run that died
-// before anything could record one is docketed here and nowhere else, for the
-// reason preservedDeath states. This is the only place both are asked, and it is
-// called wherever a run becomes terminal — by the pipeline as it fails one, and
-// by the sweep as it settles one — which is what makes "at the moment it ended"
-// true of either.
-//
-// A run that neither dockets anything and is not an error: that is every run that
-// ended for a reason nobody has to decide about, which is most of them.
+// Every other run it is called for gets no line. A stop of a run that has a run
+// record is listed from that record (runstate's DocketStore.List, through the
+// mark the store sets on the stop as it records it,
+// runstate.State.StopGoesOnTheList), so nothing here writes a line for a stopped
+// run, a cancelled one, or a re-run that ended with no blocker
+// (docs/designs/stopped-runs-list.md, retiring the two logs). A landed run is
+// not a stop: its record carries none, so its line is what lists it.
 func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
-	// A document run not handed over, and a run that brings a file in, which the
-	// harness reports to the development manager once against its record
-	// (outsidefilelanding.go), are not docketed as stopped runs.
-	if state.StopsDecidedElsewhere() {
-		return false, nil
-	}
 	if err := d.validate(); err != nil {
 		return false, err
 	}
-	// A run whose change landed with environments still to be checked is put on
-	// the list as well, so the development manager can decide a fresh run of its
-	// item (environmentsleft.go).
-	if landedLeavingEnvironments(state) {
-		entry, err := d.environmentsLeftEntry(state, d.now())
-		if err != nil {
-			return false, err
-		}
-		return d.Docket.RecordOnce(entry)
-	}
-	// Which stops get a stopped-run line is the part of the rule the store marks
-	// stops by that lists a stop as a stopped run (runstate's
-	// StopListedAsStoppedRun), asked here with what the repository holds. An
-	// escalation and a run that died before it took its item are marked and
-	// listed from their record as their own kinds, so they get no line here.
-	found := d.look(state)
-	if !state.StopListedAsStoppedRun(found.Holds()) {
+	if state.StopsDecidedElsewhere() || !landedLeavingEnvironments(state) {
 		return false, nil
 	}
-	entry, err := d.stoppedRunEntry(state, d.now(), found)
+	// A run whose change landed with environments still to be checked is put on
+	// the list so the development manager can decide a fresh run of its item
+	// (environmentsleft.go).
+	entry, err := d.environmentsLeftEntry(state, d.now())
 	if err != nil {
 		return false, err
 	}
@@ -1902,18 +1874,9 @@ func (d Docketer) entriesFor(state runstate.State, now time.Time, already standi
 	}
 	var entries []triage.Entry
 	var problems []error
-	// A run that escalated, or died before it took its item, gets no stopped-run
-	// line either, whatever blocker it carries: its stop is listed from its record
-	// as its own kinds (runstate's StopListedAsStoppedRun, recordedKinds).
-	if stoppedRun(state) && !state.Escalated() && !state.DiedBeforeClaiming() &&
-		already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
-		entry, err := d.stoppedRunEntry(state, now, d.look(state))
-		if err != nil {
-			problems = append(problems, err)
-		} else {
-			entries = append(entries, entry)
-		}
-	}
+	// A stopped run gets no line, whatever stopped it: its stop is listed from its
+	// record (runstate's StopGoesOnTheList, recordedKinds), and a line written for
+	// one before that is still read where the record does not show it.
 	if landedLeavingEnvironments(state) && already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
 		entry, err := d.environmentsLeftEntry(state, now)
 		if err != nil {
@@ -2040,16 +2003,6 @@ func (d Docketer) withoutRefusedUpdates(entries []triage.Entry, runs map[string]
 	return kept
 }
 
-// stoppedRun reports a run that ended on a durable blocker. Both halves matter.
-// The blocker is what says a person has to decide something, and the terminal
-// status is what says nobody is going to: a run that is still going, or parked
-// waiting out a provider, an operator, or a directive, is owed a continuation
-// and is not stopped work at all — every one of those pauses is recorded on a
-// run that is still running, which is exactly what this excludes.
-//
-// It is the whole of what the scan below re-derives, and deliberately not the
-// whole of what is docketed: preservedDeath is the other half, and is recorded
-// where the death happens rather than found by walking the history.
 // documentHandedOver reports a document run that is the development manager's
 // to decide about: the last of its document's attempts, every one of which
 // stopped without judging the document. Every other document run is its owning
@@ -2059,62 +2012,29 @@ func documentHandedOver(state runstate.State) bool {
 	return runstate.DocumentHandedOver(state)
 }
 
+// stoppedRun reports a run that ended on a durable blocker. Both halves matter.
+// The blocker is what says a person has to decide something, and the terminal
+// status is what says nobody is going to: a run that is still going, or parked
+// waiting out a provider, an operator, or a directive, is owed a continuation
+// and is not stopped work at all — every one of those pauses is recorded on a
+// run that is still running, which is exactly what this excludes.
 func stoppedRun(state runstate.State) bool {
 	return state.Blocker != "" && state.Status.Terminal()
 }
 
-// preservedDeath reports a run that died holding its change, with nothing having
-// classified the death as a stoppage.
+// diedHolding reports a run that died holding its change, with nothing having
+// classified the death as a stoppage, answered from the repository, for the
+// docket and for the guards that carry out a decision about that stoppage.
 //
-// The harness has two routes to a terminal record and they disagreed about these.
-// A run whose process was killed is settled by a sweep, which blocks the item
-// when the artifacts survive and dockets the stoppage off that blocker. A run
-// that fails inside its own process records an outcome note instead — no blocker,
-// and so no entry — because the harness may yet resume it, and a blocked item is
-// one it would refuse to resume. That is the right call for the record and the
-// wrong one for the docket: once the run is terminal nothing resumes it, and the
-// change is still sitting on a branch with no recorded way to decide about it.
-// `yoyo triage rerun` and `yoyo triage repair` both act on a docketed stoppage,
-// so a push the remote refused (yoyodyne-ifd.242, yoyodyne-ifd.267) or a backend
-// that broke mid-attempt (yoyodyne-ifd.209.6) left the development manager's
-// recorded decision unexecutable, and the exit each time was a person dispatching
-// the item by name — which starts a run and records no decision at all.
-//
-// Three conditions narrow it, and each excludes a run that is not this. A status
-// other than failed is a run something stopped rather than one that died: a
-// deadline hands nobody a decision, and a cancelled run is docketed by a rule of
-// its own (runstate's CancelledHoldingItem). A run that integrated its work is reconciliation's to finish, and an
-// unfinished publication of it is docketed as the publication it is. And a run
-// that left nothing behind is the harness having failed to carry it, which is a
-// failure to read rather than work to decide about.
-//
-// # Why only where the death happens
-//
-// This is asked as a run ends and never by the scan that walks the recorded
-// history, which is the one asymmetry here worth stating because it looks like an
-// oversight. A blocker is a durable classification that stands on a record
-// forever, so re-deriving it costs nothing: a run that carried one always did. A
-// death that preserved its change is not — it is a shape every terminal failed run
-// with a surviving branch has, including every record written before the harness
-// carried a blocker at all, which the run schema says is most of them. Re-deriving
-// it over the history would have docketed 48 of the 374 runs this repository had
-// recorded on 2026-09-04, nearly all of them long-closed work, in one build; the
-// development manager's context lists 25 entries newest first, so that one build
-// would have hidden every stoppage she actually had to decide about behind months
-// of settled ones. A docket read as complete when it is not is worse than one that
-// says what it could not show, and this is the version of that failure the docket
-// itself would have caused.
-//
-// What it costs is that a death whose docket write fails is not picked up later,
-// where a blocker would be. That is reported by the run that could not write it,
-// and is the same trade the scan makes everywhere else: the run's record still
-// says what happened, and nothing about the change is lost.
-//
-// The three conditions the death itself carries are runstate.DiedInItsOwnProcess,
-// asked there rather than restated here because the hold the pull reads asks the
-// same question of the same record; what is added here is the artifacts test.
-// diedHolding answers it from the repository, for both the docket and the
-// guards that carry out a decision about that stoppage.
+// A run that fails inside its own process records an outcome note rather than
+// a blocker, because the harness may yet resume it, and a blocked item is one
+// it would refuse to resume. Once the run is terminal nothing resumes it, and
+// the change is still on a branch for the development manager to decide about,
+// so its stop is listed from its record where the change is kept (runstate's
+// StopListedAsStoppedRun). The conditions the death itself carries are
+// runstate.DiedInItsOwnProcess, asked there because the hold the pull reads
+// asks the same question of the same record; what is added here is the look
+// at the repository.
 func diedHolding(state runstate.State, found triage.Found) bool {
 	return state.DiedInItsOwnProcess() && found.Holds()
 }
@@ -2144,15 +2064,6 @@ func stoppedAt(state runstate.State) time.Time {
 		return *state.CompletedAt
 	}
 	return state.UpdatedAt
-}
-
-func (d Docketer) stoppedRunEntry(state runstate.State, now time.Time, found triage.Found) (triage.Entry, error) {
-	entry, err := d.stoppedRunEntryCarrying(state, now, found, docketFailure(state, found))
-	if err != nil {
-		return triage.Entry{}, err
-	}
-	entry.StopRequested = d.requestedStop(state)
-	return entry, nil
 }
 
 // requestedStop is a stop asked of a run whose stoppage this entry records, and
@@ -2188,10 +2099,10 @@ func (d Docketer) requestedStop(state runstate.State) *triage.RequestedStop {
 	}
 }
 
-// stoppedRunEntryCarrying is stoppedRunEntry with the failure the entry carries
-// named by the caller. A stop somebody decided is the one stoppage whose reason
-// is its failure while it carries no blocker and did not die, which is not a
-// shape docketFailure reads, so the caller that dockets one says so itself.
+// stoppedRunEntryCarrying builds a stopped-run entry for a line this file still
+// writes, with the failure the entry carries named by the caller: a document
+// run handed over, a run that landed with environments still to be checked,
+// and a stop she decided whose record the listing does not show.
 func (d Docketer) stoppedRunEntryCarrying(state runstate.State, now time.Time, found triage.Found, failure string) (triage.Entry, error) {
 	// What the run's record says is built beside the docket's listing
 	// (runstate.StoppedRunEntry); what is added here is what the repository holds
@@ -2477,19 +2388,6 @@ func (d Docketer) unreadyCounters(workItemID string) (triage.Counters, string) {
 			fmt.Sprintf("read what triage has recorded about %s: %v", workItemID, err)
 	}
 	return d.counters(ledger, runstate.State{}, 0, 0, publicationRearms{}), ""
-}
-
-// docketFailure is the reason a preserved death gives for having died, bounded to
-// what an entry may carry. The run record is bounded to the same size at the
-// write that makes it, so this is a no-op over anything the harness records
-// today; it stays because the entry must not depend on that having happened, and
-// a stoppage refused at the docket is one the development manager never hears
-// about, which is the silence this whole path exists to end.
-func docketFailure(state runstate.State, found triage.Found) string {
-	if state.Blocker != "" || (!diedHolding(state, found) && !state.CancelledHoldingItem(found.Holds())) {
-		return ""
-	}
-	return runstate.RecordFailure(state.Failure)
 }
 
 func (d Docketer) validate() error {

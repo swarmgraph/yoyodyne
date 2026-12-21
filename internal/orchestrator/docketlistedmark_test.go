@@ -6,12 +6,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// For each kind of stop, the mark the store sets as it records the stop and
-// RecordStoppedRun's answer about writing the stop's line agree, where the
-// repository look and the record agree that the change is kept: one rule
-// decides both (runstate's StopGoesOnTheList; docs/designs/stopped-runs-design.md,
-// how the list finds a stopped run, point 1). No repository is wired here, so
-// the look reads the record, as the two agree.
+// For each kind of stop, the mark the store sets as it records the stop decides
+// whether the list shows it, and RecordStoppedRun writes no line for any of
+// them: one rule decides which stops are listed (runstate's StopGoesOnTheList;
+// docs/designs/stopped-runs-list.md, how the list finds a stopped run, point 1),
+// and the list works each out from the run's record.
 func TestTheStoreAndTheDocketAgreeWhichStopsAreListed(t *testing.T) {
 	t.Parallel()
 
@@ -68,7 +67,7 @@ func TestTheStoreAndTheDocketAgreeWhichStopsAreListed(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewStore() error = %v", err)
 			}
-			docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+			docket, err := runstate.NewDocketStore(stateRootOf(runs.Root()), "yoyodyne")
 			if err != nil {
 				t.Fatalf("NewDocketStore() error = %v", err)
 			}
@@ -86,11 +85,16 @@ func TestTheStoreAndTheDocketAgreeWhichStopsAreListed(t *testing.T) {
 				t.Fatalf("stored record = %#v, want the stop the store recorded", stored)
 			}
 			docketed, err := docketerOverStore(docket, runs, rearmConfig()).RecordStoppedRun(stored)
-			if err != nil {
-				t.Fatalf("RecordStoppedRun() error = %v", err)
+			if err != nil || docketed {
+				t.Fatalf("RecordStoppedRun() = %t, %v; want no line written", docketed, err)
 			}
-			if stop.Listed != test.want || docketed != test.want {
-				t.Fatalf("store marked the stop %t and RecordStoppedRun docketed it %t; want both %t", stop.Listed, docketed, test.want)
+			entries, err := docket.List()
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			listed := len(entries) > 0 && entries[0].RunID == state.RunID
+			if stop.Listed != test.want || listed != test.want {
+				t.Fatalf("store marked the stop %t and the list shows it %t; want both %t", stop.Listed, listed, test.want)
 			}
 		})
 	}
@@ -127,7 +131,7 @@ func TestRecordStoppedRunWritesNoLineForAnEscalationOrAStartFailure(t *testing.T
 			if err != nil {
 				t.Fatalf("NewStore() error = %v", err)
 			}
-			docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+			docket, err := runstate.NewDocketStore(stateRootOf(runs.Root()), "yoyodyne")
 			if err != nil {
 				t.Fatalf("NewDocketStore() error = %v", err)
 			}

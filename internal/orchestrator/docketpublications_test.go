@@ -39,8 +39,9 @@ func TestAPublicationDecidedFromItsRecordBeforeItsLineStaysDecided(t *testing.T)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if created, err := docketer(docketedNow.Add(-2 * time.Hour)).RecordStoppedRun(stopped); err != nil || !created {
-		t.Fatalf("RecordStoppedRun() = %t, %v, want the stop docketed", created, err)
+	// The stop is listed from the run's record, and no line is written for it.
+	if created, err := docketer(docketedNow.Add(-2 * time.Hour)).RecordStoppedRun(stopped); err != nil || created {
+		t.Fatalf("RecordStoppedRun() = %t, %v, want no line written", created, err)
 	}
 
 	key := triage.PublicationKey(state.RunID, state.PullRequest.Number)

@@ -2497,6 +2497,22 @@ func (r Reconciler) blockRun(ctx context.Context, state runstate.State, itemStat
 	return result, saveErr
 }
 
+// stopsAfresh reports an ended run the sweep is settling with a blocker whose
+// current stop the development manager's list does not show, and whose stop
+// would be on it if recorded now (runstate.State.StopGoesOnTheList, with the
+// record's own reading of whether the change is kept, as the store reads it).
+// Once that stop is recorded it is listed, so a later sweep does not stop the
+// run again.
+func stopsAfresh(state runstate.State) bool {
+	if !state.Status.Terminal() || strings.TrimSpace(state.Blocker) == "" {
+		return false
+	}
+	if stop, stopped := state.CurrentStop(); stopped && stop.Listed {
+		return false
+	}
+	return state.StopGoesOnTheList(state.Artifacts().Preserved() || state.PreservedWorkRef != "")
+}
+
 // docketStoppedRun puts a run this sweep stopped in front of the development
 // manager. It is idempotent and keyed to the stoppage, so a run that docketed
 // its own ending before the process died adds nothing here, and a sweep that
@@ -2616,7 +2632,21 @@ func (r Reconciler) saveTerminalFailure(state runstate.State, reason string) (ru
 		// so the record does not go on saying the checks are running under a run
 		// that has ended, with a spend that grows for as long as it stands.
 		state.CheckStage.CloseInterrupted(completedAt)
-	} else if strings.TrimSpace(state.Failure) == "" && strings.TrimSpace(state.PublishFailure) == "" {
+	} else if stopsAfresh(state) {
+		// A run that had already ended on a stop the development manager's list
+		// does not show, and that the sweep now settles with a blocker — a
+		// promoted run whose clean-up failed and whose merge the forge then
+		// dropped or found red, say — is stopped afresh, now. The store marks a
+		// stop for her list as it records it, from that write alone, and never
+		// changes a stop it has kept, so a blocker written onto the earlier stop
+		// would leave it off her list with nothing else to put it there
+		// (docs/designs/stopped-runs-list.md, how the list finds a stopped run,
+		// point 1).
+		completedAt := r.clock().Now()
+		state.UpdatedAt = completedAt
+		state.CompletedAt = &completedAt
+	}
+	if strings.TrimSpace(state.Failure) == "" && strings.TrimSpace(state.PublishFailure) == "" {
 		// A record that was already terminal keeps the status it wrote for itself,
 		// but a record that says nothing about why is what left every surface
 		// answering "why did this stop" with an empty line. So the sweep's own

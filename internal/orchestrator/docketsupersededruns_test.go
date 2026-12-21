@@ -22,6 +22,17 @@ func earlierStoppedRun(runID, workItemID string, started time.Time) runstate.Sta
 	return state
 }
 
+// stoppedOf is the runs among states that ended without integrating.
+func stoppedOf(states []runstate.State) []runstate.State {
+	var stopped []runstate.State
+	for _, state := range states {
+		if state.Status.Terminal() && state.Integration == nil {
+			stopped = append(stopped, state)
+		}
+	}
+	return stopped
+}
+
 // laterApprovedHolding is a run the reviewer approved that is at its
 // promotion, holding the approved change on its branch.
 func laterApprovedHolding(runID, workItemID string, started time.Time) runstate.State {
@@ -83,10 +94,7 @@ func laterStillWorking(runID, workItemID string, started time.Time) runstate.Sta
 func TestAnEarlierRunIsSettledOnceALaterRunHoldsOrLandsTheApprovedChange(t *testing.T) {
 	t.Parallel()
 
-	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	store := newStoreDocket(t)
 	const (
 		heldItem     = "yoyodyne-ifd.601"
 		landedItem   = "yoyodyne-ifd.602"
@@ -120,15 +128,12 @@ func TestAnEarlierRunIsSettledOnceALaterRunHoldsOrLandsTheApprovedChange(t *test
 		earlierStoppedRun(mergedPREarlier, mergedPRItem, early),
 	}
 	recorded := &recordedDecisions{}
-	docketer := Docketer{
-		Docket:    store,
-		Runs:      recordedRuns{states: earlier},
-		Decisions: recorded,
-		Reruns:    recorded,
-		Caps:      docketedCaps,
-		Triage:    docketedTriage,
-		Clock:     docketClockAt{at: late},
-	}
+	// The stopped runs are kept as the docket's run records, which their stops
+	// are listed from; the landed run beside them is read by the build alone.
+	docketer := docketerDeciding(nil, store, recorded, recorded)
+	recordRuns(store, stoppedOf(earlier)...)
+	docketer.Runs = recordedRuns{states: earlier}
+	docketer.Clock = docketClockAt{at: late}
 	first, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("first Build() error = %v", err)
@@ -155,13 +160,15 @@ func TestAnEarlierRunIsSettledOnceALaterRunHoldsOrLandsTheApprovedChange(t *test
 		t.Fatalf("Close(wait) = %v, %v, want the wait recorded", took, err)
 	}
 
-	docketer.Runs = recordedRuns{states: append(earlier,
+	later := []runstate.State{
 		laterApprovedHolding(heldLater, heldItem, late),
 		laterLanded(landedLater, landedItem, late),
 		laterStillWorking(workingLater, workingItem, late),
 		laterThroughPullRequest(openPRLater, openPRItem, late, 2701, false),
 		laterThroughPullRequest(mergedPRLater, mergedPRItem, late, 2702, true),
-	)}
+	}
+	recordRuns(store, stoppedOf(later)...)
+	docketer.Runs = recordedRuns{states: append(earlier, later...)}
 	docketer.Clock = docketClock{}
 	built, err := docketer.Build()
 	if err != nil {

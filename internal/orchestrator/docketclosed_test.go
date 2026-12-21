@@ -21,29 +21,18 @@ import (
 func TestAnEntryIsClosedWithItsItem(t *testing.T) {
 	t.Parallel()
 
-	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	store := newStoreDocket(t)
 	other := stoppedState()
 	other.RunID = "run-" + strings.Repeat("f", 32)
 	other.WorkItemID = "yoyodyne-other"
 	recorded := &recordedDecisions{}
-	docketer := Docketer{
-		Docket:    store,
-		Runs:      recordedRuns{states: []runstate.State{stoppedState(), other}},
-		Decisions: recorded,
-		Reruns:    recorded,
-		Caps:      docketedCaps,
-		Triage:    docketedTriage,
-		Clock:     docketClock{},
-	}
+	docketer := docketerDeciding([]runstate.State{stoppedState(), other}, store, recorded, recorded)
 	built, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 2 || len(built.Entries) != 2 {
-		t.Fatalf("build = %#v, want both stoppages docketed", built)
+	if built.Added != 0 || len(built.Entries) != 2 {
+		t.Fatalf("build = %#v, want both stoppages listed from their records", built)
 	}
 
 	const reason = "closed by run run-x, whose change landed"
@@ -150,14 +139,18 @@ func TestALandingClosesTheEntryItsItemHadStanding(t *testing.T) {
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict)
 	pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
-	// The stoppage an earlier run of this item left, still on the docket.
-	if created, err := pipeline.Docket.RecordStoppedRun(stoppedState()); err != nil || !created {
-		t.Fatalf("RecordStoppedRun() = %t, %v", created, err)
+	// The stoppage an earlier run of this item left, still on the docket as a
+	// line written before stops were listed from run records: no record here
+	// carries it, so the line is what lists it.
+	earlier := runstate.StoppedRunEntry(stoppedState(), docketedNow, "")
+	earlier.Counters = triage.Counters{RepairAttempts: stoppedState().RepairAttempts}
+	if created, err := docket.RecordOnce(earlier); err != nil || !created {
+		t.Fatalf("RecordOnce() = %t, %v", created, err)
 	}
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)

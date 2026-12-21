@@ -183,11 +183,18 @@ stopped herself and a re-run she decided that ended with no blocker always
 among them, and the index of run records names every run keeping such a stop,
 so it is listed even where no line on the docket names it; a stop written before
 that mark existed is listed only through its line. Nothing writes a line on the
-docket for an escalation or for a run that died before it took its item, as the
-run ends or when the docket is built, nor for a stuck publication or a merge
-disagreement of a run that has a record, when the docket is built or when a
-reconcile sweep writes the disagreement on the run; the lines written for them
-before that are kept and still read. A set-aside merge queue run still gets its
+docket for a stop of a run that has a record — a stopped or cancelled run, a
+re-run she decided that ended with no blocker, an escalation, or a run that
+died before it took its item — as the run ends or when the docket is built,
+nor for a stuck publication or a merge disagreement of a run that has a
+record, when the docket is built or when a reconcile sweep writes the
+disagreement on the run; the lines written for them before that are kept and
+still read. A stop the harness declines to continue itself, after a stall or at
+its checks, is not closed and written again: it stays open on her list from the
+run's record, which now says the harness will not continue it. A second stop of
+a run whose first is still undecided, such as a round the environment refused,
+is its own entry, and says what the record says of it, the refusal included. A
+run that landed with environments still to be checked still gets its line. A set-aside merge queue run still gets its
 line. An attempt that never became a run has no record, so
 its line is still written. A stop she asked for carries
 her request on the run's record, so its entry says who asked and why, and only

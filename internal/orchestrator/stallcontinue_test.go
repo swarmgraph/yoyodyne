@@ -48,6 +48,24 @@ func TestAFirstSilentReviewDuringRepairContinuesAtTheReview(t *testing.T) {
 	exerciseFirstStall(t, true, false, true)
 }
 
+// openEntryOf is the open entry the docket's build lists for a run, which is
+// what the development manager reads: the listing's entry with the item's
+// triage record and what the repository holds joined onto it.
+func openEntryOf(t *testing.T, docketer *Docketer, runID string) triage.Entry {
+	t.Helper()
+	built, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	for _, entry := range built.Entries {
+		if entry.RunID == runID {
+			return entry
+		}
+	}
+	t.Fatalf("build = %#v, want an open entry for run %s", built.Entries, runID)
+	return triage.Entry{}
+}
+
 func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	t.Helper()
 	repository, worktreeRoot, store := restartableFixture(t)
@@ -177,8 +195,11 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	if err != nil || len(entries) != 1 || !entries[0].HarnessContinuesStall {
 		t.Fatalf("docket = %#v, %v; want the stall docketed as one the harness continues", entries, err)
 	}
+	// What she reads is the build, which joins the item's triage record onto the
+	// entry the listing works out from the run's record.
+	firstRendered := openEntryOf(t, docketer, paused.RunID).Render()
 	for _, want := range []string{"produced no output for longer than the harness allows", "the harness continues it itself", "Next mover: the harness", "continuation 1 of 1"} {
-		if rendered := entries[0].Render(); !strings.Contains(rendered, want) {
+		if rendered := firstRendered; !strings.Contains(rendered, want) {
 			t.Fatalf("docket entry does not say %q:\n%s", want, rendered)
 		}
 	}
@@ -205,7 +226,7 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	}
 	intake := newIntakeHoldStore(t)
 	continuer := StallContinuer{
-		Docket: docket, Redocket: docketer, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
+		Docket: docket, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
 		Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 		Checkout: worktrees,
 		Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
@@ -361,7 +382,7 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	if latest.HarnessContinuesStall {
 		t.Fatalf("second entry = %#v, want it the development manager's", latest)
 	}
-	rendered := latest.Render()
+	rendered := openEntryOf(t, docketer, paused.RunID).Render()
 	wants := []string{"its continuation is spent", "development manager's decision", "Next mover: you"}
 	if !repairing {
 		wants = append(wants, "yoyo triage repair "+paused.RunID)

@@ -17,6 +17,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
@@ -439,16 +440,14 @@ func TestGatherWindowsTheDocketAgainstTheTrackerAndRecordsWhereItStopped(t *test
 	t.Parallel()
 
 	gather := func(status string) (chat.Briefing, *runstate.DocketStore) {
-		store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-		if err != nil {
-			t.Fatalf("runstate.NewDocketStore() error = %v", err)
-		}
+		runs := stoppedRunState(t)
+		store := docketBeside(t, runs)
 		listing := fmt.Sprintf(`[{"id":"yoyodyne-task","title":"the stopped item","status":%q,"priority":2,"issue_type":"task"}]`, status)
 		ground := conversationGround{
 			runner:         &scriptedRunner{outputs: map[string]string{"bd": listing, "git": "a1a1a1a1a1a1\n"}},
 			repository:     t.TempDir(),
 			specifications: "docs/product",
-			docket:         docketerOverDocket(stoppedRunState(t), store),
+			docket:         docketerOverDocket(runs, store),
 			docketWindow:   store,
 			gitBinary:      "git",
 			timeout:        time.Second,
@@ -528,10 +527,7 @@ func TestGatherWindowsTheDocketAgainstTheRealTracker(t *testing.T) {
 		if err := runs.Create(stoppedRunOf(workItemID)); err != nil {
 			t.Fatalf("Create() error = %v", err)
 		}
-		docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-		if err != nil {
-			t.Fatalf("runstate.NewDocketStore() error = %v", err)
-		}
+		docket := docketBeside(t, runs)
 		ground := conversationGround{
 			runner:         execution.OSProcessRunner{},
 			repository:     repository,
@@ -569,10 +565,7 @@ func TestADecisionTakesTheStoppageOffTheDocketTheNextConversationGathers(t *test
 	t.Parallel()
 
 	runs := stoppedRunState(t)
-	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("runstate.NewDocketStore() error = %v", err)
-	}
+	store := docketBeside(t, runs)
 	docketer := docketerOverDocket(runs, store)
 	built, err := docketer.Build()
 	if err != nil || len(built.Entries) != 1 {
@@ -940,10 +933,7 @@ func stoppedRunOf(workItemID string) runstate.State {
 
 func docketerOverRuns(t *testing.T, runs *runstate.Store) *orchestrator.Docketer {
 	t.Helper()
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("runstate.NewDocketStore() error = %v", err)
-	}
+	docket := docketBeside(t, runs)
 	return docketerOverDocket(runs, docket)
 }
 
@@ -1069,4 +1059,21 @@ func TestALaterDecisionInTheConversationReplacesOneThatStillHolds(t *testing.T) 
 	if len(entries) != 1 || entries[0].Closed == nil || entries[0].Closed.WaitsOn != "yoyodyne-ifd.68.32" {
 		t.Fatalf("List() = %#v, want the entry showing the later wait on yoyodyne-ifd.68.32", entries)
 	}
+}
+
+// docketBeside is the docket over the same state folder as runs, so what it
+// lists of a stop is worked out from the run records runs keeps: a stop of a
+// run that has a run record is given no line.
+func docketBeside(t *testing.T, runs *runstate.Store) *runstate.DocketStore {
+	t.Helper()
+	product := filepath.Dir(runs.Root())
+	root := product
+	for root != filepath.Dir(root) && home.ProductDirectory(root, "yoyodyne") != product {
+		root = filepath.Dir(root)
+	}
+	docket, err := runstate.NewDocketStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("runstate.NewDocketStore() error = %v", err)
+	}
+	return docket
 }

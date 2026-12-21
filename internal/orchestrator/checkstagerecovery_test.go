@@ -145,13 +145,9 @@ func TestDocketRefreshesAutomaticCheckRecoveryFromTheRun(t *testing.T) {
 	s.WorktreeSweptAt, s.BranchSweptAt = &s.UpdatedAt, &s.UpdatedAt
 	h := newUndecidedHarness(t, s)
 	// The line as an earlier build wrote it, before the harness continued checks.
-	written, err := h.docket.Lines()
-	if err != nil || len(written) != 1 {
-		t.Fatalf("Lines() = %#v, %v", written, err)
-	}
-	written[0].HarnessContinuesChecks = false
-	h.docket.ClearLines()
-	h.docket.RecordLine(written[0])
+	written := lineAsAnEarlierBuildWroteIt(s)
+	written.HarnessContinuesChecks = false
+	h.docket.RecordLine(written)
 	d := docketerOver([]runstate.State{s}, h.docket)
 	d.Remains = &orchestratortest.RecoveryCheckout{Branch: true}
 	built, err := d.Build()

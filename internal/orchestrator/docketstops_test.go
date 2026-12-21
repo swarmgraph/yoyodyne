@@ -64,8 +64,8 @@ func TestASecondStopListedFromItsRecordCarriesTheItemsBudget(t *testing.T) {
 
 	first := running.StartedAt.Add(10 * time.Minute)
 	stopped := stop(first)
-	if created, err := docketer(first.Add(time.Minute)).RecordStoppedRun(stopped); err != nil || !created {
-		t.Fatalf("RecordStoppedRun() = %t, %v, want the first stop docketed", created, err)
+	if created, err := docketer(first.Add(time.Minute)).RecordStoppedRun(stopped); err != nil || created {
+		t.Fatalf("RecordStoppedRun() = %t, %v, want the first stop listed from its record with no line", created, err)
 	}
 	repair := triage.Closure{SchemaVersion: triage.ClosureSchemaVersion, Key: triage.Key(triage.ClassStoppedRun, running.RunID),
 		ProductID: "yoyodyne", RunID: running.RunID, WorkItemID: docketedItem, Decision: runstate.TriageDecisionRepair,
@@ -105,11 +105,11 @@ func TestASecondStopListedFromItsRecordCarriesTheItemsBudget(t *testing.T) {
 	}
 }
 
-// A run that stops, is decided, and stops again has its second stop given its
-// own line on the docket by the build, exactly as before stops were listed from
-// run records. So when the run's record later cannot be read, the docket still
-// lists the latest stop as undecided, marked as unreadable, rather than the run
-// reading as settled by the decision on its first stop.
+// A run that stops, is decided, and stops again is given no line for either
+// stop: both are listed from its record, and the run index names it as keeping
+// a stop listed from that record. So when the record later cannot be read, the
+// docket still lists the run as undecided, marked as unreadable, rather than
+// the run reading as settled by the decision on its first stop.
 func TestASecondStopKeepsItsLineSoAnUnreadableRecordLeavesItListed(t *testing.T) {
 	t.Parallel()
 
@@ -153,8 +153,8 @@ func TestASecondStopKeepsItsLineSoAnUnreadableRecordLeavesItListed(t *testing.T)
 	}
 
 	first := running.StartedAt.Add(10 * time.Minute)
-	if created, err := docketer(first.Add(time.Minute)).RecordStoppedRun(stop(first)); err != nil || !created {
-		t.Fatalf("RecordStoppedRun() = %t, %v, want the first stop docketed", created, err)
+	if created, err := docketer(first.Add(time.Minute)).RecordStoppedRun(stop(first)); err != nil || created {
+		t.Fatalf("RecordStoppedRun() = %t, %v, want the first stop listed from its record with no line", created, err)
 	}
 	repair := triage.Closure{SchemaVersion: triage.ClosureSchemaVersion, Key: triage.Key(triage.ClassStoppedRun, running.RunID),
 		ProductID: "yoyodyne", RunID: running.RunID, WorkItemID: docketedItem, Decision: runstate.TriageDecisionRepair,
@@ -177,8 +177,8 @@ func TestASecondStopKeepsItsLineSoAnUnreadableRecordLeavesItListed(t *testing.T)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 1 {
-		t.Fatalf("build added %d lines, want the second stop given its line", built.Added)
+	if built.Added != 0 {
+		t.Fatalf("build added %d lines, want none: the second stop is listed from its record", built.Added)
 	}
 
 	// The record can no longer be read.
@@ -197,7 +197,7 @@ func TestASecondStopKeepsItsLineSoAnUnreadableRecordLeavesItListed(t *testing.T)
 			latest = entry
 		}
 	}
-	if latest == nil || !latest.RecordedAt.After(second) || !latest.Undecided(now) || latest.RunUnreadable == "" {
+	if latest == nil || latest.RecordedAt.Before(second) || !latest.Undecided(now) || latest.RunUnreadable == "" {
 		t.Fatalf("latest entry = %+v, want the second stop listed undecided and marked unreadable", latest)
 	}
 }

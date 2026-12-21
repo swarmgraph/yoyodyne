@@ -47,12 +47,8 @@ import (
 // is the harness carrying the run the rest of the way.
 type StallContinuer struct {
 	Docket ResumeDocket
-	// Redocket is what puts a stoppage whose continuation was refused back in
-	// front of the development manager. Optional: without it the refusal is still
-	// written onto the run and the item.
-	Redocket CheckStageRedocket
-	Runs     RepairRuns
-	Intake   IntakeHolds
+	Runs   RepairRuns
+	Intake IntakeHolds
 	// MayStart is the decision on what may start under the named epics. See
 	// StartDecision.
 	MayStart StartDecision
@@ -311,8 +307,8 @@ func continuedAfterStall(prior runstate.State, reason string, now time.Time) run
 	return continued
 }
 
-// refuse writes down that the harness will not continue this run, puts the
-// stoppage back on the docket for the development manager, and tells the item.
+// refuse writes down that the harness will not continue this run, which leaves
+// its stoppage the development manager's to decide, and tells the item.
 func (c StallContinuer) refuse(ctx context.Context, result StallContinueResult, prior runstate.State, cause error) (StallContinueResult, error) {
 	result.Refused = runstate.RecordFailure(cause.Error())
 	refused := prior
@@ -321,18 +317,11 @@ func (c StallContinuer) refuse(ctx context.Context, result StallContinueResult, 
 	var problems []string
 	if err := c.Runs.Save(refused); err != nil {
 		problems = append(problems, fmt.Sprintf("the refusal could not be written onto run %s, so the next pull asks again: %v", prior.RunID, err))
-	} else if c.Redocket != nil {
-		entry, err := docketedStoppage(c.Docket, prior.RunID, "hand to the development manager")
-		if err == nil {
-			err = c.closeEntry(entry, "the harness could not continue this stall itself and has put it back on the docket for the development manager: "+result.Refused)
-		}
-		if err == nil {
-			_, err = c.Redocket.RecordStoppedRun(refused)
-		}
-		if err != nil {
-			problems = append(problems, fmt.Sprintf("the stoppage could not be put back in front of the development manager: %v", err))
-		}
 	}
+	// The stop stays open on the development manager's list as it stands: the
+	// list works it out from the run's record, which now says the harness will
+	// not continue it, so nothing is closed and no line is written
+	// (docs/designs/stopped-runs-list.md, retiring the two logs).
 	note := "The harness did not continue run " + prior.RunID + " after its stall, and will not ask again: " + result.Refused + " What happens to it next is the development manager's decision."
 	if _, err := c.Items.RecordOutcome(ctx, prior.WorkItemID, note); err != nil {
 		problems = append(problems, fmt.Sprintf("the refusal could not be noted on %s: %v", prior.WorkItemID, err))
@@ -342,7 +331,7 @@ func (c StallContinuer) refuse(ctx context.Context, result StallContinueResult, 
 }
 
 // closeEntry takes the stoppage off the docket in the harness's own name, for a
-// run that is going again or one handed back to the development manager.
+// run that is going again.
 func (c StallContinuer) closeEntry(entry triage.Entry, reason string) error {
 	_, err := c.Docket.Close(triage.Closure{
 		SchemaVersion: triage.ClosureSchemaVersion,
