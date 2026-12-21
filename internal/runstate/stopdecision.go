@@ -388,19 +388,33 @@ func (s State) KeptChangeSays() string {
 // when the repair is carried out.
 func repairRefusal(state State) string {
 	run := state.RunID
-	replays := state.MergeDrop != nil || state.LostItsRace()
+	stall := recordedStall(state)
+	unanswered := !state.HandedBack() && !stall && !state.StoppedUnfinishedAtChecks()
+	// A repair of a dropped merge, or of a lost race, that nothing handed back
+	// is a replay of the approved change onto its target, whose record checks
+	// are the replay's own (dropreplay.go).
+	droppedReplay := state.MergeDrop != nil && unanswered
+	lostRaceReplay := !droppedReplay && state.LostRaceReplayableOnRecord()
 	switch {
-	case state.IntegrationStop != nil && !replays:
+	case state.MergeWithdrawnOverForgeChecksUnkept():
+		return fmt.Sprintf("run %s's merge was withdrawn with failing forge checks, but its record kept no failing check to hand a developer, and replaying it would queue the same failing change again; a re-run is what it supports", run)
+	case state.IntegrationStop != nil && !droppedReplay && !lostRaceReplay:
 		return fmt.Sprintf("run %s's change is approved and stopped on its way to the target branch, so what it needs is its merge finished or resumed, not a repair", run)
 	case strings.TrimSpace(state.WorktreePath) == "" || strings.TrimSpace(state.Branch) == "" || strings.TrimSpace(state.BaseCommit) == "" || strings.TrimSpace(state.TargetBranch) == "":
 		return fmt.Sprintf("run %s recorded no kept worktree and branch to continue in, so there is no change to repair; a re-run is what it needs", run)
-	case replays:
+	case droppedReplay && state.ForgeChecksFailTheChange():
+		return fmt.Sprintf("run %s's change was approved and the forge did not merge it, and the forge's checks fail on the change itself, so bringing it up to date would only queue the same failing change again; a re-run is what it needs", run)
+	case droppedReplay:
+		if why := state.DropReplayRefusal(); why != "" {
+			return fmt.Sprintf("run %s's change was approved and the forge did not merge it, and nothing was handed back to its developer, so a repair is its change brought up to date onto the target, which cannot be done because %s; a re-run is what it needs", run, why)
+		}
+		return ""
+	case lostRaceReplay:
 		return ""
 	case state.CheckRerunSpent() != "":
 		return fmt.Sprintf("run %s's checks will not be run again on this candidate: %s; a re-run is what remains", run, state.CheckRerunSpent())
 	}
-	stall := recordedStall(state)
-	answered := state.HandedBack() || stall || state.StoppedUnfinishedAtChecks() || state.KeptChangeUnjudged()
+	answered := !unanswered || state.KeptChangeUnjudged()
 	if !answered {
 		return fmt.Sprintf("run %s recorded no failure handed back, no stall and no kept change nothing judged, so a repair has nothing to continue; a re-run is what it needs", run)
 	}

@@ -374,7 +374,16 @@ recorded or spent, where:
 - the stop does not accept the decision. What the entry offers and what
   recording refuses come from one function, so an offered decision is never
   refused for its kind. A `rerun` is refused on a stop that has already been
-  re-run, naming the fresh run to record it on instead. A
+  re-run, naming the fresh run to record it on instead. A `repair` of an
+  approved change the forge did not merge, with nothing handed back to its
+  developer, is that change brought up to date onto its target, so it is
+  offered only where the run's record holds what that needs: an open pull
+  request, the change not already promoted onto a local target, its worktree
+  and branch, a standing approval, a developer session, a chance left to take
+  the merge up again, and no failing forge checks kept without a failing check
+  to hand back.
+  Where one of those is missing the entry does not offer it, and recording it
+  is refused naming which. A
   `retire-kept-change` is refused while the item is still open, because the
   harness clears a kept change only once its item is closed, so an entry for a
   stop of an open item does not offer it; on a closed item it is the one

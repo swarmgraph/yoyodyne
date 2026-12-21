@@ -1308,7 +1308,7 @@ func budgetStopped(state runstate.State) bool {
 // without enough evidence to attribute it to this change. They cannot invent
 // repair input, but must name the recovery the existing record supports.
 func oldForgeRepairAlternative(prior runstate.State) error {
-	if prior.CheckFailure == nil && prior.MergeDrop != nil && prior.PullRequest != nil && prior.PullRequest.Checks != nil && prior.PullRequest.Checks.Red() {
+	if prior.MergeWithdrawnOverForgeChecksUnkept() {
 		return fmt.Errorf("run %s's merge was withdrawn with failing forge checks, but this older record kept no failing check as repair input; the supported alternative is a re-run decided by the development manager and carried out with `yoyo triage rerun %s`, which starts a fresh run from the change the stopped run kept where its branch is still there, and from the target branch where it is not",
 			prior.RunID, prior.RunID)
 	}

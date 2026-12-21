@@ -344,3 +344,61 @@ func TestClearingAKeptChangeIsNeitherOfferedNorAcceptedWhileItsItemIsOpen(t *tes
 		t.Fatalf("clearing the kept change once the item is closed was refused: %v", err)
 	}
 }
+
+// A repair of an approved change the forge did not merge, with nothing handed
+// back, is that change brought up to date onto its target, so it is offered
+// only where the record holds what the replay needs, and refused with the
+// replay's own reason where it does not: a closed pull request, no standing
+// approval, failing forge checks kept with no failing check to hand back, no
+// developer session, or the bound on taking the merge up again reached.
+func TestARepairOfADroppedMergeIsOfferedOnlyWhereItCanBeReplayed(t *testing.T) {
+	t.Parallel()
+	dropped := testState(t, StatusFailed)
+	dropped.Phase = PhaseIntegrating
+	dropped.Branch, dropped.WorktreePath = "yoyodyne/task/kept", "/state/worktrees/kept"
+	dropped.BaseCommit, dropped.TargetBranch = strings.Repeat("a", 40), "main"
+	dropped.ProviderSessionID = "session-1"
+	dropped.ReviewDecision, dropped.ReviewSessionID = ReviewApprove, "review-1"
+	dropped.Integration = &Integration{TargetBranch: "main", SourceCommit: strings.Repeat("b", 40), ThroughPullRequest: true}
+	dropped.PullRequest = &PullRequest{Remote: "origin", Branch: dropped.Branch, Number: 7, URL: "https://example.invalid/pull/7", HeadCommit: strings.Repeat("b", 40), State: "open"}
+	dropped.MergeDrop = &MergeDrop{At: dropped.StartedAt, Reason: "the forge dropped it"}
+	if accepted, refused := DecisionsAccepted(dropped); !slices.Contains(accepted, TriageDecisionRepair) {
+		t.Fatalf("a replayable dropped merge accepts %v (refused %v), want a repair", accepted, refused[TriageDecisionRepair])
+	}
+
+	closed := dropped
+	closedRequest := *dropped.PullRequest
+	closedRequest.State = "closed"
+	closed.PullRequest = &closedRequest
+	unapproved := dropped
+	unapproved.ReviewDecision = ""
+	noSession := dropped
+	noSession.ProviderSessionID = ""
+	red := dropped
+	redRequest := *dropped.PullRequest
+	redRequest.Checks = &PullRequestChecks{HeadCommit: redRequest.HeadCommit, ReadAt: dropped.StartedAt, Failing: []FailingCheck{{Name: "test", OnChange: []string{"main.go"}}}}
+	red.PullRequest = &redRequest
+	resumed := dropped
+	for range MaxIntegrationResumptions {
+		resumed.IntegrationResumptions = append(resumed.IntegrationResumptions, IntegrationResumption{})
+	}
+	for name, testCase := range map[string]struct {
+		state State
+		want  string
+	}{
+		"closed pull request":  {closed, "is closed"},
+		"no standing approval": {unapproved, "no standing approval"},
+		"no developer session": {noSession, "no developer session"},
+		"failing forge checks": {red, "failing forge checks"},
+		"resumptions spent":    {resumed, "resumed"},
+	} {
+		accepted, refused := DecisionsAccepted(testCase.state)
+		if slices.Contains(accepted, TriageDecisionRepair) || !strings.Contains(refused[TriageDecisionRepair], testCase.want) {
+			t.Fatalf("%s: accepted %v, refusal %q, want a repair neither offered nor accepted, saying %q", name, accepted, refused[TriageDecisionRepair], testCase.want)
+		}
+		// What recording refuses is what the list leaves out.
+		if state := testCase.state; state.DropReplayRefusal() == "" && !state.MergeWithdrawnOverForgeChecksUnkept() {
+			t.Fatalf("%s: the replay's own check finds nothing to refuse, so the carry-out and the list disagree", name)
+		}
+	}
+}
