@@ -28,9 +28,11 @@ import (
 //
 // Where the docket sits beside the run records, as it does for a product, the
 // stop the store records carries her request and the entry is worked out from
-// the record with no line written; a docket that cannot see the record is given
-// the line as before (docs/designs/stopped-runs-list.md, three more kinds the
-// docket build still writes lines for, point 3).
+// the record with no line written, and the only write is the closure carrying
+// her decision. A docket that cannot see the record lists no such stop, so
+// nothing is written to either log: there is no fallback line
+// (docs/designs/stopped-runs-list.md, three more kinds the docket build still
+// writes lines for, point 3).
 func TestAStopTheDevelopmentManagerDecidedEndsTheRunInFlightAsDecided(t *testing.T) {
 	t.Parallel()
 	for name, beside := range map[string]bool{"the docket beside the run records": true, "a docket apart from them": false} {
@@ -122,8 +124,12 @@ func decidedStopEndsTheRun(t *testing.T, beside bool) {
 		latest.Requested.SupersededBy != "yoyodyne-ifd.398" || latest.Requested.Decision != runstate.TriageDecisionStop {
 		t.Fatalf("stops = %+v, want the stop marked and carrying her request", stopped.Stops)
 	}
-	if lines, err := docket.Lines(); err != nil || len(lines) != map[bool]int{true: 0, false: 1}[beside] {
-		t.Fatalf("docket lines = %+v, %v; want a line only where the docket cannot see the run's record", lines, err)
+	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
+		t.Fatalf("docket lines = %+v, %v; want none, whether or not the docket can see the run's record", lines, err)
+	}
+	closures, err := docket.Closures()
+	if err != nil || len(closures) != map[bool]int{true: 1, false: 0}[beside] {
+		t.Fatalf("docket closures = %+v, %v; want her decision closing the listed stop, and nothing where no stop is listed", closures, err)
 	}
 	if stopped.WorktreeRemoved || stopped.BranchRemoved {
 		t.Fatalf("stopped state = %#v, want the artifacts preserved", stopped)
@@ -170,6 +176,14 @@ func decidedStopEndsTheRun(t *testing.T, beside bool) {
 		t.Fatal("the stop reads as a decision the harness has still to carry out")
 	}
 
+	// A docket apart from the run records lists nothing of the stop and was
+	// written nothing for it.
+	if !beside {
+		if entries, err := docket.List(); err != nil || len(entries) != 0 {
+			t.Fatalf("docket apart = %+v, %v; want nothing listed", entries, err)
+		}
+		return
+	}
 	// The docket: one entry for the stopped run, closed by her decision, so the
 	// docket reads it as decided and puts nothing to her.
 	entries, err := docket.List()

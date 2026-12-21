@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
@@ -68,25 +67,68 @@ func TestTheBuildJoinsTheCountersOfADecidedRerunListedWithNoLine(t *testing.T) {
 	}
 }
 
-// The docket's build asks the one rule the run index names document runs by
-// before it dockets one, so a handed-over run whose pull request was superseded
-// by a later landing is not docketed again.
-func TestTheBuildDocketsOnlyADocumentRunTheIndexWouldName(t *testing.T) {
+// A handed-over document run is listed from its record and given no docket
+// line: the build writes nothing to either log for it, and the entry it hands
+// over still names the document and its pull request. A handed-over run whose
+// pull request a later landing superseded is not listed at all.
+func TestTheBuildListsAHandedOverDocumentRunFromItsRecordWithNoLine(t *testing.T) {
 	t.Parallel()
-	handedOver := stoppedState()
-	handedOver.Document = &runstate.DocumentPublication{ConversationID: "chat-architect", WriteID: "document-4.1",
-		Candidate: artifact.ConfirmedDocument{Artifact: artifact.Artifact{ID: "stopped-runs-list"}}}
-	handedOver.RunID = handedOver.Document.RunIDFor(0)
-	handedOver.PullRequest = &runstate.PullRequest{Number: 41, State: "OPEN"}
-	handedOver.DocumentRetry = &runstate.DocumentRetry{HandedOver: true}
-	if !runstate.DocumentMayBeListed(handedOver) || !(documentCopies{}).docketable(handedOver, docketedNow, time.Hour) {
-		t.Fatal("a handed-over document run must be listable and docketable")
+	_, docketer, _, _, handedOver := stoppedPublication(t)
+	docketer.Clock = docketClockAt{at: docketedNow}
+	built, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
 	}
+	if built.Added != 0 {
+		t.Fatalf("Build() added %d lines, want none", built.Added)
+	}
+	if len(built.Entries) != 1 || built.Entries[0].RunID != handedOver.RunID || built.Entries[0].Class != triage.ClassStoppedRun ||
+		built.Entries[0].Document == nil || built.Entries[0].Document.PullRequest != 1173 {
+		t.Fatalf("built = %+v, want the handed-over run listed naming its document and pull request", built.Entries)
+	}
+	assertNeitherDocketLog(t, docketer.Docket.(*storeDocket).Store())
+
 	superseded := handedOver
 	published := *superseded.PullRequest
 	published.Superseded = "run run-later"
 	superseded.PullRequest = &published
-	if runstate.DocumentMayBeListed(superseded) || (documentCopies{}).docketable(superseded, docketedNow, time.Hour) {
-		t.Fatal("a document run whose pull request a later landing superseded must be neither listable nor docketable")
+	if runstate.DocumentMayBeListed(superseded) {
+		t.Fatal("a document run whose pull request a later landing superseded must not be listable")
+	}
+}
+
+// A line written for a document run before the build stopped writing them is
+// still read: the run is listed once, from that line, and nothing is added.
+func TestAnOldLineForAHandedOverDocumentRunIsStillRead(t *testing.T) {
+	t.Parallel()
+	_, docketer, _, _, handedOver := stoppedPublication(t)
+	docketer.Clock = docketClockAt{at: docketedNow}
+	docket := docketer.Docket.(*storeDocket).Store()
+	line := runstate.StoppedRunEntry(handedOver, docketedNow.Add(-time.Hour), "")
+	artifact := handedOver.Document.Candidate.Artifact
+	line.Document = &triage.Document{ID: artifact.ID, Title: artifact.Title, Path: artifact.Path, PullRequest: 1173}
+	if _, err := docket.RecordOnce(line); err != nil {
+		t.Fatalf("RecordOnce() error = %v", err)
+	}
+	built, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	if built.Added != 0 || len(built.Entries) != 1 || built.Entries[0].RunID != handedOver.RunID || !built.Entries[0].RecordedAt.Equal(line.RecordedAt) {
+		t.Fatalf("built = %d added, %+v; want the run listed once from its old line", built.Added, built.Entries)
+	}
+	if lines, err := docket.Lines(); err != nil || len(lines) != 1 {
+		t.Fatalf("Lines() = %+v, %v; want the old line kept and nothing added", lines, err)
+	}
+}
+
+// assertNeitherDocketLog fails where the docket holds a line or a closure.
+func assertNeitherDocketLog(t *testing.T, docket *runstate.DocketStore) {
+	t.Helper()
+	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
+		t.Fatalf("Lines() = %+v, %v; want none", lines, err)
+	}
+	if closures, err := docket.Closures(); err != nil || len(closures) != 0 {
+		t.Fatalf("Closures() = %+v, %v; want none", closures, err)
 	}
 }

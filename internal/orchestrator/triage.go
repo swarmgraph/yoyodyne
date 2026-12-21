@@ -433,11 +433,12 @@ func (d Docketer) Build() (DocketBuild, error) {
 	// A stop of a run that has a run record is listed from that record and given
 	// no line (docs/designs/stopped-runs-list.md, retiring the two logs): a
 	// stopped run, a cancelled one and a re-run that ended with no blocker among
-	// them. What this scan still writes lines for is entriesFor's.
+	// them, and a document run handed over or whose publication is still open.
+	// What this scan still writes lines for is entriesFor's.
 	for _, state := range recorded {
 		// A run whose record supplies some entries and refuses another has the
 		// ones it supplied docketed: entriesFor returns both.
-		entries, err := d.entriesFor(state, now, already, copies)
+		entries, err := d.entriesFor(state, now, already)
 		if err != nil {
 			missed = append(missed, NotDocketed{RunID: state.RunID, Problem: err.Error()})
 		}
@@ -1120,57 +1121,38 @@ func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
 	return d.Docket.RecordOnce(entry)
 }
 
-// RecordDecidedStop dockets a run the development manager decided to stop in
-// flight, and closes the entry with her decision in the same call.
+// RecordDecidedStop closes the entry of a run the development manager decided
+// to stop in flight with her decision, once the run has stopped.
 //
-// Any other run that ends cancelled holding its item is docketed as a question
+// Any other run that ends cancelled holding its item is listed as a question
 // for her (runstate's CancelledHoldingItem). This one is a stoppage she has
-// already decided, and the change it leaves on its branch is
-// still hers to account for, so it is put on the docket where she and anybody
-// reading after her find it — as a settled entry, carrying who stopped it and
-// why, rather than as a question put back to the person who already answered
-// it. The failure the run ended on is carried on the entry, because it is the
-// whole of what says why this run is not going on.
+// already decided, and the change it leaves on its branch is still hers to
+// account for, so it stays on the list where she and anybody reading after her
+// find it, as a settled entry carrying who stopped it and why, rather than as a
+// question put back to the person who already answered it.
 //
-// Where the run's record carries her request on the stop it ended on
-// (runstate.State.StopCarriesItsRequest), the listing works the entry out from
-// that record, and only the closure is written; the entry's line is written as
-// before only where the listing does not show that stop, such as a record whose
-// final save did not land (docs/designs/stopped-runs-list.md, three more kinds
-// the docket build still writes lines for, point 3).
+// The run's worker writes her request on the stop it records
+// (runstate.State.StopCarriesItsRequest), and the listing works the entry out
+// from that record; only the closure is written here, never a line
+// (docs/designs/stopped-runs-list.md, three more kinds the docket build still
+// writes lines for, point 3). Where the listing does not show the stop the run
+// ended on, such as a record whose final save did not land, there is no entry
+// to settle and nothing is written.
 func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopRequest) error {
 	if err := d.validate(); err != nil {
 		return err
 	}
-	// The entry and its closure carry one moment. A closure dated before the
-	// entry it settles reads as a decision about some earlier stoppage, and the
-	// decision itself was made before the run stopped, so its own time cannot be
-	// the closure's: when she decided is on the item's triage record and in the
-	// stop request, and this is when the docket took the decided stoppage in.
-	at := d.now()
 	key := triage.Key(triage.ClassStoppedRun, state.RunID)
-	if !d.listedWithItsRequest(state, key) {
-		found := d.look(state)
-		entry, err := d.stoppedRunEntryCarrying(state, at, found, runstate.RecordFailure(state.Failure))
-		if err != nil {
-			return err
-		}
-		// The stop that ended the run, with the item doing its work instead where she
-		// named one: that is what says the item is superseded and by what, which is
-		// why the pull holds it while this run's change is preserved.
-		entry.StopRequested = &triage.RequestedStop{
-			By:           singleLine(request.StoppedBy(), triage.MaxMessageBytes),
-			At:           request.RequestedAt.UTC(),
-			Reason:       singleLine(strings.TrimSpace(request.Reason), triage.MaxMessageBytes),
-			Decision:     strings.TrimSpace(request.Decision),
-			Landed:       true,
-			SupersededBy: d.supersededBy(state),
-		}
-		if _, err := d.Docket.RecordOnce(entry); err != nil {
-			return err
-		}
+	listed, err := d.listsItsStop(state, key)
+	if err != nil || !listed {
+		return err
 	}
-	_, err := d.Docket.Close(triage.Closure{
+	// The closure is dated now rather than by her decision: a closure dated
+	// before the entry it settles reads as a decision about some earlier
+	// stoppage, and the decision itself was made before the run stopped. When
+	// she decided is on the item's triage record and in the stop request.
+	at := d.now()
+	_, err = d.Docket.Close(triage.Closure{
 		SchemaVersion: triage.ClosureSchemaVersion,
 		Key:           key,
 		ProductID:     state.ProductID,
@@ -1184,20 +1166,20 @@ func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopR
 	return err
 }
 
-// listedWithItsRequest reports the docket's listing showing the stop state ended
-// on, worked out from its record with her request on it. A listing that cannot
-// be read shows nothing, so the line is written as before.
-func (d Docketer) listedWithItsRequest(state runstate.State, key string) bool {
-	if !state.StopCarriesItsRequest() || state.CompletedAt == nil {
-		return false
+// listsItsStop reports the docket's listing showing the stop state ended on. A
+// listing that cannot be read is an error, so the caller says the closure was
+// not written rather than reporting nothing to settle.
+func (d Docketer) listsItsStop(state runstate.State, key string) (bool, error) {
+	if state.CompletedAt == nil {
+		return false, nil
 	}
 	listed, err := d.Docket.List()
 	if err != nil {
-		return false
+		return false, fmt.Errorf("read the triage docket to settle the stop of run %s: %w", state.RunID, err)
 	}
 	return slices.ContainsFunc(listed, func(entry triage.Entry) bool {
-		return entry.Key == key && entry.StopRequested != nil && entry.Stop != nil && entry.Stop.StoppedAt.Equal(*state.CompletedAt)
-	})
+		return entry.Key == key && entry.Stop != nil && entry.Stop.StoppedAt.Equal(*state.CompletedAt)
+	}), nil
 }
 
 // askedStop is the development manager's request that state stop, as the run
@@ -1856,21 +1838,12 @@ func (d Docketer) unreadyEntry(item beads.WorkItem, unmet []readiness.Unmet, now
 // line: the list works each out from the record (runstate's DocketStore.List).
 // A line written for one before that is still read where no record keeps it.
 //
-// A document run contributes only its stoppage, and only once it is the
-// development manager's to decide; see documentdocket.go.
-func (d Docketer) entriesFor(state runstate.State, now time.Time, already standingDocket, copies documentCopies) ([]triage.Entry, error) {
-	if state.OutsideFile != nil {
+// A document run contributes nothing either: one handed to the development
+// manager, or whose pull request is still open, is listed from its record
+// (runstate's DocumentMayBeListed and unlinedDocuments; see documentdocket.go).
+func (d Docketer) entriesFor(state runstate.State, now time.Time, already standingDocket) ([]triage.Entry, error) {
+	if state.OutsideFile != nil || state.Document != nil {
 		return nil, nil
-	}
-	if state.Document != nil {
-		if !copies.docketable(state, now, d.Triage.StuckMergeAge.Duration()) || !already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
-			return nil, nil
-		}
-		entry, err := d.documentEntry(state, now, copies)
-		if err != nil {
-			return nil, err
-		}
-		return []triage.Entry{entry}, nil
 	}
 	var entries []triage.Entry
 	var problems []error
@@ -2099,10 +2072,9 @@ func (d Docketer) requestedStop(state runstate.State) *triage.RequestedStop {
 	}
 }
 
-// stoppedRunEntryCarrying builds a stopped-run entry for a line this file still
-// writes, with the failure the entry carries named by the caller: a document
-// run handed over, a run that landed with environments still to be checked,
-// and a stop she decided whose record the listing does not show.
+// stoppedRunEntryCarrying builds a stopped-run entry for the one line this file
+// still writes for a run, a run that landed with environments still to be
+// checked, with the failure the entry carries named by the caller.
 func (d Docketer) stoppedRunEntryCarrying(state runstate.State, now time.Time, found triage.Found, failure string) (triage.Entry, error) {
 	// What the run's record says is built beside the docket's listing
 	// (runstate.StoppedRunEntry); what is added here is what the repository holds
