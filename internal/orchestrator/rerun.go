@@ -798,12 +798,16 @@ func raiseReleased(item beads.WorkItem, prior runstate.State) error {
 // A re-run of a run whose change landed with environments still to be checked
 // starts from the target instead, where that change already is, and is given
 // those environments to check before any developer turn (environmentsleft.go).
+//
+// It names prior as the stopped run it answers, so the fresh run's own record
+// says it is her decided re-run (runstate.State.EndedRerunWithNoBlocker).
 func rerunSelection(prior runstate.State, preserved runstate.PreservedArtifacts, reason string, at time.Time) runstate.Selection {
 	selection := runstate.Selection{
-		By:     runstate.SelectedByDevelopmentManager,
-		Reason: reason,
-		At:     at,
-		Lift:   liftOf(prior, preserved),
+		By:      runstate.SelectedByDevelopmentManager,
+		Reason:  reason,
+		At:      at,
+		Lift:    liftOf(prior, preserved),
+		RerunOf: prior.RunID,
 	}
 	if recheck := prior.LandedEnvironmentsRecheck(); recheck != nil {
 		selection.Lift = nil

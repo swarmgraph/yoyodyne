@@ -86,6 +86,11 @@ type Selection struct {
 	// run was started from (StartDecisionKey). It is set by that selection only,
 	// so a reader of the run can find the decision behind it.
 	StartDecision string `json:"start_decision,omitempty"`
+	// RerunOf is the stopped run this run answers, where it is a re-run the
+	// harness started from the development manager's decision about that run. It
+	// is written with the rest of the new record, so whether the run is a decided
+	// re-run is read from its own record (State.EndedRerunWithNoBlocker).
+	RerunOf string `json:"rerun_of,omitempty"`
 }
 
 // EnvironmentsRecheck is the earlier run whose change landed with environments
@@ -282,6 +287,9 @@ func (s Selection) Validate() error {
 			problems = append(problems, err)
 		}
 	}
+	if s.RerunOf != "" && !ValidRunID(s.RerunOf) {
+		problems = append(problems, fmt.Errorf("selection rerun_of %q is not a run identifier", s.RerunOf))
+	}
 	if s.StartDecision != "" {
 		if _, keyed := StartDecisionItem(s.StartDecision); !keyed || len(s.StartDecision) > MaxTriageDecisionSupersededBytes {
 			problems = append(problems, fmt.Errorf("selection start decision %q is not a start decision's key", s.StartDecision))
@@ -311,7 +319,7 @@ func (s Selection) Stamped(at time.Time) (Selection, bool) {
 	if !s.Stated() {
 		return Selection{}, false
 	}
-	stamped := Selection{By: strings.TrimSpace(s.By), Reason: boundReason(strings.TrimSpace(s.Reason)), At: s.At, Lift: s.Lift, UpdatePullRequest: s.UpdatePullRequest, Environments: s.Environments}
+	stamped := Selection{By: strings.TrimSpace(s.By), Reason: boundReason(strings.TrimSpace(s.Reason)), At: s.At, Lift: s.Lift, UpdatePullRequest: s.UpdatePullRequest, Environments: s.Environments, RerunOf: s.RerunOf}
 	if stamped.At.IsZero() {
 		stamped.At = at.UTC()
 	}

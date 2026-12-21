@@ -72,8 +72,11 @@ const (
 	// find none of them that no docket line names. Format 15 added the
 	// Publication flag for the same reason: an older index never flagged the
 	// runs whose unfinished publication the list finds from the record, so the
-	// list would find none of them that no docket line names.
-	runIndexVersion = 15
+	// list would find none of them that no docket line names. Format 16 added the
+	// DocumentListed flag and each document run's write (DocumentWrite) for the
+	// same reason: an older index never flagged the document runs the list finds
+	// from the record, nor said which run is the latest of a document's writes.
+	runIndexVersion = 16
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -158,6 +161,50 @@ type runIndexEntry struct {
 	// it is kept as InFlight and Outstanding are: wider than the record during a
 	// write, exact after it. Format 14 did not hold it.
 	Publication bool `json:"publication,omitempty"`
+	// DocumentListed is a document run whose record alone says the development
+	// manager's list may show it (DocumentMayBeListed). Like Publication it
+	// clears once the record says the publication finished or was handed back,
+	// and is kept as Publication is. Format 15 did not hold it.
+	DocumentListed bool `json:"document_listed,omitempty"`
+	// DocumentWrite is which write of which conversation a document run lands,
+	// its turn and attempt, and whether it landed, which the list reads from the
+	// index entries of a document's runs to tell whether a run is still its
+	// conversation's latest word on the document and whether a later run has
+	// landed it (documentListable). Format 15 did not hold it.
+	DocumentWrite *indexedDocumentWrite `json:"document_write,omitempty"`
+}
+
+// indexedDocumentWrite is a document run's write as the index holds it.
+type indexedDocumentWrite struct {
+	Conversation string `json:"conversation,omitempty"`
+	Write        string `json:"write"`
+	Turn         int    `json:"turn,omitempty"`
+	Attempt      int    `json:"attempt"`
+	// Landed is a run that succeeded and integrated its document, which is
+	// set once and, like the flags, only widens during a write.
+	Landed bool `json:"landed,omitempty"`
+}
+
+func documentWriteOf(state State) *indexedDocumentWrite {
+	attempt := state.DocumentAttempt()
+	if attempt < 0 {
+		return nil
+	}
+	return &indexedDocumentWrite{
+		Conversation: state.Document.ConversationID,
+		Write:        state.Document.WriteID,
+		Turn:         state.Document.Turn,
+		Attempt:      attempt,
+		Landed:       documentLanded(state),
+	}
+}
+
+// sameWrite reports two writes naming the same handoff and attempt.
+func (w *indexedDocumentWrite) sameWrite(other *indexedDocumentWrite) bool {
+	if w == nil || other == nil {
+		return w == nil && other == nil
+	}
+	return w.Conversation == other.Conversation && w.Write == other.Write && w.Turn == other.Turn && w.Attempt == other.Attempt
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
@@ -182,6 +229,9 @@ func runIndexEntryOf(state State) runIndexEntry {
 		EndedAt:       endedAtOf(state),
 		ListedStops:   state.earliestListedStop() >= 0,
 		Publication:   publicationMayBeListed(state),
+		// The one rule for both is DocumentMayBeListed.
+		DocumentListed: DocumentMayBeListed(state),
+		DocumentWrite:  documentWriteOf(state),
 	}
 }
 
@@ -234,6 +284,9 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		(e.DesignPieces || !next.DesignPieces) &&
 		(e.ListedStops || !next.ListedStops) &&
 		(e.Publication || !next.Publication) &&
+		(e.DocumentListed || !next.DocumentListed) &&
+		e.DocumentWrite.sameWrite(next.DocumentWrite) &&
+		(next.DocumentWrite == nil || e.DocumentWrite.Landed || !next.DocumentWrite.Landed) &&
 		!slices.ContainsFunc(next.Answers, func(id string) bool { return !slices.Contains(e.Answers, id) }) &&
 		!e.ConflictAt.Before(next.ConflictAt) &&
 		!e.SlotAskedAt.Before(next.SlotAskedAt)
@@ -252,6 +305,12 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	next.DesignPieces = next.DesignPieces || e.DesignPieces
 	next.ListedStops = next.ListedStops || e.ListedStops
 	next.Publication = next.Publication || e.Publication
+	next.DocumentListed = next.DocumentListed || e.DocumentListed
+	if e.DocumentWrite != nil && next.DocumentWrite.sameWrite(e.DocumentWrite) && e.DocumentWrite.Landed && !next.DocumentWrite.Landed {
+		landed := *next.DocumentWrite
+		landed.Landed = true
+		next.DocumentWrite = &landed
+	}
 	answers := slices.Clone(next.Answers)
 	for _, id := range e.Answers {
 		if !slices.Contains(answers, id) {
@@ -316,6 +375,10 @@ type unreadableRun struct {
 	// names the run as unreadable rather than dropping it
 	// (Store.runsForTheDocket).
 	Publication bool `json:"publication,omitempty"`
+	// DocumentListed is a record the index named as a document run the list may
+	// show (runIndexEntry.DocumentListed) before it stopped reading, kept for the
+	// reason Publication is.
+	DocumentListed bool `json:"document_listed,omitempty"`
 }
 
 // stale reports an unreadable record worth trying again: one whose file is not
@@ -540,9 +603,11 @@ func (s *Store) indexRecord(index *runIndex, runID string) {
 		// Whether the publication may be listed cannot be worked out from a record
 		// that will not read, so a run the index named for it stays named.
 		named := index.Runs[runID].Publication || index.Unreadable[runID].Publication
+		document := index.Runs[runID].DocumentListed || index.Unreadable[runID].DocumentListed
 		delete(index.Runs, runID)
 		left := s.whatIsLeft(runID, err)
 		left.Publication = left.Publication || named
+		left.DocumentListed = left.DocumentListed || document
 		index.Unreadable[runID] = left
 		noteUnreadableRun(runID, left)
 		return
@@ -805,6 +870,7 @@ func (s *Store) RebuildRunIndex() error {
 	if known {
 		for runID, left := range index.Unreadable {
 			left.Publication = left.Publication || earlier.Runs[runID].Publication || earlier.Unreadable[runID].Publication
+			left.DocumentListed = left.DocumentListed || earlier.Runs[runID].DocumentListed || earlier.Unreadable[runID].DocumentListed
 			index.Unreadable[runID] = left
 		}
 	}

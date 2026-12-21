@@ -9513,6 +9513,9 @@ func (a *activeRun) stop(ctx context.Context, cause error) (Outcome, error) {
 	// behind reads the same to reconciliation whichever way the stop arrived.
 	var stoppedByOperator operatorStop
 	if errors.As(cause, &stoppedByOperator) {
+		// A stop she decided is written onto the record that ends the run, so the
+		// stop the store records carries her request (runstate.RunStop.Requested).
+		a.state.DecidedStop = a.pipeline.Docket.askedStop(a.state, stoppedByOperator.request)
 		outcome, err := a.fail(cause, runstate.StatusCancelled)
 		// A stop the development manager decided leaves a stoppage she has already
 		// settled, so it is docketed with her decision closing it: it reads as
