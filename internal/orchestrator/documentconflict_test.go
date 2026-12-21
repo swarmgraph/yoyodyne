@@ -87,10 +87,7 @@ func TestADocumentWhoseCopyOnMainChangedIsStoppedOnceAndHeldForTheDevelopmentMan
 	t.Parallel()
 
 	repository, provider, pipeline, runs, written := contestedFixture(t)
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatal(err)
-	}
+	docket := newStoreDocket(t)
 	pipeline.Docket = docketerOverStore(docket, runs, pipeline.Config)
 	pipeline.Worktrees = &changedBeforeCut{WorktreeManager: pipeline.Worktrees, change: func() { landLaterRevision(t, repository, pipeline, false) }}
 	options, conversations := publicationConversation(t, pipeline, provider)
