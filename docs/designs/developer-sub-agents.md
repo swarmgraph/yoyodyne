@@ -9,22 +9,22 @@ covers:
     - internal/backend/subagents.go
     - internal/config/subagents.go
     - internal/backend/claudecode
-checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
 built: built
 parent: provider-adapters
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T01:01:10.328844Z
-    reason: 'Document upkeep against provider-adapters: the design said a fallback endpoint without sub-agents goes on without them, which read as the adapter dropping a request, where provider-adapters says the adapter refuses one. The code decides above the adapter and never sends the request, so the section now says that and names the adapter''s refusal as the backstop. The installed-provider confirmation is also named as a reason sub-agents go off. Nothing else changes.'
+    at: 2026-12-21T01:32:49.11198Z
+    reason: 'Document upkeep against provider-adapters: the design said it adds one capability to what an adapter declares, but provider-adapters says there are five capabilities, and the code (internal/backend/subagents.go) keeps sub-agent support on the adapter''s descriptor beside the effort levels, deliberately outside Capabilities. The overlap sentence, the Providers section and the rejected alternatives now say that. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-19T01:01:10.328844Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 30, for document-30.1 under the automatic approval policy
+    at: 2026-12-21T01:32:49.11198Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 46, for document-46.1 under the automatic approval policy
 ---
 # Developer runs that hand coding to sub-agents on a cheaper model
 
@@ -34,7 +34,7 @@ yoyodyne-t4w. A developer run today is one session on one model. The operator di
 
 It serves the goal that spend follows the work: the model a piece of work costs is chosen for that piece of work rather than for the role. It must not break the goals that implementation stays isolated in harness-managed worktrees, that provider selection stays configurable without making safety invariants optional, that every change is reviewed by a role that did not write it, and that the operator can see what the harness spends.
 
-It extends two designs and replaces nothing in either. [Provider adapters and execution endpoints](provider-adapters-and-endpoints.md) owns what an adapter declares; this design adds one capability to that declaration. [Execution routing](claude-execution-and-account-routing.md) owns slots, endpoint pairs, pinning, fallback and records; this design adds sub-agent settings to what a run pins and records. It adds no invariant: [configuration never grants authority](../decisions/invariants/configuration-never-grants-authority.md) and [repository writes are physically confined](../decisions/invariants/repository-writes-are-physically-confined.md) already bind every part of it.
+It extends two designs and replaces nothing in either. [Provider adapters and execution endpoints](provider-adapters-and-endpoints.md) owns what an adapter declares, which is five capabilities; this design adds no sixth. It adds one statement beside them, on the adapter's descriptor, of whether the adapter offers sub-agents and on what terms. [Execution routing](claude-execution-and-account-routing.md) owns slots, endpoint pairs, pinning, fallback and records; this design adds sub-agent settings to what a run pins and records. It adds no invariant: [configuration never grants authority](../decisions/invariants/configuration-never-grants-authority.md) and [repository writes are physically confined](../decisions/invariants/repository-writes-are-physically-confined.md) already bind every part of it.
 
 ## What is built, and where this repository stands
 
@@ -123,7 +123,9 @@ The two other instructions start from the wording their build (yoyodyne-wj4l.3) 
 
 ## Providers
 
-An adapter declares whether it offers sub-agents, and for each adapter version, three facts the harness checks with a probe before relying on them: sub-agents run inside the invocation's own process and sandbox; their tool use and messages are streamed on the invocation's event stream; and usage is reported for each model, or only as a total.
+An adapter states whether it offers sub-agents, and for each adapter version, three facts the harness checks with a probe before relying on them: sub-agents run inside the invocation's own process and sandbox; their tool use and messages are streamed on the invocation's event stream; and usage is reported for each model, or only as a total.
+
+This statement is not a sixth capability. The five capabilities an adapter declares are a stream of structured events, resuming a session, structured output, control over which tools a session has, and authentication kept on this machine, and a provider declared in configuration writes its own. The sub-agent statement sits on the adapter's descriptor beside the effort levels (`internal/backend/subagents.go`). It is the adapter's to make and never a project's, because a configuration key that could switch sub-agents on for an adapter that cannot contain them would be configuration granting authority. A provider declared on a shipped adapter inherits that adapter's answer.
 
 Whether an invocation gets sub-agents is decided by the run, above the adapter, before each invocation that would have them, so the run's record can say why in plain words. The adapter is never handed a request for sub-agents that it cannot honour: an adapter whose provider does not offer them refuses a request carrying them, as [provider adapters and execution endpoints](provider-adapters-and-endpoints.md) says, rather than dropping it. The run asks first, so that refusal is the backstop and not the usual path.
 
@@ -210,6 +212,7 @@ This revision asks for no new build: each place where the design and the code di
 - **Using sub-agent definitions found in the repository.** Repository content would then decide which tools an agent holds, which configuration may never do.
 - **Lengthening the five-minute limit while a sub-agent works.** A silent sub-agent is the same stall the limit exists to end, and lengthening the limit would hide it.
 - **Refusing the setting wherever any endpoint lacks sub-agents.** That would block the configured slot pairs that mix providers. Running without sub-agents and saying so keeps routing intact and still never fails silently.
+- **Declaring sub-agents as a sixth capability.** Capabilities is what a provider declared in configuration writes for itself, so a project could then switch sub-agents on for an adapter that cannot contain them. Keeping the statement on the adapter's descriptor leaves it with the adapter.
 
 ## How a reviewer can tell the build matches
 
@@ -224,3 +227,4 @@ This revision asks for no new build: each place where the design and the code di
 9. Each instruction is read from a Markdown file built into the program and carries the points this design requires of it; the general instruction is `developer-sub-agents.md`; an instruction is given only to runs with sub-agents on, and the run's record names which one; the developer persona is unchanged.
 10. The instruction is chosen from the run's main and sub-agent models as the table above says, whether the models are named by alias or by full identifier; Haiku is recognised as a family; a sub-agent model whose family is not recognised gets the general instruction; and a test shows each of the three arrangements receiving its own instruction.
 11. A run taken up again in a different slot settles its sub-agent settings from that slot before its first launch there, and its record keeps both settings.
+12. The adapter's sub-agent statement is on its descriptor, and the five declared capabilities are unchanged by it.
