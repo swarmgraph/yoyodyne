@@ -116,9 +116,11 @@ beside it. The one line still written as a run ends is for a run that landed
 with environments still to be checked, which is not a stop. Where the harness
 declines to continue a stop itself, after a stall or at its checks, it writes
 the refusal on the run and the stop stays open on her list, now as hers to
-decide. Where a sweep settles a run that had already ended, with a blocker, and
-the stop it ended on is not on her list, the sweep records a fresh stop carrying
-the blocker so the store marks it. The index of run records names every run keeping
+decide. Where a sweep settles a run that had already ended, or the merge queue
+hands back a run that had already ended failed or cancelled, with a blocker,
+and the stop it ended on is not on her list, a fresh stop carrying the blocker
+is recorded, dated then, so the store marks it; the earlier stop keeps its own
+time, and the run keeps the status it recorded. The index of run records names every run keeping
 a marked stop; every run whose record says its publication is unfinished or
 carries a merge disagreement; and every document run handed to her, or whose
 pull request is still open, until its publication finishes or is handed back

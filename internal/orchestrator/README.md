@@ -424,8 +424,9 @@ a stopped or cancelled run, a re-run that ended with no blocker, a run that
 died before it took its item, an escalation — gets no line: the terminal save
 marks its stop and the list works it out from the run's record
 (`runstate.DocketStore.List`). A sweep that settles an ended run with a
-blocker records a fresh stop where the run's current one is not on her list
-(`stopsAfresh`, `reconcile.go`).
+blocker, and the merge queue's hand-back of a run that had already ended
+(`MergeQueueRunHandback`), record a fresh stop where the run's current one is
+not on her list (`stopsAfresh`, `reconcile.go`).
 A stop for a restart onto a new build is `pauseForRedeploy` (`redeploydrain.go`),
 including one that arrives because the session hosting the run was asked to
 stop while moving (`hostedContext`, `stopCause`), and one that arrives because

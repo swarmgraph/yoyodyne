@@ -1488,6 +1488,13 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	if !state.Status.Terminal() || state.Status == runstate.StatusSucceeded {
 		state.Status = runstate.StatusFailed
 		state.CompletedAt = &now
+	} else if stopsAfresh(state) {
+		// A run that had already ended failed or cancelled keeps the status it
+		// recorded. Where the stop it ended on is not on the development
+		// manager's list, the blocker is recorded as a fresh stop, dated now, so
+		// the store marks it (stopsAfresh; docs/designs/stopped-runs-list.md, how
+		// the list finds a stopped run, point 7).
+		state.CompletedAt = &now
 	}
 	if strings.TrimSpace(state.Failure) == "" {
 		state.Failure = runstate.RecordFailure("the merge queue handed the change back: " + handback.Reason)

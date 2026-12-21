@@ -2497,9 +2497,10 @@ func (r Reconciler) blockRun(ctx context.Context, state runstate.State, itemStat
 	return result, saveErr
 }
 
-// stopsAfresh reports an ended run the sweep is settling with a blocker whose
-// current stop the development manager's list does not show, and whose stop
-// would be on it if recorded now (runstate.State.StopGoesOnTheList, with the
+// stopsAfresh reports an ended run given a blocker after it ended — by the
+// sweep settling it, or by the merge queue's hand-back — whose current stop the
+// development manager's list does not show, and whose stop would be on it if
+// recorded now (runstate.State.StopGoesOnTheList, with the
 // record's own reading of whether the change is kept, as the store reads it).
 // Once that stop is recorded it is listed, so a later sweep does not stop the
 // run again.
@@ -2641,7 +2642,7 @@ func (r Reconciler) saveTerminalFailure(state runstate.State, reason string) (ru
 		// changes a stop it has kept, so a blocker written onto the earlier stop
 		// would leave it off her list with nothing else to put it there
 		// (docs/designs/stopped-runs-list.md, how the list finds a stopped run,
-		// point 1).
+		// point 7).
 		completedAt := r.clock().Now()
 		state.UpdatedAt = completedAt
 		state.CompletedAt = &completedAt
