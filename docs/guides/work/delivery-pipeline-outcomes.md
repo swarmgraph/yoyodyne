@@ -399,8 +399,10 @@ them.
   hold is lifted after one probe; that hold time is bounded by nothing, unlike
   every other wait, is stated and untraced.
 - **The work item's durable review counter** — the one `triage.review_rounds_cap`
-  measures and a repair grant is truncated against, which takes only the verdicts
-  that sent something back. The traces carry the run's `review_rounds` and never
+  measures and a repair grant is checked against, which takes only the verdicts
+  that sent something back. A grant of more attempts than the item has left is
+  refused, naming what is left, rather than cut down; a grant recorded before
+  that rule keeps the cut it was given. The traces carry the run's `review_rounds` and never
   the item's, so an executor could get the item-level counter wrong without
   moving anything recorded here.
 

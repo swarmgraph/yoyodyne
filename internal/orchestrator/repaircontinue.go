@@ -1730,7 +1730,7 @@ func (result RepairContinueResult) Render() string {
 	default:
 		fmt.Fprintf(&rendered, "carried out a repair of %d attempt(s), as the decision granted it", result.Decided)
 		if result.Truncated {
-			fmt.Fprint(&rendered, ", all the review-round cap had room for")
+			fmt.Fprint(&rendered, ", all the item had left")
 		}
 		fmt.Fprintf(&rendered, ", by handing the run %d further repair attempt(s)", result.Granted)
 	}
