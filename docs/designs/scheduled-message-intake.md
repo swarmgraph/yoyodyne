@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: conversations
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T05:46:07.224484Z
-    reason: 'yoyodyne-ifd.435.55: decides amendment 70570314. An unanswered question''s three- and seven-day times live on the intake record and are checked by the intake pass, not as a follow-up; the reminder to whoever the question waits on stays the report''s own follow-up. No other part of section 7 changes.'
+    at: 2026-12-21T23:28:16.934339Z
+    reason: 'yoyodyne-ifd.435.108: rules how a query reads a source that can only return its newest messages, which the Slack server the operator keeps requires. It answers the item''s five questions: the count_argument and count keys, keeping and dropping by sent_at, recording and reporting a possibly missed span, halving the count for the 32 KiB limit, and the one piece to build. A query with a time window reads as before.'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-20T05:46:07.224484Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6489, for document-6489.1 under the automatic approval policy
+    at: 2026-12-21T23:28:16.934339Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6559, for document-6559.1 under the automatic approval policy
 ---
 # Scheduled message intake
 
@@ -66,13 +66,13 @@ intake:
 ```
 
 - **`tool`** must be a `read` tool declared under `mcp`. Section 7 of the MCP design gives a scheduled caller read tools only, and this query's tool is its list. An `act` tool is refused when the configuration loads.
-- **`arguments`** are literals. **`since_argument`** and **`until_argument`** name the two arguments the harness fills in, with the start and end of the time window it is reading. Both are required. A source that cannot be asked for a time window cannot be used in the first build, and the configuration is refused in plain words.
+- **`arguments`** are literals. **`since_argument`** and **`until_argument`** name the two arguments the harness fills in, with the start and end of the time window it is reading. A query names either both of them, or `count_argument` for a source that can only return its newest messages, as "A source that returns only its newest messages" below says. A query that names both kinds, or neither, or only one of the two time arguments, is refused when the configuration loads, in plain words naming the query.
 - **`time_format`** says how the harness writes the two times it fills in, and how it reads each message's `sent_at`. It is one of two values, and the harness knows no other:
   - `rfc3339`, the default: a date and time in UTC to the whole second, such as `2026-11-20T08:00:00Z`. A query that names no format is read exactly as one built before this setting existed.
   - `unix_seconds`: the whole seconds since the start of 1970 in UTC, such as `1795161600` for that same moment. Where `sent_at` is read in this format, a part after a decimal point is accepted and dropped, because some sources, Slack among them, write a message's time that way.
 
-  Any other value is refused when the configuration loads, naming the query and the two values. A `sent_at` that cannot be read in the query's format makes the answer one that does not hold `fields` as declared, which section 9 treats as a failed run. A source that can be asked only for whole days is not offered a format: a window narrower than a day could not be asked for, so the narrowing below would stop at the first busy day. Such a source cannot be used in the first build, like one that cannot be asked for a time window at all. Which format a particular service's search takes is for the first real query (piece 8) to find out from that service; where it takes only dates, that piece stops and asks the architect.
-- **`more_field`** is optional and names a field saying the source held back more than it returned. Where it is set and true, the answer counts as cut.
+  Any other value is refused when the configuration loads, naming the query and the two values. A `sent_at` that cannot be read in the query's format makes the answer one that does not hold `fields` as declared, which section 9 treats as a failed run. A source that can be asked only for whole days is not offered a format: a window narrower than a day could not be asked for, so the narrowing below would stop at the first busy day. Such a source is used, where it can be, as one that returns only its newest messages, and otherwise cannot be used in the first build. Which format a particular service's search takes is for the first real query (piece 8) to find out from that service; where it takes only dates, that piece stops and asks the architect.
+- **`more_field`** is optional and names a field saying the source held back more than it returned. Where it is set and true, the answer counts as cut, except for a source that returns only its newest messages, where it means older messages exist, as below.
 - **`items`** and **`fields`** say where the messages and their parts are in the tool's answer, by plain field names. No expression language is added, and no knowledge of any one service is built in.
 - **`rules`** is the path of the query's rules document from the repository root, wherever the project keeps it, as section 6 says.
 - **All of `intake` is the operator's,** as `mcp` is. The typed write of section 6 of portable agent configuration refuses it. A developer's change may not alter it either, and that holds even where a work item grants the path `.yoyodyne/config.yaml` or `.yoyodyne/`: a grant lets a run change other settings in that file, never the `intake` section. The harness reads the `intake` section of the configuration at the run's base commit and in the change, as configuration rather than as lines of text, and refuses the change where the two differ, before any check runs, naming the query or setting that changed. No grant widens this, because a grant is written by a role, and the reason the section is the operator's is that no role may repoint a query or send its questions to him. The operator changes `intake` by editing the file himself.
@@ -88,6 +88,38 @@ intake:
 **What one call can return** is the MCP design's 32 KiB, unchanged for a scheduled caller, and the harness never asks for more than one window in a call. Where an answer is cut, it halves the window and asks again from the same start. Where an answer fits, every message in it is written down, the time read up to moves to the end of that window, and the next window begins. The query keeps the size of the window it will ask for next, written down after every call, whether that call's answer fit or was cut. A run starts at that size, and after each answer that fits it doubles the size for the window after. A run makes at most 5 calls, the MCP design's limit for a batch, and the next run carries on from where it stopped: at the same start, with the size the last call left. So halving that one run did not finish goes on in the next run, rather than starting again from a size already known to be too large. Narrowing one hour down to one minute takes seven calls, so it may take two runs, and it always ends. So a busy hour, or days of catching up, moves forward without anybody changing anything.
 
 **A window that cannot be narrowed.** The smallest window is one minute. If an answer for one minute is still cut, the harness records that minute as skipped with its start, its end and why, moves on, and files one warning report for the development manager. The messages in that minute are not read. `yoyo status` counts skipped windows. Losing a minute is accepted, because the alternative is one oversized message stopping the query for good.
+
+### A source that returns only its newest messages
+
+Ruled on December 21, 2026 for yoyodyne-ifd.435.108. Some sources cannot be asked for a time window at all: the Slack server the operator keeps has a history tool, `slack_get_channel_history`, that takes only a channel and a count. The operator agreed the direction that day: the harness asks such a source for its newest messages and keeps the time window itself.
+
+**How the query names it.** In place of `since_argument` and `until_argument`, the query names `count_argument`, the tool's argument that says how many messages to return, and may set `count`, the number to ask for:
+
+```yaml
+    bugs:
+      tool: slack.slack_get_channel_history
+      arguments: {channel_id: C0123}
+      count_argument: limit
+      count: 20
+      time_format: unix_seconds
+      ...
+```
+
+`count` defaults to 20 and must be a whole number from 1 to 200. A `count` outside that, or a `count` without `count_argument`, is refused when the configuration loads, naming the query. The lower bound is the least that can be asked for. The upper bound keeps one answer near the 32 KiB limit for ordinary messages, and is about what such tools take. `time_format` still says how each message's `sent_at` is read. `yoyo config show` names the count argument and the count.
+
+**How a run reads it.** The window being read is the same as for any query: from the time the query has read up to, until ten minutes before now. The harness makes one call, filling `count_argument` with the count it will ask for next, and reads every message in the answer by its `sent_at`, whatever order the source returned them in. It keeps each message sent at or after the time read up to and before the end of the window, and writes those down as section 2 says. It drops a message sent before the time read up to, because that time was already read. It also drops a message sent within the last ten minutes, because that one is read by a later run once it has settled. Once every kept message is written down, the time read up to moves to the end of the window, and the run is done. A run whose answer fits makes one call.
+
+**Messages the source no longer returns.** A source asked for its newest messages cannot be asked for older ones. Where an answer holds as many messages as were asked for, or `more_field` is set and true, and the oldest message in it was sent after the time the query had read up to, messages sent in between may exist that were never seen. The harness does not pass over that in silence. It records the span on the query as possibly missed, from the time read up to until the oldest message returned or the end of the window, whichever is earlier, with the count that was asked for. `yoyo status` counts these spans beside skipped windows. It files one warning report for the development manager for each span, keyed by the query and the span's start, in these words, with the query's name, the count, and the times in local time with the zone named:
+
+> The intake query bugs may have missed messages sent between 08:00 PST and 08:40 PST. Its source can return only its newest messages, and all 20 it returned were sent after 08:40 PST, so anything sent in that time was not read. If this keeps happening, the query's count is too small for how busy the source is, or the query should run more often; both are set in the intake section of the configuration, which only the operator changes.
+
+The development manager reads such warnings as she reads skipped minutes. Where they keep coming for one query, she files a report under the reason `protected-file`, saying which query, which setting to change, and to what. That is the one step here a person has to take, because no role may change `intake`. The time read up to still moves to the end of the window, so one busy hour does not stop the query.
+
+**The 32 KiB limit, with no window to halve.** Where the answer is cut, the harness halves the count it asks for and calls again, within the run's 5 calls. The query keeps the count it will ask for next, written down after every call. After an answer that fits, that count doubles, up to the configured `count`. A smaller count that fits returns fewer of the newest messages, so a stretch it did not reach is recorded as possibly missed, exactly as above. Where a count of one is still cut, the newest message alone is too large: the harness records the window as skipped, with its start, its end and that reason, moves the time read up to to its end, and files one warning for the development manager, as for a minute too large. A source that returns only its newest messages is the one case where `more_field` does not count an answer as cut.
+
+**What this costs, and the risk accepted.** The query call costs no provider money, and nothing about reading messages, their limits or their spend changes. What is given up is that the source can hold more new messages between runs than one answer returns, and those are lost. That loss is always recorded and reported, never silent, and the operator decides whether to raise the count or the schedule.
+
+**Building it.** It is one piece of its own, for the Lead Product Manager to admit, after piece 3 and before piece 8, the first real query (yoyodyne-ifd.435.57): the `count_argument` and `count` keys with their default, their bounds and every refusal at load above; `yoyo config show` naming them; the call with the count filled in; keeping and dropping messages by `sent_at`; recording a possibly missed span, its warning in the words above, and its count on `yoyo status`; halving and doubling the count, and the skipped window at a count of one; the example configuration under `docs/examples`; and tests for each. It is expected at about 500 to 700 changed lines with its tests. Where it grows past about 1,200, the configuration part is split off and lands first. A query that names `since_argument` and `until_argument` reads exactly as it did.
 
 **The first run** reads only messages newer than the moment the query was first switched on, so switching a query on never spends money on old messages.
 
