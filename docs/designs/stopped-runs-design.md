@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 20baca154906c132380ff76bc083037057c10ba3
+checked_at: 0f8eb2f39ea5a75281fc44ceeb4cc092ed9df1e9
 built: partly built
 parent: stopped-runs
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T15:29:39.911609Z
-    reason: 'Rules the question run 8ea4abcd raised for stopped-run list piece 6 (yoyodyne-ifd.428.99.3.6): escalations and runs that died before taking their item are marked by the one marking function, and unfinished publications and merge disagreements are named by one new run index field, both in a piece of their own that lands before piece 6, as the development manager advised in exchange ef19d417.'
+    at: 2026-12-21T22:36:07.574053Z
+    reason: 'Applies approved amendment 89e2e328 from the run for yoyodyne-ifd.428.99.5.1: what failed, in four parts, is recorded on every stop and compared by runstate.SameFailure; only the refusal of a third same act is left to build. The build pieces line and the section 4 definitions of the cause and the step follow in their own section revisions.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-20T15:29:39.911609Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6525, for document-6525.1 under the automatic approval policy
+    at: 2026-12-21T22:36:07.574053Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6551, for document-6551.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -74,11 +74,12 @@ Three designs this one applies are unchanged: [follow-ups](follow-ups.md), which
 
 ## What is built and what is not
 
-Read in the code at main 8c91dce61341.
+Read in the code at main 8c91dce61341, with the four parts of what failed added from the item that records them (yoyodyne-ifd.428.99.5.1).
 
 Built:
 
 - The stop on the run record with its cause from a closed list, and the three classes of cause, in `internal/runstate/stopcause.go` and `internal/runstate/stopclass.go`.
+- What failed, as four parts, on every stop the run store writes, in `internal/runstate/runstop.go`, and one function, `runstate.SameFailure`, that compares two stops on those four parts and nothing else. A stop written before the parts were recorded still loads and is the same failure as no other stop.
 - The hold on new work counts the harness's own failures, a dead process, a cancellation naming no origin, a publishing failure other than the forge's retries running out, and a cause it does not recognise. It leaves out every other cause outside the work.
 - A tracker write whose retries ran out, and catching up with the target branch whose retries ran out for a reason other than a conflict, are outside the work: they charge no repair attempt and the hold does not count them (yoyodyne-ifd.428.99.35). Piece 1 of the build pieces below is therefore built.
 - A stop whose reason the harness does not recognise charges no repair attempt (yoyodyne-ifd.428.99.28).
@@ -91,7 +92,7 @@ Built:
 
 Not built:
 
-- What failed, as four parts, is not recorded, so nothing refuses a third use of the same act on the same failure.
+- Nothing yet refuses a third use of the same act on the same failure; `runstate.SameFailure` is what that refusal will use.
 - The development manager's list is still kept in its two logs; it is not yet worked out from run records (slices 2 and 3 below).
 - Repair, rerun, giving the item back and asking the Lead Product Manager through `run.recover` are refused as not yet built; repair and rerun are carried out from a decision on the list instead.
 - The unresolved hold is still a recovery action; it is read as a wait that keeps the stop listed.
