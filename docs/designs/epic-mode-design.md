@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 73bf8a6a43c12e46447e1b522989d549ffb912b1
+checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
 built: partly built
 parent: epic-mode
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T14:37:10.487973Z
-    reason: 'yoyodyne-lssw.3: a reviewer found that the second unbuilt item pointed to ''point 8 under piece 13''; the rule it means is step 3 of section 9, when each role runs. Only that reference changes.'
+    at: 2026-12-21T01:29:21.630703Z
+    reason: 'Upkeep against the code at 5239b95b: status hands a step to the operator from a report carrying the command in its own field, never from a reply''s wording (internal/readmodel/epicaskedofoperator.go), so build piece B is built. Changes the not-built list, step 3 of section 9 and the build pieces list; nothing else.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-15T14:37:10.487973Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6085, for document-6085.1 under the automatic approval policy
+    at: 2026-12-21T01:29:21.630703Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 44, for document-44.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -44,16 +44,15 @@ The pieces keep their numbers: 1 to 6 for naming, the one decision and status, 7
 
 ## What is built and what is not
 
-Checked against main at cdef496c on December 15, 2026.
+Checked against main at cdef496c on December 15, 2026; the operator's step as a report was read again at 5239b95b on December 20, 2026.
 
-Built: pieces 1 to 14; taking an item out and keeping one out; the five rules for when a member is done, including members carried in a role's conversation, members whose only work is a check, and the tie to the item that delivered a member's work; the check of the whole epic running the configured checks and an environment's test on the commit it reads; the wake for a landed design that names build pieces.
+Built: pieces 1 to 14; taking an item out and keeping one out; the five rules for when a member is done, including members carried in a role's conversation, members whose only work is a check, and the tie to the item that delivered a member's work; the check of the whole epic running the configured checks and an environment's test on the commit it reads; the wake for a landed design that names build pieces; the report that moves an epic's step to the operator (step 3 under section 9, when each role runs).
 
 Not built:
 
 1. **A build piece a member's design names joining without the operator** (the fifth act under piece 9). Nothing in `internal/epicjoin` or `internal/epicprogress` takes it yet.
-2. **The report that moves an epic's step to the operator** (step 3 under section 9, when each role runs). Status still recognises `yoyo epic add` or `yoyo epic remove` from the wording of a role's reply, in `internal/readmodel/epicaskedofoperator.go`.
-3. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
-4. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
+2. **Documents landed with no run, kept in each conversation's record** (under when a member is done). Status still reads every conversation's event log to find such a landing.
+3. **Managing work as epics**: the standing epic, the Lead Product Manager's proposals and choices, the order across epics, and the passes it allows. There is no second record yet.
 
 Each is a build piece at the end of this design.
 
@@ -273,7 +272,7 @@ Outside those events, while any epic is open: a critical report waiting on one o
 
 1. A member held in a role's conversation that waits on unfinished pieces broken out of it, or on items it or its source depends on, waits on that work and wakes nobody. Once it has finished, one with pieces is the Lead Product Manager's to close; any other goes back to its role.
 2. An unknown paid call: the harness writes the unknown result and a report's identifier beside the reservation, then files the report to the development manager. Once her handling is recorded it makes the call once more under the same reservation, renewed, keeping the earlier unknown result. A second unknown goes to the Lead Product Manager and nothing more is sent until her handling.
-3. A step only the operator can take, asked for by a role: today recognised from the role's reply quoting `yoyo epic add` or `yoyo epic remove` for that member and epic, a command with a placeholder not counting. The ruled record is a report addressed to no role carrying the command in a field of its own, checked by the harness; that is build piece B. Either way the step moves to the operator, wakes no role and is not put on status as a problem.
+3. A step only the operator can take, asked for by a role: the role files a report addressed to no role that names the epic and carries one whole `yoyo epic add` or `yoyo epic remove` command in a field of its own. The harness checks it as it files it, and refuses one that does not name that epic or that carries a placeholder. Status reads the latest such report the role owing the step filed about the epic since it was named; where its command names the member, the step moves to the operator, which wakes no role and is not put on status as a problem, and status quotes the command and says when it was asked. It stops being his when he runs the command, when the role files a newer such report about the epic that does not name the member, or when the Lead Product Manager records what became of the report. What a reply says is never read for this: a reply that only quotes a command moves nothing.
 
 **Pacing.** Events gather for ten minutes so several cost one pass. A pass that does not settle its event is followed after an hour; after two such passes the event goes to the next role up, and from the Lead Product Manager to status as a problem, where nothing more starts for it. A pass that ends having recorded a document for its events is followed about ten minutes after it ended and does not count toward those two. Sending work back needs a reason of at most 1000 bytes and starts the count again. When every open epic waits on the operator or outside, nobody runs unless a critical report or an automatic hold says so. With no open epic nothing is started. The harness's own detection of stops and unhealthy services uses no model and runs as always.
 
@@ -296,11 +295,9 @@ Not built. Ruled on the operator's direction of November 24, 2026: two or three 
 
 ## Build pieces not yet built
 
-Each is about 300 to 600 changed lines with its tests, and keeps behaviour with no epic named unchanged.
+Each is about 300 to 600 changed lines with its tests, and keeps behaviour with no epic named unchanged. The letters are kept from before: piece B, the operator's step as a report, is built and has left this list.
 
 A. **A build piece a member's design names.** The create action's field and its refusals, the judgment's inputs with the document at the recorded commit, the join, the operator's question and status, as section 5 says. Written as a split of yoyodyne-n5hn.
-
-B. **The operator's step as a report.** A report addressed to no role gains a field holding one `yoyo epic add` or `yoyo epic remove` command; the harness refuses it unless the command names that epic. Status reads the latest such report from that role about that epic, shows the command, and settles it when he runs the command, the role files a newer one, or the Lead Product Manager handles it. The matching of reply wording is removed in the same change, and its test starts from a filed report.
 
 C. **Documents landed with no run, in the conversation's record** (about 250 to 400 lines). Each conversation's record (`internal/runstate/conversation.go`) keeps the latest 64 documents it recorded as landed with no run: the write, document, branch, commit, time, whether the write created it, and up to ten items it answers. The session adds the entry in the same save that marks the write decided, so there is no second writer; a record from before fills its list once from its own log and sets a mark. Epic status reads the list and no event log.
 
@@ -322,6 +319,7 @@ The main choices rejected, with the constraint that decided each. Every dated ru
 - **Letting an item outside the epic join after a judgment:** work he never named would start. Refusing the start and the link instead is what stopped both slots standing idle on November 26.
 - **Judging a piece against the description alone:** every piece of a member he added would ask him again about work he chose.
 - **Counting any revision, the close reason, or a mark a role sets as finishing a member:** each is a record a role writes and nothing checks.
+- **Reading a role's reply for the command it asks the operator to run:** wording is not a record, and a reply that only quotes a command would move a step to him.
 - **A cost limit that stops work under way:** it would leave paid work unfinished.
 - **Waking roles by the clock while epics are open:** spend would not follow the work.
 - **Her choices written in his record:** the two could no longer be told apart.
@@ -337,5 +335,6 @@ The main choices rejected, with the constraint that decided each. Every dated ru
 - The check of the whole epic runs missing checks and an environment's test once on its commit, charged to the epic and past its budget; a failure starts no repair.
 - A comment read twice is acted on once; a question to the operator offers two answers to one decision and is sent once; a kept out item is recorded as his no.
 - Past its limit an epic starts no member and a run under way still lands; unknown cost is never nothing.
+- A step moves to the operator only from a filed report carrying the command, never from a reply's wording; a newer report that does not name the member, the operator running the command, or the Lead Product Manager's recorded handling each take it back.
 - No pass starts by the clock; each listed event starts its role's pass from its record; a pass that recorded a document is followed after about ten minutes and is not counted toward moving up.
 - Every reservation is looked up before a second send, so a restart pays for no judgment or check twice.
