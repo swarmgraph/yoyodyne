@@ -274,7 +274,7 @@ func TestARunThatKeepsLosingTheRaceGivesBackItsSlotWithItsWorkKept(t *testing.T)
 		pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{acknowledgedCheck})
 		pipeline.Config.Execution.IntegrationRetriesBeforeReconciliation = lostRacesBeforeGivingBackTheSlot
 		pipeline.Config.Execution.RepairAttemptsBeforeReplan = lostRacesBeforeGivingBackTheSlot
-		docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+		docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 		if err != nil {
 			t.Fatalf("NewDocketStore() error = %v", err)
 		}

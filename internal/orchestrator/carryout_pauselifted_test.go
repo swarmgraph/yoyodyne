@@ -224,10 +224,9 @@ func TestAWaitOnALiftedSwitchIsReplacedByWhatHoldsTheDecisionNow(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Counters() error = %v", err)
 			}
-			if len(harness.docket.Entries()) == 0 {
-				t.Fatalf("docket = %#v, want the stoppage docketed", harness.docket.Entries())
-			}
-			entry := harness.docket.Entries()[0]
+			// The entry is listed from the run's record, and the build joins the
+			// item's triage record onto it.
+			entry := openEntryOf(t, docketerOverStore(harness.docket, harness.runs, rearmConfig()), docketedRunID)
 			entry.CarryOut = docketedCarryOut(entry, counters)
 			rendered := entry.Render()
 			if strings.Contains(rendered, gate.gate) || !strings.Contains(rendered, "Fresh work (yoyodyne-fresh)") {

@@ -487,10 +487,7 @@ func TestAReplayConflictWhoseBlockerCouldNotBeWrittenIsNeverAResumableStop(t *te
 	// With no blocker on the item, the run reaches the docket as a death that
 	// preserved its change, which is written as the run ends rather than found by
 	// a later scan.
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	docket := testharness.NewStoreDocket(t)
 	pipeline.Docket = testharness.DocketerOverStore(docket, store, pipeline.Config)
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)

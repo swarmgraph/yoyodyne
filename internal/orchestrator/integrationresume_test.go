@@ -430,7 +430,7 @@ func TestAnApprovedChangeWhoseWorktreeWasRetiredIsRestoredAndResumed(t *testing.
 	if !stopped.ResumableIntegration() {
 		t.Fatalf("a run whose worktree was retired is not resumable on its record: %#v", stopped)
 	}
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatalf("runstate.NewDocketStore() error = %v", err)
 	}

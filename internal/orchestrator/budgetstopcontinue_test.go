@@ -97,7 +97,7 @@ func TestARunWhoseReviewRanOutOfBudgetIsContinuedLikeASilentSession(t *testing.T
 	if err != nil || len(entries) != 1 || !entries[0].HarnessContinuesStall {
 		t.Fatalf("docket = %#v, %v; want the stop docketed as one the harness continues", entries, err)
 	}
-	if rendered := entries[0].Render(); !strings.Contains(rendered, "total budget ran out") || !strings.Contains(rendered, "Next mover: the harness") {
+	if rendered := openEntryOf(t, docketer, settled.RunID).Render(); !strings.Contains(rendered, "total budget ran out") || !strings.Contains(rendered, "Next mover: the harness") {
 		t.Fatalf("docket entry does not name the budget and the harness:\n%s", rendered)
 	}
 	countersBefore, err := store.Triage().Counters(tracker.Item.ID)
@@ -111,7 +111,7 @@ func TestARunWhoseReviewRanOutOfBudgetIsContinuedLikeASilentSession(t *testing.T
 	}
 	intake := newIntakeHoldStore(t)
 	continuer := StallContinuer{
-		Docket: docket, Redocket: docketer, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
+		Docket: docket, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
 		Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 		Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
 			return pipeline.Continue(ctx, workItemID, runID)

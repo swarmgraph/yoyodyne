@@ -29,10 +29,7 @@ func TestAWaitAfterACarriedOutRerunLeavesTheOriginalStoppageOffTheUndecidedDocke
 
 			ctx := context.Background()
 			runs := stoppedRunState(t)
-			store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-			if err != nil {
-				t.Fatalf("NewDocketStore() error = %v", err)
-			}
+			store := docketBeside(t, runs)
 			original := stoppedRunOf("yoyodyne-task")
 			docketed := original.CompletedAt.Add(time.Minute)
 			docketer := docketerOverDocket(runs, store)
@@ -148,10 +145,7 @@ func TestAWaitOnNamedWorkStaysOffTheDocketUntilThatWorkClosesAndThenReturnsOnce(
 
 	ctx := context.Background()
 	runs := stoppedRunState(t)
-	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	store := docketBeside(t, runs)
 	original := stoppedRunOf("yoyodyne-task")
 	docketed := original.CompletedAt.Add(time.Minute)
 	docketer := docketerOverDocket(runs, store)

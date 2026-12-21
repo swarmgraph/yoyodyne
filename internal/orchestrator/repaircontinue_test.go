@@ -1769,6 +1769,9 @@ func TestARepairOfARunMadeForAnotherItemIsRefusedNamingIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
+	// The entry names the item from a line an earlier build wrote, since an
+	// entry listed from the record names whatever the record names.
+	harness.docket.RecordLine(lineAsAnEarlierBuildWroteIt(stored))
 	stored.WorkItemID = "yoyodyne-ifd.68.20"
 	if err := harness.runs.Save(stored); err != nil {
 		t.Fatalf("Save() error = %v", err)

@@ -399,12 +399,12 @@ func (s State) EndedRerunWithNoBlocker() bool {
 }
 
 // StopListedAsStoppedRun reports a stop listed as a stopped run in its own
-// right, which is the question the orchestrator's RecordStoppedRun asks, with
-// what the repository holds of the change looked at as the run ends, while it
-// still writes a stopped-run line for each such stop. An escalation and a run
-// that died before it took its item are never this: each is listed as its own
-// kind from the record (StopGoesOnTheList, recordedKinds), so no stopped-run
-// line is written for either.
+// right, the part of StopGoesOnTheList that decided which stops were given a
+// stopped-run line while lines were written for them. No line is written for a
+// stop of a run that has a run record now: each is listed from the record by
+// its mark. An escalation and a run that died before it took its item are
+// never this: each is listed as its own kind from the record (StopGoesOnTheList,
+// recordedKinds).
 //
 // Otherwise a run is listed this way where it ended carrying a blocker, and,
 // only where the change is kept, where it died in its own process, was stopped

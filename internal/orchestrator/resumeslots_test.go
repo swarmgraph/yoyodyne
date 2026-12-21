@@ -199,10 +199,11 @@ func TestAStallContinuationWhoseSlotIsHeldTakesAFreeSlot(t *testing.T) {
 	}
 	stalled = pinToSlot(t, store, loadRecoveryRun(t, store, stalled.RunID), 2)
 	writeSweepFile(t, filepath.Join(stalled.WorktreePath, "half-done.txt"), "the developer got this far\n")
-	docket := newStoreDocket(t)
-	if _, err := docketerOver(nil, docket).RecordStoppedRun(stalled); err != nil {
-		t.Fatal(err)
-	}
+	// The fixture writes the stall's blocker after the save that recorded its
+	// stop, so the stall is put on the docket by the line an earlier build wrote
+	// for it.
+	docket := newStoreDocket(t).Over(store)
+	docket.RecordLine(lineAsAnEarlierBuildWroteIt(stalled))
 	holder := occupySlot(t, store, "yoyodyne-holder", 2)
 
 	asked, starts := 0, 0

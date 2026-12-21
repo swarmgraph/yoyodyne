@@ -165,7 +165,11 @@ func recordedKinds(state State, isCurrent bool) []triage.Class {
 // EscalationEntry); a line written for one keeps only what the record cannot
 // say: when the line was written, which the decisions are joined by, the item's
 // counters as they were read then, and what the repository was found to hold.
-// A stop with no line is listed at the moment it was made, which is when its
+// The stop the run is stopped on now, with no stopped-run line, is built from
+// the record too (currentStopEntry), so it says what the record says of it
+// now, such as an environment's refusal or a continuation the harness
+// declined; an earlier stop with no line is built from what the stop kept
+// (stopEntry). A stop with no line is listed at the moment it was made, which is when its
 // wait began, with its counters marked unread until the docket's build joins
 // them. Where the record cannot give a valid entry of the kind — an escalation
 // whose raiser wrote no reason, say — the line stands, or, with none, the stop
@@ -175,6 +179,8 @@ func stopEntryOf(state State, stop RunStop, class triage.Class, line triage.Entr
 	switch {
 	case class == triage.ClassStoppedRun && lined:
 		return line
+	case class == triage.ClassStoppedRun && isCurrent:
+		entry = currentStopEntry(state, stop)
 	case class == triage.ClassStoppedRun || !isCurrent:
 		if lined {
 			return line
@@ -202,6 +208,24 @@ func stopEntryOf(state State, stop RunStop, class triage.Class, line triage.Entr
 		}
 		return stopEntry(state, stop)
 	}
+	return entry
+}
+
+// currentStopEntry is the stop the run is stopped on now, with no line, worked
+// out from the run's record as it stands: what the stop kept, and what the
+// record still says about it beside that — the blocker, the environment's
+// refusal, a stall or a check stage the harness continues or has declined to
+// continue — as a line written when the run stopped carried it. A run that
+// carries no blocker gives the reason it ended as its failure, as the stop
+// keeps it. Where the record cannot give a valid entry, the caller lists the
+// stop as stopEntry builds it.
+func currentStopEntry(state State, stop RunStop) triage.Entry {
+	failure := ""
+	if strings.TrimSpace(state.Blocker) == "" {
+		failure = boundRecordedText(strings.TrimSpace(state.Failure), triage.MaxBlockerBytes, stopEvidenceCutNote)
+	}
+	entry := StoppedRunEntry(state, stop.StoppedAt, failure)
+	entry.StopRequested = requestedStopOf(stop)
 	return entry
 }
 

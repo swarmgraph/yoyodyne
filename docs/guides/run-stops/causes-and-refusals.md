@@ -108,13 +108,19 @@ and nothing integrated; of a run that ended carrying a blocker; or, where the
 stop says the change was kept, of a run that died in its own process, was
 stopped unfinished at its checks, or was cancelled holding its item. A document
 run not yet handed to her and a run bringing in an outside file are never
-marked (`runstate.State.StopGoesOnTheList`). Which stops still get a
-stopped-run line on her list is the same rule less the escalations, the runs
-that died before they took their item, the stops she asked for and the decided
-re-runs (`runstate.State.StopListedAsStoppedRun`): the first two are listed
-from the record as their own kinds, a stop she asked for gets only her
-decision written beside it, and a decided re-run still gets the line the
-docket's build writes for it. The index of run records names every run keeping
+marked (`runstate.State.StopGoesOnTheList`). No stop of a run that has a
+run record gets a line on her list any more, whether it ended stopped or
+cancelled or was a decided re-run that ended with no blocker: each is listed
+from the run's record, and a stop she asked for gets only her decision written
+beside it. The one line still written as a run ends is for a run that landed
+with environments still to be checked, which is not a stop. Where the harness
+declines to continue a stop itself, after a stall or at its checks, it writes
+the refusal on the run and the stop stays open on her list, now as hers to
+decide. Where a sweep settles a run that had already ended, or the merge queue
+hands back a run that had already ended failed or cancelled, with a blocker,
+and the stop it ended on is not on her list, a fresh stop carrying the blocker
+is recorded, dated then, so the store marks it; the earlier stop keeps its own
+time, and the run keeps the status it recorded. The index of run records names every run keeping
 a marked stop; every run whose record says its publication is unfinished or
 carries a merge disagreement; and every document run handed to her, or whose
 pull request is still open, until its publication finishes or is handed back

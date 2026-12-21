@@ -252,7 +252,7 @@ func TestADocumentWhoseEveryAttemptJudgedNothingIsHandedToTheDevelopmentManager(
 	_, _, provider, pipeline, runs := automaticFixture(t)
 	retryDesign(provider, "stubborn-design")
 	pipeline.Worktrees = &forgeFailing{WorktreeManager: pipeline.Worktrees, failures: -1}
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(runs.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatal(err)
 	}
