@@ -263,6 +263,9 @@ const (
 	RefusedIdentifierReused  Refusal = "request identifier reused"
 	RefusedUnreadable        Refusal = "evidence could not be read"
 	RefusedNotWritten        Refusal = "the write did not happen"
+	// RefusedSameActTwice is a continue already carried out twice on the same
+	// failure of the run's item (runstate.SameActRefusal).
+	RefusedSameActTwice Refusal = "the same act twice already on this failure"
 )
 
 // Result is what one request handed back.

@@ -395,6 +395,19 @@ recorded or spent, where:
 - anyone but the development manager records it: a program manager, the
   architect, the Lead Product Manager, or a person acting on a role's behalf.
 
+**The same act on the same failure.** A `repair` or a `rerun` that has already
+been carried out twice on the same failure of the item, counting every run of
+it, is not offered on the entry and is refused if recorded, with nothing
+recorded or spent. Two stops are the same failure when their stop reason, step,
+failing check, tests or provider error, and item all match. The refusal names
+the two earlier stops by run and stop time, in local time, and says whether each
+act was hers or the harness's own; she then takes another kind of decision. A
+continue through `run.recover` is held to the same rule. Only acts carried out
+count: a re-run claim given back, a repair the pipeline has not yet accepted, a
+continue whose write could not be read back, and a decision refused before it
+was carried out do not. Each act counts against the run's latest stop recorded
+at or before it (`internal/runstate/sameact.go`).
+
 A `repair` may state its `"attempts"`; left out, it grants
 `triage.repair_grant_attempts`. A grant and the attempts it buys are counted in
 one unit, the attempt, and one of more attempts than the item has left is
