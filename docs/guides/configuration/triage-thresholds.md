@@ -74,12 +74,13 @@ development manager conversation opens, and every firing of a
 message that wakes her — and beside it the "Needs a human" entries whose move is
 the operator's, each with its age
 ([what waits on you](../what-waits-on-you.md#the-fourth-line-needs-a-human)). Only that last is scheduled, and only where a project
-configures one, so `stuck_merge_age` is a floor rather than a promise — a
-publication becomes docketable at that age and is docketed the next time one of
-those happens.
+configures one. `stuck_merge_age` is weighed whenever the docket is read rather
+than when it is built: an unfinished publication is worked out from its run's
+record, with no line written on the docket for it, so it is listed from the
+moment it has waited that long.
 
 **All three are read.** The docket above consumes `stuck_merge_age` — an approved
-publication older than it is docketed at the next scan — and `review_rounds_cap`
+publication older than it is listed — and `review_rounds_cap`
 bounds the [per-item counters](#what-one-work-item-has-been-given) below, which
 every run writes to and `yoyo status <id>` reports. The development manager's
 triage decisions spend them: a decision of `repair` takes a grant of
@@ -96,7 +97,7 @@ decision](triage-decisions.md) says which decisions have an action for the
 second, what refuses each action, and what each one records.
 
 `stuck_merge_age` is how long an approved publication may sit unmerged before it
-is docketed. It is an age rather than a deadline because what makes a
+is listed for the development manager. It is an age rather than a deadline because what makes a
 publication stuck is that nothing has happened to it, and nothing happening
 offers no event to hang a deadline on. It must be positive: an age of no time at
 all dockets every publication the instant it is made, which is a docket of

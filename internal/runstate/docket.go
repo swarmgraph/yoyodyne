@@ -88,8 +88,8 @@ func (s *DocketStore) WithClock(now func() time.Time) *DocketStore {
 }
 
 // WithStuckMergeAge is the store listing a publication waiting on the forge as
-// stuck once it has waited the configured age (triage.stuck_merge_age), as the
-// docket's build dockets one.
+// stuck once it has waited the configured age (triage.stuck_merge_age). No
+// docket line is written for one: this age is what puts it on the list.
 func (s *DocketStore) WithStuckMergeAge(age time.Duration) *DocketStore {
 	copied := *s
 	copied.stuckMergeAge = age

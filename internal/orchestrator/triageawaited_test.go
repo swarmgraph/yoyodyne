@@ -44,7 +44,7 @@ func TestAPublicationIsNotDocketedWhileItsRunsDecidedRepairWaits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 0 || len(built.Entries) != 0 || len(docket.Entries()) != 0 {
+	if built.Added != 0 || len(built.Entries) != 0 || len(publicationLines(t, docket)) != 0 {
 		t.Fatalf("build = %#v, docket = %#v; want the pull request left off while the repair waits", built, docket.Entries())
 	}
 
@@ -58,8 +58,8 @@ func TestAPublicationIsNotDocketedWhileItsRunsDecidedRepairWaits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Build() error = %v", err)
 	}
-	if built.Added != 1 || len(built.Entries) != 1 || built.Entries[0].Class != triage.ClassPublication {
-		t.Fatalf("build = %#v, want the stuck publication docketed once nothing is waiting to be carried out", built)
+	if built.Added != 0 || len(built.Entries) != 1 || built.Entries[0].Class != triage.ClassPublication || len(publicationLines(t, docket)) != 0 {
+		t.Fatalf("build = %#v, want the stuck publication listed from its record, with no line, once nothing is waiting to be carried out", built)
 	}
 }
 
