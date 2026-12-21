@@ -13,9 +13,10 @@ import (
 
 // The carry-out of repairs and re-runs, re-run claims, replaced re-runs and
 // repair continuation read the decision standing about a stopped run through
-// runstate.DecisionAboutRun: the run's own record first, and the item's triage
-// record where the run's record keeps none. Each is driven here by a decision
-// on the run's record and by one held only in the item's record.
+// the one reading, runstate.Store.StandingStopDecision: the run's own record
+// first, and the older records where the run's record has no decision for the
+// stop. Each is driven here by a decision on the run's record and by one held
+// only in the item's record.
 
 const (
 	// onRunReasoning and onRunConversation are what a decision recorded on the
@@ -188,6 +189,81 @@ func TestARepairIsRefusedOnceAReRunOnEitherRecordStandsInItsPlace(t *testing.T) 
 		}
 		if len(harness.started) != 0 || harness.tracker.Claimed {
 			t.Fatalf("on the run record %t: started = %#v, claimed = %t; want nothing continued", onRun, harness.started, harness.tracker.Claimed)
+		}
+	}
+}
+
+// dueCheckStages is a check stage the bound stopped and the harness owes a
+// continuation of; it is asked only whether one is due.
+type dueCheckStages struct{ CarryOutCheckStages }
+
+func (dueCheckStages) Due(string) (bool, error) { return true, nil }
+
+// stopAgain takes the stopped run up again and stops it a second time, as a
+// continuation that stopped at its checks leaves it.
+func stopAgain(t *testing.T, runs *runstate.Store, at time.Time) {
+	t.Helper()
+	state, err := runs.Load(docketedRunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	state.StopClass, state.CompletedAt, state.Blocker, state.CheckFailure = "", nil, "", nil
+	state.Status = runstate.StatusRunning
+	if err := runs.ReserveLive(context.Background(), state, 4); err != nil {
+		t.Fatalf("ReserveLive() error = %v", err)
+	}
+	if state, err = runs.Load(docketedRunID); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	state.Status = runstate.StatusFailed
+	state.StopClass = runstate.StopReviewBudget
+	state.UpdatedAt = at
+	state.CompletedAt = &at
+	state.Blocker = "Yoyodyne stopped this item: the check stage stopped under load."
+	if err := runs.Save(state); err != nil {
+		t.Fatalf("Save() of the second stop error = %v", err)
+	}
+}
+
+// The harness's own continuation of a stop at its checks is held back by a
+// decision about that stop, on either record, and not by a decision the run's
+// own record keeps about an earlier stop: a decision about one stop never
+// answers a later one.
+func TestOnlyADecisionAboutTheCurrentStopHoldsBackTheHarnessContinuationAtItsChecks(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name   string
+		decide func(t *testing.T, runs *runstate.Store)
+		held   bool
+	}{
+		{name: "nothing decided"},
+		{name: "a wait on the run record about the earlier stop", decide: func(t *testing.T, runs *runstate.Store) {
+			recordOnRunRecord(t, runs, runstate.TriageDecisionWait, docketedNow)
+			stopAgain(t, runs, docketedNow.Add(time.Hour))
+		}},
+		{name: "a wait on the run record about this stop", held: true, decide: func(t *testing.T, runs *runstate.Store) {
+			stopAgain(t, runs, docketedNow.Add(time.Hour))
+			recordOnRunRecord(t, runs, runstate.TriageDecisionWait, docketedNow.Add(2*time.Hour))
+		}},
+		{name: "a wait held only on the item record", held: true, decide: func(t *testing.T, runs *runstate.Store) {
+			replaceWithWait(t, runs, docketedNow)
+		}},
+	} {
+		harness := newDocketedHarness(t, stoppedState())
+		if test.decide != nil {
+			test.decide(t, harness.runs)
+		}
+		carrying := harness.carryOut()
+		carrying.CheckStages = dueCheckStages{}
+		item := carrying.outstandingFor(docketedItem)
+		item.standing = carrying.standingReader(docketedNow.Add(3 * time.Hour))
+		entry := triage.Entry{Key: triage.Key(triage.ClassStoppedRun, docketedRunID), RunID: docketedRunID, WorkItemID: docketedItem, HarnessContinuesChecks: true}
+		task, offered, err := carrying.checkStageTask(entry, item, onceRecorded(harness.runs))
+		if err != nil {
+			t.Fatalf("%s: checkStageTask() error = %v", test.name, err)
+		}
+		if offered == test.held {
+			t.Fatalf("%s: offered = %t (%#v), want held back %t", test.name, offered, task, test.held)
 		}
 	}
 }

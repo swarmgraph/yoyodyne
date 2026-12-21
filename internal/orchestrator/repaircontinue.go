@@ -508,14 +508,14 @@ func (c RepairContinuer) Continue(ctx context.Context, request RepairContinueReq
 		return c.recoverContinuation(ctx, prior, result, lease)
 	}
 	if prior.RepairSuccessNotePending() {
-		counters, err := c.Decisions.Counters(prior.WorkItemID)
-		if err != nil {
-			return result, fmt.Errorf("read the repair decision before recovering its success note: %w", err)
-		}
 		// A continuation whose round was given back has ended; its note is
 		// DeliverNotes' to retry, and the stoppage after it is a new one.
 		last := prior.RepairContinuations[len(prior.RepairContinuations)-1]
-		if decision, decided := runstate.DecisionAboutRun(prior, counters); decided && decision.Decision == runstate.TriageDecisionRepair && !last.Returned && (prior.RepairContinuedSince(decision.DecidedAt) || completedRepairContinuation(prior)) {
+		standing, decided, err := standingDecision(c.Runs, prior, prior.WorkItemID, c.now())
+		if err != nil {
+			return result, fmt.Errorf("read the repair decision before recovering its success note: %w", err)
+		}
+		if decided && standing.Decision.Decision == runstate.TriageDecisionRepair && !last.Returned && (standing.RepairContinued || completedRepairContinuation(prior)) {
 			return c.recoverContinuation(ctx, prior, result, lease)
 		}
 	}
@@ -728,12 +728,11 @@ func (c RepairContinuer) Continue(ctx context.Context, request RepairContinueReq
 // counting another attempt. The run's current continuation must belong to the
 // standing decision; a running record alone is not proof of a decided repair.
 func (c RepairContinuer) recoverContinuation(ctx context.Context, prior runstate.State, result RepairContinueResult, lease *runstate.Lease) (RepairContinueResult, error) {
-	counters, err := c.Decisions.Counters(prior.WorkItemID)
+	standing, decided, err := standingDecision(c.Runs, prior, prior.WorkItemID, c.now())
 	if err != nil {
 		return result, fmt.Errorf("read the repair decision before recovering its continuation: %w", err)
 	}
-	standing, decided := runstate.DecisionAboutRun(prior, counters)
-	decision := standing.TriageDecision
+	decision := standing.TriageDecision()
 	last := len(prior.RepairContinuations) - 1
 	if !decided || decision.Decision != runstate.TriageDecisionRepair || last < 0 {
 		return result, fmt.Errorf("run %s is already running and resumable without a continuation of the standing repair decision, so no repair transition was repeated", prior.RunID)
@@ -1037,7 +1036,7 @@ func (g repairGrant) says() string {
 //
 // The decision standing about this stoppage is the first thing asked, as a
 // re-run asks it, read from the run's own record first and the item's triage
-// record otherwise (runstate.DecisionAboutRun), and it is what the run's
+// record and the docket's log otherwise (StopDecisions), and it is what the run's
 // attribution is built from. A spent
 // counter says somebody granted this item a repair; the decision says it was
 // this stoppage, this role, this conversation and these words. A stoppage with
@@ -1064,8 +1063,11 @@ func (c RepairContinuer) granted(workItemID string, run runstate.State) (repairG
 	if err != nil {
 		return repairGrant{}, fmt.Errorf("read what triage has recorded about %s: %w", workItemID, err)
 	}
-	read, found := runstate.DecisionAboutRun(run, counters)
-	standing := read.TriageDecision
+	read, found, err := standingDecision(c.Runs, run, workItemID, c.now())
+	if err != nil {
+		return repairGrant{}, fmt.Errorf("read the decision standing about the stoppage of run %s: %w", runID, err)
+	}
+	standing := read.TriageDecision()
 	if !found {
 		return repairGrant{}, permanentCarryOut(triage.CarryOutDecisionMissing, fmt.Errorf(
 			"the development manager has recorded no triage decision about the stoppage of run %s on %s's triage record, so there is nothing here to carry out: a repair carries the decision the record holds rather than words given to this command, and the decision is recorded where it is made, in the development manager's own conversation, against the item the run was made for. Recording it there spends a further repair grant of %s, which the cap may refuse — `yoyo triage override` is what permits that",
@@ -1076,7 +1078,7 @@ func (c RepairContinuer) granted(workItemID string, run runstate.State) (repairG
 			"the decision standing about the stoppage of run %s is %q rather than a repair, %s: a repair recorded earlier about it was superseded by that decision and the rounds it reserved were released with it, so carrying a repair out here would spend attempts the item's record no longer holds",
 			runID, standing.Decision, standing.Cite()))
 	}
-	if run.RepairContinuedSince(standing.DecidedAt) {
+	if read.RepairContinued {
 		return repairGrant{}, permanentCarryOut(triage.CarryOutDecisionSuperseded, fmt.Errorf(
 			"the repair decided about run %s, %s, was already carried out, and the run has stopped again since: that later stop is a stoppage of its own, which the harness continues itself where the recovery rules say so and which otherwise needs a decision of its own by the development manager; a round given back after the stop does not make the earlier decision one to carry out again",
 			runID, standing.Cite()))

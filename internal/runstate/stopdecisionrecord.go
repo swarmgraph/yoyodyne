@@ -10,10 +10,9 @@ package runstate
 // never overwrites it. StandingStopDecision is the one function that reads which
 // decision stands for a stop: the run's own list first, and the two older
 // records, the item's triage record and the docket's decision log, only for a
-// stop the run's list has no decision for. DecisionAboutRun is the same
-// reading for the callers that carry a decision out and already hold the item's
-// triage record: the carry-out, re-run claims and replaced re-runs, and repair
-// continuation.
+// stop the run's list has no decision for. The carry-out of repairs and
+// re-runs, re-run claims and replaced re-runs, and repair continuation read
+// through it.
 //
 // The writers still write where they wrote before; moving them onto
 // RecordStopDecision is later work, and every reader is moved onto
@@ -27,6 +26,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -311,18 +311,66 @@ type StandingStopDecision struct {
 	// Holds is the decision still holding at the moment asked about: a wait that
 	// lapsed, and the harness's closures that hand an entry back, do not.
 	Holds bool
+	// RepairContinued is a repair the run has been continued on since it was
+	// decided, which carried it out; false for every other decision.
+	RepairContinued bool
 	// ToCarryOut is a repair, re-run or re-arm the harness has still to carry
 	// out, by the shared rule (triage.AwaitingCarryOut).
 	ToCarryOut bool
+	// runID and item are the run asked about and, on a decision read from the
+	// item's triage record, that record's decision whole (TriageDecision).
+	runID string
+	item  TriageDecision
+}
+
+// TriageDecision is the standing decision in the shape the item's triage
+// record keeps one, for a caller that cites it or carries it out. A decision
+// read from that record is returned whole, exactly as the record keeps it; one
+// from the run's record or the docket's log carries what that record keeps,
+// with a repair's attempts as the rounds it grants.
+func (s StandingStopDecision) TriageDecision() TriageDecision {
+	if s.Source == StopDecisionOnItemRecord {
+		return s.item
+	}
+	return TriageDecision{
+		Decision:     s.Decision.Decision,
+		RunID:        s.runID,
+		Reason:       s.Decision.Reason,
+		DecidedBy:    s.Decision.DecidedBy,
+		Conversation: s.Decision.Conversation,
+		Turn:         s.Decision.Turn,
+		DecidedAt:    s.Decision.DecidedAt,
+		Rounds:       s.Decision.Attempts,
+		WaitsOn:      s.Decision.WaitsOn,
+	}
 }
 
 // StandingStopDecision answers which decision stands for one stop of a run and
-// whether it is still to be carried out. A decision on the run's own record is
-// read in preference to the older records. Only where the run's record has no
-// decision for the stop are the item's triage record and the docket's decision
-// log read, and a decision there answers the stop only where it was made at or
-// after the stop and before the run's next stop. It reports false where no
-// record holds a decision for the stop.
+// whether it is still to be carried out. It is the one reading of it: the
+// carry-out of repairs and re-runs, re-run claims and replaced re-runs, and
+// repair continuation ask it, through the run store. A decision on the run's
+// own record is read in preference to the older records, and only the ones
+// that answer this stop count: a decision about an earlier stop never answers a
+// later one. Where the run's record has no decision for the stop, the item's
+// triage record and the docket's decision log are read.
+//
+// How the older records are read turns on whether the run's own record keeps
+// any decision at all. Where it keeps one, about an earlier stop, decisions are
+// being written to the run's record, and a decision in the older records
+// answers the stop only where it was made at or after the stop and before the
+// run's next stop. Where it keeps none, the run was decided about, if at all,
+// only in the older records, and they are read as every reader read them
+// before decisions were kept on run records: the item's latest decision about
+// the run, whatever stop it followed and whatever its word, a stop or a
+// decision to let a run finish included (TriageCounters.DecisionOf), so that
+// each reader acts on it exactly as it always did. In both cases the docket's
+// decision log is read for this stop alone, where it says something later
+// than the item's record does; read as before, only a role's decision there
+// stands, not the harness's own closure of the entry.
+//
+// It reports false where no record holds a decision for the stop. A run with
+// no stop on its record is asked about with a zero stop, which the run's own
+// record answers with nothing.
 func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (StandingStopDecision, bool, error) {
 	var counters TriageCounters
 	if strings.TrimSpace(run.WorkItemID) != "" {
@@ -335,11 +383,22 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 	if decision, found := run.StopDecisionOf(stop); found {
 		return s.standingOf(run, counters, decision, StopDecisionOnRunRecord, decision.closure(), at), true, nil
 	}
+	asBefore := len(run.StopDecisions) == 0
 	from, until := stopWindow(run, stop)
-	itemDecision, fromItem := itemDecisionFor(run, stop, counters, from, until)
+	itemFrom, itemUntil := from, until
+	if asBefore {
+		itemFrom, itemUntil = time.Time{}, time.Time{}
+	}
+	item, itemDecision, fromItem := itemDecisionFor(run, stop, counters, itemFrom, itemUntil, asBefore)
 	logged, fromLog, err := s.loggedDecisionFor(run, from, until)
 	if err != nil {
 		return StandingStopDecision{}, false, err
+	}
+	// Read as before, the log stands only with a role's decision: the harness's
+	// own closures were never read as decisions about the run, and are read off
+	// the docket entry they close.
+	if asBefore && fromLog && !slices.Contains(TriageDecisionVocabulary(), strings.TrimSpace(logged.Decision)) {
+		fromLog = false
 	}
 	// The development manager's decisions were written to both older records at
 	// once, a moment apart, so the log's copy is read only where it says
@@ -349,81 +408,12 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 		return s.standingOf(run, counters, decisionOfClosure(logged, stop), StopDecisionInDecisionLog, logged, at), true, nil
 	}
 	if fromItem {
-		standing := StandingStopDecision{Decision: itemDecision, Source: StopDecisionOnItemRecord, Holds: true}
+		standing := StandingStopDecision{Decision: itemDecision, Source: StopDecisionOnItemRecord, Holds: true, runID: strings.TrimSpace(run.RunID), item: item}
+		standing.RepairContinued = itemDecision.Decision == TriageDecisionRepair && run.RepairContinuedSince(itemDecision.DecidedAt)
 		standing.ToCarryOut = triage.AwaitingCarryOut(counters.StandingOf(run)) && s.notRerunSince(run, itemDecision)
 		return standing, true, nil
 	}
 	return StandingStopDecision{}, false, nil
-}
-
-// RunDecision is the decision standing about a run, in the shape the item's
-// triage record keeps one, as DecisionAboutRun reads it.
-type RunDecision struct {
-	TriageDecision
-	// Source is the record it was read from: the run's own record, or the item's
-	// triage record.
-	Source StopDecisionSource
-	// ID is the recorded decision's identifier, on a decision read from the run's
-	// own record; a decision from the item's triage record has none.
-	ID string
-}
-
-// OnRunRecord reports a decision read from the run's own record.
-func (d RunDecision) OnRunRecord() bool { return d.Source == StopDecisionOnRunRecord }
-
-// DecisionAboutRun is StandingStopDecision's reading for a caller that already
-// holds the item's triage record and acts on a decision rather than showing one:
-// the carry-out of repairs and re-runs, re-run claims and replaced re-runs, and
-// repair continuation. Those callers take the decision in the triage record's
-// shape and answer what is still to be carried out by their own guards, which
-// read the claims and continuations on the item's runs.
-//
-// The run's own record is read first, as StandingStopDecision reads it: the
-// latest decision it keeps answering the run's latest stop. Where it keeps none
-// for that stop, the latest decision about the run in either record is the one
-// that stands, so a decision the run's record keeps about an earlier stop is
-// not outranked by an older one on the item's record, and the callers' guards
-// find it carried out as they find an item-record decision carried out. A run
-// whose own record keeps no decision is read from the item's triage record
-// exactly as those callers read it before decisions were kept on the run
-// record (TriageCounters.DecisionOf), without the window StandingStopDecision
-// holds an older decision to, so that a decision held only there is acted on as
-// it always was.
-func DecisionAboutRun(run State, counters TriageCounters) (RunDecision, bool) {
-	if stop, stopped := run.LatestStop(); stopped {
-		if recorded, found := run.StopDecisionOf(stop); found {
-			return recorded.runDecision(run.RunID), true
-		}
-	}
-	itemDecision, fromItem := counters.DecisionOf(run.RunID)
-	if count := len(run.StopDecisions); count > 0 {
-		latest := run.StopDecisions[count-1]
-		if !fromItem || latest.DecidedAt.After(itemDecision.DecidedAt) {
-			return latest.runDecision(run.RunID), true
-		}
-	}
-	return RunDecision{TriageDecision: itemDecision, Source: StopDecisionOnItemRecord}, fromItem
-}
-
-// runDecision is the recorded decision in the triage record's shape. What a
-// repair grants is the attempts it names, which the triage record keeps as the
-// rounds it reserved.
-func (d RecordedStopDecision) runDecision(runID string) RunDecision {
-	return RunDecision{
-		TriageDecision: TriageDecision{
-			Decision:     d.Decision,
-			RunID:        strings.TrimSpace(runID),
-			Reason:       d.Reason,
-			DecidedBy:    d.DecidedBy,
-			Conversation: d.Conversation,
-			Turn:         d.Turn,
-			DecidedAt:    d.DecidedAt,
-			Rounds:       d.Attempts,
-			WaitsOn:      d.WaitsOn,
-		},
-		Source: StopDecisionOnRunRecord,
-		ID:     d.ID,
-	}
 }
 
 // stopWindow is when a decision about this stop can have been made: from the
@@ -443,14 +433,16 @@ func within(at, from, until time.Time) bool {
 }
 
 // itemDecisionFor is the decision the item's triage record keeps about the run,
-// where it answers this stop. The record keeps the latest decision per run, so
-// a decision about a later stop leaves an earlier one with none there.
-func itemDecisionFor(run State, stop RunStop, counters TriageCounters, from, until time.Time) (RecordedStopDecision, bool) {
+// where it answers this stop, whole and in the run record's shape. The record
+// keeps the latest decision per run, so a decision about a later stop leaves an
+// earlier one with none there. Read as before (StandingStopDecision), a decision
+// that answers no stop is taken too, as every reader took it then.
+func itemDecisionFor(run State, stop RunStop, counters TriageCounters, from, until time.Time, asBefore bool) (TriageDecision, RecordedStopDecision, bool) {
 	decision, found := counters.DecisionOf(run.RunID)
-	if !found || !AnswersStop(decision.Decision) || !within(decision.DecidedAt, from, until) {
-		return RecordedStopDecision{}, false
+	if !found || (!asBefore && !AnswersStop(decision.Decision)) || !within(decision.DecidedAt, from, until) {
+		return TriageDecision{}, RecordedStopDecision{}, false
 	}
-	return RecordedStopDecision{
+	return decision, RecordedStopDecision{
 		Stop:         StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt},
 		Decision:     decision.Decision,
 		Reason:       decision.Reason,
@@ -510,14 +502,15 @@ func decisionOfClosure(closure triage.Closure, stop RunStop) RecordedStopDecisio
 // no longer applies, is still kept on the item's triage record, and is read
 // there for this decision alone.
 func (s *Store) standingOf(run State, counters TriageCounters, decision RecordedStopDecision, source StopDecisionSource, closure triage.Closure, at time.Time) StandingStopDecision {
-	standing := StandingStopDecision{Decision: decision, Source: source, Holds: closure.Holds(at)}
+	standing := StandingStopDecision{Decision: decision, Source: source, Holds: closure.Holds(at), runID: strings.TrimSpace(run.RunID)}
 	word := decision.Decision
 	shared := triage.Standing{
 		Decided: true,
 		Spends:  word == TriageDecisionRepair || word == TriageDecisionRerun || word == TriageDecisionRearm,
 		Repair:  word == TriageDecisionRepair,
 	}
-	shared.GrantOutstanding = shared.Repair && !run.RepairContinuedSince(decision.DecidedAt)
+	standing.RepairContinued = shared.Repair && run.RepairContinuedSince(decision.DecidedAt)
+	shared.GrantOutstanding = shared.Repair && !standing.RepairContinued
 	if finding, found := counters.CarryOutOf(run.RunID); found && finding.AboutDecision(word, decision.DecidedAt) {
 		if finding.Cause == triage.CarryOutNoLongerApplies {
 			shared.NoLongerApplies = true

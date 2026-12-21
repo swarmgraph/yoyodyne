@@ -171,9 +171,30 @@ type RerunDocket interface {
 // must have exactly one owner while anybody acts on it.
 type RerunRuns interface {
 	Load(runID string) (runstate.State, error)
+	StopDecisions
 	Incomplete() ([]runstate.State, error)
 	AdoptRun(ctx context.Context, runID string) (runstate.State, *runstate.Lease, error)
 	Save(state runstate.State) error
+}
+
+// StopDecisions is the one reading of which decision stands for a run's stop
+// and whether it is still to be carried out: the run's own record first, and
+// the item's triage record and the docket's decision log where the run's
+// record has no decision for the stop. It is satisfied by *runstate.Store.
+type StopDecisions interface {
+	StandingStopDecision(run runstate.State, stop runstate.RunStop, at time.Time) (runstate.StandingStopDecision, bool, error)
+}
+
+// standingDecision asks the one reading which decision stands about a run, for
+// the run's latest stop, as the item named reads it. A run with no stop on its
+// record is asked about with a zero stop. The item is the one the caller holds
+// the run under, which is the triage record a decision about the run is read
+// from.
+func standingDecision(decisions StopDecisions, run runstate.State, workItemID string, at time.Time) (runstate.StandingStopDecision, bool, error) {
+	asked := run
+	asked.WorkItemID = workItemID
+	stop, _ := asked.LatestStop()
+	return decisions.StandingStopDecision(asked, stop, at)
 }
 
 // RerunDecisions is the harness's own durable record of what triage has decided
@@ -931,17 +952,20 @@ func stoppageIsOver(prior runstate.State, found triage.Found) error {
 // decision is a wait or an escalation rather than a re-run — a re-run started on
 // either would be attributed to a decision nobody made.
 //
-// The decision is read through runstate.DecisionAboutRun, from the stopped run's
-// own record first and the item's triage record otherwise. The budget it is
-// checked against is still the item's triage record's.
+// The decision is read through the one reading (StopDecisions), from the
+// stopped run's own record first and the older records otherwise. The budget
+// it is checked against is still the item's triage record's.
 func (r Rerunner) decided(entry triage.Entry, prior runstate.State) (decided runstate.TriageCounters, taken int, decision runstate.TriageDecision, err error) {
 	workItemID := entry.WorkItemID
 	counters, err := r.Decisions.Counters(workItemID)
 	if err != nil {
 		return runstate.TriageCounters{}, 0, runstate.TriageDecision{}, fmt.Errorf("read what triage has recorded about %s: %w", workItemID, err)
 	}
-	standing, found := runstate.DecisionAboutRun(prior, counters)
-	recorded := standing.TriageDecision
+	standing, found, err := standingDecision(r.Runs, prior, workItemID, r.now())
+	if err != nil {
+		return runstate.TriageCounters{}, 0, runstate.TriageDecision{}, fmt.Errorf("read the decision standing about the stoppage of run %s: %w", entry.RunID, err)
+	}
+	recorded := standing.TriageDecision()
 	if !found {
 		// An item whose re-run was decided before decisions were durable is the one
 		// case where the budget says decided and the record says nothing, and it is
@@ -1010,19 +1034,23 @@ func (r Rerunner) decided(entry triage.Entry, prior runstate.State) (decided run
 // so one recorded there is found here when it came first but is not held off
 // while the claim is taken.
 func (r Rerunner) claimStanding(ctx context.Context, entry triage.Entry, read runstate.TriageDecision, claim runstate.Rerun) (runstate.Rerun, error) {
-	counters, release, err := r.Decisions.LockCounters(ctx, entry.WorkItemID)
+	_, release, err := r.Decisions.LockCounters(ctx, entry.WorkItemID)
 	if err != nil {
 		return runstate.Rerun{}, unspentRefusal(fmt.Errorf("lock what triage has recorded about %s to confirm the re-run decided about run %s still stands: %w", entry.WorkItemID, entry.RunID, err))
 	}
 	defer release()
-	// The stopped run's own record is read again here too, since a decision on it
-	// can replace this one as well (runstate.DecisionAboutRun).
+	// The decision is read again through the one reading, which reads the item's
+	// record as it stands under this lock and the stopped run's own record, since
+	// a decision on either can replace this one.
 	prior, err := r.Runs.Load(entry.RunID)
 	if err != nil {
 		return runstate.Rerun{}, unspentRefusal(fmt.Errorf("read run %s again to confirm the re-run decided about it still stands: %w", entry.RunID, err))
 	}
-	current, found := runstate.DecisionAboutRun(prior, counters)
-	standing := current.TriageDecision
+	current, found, err := standingDecision(r.Runs, prior, entry.WorkItemID, r.now())
+	if err != nil {
+		return runstate.Rerun{}, unspentRefusal(fmt.Errorf("read the decision standing about run %s to confirm the re-run still stands: %w", entry.RunID, err))
+	}
+	standing := current.TriageDecision()
 	if !found || standing.Decision != read.Decision || !standing.DecidedAt.Equal(read.DecidedAt) {
 		now := "nothing is recorded about it now"
 		if found {
