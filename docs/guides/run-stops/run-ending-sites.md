@@ -171,7 +171,7 @@ blocks so their literal Go identifiers and paths remain exact.
 | `internal/orchestrator/pipeline.go` | `(*activeRun).complete` | `status-write` | 2 | Refuses unrecorded publication, an unsaved landing configuration comparison, or outcome, item, or state write failures; otherwise succeeds. |
 | `internal/orchestrator/pipeline.go` | `(*activeRun).stop` | `call:fail` | 2 | Dispatches pauses separately from terminal usage windows, escalation, stops, and ordinary failure. |
 | `internal/orchestrator/pipeline.go` | `(*activeRun).stop` | `call:escalate` | 1 | Dispatches pauses separately from terminal usage windows, escalation, stops, and ordinary failure. |
-| `internal/orchestrator/pipeline.go` | `(*activeRun).escalate` | `call:fail` | 4 | Succeeds without promotion and parks the item; failures of that account end failed. |
+| `internal/orchestrator/pipeline.go` | `(*activeRun).escalate` | `call:fail` | 3 | Succeeds without promotion and parks the item; failures of that account end failed. |
 | `internal/orchestrator/pipeline.go` | `(*activeRun).escalate` | `status-write` | 2 | Succeeds without promotion and parks the item; failures of that account end failed. |
 | `internal/orchestrator/pipeline.go` | `(*activeRun).returnForDesign` | `call:fail` | 3 | Succeeds without promotion and returns the item labelled `needs-design`; failures of that account end failed. |
 | `internal/orchestrator/pipeline.go` | `(*activeRun).returnForDesign` | `status-write` | 1 | Reports a run succeeded without promotion once its item is back in the backlog labelled `needs-design`; the record is ended by the run store's narrow update for it (`RaisedForDesignCompleted`, below), on the run as stored. |

@@ -181,7 +181,11 @@ written, an escalation, a run that died before it took its item, a run she
 stopped herself and a re-run she decided that ended with no blocker always
 among them, and the index of run records names every run keeping such a stop,
 so it is listed even where no line on the docket names it; a stop written before
-that mark existed is listed only through its line. A stop she asked for carries
+that mark existed is listed only through its line. Nothing writes a line on the
+docket for an escalation or for a run that died before it took its item, as the
+run ends or when the docket is built; the lines written for them before that
+are kept and still read. An attempt that never became a run has no record, so
+its line is still written. A stop she asked for carries
 her request on the run's record, so its entry says who asked and why, and only
 her decision is written beside it. The index also names every
 run whose record says its publication is unfinished or carries a merge

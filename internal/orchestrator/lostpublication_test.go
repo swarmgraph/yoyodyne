@@ -84,10 +84,7 @@ func TestAnEscalatedRunRecordsThePullRequestItLeftOnTheForge(t *testing.T) {
 	forge := &orchestratortest.Forge{Remote: remote}
 	provider := orchestratortest.RoleBackend(writeFeature, escalateVerdict)
 	pipeline, store := newPublishingPipeline(t, repository, tracker, provider, forge, []string{"exit 0"})
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	docket := docketOverRuns(t, store)
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Record().Item.ID)
@@ -117,7 +114,7 @@ func TestAnEscalatedRunRecordsThePullRequestItLeftOnTheForge(t *testing.T) {
 	}
 	// The entry is what the development manager reads before deciding, and the
 	// request is an artifact of the run exactly as its branch is.
-	entry := onlyDocketed(t, docket)
+	entry := onlyDocketed(t, pipeline.Docket, docket)
 	if entry.Class != triage.ClassEscalation {
 		t.Fatalf("entry class = %q, want the reviewer's escalation", entry.Class)
 	}
