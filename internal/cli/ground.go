@@ -316,6 +316,7 @@ func conversationRunRecoverer(parts components) chat.RunRecoverer {
 		Continuable: orchestrator.RecoveryContinuable,
 		Finishable:  orchestrator.RecoveryFinishable,
 		Waitable:    orchestrator.RecoveryWaitable,
+		SameAct:     parts.store.SameActRefusal,
 		Blockers: func(ctx context.Context, workItemID string) ([]string, error) {
 			item, err := parts.tracker().Show(ctx, workItemID)
 			if err != nil {

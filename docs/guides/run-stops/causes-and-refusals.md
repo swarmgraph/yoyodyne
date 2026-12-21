@@ -106,7 +106,10 @@ as for a stop somebody asked for; and the item. Two stops are the same failure
 when all four parts match, and nothing else is compared, so a check that fails
 again with different output is the same failure
 (`runstate.SameFailure`). A stop written before these parts were recorded
-carries none, still reads, and is the same failure as no other stop.
+carries none, still reads, and is the same failure as no other stop. A
+repair, re-run or continue already carried out twice on the same failure of
+the item is refused a third time, naming the two earlier stops
+([naming the stop a decision answers](../conversation/deciding-stopped-work.md#naming-the-stop-a-decision-answers)).
 
 A stop she has to decide is also marked `listed` as it is written, and the
 mark is never changed afterwards. That is a stop of a run that escalated or
