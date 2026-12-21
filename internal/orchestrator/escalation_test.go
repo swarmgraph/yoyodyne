@@ -38,28 +38,47 @@ const escalateVerdict = `{"decision":"escalate","summary":"the acceptance criter
 
 // escalatingPipeline is a run wired to a real docket, which is what an escalation
 // has to reach: the whole verb is that the development manager hears about it.
+// The docket lists the stops of the records the run store keeps.
 func escalatingPipeline(t *testing.T, tracker *orchestratortest.Tracker, provider *orchestratortest.Backend) (Pipeline, *runstate.Store, *runstate.DocketStore) {
 	t.Helper()
 	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, provider, []string{"exit 0"})
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	docket := docketOverRuns(t, store)
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
 	return pipeline, store, docket
 }
 
-// onlyDocketed is the one entry a test expects the run to have raised.
-func onlyDocketed(t *testing.T, docket *runstate.DocketStore) triage.Entry {
+// docketOverRuns is the durable docket in the state root store keeps its run
+// records in, so it lists the stops those records keep.
+func docketOverRuns(t *testing.T, store *runstate.Store) *runstate.DocketStore {
 	t.Helper()
-	entries, err := docket.List()
+	return orchestratortest.NewStoreDocket(t).Over(store).Store()
+}
+
+// onlyDocketed is the one entry a test expects the run to have raised, as the
+// docket's build hands it to the development manager. An escalation, and a run
+// that died before it took its item, is listed from the run's record and
+// written to neither of the docket's logs: no line and no decision.
+func onlyDocketed(t *testing.T, docketer *Docketer, docket *runstate.DocketStore) triage.Entry {
+	t.Helper()
+	built, err := docketer.Build()
 	if err != nil {
-		t.Fatalf("List() error = %v", err)
+		t.Fatalf("Build() error = %v", err)
 	}
-	if len(entries) != 1 {
-		t.Fatalf("docket = %#v, want the one entry this run raised", entries)
+	if len(built.Entries) != 1 {
+		t.Fatalf("docket = %#v, want the one entry this run raised", built.Entries)
 	}
-	return entries[0]
+	lines, err := docket.Lines()
+	if err != nil {
+		t.Fatalf("Lines() error = %v", err)
+	}
+	closures, err := docket.Closures()
+	if err != nil {
+		t.Fatalf("Closures() error = %v", err)
+	}
+	if len(lines) != 0 || len(closures) != 0 {
+		t.Fatalf("docket lines = %#v, decisions = %#v, want the escalation listed from its record alone", lines, closures)
+	}
+	return built.Entries[0]
 }
 
 // A developer that finds the item unmeetable says so in the round it is working
@@ -128,7 +147,7 @@ func TestADeveloperEscalationEndsTheRunInTheRoundItWasRaised(t *testing.T) {
 	}
 
 	// And the development manager hears about it, which is the whole of the verb.
-	entry := onlyDocketed(t, docket)
+	entry := onlyDocketed(t, pipeline.Docket, docket)
 	if entry.Class != triage.ClassEscalation || entry.RunID != outcome.RunID || entry.WorkItemID != tracker.Item.ID {
 		t.Fatalf("entry = %#v, want the escalation this run raised", entry)
 	}
@@ -224,7 +243,7 @@ func TestAReviewerEscalationCostsNoRoundAndNoRepairAttempt(t *testing.T) {
 		t.Fatalf("the item is not parked in the reviewer's own words: %q", tracker.Item.Parking)
 	}
 
-	entry := onlyDocketed(t, docket)
+	entry := onlyDocketed(t, pipeline.Docket, docket)
 	if entry.Class != triage.ClassEscalation || entry.Escalation == nil ||
 		entry.Escalation.RaisedBy != domain.RoleReviewer {
 		t.Fatalf("entry = %#v, want the reviewer's escalation", entry)
@@ -446,5 +465,36 @@ func TestAnEscalationRefusesToNameAnImpediment(t *testing.T) {
 	}
 	if len(tracker.Blockers) > 0 {
 		t.Errorf("the item was made to wait on the impediment a refused claim named: %v", tracker.Blockers)
+	}
+}
+
+// A run whose claim of its item the tracker refuses ends before it took the
+// item. Its ending writes nothing to the docket, and the development manager
+// is shown it all the same, listed from the run's record.
+func TestARunThatDiedAtTheClaimIsListedAndWritesNoDocketLine(t *testing.T) {
+	t.Parallel()
+
+	tracker := newOutcomeTracker()
+	tracker.OnClaim = func() error { return errors.New("issue not claimable: status blocked") }
+	provider := orchestratortest.RoleBackend(writeFeature, approveVerdict)
+	pipeline, store, docket := escalatingPipeline(t, tracker, provider)
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err == nil || !strings.Contains(err.Error(), "issue not claimable") {
+		t.Fatalf("Run() error = %v, want the refused claim reported", err)
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !state.DiedBeforeClaiming() {
+		t.Fatalf("run = %#v, want a record saying it died before it took the item", state)
+	}
+	entry := onlyDocketed(t, pipeline.Docket, docket)
+	if entry.Class != triage.ClassUnstartedRun || entry.RunID != outcome.RunID || entry.WorkItemID != tracker.Item.ID {
+		t.Fatalf("entry = %#v, want the run that died before it took its item", entry)
+	}
+	if !strings.Contains(entry.Failure, "issue not claimable") {
+		t.Errorf("entry failure = %q, want what refused the claim", entry.Failure)
 	}
 }
