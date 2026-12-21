@@ -34,22 +34,22 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/forgewait.go
-checked_at: 0f8eb2f39ea5a75281fc44ceeb4cc092ed9df1e9
+checked_at: 752d98b2d11cb3f69414a36bb4e9699c1a8f72c6
 built: partly built
 parent: stopped-runs
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T22:36:07.574053Z
-    reason: 'Applies approved amendment 89e2e328 from the run for yoyodyne-ifd.428.99.5.1: what failed, in four parts, is recorded on every stop and compared by runstate.SameFailure; only the refusal of a third same act is left to build. The build pieces line and the section 4 definitions of the cause and the step follow in their own section revisions.'
+    at: 2026-12-21T23:22:26.067346Z
+    reason: 'Applies approved amendment 3609e3a7 from the item refusing a third same act on one failure (yoyodyne-ifd.428.99.5.2): piece 2 is built, with how acts are counted until slice 3 binds decisions to stops, and the harness''s own continues that are not yet refused are placed in piece 5. Also marks piece 1 built, as the design''s built list already says.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-21T22:36:07.574053Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6551, for document-6551.1 under the automatic approval policy
+    at: 2026-12-21T23:22:26.067346Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6555, for document-6555.1 under the automatic approval policy
 ---
 # Stopped runs
 
@@ -298,13 +298,13 @@ Which comes first, carrying out a decision or pulling new work, is pull order, w
 
 ## Build pieces not yet built
 
-Each piece carries a test that walks its step from the stop to the checked outcome in a test home. Turning them into work items is the development manager's.
+Each piece carries a test that walks its step from the stop to the checked outcome in a test home. Turning them into work items is the development manager's. Pieces 1 and 2 are built; they keep their place so the numbers of the others do not move.
 
-1. **Stops outside the work at the tracker and the catch up** (yoyodyne-ifd.428.99.35): a tracker write or catch up whose retries ran out is kept out of the hold and charged nothing.
-2. **What failed, and the refusal of a third same act:** the four parts on every stop, and the refusal in step 3.
+1. **Built: stops outside the work at the tracker and the catch up** (yoyodyne-ifd.428.99.35): a tracker write or catch up whose retries ran out is kept out of the hold and charged nothing.
+2. **Built: what failed, and the refusal of a third same act.** The four parts are recorded on every stop and compared by one function (yoyodyne-ifd.428.99.5.1). A third repair or rerun decision, or a third continue through `run.recover`, on the same failure of one item is refused, naming the two earlier stops by run and stop time; it records and spends nothing (yoyodyne-ifd.428.99.5.2, in `internal/runstate/sameact.go`). Acts by the development manager and by the harness both count; a refused act, a rerun whose claim was given back, and an act whose result is unknown do not. Until decisions are bound to the stop they answer on the run record (slice 3), each act counts against the run's latest stop at or before it; a decision on a stop a later stop has replaced is already refused, so that is the stop the act answered. Once slice 3 lands, the count reads that binding instead.
 3. **The list worked out from run records** (slice 2, yoyodyne-ifd.428.99.3), then **decisions and waits on the run record** (slice 3, yoyodyne-ifd.428.99.4), then the small item that stops reading the logs.
 4. **The remaining `run.recover` actions:** repair, rerun, giving the item back and asking the Lead Product Manager, on slices 2 and 3; the unresolved hold becomes a wait that keeps the stop listed, as piece 4 of fewer lifecycle states.
-5. **The harness's own continues** while the development manager is unavailable, as piece 7 of forward progress, on pieces 2 and 4.
+5. **The harness's own continues** while the development manager is unavailable, as piece 7 of forward progress, on pieces 2 and 4. This includes refusing the harness's own continues under the rule of piece 2: today its continue after a silent provider session is counted toward the two but keeps only its own limit of one for each run, so across several runs of one item it could take a third continue on the same failure, and its continuations at the check step are not counted at all.
 6. **The provider window of thirty minutes,** and **the limit of fifteen minutes while holding the promotion lease,** with the lease given back and the state recorded.
 7. **The base commit run** after a second failure confined to untouched tests, with its warning report; then the count across runs and its dashboard entry; later, the same rule for checks on CI.
 
