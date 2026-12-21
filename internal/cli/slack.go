@@ -516,6 +516,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		Agents:                     agentEndpoints(resolved.Config),
 		UnknownResetPause:          resolved.Config.Execution.UsageLimitUnknownResetPause.Duration(),
 		FactoryStallAfter:          resolved.Config.Execution.FactoryStallAfter.Duration(),
+		ParkedStallAfter:           resolved.Config.Execution.GoalReviewIdleAfterInForce(),
 		CouldNotRunBeforeStatus:    resolved.Config.Execution.CouldNotRunBeforeStatus,
 		GateChecks:                 resolved.Config.GateCheckCommands(),
 		Capacity:                   resolved.Config.Execution.MaxConcurrentDevelopers,

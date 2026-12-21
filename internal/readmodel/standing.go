@@ -578,6 +578,11 @@ type Sources struct {
 	// how long no pull and no successful recurring pass may go before the
 	// factory is said to have stalled. Zero takes DefaultFactoryStallAfter.
 	FactoryStallAfter time.Duration
+	// ParkedStallAfter is execution.goal_review_idle_after as the caller read
+	// it: how long developer slots may have nothing to start in epic mode before
+	// epic work held only by parked items is said to have stalled the factory.
+	// Zero takes DefaultParkedStallAfter.
+	ParkedStallAfter time.Duration
 	// CouldNotRunBeforeStatus is execution.could_not_run_before_status as the
 	// caller read it: how many changes in a row a check has to have been unable
 	// to run on before the attention line says so. Zero takes
@@ -1772,6 +1777,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	needs = append(needs, readConversationsTurnTooLarge(sources)...)
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free, stall.Reason == ReasonOperatorHold)
+		// Epic work held only by parked items past the idle limit is a stall of
+		// the whole factory, said here and woken for (epicparked.go).
+		needs = append(needs, standing.settleParkedStall(sources, now)...)
 	}
 	// The same judgment of the named epics settles what the lists of stuck and
 	// unstartable work say of an idle session (emptyslotsepics.go), so they

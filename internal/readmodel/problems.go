@@ -150,6 +150,10 @@ func problemKindOf(a Attention) ProblemKind {
 		if a.CapacityHold != nil || a.ProviderHold != nil {
 			return ProblemDegraded
 		}
+	case AttentionHeldWork:
+		if a.parkedStall() != nil {
+			return ProblemStalled
+		}
 	}
 	return ProblemBlocked
 }

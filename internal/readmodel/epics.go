@@ -168,6 +168,9 @@ type Epics struct {
 	// FactoryWide is whether each kind of work that is allowed or not for the
 	// whole factory may start now.
 	FactoryWide []FactoryWideStart `json:"factory_wide,omitempty"`
+	// ParkedStall is the factory stalled on parked items that alone hold the
+	// epics' work, where it is (epicparked.go).
+	ParkedStall *EpicParkedStall `json:"parked_stall,omitempty"`
 	// ItemsProblem is why the items could not be counted, and NotStartedProblem
 	// why what was refused could not be read.
 	ItemsProblem      string `json:"items_problem,omitempty"`

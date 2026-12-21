@@ -188,7 +188,9 @@ Each review is recorded under the state root, in
 the newest three finished reviews keep what they said in full, so the record
 read at every pull stays small. A project whose Lead Product Manager has no
 recurring task runs no review, daily or idle. `execution.goal_review_idle_after`
-is the review's one key, and the development manager may change it.
+is the review's one key, and the development manager may change it. In epic
+mode the same limit says when work in the named epics held only by parked items
+has stalled the factory ([reading where things stand](../reading-where-things-stand.md)).
 
 | Key | What it says |
 | --- | --- |

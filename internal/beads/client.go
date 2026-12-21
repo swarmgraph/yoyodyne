@@ -101,6 +101,10 @@ type WorkItem struct {
 	// and it is a different question from the executor: this one says the work is
 	// not to be started now, not that no run could start it.
 	Parking domain.WorkItemParking
+	// ParkedAt is when the harness wrote the parking the item carries, and the
+	// zero time where it is not parked or was parked before the moment was
+	// written beside the reason.
+	ParkedAt time.Time
 	// Placement is the Lead Product Manager's record that this item goes first
 	// among work of its own priority, and nil where she made none. It is read
 	// through PlacedFirst, which says whether it still orders the item.
@@ -176,6 +180,12 @@ const executorKey = "yoyodyne_executor"
 // written the same way everything else here is written — one value set on the
 // item — rather than needing the tracker to forget a key.
 const parkedKey = "yoyodyne_parked"
+
+// parkedAtKey is when the parking under parkedKey was written, in RFC 3339 UTC.
+// It is written in the same invocation as every parking and every release, and
+// emptied with a release, so it always dates the parking the item carries. What
+// reads it says how long work has been held, which the reason alone cannot.
+const parkedAtKey = "yoyodyne_parked_at"
 
 // LandingKey is where the tracker records the revision the harness closed a
 // conversation-carried item on. It is metadata for the reason the parking is:
@@ -548,6 +558,8 @@ type Client struct {
 	Binary  string
 	Dir     string
 	Timeout time.Duration
+	// Now is the clock a parking is dated by (parkedAtKey); nil is time.Now.
+	Now func() time.Time
 	// readBack is how a claim confirms the clear of a stale blocked status. The
 	// zero value is the default bound; it is set only by this package's tests,
 	// which drive a clear that lands late and one that never lands without
@@ -1133,6 +1145,7 @@ func (c Client) Create(ctx context.Context, item NewWorkItem) (WorkItem, error) 
 	}
 	if parking := item.Parking.Reason(); parking != "" {
 		entries[parkedKey] = parking
+		entries[parkedAtKey] = c.parkedAt(item.Parking)
 	}
 	if item.Origin.Known() {
 		for key, value := range originEntries(item.Origin.Trimmed()) {
@@ -1253,7 +1266,7 @@ func (c Client) Update(ctx context.Context, id string, change WorkItemChange) (W
 	// releasing are one write with one shape. What matters afterwards is what the
 	// item reads as, and both an absent key and an empty one read as unparked.
 	if change.Parking != nil {
-		args = append(args, "--set-metadata="+parkedKey+"="+change.Parking.Reason())
+		args = append(args, "--set-metadata="+parkedKey+"="+change.Parking.Reason(), "--set-metadata="+parkedAtKey+"="+c.parkedAt(*change.Parking))
 	}
 	if change.Placement != nil {
 		value, err := change.Placement.encode()
@@ -2270,7 +2283,7 @@ func (c Client) Reopen(ctx context.Context, id, reason string, parking domain.Wo
 	}
 	item, err := c.writeItem(ctx, id, func(item WorkItem) bool {
 		return statusAndNoteLanded(statusOpen, reason)(item) && item.Parking.Reason() == parking.Reason()
-	}, "update", id, "--status=open", "--append-notes="+reason, "--set-metadata="+parkedKey+"="+parking.Reason(), "--json")
+	}, "update", id, "--status=open", "--append-notes="+reason, "--set-metadata="+parkedKey+"="+parking.Reason(), "--set-metadata="+parkedAtKey+"="+c.parkedAt(parking), "--json")
 	if err != nil {
 		return WorkItem{}, err
 	}
@@ -2749,6 +2762,9 @@ func convertWorkItemIn(raw rawWorkItem, writerZone *time.Location) (WorkItem, er
 	}
 	item.Executor = executorIn(raw.Metadata)
 	item.Parking = parkingIn(raw.Metadata)
+	if item.Parking.Parked() {
+		item.ParkedAt, _ = time.Parse(time.RFC3339, metadataString(raw.Metadata, parkedAtKey))
+	}
 	item.Placement = placementIn(raw.Metadata)
 	item.PassFirst = passFirstIn(raw.Metadata)
 	item.Landing = metadataString(raw.Metadata, LandingKey)
@@ -2765,6 +2781,19 @@ func convertWorkItemIn(raw rawWorkItem, writerZone *time.Location) (WorkItem, er
 
 // metadataString reads one string-valued metadata key, trimmed, and nothing
 // for a key that is absent or is not a string.
+// parkedAt is the value parkedAtKey takes with a parking: now, for a parking,
+// and nothing, for a release.
+func (c Client) parkedAt(parking domain.WorkItemParking) string {
+	if !parking.Parked() {
+		return ""
+	}
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	return now().UTC().Format(time.RFC3339)
+}
+
 func metadataString(metadata map[string]json.RawMessage, key string) string {
 	raw, present := metadata[key]
 	if !present {

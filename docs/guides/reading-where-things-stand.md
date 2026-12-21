@@ -355,6 +355,21 @@ has the rule.
   the stalled problems on the dashboard, as an `epic-step-not-taken` entry,
   with `yoyo epic send-back` named where the work moved up from another role.
 
+  Where every unfinished member of an open epic is parked, or waits through
+  blocking links only on parked items, and every other open epic is held the
+  same way or waits only on you, the epics' work moves only when the Lead
+  Product Manager releases one. Once developer slots have had nothing to start
+  for `execution.goal_review_idle_after` (30 minutes unless set), the factory
+  has stalled: the line says so in place of "not a problem", naming each
+  parked item by title and identifier with its parking reason, when it was
+  parked, how many members wait on it, and any item the reason names that has
+  closed since. The same stall is a `factory stalled on parked work` entry for
+  the Lead Product Manager on the needs line and among the stalled problems on
+  the dashboard, and her pass is woken for it. It clears at the first reading
+  after a developer run starts or the parked items are released. Parked work
+  that also waits on a step only a person can take is no stall; the line says
+  that step is the person's to take first.
+
   ```text
   Running (1 of 3 developer slots taken: 1 developing):
     …
