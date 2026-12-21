@@ -482,7 +482,7 @@ func (r Rerunner) Rerun(ctx context.Context, request RerunRequest) (RerunResult,
 	// trust, and so is what they decided it on. The reason this run records names
 	// that role, so both the decision and the words attributed to it come from the
 	// record the role wrote rather than from whoever asked for the carry-out.
-	decided, taken, decision, err := r.decided(entry)
+	decided, taken, decision, err := r.decided(entry, prior)
 	if err != nil {
 		return result, err
 	}
@@ -930,13 +930,18 @@ func stoppageIsOver(prior runstate.State, found triage.Found) error {
 // about some other run of it is refused here, and so is one whose standing
 // decision is a wait or an escalation rather than a re-run — a re-run started on
 // either would be attributed to a decision nobody made.
-func (r Rerunner) decided(entry triage.Entry) (decided runstate.TriageCounters, taken int, decision runstate.TriageDecision, err error) {
+//
+// The decision is read through runstate.DecisionAboutRun, from the stopped run's
+// own record first and the item's triage record otherwise. The budget it is
+// checked against is still the item's triage record's.
+func (r Rerunner) decided(entry triage.Entry, prior runstate.State) (decided runstate.TriageCounters, taken int, decision runstate.TriageDecision, err error) {
 	workItemID := entry.WorkItemID
 	counters, err := r.Decisions.Counters(workItemID)
 	if err != nil {
 		return runstate.TriageCounters{}, 0, runstate.TriageDecision{}, fmt.Errorf("read what triage has recorded about %s: %w", workItemID, err)
 	}
-	recorded, found := counters.DecisionOf(entry.RunID)
+	standing, found := runstate.DecisionAboutRun(prior, counters)
+	recorded := standing.TriageDecision
 	if !found {
 		// An item whose re-run was decided before decisions were durable is the one
 		// case where the budget says decided and the record says nothing, and it is
@@ -999,13 +1004,25 @@ func (r Rerunner) decided(entry triage.Entry) (decided runstate.TriageCounters, 
 // A replaced decision is refused as superseded. The refusal is recorded against
 // the decision this carry-out read, so it does not hold back the one that
 // replaced it.
+//
+// A decision on the stopped run's own record is recorded under the run's write
+// lock rather than the item's triage lock (runstate.Store.RecordStopDecision),
+// so one recorded there is found here when it came first but is not held off
+// while the claim is taken.
 func (r Rerunner) claimStanding(ctx context.Context, entry triage.Entry, read runstate.TriageDecision, claim runstate.Rerun) (runstate.Rerun, error) {
 	counters, release, err := r.Decisions.LockCounters(ctx, entry.WorkItemID)
 	if err != nil {
 		return runstate.Rerun{}, unspentRefusal(fmt.Errorf("lock what triage has recorded about %s to confirm the re-run decided about run %s still stands: %w", entry.WorkItemID, entry.RunID, err))
 	}
 	defer release()
-	standing, found := counters.DecisionOf(entry.RunID)
+	// The stopped run's own record is read again here too, since a decision on it
+	// can replace this one as well (runstate.DecisionAboutRun).
+	prior, err := r.Runs.Load(entry.RunID)
+	if err != nil {
+		return runstate.Rerun{}, unspentRefusal(fmt.Errorf("read run %s again to confirm the re-run decided about it still stands: %w", entry.RunID, err))
+	}
+	current, found := runstate.DecisionAboutRun(prior, counters)
+	standing := current.TriageDecision
 	if !found || standing.Decision != read.Decision || !standing.DecidedAt.Equal(read.DecidedAt) {
 		now := "nothing is recorded about it now"
 		if found {

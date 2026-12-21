@@ -10,7 +10,10 @@ package runstate
 // never overwrites it. StandingStopDecision is the one function that reads which
 // decision stands for a stop: the run's own list first, and the two older
 // records, the item's triage record and the docket's decision log, only for a
-// stop the run's list has no decision for.
+// stop the run's list has no decision for. DecisionAboutRun is the same
+// reading for the callers that carry a decision out and already hold the item's
+// triage record: the carry-out, re-run claims and replaced re-runs, and repair
+// continuation.
 //
 // The writers still write where they wrote before; moving them onto
 // RecordStopDecision is later work, and every reader is moved onto
@@ -351,6 +354,76 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 		return standing, true, nil
 	}
 	return StandingStopDecision{}, false, nil
+}
+
+// RunDecision is the decision standing about a run, in the shape the item's
+// triage record keeps one, as DecisionAboutRun reads it.
+type RunDecision struct {
+	TriageDecision
+	// Source is the record it was read from: the run's own record, or the item's
+	// triage record.
+	Source StopDecisionSource
+	// ID is the recorded decision's identifier, on a decision read from the run's
+	// own record; a decision from the item's triage record has none.
+	ID string
+}
+
+// OnRunRecord reports a decision read from the run's own record.
+func (d RunDecision) OnRunRecord() bool { return d.Source == StopDecisionOnRunRecord }
+
+// DecisionAboutRun is StandingStopDecision's reading for a caller that already
+// holds the item's triage record and acts on a decision rather than showing one:
+// the carry-out of repairs and re-runs, re-run claims and replaced re-runs, and
+// repair continuation. Those callers take the decision in the triage record's
+// shape and answer what is still to be carried out by their own guards, which
+// read the claims and continuations on the item's runs.
+//
+// The run's own record is read first, as StandingStopDecision reads it: the
+// latest decision it keeps answering the run's latest stop. Where it keeps none
+// for that stop, the latest decision about the run in either record is the one
+// that stands, so a decision the run's record keeps about an earlier stop is
+// not outranked by an older one on the item's record, and the callers' guards
+// find it carried out as they find an item-record decision carried out. A run
+// whose own record keeps no decision is read from the item's triage record
+// exactly as those callers read it before decisions were kept on the run
+// record (TriageCounters.DecisionOf), without the window StandingStopDecision
+// holds an older decision to, so that a decision held only there is acted on as
+// it always was.
+func DecisionAboutRun(run State, counters TriageCounters) (RunDecision, bool) {
+	if stop, stopped := run.LatestStop(); stopped {
+		if recorded, found := run.StopDecisionOf(stop); found {
+			return recorded.runDecision(run.RunID), true
+		}
+	}
+	itemDecision, fromItem := counters.DecisionOf(run.RunID)
+	if count := len(run.StopDecisions); count > 0 {
+		latest := run.StopDecisions[count-1]
+		if !fromItem || latest.DecidedAt.After(itemDecision.DecidedAt) {
+			return latest.runDecision(run.RunID), true
+		}
+	}
+	return RunDecision{TriageDecision: itemDecision, Source: StopDecisionOnItemRecord}, fromItem
+}
+
+// runDecision is the recorded decision in the triage record's shape. What a
+// repair grants is the attempts it names, which the triage record keeps as the
+// rounds it reserved.
+func (d RecordedStopDecision) runDecision(runID string) RunDecision {
+	return RunDecision{
+		TriageDecision: TriageDecision{
+			Decision:     d.Decision,
+			RunID:        strings.TrimSpace(runID),
+			Reason:       d.Reason,
+			DecidedBy:    d.DecidedBy,
+			Conversation: d.Conversation,
+			Turn:         d.Turn,
+			DecidedAt:    d.DecidedAt,
+			Rounds:       d.Attempts,
+			WaitsOn:      d.WaitsOn,
+		},
+		Source: StopDecisionOnRunRecord,
+		ID:     d.ID,
+	}
 }
 
 // stopWindow is when a decision about this stop can have been made: from the

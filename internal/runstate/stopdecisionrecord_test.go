@@ -187,3 +187,59 @@ func TestRecordingOnTheRunRecordIsHeldToTheStopDecisionCheck(t *testing.T) {
 		t.Fatalf("refused decisions left %+v on the record", got)
 	}
 }
+
+// counters is the item's triage record as the carry-out holds it.
+func counters(t *testing.T, run *listedRun) TriageCounters {
+	t.Helper()
+	read, err := run.runs.Triage().Counters(run.state.WorkItemID)
+	if err != nil {
+		t.Fatalf("Counters() error = %v", err)
+	}
+	return read
+}
+
+// The carry-out's reading takes a decision on the run's own record before one
+// on the item's triage record, and reads a run whose record keeps none exactly
+// as the item's record answers it: a decision there about an earlier stop
+// included, which the readers' own guards then find carried out.
+func TestTheCarryOutReadsTheRunRecordFirstAndTheItemRecordAsBefore(t *testing.T) {
+	t.Parallel()
+	run, stoppedAt := stoppedListedRun(t)
+	if _, decided := DecisionAboutRun(run.state, counters(t, run)); decided {
+		t.Fatalf("a run nobody decided about reads as decided")
+	}
+
+	recordOnItem(t, run, TriageDecisionRescope, stoppedAt.Add(10*time.Minute))
+	held := counters(t, run)
+	want, _ := held.DecisionOf(run.state.RunID)
+	read, decided := DecisionAboutRun(run.state, held)
+	if !decided || read.OnRunRecord() || read.TriageDecision != want {
+		t.Fatalf("read = %+v (decided %v), want the item record's decision exactly", read, decided)
+	}
+
+	recorded, _ := recordOnRun(t, run, TriageDecisionWait, "waiting for the tracker to answer", stoppedAt.Add(20*time.Minute))
+	recordOnItem(t, run, TriageDecisionEscalate, stoppedAt.Add(30*time.Minute))
+	read, decided = DecisionAboutRun(run.state, counters(t, run))
+	if !decided || !read.OnRunRecord() || read.ID != recorded.ID || read.Decision != TriageDecisionWait ||
+		read.RunID != run.state.RunID || read.Conversation != "chat-decisions" || !read.DecidedAt.Equal(recorded.DecidedAt) {
+		t.Fatalf("read = %+v (decided %v), want the wait on the run's record", read, decided)
+	}
+
+	// The run stops again. The run's record keeps a decision only about the first
+	// stop, and it is later than the item record's re-scope but earlier than its
+	// escalation, so the escalation is the latest about the run.
+	run.resume(t)
+	second := stoppedAt.Add(time.Hour)
+	run.stop(t, second, StopReviewBudget)
+	run.state = reload(t, run.runs, run.state.RunID)
+	read, decided = DecisionAboutRun(run.state, counters(t, run))
+	if !decided || read.OnRunRecord() || read.Decision != TriageDecisionEscalate {
+		t.Fatalf("after a second stop, read = %+v (decided %v), want the item record's later escalation", read, decided)
+	}
+	// Against an item record holding only the earlier re-scope, the run record's
+	// wait about the first stop is the latest about the run.
+	read, decided = DecisionAboutRun(run.state, held)
+	if !decided || !read.OnRunRecord() || read.ID != recorded.ID {
+		t.Fatalf("read = %+v (decided %v), want the run record's wait over the older re-scope", read, decided)
+	}
+}
