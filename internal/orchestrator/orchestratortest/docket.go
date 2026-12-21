@@ -68,6 +68,9 @@ func (d *StoreDocket) Apart() *StoreDocket {
 	return d
 }
 
+// TB is the test the docket reports its failures to.
+func (d *StoreDocket) TB() testing.TB { return d.t }
+
 // Bound reports the docket bound to a state root.
 func (d *StoreDocket) Bound() bool { return d.docket != nil }
 
@@ -90,25 +93,15 @@ func (d *StoreDocket) Runs() *runstate.Store {
 // Store is the durable docket itself.
 func (d *StoreDocket) Store() *runstate.DocketStore { return d.bound() }
 
-// Record writes each state as its run's record, creating it or replacing the
-// one there, so the docket lists the stops those records keep.
+// Record creates each state's run record, so the docket lists the stops those
+// records keep. A run already recorded is refused: a record changes only through
+// the run store's own updates, which a test makes itself.
 func (d *StoreDocket) Record(states ...runstate.State) {
 	d.t.Helper()
 	runs := d.Runs()
 	for _, state := range states {
-		stored, err := runs.Read(state.RunID)
-		switch {
-		case errors.Is(err, os.ErrNotExist):
-			if err := runs.Create(state); err != nil {
-				d.t.Fatalf("record run %s: %v", state.RunID, err)
-			}
-		case err != nil:
-			d.t.Fatalf("read run %s: %v", state.RunID, err)
-		default:
-			state.Revision, state.Routing = stored.Revision, stored.Routing
-			if err := runs.Save(state); err != nil {
-				d.t.Fatalf("record run %s again: %v", state.RunID, err)
-			}
+		if err := runs.Create(state); err != nil {
+			d.t.Fatalf("record run %s: %v", state.RunID, err)
 		}
 	}
 }

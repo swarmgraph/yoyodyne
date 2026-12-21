@@ -43,6 +43,28 @@ func ofClass(entries []triage.Entry, class triage.Class) []triage.Entry {
 	return kept
 }
 
+// recordRuns writes each state as its run's record in the docket's run store,
+// creating it or saving over the one there.
+func recordRuns(docket *storeDocket, states ...runstate.State) {
+	t := docket.TB()
+	t.Helper()
+	runs := docket.Runs()
+	for _, state := range states {
+		stored, err := runs.Read(state.RunID)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			docket.Record(state)
+		case err != nil:
+			t.Fatalf("read run %s: %v", state.RunID, err)
+		default:
+			state.Revision, state.Routing = stored.Revision, stored.Routing
+			if err := runs.Save(state); err != nil {
+				t.Fatalf("record run %s again: %v", state.RunID, err)
+			}
+		}
+	}
+}
+
 // newFailingDocket is a docket that refuses every line of one class.
 func newFailingDocket(t testing.TB, class triage.Class) *storeDocket {
 	docket := newStoreDocket(t)
@@ -128,7 +150,7 @@ var (
 // The states are written as the docket's run records as well, so what it lists
 // of their stops is worked out from those records as the harness works it out.
 func docketerDeciding(states []runstate.State, docket *storeDocket, decisions DocketDecisions, claimed DocketReruns) Docketer {
-	docket.Record(states...)
+	recordRuns(docket, states...)
 	return Docketer{
 		Docket:    docket,
 		Runs:      recordedRuns{states: states},
