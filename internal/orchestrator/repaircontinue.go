@@ -330,6 +330,11 @@ type RepairContinueResult struct {
 	// repair starts a fresh one on the preserved change, and is why it recorded
 	// none. Empty where the repair re-enters the session the run recorded.
 	FreshSession string `json:"fresh_session,omitempty"`
+	// KeptChange says the run stopped while its developer was still working,
+	// before any check or review judged its change, with the change kept
+	// (runstate.State.KeptChangeUnjudged), and is the stop the developer is
+	// handed with that change. The repair counts one attempt.
+	KeptChange string `json:"kept_change,omitempty"`
 	// RestoredSession is the developer session this re-entry put back on the
 	// run's record from its event log, where an earlier failed attempt had erased
 	// it from the record. Empty where nothing was restored.
@@ -558,6 +563,9 @@ func (c RepairContinuer) Continue(ctx context.Context, request RepairContinueReq
 		result.ResumesAt = runstate.PhaseIntegrating
 	}
 	result.FreshSession = freshSessionWhy(prior)
+	if !replay && !result.Stall && !result.Checks && prior.KeptChangeUnjudged() {
+		result.KeptChange = prior.KeptChangeSays()
+	}
 	// A continuation that invokes the developer invokes it on the backend the run
 	// recorded, so one this harness cannot start is refused here, before the
 	// grant is spent and with the run's session left on its record.
@@ -698,7 +706,7 @@ func (c RepairContinuer) Continue(ctx context.Context, request RepairContinueReq
 	if err := c.supersedeOnItem(ctx, item, prior, granted); err != nil {
 		return c.unconfirmedContinuation(ctx, result, err)
 	}
-	continued, err := c.supersedeOnRun(ctx, prior, granted, reason, result.Stall, result.FreshSession, replay)
+	continued, err := c.supersedeOnRun(ctx, prior, granted, reason, result.Stall, result.FreshSession, result.KeptChange, replay)
 	if capacity, taken := slotTakenMeanwhile(err); taken {
 		return c.slotTakenBeforeContinuing(ctx, result, capacity)
 	}
@@ -989,16 +997,16 @@ type repairGrant struct {
 	truncated bool
 }
 
-// says is the grant as the run's and the item's records state it, in the
-// decision's unit and in the run's: one grant, what it bought in attempts, and
-// how many of those this run is handed.
+// says is the grant as the run's and the item's records state it, in attempts
+// alone, the one unit a grant and its spending are counted in: what the
+// decision granted, and how many of those this run is handed.
 func (g repairGrant) says() string {
 	if g.decided < 1 {
 		return fmt.Sprintf("%d further repair attempt(s), which is what the item's record had left of every repair grant it was given, because this decision was recorded before a decision kept what its own grant was worth", g.attempts)
 	}
-	bought := fmt.Sprintf("one repair grant, which this decision bought for %d repair attempt(s)", g.decided)
+	bought := fmt.Sprintf("a repair of %d attempt(s), as this decision granted it", g.decided)
 	if g.truncated {
-		bought += ", all the review-round cap had room for"
+		bought += ", all the item had left"
 	}
 	if g.attempts < g.decided {
 		return fmt.Sprintf("%s, of which the run is handed %d further repair attempt(s), because that is all the item's record has left of every grant it was given", bought, g.attempts)
@@ -1204,7 +1212,7 @@ func continuableRepair(prior runstate.State, found triage.Found) error {
 	// preserved change instead (see freshSessionWhy). A stall or a check-stage
 	// continuation has nothing to hand a fresh developer, so it still needs the
 	// session it stopped in.
-	if prior.ProviderSessionID == "" && !(handedBackRepair(prior) && !prior.StoppedUnfinishedAtChecks()) {
+	if prior.ProviderSessionID == "" && !(handedBackRepair(prior) && !prior.StoppedUnfinishedAtChecks()) && !prior.KeptChangeUnjudged() {
 		return fmt.Errorf("run %s recorded no developer session, and no failure was returned about its change for a fresh developer to repair, so there is no attempt to carry on with", prior.RunID)
 	}
 	// A check a time limit left unfinished is run again only within the bounds
@@ -1214,6 +1222,14 @@ func continuableRepair(prior runstate.State, found triage.Found) error {
 	}
 	// A stall or a check-stage timeout owes the run the step the harness stopped,
 	// rather than a repair of a change nobody complained about.
+	// A run that stopped while its developer was still working, before any check
+	// or review judged its change, with the change kept, is repaired on that
+	// change: its first attempt hands the developer the kept change with the
+	// stop's reason and step, and the run goes on to its checks from there
+	// (docs/designs/stopped-runs-decisions.md, section 4).
+	if prior.KeptChangeUnjudged() && found.BranchThere && !continuableStall(prior) {
+		return nil
+	}
 	if !handedBackRepair(prior) && !continuableStall(prior) && !prior.StoppedUnfinishedAtChecks() {
 		// An approved change the forge did not merge is the case this is decided on
 		// most, and the record answers it the same way on every pass, so it is
@@ -1401,7 +1417,7 @@ func (c RepairContinuer) supersedeOnItem(ctx context.Context, item beads.WorkIte
 // a developer, and what it does first is bring the change up to date, which is
 // a lost race and costs nothing. The grant pays for what follows — a conflict
 // the replay hands the developer is repaired under it.
-func (c RepairContinuer) supersedeOnRun(ctx context.Context, prior runstate.State, granted repairGrant, reason string, stalled bool, fresh string, replay bool) (runstate.State, error) {
+func (c RepairContinuer) supersedeOnRun(ctx context.Context, prior runstate.State, granted repairGrant, reason string, stalled bool, fresh, kept string, replay bool) (runstate.State, error) {
 	continued := prior
 	// Also correct stale flags when a process restored and verified the checkout
 	// but died before its final save. Captured work still keeps its ref and sweep
@@ -1424,6 +1440,7 @@ func (c RepairContinuer) supersedeOnRun(ctx context.Context, prior runstate.Stat
 			Stall:                  stalled,
 			CheckStage:             prior.StoppedUnfinishedAtChecks(),
 			FreshSession:           fresh,
+			KeptChange:             kept,
 			DispatchPending:        true,
 			SuccessNotePending:     true,
 		})
@@ -1711,7 +1728,7 @@ func (result RepairContinueResult) Render() string {
 	case result.Decided < 1:
 		fmt.Fprintf(&rendered, "carried out %d further repair attempt(s), what the item's record had left, for a decision recorded before decisions kept what their grant was worth", result.Granted)
 	default:
-		fmt.Fprintf(&rendered, "carried out one repair grant, which the decision bought for %d repair attempt(s)", result.Decided)
+		fmt.Fprintf(&rendered, "carried out a repair of %d attempt(s), as the decision granted it", result.Decided)
 		if result.Truncated {
 			fmt.Fprint(&rendered, ", all the review-round cap had room for")
 		}

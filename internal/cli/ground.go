@@ -185,8 +185,14 @@ type conversationTriageBudgets struct {
 	clock  execution.Clock
 }
 
-func (b conversationTriageBudgets) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.RepairGrant, error) {
-	return b.store.GrantRepair(ctx, workItemID, decision, b.rounds, b.clock.Now(), b.caps)
+// GrantRepair records the development manager's repair of the attempts she
+// stated, or of the configured size where she stated none, and refuses one
+// larger than the item has left rather than cutting it.
+func (b conversationTriageBudgets) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error) {
+	if attempts < 1 {
+		attempts = b.rounds
+	}
+	return b.store.GrantRepairExactly(ctx, workItemID, decision, attempts, b.clock.Now(), b.caps)
 }
 
 func (b conversationTriageBudgets) RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
@@ -562,6 +568,15 @@ func conversationStoppages(parts components, role domain.AgentRole) chat.Stoppag
 		return nil
 	}
 	return conversationStoppedRuns{store: parts.store}
+}
+
+// conversationStopDecisions wires the check every decision answering a stop
+// passes before it is recorded (runstate.Store.CheckStopDecision).
+func conversationStopDecisions(parts components) chat.StopDecisions {
+	if parts.store == nil {
+		return nil
+	}
+	return parts.store
 }
 
 // conversationStops wires the hand that carries out a stop the development
