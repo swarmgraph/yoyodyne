@@ -40,7 +40,7 @@ func TestAutomaticStallContinuationKeepsUncommittedWorkBeyondTheTailWhileDelayed
 			unfinished := filepath.Join(s.WorktreePath, "half-done.txt")
 			const content = "the developer got this far before its stream went silent\n"
 			writeSweepFile(t, unfinished, content)
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			if _, err := docketerOver(nil, docket).RecordStoppedRun(s); err != nil {
 				t.Fatal(err)
 			}

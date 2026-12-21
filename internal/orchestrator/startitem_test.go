@@ -73,7 +73,7 @@ func (t *listingFailsTracker) List(context.Context, string) ([]beads.WorkItem, e
 // with the starter wired over them.
 type startHarness struct {
 	runs    *runstate.Store
-	docket  *memoryDocket
+	docket  *storeDocket
 	tracker *listingFailsTracker
 	mu      sync.Mutex
 	started []runstate.Selection
@@ -85,7 +85,7 @@ func newStartHarness(t *testing.T, items ...beads.WorkItem) *startHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &startHarness{runs: runs, docket: &memoryDocket{}, tracker: newListingFailsTracker(items...)}
+	return &startHarness{runs: runs, docket: newStoreDocket(t).Over(runs), tracker: newListingFailsTracker(items...)}
 }
 
 func readyOpenItem(id string) beads.WorkItem {
@@ -354,7 +354,7 @@ func TestAStartDecisionIsRefusedWithItsReason(t *testing.T) {
 		name    string
 		item    *beads.WorkItem
 		run     *runstate.State
-		docket  func(*memoryDocket)
+		docket  func(*storeDocket)
 		says    string
 		lasting bool
 	}{
@@ -365,16 +365,16 @@ func TestAStartDecisionIsRefusedWithItsReason(t *testing.T) {
 		{name: "labelled needs-design", item: &design, says: domain.NeedsDesignLabel, lasting: true},
 		{name: "waiting on linked work", item: &linked, says: "waits on unfinished work it is linked to: yoyodyne-blocker"},
 		{name: "a run in flight", run: &running, says: "is in flight"},
-		{name: "a stop waiting for her decision", run: &stopped, docket: func(d *memoryDocket) {
+		{name: "a stop waiting for her decision", run: &stopped, docket: func(d *storeDocket) {
 			if _, err := docketerOver(nil, d).RecordStoppedRun(stopped); err != nil {
 				t.Fatal(err)
 			}
 		}, says: "still waiting for her decision"},
-		{name: "held after a stopped run", run: &stopped, docket: func(d *memoryDocket) {
+		{name: "held after a stopped run", run: &stopped, docket: func(d *storeDocket) {
 			if _, err := docketerOver(nil, d).RecordStoppedRun(stopped); err != nil {
 				t.Fatal(err)
 			}
-			d.waitOn(triage.Key(triage.ClassStoppedRun, stopped.RunID), docketedNow, time.Now().Add(24*time.Hour))
+			d.WaitOn(triage.Key(triage.ClassStoppedRun, stopped.RunID), docketedNow, time.Now().Add(24*time.Hour))
 		}, says: "is held after the stop of run"},
 	}
 	for _, test := range cases {

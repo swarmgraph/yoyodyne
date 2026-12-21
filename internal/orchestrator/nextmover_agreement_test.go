@@ -84,7 +84,7 @@ func TestAnItemIsNeverGivenTwoNextMoversAcrossSurfaces(t *testing.T) {
 				counters: map[string]runstate.TriageCounters{docketedItem: ledger},
 			}
 
-			built, err := docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, recorded, recorded).Build()
+			built, err := docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), recorded, recorded).Build()
 			if err != nil {
 				t.Fatalf("Build() error = %v", err)
 			}
@@ -167,15 +167,15 @@ func TestAnApprovedChangeTheEnvironmentStoppedNamesTheHarnessOnBothSurfaces(t *t
 	// history, which is where a death that preserved its change reaches the
 	// development manager at all: the scan deliberately re-derives only the
 	// blockers, so that months of settled failures are not docketed in one build.
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding([]runstate.State{stopped}, docket, recorded, recorded)
 	if _, err := docketer.RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
-	if len(docket.entries) != 1 {
-		t.Fatalf("docket = %#v, want the one stoppage docketed", docket.entries)
+	if len(docket.Entries()) != 1 {
+		t.Fatalf("docket = %#v, want the one stoppage docketed", docket.Entries())
 	}
-	rendered := docket.entries[0].Render()
+	rendered := docket.Entries()[0].Render()
 	// A tracker that did not answer is resumed by the harness by itself, so the
 	// entry names the harness and no command for anybody to type.
 	if !strings.Contains(rendered, "Next mover: the harness") || !strings.Contains(rendered, "resumes it by itself") || strings.Contains(rendered, "yoyo triage resume") {
@@ -270,18 +270,18 @@ func TestAnApprovedChangeWhoseBranchIsGoneIsNeverSentToTheResume(t *testing.T) {
 			// is deleted, and the docket built for the development manager looks again.
 			repository := &orchestratortest.Survival{Survival: gitworktree.Survival{BranchExists: true, WorktreePresent: true}}
 
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			docketer := docketerDeciding([]runstate.State{stopped}, docket, recorded, recorded)
 			docketer.Remains = repository
 			if _, err := docketer.RecordStoppedRun(stopped); err != nil {
 				t.Fatalf("RecordStoppedRun() error = %v", err)
 			}
-			if len(docket.entries) != 1 {
-				t.Fatalf("docket = %#v, want the one stoppage docketed", docket.entries)
+			if len(docket.Entries()) != 1 {
+				t.Fatalf("docket = %#v, want the one stoppage docketed", docket.Entries())
 			}
 			// A tracker that did not answer is resumed by the harness by itself
 			// while the branch is there.
-			if before := docket.entries[0].Render(); !strings.Contains(before, "resumes it by itself") {
+			if before := docket.Entries()[0].Render(); !strings.Contains(before, "resumes it by itself") {
 				t.Fatalf("with its branch there the entry does not name the harness's own resumption:\n%s", before)
 			}
 			repository.Survival = test.survival
@@ -348,7 +348,7 @@ func TestAFinishMergeSetAsideIsSaidAlikeOnBothSurfaces(t *testing.T) {
 	}
 	recorded := &recordedDecisions{counters: map[string]runstate.TriageCounters{docketedItem: {}}}
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding([]runstate.State{stopped}, docket, recorded, recorded)
 	if _, err := docketer.RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)

@@ -34,7 +34,7 @@ func neverDocketedRun() runstate.State {
 func neverDocketedHarness(t *testing.T) *rerunHarness {
 	t.Helper()
 	harness := newRerunHarness(t, neverDocketedRun())
-	harness.docket = &memoryDocket{}
+	harness.docket = newStoreDocket(t)
 	return harness
 }
 

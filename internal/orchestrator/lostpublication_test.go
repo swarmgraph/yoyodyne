@@ -399,7 +399,7 @@ func TestAPromotionWithoutARequestIsDocketedAndCountedBeforeReconcileRuns(t *tes
 	t.Parallel()
 
 	fixture := newQueuedFixture(t)
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	outcome := fixture.run(t)
 	lost := loseThePublication(t, fixture)
 
@@ -633,7 +633,7 @@ func TestAReconciledMergeTheForgeRefusesIsDocketedForTriage(t *testing.T) {
 		t.Fatalf("publish failure = %q, merge drop = %#v; want the refusal recorded as a dropped merge", recovered.PublishFailure, recovered.MergeDrop)
 	}
 	// On the docket, keyed to the run and the request, carrying the refusal.
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	build, err := docketerOverStore(docket, fixture.store, docketConfig()).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)

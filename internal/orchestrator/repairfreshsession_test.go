@@ -234,7 +234,7 @@ func TestARepairOfASessionlessRunLandsTheChangeInAFreshSession(t *testing.T) {
 	if err := store.Save(stopped); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -356,7 +356,7 @@ func TestAHarnessContinuationKeepsTheSessionItContinuesUnder(t *testing.T) {
 	if !stalled.HarnessContinuesStall() {
 		t.Fatalf("run = %#v, want a stall the harness continues itself", stalled)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOverStore(docket, store, pipeline.Config)
 	if _, err := docketer.RecordStoppedRun(stalled); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)

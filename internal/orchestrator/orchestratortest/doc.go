@@ -1,7 +1,10 @@
 // Package orchestratortest holds the orchestrator tests' fakes of other
 // packages' interfaces: the tracker, the provider backend, the forge, the
 // pricing ledger, and worktree managers, including the specialized readings
-// and request records used by conversations, schedulers, and recovery.
+// and request records used by conversations, schedulers, and recovery. The one
+// thing here that is not a fake is the triage docket (StoreDocket): it is
+// runstate's own store, over real run records, so a test reads stopped work as
+// the harness lists it.
 //
 // They live here rather than in the orchestrator's own test files so that a
 // test package outside orchestrator can use them too. An in-package test

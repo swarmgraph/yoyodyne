@@ -22,6 +22,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // The check stage is bounded as a whole. Here is the 2026-09-19 shape with the
@@ -223,7 +224,7 @@ func TestAStageTheBoundStoppedIsContinuedAtItsChecksByTheHarnessChargingNothing(
 			}, approveVerdict)
 			commands := []string{"make fmtcheck", "make test", "make race", "make vet"}
 			clock := &steppingClock{now: time.Now().UTC().Add(time.Hour)}
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			build := func(takes map[string]time.Duration) (Pipeline, *timedChecks) {
 				pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, commands), provider)
 				checked := &timedChecks{clock: clock, takes: takes}
@@ -248,10 +249,10 @@ func TestAStageTheBoundStoppedIsContinuedAtItsChecksByTheHarnessChargingNothing(
 			}
 			// The stoppage is on the docket, saying load stopped it and that the harness
 			// is the one to move.
-			if len(docket.entries) != 1 || !docket.entries[0].HarnessContinuesChecks {
-				t.Fatalf("docket = %#v, want the stoppage docketed as one the harness continues (run error %v)", docket.entries, runErr)
+			if len(docket.Entries()) != 1 || !docket.Entries()[0].HarnessContinuesChecks {
+				t.Fatalf("docket = %#v, want the stoppage docketed as one the harness continues (run error %v)", docket.Entries(), runErr)
 			}
-			rendered := docket.entries[0].Render()
+			rendered := docket.Entries()[0].Render()
 			for _, want := range []string{"Check stage stopped by load", "not by the change", "the harness continues it itself", "Next mover: the harness", "make race"} {
 				if !strings.Contains(rendered, want) {
 					t.Fatalf("docket entry does not say %q:\n%s", want, rendered)
@@ -276,7 +277,7 @@ func TestAStageTheBoundStoppedIsContinuedAtItsChecksByTheHarnessChargingNothing(
 				// A docket recorded by the older implementation may advertise no
 				// continuation once cleanup marked the directory gone. Selection must
 				// re-read the standing obligation from the run.
-				docket.entries[0].HarnessContinuesChecks = false
+				docket.Entries()[0].HarnessContinuesChecks = false
 			}
 
 			// Load stays high: just as for fresh work, it does not prevent offering
@@ -369,7 +370,7 @@ func TestAStageTheBoundStoppedIsContinuedAtItsChecksByTheHarnessChargingNothing(
 			if !strings.Contains(tracker.Notes, "Continued at its checks") {
 				t.Fatalf("item notes do not record the continuation:\n%s", tracker.Notes)
 			}
-			if closure, closed := docket.closed[docket.entries[0].Key]; !closed || closure.Decision != continuedChecksDocketDecision {
+			if closure, closed := docket.Decision(docket.Entries()[0].Key); !closed || closure.Decision != continuedChecksDocketDecision {
 				t.Fatalf("docket closure = %#v, %t; want the entry closed as continued", closure, closed)
 			}
 		})
@@ -389,7 +390,7 @@ func TestADecidedCheckStageContinuationWithNoRepairAttemptsReachesTheChecks(t *t
 	}, approveVerdict)
 	commands := []string{"make fmtcheck", "make test", "make race", "make vet"}
 	clock := &steppingClock{now: time.Now().UTC().Add(time.Hour)}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	build := func(race time.Duration) (Pipeline, *timedChecks) {
 		pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, commands), provider)
 		checked := &timedChecks{clock: clock, takes: map[string]time.Duration{
@@ -482,7 +483,12 @@ func TestAStageTheHarnessCannotContinueIsHandedToTheDevelopmentManager(t *testin
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict)
 	clock := &steppingClock{now: time.Now().UTC().Add(time.Hour)}
-	docket := &memoryDocket{}
+	// Read from its lines alone, on a docket apart from the run records: put
+	// back by a fresh line after the harness's own closure, this stoppage is
+	// listed from its record as the one stop that closure settled, so a docket
+	// over the records shows it settled (stopped-run list piece 6, which retires
+	// the fresh line, lists it from the record instead).
+	docket := newStoreDocket(t).Apart()
 	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, []string{"make race"}), provider)
 	pipeline.Checks = checks.Runner{Process: &timedChecks{clock: clock, takes: map[string]time.Duration{"make race": 90 * time.Minute}}, Clock: clock, Timeout: 2 * time.Hour, StageTimeout: 30 * time.Minute}
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
@@ -516,9 +522,9 @@ func TestAStageTheHarnessCannotContinueIsHandedToTheDevelopmentManager(t *testin
 	}
 	// Docketed again after the harness closed its own entry, so the stoppage is
 	// a question again rather than one the closure answered.
-	latest := docket.entries[len(docket.entries)-1]
-	if closure, closed := docket.closed[latest.Key]; !closed || !latest.RecordedAt.After(closure.ClosedAt) || latest.HarnessContinuesChecks {
-		t.Fatalf("docket = %#v, closure %#v; want the stoppage docketed again, after the closure, as the development manager's", docket.entries, closure)
+	latest, _ := docket.Entry(triage.Key(triage.ClassStoppedRun, outcome.RunID))
+	if closure, closed := docket.Decision(latest.Key); !closed || !latest.RecordedAt.After(closure.ClosedAt) || latest.HarnessContinuesChecks {
+		t.Fatalf("docket = %#v, closure %#v; want the stoppage docketed again, after the closure, as the development manager's", docket.Entries(), closure)
 	}
 	if rendered := latest.Render(); strings.Contains(rendered, "Next mover: the harness") || !strings.Contains(rendered, "development manager's decision") {
 		t.Fatalf("re-docketed entry does not hand the stoppage to the development manager:\n%s", rendered)

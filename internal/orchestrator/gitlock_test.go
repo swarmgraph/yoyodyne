@@ -45,7 +45,7 @@ func TestALiveGitLockStopsAGrantedRoundAndGivesTheGrantBack(t *testing.T) {
 	}
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	if _, err := store.Triage().GrantRepair(context.Background(), tracker.Item.ID, triageDecided(runstate.TriageDecisionRepair, stopped.RunID), 2, docketedNow, environmentalCaps); err != nil {
 		t.Fatalf("GrantRepair() error = %v", err)
 	}

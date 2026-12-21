@@ -65,7 +65,7 @@ func newUnarmedHarness(t *testing.T) (*rearmHarness, *checksStub, DocketBuild) {
 	if !state.PublicationUnarmed() {
 		t.Fatalf("the fixture is not a publication nothing asked the forge to merge: %+v", state)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	build, err := docketerOverStore(docket, runs, rearmConfig()).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -246,7 +246,7 @@ func TestTheWatchHandsAnUnaskedPublicationBackForAFreshRun(t *testing.T) {
 	if stuckPublication(handedBack, docketedNow.Add(30*24*time.Hour), docketedTriage.StuckMergeAge.Duration()) {
 		t.Fatal("the handed-back publication would be docketed again on its age")
 	}
-	rebuilt, err := docketerOverStore(&memoryDocket{}, armed.runs, rearmConfig()).Build()
+	rebuilt, err := docketerOverStore(newStoreDocket(t), armed.runs, rearmConfig()).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}

@@ -65,7 +65,7 @@ func TestReconcileFinishesADroppedMergeSomebodyMadeByHand(t *testing.T) {
 	fixture := testharness.NewQueuedFixture(t)
 	outcome := fixture.Run(t)
 	fixture.Forge.DropQueuedMerge()
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	docketer := testharness.DocketerOverStore(docket, fixture.Store, config.Config{
 		Execution: config.Execution{IntegrationRetriesBeforeReconciliation: 1},
 		Triage:    testharness.DocketedTriage,

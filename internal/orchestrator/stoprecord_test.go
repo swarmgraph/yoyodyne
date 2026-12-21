@@ -57,7 +57,7 @@ func listedAfterStopping(t *testing.T, stop func(*runstate.State)) (triage.Entry
 	if len(stored.Stops) != 1 {
 		t.Fatalf("stops = %#v, want exactly one stop written", stored.Stops)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	cfg := config.Config{Triage: docketedTriage}
 	docketer := docketerOverStore(docket, store, cfg)
 	docketer.Clock = fixedClock{at: docketedNow}

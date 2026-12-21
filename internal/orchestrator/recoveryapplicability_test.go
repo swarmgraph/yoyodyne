@@ -65,7 +65,7 @@ func newSettledFixture(t *testing.T, status string) settledFixture {
 		triageDecided(runstate.TriageDecisionRepair, docketedRunID), 1, docketedNow, laterCaps); err != nil {
 		t.Fatalf("GrantRepair() error = %v", err)
 	}
-	harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
+	harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
 	// A closed item closed before the repair was decided, so that what these
 	// sequences turn on is the run's settled work; an item closed since the
 	// decision is set aside whatever settled it, which its own test covers.

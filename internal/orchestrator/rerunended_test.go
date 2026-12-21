@@ -23,7 +23,7 @@ func TestAReRunThatEndedUndocketedComesOutUndecidedOnTheDocket(t *testing.T) {
 	if _, _, err := first.Carry(context.Background(), theOneOutstanding(t, first)); err != nil {
 		t.Fatalf("Carry() error = %v", err)
 	}
-	harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRerun, docketedNow)
+	harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRerun, docketedNow)
 	claims, err := harness.reruns.Claimed(docketedItem)
 	if err != nil || len(claims) != 1 || claims[0].RunID == "" {
 		t.Fatalf("Claimed() = %#v, %v; want the one re-run claimed with its run", claims, err)

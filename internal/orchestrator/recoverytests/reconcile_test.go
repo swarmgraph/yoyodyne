@@ -489,7 +489,7 @@ func TestReconcileRecordsAStoppageSettledOntoAnAlreadyTerminalRun(t *testing.T) 
 	// The triage docket is the other surface a person triages from, and a build
 	// after this sweep reads the same record rather than the sweep's own copy of
 	// it.
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	build, err := testharness.DocketerOver([]runstate.State{settled}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)

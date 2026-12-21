@@ -331,7 +331,7 @@ func driveQueuedUpdate(t *testing.T, decide StartDecision) int {
 	fixture, forge, outcome := queuedOnProtectedTarget(t)
 	driftRemoteTarget(t, fixture.remote, "main")
 	forge.Reading = publish.CheckReading{Files: []string{"feature.txt"}, Passing: 3, BehindBy: 1, Failing: []publish.FailedCheck{{Name: "go test", Paths: []string{"internal/elsewhere/elsewhere_test.go"}}}}
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 	reconciler.StuckMergeAge, reconciler.MayStart, reconciler.HostsRuns = stuckLimit, decide, true
 	reconciler.Clock = sweepClock{now: outcome.PullRequest.QueuedAt.Add(time.Minute)}

@@ -274,7 +274,7 @@ func TestAnEscalationIsPutToTheDevelopmentManager(t *testing.T) {
 
 	state := escalatedState("run-escalated0000000000000000000", docketedItem)
 	judge := &standingJudge{judgment: Judgment{ConversationID: "chat-1", Decision: "escalate", Reason: "this needs replanning"}}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docket.RecordOnce(escalatedEntry(state)); err != nil {
 		t.Fatalf("RecordOnce() error = %v", err)
 	}
