@@ -11,6 +11,7 @@ package runstate
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -243,6 +244,14 @@ func (s *Store) CheckStopDecision(request StopDecisionRequest) (State, error) {
 		return State{}, fmt.Errorf("%q answers no stop, so it is not checked as a decision on one", decision)
 	}
 	state, err := s.Read(strings.TrimSpace(request.RunID))
+	if errors.Is(err, fs.ErrNotExist) {
+		// The binding and what the entry accepts are checked for an entry of a
+		// run that has a run record (docs/designs/stopped-runs-decisions.md,
+		// sections 2 and 3). A stop listed from its docket line alone, of a run
+		// whose record is gone, is still hers to decide, so only who decides is
+		// held to it and the decision goes on to be recorded as before.
+		return State{}, nil
+	}
 	if err != nil {
 		return State{}, fmt.Errorf("read run %s, whose stop the decision answers: %w", request.RunID, err)
 	}

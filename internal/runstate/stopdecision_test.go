@@ -453,3 +453,19 @@ func TestARerunIsNotOfferedOnARunNotYetEnded(t *testing.T) {
 		t.Fatalf("an ended run accepts %v, want a re-run", accepted)
 	}
 }
+
+// A stop listed from its docket line alone, of a run whose record is gone, is
+// still decided: only who decides is checked, and a decision naming no stop is
+// accepted, as it was recorded before decisions were bound to stops.
+func TestADecisionOnARunWhoseRecordIsGoneIsCheckedOnlyForWhoDecides(t *testing.T) {
+	t.Parallel()
+	run := newListedRun(t)
+	request := StopDecisionRequest{WorkItemID: run.state.WorkItemID, RunID: "run-fedcba9876543210fedcba9876543210", Decision: TriageDecisionWait, Decider: developmentManager}
+	if _, err := run.runs.CheckStopDecision(request); err != nil {
+		t.Fatalf("a decision on a run with no record left was refused: %v", err)
+	}
+	request.Decider = StopDecider{Role: domain.RoleProgramManager}
+	if _, err := run.runs.CheckStopDecision(request); err == nil || !strings.Contains(err.Error(), "only the development manager") {
+		t.Fatalf("a program manager's decision on a run with no record left = %v, want it refused as not hers", err)
+	}
+}
