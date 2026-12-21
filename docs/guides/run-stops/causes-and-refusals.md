@@ -99,21 +99,31 @@ current stop.
 
 A stop she has to decide is also marked `listed` as it is written, and the
 mark is never changed afterwards. That is a stop of a run that escalated or
-died before it took its item, whatever was kept; of a run that ended carrying a
-blocker; or, where the stop says the change was kept, of a run that died in its
-own process, was stopped unfinished at its checks, or was cancelled holding its
-item. A document run not yet handed to her and a run bringing in an outside
-file are never marked (`runstate.State.StopGoesOnTheList`). Which stops still
-get a stopped-run line on her list is the same rule less the escalations and
-the runs that died before they took their item
-(`runstate.State.StopListedAsStoppedRun`): those two are listed from the
-record as their own kinds. The index of run records names every run keeping a
-marked stop, and every run whose record says its publication is unfinished or
-carries a merge disagreement (a name it drops once the publication is
-finished), and her list reads those runs as well as the runs its lines name, so
-a marked stop or an unfinished publication is listed from the run's record even
-with no line. Stops written before the mark existed carry none and are listed
-only through their lines.
+died before it took its item, whatever was kept; of a run she stopped herself,
+whose stop carries her request (who asked, when, why, and the item doing its
+work instead where she named one), written by the run's worker in the same
+write; of a re-run the harness started from her decision, whose record names
+the stopped run it answers, that ended failed or out of time with no blocker
+and nothing integrated; of a run that ended carrying a blocker; or, where the
+stop says the change was kept, of a run that died in its own process, was
+stopped unfinished at its checks, or was cancelled holding its item. A document
+run not yet handed to her and a run bringing in an outside file are never
+marked (`runstate.State.StopGoesOnTheList`). Which stops still get a
+stopped-run line on her list is the same rule less the escalations, the runs
+that died before they took their item, the stops she asked for and the decided
+re-runs (`runstate.State.StopListedAsStoppedRun`): the first two are listed
+from the record as their own kinds, a stop she asked for gets only her
+decision written beside it, and a decided re-run still gets the line the
+docket's build writes for it. The index of run records names every run keeping
+a marked stop; every run whose record says its publication is unfinished or
+carries a merge disagreement; and every document run handed to her, or whose
+pull request is still open, until its publication finishes or is handed back
+to its owner. Her list reads those runs as well as the runs its lines name, so
+each is listed from the run's record even with no line, a document run where
+the docket's build would docket it, which tells whether a later attempt of the
+document is the latest or has landed from the index alone. Stops written before
+the mark existed carry none and are listed only through their lines, and so are
+re-runs started before their records named the stopped run.
 
 When the harness continues a run whose AI session went silent or ran out of
 its total budget, it clears the run's stop reason with the failure. Older

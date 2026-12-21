@@ -371,13 +371,15 @@ func (d Docketer) Build() (DocketBuild, error) {
 		return DocketBuild{}, fmt.Errorf("read the triage docket: %w", err)
 	}
 	already := docketStanding(docketed)
-	// A publication the listing works out from its run's record before any line
-	// is written for it can be decided from the listing alone. Its decision is
-	// what stands under its key, so the line this build would write, dated now,
-	// is not then read as an unfinished publication newer than that decision. A
-	// listing that cannot be read here is reported where the build reads it below.
+	// An entry the listing works out from its run's record before any line is
+	// written for it can be decided from the listing alone: a publication, a
+	// stop she decided herself, whose closure is written with no line, and any
+	// other stop listed from its record. Its decision is what stands under its
+	// key, so the line this build would write, dated now, is not then read as a
+	// stoppage newer than that decision. A listing that cannot be read here is
+	// reported where the build reads it below.
 	if listed, err := d.Docket.List(); err == nil {
-		alreadyDecidedPublications(already, listed)
+		alreadyDecidedFromRecords(already, listed)
 	}
 	now := d.now()
 	copies := documentCopiesOf(recorded)
@@ -591,12 +593,30 @@ func (d Docketer) lookAgain(entries []triage.Entry, recorded []runstate.State) {
 	}
 	for index := range entries {
 		d.lookAt(&entries[index], byID)
+		d.joinRequestedStop(&entries[index], byID)
 		// What was folded beneath the entry is decided from too, so it is looked at
 		// again as well.
 		for earlier := range entries[index].Earlier {
 			d.lookAt(&entries[index].Earlier[earlier], byID)
+			d.joinRequestedStop(&entries[index].Earlier[earlier], byID)
 		}
 	}
+}
+
+// joinRequestedStop puts the stop asked of a cancelled run onto its stopped-run
+// entry where the entry carries none: an entry the listing worked out from the
+// run's record, whose stop was written before stops carried the request, or for
+// a stop nobody decided (runstate's requestedStopOf). It is read from the store
+// of stop requests, as a line's entry was written with it.
+func (d Docketer) joinRequestedStop(entry *triage.Entry, byID map[string]runstate.State) {
+	if entry.Class != triage.ClassStoppedRun || entry.StopRequested != nil || entry.SetAside != nil {
+		return
+	}
+	state, known := byID[entry.RunID]
+	if !known || state.Status != runstate.StatusCancelled {
+		return
+	}
+	entry.StopRequested = d.requestedStop(state)
 }
 
 func (d Docketer) lookAt(entry *triage.Entry, byID map[string]runstate.State) {
@@ -761,13 +781,19 @@ func docketStanding(entries []triage.Entry) standingDocket {
 	return standing
 }
 
-// alreadyDecidedPublications adds to what is already docketed each publication
-// entry the listing shows decided under a key no line stands for, which is a
-// publication worked out from its run's record alone and decided before its line
-// was written (runstate's DocketStore.List).
-func alreadyDecidedPublications(already standingDocket, listed []triage.Entry) {
+// alreadyDecidedFromRecords adds to what is already docketed each key no line
+// stands for whose latest entry the listing shows decided: an entry worked out
+// from its run's record alone and decided before its line was written
+// (runstate's DocketStore.List). The listing puts each key's entries newest
+// first, so the first one met is the one the key stands at.
+func alreadyDecidedFromRecords(already standingDocket, listed []triage.Entry) {
+	seen := make(map[string]bool, len(listed))
 	for _, entry := range listed {
-		if entry.Class != triage.ClassPublication || entry.Closed == nil {
+		if seen[entry.Key] {
+			continue
+		}
+		seen[entry.Key] = true
+		if entry.Closed == nil {
 			continue
 		}
 		if _, lined := already[entry.Key]; !lined {
@@ -1130,6 +1156,13 @@ func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
 // why, rather than as a question put back to the person who already answered
 // it. The failure the run ended on is carried on the entry, because it is the
 // whole of what says why this run is not going on.
+//
+// Where the run's record carries her request on the stop it ended on
+// (runstate.State.StopCarriesItsRequest), the listing works the entry out from
+// that record, and only the closure is written; the entry's line is written as
+// before only where the listing does not show that stop, such as a record whose
+// final save did not land (docs/designs/stopped-runs-list.md, three more kinds
+// the docket build still writes lines for, point 3).
 func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopRequest) error {
 	if err := d.validate(); err != nil {
 		return err
@@ -1140,37 +1173,73 @@ func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopR
 	// the closure's: when she decided is on the item's triage record and in the
 	// stop request, and this is when the docket took the decided stoppage in.
 	at := d.now()
-	found := d.look(state)
-	entry, err := d.stoppedRunEntryCarrying(state, at, found, runstate.RecordFailure(state.Failure))
-	if err != nil {
-		return err
+	key := triage.Key(triage.ClassStoppedRun, state.RunID)
+	if !d.listedWithItsRequest(state, key) {
+		found := d.look(state)
+		entry, err := d.stoppedRunEntryCarrying(state, at, found, runstate.RecordFailure(state.Failure))
+		if err != nil {
+			return err
+		}
+		// The stop that ended the run, with the item doing its work instead where she
+		// named one: that is what says the item is superseded and by what, which is
+		// why the pull holds it while this run's change is preserved.
+		entry.StopRequested = &triage.RequestedStop{
+			By:           singleLine(request.StoppedBy(), triage.MaxMessageBytes),
+			At:           request.RequestedAt.UTC(),
+			Reason:       singleLine(strings.TrimSpace(request.Reason), triage.MaxMessageBytes),
+			Decision:     strings.TrimSpace(request.Decision),
+			Landed:       true,
+			SupersededBy: d.supersededBy(state),
+		}
+		if _, err := d.Docket.RecordOnce(entry); err != nil {
+			return err
+		}
 	}
-	// The stop that ended the run, with the item doing its work instead where she
-	// named one: that is what says the item is superseded and by what, which is
-	// why the pull holds it while this run's change is preserved.
-	entry.StopRequested = &triage.RequestedStop{
-		By:           singleLine(request.StoppedBy(), triage.MaxMessageBytes),
-		At:           request.RequestedAt.UTC(),
-		Reason:       singleLine(strings.TrimSpace(request.Reason), triage.MaxMessageBytes),
-		Decision:     strings.TrimSpace(request.Decision),
-		Landed:       true,
-		SupersededBy: d.supersededBy(state),
-	}
-	if _, err := d.Docket.RecordOnce(entry); err != nil {
-		return err
-	}
-	_, err = d.Docket.Close(triage.Closure{
+	_, err := d.Docket.Close(triage.Closure{
 		SchemaVersion: triage.ClosureSchemaVersion,
-		Key:           entry.Key,
-		ProductID:     entry.ProductID,
-		RunID:         entry.RunID,
-		WorkItemID:    entry.WorkItemID,
+		Key:           key,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
 		Decision:      strings.TrimSpace(request.Decision),
 		Reason:        singleLine(strings.TrimSpace(request.Reason), triage.MaxMessageBytes),
 		DecidedBy:     request.StoppedBy(),
 		ClosedAt:      at.UTC(),
 	})
 	return err
+}
+
+// listedWithItsRequest reports the docket's listing showing the stop state ended
+// on, worked out from its record with her request on it. A listing that cannot
+// be read shows nothing, so the line is written as before.
+func (d Docketer) listedWithItsRequest(state runstate.State, key string) bool {
+	if !state.StopCarriesItsRequest() || state.CompletedAt == nil {
+		return false
+	}
+	listed, err := d.Docket.List()
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(listed, func(entry triage.Entry) bool {
+		return entry.Key == key && entry.StopRequested != nil && entry.Stop != nil && entry.Stop.StoppedAt.Equal(*state.CompletedAt)
+	})
+}
+
+// askedStop is the development manager's request that state stop, as the run
+// carrying it out writes it on the record that ends it, with the item her
+// decision named as doing its work instead; nil for a stop she did not decide.
+// A docketer that is absent, or cannot read the item's triage record, names no
+// such item, and the request is still written.
+func (d *Docketer) askedStop(state runstate.State, request runstate.StopRequest) *runstate.AskedStop {
+	if strings.TrimSpace(request.Decision) == "" {
+		return nil
+	}
+	supersededBy := ""
+	if d != nil && d.Decisions != nil {
+		supersededBy = d.supersededBy(state)
+	}
+	asked := runstate.AskedStopOf(request, supersededBy)
+	return &asked
 }
 
 // RecordSetAsideRun dockets the run of a merge queue entry the development
@@ -2094,7 +2163,7 @@ func publicationDocketed(state runstate.State, already standingDocket) bool {
 // conversation's, which retries it or hands it back to its owner, so none of
 // them is docketed; see Pipeline.PublishDocument.
 func documentHandedOver(state runstate.State) bool {
-	return state.Document != nil && state.DocumentRetry != nil && state.DocumentRetry.HandedOver
+	return runstate.DocumentHandedOver(state)
 }
 
 func stoppedRun(state runstate.State) bool {

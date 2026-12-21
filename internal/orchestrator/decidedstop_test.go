@@ -25,12 +25,31 @@ import (
 // beside the run naming her. The run stops at its next boundary with its change
 // preserved, frees its slot, says who stopped it and why, and is docketed as a
 // stoppage already decided rather than one waiting on her.
+//
+// Where the docket sits beside the run records, as it does for a product, the
+// stop the store records carries her request and the entry is worked out from
+// the record with no line written; a docket that cannot see the record is given
+// the line as before (docs/designs/stopped-runs-list.md, three more kinds the
+// docket build still writes lines for, point 3).
 func TestAStopTheDevelopmentManagerDecidedEndsTheRunInFlightAsDecided(t *testing.T) {
 	t.Parallel()
+	for name, beside := range map[string]bool{"the docket beside the run records": true, "a docket apart from them": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			decidedStopEndsTheRun(t, beside)
+		})
+	}
+}
 
+func decidedStopEndsTheRun(t *testing.T, beside bool) {
 	const decidedBy = "the development manager in conversation chat-0123456789abcdef"
 	const reason = "superseded: the dashboard rewrite does this work (superseded by yoyodyne-ifd.398)"
-	repository, worktreeRoot, store := restartableFixture(t)
+	stateRoot := t.TempDir()
+	store, err := runstate.NewStore(stateRoot, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewStore() error = %v", err)
+	}
+	repository, worktreeRoot := pipelineRepository(t), filepath.Join(t.TempDir(), "worktrees")
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: docketedItem, Title: "Task", Status: "open"}}
 	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
 		if _, err := store.Triage().RecordDecision(context.Background(), docketedItem, runstate.TriageDecision{
@@ -59,7 +78,11 @@ func TestAStopTheDevelopmentManagerDecidedEndsTheRunInFlightAsDecided(t *testing
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict)
 	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, []string{"exit 0"}), provider)
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docketRoot := t.TempDir()
+	if beside {
+		docketRoot = stateRoot
+	}
+	docket, err := runstate.NewDocketStore(docketRoot, "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -92,6 +115,15 @@ func TestAStopTheDevelopmentManagerDecidedEndsTheRunInFlightAsDecided(t *testing
 	}
 	if stopped.StopClass != runstate.StopManager {
 		t.Fatalf("saved stop cause = %q, want manager-stop", stopped.StopClass)
+	}
+	// Her request is written on the stop that ended the run, in the same write,
+	// and the stop is marked for the list.
+	if latest, ok := stopped.LatestStop(); !ok || !latest.Listed || latest.Requested == nil || latest.Requested.By != decidedBy ||
+		latest.Requested.SupersededBy != "yoyodyne-ifd.398" || latest.Requested.Decision != runstate.TriageDecisionStop {
+		t.Fatalf("stops = %+v, want the stop marked and carrying her request", stopped.Stops)
+	}
+	if lines, err := docket.Lines(); err != nil || len(lines) != map[bool]int{true: 0, false: 1}[beside] {
+		t.Fatalf("docket lines = %+v, %v; want a line only where the docket cannot see the run's record", lines, err)
 	}
 	if stopped.WorktreeRemoved || stopped.BranchRemoved {
 		t.Fatalf("stopped state = %#v, want the artifacts preserved", stopped)

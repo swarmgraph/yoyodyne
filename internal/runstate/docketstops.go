@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
@@ -250,7 +251,28 @@ func stopEntry(state State, stop RunStop) triage.Entry {
 	if strings.TrimSpace(entry.Failure) == "" {
 		entry.StopUnrecorded = "the run's record kept no words of its own for this stop beyond its reason, " + string(stop.Reason)
 	}
+	entry.StopRequested = requestedStopOf(stop)
 	return entry
+}
+
+// requestedStopOf is the development manager's request that the run stop, as
+// the stop that carried it out keeps it (RunStop.Requested), in the shape an
+// entry carries it, and nil for any other stop. A cancelled run whose stop
+// carries no request has it joined by the docket's build from the store of
+// stop requests.
+func requestedStopOf(stop RunStop) *triage.RequestedStop {
+	asked := stop.Requested
+	if asked == nil {
+		return nil
+	}
+	return &triage.RequestedStop{
+		By:           oneline.Bound(asked.By, triage.MaxMessageBytes),
+		At:           asked.At.UTC(),
+		Reason:       oneline.Bound(asked.Reason, triage.MaxMessageBytes),
+		Decision:     asked.Decision,
+		Landed:       true,
+		SupersededBy: asked.SupersededBy,
+	}
 }
 
 // stopCountersUnread is what an entry worked out from a run record says of its
@@ -310,7 +332,9 @@ func (s *Store) runsForTheDocket() ([]State, []unreadableListedRun, error) {
 	}
 	var states []State
 	var unreadable []unreadableListedRun
-	for _, runID := range chosenBy(index, func(entry runIndexEntry) bool { return entry.ListedStops || entry.Publication }) {
+	for _, runID := range chosenBy(index, func(entry runIndexEntry) bool {
+		return entry.ListedStops || entry.Publication || entry.DocumentListed
+	}) {
 		state, err := s.Read(runID)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -321,7 +345,7 @@ func (s *Store) runsForTheDocket() ([]State, []unreadableListedRun, error) {
 			if at.IsZero() {
 				at = entry.StartedAt
 			}
-			unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: entry.WorkItemID, PublicationOnly: !entry.ListedStops,
+			unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: entry.WorkItemID, PublicationOnly: !entry.ListedStops && !entry.DocumentListed,
 				Says: unreadableRecordSays(runID, err.Error()), At: at})
 			continue
 		}
@@ -329,14 +353,14 @@ func (s *Store) runsForTheDocket() ([]State, []unreadableListedRun, error) {
 	}
 	ids := make([]string, 0, len(index.Unreadable))
 	for runID, left := range index.Unreadable {
-		if left.ListedStops || left.Publication {
+		if left.ListedStops || left.Publication || left.DocumentListed {
 			ids = append(ids, runID)
 		}
 	}
 	sort.Strings(ids)
 	for _, runID := range ids {
 		left := index.Unreadable[runID]
-		unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: left.WorkItemID, PublicationOnly: !left.ListedStops,
+		unreadable = append(unreadable, unreadableListedRun{RunID: runID, WorkItemID: left.WorkItemID, PublicationOnly: !left.ListedStops && !left.DocumentListed,
 			Says: unreadableRecordSays(runID, left.Reason), At: left.Modified.UTC()})
 	}
 	return states, unreadable, nil
