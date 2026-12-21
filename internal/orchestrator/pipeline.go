@@ -9615,17 +9615,11 @@ func (a *activeRun) escalate(ctx context.Context) (Outcome, error) {
 	a.outcome.WorktreePath = a.state.WorktreePath
 	a.outcome.BaseCommit = a.state.BaseCommit
 	a.outcome.ProviderSessionID = a.state.ProviderSessionID
-	// Docketed after the terminal write, exactly as a stoppage is, so the entry a
-	// development manager reads describes a run whose record already says how it
-	// ended. A write that failed fails the run: an escalation nobody was told is
-	// the silence the whole verb exists to end, and a failed run at least says so
-	// where somebody is looking — and dockets itself as a preserved death, since
-	// the worktree and the branch are still standing.
-	if p.Docket != nil {
-		if _, err := p.Docket.RecordEscalation(a.state); err != nil {
-			return a.fail(fmt.Errorf("docket the escalation this run raised: %w", err), runstate.StatusFailed)
-		}
-	}
+	// The terminal write above is what puts the escalation on the development
+	// manager's list: the store marks the stop it records, and the list is worked
+	// out from the record, so no docket line is written for it
+	// (docs/designs/stopped-runs-list.md). A save that failed fails the run, so an
+	// escalation nobody was told says so as a failed run.
 	return a.outcome, nil
 }
 
@@ -10003,15 +9997,11 @@ func (a *activeRun) fail(cause error, status runstate.Status) (Outcome, error) {
 		if _, err := a.pipeline.Docket.RecordStoppedRun(a.state); err != nil {
 			cause = errors.Join(cause, fmt.Errorf("docket the stopped run: %w", err))
 		}
-		// And the one failure that leaves nothing at all behind. A run that died
-		// before it claimed its item has no blocker and no branch, so every other
-		// rule that decides a failure is worth somebody's attention reads it as
-		// nothing having happened — which is how twenty-nine dispatches of one item
-		// died in twenty hours with no surface saying so.
-		if _, err := a.pipeline.Docket.RecordUnstartedRun(a.state); err != nil {
-			cause = errors.Join(cause, fmt.Errorf("docket the run that died before it started: %w", err))
-		}
 	}
+	// A run that died before it claimed its item is put on the list by the
+	// terminal write alone: the store marks its stop and the list is worked out
+	// from the record, so no docket line is written for it
+	// (docs/designs/stopped-runs-list.md).
 	// A failed attempt spent real money, so it is priced exactly as a successful
 	// one is. An item priced only by the run that finished it would be recorded
 	// at less than it cost, which is the whole reason the price is per item.

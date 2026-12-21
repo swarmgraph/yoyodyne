@@ -143,7 +143,7 @@ func TestARaiseAmendedAndReleasedIsRunAgainFromItsPreservedChange(t *testing.T) 
 	t.Parallel()
 
 	raised := raiseAnItem(t)
-	entry := onlyDocketed(t, raised.docket)
+	entry := onlyDocketed(t, raised.pipeline.Docket, raised.docket)
 	if entry.Class != triage.ClassEscalation || entry.RunID != raised.raised.RunID {
 		t.Fatalf("entry = %#v, want the raise on the docket", entry)
 	}

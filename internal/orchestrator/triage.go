@@ -37,15 +37,19 @@ package orchestrator
 // A fourth stops before that: a dispatch that died before it could take its item.
 // It is the one failure that leaves nothing at all — no blocker on the item, no
 // worktree, no branch — so every rule above reads it as nothing having happened,
-// and until RecordUnstartedRun existed it reached no surface anybody looks at.
+// and until it was put on the list it reached no surface anybody looks at.
 // That is how one item was dispatched twenty-nine times in twenty hours, dying at
 // the claim each time, with the harness's next-mover line saying only that
-// nothing was recorded for anybody to decide.
+// nothing was recorded for anybody to decide. A run that has a record is listed
+// from that record (runstate's DocketStore.List), so no line is written for it
+// here; RecordUnstartedAttempt writes the line for an attempt that never became
+// a run, which has no record to list it from.
 //
 // A fifth is not a thing that stopped but somebody saying it should. A developer
 // or a reviewer that finds the work item unmeetable as written escalates in the
-// round it reached, and RecordEscalation dockets that judgement the moment the
-// run ends on it. It is docketed rather than only recorded because what it needs
+// round it reached, and the run's terminal write marks that stop for the list
+// (runstate.State.StopGoesOnTheList), which lists it from the run's record with
+// no line written. It is listed rather than only recorded because what it needs
 // is the same thing the other three need — the development manager deciding — and
 // because the alternative it replaces is the expensive one: a role with no cheap
 // way to say "this cannot work" spends repair rounds against a wall, or spends
@@ -1345,60 +1349,6 @@ func (d Docketer) SettlePublication(state runstate.State, reason string) (int, e
 	return closed, errors.Join(problems...)
 }
 
-// RecordUnstartedRun dockets one run that died before it claimed its work item,
-// at the moment it ended. It reports whether this call is what created the entry,
-// so a caller can tell docketing a death from finding it already docketed.
-//
-// It is separate from RecordStoppedRun because the two describe opposite
-// situations. A stopped run left a change on a branch and holds its item; this
-// one took nothing, cut nothing, and left the item exactly as it found it, so
-// what a development manager decides about it is about the dispatch. Deciding
-// them from one entry would mean an entry that says neither.
-//
-// A run that got as far as claiming dockets nothing here and is not an error,
-// which is nearly every run.
-func (d Docketer) RecordUnstartedRun(state runstate.State) (bool, error) {
-	if err := d.validate(); err != nil {
-		return false, err
-	}
-	if !unstartedRun(state) {
-		return false, nil
-	}
-	entry, err := d.unstartedRunEntry(state, d.now())
-	if err != nil {
-		return false, err
-	}
-	return d.Docket.RecordOnce(entry)
-}
-
-// RecordEscalation dockets one run that ended with a role saying the work item
-// cannot be met as it stands, at the moment it ended. It reports whether this
-// call is what created the entry, so a caller can tell docketing an escalation
-// from finding it already docketed.
-//
-// It is separate from RecordStoppedRun because the two are separate facts and
-// only one of them is a stoppage. A stopped run spent its budget failing and
-// carries a durable blocker; an escalated run ended in the review it was raised
-// in and charged the item no round for it, integrated nothing, carries no
-// blocker, and left its item parked. A single
-// entry that had to describe both would say neither.
-//
-// A run nobody escalated dockets nothing and is not an error, which is nearly
-// every run.
-func (d Docketer) RecordEscalation(state runstate.State) (bool, error) {
-	if err := d.validate(); err != nil {
-		return false, err
-	}
-	if !state.Escalated() {
-		return false, nil
-	}
-	entry, err := d.escalationEntry(state, d.now())
-	if err != nil {
-		return false, err
-	}
-	return d.Docket.RecordOnce(entry)
-}
-
 // RecordUnreadyItem dockets one item dispatch declined to start because the tree
 // does not meet a prerequisite it states. It reports whether this call is what
 // created the entry, so a caller can tell docketing a finding from finding it
@@ -1828,8 +1778,8 @@ type UnstartedAttempt struct {
 // docketed — which for a session meeting the same failure twice is the second
 // one.
 //
-// It is separate from RecordUnstartedRun because the two are made from opposite
-// evidence. That one is made from a run record whose run never claimed; this one
+// It is separate from a run that died before it claimed its item, which the
+// list works out from that run's record and writes no line for; this one
 // exists precisely because there is no record to make anything from, so it takes
 // what the dispatching process holds and is the only thing that can write it
 // down. An attempt that reached a reservation dockets nothing here and is not an
@@ -1929,15 +1879,11 @@ func (d Docketer) unreadyEntry(item beads.WorkItem, unmet []readiness.Unmet, now
 
 // entriesFor is what one run record contributes to the docket, leaving out
 // what is already on it. A run can contribute more than one: a stoppage is about
-// the run, an escalation is about the item, and a stuck publication is about what
-// the forge did with its work.
+// the run, and a stuck publication is about what the forge did with its work.
 //
-// The escalation is re-derived by this scan where a preserved death is not, and
-// the difference is what each is read from. An escalation is a word a role wrote
-// into the run's own record, so it stands on that record forever and re-deriving
-// it costs nothing: a run that carried one always did, and no record written
-// before the verb existed can carry it. So an escalation whose docket write
-// failed as the run ended is picked up by the next scan, exactly as a blocker is.
+// An escalation contributes no line: the run's terminal write marks its stop,
+// and the list works it out from the record (runstate's DocketStore.List). A
+// line written for one before that is still read where no record keeps the stop.
 //
 // A document run contributes only its stoppage, and only once it is the
 // development manager's to decide; see documentdocket.go.
@@ -1957,7 +1903,11 @@ func (d Docketer) entriesFor(state runstate.State, now time.Time, already standi
 	}
 	var entries []triage.Entry
 	var problems []error
-	if stoppedRun(state) && already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
+	// A run that escalated, or died before it took its item, gets no stopped-run
+	// line either, whatever blocker it carries: its stop is listed from its record
+	// as its own kinds (runstate's StopListedAsStoppedRun, recordedKinds).
+	if stoppedRun(state) && !state.Escalated() && !state.DiedBeforeClaiming() &&
+		already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
 		entry, err := d.stoppedRunEntry(state, now, d.look(state))
 		if err != nil {
 			problems = append(problems, err)
@@ -1967,17 +1917,6 @@ func (d Docketer) entriesFor(state runstate.State, now time.Time, already standi
 	}
 	if landedLeavingEnvironments(state) && already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
 		entry, err := d.environmentsLeftEntry(state, now)
-		if err != nil {
-			problems = append(problems, err)
-		} else {
-			entries = append(entries, entry)
-		}
-	}
-	// A settled escalation counts as docketed whatever was decided, as a
-	// publication does: the word stands on the run's record forever, so there is
-	// no later moment for a second escalation of the same run to be measured by.
-	if _, docketed := already[triage.Key(triage.ClassEscalation, state.RunID)]; state.Escalated() && !docketed {
-		entry, err := d.escalationEntry(state, now)
 		if err != nil {
 			problems = append(problems, err)
 		} else {
@@ -2226,38 +2165,6 @@ func diedHolding(state runstate.State, found triage.Found) bool {
 	return state.DiedInItsOwnProcess() && found.Holds()
 }
 
-// unstartedRun reports a run that died before it took its work item.
-//
-// This was the one way a run could fail and reach nobody. Every other stoppage is
-// docketed off something the failure left behind — a durable blocker on the item,
-// or a change preserved on a branch — and a dispatch that dies at the claim has
-// neither: the item is untouched, so nothing wrote a blocker on it, and no
-// worktree was cut, so preservedDeath's artifacts test is false. The run's own
-// record said what happened and no surface the development manager reads did.
-// yoyodyne-ifd.285 was dispatched twenty-nine times between 2026-09-06 18:43 and
-// 2026-09-07 14:44 that way, each run dying on the same three words.
-//
-// What narrows it is the record's own reading of the same fact, which is asked
-// rather than derived again here: the two rules that say the claim was never
-// made, the status that says the run died rather than being stopped, and the
-// failure without which an entry says nothing anybody can act on. See
-// runstate.State.DiedBeforeClaiming.
-//
-// # Why only where the death happens
-//
-// This is asked as a run ends and never by the scan that walks the recorded
-// history, for preservedDeath's reason and for a sharper one of its own. The
-// claim time is a field yoyodyne-ifd.338 added, so every run recorded before it
-// reads as unclaimed however far it actually got; a scan that re-derived this
-// would docket a decade of settled failures in one build and bury the entries the
-// development manager is there to decide about. What that costs is the same trade
-// preservedDeath makes: a death whose docket write fails is reported by the run
-// that could not write it, and nothing about the item is lost, because there was
-// never anything to lose.
-func unstartedRun(state runstate.State) bool {
-	return state.DiedBeforeClaiming()
-}
-
 // stuckPublication reports an approved publication that did not finish and is
 // not going to without somebody looking at it (runstate.PublicationStuck).
 func stuckPublication(state runstate.State, now time.Time, stuckMergeAge time.Duration) bool {
@@ -2401,41 +2308,6 @@ func resumesAtOf(state runstate.State) string {
 		return ""
 	}
 	return string(state.Phase)
-}
-
-// unstartedRunEntry is one dispatch that died before it took its item, as the
-// development manager reads it: the record's account (runstate.UnstartedRunEntry)
-// with the item's counters, which say what the item can still afford once
-// somebody works out why the dispatch could not start.
-func (d Docketer) unstartedRunEntry(state runstate.State, now time.Time) (triage.Entry, error) {
-	counters, err := d.recordedCounters(state, publicationRearms{})
-	if err != nil {
-		return triage.Entry{}, err
-	}
-	entry := runstate.UnstartedRunEntry(state, now)
-	entry.Counters = counters
-	if err := entry.Validate(); err != nil {
-		return triage.Entry{}, fmt.Errorf("docket the death of run %s before it claimed %s: %w", state.RunID, state.WorkItemID, err)
-	}
-	return entry, nil
-}
-
-// escalationEntry is one role's judgement that the item cannot be met, as the
-// development manager reads it: the record's account (runstate.EscalationEntry)
-// with what the repository still holds of the change and the item's counters,
-// which say what the item can still afford whatever she decides.
-func (d Docketer) escalationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
-	counters, err := d.recordedCounters(state, publicationRearms{})
-	if err != nil {
-		return triage.Entry{}, err
-	}
-	entry := runstate.EscalationEntry(state, now)
-	entry.Artifacts = lookedAt(state, d.look(state))
-	entry.Counters = counters
-	if err := entry.Validate(); err != nil {
-		return triage.Entry{}, fmt.Errorf("docket the escalation raised by run %s: %w", state.RunID, err)
-	}
-	return entry, nil
 }
 
 func (d Docketer) publicationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
