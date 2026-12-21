@@ -140,7 +140,7 @@ func TestClientReopensAnItemAndVerifiesTheStatusAndParkingItApplied(t *testing.T
 	reason := "run-1 landed evidence and did not discharge this item"
 	parking := domain.WorkItemParking("parked by run-1, which found the design it needs has not landed")
 	runner := &fakeRunner{responses: []string{reopenedItemJSON("open", reason, string(parking))}}
-	client := Client{Runner: runner, Binary: "bd-test", Dir: "/repo"}
+	client := Client{Runner: runner, Binary: "bd-test", Dir: "/repo", Now: func() time.Time { return time.Date(2026, 12, 20, 17, 52, 0, 0, time.UTC) }}
 	item, err := client.Reopen(context.Background(), "yoyodyne-1", reason, parking)
 	if err != nil {
 		t.Fatalf("Reopen() error = %v", err)
@@ -152,7 +152,7 @@ func TestClientReopensAnItemAndVerifiesTheStatusAndParkingItApplied(t *testing.T
 	// them the item is open and unparked, which is exactly when a watch session
 	// polling the queue pulls it.
 	wantArgs := [][]string{{"update", "yoyodyne-1", "--status=open", "--append-notes=" + FrameNote(reason),
-		"--set-metadata=yoyodyne_parked=" + string(parking), "--json"}}
+		"--set-metadata=yoyodyne_parked=" + string(parking), "--set-metadata=yoyodyne_parked_at=2026-12-20T17:52:00Z", "--json"}}
 	if !reflect.DeepEqual(runner.args, wantArgs) {
 		t.Fatalf("bd args = %#v, want %#v", runner.args, wantArgs)
 	}
@@ -1226,20 +1226,22 @@ func TestAParkingIsWrittenWhereSelectionCanReadItAndReleasedTheSameWay(t *testin
 	t.Parallel()
 
 	const reason = "off the critical path by the scope decision"
+	parkedAt := time.Date(2026, 12, 20, 17, 52, 0, 0, time.UTC)
+	clock := func() time.Time { return parkedAt }
 	created := `{"id":"yoyodyne-ifd.6","title":"The thin Codex backend","description":"d",
-	             "status":"open","priority":4,"issue_type":"task","metadata":{"yoyodyne_parked":"` + reason + `"}}`
+	             "status":"open","priority":4,"issue_type":"task","metadata":{"yoyodyne_parked":"` + reason + `","yoyodyne_parked_at":"2026-12-20T17:52:00Z"}}`
 	runner := &fakeRunner{responses: []string{created}}
-	item, err := (Client{Runner: runner, Binary: "bd-test", Dir: "/repo"}).Create(context.Background(), NewWorkItem{
+	item, err := (Client{Runner: runner, Binary: "bd-test", Dir: "/repo", Now: clock}).Create(context.Background(), NewWorkItem{
 		Title: "The thin Codex backend", Description: "d", Type: "task", Parking: reason,
 	})
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
-	if !slices.Contains(runner.args[0], `--metadata={"yoyodyne_parked":"`+reason+`"}`) {
-		t.Fatalf("the creation carried no parking: %#v", runner.args[0])
+	if !slices.Contains(runner.args[0], `--metadata={"yoyodyne_parked":"`+reason+`","yoyodyne_parked_at":"2026-12-20T17:52:00Z"}`) {
+		t.Fatalf("the creation carried no dated parking: %#v", runner.args[0])
 	}
-	if !item.Parking.Parked() || item.Parking.Reason() != reason {
-		t.Fatalf("Create() parking = %q, want the reason read back", item.Parking)
+	if !item.Parking.Parked() || item.Parking.Reason() != reason || !item.ParkedAt.Equal(parkedAt) {
+		t.Fatalf("Create() parking = %q at %v, want the reason and its moment read back", item.Parking, item.ParkedAt)
 	}
 
 	// The queue is older than the marker, so work already admitted acquires one by
@@ -1248,11 +1250,11 @@ func TestAParkingIsWrittenWhereSelectionCanReadItAndReleasedTheSameWay(t *testin
 		`[{"id":"yoyodyne-ifd.6","title":"t","status":"open","priority":4,"issue_type":"task","metadata":{"yoyodyne_parked":"` + reason + `"}}]`,
 	}}
 	parking := domain.WorkItemParking(reason)
-	if _, err := (Client{Runner: parked}).Update(context.Background(), "yoyodyne-ifd.6", WorkItemChange{Parking: &parking}); err != nil {
+	if _, err := (Client{Runner: parked, Now: clock}).Update(context.Background(), "yoyodyne-ifd.6", WorkItemChange{Parking: &parking}); err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
-	if !slices.Contains(parked.args[0], "--set-metadata=yoyodyne_parked="+reason) {
-		t.Fatalf("the update carried no parking: %#v", parked.args[0])
+	if !slices.Contains(parked.args[0], "--set-metadata=yoyodyne_parked="+reason) || !slices.Contains(parked.args[0], "--set-metadata=yoyodyne_parked_at=2026-12-20T17:52:00Z") {
+		t.Fatalf("the update carried no dated parking: %#v", parked.args[0])
 	}
 
 	// Releasing sets the same key to nothing, and an item whose key is empty reads
@@ -1265,10 +1267,10 @@ func TestAParkingIsWrittenWhereSelectionCanReadItAndReleasedTheSameWay(t *testin
 	if err != nil {
 		t.Fatalf("Update() releasing error = %v", err)
 	}
-	if !slices.Contains(freeing.args[0], "--set-metadata=yoyodyne_parked=") {
-		t.Fatalf("the release carried no parking: %#v", freeing.args[0])
+	if !slices.Contains(freeing.args[0], "--set-metadata=yoyodyne_parked=") || !slices.Contains(freeing.args[0], "--set-metadata=yoyodyne_parked_at=") {
+		t.Fatalf("the release carried no parking or did not empty its moment: %#v", freeing.args[0])
 	}
-	if back.Parking.Parked() {
+	if back.Parking.Parked() || !back.ParkedAt.IsZero() {
 		t.Fatalf("Update() parking = %q after a release, want it unparked", back.Parking)
 	}
 

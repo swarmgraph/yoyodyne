@@ -184,7 +184,12 @@ Sending back is refused, with nothing changed, where the work never moved up,
 where nothing of an open epic about the item waits on anyone, or where no enabled
 recurring task wakes that role, because work sent there would wait on nobody.
 Parking or releasing the item changes none of this: the count is kept on the
-epic's work in `epic-wakes.json`, not on the item. Some of the steps
+epic's work in `epic-wakes.json`, not on the item. Where the open epics' work is
+held only by parked items and developer slots have had nothing to start for
+`execution.goal_review_idle_after`, the factory has stalled on them, and that
+stall wakes the Lead Product Manager as an event of its own, once for each
+stretch of idleness and set of parked items, naming each item with its parking
+reason and when it was parked ([reading where things stand](../reading-where-things-stand.md)). Some of the steps
 status names come from records of their own rather than from the members' runs:
 a member with neither a description nor acceptance criteria wakes the Lead
 Product Manager; a follow-up about a member that has fallen due wakes the role

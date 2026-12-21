@@ -37,6 +37,8 @@ import (
 //     own as every critical report is;
 //   - each comment left after an epic was delivered, for the Lead Product
 //     Manager, while some epic is open and not delivered;
+//   - a stall on parked epic work, for the Lead Product Manager, once for the
+//     stretch of idleness and the parked items it names (epicparked.go);
 //   - each document kept waiting because it serves none of the open epics whose
 //     writer has not been woken about it, for that writer (heldDocumentEvents);
 //   - each item of an open epic the Lead Product Manager named first for the
@@ -98,6 +100,7 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			}
 		}
 	}
+	events = append(events, parkedStallEvents(epics.ParkedStall, epics)...)
 	events = append(events, heldDocumentEvents(epics.HeldDocuments, record, view)...)
 	events = append(events, namedFirstEvents(epics.namedFirst, record, view)...)
 	events = append(events, heldForDevelopmentManagerEvents(epics.documentsHeld, record, view, heldRevisionSteps(epics))...)
