@@ -5,22 +5,22 @@ title: 'What a reviewer is handed: stop sending the list of every file, and meas
 covers:
     - internal/review/repository.go
     - internal/review/reviewer.go
-checked_at: 5ab6e092e7556b4110201abcd70216c41a64e25b
+checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
 built: proposed
 parent: independent-review
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-19T00:29:42.89476Z
-    reason: Records the ruling for the review audit (yoyodyne-ifd.429.329); resent after the first version was refused for an undefined compound word.
+    at: 2026-12-21T01:23:40.774034Z
+    reason: 'Brings the ruling into line with the code and with independent-review: the reviewer is started with no tools (AllowedTools is empty in internal/review/reviewer.go), so it cannot list, search or fetch files itself. Ruling 1 and the first rejected option said it could; both now say what the code does. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-19T00:29:42.89476Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6354, for document-6354.1 under the automatic approval policy
+    at: 2026-12-21T01:23:40.774034Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 42, for document-42.1 under the automatic approval policy
 ---
 # What a reviewer is handed
 
@@ -40,13 +40,13 @@ The run records give only the first message's total size. No record says how lar
 
 ## The ruling
 
-1. The reviewer's first message stops carrying the list of every file. Whoever reviews lists or searches files with its own tools when it needs to. The harness keeps the whole list for itself and checks every claim that a file is missing against that whole list, never a shortened one, so the check becomes stricter rather than weaker. A claim of a missing file that the whole list contradicts is refused as it is today.
+1. The reviewer's first message stops carrying the list of every file. The reviewer is started with no tools (internal/review/reviewer.go sets none), so it reads only what its first message holds and cannot list or search files; a file it is not shown is unread rather than absent, and it says so. The harness keeps the whole list for itself and checks every claim that a file is missing against that whole list, never a shortened one, so the check becomes stricter rather than weaker. A claim of a missing file that the whole list contradicts is refused as it is today.
 2. The run record keeps each part of the reviewer's first message with its size in bytes, as it already does for the developer's first message: the patch, the work item, the check results, the whole files, the product intent, the designs, and the instructions.
 3. Whole files, the product intent and the design sections stay as they are until the second piece has recorded at least a week of reviews. The next cut is decided from those figures.
 
 ## What was rejected
 
-- Handing context to the reviewer only when it asks for it. A review that lacks the context it needed is worse than a review that costs more, and the four records show reviewers already fetch what they need with their own tools; nothing shows they would ask for what is missing.
+- Handing context to the reviewer only when it asks for it. A review that lacks the context it needed is worse than a review that costs more, and the reviewer is started with no tools, so it has no way to ask for what is missing or fetch it; it is handed what its first message holds.
 - Cutting the patch or bounding it further. The patch is the one source every reviewer cited.
 - Cutting whole files now. They are already the first thing removed when room runs out, and taking the list out gives them room back.
 
