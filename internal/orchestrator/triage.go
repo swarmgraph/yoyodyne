@@ -8,21 +8,20 @@ package orchestrator
 // change is published to a forge that then never merges it. The first is an
 // event the harness is present for, so it is docketed where it happens. The
 // second is the absence of an event, which nothing can be present for, so it is
-// found by a scan: the reconciling sweep, and the build that runs when the
-// development manager opens a conversation.
+// worked out from the run's record each time the list is read (runstate's
+// recordedPublication), and no line is written for it; so is a merge whose run
+// record and target branch disagree (mergedisagreement.go).
 //
 // The two shapes of the first are one class here because they are one fact to
 // whoever reads them: the work is still there and nothing is going to pick it up.
 // What separates them is only whether the harness got as far as saying so, and
 // stoppedRun below says why that must not decide who hears about it.
 //
-// The scan is deliberately not a scheduled process, because there is none to
-// hang it on. What that costs is stated rather than hidden: the configured
-// stuck-merge age is a floor and not a promise. A publication becomes
-// docketable at that age and is docketed the next time something scans, which
-// on a quiet system is the next sweep or the next conversation.
+// The configured stuck-merge age is weighed as the list is read, so a
+// publication is on the list from the moment it has waited that long, whatever
+// has or has not scanned since.
 //
-// Both paths converge on one idempotent write keyed to the event, so a run that
+// A stoppage's line is one idempotent write keyed to the event, so a run that
 // dockets its own stoppage and a sweep that settles the same run afterwards
 // produce one entry between them rather than two accounts of one stoppage.
 //
@@ -1878,12 +1877,12 @@ func (d Docketer) unreadyEntry(item beads.WorkItem, unmet []readiness.Unmet, now
 }
 
 // entriesFor is what one run record contributes to the docket, leaving out
-// what is already on it. A run can contribute more than one: a stoppage is about
-// the run, and a stuck publication is about what the forge did with its work.
+// what is already on it: its stoppage, or the environments a landed change left
+// unchecked.
 //
-// An escalation contributes no line: the run's terminal write marks its stop,
-// and the list works it out from the record (runstate's DocketStore.List). A
-// line written for one before that is still read where no record keeps the stop.
+// An escalation, a stuck publication and a merge disagreement contribute no
+// line: the list works each out from the record (runstate's DocketStore.List).
+// A line written for one before that is still read where no record keeps it.
 //
 // A document run contributes only its stoppage, and only once it is the
 // development manager's to decide; see documentdocket.go.
@@ -1923,32 +1922,10 @@ func (d Docketer) entriesFor(state runstate.State, now time.Time, already standi
 			entries = append(entries, entry)
 		}
 	}
-	// A merge disagreement is listed under its own key, whatever else the
-	// publication was docketed for, and once that entry stands it is what the
-	// docket says of the publication: a stuck-publication entry beside it would
-	// list the same request twice. See mergedisagreement.go.
-	if state.MergeDisagreement != nil {
-		if _, docketed := already[triage.DisagreementKey(state.RunID, publicationNumber(state))]; !docketed {
-			entry, err := d.disagreementEntry(state, now)
-			if err != nil {
-				problems = append(problems, err)
-			} else {
-				entries = append(entries, entry)
-			}
-		}
-		return entries, errors.Join(problems...)
-	}
-	if publicationDocketed(state, already) {
-		return entries, errors.Join(problems...)
-	}
-	if stuckPublication(state, now, d.Triage.StuckMergeAge.Duration()) && !d.carryOutAwaited(state) && !d.updateRefused(state, now) {
-		entry, err := d.publicationEntry(state, now)
-		if err != nil {
-			problems = append(problems, err)
-		} else {
-			entries = append(entries, entry)
-		}
-	}
+	// A stuck publication and a merge disagreement get no line: the list works
+	// each out from the run's record (runstate's recordedPublication), and a line
+	// written for one before that is still read where the record no longer shows
+	// it.
 	return entries, errors.Join(problems...)
 }
 
@@ -2061,29 +2038,6 @@ func (d Docketer) withoutRefusedUpdates(entries []triage.Entry, runs map[string]
 		kept = append(kept, entry)
 	}
 	return kept
-}
-
-// publicationDocketed reports this run's publication already being on the
-// docket. Both keys it can carry are asked: an entry made before the pull
-// request joined the key names the run alone, the log is append-only and nothing
-// rewrites it, so a build that asked only the current key would docket every one
-// of those a second time.
-//
-// A settled entry counts as docketed here whatever was decided, and unlike a
-// stopped run it is never docketed again: a publication is the absence of an
-// event, so there is no later moment to compare a decision against — nothing
-// happens to a merge that is not happening. What puts a waited publication back
-// in front of somebody is the decision lapsing rather than a fresh entry.
-func publicationDocketed(state runstate.State, already standingDocket) bool {
-	if _, docketed := already[triage.Key(triage.ClassPublication, state.RunID)]; docketed {
-		return true
-	}
-	published := state.PullRequest
-	if published == nil {
-		return false
-	}
-	_, docketed := already[triage.PublicationKey(state.RunID, published.Number)]
-	return docketed
 }
 
 // stoppedRun reports a run that ended on a durable blocker. Both halves matter.

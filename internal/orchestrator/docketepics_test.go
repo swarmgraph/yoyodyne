@@ -174,6 +174,7 @@ func listed(t *testing.T, docket *storeDocket, state runstate.State, epics *list
 		docketer.WouldStart, docketer.NotStarted = epics.would, epics.readRefusals
 	}
 	docketer.Clock = docketClockAt{at: at}
+	docket.At(func() time.Time { return at })
 	build, err := docketer.Build()
 	if err != nil || len(build.NotDocketed) != 0 {
 		t.Fatalf("Build() = %+v, %v", build, err)
@@ -181,9 +182,13 @@ func listed(t *testing.T, docket *storeDocket, state runstate.State, epics *list
 	if build.Closed != 0 {
 		t.Fatalf("Build() counts %d entries as settled, want none", build.Closed)
 	}
+	// The publication may be the run's live entry or folded beneath its
+	// stoppage: listed from the run's record, it is dated when the run ended.
 	for _, entry := range build.Entries {
-		if entry.Class == triage.ClassPublication && entry.RunID == state.RunID {
-			return true
+		for _, about := range append([]triage.Entry{entry}, entry.Earlier...) {
+			if about.Class == triage.ClassPublication && about.RunID == state.RunID {
+				return true
+			}
 		}
 	}
 	return false
@@ -225,8 +230,11 @@ func TestAChangeIsLeftOffOnlyWhileItsUpdateIsDueAndRefused(t *testing.T) {
 				}
 				before := epics.refusals(t)
 				docket := newStoreDocket(t)
-				if listed(t, docket, change.state, &epics, change.at) || len(docket.Entries()) != 0 {
+				if listed(t, docket, change.state, &epics, change.at) {
 					t.Fatal("listed while its update is due and refused")
+				}
+				if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
+					t.Fatalf("building the list wrote %#v, error %v; want nothing written", lines, err)
 				}
 				if !reflect.DeepEqual(epics.refusals(t), before) {
 					t.Fatalf("building the list changed the refused starts to %+v", epics.refusals(t))

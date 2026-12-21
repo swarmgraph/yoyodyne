@@ -4,10 +4,10 @@ package orchestrator
 // branch, and this file is what answers the runs recorded before that held, or
 // recorded some other way since: a merge disagreement is a read of the target
 // branch that did not find the run's change while its record or the forge said
-// it had merged. It is written on the run (runstate.MergeDisagreement) and put
-// on the development manager's docket once, as a publication entry with an
-// uncertain cause, keyed apart from the publication's other entries
-// (triage.DisagreementKey).
+// it had merged. It is written on the run (runstate.MergeDisagreement), and
+// that record is what puts it on the development manager's list, as a
+// publication entry with an uncertain cause, keyed apart from the publication's
+// other entries (triage.DisagreementKey). No docket line is written for it.
 //
 // Nothing here acts on the run. It records and lists, and leaves the decision
 // and the finishing of the merge to the steps that own them: it merges nothing,
@@ -45,8 +45,9 @@ type MergeDisagreementFinding struct {
 	// branch, which is a run whose record is right and nothing to list.
 	OnTarget bool `json:"on_target"`
 	// Recorded reports this sweep wrote the disagreement on the run, and
-	// Docketed that it is what put the run on the docket. A run found again by a
-	// later sweep is neither: its disagreement and its entry already stand.
+	// Docketed that the write is what put the run on the development manager's
+	// list, which is worked out from that record. A run found again by a later
+	// sweep is neither: its disagreement and its entry already stand.
 	Recorded bool `json:"recorded,omitempty"`
 	Docketed bool `json:"docketed,omitempty"`
 	// Settled reports this sweep closed the entry an earlier one listed, because
@@ -260,14 +261,10 @@ func (r Reconciler) findMergeDisagreement(ctx context.Context, reader MergeDisag
 		finding.Recorded = true
 	}
 	finding.Detail = state.MergeDisagreement.Detail
-	if r.Docket != nil {
-		docketed, err := r.Docket.RecordMergeDisagreement(state)
-		if err != nil {
-			finding.Failure = fmt.Errorf("docket the merge disagreement of run %s: %w", state.RunID, err).Error()
-			return finding
-		}
-		finding.Docketed = docketed
-	}
+	// Writing the disagreement on the run is what lists it: the development
+	// manager's list works the entry out from the record, through the run index,
+	// and no docket line is written for it (runstate's recordedPublication).
+	finding.Docketed = finding.Recorded
 	return finding
 }
 
@@ -298,11 +295,9 @@ func (r Reconciler) recordUnconfirmedMerge(state runstate.State, published runst
 	if err := r.Store.Save(state); err != nil {
 		return result, fmt.Errorf("record that the merge of run %s was not found on %s: %w", state.RunID, state.Integration.TargetBranch, err)
 	}
-	if state.MergeDisagreement != nil && r.Docket != nil {
-		if _, err := r.Docket.RecordMergeDisagreement(state); err != nil {
-			result.DocketProblem = err.Error()
-		}
-	}
+	// The saved record is what puts the disagreement on the development
+	// manager's list: the run index names a run whose record keeps one, and the
+	// list works the entry out from it, with no docket line written.
 	return result, nil
 }
 
@@ -334,36 +329,6 @@ func describeReading(reading gitworktree.TargetReading, commit, mergeCommit stri
 		looked += " or the pull request's merge commit " + mergeCommit
 	}
 	return fmt.Sprintf("%s on the remote is at %s, and its history carries neither %s", reading.TargetBranch, reading.Tip, looked)
-}
-
-// RecordMergeDisagreement dockets one run whose disagreement is on its record,
-// and reports whether this call is what created the entry. The entry is keyed to
-// the run and its pull request apart from every other publication entry, and
-// dated by the disagreement rather than by now (disagreementEntry), so it is
-// recorded once however many sweeps find it, a decision recorded on it stands
-// over every later sweep, and a docket rebuilt from the records derives the same
-// entry (entriesFor).
-func (d Docketer) RecordMergeDisagreement(state runstate.State) (bool, error) {
-	if err := d.validate(); err != nil {
-		return false, err
-	}
-	if state.MergeDisagreement == nil {
-		return false, nil
-	}
-	entry, err := d.disagreementEntry(state, d.now())
-	if err != nil {
-		return false, err
-	}
-	return d.Docket.RecordOnce(entry)
-}
-
-// publicationNumber is the run's pull request number, and zero where it holds
-// none, which is what the publication keys are built from.
-func publicationNumber(state runstate.State) int {
-	if state.PullRequest == nil {
-		return 0
-	}
-	return state.PullRequest.Number
 }
 
 // disagreementEntry is the publication entry a merge disagreement is listed as

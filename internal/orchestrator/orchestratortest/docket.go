@@ -31,11 +31,23 @@ type StoreDocket struct {
 	// FailOn refuses every line of one class, for a test about a docket that
 	// cannot take one.
 	FailOn triage.Class
-	docket *runstate.DocketStore
-	runs   *runstate.Store
-	root   string
-	now    func() time.Time
+	// FailOnRun refuses every line about one run, for a test about a docket
+	// that cannot take one run's line while it takes the others'.
+	FailOnRun string
+	docket    *runstate.DocketStore
+	runs      *runstate.Store
+	root      string
+	now       func() time.Time
+	// stuckMergeAge is the age past which the docket lists a publication waiting
+	// on the forge from its run's record, as the harness's own docket is given
+	// triage.stuck_merge_age (runstate's DocketStore.WithStuckMergeAge). Zero is
+	// DefaultStuckMergeAge.
+	stuckMergeAge time.Duration
 }
+
+// DefaultStuckMergeAge is the age a test docket lists a publication waiting on
+// the forge past, where the test sets none: the configuration's own default.
+const DefaultStuckMergeAge = 2 * time.Hour
 
 // NewStoreDocket is an empty docket, not yet bound to a state root.
 func NewStoreDocket(t testing.TB) *StoreDocket { return &StoreDocket{t: t} }
@@ -84,6 +96,24 @@ func (d *StoreDocket) At(now func() time.Time) *StoreDocket {
 	return d
 }
 
+// StuckMergeAge lists a publication waiting on the forge from its run's record
+// once it has waited age, as the harness lists it under the configured
+// triage.stuck_merge_age, and returns the docket.
+func (d *StoreDocket) StuckMergeAge(age time.Duration) *StoreDocket {
+	d.stuckMergeAge = age
+	if d.docket != nil {
+		d.docket = d.docket.WithStuckMergeAge(d.mergeAge())
+	}
+	return d
+}
+
+func (d *StoreDocket) mergeAge() time.Duration {
+	if d.stuckMergeAge == 0 {
+		return DefaultStuckMergeAge
+	}
+	return d.stuckMergeAge
+}
+
 // Runs is the run store the docket lists stops from.
 func (d *StoreDocket) Runs() *runstate.Store {
 	d.bound()
@@ -107,7 +137,7 @@ func (d *StoreDocket) Record(states ...runstate.State) {
 }
 
 func (d *StoreDocket) RecordOnce(entry triage.Entry) (bool, error) {
-	if d.FailOn != "" && entry.Class == d.FailOn {
+	if (d.FailOn != "" && entry.Class == d.FailOn) || (d.FailOnRun != "" && entry.RunID == d.FailOnRun) {
 		return false, errors.New("the docket is unwritable")
 	}
 	return d.bound().RecordOnce(entry)
@@ -263,6 +293,7 @@ func (d *StoreDocket) bind(root string, runs *runstate.Store) {
 	if d.now != nil {
 		docket = docket.WithClock(d.now)
 	}
+	docket = docket.WithStuckMergeAge(d.mergeAge())
 	d.docket, d.runs, d.root = docket, runs, root
 }
 

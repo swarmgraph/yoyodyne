@@ -97,11 +97,12 @@ where the run can be replayed; the line names the re-run where it cannot.
 
 A run whose change the harness's merge queue landed is never docketed for its
 own pull request, which is not how its change reached the target. Its request
-can already be docketed, for sitting past `triage.stuck_merge_age` while the
-change waited its turn in the queue. That entry is then closed by the harness at
-the next build of the docket, once the landing is on the run's record, naming
-the commit and the queue entry. A wait the development manager recorded on it
-gives way, so it does not come back when the wait runs out.
+can already be listed, for sitting past `triage.stuck_merge_age` while the
+change waited its turn in the queue; it is listed from the run's record, so it
+leaves the list once the landing is on that record. A line an earlier build
+wrote for such a request is closed by the harness at the next build of the
+docket, naming the commit and the queue entry. A wait the development manager
+recorded on it gives way, so it does not come back when the wait runs out.
 
 Each entry carries the evidence rather than a summary of it: the blocker in the
 words it was recorded in — or, for a death that recorded none, the failure the
@@ -183,8 +184,11 @@ among them, and the index of run records names every run keeping such a stop,
 so it is listed even where no line on the docket names it; a stop written before
 that mark existed is listed only through its line. Nothing writes a line on the
 docket for an escalation or for a run that died before it took its item, as the
-run ends or when the docket is built; the lines written for them before that
-are kept and still read. An attempt that never became a run has no record, so
+run ends or when the docket is built, nor for a stuck publication or a merge
+disagreement of a run that has a record, when the docket is built or when a
+reconcile sweep writes the disagreement on the run; the lines written for them
+before that are kept and still read. A set-aside merge queue run still gets its
+line. An attempt that never became a run has no record, so
 its line is still written. A stop she asked for carries
 her request on the run's record, so its entry says who asked and why, and only
 her decision is written beside it. The index also names every

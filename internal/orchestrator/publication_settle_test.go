@@ -115,16 +115,21 @@ func TestReconcileFinishesAMergeThatLandedAmongOthers(t *testing.T) {
 			t.Errorf("the settlement made %q on an item its run already closed", call)
 		}
 	}
-	// The docket: the entry closed as settled, and not re-derived.
+	// The docket: the publication was listed from the run's record and never
+	// written as a line, so once the record says it finished it is off the list
+	// and nothing is re-derived.
 	rebuilt, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("Build() after the settlement error = %v", err)
 	}
-	if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
-		t.Errorf("docket after the settlement = %#v, want the publication entry closed and nothing re-docketed", rebuilt)
+	if len(rebuilt.Entries) != 0 || rebuilt.Added != 0 {
+		t.Errorf("docket after the settlement = %#v, want the publication off the list and nothing re-docketed", rebuilt)
 	}
-	if closed, _ := docket.Decision(triage.PublicationKey(pipelineRunID, after.PullRequest.Number)); closed.Decision != settledPublicationDecision {
-		t.Errorf("docket closure = %#v, want the harness's settlement recorded on it", closed)
+	if _, listed := docket.Entry(triage.PublicationKey(pipelineRunID, after.PullRequest.Number)); listed {
+		t.Errorf("the settled publication is still listed: %#v", docket.Entries())
+	}
+	if lines := publicationLines(t, docket); len(lines) != 0 {
+		t.Errorf("publication lines = %#v, want none written", lines)
 	}
 	// The local target: caught up onto the remote, which now carries both merges.
 	if local, remote := publishedCommit(t, fixture.repository, "main"), publishedCommit(t, fixture.remote, "main"); local != remote || local != tip {
