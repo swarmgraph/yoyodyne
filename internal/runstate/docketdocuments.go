@@ -10,7 +10,8 @@ package runstate
 // such runs by a field of their own (runIndexEntry.DocumentListed), decided by
 // DocumentMayBeListed, and DocketStore.List lists each one from its record where
 // no line was written for it (docs/designs/stopped-runs-list.md, three more
-// kinds the docket build still writes lines for, point 1). What the record
+// kinds the docket build still writes lines for, point 1); the build writes
+// none for them, and a line written before that is still read. What the record
 // alone cannot say, whether a later attempt of the same document is the latest
 // or has landed since, is read from the index entries of the runs naming the
 // same document (runIndexEntry.DocumentWrite), not from their records.
@@ -29,9 +30,9 @@ import (
 // development manager's list may show it: one she has still to decide
 // (DocumentDecidable) that was handed to her, or whose pull request is still
 // open (OpenDocumentPublication), and whose publication has not finished or
-// been handed back to its owner. It is the one rule for both the run index's
-// field naming such runs (runIndexEntry.DocumentListed) and the docket build's
-// own test, which asks it first (the orchestrator's documentCopies.docketable).
+// been handed back to its owner. It is the one rule for the run index's field
+// naming such runs (runIndexEntry.DocumentListed); the docket's build writes no
+// line for a document run.
 // Like the publication field, the answer goes back to no once the record says
 // the publication finished or was handed back.
 func DocumentMayBeListed(state State) bool {
@@ -162,8 +163,8 @@ func documentLandedSince(state State, index *runIndex) bool {
 }
 
 // documentEntryOf is the stopped-run entry of a document run the list shows
-// from its record, built and keyed as the docket's build builds one
-// (the orchestrator's documentEntry) and dated when the run stopped. What the
+// from its record, keyed as a line the docket's build once wrote for one, so
+// such a line names the same entry, and dated when the run stopped. What the
 // other copies of the document say, what the repository holds of the change
 // and the item's counters are joined by the docket's build; until then the
 // counters say they were not read. A record that cannot make a valid entry

@@ -198,13 +198,15 @@ run that landed with environments still to be checked still gets its line. A set
 line. An attempt that never became a run has no record, so
 its line is still written. A stop she asked for carries
 her request on the run's record, so its entry says who asked and why, and only
-her decision is written beside it. The index also names every
+her decision is written beside it, closing that entry; where the list does not
+show the stop, nothing is written at all. The index also names every
 run whose record says its publication is unfinished or carries a merge
 disagreement, and every document run handed to her or whose pull request is
 still open, and stops naming either once the record says the publication is
 finished or handed back, so a stuck publication, a disagreement or a stopped
 document run is listed with no line too: one stuck only on its age once that
-age has passed. Each says when it stopped, in your local time with the zone, and
+age has passed. The docket's build writes no line for a document run; one
+written before that is kept and still read. Each says when it stopped, in your local time with the zone, and
 how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why; one
 the index names for a marked stop, an unfinished publication or a document run

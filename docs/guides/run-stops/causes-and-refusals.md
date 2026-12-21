@@ -112,8 +112,11 @@ marked (`runstate.State.StopGoesOnTheList`). No stop of a run that has a
 run record gets a line on her list any more, whether it ended stopped or
 cancelled or was a decided re-run that ended with no blocker: each is listed
 from the run's record, and a stop she asked for gets only her decision written
-beside it. The one line still written as a run ends is for a run that landed
-with environments still to be checked, which is not a stop. Where the harness
+beside it, and only where her list shows that stop. A document run handed to
+her, or whose pull request is still open, gets no line either. The one line
+still written as a run ends is for a run that landed with environments still
+to be checked, which is not a stop. Lines written before then are kept and
+still read where no run record shows the stop. Where the harness
 declines to continue a stop itself, after a stall or at its checks, it writes
 the refusal on the run and the stop stays open on her list, now as hers to
 decide. Where a sweep settles a run that had already ended, or the merge queue
@@ -126,8 +129,10 @@ carries a merge disagreement; and every document run handed to her, or whose
 pull request is still open, until its publication finishes or is handed back
 to its owner. Her list reads those runs as well as the runs its lines name, so
 each is listed from the run's record even with no line, a document run where
-the docket's build would docket it, which tells whether a later attempt of the
-document is the latest or has landed from the index alone. Stops written before
+it was handed to her, or where its pull request is open and a later attempt of
+the document is the latest, a later run has landed the document, or it has
+stood stopped past `triage.stuck_merge_age`; the index alone tells whether a
+later attempt is the latest or has landed. Stops written before
 the mark existed carry none and are listed only through their lines, and so are
 re-runs started before their records named the stopped run.
 
