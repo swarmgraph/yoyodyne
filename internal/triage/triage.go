@@ -1656,6 +1656,14 @@ type Entry struct {
 	// entry about a run that recorded no stop, which is every stop before stops
 	// were kept.
 	Stop *StopRecord `json:"stop,omitempty"`
+	// Binding is what a decision on this entry names as the stop it answers and
+	// how the run stood, worked out each time the list is read from the run's
+	// record, and Accepts the decisions that stop accepts, from the same
+	// function that refuses the others when one is recorded
+	// (runstate.DecisionsAccepted). Both are absent where the run kept no stop,
+	// and on an entry about a stop a later one has replaced, which accepts none.
+	Binding *Binding `json:"binding,omitempty"`
+	Accepts []string `json:"accepts,omitempty"`
 	// Environmental is the environment having refused this stoppage's last round,
 	// when it did. It is written into the entry rather than joined where the docket
 	// is read, unlike the re-run and the overrides beside it, because it is not a
@@ -2439,6 +2447,7 @@ func (e Entry) Render() string {
 	// is about a run in flight rather than a stoppage.
 	if e.Class != ClassProductDecision {
 		rendered.WriteString(e.renderNextMover())
+		rendered.WriteString(e.renderAnswer())
 	}
 	// A document publication has no work item, so it has no triage budget to
 	// report: the two decisions that answer it spend none.

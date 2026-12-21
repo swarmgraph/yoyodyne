@@ -2805,8 +2805,26 @@ func resumedDeveloperPrompt(state runstate.State, persona, invariants, bundle, s
 	case state.ForgeFeedback != nil:
 		return forgeFeedbackRepairPrompt(invariants, scratchDirectory, checks, limits, *state.ForgeFeedback, headPushedAt(state), state.RepairAttempts, limit), nil
 	default:
-		return developerPrompt(persona, invariants, liftSection(state)+bundle, scratchDirectory, checks, limits), nil
+		return developerPrompt(persona, invariants, keptChangeSection(state)+liftSection(state)+bundle, scratchDirectory, checks, limits), nil
 	}
+}
+
+// keptChangeSection tells the developer of a repair decided on a run that
+// stopped before any check or review judged its change what stopped it, and
+// that the change it wrote is still in its worktree, so it carries that change
+// on rather than writing it again. It is empty unless the run's latest
+// continuation is such a repair (runstate.RepairContinuation.KeptChange).
+func keptChangeSection(state runstate.State) string {
+	if len(state.RepairContinuations) == 0 {
+		return ""
+	}
+	kept := strings.TrimSpace(state.RepairContinuations[len(state.RepairContinuations)-1].KeptChange)
+	if kept == "" {
+		return ""
+	}
+	return "# Why this run is going again\n\n" +
+		"The development manager decided a repair of this run: " + kept + ".\n\n" +
+		"The change written before the stop is still in this worktree. Carry it on from where it stands rather than writing it again, deal with what stopped it where that is in the change, and finish the work; the harness then runs the checks and the review on it. Do not commit: the harness makes every commit in this worktree.\n\n"
 }
 
 // handedBackRepair reports a run carrying a failure that was actually returned

@@ -1109,6 +1109,10 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// change is, so work carved out of a stoppage waits for the change it was
 		// written against rather than reading as ready without it.
 		Stoppages: conversationStoppages(parts, role),
+		// Every role's conversation is checked, so a decision on a stop recorded by
+		// anyone but the development manager is refused by the same function that
+		// checks hers.
+		StopDecisions: conversationStopDecisions(parts),
 		// The hand that carries out a stop she decides about a run in flight: the
 		// operator's stop request, made on her behalf and naming her. Wired for
 		// that role alone, so no other conversation can stop a run in her name.

@@ -799,7 +799,7 @@ func TestTheDevelopmentManagerIsWiredTheProductsTriageBudget(t *testing.T) {
 	// Spending through it is what says it is wired to something usable: the
 	// right store, caps that permit the decision, and a grant of the configured
 	// size rather than of zero.
-	granted, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID))
+	granted, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID), 0)
 	if err != nil {
 		t.Fatalf("GrantRepair() through the wired budget error = %v", err)
 	}
@@ -841,7 +841,7 @@ func TestTheDevelopmentManagerIsWiredTheProductsTriageBudget(t *testing.T) {
 	}
 	// And the caps it enforces are the assembled ones, so the second of each is
 	// refused rather than counted.
-	if _, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
+	if _, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID), 0); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second grant through the wired budget error = %v, want a cap refusal", err)
 	}
 	// The second re-run is of another stopped run: the same re-run decided again
