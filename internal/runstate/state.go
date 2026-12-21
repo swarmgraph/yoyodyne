@@ -2771,6 +2771,7 @@ func (s *State) recordedTexts() []recordedText {
 		nested("repair_continuations[].reason", at("repair_continuations", index, "reason"), &continuation.Reason, MaxSelectionReasonBytes)
 		nested("repair_continuations[].superseded_blocker", at("repair_continuations", index, "superseded_blocker"), &continuation.SupersededBlocker, MaxBlockerBytes)
 		nested("repair_continuations[].fresh_session", at("repair_continuations", index, "fresh_session"), &continuation.FreshSession, MaxSelectionReasonBytes)
+		nested("repair_continuations[].kept_change", at("repair_continuations", index, "kept_change"), &continuation.KeptChange, MaxSelectionReasonBytes)
 		if continuation.SupersededCheckFailure != nil {
 			nested("repair_continuations[].superseded_check_failure.output", at("repair_continuations", index, "superseded_check_failure.output"), &continuation.SupersededCheckFailure.Output, MaxCheckOutputBytes)
 			failingTestTexts(unstated, "repair_continuations[].superseded_check_failure.failing_tests", at("repair_continuations", index, "superseded_check_failure.failing_tests"), continuation.SupersededCheckFailure.FailingTests)
@@ -3717,6 +3718,13 @@ type RepairContinuation struct {
 	// it recorded none. Empty on every continuation that re-enters a session. It
 	// costs the grant exactly what a re-entered session does.
 	FreshSession string `json:"fresh_session,omitempty"`
+	// KeptChange is what the developer is told this repair answers, on a decided
+	// repair of a run that stopped while its developer was still working, before
+	// any check or review judged its change, with the change kept
+	// (State.KeptChangeUnjudged): the stop's step and reason, since nothing was
+	// handed back. Empty on every other continuation. It counts one attempt,
+	// as any repair does.
+	KeptChange string `json:"kept_change,omitempty"`
 }
 
 // Validate reports every contract violation in the recorded continuation at once.
@@ -3733,6 +3741,12 @@ func (c RepairContinuation) Validate() error {
 	}
 	if c.FreshSession != "" && (c.Stall || c.CheckStage || c.ByHarness) {
 		problems = append(problems, errors.New("a fresh developer session belongs to a decided repair handed back to a developer, not to a stall, a check-stage continuation, or a harness grant"))
+	}
+	if c.KeptChange != "" && (c.Stall || c.CheckStage || c.ByHarness) {
+		problems = append(problems, errors.New("a kept change handed back with its stop belongs to a decided repair, not to a stall, a check-stage continuation, or a harness grant"))
+	}
+	if len(c.KeptChange) > MaxSelectionReasonBytes {
+		problems = append(problems, fmt.Errorf("kept_change is %d bytes, which exceeds the %d byte bound", len(c.KeptChange), MaxSelectionReasonBytes))
 	}
 	if len(c.FreshSession) > MaxSelectionReasonBytes {
 		problems = append(problems, fmt.Errorf("fresh_session is %d bytes, which exceeds the %d byte bound", len(c.FreshSession), MaxSelectionReasonBytes))

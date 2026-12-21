@@ -1,0 +1,79 @@
+package chat
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
+
+// recordingStopDecisions is the check a conversation asks before it records a
+// decision on a stop, answering with a fixed refusal and keeping what it was
+// asked.
+type recordingStopDecisions struct {
+	refusal error
+	asked   []runstate.StopDecisionRequest
+}
+
+func (r *recordingStopDecisions) CheckStopDecision(request runstate.StopDecisionRequest) (runstate.State, error) {
+	r.asked = append(r.asked, request)
+	return runstate.State{}, r.refusal
+}
+
+// A decision on a stop is checked before anything is recorded or spent, with
+// the stop it names and the conversation's own role as who decides; a refusal
+// leaves the item's budget and notes untouched and is said to her in the
+// check's own words.
+func TestADecisionOnAStopIsCheckedBeforeItIsRecorded(t *testing.T) {
+	t.Parallel()
+
+	budgets := newTriageBudgetGate(t, runstate.TriageCaps{ReviewRounds: 4, RepairGrants: 1, Reruns: 1, MergeRearms: 1}, 2)
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{
+		"yoyodyne-ifd.90": {ID: "yoyodyne-ifd.90", Title: "the item that stopped", Status: "open"},
+	}}
+	check := &recordingStopDecisions{refusal: runstate.StateMovedError{RunID: stoppedRun, Differs: []string{"it stopped again since"}}}
+	options := triageOptions(t, tracker, budgets, trackerReply("Repair it.",
+		`{"action":"triage","id":"yoyodyne-ifd.90","run":"`+stoppedRun+`","decision":"repair","attempts":2,"stop":{"attempt":1,"stopped_at":"2026-12-21T10:00:00Z","status":"failed","step":"developing"},"reason":"the change is kept and nothing judged it"}`))
+	options.Reports = &fakeReports{}
+	options.StopDecisions = check
+	reply := triageSend(t, options)
+
+	if len(reply.Actions) != 1 || reply.Actions[0].Applied || !strings.Contains(reply.Actions[0].Failure, "the state moved") {
+		t.Fatalf("actions = %#v, want the decision refused saying the state moved", reply.Actions)
+	}
+	if len(check.asked) != 1 {
+		t.Fatalf("the check was asked %d times, want once", len(check.asked))
+	}
+	asked := check.asked[0]
+	wantStop := runstate.StopBinding{Attempt: 1, StoppedAt: time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC), Status: runstate.StatusFailed, Step: runstate.PhaseDeveloping}
+	if asked.Binding == nil || *asked.Binding != wantStop || asked.Decider.Role != domain.RoleDevelopmentManager || asked.RunID != stoppedRun || asked.Decision != "repair" {
+		t.Fatalf("the check was asked %+v, want the stop named and the development manager deciding", asked)
+	}
+	counters := budgets.counters(t, "yoyodyne-ifd.90")
+	if counters.RepairGrants != 0 || len(counters.Decisions) != 0 || len(tracker.updates) != 0 {
+		t.Fatalf("a refused decision spent or wrote something: counters %+v, updates %#v", counters, tracker.updates)
+	}
+}
+
+// "attempts" is a repair's alone, and "stop" belongs to a decision that answers
+// a stop of a named run.
+func TestAttemptsAndStopAreTakenOnlyWhereTheyMeanSomething(t *testing.T) {
+	t.Parallel()
+	for _, testCase := range []struct {
+		action TrackerAction
+		want   string
+	}{
+		{TrackerAction{Action: actionTriage, ID: "yoyodyne-ifd.90", Run: stoppedRun, Decision: decisionWait, Attempts: 2, Reason: "r"}, `only "repair" names "attempts"`},
+		{TrackerAction{Action: actionTriage, ID: "yoyodyne-ifd.90", Run: stoppedRun, Decision: decisionRepair, Attempts: 99, Reason: "r"}, "from 1 to 16 attempts"},
+		{TrackerAction{Action: actionTriage, ID: "yoyodyne-ifd.90", Run: stoppedRun, Decision: decisionStop, Stop: &runstate.StopBinding{Attempt: 1, StoppedAt: time.Now(), Status: runstate.StatusFailed, Step: runstate.PhaseDeveloping}, Reason: "r"}, "answers none"},
+		{TrackerAction{Action: actionTriage, ID: "yoyodyne-ifd.90", Run: stoppedRun, Decision: decisionRepair, Stop: &runstate.StopBinding{Attempt: 1}, Reason: "r"}, "stopped_at"},
+	} {
+		err := testCase.action.Validate()
+		if err == nil || !strings.Contains(err.Error(), testCase.want) {
+			t.Fatalf("Validate(%+v) = %v, want a refusal containing %q", testCase.action, err, testCase.want)
+		}
+	}
+}

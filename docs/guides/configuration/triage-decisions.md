@@ -295,8 +295,9 @@ the branch and recovery decision available for the development manager.
 
 **What it may hand the run is the grant the development manager already
 recorded**, and it spends nothing of its own. Deciding `repair` is what takes the
-item's grant — `repair_grant_attempts` rounds, truncated there to what the round
-cap had room for — so this reads that record for how many attempts it is worth
+item's grant — the attempts the decision states, or `repair_grant_attempts`
+where it states none, refused there where that is more than the item has left —
+so this reads that record for how many attempts it is worth
 and hands the run exactly that. Like a re-run, it takes the run and nothing else:
 the decision it carries out and the reasoning the run and the item record come
 from the durable triage record of the item that run was made for, and the

@@ -1051,7 +1051,7 @@ func TestARepairCarriesOutTheGrantAtTheSizeTheCapLeftIt(t *testing.T) {
 	if budget := harness.reload(t).RepairBudget(2); budget != 3 {
 		t.Fatalf("repair budget = %d, want the configured two plus the one round granted", budget)
 	}
-	if !strings.Contains(result.Reason, "bought for 1 repair attempt(s), all the review-round cap had room for") {
+	if !strings.Contains(result.Reason, "a repair of 1 attempt(s), as this decision granted it, all the item had left") {
 		t.Fatalf("reason = %q, want the cut said out loud", result.Reason)
 	}
 }
@@ -1917,7 +1917,7 @@ func TestACapCrossingThatBuysOneGrantHandsTheRunThatGrantsAttemptsAndNoMore(t *t
 	// The record names the grant in the decision's unit and its attempts in the
 	// run's, and never the item's total as though it were this grant.
 	for _, want := range []string{
-		"under one repair grant, which this decision bought for 2 repair attempt(s), and the run is handed those 2 further repair attempt(s) and no more",
+		"under a repair of 2 attempt(s), as this decision granted it, and the run is handed those 2 further repair attempt(s) and no more",
 	} {
 		if !strings.Contains(result.Reason, want) || !strings.Contains(harness.tracker.Notes, want) {
 			t.Fatalf("reason = %q, notes = %q, want both to say %q", result.Reason, harness.tracker.Notes, want)
@@ -1926,7 +1926,7 @@ func TestACapCrossingThatBuysOneGrantHandsTheRunThatGrantsAttemptsAndNoMore(t *t
 	if strings.Contains(result.Reason, "4 further repair attempt(s)") {
 		t.Fatalf("reason = %q, states the item's total as this grant", result.Reason)
 	}
-	if rendered := result.Render(); !strings.Contains(rendered, "carried out one repair grant, which the decision bought for 2 repair attempt(s), by handing the run 2 further repair attempt(s)") {
+	if rendered := result.Render(); !strings.Contains(rendered, "carried out a repair of 2 attempt(s), as the decision granted it, by handing the run 2 further repair attempt(s)") {
 		t.Fatalf("rendered = %q, want the grant and its attempts said together", rendered)
 	}
 }

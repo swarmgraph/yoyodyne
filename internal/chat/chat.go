@@ -422,6 +422,9 @@ type Options struct {
 	// conversation without one records a decision unchecked, and decomposes
 	// ungated, rather than appearing to have done either.
 	Stoppages Stoppages
+	// StopDecisions checks every decision answering a stop before it is recorded
+	// (StopDecisions).
+	StopDecisions StopDecisions
 	// FeedbackRepairs is where her decision to repair an item whose run has ended,
 	// from feedback on a pull request the harness tracks, is recorded
 	// (feedbackrepair.go). It is wired into her conversation and no other, and a

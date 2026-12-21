@@ -349,6 +349,49 @@ started, and its re-run stays spent. What triage changed is that stopped work is
 owns it, the decision is durable on the item, and it reaches you only when the
 development manager judged it had to.
 
+## Naming the stop a decision answers
+
+A decision that answers a stop of a run (`repair`, `rerun`, `rescope`,
+`rearm`, `wait`, `escalate`, `retire-raise`, `retire-kept-change` or
+`cause-cleared`) is checked before anything is recorded or spent
+([the decisions design](../../designs/stopped-runs-decisions.md), sections 2,
+4 and 5). The entry for a stop of a run whose record keeps one ends on a line
+saying which decisions that stop accepts and what each names:
+
+```text
+      Decisions this stop accepts: repair, rerun, rescope, wait, escalate, retire-kept-change; each one names it as "stop": {"attempt":1,"stopped_at":"2026-12-21T18:04:11Z","status":"failed","step":"developing"}
+```
+
+Her decision copies that `"stop"` into the action, and is refused, with nothing
+recorded or spent, where:
+
+- it names no stop, on a run whose record keeps one; the refusal quotes the
+  `"stop"` to copy;
+- the stop it names is not on the run's record;
+- the state moved: the run stopped again since, so a later stop replaces the
+  one named, or its status or step is no longer the one named. An entry about a
+  replaced stop says so and offers nothing;
+- the stop does not accept the decision. What the entry offers and what
+  recording refuses come from one function, so an offered decision is never
+  refused for its kind. A `rerun` is refused on a stop that has already been
+  re-run, naming the fresh run to record it on instead;
+- anyone but the development manager records it: a program manager, the
+  architect, the Lead Product Manager, or a person acting on a role's behalf.
+
+A `repair` may state its `"attempts"`; left out, it grants
+`triage.repair_grant_attempts`. A grant and the attempts it buys are counted in
+one unit, the attempt, and one of more attempts than the item has left is
+refused naming what is left, rather than cut down to it. Re-runs are counted
+apart, in the item's own re-run budget, and one stop is re-run at most once.
+
+**A run that stopped before any check ran, with its change kept**, such as one
+stopped because the machine's Xcode license was not accepted, accepts a
+repair. Its attempt hands the developer the kept change in the same branch and
+worktree, told the step it stopped at and the reason its record gives, and the
+run goes on to its checks from there. It spends one attempt. A stall, where the
+run's process vanished, is still continued at the attempt it stopped in and
+spends none.
+
 ## Starting an item that has never had a run
 
 Every decision above answers something that stopped. One does not: `start`

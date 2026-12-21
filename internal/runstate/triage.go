@@ -1096,6 +1096,33 @@ func NewChargingProcess() (string, error) {
 // somebody was given a grant, and what a later reader needs is which stoppage it
 // was about and who decided it. See triagedecision.go.
 func (s *TriageStore) GrantRepair(ctx context.Context, workItemID string, decision TriageDecision, rounds int, at time.Time, caps TriageCaps) (RepairGrant, error) {
+	return s.grantRepair(ctx, workItemID, decision, rounds, at, caps, false)
+}
+
+// GrantRepairExactly is GrantRepair for a grant the development manager
+// records: a grant of more attempts than the item has left is refused at once,
+// naming what is left, rather than cut to it, so what she decided is what the
+// record says (docs/designs/stopped-runs-decisions.md, section 4). Attempts and
+// review rounds are one unit: every attempt a grant hands the run is judged, so
+// each is one round.
+func (s *TriageStore) GrantRepairExactly(ctx context.Context, workItemID string, decision TriageDecision, attempts int, at time.Time, caps TriageCaps) (RepairGrant, error) {
+	return s.grantRepair(ctx, workItemID, decision, attempts, at, caps, true)
+}
+
+// GrantPastBudgetError refuses a repair grant of more attempts than the item
+// has left.
+type GrantPastBudgetError struct {
+	WorkItemID string
+	Requested  int
+	Left       int
+}
+
+func (e GrantPastBudgetError) Error() string {
+	return fmt.Sprintf("a repair of %d attempt(s) is more than %s has left, which is %d attempt(s); nothing was recorded and nothing was spent. Record the repair again with \"attempts\": %d or fewer, or cross the cap first",
+		e.Requested, e.WorkItemID, e.Left, e.Left)
+}
+
+func (s *TriageStore) grantRepair(ctx context.Context, workItemID string, decision TriageDecision, rounds int, at time.Time, caps TriageCaps, exact bool) (RepairGrant, error) {
 	if rounds < 1 {
 		return RepairGrant{}, errors.New("a repair grant gives at least one round")
 	}
@@ -1151,6 +1178,9 @@ func (s *TriageStore) GrantRepair(ctx context.Context, workItemID string, decisi
 					Spent: triageBudgetSpend(*counters, TriageReviewRoundBudget),
 					Cap:   permitted.ReviewRounds,
 				})
+			}
+			if len(refusals) == 0 && exact && rounds > remaining {
+				return GrantPastBudgetError{WorkItemID: counters.WorkItemID, Requested: rounds, Left: remaining}
 			}
 			if len(refusals) > 0 {
 				return TriageCapError{

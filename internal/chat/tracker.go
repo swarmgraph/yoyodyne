@@ -342,7 +342,7 @@ var trackerActionArguments = map[string][]string{
 	actionRepair:         {"state", "depends_on", "goal"},
 	actionClose:          {"delivered_by"},
 	actionRetire:         {},
-	actionTriage:         {"run", "decision", "budget", "superseded_by", "waits_on", "to", "operator_reason", "credential", "hand", "pull_request", "feedback"},
+	actionTriage:         {"run", "decision", "stop", "attempts", "budget", "superseded_by", "waits_on", "to", "operator_reason", "credential", "hand", "pull_request", "feedback"},
 	actionInFlight:       {"decision", "superseded_by"},
 	actionHandle:         {"report", "requests", "needs", "person_only", "operator_reason", "credential", "missing_capability", "hand"},
 	actionBrake:          {"decision"},
@@ -797,6 +797,17 @@ type TrackerAction struct {
 	// taken by that decision and by nothing else.
 	PullRequest int    `json:"pull_request,omitempty"`
 	Feedback    string `json:"feedback,omitempty"`
+	// Stop names the stop a triage decision answers and how the run stood when
+	// the entry was read, copied from the entry: the stop's attempt and time, and
+	// the run's status and step. A decision on a run whose record keeps a stop is
+	// refused without it, and refused saying the state moved where the run has
+	// stopped again or its status or step changed since
+	// (runstate.Store.CheckStopDecision).
+	Stop *runstate.StopBinding `json:"stop,omitempty"`
+	// Attempts is how many attempts a repair grants, on a "repair" and nothing
+	// else. Left out, the grant is the size the project configures. A grant
+	// larger than the item has left is refused, naming what is left.
+	Attempts int `json:"attempts,omitempty"`
 	// Reason is why this is being done. It is required on everything that
 	// changes something: the operator reads the queue afterwards and is owed the
 	// reasoning, not only the edit.
@@ -1835,6 +1846,12 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.WaitsOn) != "" {
 		carried = append(carried, "waits_on")
+	}
+	if a.Stop != nil {
+		carried = append(carried, "stop")
+	}
+	if a.Attempts != 0 {
+		carried = append(carried, "attempts")
 	}
 	if a.PullRequest != 0 {
 		carried = append(carried, "pull_request")
