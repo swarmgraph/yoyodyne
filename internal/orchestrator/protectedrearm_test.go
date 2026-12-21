@@ -47,7 +47,7 @@ func newDroppedProtectedRun(t *testing.T) droppedProtectedRun {
 	fixture := newQueuedFixture(t)
 	protectBranch(t, fixture.remote, "main")
 	fixture.forge.SetTargetProtection(publish.BranchProtection{Protected: true, By: "branch protection"})
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	outcome := fixture.run(t)
 	if outcome.Integration == nil || !outcome.Integration.ThroughPullRequest {
 		t.Fatalf("integration = %#v, want a landing through the pull request", outcome.Integration)
@@ -200,7 +200,7 @@ func TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem(t
 		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 2 || rebuilt.Added != 0 {
 			t.Errorf("docket after the settlement = %#v, want the stoppage and the publication closed", rebuilt)
 		}
-		if closed := run.docket.closed[run.key]; closed.Decision != settledPublicationDecision {
+		if closed, _ := run.docket.Decision(run.key); closed.Decision != settledPublicationDecision {
 			t.Errorf("publication closure = %#v, want the harness's settlement recorded on it", closed)
 		}
 

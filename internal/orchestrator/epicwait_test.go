@@ -302,7 +302,7 @@ func TestAStoppedRunOutsideTheNamedEpicsIsNotResumed(t *testing.T) {
 			if err := store.Save(stalled); err != nil {
 				t.Fatal(err)
 			}
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			if _, err := docketerOver(nil, docket).RecordStoppedRun(stalled); err != nil {
 				t.Fatal(err)
 			}

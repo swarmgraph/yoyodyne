@@ -63,7 +63,7 @@ func TestEverySurfaceReportsTheBranchARunsFlagsSayIsRemoved(t *testing.T) {
 
 	// The docket entry, as it is written at the death and as the development
 	// manager's context reads it.
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := Docketer{
 		Docket:    docket,
 		Runs:      fixture.store,
@@ -85,7 +85,7 @@ func TestEverySurfaceReportsTheBranchARunsFlagsSayIsRemoved(t *testing.T) {
 	if len(built.Entries) != 1 {
 		t.Fatalf("docket = %#v, want the one stoppage", built.Entries)
 	}
-	for _, entry := range append([]string{docket.entries[0].Render()}, built.Entries[0].Render()) {
+	for _, entry := range append([]string{docket.Entries()[0].Render()}, built.Entries[0].Render()) {
 		if !strings.Contains(entry, "Branch ("+branchThere) || !strings.Contains(entry, state.Branch) {
 			t.Fatalf("docket entry does not report the branch as checked and there:\n%s", entry)
 		}

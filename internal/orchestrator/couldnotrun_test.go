@@ -136,7 +136,7 @@ func TestAChangeNoCheckCouldRunOnIsHeldForTheDevelopmentManager(t *testing.T) {
 			tracker := newOutcomeTracker()
 			provider := orchestratortest.RoleBackend(writeFeature, approveVerdict)
 			pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, provider, project.checks)
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
 
 			outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
@@ -172,10 +172,10 @@ func TestAChangeNoCheckCouldRunOnIsHeldForTheDevelopmentManager(t *testing.T) {
 			if counters.ReviewRounds != 0 {
 				t.Fatalf("review rounds = %d, want none charged", counters.ReviewRounds)
 			}
-			if len(docket.entries) != 1 {
-				t.Fatalf("docket = %+v, want one entry for the development manager", docket.entries)
+			if len(docket.Entries()) != 1 {
+				t.Fatalf("docket = %+v, want one entry for the development manager", docket.Entries())
 			}
-			for name, text := range map[string]string{"item": tracker.BlockReason, "docket entry": docket.entries[0].Blocker, "run failure": state.Failure} {
+			for name, text := range map[string]string{"item": tracker.BlockReason, "docket entry": docket.Entries()[0].Blocker, "run failure": state.Failure} {
 				if !strings.Contains(text, "no check verified") {
 					t.Errorf("%s = %q, want it to say no check verified the change", name, text)
 				}

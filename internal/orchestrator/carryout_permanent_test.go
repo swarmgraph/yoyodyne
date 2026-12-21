@@ -58,7 +58,7 @@ func TestAPermanentRefusalNoteIsRetriedWithoutRetryingTheAction(t *testing.T) {
 			watch := harness.carryOut()
 			watch.Repairer, watch.Notes = repairer, notes
 			watch.Clock = laterClock{after: time.Minute}
-			harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
+			harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
 			first, _, err := watch.Carry(context.Background(), theOneOutstanding(t, watch))
 			if err != nil || first.Cause != triage.CarryOutWorktreeGone || !strings.Contains(first.RecordProblem, "remains pending") {
 				t.Fatalf("first refusal = %+v, %v; want the note failure recorded", first, err)
@@ -131,7 +131,7 @@ func TestAPermanentRepairRefusalIsRecordedOnceAndNeverRetried(t *testing.T) {
 			watch.Repairer = repairer
 			watch.Notes = harness.tracker
 			watch.Clock = laterClock{after: time.Minute}
-			harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
+			harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
 
 			carried, _, err := watch.Carry(context.Background(), theOneOutstanding(t, watch))
 			if err != nil || carried.Carried || carried.Cause != test.cause || carried.RecordProblem != "" {
@@ -187,7 +187,7 @@ func TestAnUnmakeableRearmWaitsForANewDecision(t *testing.T) {
 	t.Parallel()
 	harness := newRearmHarness(t)
 	harness.decide(t)
-	harness.docket.close(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
+	harness.docket.Settle(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
 	harness.forge.StatusErr = UnrearmablePublicationError{RunID: harness.state.RunID, Number: 92, Why: "this publication cannot be made from its recorded promotion"}
 	rearmer := &countedRearmer{Rearmer: harness.rearmer()}
 	watch := harness.carryOut(nil)
@@ -291,7 +291,7 @@ func TestAPermanentRefusalIsDeliveredAfterTheOriginalStoppageWasAlreadyShown(t *
 		t.Fatal(err)
 	}
 	key := triage.Key(triage.ClassStoppedRun, docketedRunID)
-	escalator.Docket.(*memoryDocket).close(key, runstate.TriageDecisionRepair, decided)
+	escalator.Docket.(*storeDocket).Settle(key, runstate.TriageDecisionRepair, decided)
 	refused := decided.Add(time.Minute)
 	if _, err := store.RecordCarryOutRefusal(context.Background(), docketedItem, runstate.TriageCarryOut{
 		RunID: docketedRunID, Decision: runstate.TriageDecisionRepair, DecidedAt: decided,
@@ -329,7 +329,7 @@ func TestAPermanentUndocketedRefusalIsDeliveredFromAFoldedEarlierEntry(t *testin
 			escalator := escalatorOver(t, []runstate.State{state}, judge, nil)
 			clock := &movingClock{now: escalationNow}
 			escalator.Clock = clock
-			docket := escalator.Docket.(*memoryDocket)
+			docket := escalator.Docket.(*storeDocket)
 			raised := stoppedEntry(state)
 			raised.Key = triage.Key(triage.ClassEscalation, state.RunID)
 			raised.Class = triage.ClassEscalation
@@ -340,7 +340,14 @@ func TestAPermanentUndocketedRefusalIsDeliveredFromAFoldedEarlierEntry(t *testin
 				t.Fatal(err)
 			}
 			if !stoppedFirst {
-				docket.entries[0], docket.entries[1] = docket.entries[1], docket.entries[0]
+				// The lines written again with the escalation's first.
+				lines, err := docket.Lines()
+				if err != nil || len(lines) != 2 {
+					t.Fatalf("Lines() = %#v, %v", lines, err)
+				}
+				docket.ClearLines()
+				docket.RecordLine(lines[1])
+				docket.RecordLine(lines[0])
 			}
 			// The original stopped run was already shown beneath this newer
 			// escalation, whose key therefore carries its prior delivery.

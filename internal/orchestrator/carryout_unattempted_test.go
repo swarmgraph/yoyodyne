@@ -164,7 +164,7 @@ func TestADecisionNoPassAttemptedIsWrittenOntoTheItemWithWhy(t *testing.T) {
 
 	// The docket entry the development manager reads carries it, and puts it in
 	// front of her walk rather than behind it.
-	entries := harness.docket.entries
+	entries := harness.docket.Entries()
 	if len(entries) == 0 {
 		t.Fatalf("docket = %#v, want the stoppage docketed", entries)
 	}

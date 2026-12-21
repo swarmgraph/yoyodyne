@@ -373,7 +373,7 @@ func TestAnOversizedFailureIsCutSoTheRecordStoresAndCarries(t *testing.T) {
 		return backend.RunResult{}, errors.New(verbose)
 	}}
 	pipeline, store := testharness.NewPipeline(t, repository, tracker, provider, []string{"exit 0"})
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	pipeline.Docket = testharness.DocketerOverStore(docket, store, pipeline.Config)
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
@@ -404,10 +404,10 @@ func TestAnOversizedFailureIsCutSoTheRecordStoresAndCarries(t *testing.T) {
 	}
 	// The docket is the reader that found this: an entry refused for its length is
 	// a stoppage the development manager never hears about.
-	if len(docket.Entries) != 1 {
-		t.Fatalf("the stoppage of a verbose run reached nobody: %#v", docket.Entries)
+	if len(docket.Entries()) != 1 {
+		t.Fatalf("the stoppage of a verbose run reached nobody: %#v", docket.Entries())
 	}
-	if entry := docket.Entries[0]; strings.TrimSpace(entry.Failure) == "" {
+	if entry := docket.Entries()[0]; strings.TrimSpace(entry.Failure) == "" {
 		t.Fatalf("the entry carries no reason for the death: %#v", entry)
 	}
 	// And the read model every surface prints from carries it too.
@@ -439,7 +439,7 @@ func TestAnOversizedReviewSummaryIsCutSoTheRecordStoresAndDockets(t *testing.T) 
 	// No repair is permitted, so the first verdict is already the end of the
 	// budget and the run stops with the reviewer's words on its record.
 	pipeline.Config.Execution.RepairAttemptsBeforeReplan = 0
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	pipeline.Docket = testharness.DocketerOverStore(docket, store, pipeline.Config)
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
@@ -470,10 +470,10 @@ func TestAnOversizedReviewSummaryIsCutSoTheRecordStoresAndDockets(t *testing.T) 
 	}
 	// The docket is the reader that found this: an entry refused for its length is
 	// a stopped run the development manager never hears about.
-	if len(docket.Entries) != 1 {
-		t.Fatalf("the stoppage of a verbosely reviewed run reached nobody: %#v", docket.Entries)
+	if len(docket.Entries()) != 1 {
+		t.Fatalf("the stoppage of a verbosely reviewed run reached nobody: %#v", docket.Entries())
 	}
-	if entry := docket.Entries[0]; strings.TrimSpace(entry.Summary) == "" || len(entry.Summary) > triage.MaxMessageBytes {
+	if entry := docket.Entries()[0]; strings.TrimSpace(entry.Summary) == "" || len(entry.Summary) > triage.MaxMessageBytes {
 		t.Fatalf("the entry carries no usable review summary: %d bytes", len(entry.Summary))
 	}
 }

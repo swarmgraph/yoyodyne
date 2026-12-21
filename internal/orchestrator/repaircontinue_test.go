@@ -35,7 +35,7 @@ const continueGrantRounds = 2
 // continueHarness is the durable state a repair-continue acts on, held together
 // so a test can drive one decision without rebuilding four stores.
 type continueHarness struct {
-	docket    *memoryDocket
+	docket    *storeDocket
 	runs      *runstate.Store
 	intake    *runstate.IntakeHoldStore
 	tracker   *orchestratortest.Tracker
@@ -114,7 +114,7 @@ func newUndecidedHarness(t *testing.T, state runstate.State) *continueHarness {
 	if err != nil {
 		t.Fatalf("runstate.NewIntakeHoldStore() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t).Over(runs)
 	if _, err := docketerOver(nil, docket).RecordStoppedRun(state); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -1166,10 +1166,10 @@ func TestARepairOfAnApprovedChangeTheEnvironmentStoppedNamesTheResumeVerb(t *tes
 	}
 	// The docket entry she read before asking says the same sentence, so what the
 	// entry told her to do and what the refusal tells her to do are one thing.
-	if len(harness.docket.entries) != 1 {
-		t.Fatalf("docket = %#v, want the one stopped run", harness.docket.entries)
+	if len(harness.docket.Entries()) != 1 {
+		t.Fatalf("docket = %#v, want the one stopped run", harness.docket.Entries())
 	}
-	if rendered := harness.docket.entries[0].Render(); !strings.Contains(rendered, want) {
+	if rendered := harness.docket.Entries()[0].Render(); !strings.Contains(rendered, want) {
 		t.Fatalf("the docket entry does not carry the refusal's sentence:\n%s", rendered)
 	}
 	// Nothing was spent and nothing was written: the grant is still the item's,
@@ -1522,7 +1522,7 @@ func TestARepairContinuationReconcilesAReplayConflictTheStoppedRunCouldNot(t *te
 		t.Skipf("the replay was stopped by the environment rather than by a conflict (%s: %s); see yoyodyne-ifd.406",
 			stopped.IntegrationStop.Cause, stopped.IntegrationStop.Detail)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -1605,7 +1605,7 @@ func TestARepairContinuationLandsTheChangeTheStoppedRunAlreadyHad(t *testing.T) 
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}

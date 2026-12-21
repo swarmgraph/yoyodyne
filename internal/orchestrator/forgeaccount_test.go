@@ -49,7 +49,7 @@ func TestAMergeHandedBackOverARedCheckCarriesTheForgesAccountOntoTheItem(t *test
 
 	fixture, forge, _ := queuedOnProtectedTarget(t)
 	forge.Reading = redOnTheChange()
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 	logs := &orchestratortest.JobLogs{Job: "build", Step: "Lint", Tail: "##[group]Run make lint\nfeature.txt:3: line is longer than 100 characters\n##[error]Process completed with exit code 1."}
 	reconciler.JobLogs = logs
@@ -84,10 +84,10 @@ func TestAMergeHandedBackOverARedCheckCarriesTheForgesAccountOntoTheItem(t *test
 		}
 	}
 	// The development manager is handed the stopped run with the same account.
-	if len(fixture.docket.entries) != 1 || fixture.docket.entries[0].Check == nil {
-		t.Fatalf("docket = %#v, want one entry carrying the failing check", fixture.docket.entries)
+	if len(fixture.docket.Entries()) != 1 || fixture.docket.Entries()[0].Check == nil {
+		t.Fatalf("docket = %#v, want one entry carrying the failing check", fixture.docket.Entries())
 	}
-	if output := fixture.docket.entries[0].Check.Output; !strings.Contains(output, "Failing job and step: build, step 5, \"Lint\".") || !strings.Contains(output, "> ##[error]Process completed with exit code 1.") {
+	if output := fixture.docket.Entries()[0].Check.Output; !strings.Contains(output, "Failing job and step: build, step 5, \"Lint\".") || !strings.Contains(output, "> ##[error]Process completed with exit code 1.") {
 		t.Errorf("the development manager's entry does not carry the failing step and its output:\n%s", output)
 	}
 	blocker := fixture.tracker.Record().BlockReason
@@ -110,7 +110,7 @@ func TestAForgeThatRefusesTheHarnessesTokenIsNamedOnTheItemAsTheOperatorsToGrant
 	fixture, forge, _ := queuedOnProtectedTarget(t)
 	forge.Reading = jobFailure(4215)
 	forge.RefuseRerun = fmt.Errorf("ask the forge to run check 4215 again: exit code 1: gh: Resource not accessible by integration (HTTP 403): %w", publish.ErrForgeAccessRefused)
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 	logs := &orchestratortest.JobLogs{Err: fmt.Errorf("read the forge's log of check 4215: exit code 1: gh: Resource not accessible by integration (HTTP 403): %w", publish.ErrForgeAccessRefused)}
 	reconciler.JobLogs = logs
@@ -156,7 +156,7 @@ func TestTheForgesAccountSaysWhereAFailingStepsOutputWasCutOrCouldNotBeRead(t *t
 			t.Parallel()
 			fixture, forge, _ := queuedOnProtectedTarget(t)
 			forge.Reading = redOnTheChange()
-			fixture.docket = &memoryDocket{}
+			fixture.docket = newStoreDocket(t)
 			reconciler := fixture.sweep(t, forge, true)
 			reconciler.JobLogs = logs
 			if _, err := reconciler.Reconcile(context.Background()); err != nil {

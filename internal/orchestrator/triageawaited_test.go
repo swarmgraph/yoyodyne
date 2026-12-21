@@ -37,15 +37,15 @@ func awaitedRepair() runstate.TriageCounters {
 func TestAPublicationIsNotDocketedWhileItsRunsDecidedRepairWaits(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	recorded := &recordedDecisions{counters: map[string]runstate.TriageCounters{docketedItem: awaitedRepair()}}
 	docketer := docketerDeciding([]runstate.State{publishedState(3 * time.Hour)}, docket, recorded, recorded)
 	built, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 0 || len(built.Entries) != 0 || len(docket.entries) != 0 {
-		t.Fatalf("build = %#v, docket = %#v; want the pull request left off while the repair waits", built, docket.entries)
+	if built.Added != 0 || len(built.Entries) != 0 || len(docket.Entries()) != 0 {
+		t.Fatalf("build = %#v, docket = %#v; want the pull request left off while the repair waits", built, docket.Entries())
 	}
 
 	// Once the repair has been carried out — the grant spent — the decision no
@@ -69,8 +69,8 @@ func TestAPublicationIsNotDocketedWhileItsRunsDecidedRepairWaits(t *testing.T) {
 func TestAnOpenPublicationEntryIsNotListedWhileItsRunsDecidedRepairWaits(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
-	docket.entries = append(docket.entries, triage.Entry{
+	docket := newStoreDocket(t)
+	docket.RecordLine(triage.Entry{
 		SchemaVersion: triage.SchemaVersion,
 		Key:           triage.PublicationKey(docketedRunID, 42),
 		Class:         triage.ClassPublication,
@@ -82,7 +82,7 @@ func TestAnOpenPublicationEntryIsNotListedWhileItsRunsDecidedRepairWaits(t *test
 	})
 	// The wait she recorded on it has lapsed, which would put it back in front
 	// of her.
-	docket.waitOn(triage.PublicationKey(docketedRunID, 42), docketedNow.Add(-50*time.Minute), docketedNow.Add(-10*time.Minute))
+	docket.WaitOn(triage.PublicationKey(docketedRunID, 42), docketedNow.Add(-50*time.Minute), docketedNow.Add(-10*time.Minute))
 	recorded := &recordedDecisions{counters: map[string]runstate.TriageCounters{docketedItem: awaitedRepair()}}
 	built, err := docketerDeciding([]runstate.State{publishedState(3 * time.Hour)}, docket, recorded, recorded).Build()
 	if err != nil {

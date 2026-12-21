@@ -152,7 +152,7 @@ func TestTheDocketEntryOfARunThatStartedWithoutItsKeptChangeSaysSo(t *testing.T)
 		t.Fatalf("saved lift skipped = %q, want it kept", saved.LiftSkipped)
 	}
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{saved}, docket)
 	if _, err := docketer.RecordStoppedRun(saved); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)

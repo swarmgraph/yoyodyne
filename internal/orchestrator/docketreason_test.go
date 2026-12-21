@@ -62,7 +62,7 @@ func TestAStoppedRunWithNoRecordedReasonIsListedSayingSo(t *testing.T) {
 	state := stoppedState()
 	state.Blocker = "   "
 	state.Failure = ""
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	built, err := docketerOver([]runstate.State{state}, docket).Build()
 	if err != nil || len(built.NotDocketed) != 0 {
 		t.Fatalf("Build() = %v, not docketed %#v; want the run listed", err, built.NotDocketed)
@@ -94,7 +94,7 @@ func TestADocketBuildFinishesPastARunWithNoReasonAndARunItCannotWrite(t *testing
 	unexplained.Blocker = " "
 	unwritable := publishedState(3 * docketedTriage.StuckMergeAge.Duration())
 	unwritable.RunID = "run-22222222222222222222222222222222"
-	docket := &memoryDocket{failOn: string(triage.ClassPublication)}
+	docket := newFailingDocket(t, triage.ClassPublication)
 
 	built, err := docketerOver([]runstate.State{ordinary, unexplained, unwritable}, docket).Build()
 	if err != nil {

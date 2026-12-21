@@ -224,10 +224,10 @@ func TestAWaitOnALiftedSwitchIsReplacedByWhatHoldsTheDecisionNow(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Counters() error = %v", err)
 			}
-			if len(harness.docket.entries) == 0 {
-				t.Fatalf("docket = %#v, want the stoppage docketed", harness.docket.entries)
+			if len(harness.docket.Entries()) == 0 {
+				t.Fatalf("docket = %#v, want the stoppage docketed", harness.docket.Entries())
 			}
-			entry := harness.docket.entries[0]
+			entry := harness.docket.Entries()[0]
 			entry.CarryOut = docketedCarryOut(entry, counters)
 			rendered := entry.Render()
 			if strings.Contains(rendered, gate.gate) || !strings.Contains(rendered, "Fresh work (yoyodyne-fresh)") {

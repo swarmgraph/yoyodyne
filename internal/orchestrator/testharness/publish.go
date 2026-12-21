@@ -144,7 +144,7 @@ type QueuedFixture struct {
 	Sleep func(context.Context, time.Duration) error
 	// Docket is the triage docket the sweep dockets and settles publications on,
 	// where a test reads it; a fixture that sets none sweeps without one.
-	Docket *MemoryDocket
+	Docket *StoreDocket
 }
 
 func NewQueuedFixture(t *testing.T) QueuedFixture {

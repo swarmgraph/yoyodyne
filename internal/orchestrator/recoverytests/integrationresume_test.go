@@ -491,13 +491,13 @@ func TestAnApprovedChangeStoppedByTheEnvironmentResumesToAMergedPullRequestCharg
 	if err != nil {
 		t.Fatalf("Counters() error = %v", err)
 	}
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	docketer := testharness.DocketerOverStore(docket, store, build(tracker).Config)
 	if _, err := docketer.RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
-	if entry := docket.Entries[0]; entry.IntegrationStop == nil || entry.IntegrationStop.Cause != string(runstate.CauseDirtyPrimary) {
-		t.Fatalf("docket entry = %#v, want the stop carried onto it", docket.Entries[0])
+	if entry := docket.Entries()[0]; entry.IntegrationStop == nil || entry.IntegrationStop.Cause != string(runstate.CauseDirtyPrimary) {
+		t.Fatalf("docket entry = %#v, want the stop carried onto it", docket.Entries()[0])
 	} else if rendered := entry.Render(); !strings.Contains(rendered, "Next mover: the harness") || !strings.Contains(rendered, "yoyo triage resume "+outcome.RunID) {
 		t.Fatalf("docket entry does not say the harness resumes it:\n%s", rendered)
 	}
@@ -639,7 +639,7 @@ func TestAResumedPromotionWhoseReplayConflictsStopsForAPersonChargingNothing(t *
 	if err != nil {
 		t.Fatalf("Counters() error = %v", err)
 	}
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	if _, err := testharness.DocketerOverStore(docket, store, build().Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}

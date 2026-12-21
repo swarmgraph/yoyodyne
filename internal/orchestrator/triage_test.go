@@ -3,10 +3,8 @@ package orchestrator
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +12,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/readiness"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -25,114 +24,30 @@ import (
 // one here only ever spend it; what they need is somebody to have charged it.
 const countingProcess = "pid-1-000000000000000a"
 
-// memoryDocket is the durable docket without the disk: it enforces the two
-// properties the store guarantees, which are that a key is recorded once and
-// that a decision recorded against a key is joined onto its entry.
-type memoryDocket struct {
-	entries []triage.Entry
-	closed  map[string]triage.Closure
-	failOn  string
-}
+// storeDocket is the docket these tests read stopped work from: runstate's
+// DocketStore over the run records in the same state root, so a stop is listed
+// from its run record as well as from any line (orchestratortest.StoreDocket).
+type storeDocket = orchestratortest.StoreDocket
 
-// close settles one entry the way the store does: the entry stays on the log
-// and the decision is recorded beside it, at a moment the caller names because
-// what a build does about a settled key turns on when it was settled.
-func (d *memoryDocket) close(key, decision string, at time.Time) {
-	if d.closed == nil {
-		d.closed = make(map[string]triage.Closure)
-	}
-	d.closed[key] = triage.Closure{
-		SchemaVersion: triage.ClosureSchemaVersion,
-		Key:           key,
-		ProductID:     "yoyodyne",
-		RunID:         docketedRunID,
-		WorkItemID:    docketedItem,
-		Decision:      decision,
-		DecidedBy:     "the development manager in conversation chat-0123456789abcdef",
-		ClosedAt:      at,
-	}
-}
+func newStoreDocket(t testing.TB) *storeDocket { return orchestratortest.NewStoreDocket(t) }
 
-// waitOn settles one entry with a decision that holds only until the moment it
-// names, which is what waiting on a forge is.
-func (d *memoryDocket) waitOn(key string, at, revisitAfter time.Time) {
-	d.close(key, "wait", at)
-	settled := d.closed[key]
-	settled.RevisitAfter = revisitAfter
-	d.closed[key] = settled
-}
-
-// Close is the store's closure, reduced to what these tests read of it: the
-// latest decision about a key is what stands, and one recorded while an earlier
-// one still holds changes nothing.
-func (d *memoryDocket) Close(closure triage.Closure) (bool, error) {
-	if err := closure.Validate(); err != nil {
-		return false, err
-	}
-	if d.closed == nil {
-		d.closed = make(map[string]triage.Closure)
-	}
-	if standing, decided := d.closed[closure.Key]; decided && standing.Holds(closure.ClosedAt) {
-		return false, nil
-	}
-	for _, entry := range d.entries {
-		if entry.Key == closure.Key {
-			d.closed[closure.Key] = closure
-			return true, nil
+// ofClass is the entries of one class. The listing also shows, from a run's
+// record, the publication a stopped run left unfinished, beside its stop.
+func ofClass(entries []triage.Entry, class triage.Class) []triage.Entry {
+	var kept []triage.Entry
+	for _, entry := range entries {
+		if entry.Class == class {
+			kept = append(kept, entry)
 		}
 	}
-	return false, fmt.Errorf("no docket entry keyed %s is recorded", closure.Key)
+	return kept
 }
 
-func (d *memoryDocket) RecordOnce(entry triage.Entry) (bool, error) {
-	if d.failOn != "" && entry.Class == triage.Class(d.failOn) {
-		return false, errors.New("the docket is unwritable")
-	}
-	if err := entry.Validate(); err != nil {
-		return false, err
-	}
-	for index, existing := range d.entries {
-		if existing.Key != entry.Key {
-			continue
-		}
-		// A key whose entry a decision settled carries the stoppage that happened
-		// after it, exactly as the durable store does: the same run can stop twice,
-		// and the second time is not the first arriving again.
-		closure, decided := d.closed[entry.Key]
-		if !decided || !entry.RecordedAt.After(closure.ClosedAt) {
-			return false, nil
-		}
-		d.entries[index] = entry
-		return true, nil
-	}
-	d.entries = append(d.entries, entry)
-	return true, nil
-}
-
-// List hands back a copy, as the durable store does by decoding the log afresh:
-// what a reader joins onto the entries it was given must not travel back into
-// the log, which is written once and never revised.
-func (d *memoryDocket) List() ([]triage.Entry, error) {
-	listed := slices.Clone(d.entries)
-	for index := range listed {
-		closure, found := d.closed[listed[index].Key]
-		// A decision settles the stoppage it was made about, and not one docketed
-		// after it.
-		if !found || listed[index].RecordedAt.After(closure.ClosedAt) {
-			continue
-		}
-		settled := closure
-		listed[index].Closed = &settled
-	}
-	return listed, nil
-}
-
-func (d *memoryDocket) keys() []string {
-	keys := make([]string, 0, len(d.entries))
-	for _, entry := range d.entries {
-		keys = append(keys, entry.Key)
-	}
-	return keys
+// newFailingDocket is a docket that refuses every line of one class.
+func newFailingDocket(t testing.TB, class triage.Class) *storeDocket {
+	docket := newStoreDocket(t)
+	docket.FailOn = class
+	return docket
 }
 
 // recordedRuns is the run evidence a docket is built from.
@@ -188,7 +103,7 @@ type docketClockAt struct{ at time.Time }
 
 func (c docketClockAt) Now() time.Time { return c.at }
 
-func docketerOver(states []runstate.State, docket *memoryDocket) Docketer {
+func docketerOver(states []runstate.State, docket *storeDocket) Docketer {
 	recorded := &recordedDecisions{
 		counters: map[string]runstate.TriageCounters{docketedItem: {ReviewRounds: 3}},
 	}
@@ -209,7 +124,11 @@ var (
 
 // docketerDeciding is a docket built over one triage record, for the tests that
 // are about what the record says rather than about what stopped.
-func docketerDeciding(states []runstate.State, docket *memoryDocket, decisions DocketDecisions, claimed DocketReruns) Docketer {
+//
+// The states are written as the docket's run records as well, so what it lists
+// of their stops is worked out from those records as the harness works it out.
+func docketerDeciding(states []runstate.State, docket *storeDocket, decisions DocketDecisions, claimed DocketReruns) Docketer {
+	docket.Record(states...)
 	return Docketer{
 		Docket:    docket,
 		Runs:      recordedRuns{states: states},
@@ -227,7 +146,13 @@ func docketerDeciding(states []runstate.State, docket *memoryDocket, decisions D
 // docketerOverStore is a docket over a real run store, reading the same two
 // durable records the triage guards spend: the item's counters and the re-runs
 // claimed against its stoppages.
+//
+// A store-backed docket of the test's not yet bound is bound to the store's
+// own state root, so it lists the stops of the records the store keeps.
 func docketerOverStore(docket Docket, store *runstate.Store, cfg config.Config) *Docketer {
+	if listing, ok := docket.(*storeDocket); ok && !listing.Bound() {
+		listing.Over(store)
+	}
 	return &Docketer{
 		Docket:    docket,
 		Runs:      store,
@@ -237,6 +162,13 @@ func docketerOverStore(docket Docket, store *runstate.Store, cfg config.Config) 
 		Caps:      TriageCaps(cfg.Execution, cfg.Triage),
 		Triage:    cfg.Triage,
 	}
+}
+
+// docketerAt is the docketer reading the clock given, the one the process
+// driving it reads, so the lines it writes are dated as the stops they describe.
+func docketerAt(d *Docketer, clock execution.Clock) *Docketer {
+	d.Clock = clock
+	return d
 }
 
 // stoppedState is a run that ended on a durable blocker with its work
@@ -276,20 +208,26 @@ func publishedState(approvedAgo time.Duration) runstate.State {
 	completed := docketedNow.Add(-approvedAgo)
 	commit := strings.Repeat("b", 40)
 	return runstate.State{
-		SchemaVersion:  runstate.StateSchemaVersion,
-		RunID:          docketedRunID,
-		ProductID:      "yoyodyne",
-		RepositoryID:   "yoyodyne",
-		WorkItemID:     docketedItem,
-		Backend:        "claude-code",
-		Status:         runstate.StatusSucceeded,
-		Phase:          runstate.PhaseComplete,
-		StartedAt:      completed.Add(-time.Hour),
-		UpdatedAt:      completed,
-		CompletedAt:    &completed,
-		Branch:         "yoyodyne/task/abc",
-		ReviewDecision: runstate.ReviewApprove,
-		ReviewRounds:   1,
+		SchemaVersion:     runstate.StateSchemaVersion,
+		RunID:             docketedRunID,
+		ProductID:         "yoyodyne",
+		RepositoryID:      "yoyodyne",
+		WorkItemID:        docketedItem,
+		Backend:           "claude-code",
+		Status:            runstate.StatusSucceeded,
+		Phase:             runstate.PhaseComplete,
+		StartedAt:         completed.Add(-time.Hour),
+		UpdatedAt:         completed,
+		CompletedAt:       &completed,
+		WorktreePath:      "/state/worktrees/task",
+		Branch:            "yoyodyne/task/abc",
+		BaseCommit:        strings.Repeat("a", 40),
+		ProviderSessionID: "developer-session",
+		ReviewSessionID:   "reviewer-session",
+		ProviderModel:     "opus",
+		ReviewModel:       "opus",
+		ReviewDecision:    runstate.ReviewApprove,
+		ReviewRounds:      1,
 		PullRequest: &runstate.PullRequest{
 			Remote: "origin", Branch: "yoyodyne/task/abc", Number: 42,
 			URL: "https://forge.invalid/pull/42", HeadCommit: commit, State: "OPEN",
@@ -303,12 +241,12 @@ func publishedState(approvedAgo time.Duration) runstate.State {
 func TestARunThatStoppedOnABlockerIsDocketedWithItsEvidence(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	created, err := docketerOver(nil, docket).RecordStoppedRun(stoppedState())
 	if err != nil || !created {
 		t.Fatalf("RecordStoppedRun() = %t, error = %v", created, err)
 	}
-	entry := docket.entries[0]
+	entry := docket.Entries()[0]
 	if entry.Class != triage.ClassStoppedRun || entry.WorkItemID != docketedItem {
 		t.Fatalf("entry = %#v", entry)
 	}
@@ -409,13 +347,13 @@ func TestWorkOwedAContinuationIsNeverDocketed(t *testing.T) {
 				t.Fatalf("the parked run is not a state the harness could record: %v", err)
 			}
 
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			built, err := docketerOver([]runstate.State{parked}, docket).Build()
 			if err != nil {
 				t.Fatalf("Build() error = %v", err)
 			}
-			if built.Added != 0 || len(docket.entries) != 0 {
-				t.Fatalf("a run owed a continuation was docketed: %#v", docket.entries)
+			if built.Added != 0 || len(docket.Entries()) != 0 {
+				t.Fatalf("a run owed a continuation was docketed: %#v", docket.Entries())
 			}
 		})
 	}
@@ -432,14 +370,15 @@ func TestARunThatEndedWithNothingToDecideIsNotDocketed(t *testing.T) {
 	ended.Blocker = ""
 	ended.Branch = ""
 	ended.WorktreePath = ""
+	ended.BaseCommit = ""
 	ended.Failure = "the harness could not reach the tracker to claim the item"
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	built, err := docketerOver([]runstate.State{ended}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	if built.Added != 0 {
-		t.Fatalf("a run with no blocker and nothing preserved was docketed: %#v", docket.entries)
+		t.Fatalf("a run with no blocker and nothing preserved was docketed: %#v", docket.Entries())
 	}
 }
 
@@ -509,12 +448,12 @@ func TestARunThatDiedHoldingItsChangeIsDocketed(t *testing.T) {
 				t.Fatalf("the death is not a state the harness could record: %v", err)
 			}
 
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			created, err := docketerOver(nil, docket).RecordStoppedRun(died)
 			if err != nil || !created {
 				t.Fatalf("a death holding the change reached nobody: created = %t, error = %v", created, err)
 			}
-			entry := docket.entries[0]
+			entry := docket.Entries()[0]
 			if entry.Class != triage.ClassStoppedRun || entry.Key != triage.Key(triage.ClassStoppedRun, docketedRunID) {
 				t.Fatalf("entry = %#v, want the stoppage of the run keyed to it", entry)
 			}
@@ -605,13 +544,13 @@ func TestADeathThatIsNobodysDecisionIsNotDocketed(t *testing.T) {
 				t.Fatalf("the death is not a state the harness could record: %v", err)
 			}
 
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			created, err := docketerOver(nil, docket).RecordStoppedRun(died)
 			if err != nil {
 				t.Fatalf("RecordStoppedRun() error = %v", err)
 			}
-			if created || len(docket.entries) != 0 {
-				t.Fatalf("a run nobody has to decide about was docketed: %#v", docket.entries)
+			if created || len(docket.Entries()) != 0 {
+				t.Fatalf("a run nobody has to decide about was docketed: %#v", docket.Entries())
 			}
 		})
 	}
@@ -626,17 +565,17 @@ func TestADeathThatIsNobodysDecisionIsNotDocketed(t *testing.T) {
 func TestTheScanDoesNotBackfillDeathsFromTheRecordedHistory(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	built, err := docketerOver([]runstate.State{diedHoldingItsChange()}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	if built.Added != 0 {
-		t.Fatalf("the scan backfilled a death from the history: %#v", docket.entries)
+		t.Fatalf("the scan backfilled a death from the history: %#v", docket.Entries())
 	}
 	// A blocker is re-derived as it always was: it is a durable classification
 	// that stood on the record from the moment it was written.
-	blocked := &memoryDocket{}
+	blocked := newStoreDocket(t)
 	rebuilt, err := docketerOver([]runstate.State{stoppedState()}, blocked).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -659,12 +598,12 @@ func TestAnOversizedFailureIsCutRatherThanLosingTheEntry(t *testing.T) {
 
 	died := diedHoldingItsChange()
 	died.Failure = strings.Repeat("x", triage.MaxBlockerBytes*2)
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	created, err := docketerOver(nil, docket).RecordStoppedRun(died)
 	if err != nil || !created {
 		t.Fatalf("a verbose death reached nobody: created = %t, error = %v", created, err)
 	}
-	entry := docket.entries[0]
+	entry := docket.Entries()[0]
 	if len(entry.Failure) > triage.MaxBlockerBytes {
 		t.Fatalf("failure is %d bytes, which the entry's own bound refuses", len(entry.Failure))
 	}
@@ -689,12 +628,12 @@ func TestAnOversizedReviewSummaryIsCutRatherThanLosingTheEntry(t *testing.T) {
 
 	stopped := stoppedState()
 	stopped.ReviewSummary = "the change misses the acceptance criteria: " + strings.Repeat("x", triage.MaxMessageBytes*2)
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	created, err := docketerOver(nil, docket).RecordStoppedRun(stopped)
 	if err != nil || !created {
 		t.Fatalf("a verbose review reached nobody: created = %t, error = %v", created, err)
 	}
-	entry := docket.entries[0]
+	entry := docket.Entries()[0]
 	if len(entry.Summary) > triage.MaxMessageBytes {
 		t.Fatalf("summary is %d bytes, which the entry's own bound refuses", len(entry.Summary))
 	}
@@ -751,6 +690,8 @@ func TestAPublicationIsDocketedOnceItIsStuckAndNotBefore(t *testing.T) {
 					TargetBranch: "main", SourceCommit: strings.Repeat("c", 40),
 					TargetCommit: strings.Repeat("c", 40), PreviousTargetCommit: strings.Repeat("d", 40),
 				}
+				// A change that landed has had its worktree and branch removed.
+				state.WorktreeRemoved, state.BranchRemoved = true, true
 				return state
 			},
 			wantEntry: false,
@@ -769,6 +710,8 @@ func TestAPublicationIsDocketedOnceItIsStuckAndNotBefore(t *testing.T) {
 					TargetBranch: "main", SourceCommit: strings.Repeat("c", 40),
 					TargetCommit: strings.Repeat("c", 40), PreviousTargetCommit: strings.Repeat("d", 40),
 				}
+				// A change that landed has had its worktree and branch removed.
+				state.WorktreeRemoved, state.BranchRemoved = true, true
 				state.PublishFailure = "confirm the queued merge reached main: the remote does not carry it"
 				return state
 			},
@@ -815,14 +758,14 @@ func TestAPublicationIsDocketedOnceItIsStuckAndNotBefore(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			built, err := docketerOver([]runstate.State{test.state()}, docket).Build()
 			if err != nil {
 				t.Fatalf("Build() error = %v", err)
 			}
 			if !test.wantEntry {
 				if built.Added != 0 {
-					t.Fatalf("docketed a publication that is not stuck: %#v", docket.entries)
+					t.Fatalf("docketed a publication that is not stuck: %#v", docket.Entries())
 				}
 				return
 			}
@@ -850,7 +793,7 @@ func TestAPublicationsAgeIsMeasuredFromWhenItsRunEnded(t *testing.T) {
 
 	state := publishedState(3 * time.Hour)
 	state.UpdatedAt = docketedNow.Add(-time.Minute)
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	built, err := docketerOver([]runstate.State{state}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -872,7 +815,7 @@ func TestBuildingTheDocketTwiceDocketsEachEventOnce(t *testing.T) {
 	stopped := stoppedState()
 	published := publishedState(3 * time.Hour)
 	published.RunID = "run-fedcba9876543210fedcba9876543210"
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{stopped, published}, docket)
 
 	first, err := docketer.Build()
@@ -895,8 +838,8 @@ func TestBuildingTheDocketTwiceDocketsEachEventOnce(t *testing.T) {
 		// the entry is about is two facts a reader can check against the record.
 		triage.PublicationKey(published.RunID, published.PullRequest.Number),
 	}
-	if strings.Join(docket.keys(), ",") != strings.Join(want, ",") {
-		t.Fatalf("docket keys = %v, want %v", docket.keys(), want)
+	if strings.Join(docket.Keys(), ",") != strings.Join(want, ",") {
+		t.Fatalf("docket keys = %v, want %v", docket.Keys(), want)
 	}
 }
 
@@ -910,14 +853,14 @@ func TestAStoppageDecidedOnceDoesNotComeBackOnTheNextDocket(t *testing.T) {
 	stopped := stoppedState()
 	published := publishedState(3 * time.Hour)
 	published.RunID = "run-fedcba9876543210fedcba9876543210"
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{stopped, published}, docket)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	// An escalation spends no counter at all, which is precisely the decision
 	// nothing else the harness reads can see.
-	docket.close(triage.PublicationKey(published.RunID, published.PullRequest.Number), "escalate", docketedNow)
+	docket.Settle(triage.PublicationKey(published.RunID, published.PullRequest.Number), "escalate", docketedNow)
 
 	rebuilt, err := docketer.Build()
 	if err != nil {
@@ -934,8 +877,8 @@ func TestAStoppageDecidedOnceDoesNotComeBackOnTheNextDocket(t *testing.T) {
 	}
 	// The entry is still on the log. That is what stops the scan docketing the
 	// same publication again the next time it walks the same records.
-	if len(docket.entries) != 2 {
-		t.Fatalf("docket entries = %#v, want both stoppages still recorded", docket.keys())
+	if len(docket.Entries()) != 2 {
+		t.Fatalf("docket entries = %#v, want both stoppages still recorded", docket.Keys())
 	}
 }
 
@@ -946,12 +889,12 @@ func TestADocketWhoseEntriesAreAllDecidedListsNothing(t *testing.T) {
 	t.Parallel()
 
 	stopped := stoppedState()
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{stopped}, docket)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	docket.close(triage.Key(triage.ClassStoppedRun, stopped.RunID), "escalate", docketedNow)
+	docket.Settle(triage.Key(triage.ClassStoppedRun, stopped.RunID), "escalate", docketedNow)
 
 	rebuilt, err := docketer.Build()
 	if err != nil {
@@ -971,12 +914,12 @@ func TestARunThatStoppedAgainAfterItsDecisionIsDocketedAgain(t *testing.T) {
 	t.Parallel()
 
 	stopped := stoppedState()
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	if _, err := docketerOver([]runstate.State{stopped}, docket).Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	decided := docketedNow.Add(30 * time.Minute)
-	docket.close(triage.Key(triage.ClassStoppedRun, stopped.RunID), "repair", decided)
+	docket.Settle(triage.Key(triage.ClassStoppedRun, stopped.RunID), "repair", decided)
 
 	// A build between the decision and anything happening leaves the settled
 	// stoppage alone, which is the phantom this must not regrow.
@@ -1002,8 +945,10 @@ func TestARunThatStoppedAgainAfterItsDecisionIsDocketedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Build() error = %v", err)
 	}
-	if rebuilt.Added != 1 || len(rebuilt.Entries) != 1 || rebuilt.Closed != 0 {
-		t.Fatalf("second build = %#v, want the fresh stoppage docketed and listed", rebuilt)
+	// The stop she decided stays listed beside it, settled, as the run's earlier
+	// stop: the listing keeps an entry for each stop of a run.
+	if rebuilt.Added != 1 || len(rebuilt.Entries) != 1 || rebuilt.Closed != 1 {
+		t.Fatalf("second build = %#v, want the fresh stoppage docketed and listed, and the decided one settled", rebuilt)
 	}
 	if rebuilt.Entries[0].Blocker != repaired.Blocker {
 		t.Fatalf("entry = %#v, want the blocker the run stopped on this time", rebuilt.Entries[0])
@@ -1019,7 +964,7 @@ func TestAPublicationWaitedOnComesBackOnceTheWaitHasRunOut(t *testing.T) {
 	t.Parallel()
 
 	published := publishedState(3 * time.Hour)
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{published}, docket)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -1028,7 +973,7 @@ func TestAPublicationWaitedOnComesBackOnceTheWaitHasRunOut(t *testing.T) {
 
 	// Decided as the entry was made, to be looked at again two hours later.
 	decided := docketedNow.Add(time.Minute)
-	docket.waitOn(key, decided, decided.Add(2*time.Hour))
+	docket.WaitOn(key, decided, decided.Add(2*time.Hour))
 
 	waiting := docketerOver([]runstate.State{published}, docket)
 	waiting.Clock = docketClockAt{at: decided.Add(time.Hour)}
@@ -1060,8 +1005,8 @@ func TestAPublicationWaitedOnComesBackOnceTheWaitHasRunOut(t *testing.T) {
 		t.Fatalf("entry = %#v, want the lapsed decision carried on it", lapsed.Entries[0])
 	}
 	// And nothing was docketed a second time for it.
-	if lapsed.Added != 0 || len(docket.entries) != 1 {
-		t.Fatalf("build = %#v, docket = %v, want the one entry", lapsed, docket.keys())
+	if lapsed.Added != 0 || len(docket.Entries()) != 1 {
+		t.Fatalf("build = %#v, docket = %v, want the one entry", lapsed, docket.Keys())
 	}
 }
 
@@ -1074,7 +1019,7 @@ func TestOneRunCanBeDocketedForBothWhatStoppedAndWhatWasNeverMerged(t *testing.T
 	state := publishedState(3 * time.Hour)
 	state.Status = runstate.StatusFailed
 	state.Blocker = "Yoyodyne stopped this item: the publication needs a person."
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	built, err := docketerOver([]runstate.State{state}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -1106,7 +1051,7 @@ func TestOneStoppageDocketedThreeWaysIsOneLiveEntry(t *testing.T) {
 		URL: "https://forge.invalid/pull/42", HeadCommit: strings.Repeat("b", 40), State: "OPEN",
 	}
 	ended := *state.CompletedAt
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	at := func(moment time.Time) Docketer {
 		docketer := docketerOver([]runstate.State{state}, docket)
 		docketer.Clock = docketClockAt{at: moment}
@@ -1133,8 +1078,8 @@ func TestOneStoppageDocketedThreeWaysIsOneLiveEntry(t *testing.T) {
 	if err != nil || later.Added != 1 {
 		t.Fatalf("later build = %#v, error = %v, want the stuck publication recorded", later, err)
 	}
-	if len(docket.entries) != 3 {
-		t.Fatalf("docket log = %v, want three records kept for the run", docket.keys())
+	if len(docket.Entries()) != 3 {
+		t.Fatalf("docket log = %v, want three records kept for the run", docket.Keys())
 	}
 
 	if len(later.Entries) != 1 || later.Folded != 2 {
@@ -1168,8 +1113,8 @@ func TestOneStoppageDocketedThreeWaysIsOneLiveEntry(t *testing.T) {
 	// A wait decided about the one entry settles all three, and when it lapses it
 	// is the same one entry that comes back, carrying the decision.
 	decided := ended.Add(3*time.Hour + time.Minute)
-	for _, key := range docket.keys() {
-		docket.waitOn(key, decided, decided.Add(2*time.Hour))
+	for _, key := range docket.Keys() {
+		docket.WaitOn(key, decided, decided.Add(2*time.Hour))
 	}
 	if held, err := at(decided.Add(time.Hour)).Build(); err != nil || len(held.Entries) != 0 {
 		t.Fatalf("build while waiting = %#v, error = %v, want nothing listed", held, err)
@@ -1192,7 +1137,7 @@ func TestAnotherRunOfTheSameItemIsItsOwnEntry(t *testing.T) {
 	first := stoppedState()
 	second := stoppedState()
 	second.RunID = "run-fedcba9876543210fedcba9876543210"
-	built, err := docketerOver([]runstate.State{first, second}, &memoryDocket{}).Build()
+	built, err := docketerOver([]runstate.State{first, second}, newStoreDocket(t)).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -1220,7 +1165,7 @@ func TestARecordedDecisionTheGuardWouldRefuseAgainShowsOnTheDocket(t *testing.T)
 	if err != nil {
 		t.Fatalf("NewRerunStore() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding([]runstate.State{stoppedState()}, docket, decisions, claimed)
 
 	built, err := docketer.Build()
@@ -1295,7 +1240,7 @@ func TestAGrantTheRoundCapCutShowsOnTheDocketWithWhatARepeatWouldMeet(t *testing
 	if err != nil {
 		t.Fatalf("NewRerunStore() error = %v", err)
 	}
-	docketer := docketerDeciding([]runstate.State{stoppedState()}, &memoryDocket{}, decisions, claimed)
+	docketer := docketerDeciding([]runstate.State{stoppedState()}, newStoreDocket(t), decisions, claimed)
 
 	// The item has cost three of the four rounds its cap permits, one for each
 	// developer attempt its runs were judged on.
@@ -1384,7 +1329,7 @@ func TestAStoppageAlreadyReRunSaysSoRatherThanReadingAsAvailable(t *testing.T) {
 			RunID:      "run-fedcba9876543210fedcba9876543210",
 		}}},
 	}
-	built, err := docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, recorded, recorded).Build()
+	built, err := docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), recorded, recorded).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -1418,7 +1363,7 @@ func TestAClaimAgainstAnotherStoppageIsNotReadAsThisOnes(t *testing.T) {
 			RunID:      "run-fedcba9876543210fedcba9876543210",
 		}}},
 	}
-	built, err := docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, recorded, recorded).Build()
+	built, err := docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), recorded, recorded).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -1440,7 +1385,7 @@ func TestATriageRecordThatCannotBeReadIsStatedRatherThanShownAsNothingDecided(t 
 	recorded := &recordedDecisions{
 		counters: map[string]runstate.TriageCounters{docketedItem: {Reruns: 1}},
 	}
-	docketer := docketerDeciding([]runstate.State{stoppedState()}, &memoryDocket{}, recorded, recorded)
+	docketer := docketerDeciding([]runstate.State{stoppedState()}, newStoreDocket(t), recorded, recorded)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -1473,7 +1418,7 @@ func TestATriageRecordThatCannotBeReadIsStatedRatherThanShownAsNothingDecided(t 
 func TestReadingTheDocketWithoutWhatWasCarriedOutRefuses(t *testing.T) {
 	t.Parallel()
 
-	docketer := docketerOver([]runstate.State{stoppedState()}, &memoryDocket{})
+	docketer := docketerOver([]runstate.State{stoppedState()}, newStoreDocket(t))
 	docketer.Reruns = nil
 	if _, err := docketer.Build(); err == nil {
 		t.Fatalf("Build() read a docket without the re-runs already carried out")
@@ -1487,7 +1432,7 @@ func TestAPublicationDocketedUnderTheOlderKeyIsNotDocketedAgain(t *testing.T) {
 	t.Parallel()
 
 	published := publishedState(3 * time.Hour)
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{published}, docket)
 	entry, err := docketer.publicationEntry(published, docketedNow)
 	if err != nil {
@@ -1516,7 +1461,7 @@ func TestABuildThatCannotDocketEverythingStillReturnsWhatItFound(t *testing.T) {
 	stopped := stoppedState()
 	published := publishedState(3 * time.Hour)
 	published.RunID = "run-fedcba9876543210fedcba9876543210"
-	docket := &memoryDocket{failOn: string(triage.ClassPublication)}
+	docket := newFailingDocket(t, triage.ClassPublication)
 	built, err := docketerOver([]runstate.State{stopped, published}, docket).Build()
 	// The run that could not be docketed is named rather than failing the build,
 	// so the sweep that built it finishes; a reader that says the docket is
@@ -1693,7 +1638,7 @@ func TestASweepThatCannotDocketStillSettlesTheRun(t *testing.T) {
 		t.Fatalf("interrupted Run() error = %v, halted = %t", err, halting.halted)
 	}
 
-	docket := &memoryDocket{failOn: string(triage.ClassStoppedRun)}
+	docket := newFailingDocket(t, triage.ClassStoppedRun)
 	results, err := Reconciler{
 		Tracker:   tracker,
 		Worktrees: newObserver(t, repository, worktreeRoot),
@@ -1727,7 +1672,7 @@ func TestASweepThatCannotDocketStillSettlesTheRun(t *testing.T) {
 func TestAnUnreadyItemIsDocketedWithWhatIsMissingAndWhoDecides(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding(nil, docket, &recordedDecisions{}, &recordedDecisions{})
 	docketer.ProductID = "yoyodyne"
 	item := beads.WorkItem{
@@ -1748,7 +1693,7 @@ func TestAnUnreadyItemIsDocketedWithWhatIsMissingAndWhoDecides(t *testing.T) {
 	if !created {
 		t.Fatal("RecordUnreadyItem() created nothing, want the finding docketed")
 	}
-	entry := docket.entries[0]
+	entry := docket.Entries()[0]
 	if entry.Class != triage.ClassUnreadyItem || entry.RunID != "" {
 		t.Fatalf("entry = %+v, want an unready item with no run behind it", entry)
 	}
@@ -1776,8 +1721,8 @@ func TestAnUnreadyItemIsDocketedWithWhatIsMissingAndWhoDecides(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RecordUnreadyItem() error = %v", err)
 	}
-	if createdAgain || len(docket.entries) != 1 {
-		t.Fatalf("docket = %v, want the same finding docketed once", docket.keys())
+	if createdAgain || len(docket.Entries()) != 1 {
+		t.Fatalf("docket = %v, want the same finding docketed once", docket.Keys())
 	}
 }
 
@@ -1786,15 +1731,15 @@ func TestAnUnreadyItemIsDocketedWithWhatIsMissingAndWhoDecides(t *testing.T) {
 func TestAnItemWithNothingUnmetIsNotDocketed(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding(nil, docket, &recordedDecisions{}, &recordedDecisions{})
 
 	created, err := docketer.RecordUnreadyItem(beads.WorkItem{ID: "yoyodyne-ifd.304"}, nil)
 	if err != nil {
 		t.Fatalf("RecordUnreadyItem() error = %v", err)
 	}
-	if created || len(docket.entries) != 0 {
-		t.Fatalf("docket = %v, want nothing said about a ready item", docket.keys())
+	if created || len(docket.Entries()) != 0 {
+		t.Fatalf("docket = %v, want nothing said about a ready item", docket.Keys())
 	}
 	if _, err := (Docketer{}).RecordUnreadyItem(beads.WorkItem{ID: "x"}, []readiness.Unmet{{Kind: "k", Missing: "m"}}); err == nil {
 		t.Fatal("RecordUnreadyItem() routed a finding with no docket wired")
@@ -1842,12 +1787,12 @@ func TestARunThatDiedBeforeItClaimedItsItemIsDocketed(t *testing.T) {
 		t.Fatal("a pre-claim death now reads as a stoppage the older rules catch; this test no longer measures the gap")
 	}
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	created, err := docketerOver(nil, docket).RecordUnstartedRun(died)
 	if err != nil || !created {
 		t.Fatalf("a death before the claim reached nobody: created = %t, error = %v", created, err)
 	}
-	entry := docket.entries[0]
+	entry := docket.Entries()[0]
 	if entry.Class != triage.ClassUnstartedRun || entry.Key != triage.Key(triage.ClassUnstartedRun, docketedRunID) {
 		t.Fatalf("entry = %#v, want the unstarted run keyed to it", entry)
 	}
@@ -1930,13 +1875,13 @@ func TestADeathAfterTheClaimIsNotDocketedAsUnstarted(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			created, err := docketerOver(nil, docket).RecordUnstartedRun(test.state)
 			if err != nil {
 				t.Fatalf("RecordUnstartedRun() error = %v", err)
 			}
-			if created || len(docket.entries) != 0 {
-				t.Fatalf("it was docketed as an unstarted run: %#v", docket.entries)
+			if created || len(docket.Entries()) != 0 {
+				t.Fatalf("it was docketed as an unstarted run: %#v", docket.Entries())
 			}
 		})
 	}
@@ -1950,13 +1895,13 @@ func TestADeathAfterTheClaimIsNotDocketedAsUnstarted(t *testing.T) {
 func TestTheScanDoesNotBackfillPreClaimDeathsFromTheRecordedHistory(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	built, err := docketerOver([]runstate.State{diedBeforeItStarted()}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	if built.Added != 0 {
-		t.Fatalf("the scan backfilled a pre-claim death from the history: %#v", docket.entries)
+		t.Fatalf("the scan backfilled a pre-claim death from the history: %#v", docket.Entries())
 	}
 }
 
@@ -2032,7 +1977,7 @@ func TestADocketEntrySaysWhetherItWaitsOnHerOrOnTheHarness(t *testing.T) {
 
 	stopped := stoppedState()
 	undecided := &recordedDecisions{}
-	built, err := docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, undecided, undecided).Build()
+	built, err := docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), undecided, undecided).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -2047,7 +1992,7 @@ func TestADocketEntrySaysWhetherItWaitsOnHerOrOnTheHarness(t *testing.T) {
 		Reruns:    1,
 		Decisions: []runstate.TriageDecision{triageDecided(runstate.TriageDecisionRerun, stopped.RunID)},
 	}}}
-	built, err = docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, decided, decided).Build()
+	built, err = docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), decided, decided).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -2063,7 +2008,7 @@ func TestADocketEntrySaysWhetherItWaitsOnHerOrOnTheHarness(t *testing.T) {
 		Reruns:    1,
 		Decisions: []runstate.TriageDecision{triageDecided(runstate.TriageDecisionRerun, "run-fedcba9876543210fedcba9876543210")},
 	}}}
-	built, err = docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, elsewhere, elsewhere).Build()
+	built, err = docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), elsewhere, elsewhere).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -2076,7 +2021,7 @@ func TestADocketEntrySaysWhetherItWaitsOnHerOrOnTheHarness(t *testing.T) {
 	// nobody has decided about is how one authorized recovery is nearly spent
 	// twice.
 	unreadable := &recordedDecisions{}
-	docketer := docketerDeciding([]runstate.State{stopped}, &memoryDocket{}, unreadable, unreadable)
+	docketer := docketerDeciding([]runstate.State{stopped}, newStoreDocket(t), unreadable, unreadable)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -2121,7 +2066,7 @@ func TestAnOutstandingGrantIsADecisionTheHarnessHasStillToCarryOut(t *testing.T)
 func TestAnAttemptThatNeverBecameARunIsDocketedWithWhatWasTriedAndWhyItFailed(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding(nil, docket, &recordedDecisions{}, &recordedDecisions{})
 	docketer.ProductID = "yoyodyne"
 	attempt := UnstartedAttempt{
@@ -2139,7 +2084,7 @@ func TestAnAttemptThatNeverBecameARunIsDocketedWithWhatWasTriedAndWhyItFailed(t 
 	if !created {
 		t.Fatal("RecordUnstartedAttempt() created nothing, want the attempt docketed")
 	}
-	entry := docket.entries[0]
+	entry := docket.Entries()[0]
 	if entry.Class != triage.ClassUnstartedAttempt || entry.RunID != "" {
 		t.Fatalf("entry = %+v, want an attempt with no run behind it", entry)
 	}
@@ -2165,8 +2110,8 @@ func TestAnAttemptThatNeverBecameARunIsDocketedWithWhatWasTriedAndWhyItFailed(t 
 	if err != nil {
 		t.Fatalf("RecordUnstartedAttempt() error = %v", err)
 	}
-	if createdAgain || len(docket.entries) != 1 {
-		t.Fatalf("docket = %v, want the same dead dispatch docketed once", docket.keys())
+	if createdAgain || len(docket.Entries()) != 1 {
+		t.Fatalf("docket = %v, want the same dead dispatch docketed once", docket.Keys())
 	}
 
 	// A different failure about the same item is a different fact, and one the
@@ -2176,8 +2121,8 @@ func TestAnAttemptThatNeverBecameARunIsDocketedWithWhatWasTriedAndWhyItFailed(t 
 	if err != nil {
 		t.Fatalf("RecordUnstartedAttempt() error = %v", err)
 	}
-	if !createdAgain || len(docket.entries) != 2 {
-		t.Fatalf("docket = %v, want a dispatch failing a new way recorded", docket.keys())
+	if !createdAgain || len(docket.Entries()) != 2 {
+		t.Fatalf("docket = %v, want a dispatch failing a new way recorded", docket.Keys())
 	}
 }
 
@@ -2187,7 +2132,7 @@ func TestAnAttemptThatNeverBecameARunIsDocketedWithWhatWasTriedAndWhyItFailed(t 
 func TestAnAttemptWithNoFailureIsNotDocketed(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding(nil, docket, &recordedDecisions{}, &recordedDecisions{})
 
 	created, err := docketer.RecordUnstartedAttempt(UnstartedAttempt{
@@ -2197,8 +2142,8 @@ func TestAnAttemptWithNoFailureIsNotDocketed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RecordUnstartedAttempt() error = %v", err)
 	}
-	if created || len(docket.entries) != 0 {
-		t.Fatalf("docket = %v, want nothing said about a dispatch that did not fail", docket.keys())
+	if created || len(docket.Entries()) != 0 {
+		t.Fatalf("docket = %v, want nothing said about a dispatch that did not fail", docket.Keys())
 	}
 	if _, err := (Docketer{}).RecordUnstartedAttempt(UnstartedAttempt{
 		WorkItemID:      "x",
@@ -2269,7 +2214,7 @@ func (r *rereadUnready) RereadUnready(ids []string) (func(string) UnreadyReading
 func TestAHoldIsReadAgainWhenTheDocketIsListedWithoutAPull(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerDeciding(nil, docket, &recordedDecisions{}, &recordedDecisions{})
 	docketer.ProductID = "yoyodyne"
 	tree := &readiness.Repository{Root: t.TempDir()}

@@ -38,7 +38,7 @@ func supersession() triage.ProductDecision {
 func TestAProductDecisionIsDocketedOnceWithWhereTheRunStands(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	recorder := ProductDecisionDocketer{Docket: docket, Clock: docketClock{}}
 	running := inFlightState()
 	created, err := recorder.RecordProductDecision(running, supersession())
@@ -82,7 +82,7 @@ func TestAProductDecisionIsDocketedOnceWithWhereTheRunStands(t *testing.T) {
 func TestAProductDecisionWhoseRunEndedIsSettledOrFoldedBeneathItsStoppage(t *testing.T) {
 	t.Parallel()
 
-	finished := &memoryDocket{}
+	finished := newStoreDocket(t)
 	if _, err := (ProductDecisionDocketer{Docket: finished, Clock: docketClock{}}).RecordProductDecision(inFlightState(), supersession()); err != nil {
 		t.Fatalf("RecordProductDecision() error = %v", err)
 	}
@@ -98,12 +98,12 @@ func TestAProductDecisionWhoseRunEndedIsSettledOrFoldedBeneathItsStoppage(t *tes
 	if len(built.Entries) != 0 {
 		t.Fatalf("entries = %#v, want the decision about a finished run settled", built.Entries)
 	}
-	closure, closed := finished.closed[triage.ProductDecisionKey(docketedRunID, triage.ProductSuperseded)]
+	closure, closed := finished.Decision(triage.ProductDecisionKey(docketedRunID, triage.ProductSuperseded))
 	if !closed || closure.Decision != settledProductDecision || !strings.Contains(closure.Reason, "no run left to stop") {
 		t.Fatalf("closure = %#v (closed=%t), want the harness's settlement", closure, closed)
 	}
 
-	stopped := &memoryDocket{}
+	stopped := newStoreDocket(t)
 	if _, err := (ProductDecisionDocketer{Docket: stopped, Clock: docketClock{}}).RecordProductDecision(inFlightState(), supersession()); err != nil {
 		t.Fatalf("RecordProductDecision() error = %v", err)
 	}
@@ -117,7 +117,7 @@ func TestAProductDecisionWhoseRunEndedIsSettledOrFoldedBeneathItsStoppage(t *tes
 	if earlier := built.Entries[0].Earlier; len(earlier) != 1 || earlier[0].Class != triage.ClassProductDecision || earlier[0].ProductDecision.RunInFlight {
 		t.Fatalf("earlier = %#v, want the product decision beneath the stoppage, its run no longer in flight", earlier)
 	}
-	if len(stopped.closed) != 0 {
-		t.Fatalf("closed = %#v, want nothing settled while the stoppage is hers to decide", stopped.closed)
+	if len(stopped.Decisions()) != 0 {
+		t.Fatalf("closed = %#v, want nothing settled while the stoppage is hers to decide", stopped.Decisions())
 	}
 }
