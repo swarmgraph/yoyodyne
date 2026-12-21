@@ -510,11 +510,53 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 		if says, unread := unreadable[run]; unread {
 			listed[index].RunUnreadable = says
 		}
+		if state, known := runs[run]; known {
+			s.bindAnswer(&listed[index], state)
+		}
 	}
 	if len(listed) == 0 {
 		return nil, nil
 	}
 	return listed, nil
+}
+
+// bindAnswer puts on an entry the stop a decision on it names and the
+// decisions that stop accepts, read from the run's record by the same function
+// that refuses the others when one is recorded (Store.CheckStopDecision). An
+// entry about a stop a later one replaced is marked so, and offers nothing.
+// A document run is decided through its own two decisions and is left alone.
+func (s *DocketStore) bindAnswer(entry *triage.Entry, state State) {
+	if entry.Document != nil || entry.Class == triage.ClassProductDecision {
+		return
+	}
+	binding, stopped := BindingOf(state)
+	if !stopped {
+		return
+	}
+	if entry.Stop != nil && (entry.Stop.Attempt != binding.Attempt || !entry.Stop.StoppedAt.Equal(binding.StoppedAt)) {
+		entry.Stop.Superseded = true
+		return
+	}
+	var accepted []string
+	var refused map[string]string
+	if s.runs != nil {
+		accepted, refused = s.runs.DecisionsAccepted(state)
+	} else {
+		accepted, refused = DecisionsAccepted(state)
+	}
+	// Every entry but a publication is settled by the harness once its item
+	// closes (orchestrator closesWithItem), so one still listed is about an open
+	// item, on which clearing the kept change is refused when it is recorded.
+	if entry.Class != triage.ClassPublication {
+		accepted, _ = withoutKeptChangeClearing(state, accepted, refused)
+		// A re-arm answers the publication's own entry and no other: carrying
+		// one out looks for that entry on the list (orchestrator
+		// Rearmer.docketed), and recording one is refused on a run with no
+		// such entry open.
+		accepted = slices.DeleteFunc(accepted, func(decision string) bool { return decision == TriageDecisionRearm })
+	}
+	entry.Binding = &triage.Binding{Attempt: binding.Attempt, StoppedAt: binding.StoppedAt, Status: string(binding.Status), Step: string(binding.Step)}
+	entry.Accepts = accepted
 }
 
 // joinedByKey puts each entry's decision on it and orders the entries of one

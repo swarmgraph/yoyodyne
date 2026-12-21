@@ -547,37 +547,21 @@ func targetRedRearmReason(state runstate.State, published runstate.PullRequest, 
 // describe a repeated request at all: what is repeated is a merge of a promoted
 // commit, by a recorded method, of a request the forge has not merged.
 func rearmablePublication(state runstate.State) (runstate.PullRequest, runstate.Integration, error) {
-	if state.PullRequest == nil {
-		return runstate.PullRequest{}, runstate.Integration{}, fmt.Errorf("run %s published nothing, so it has no merge request to repeat", state.RunID)
+	// The record's own checks are runstate.State.RearmRefusal, which the list's
+	// offer of a re-arm reads too.
+	if why, unmakeable := state.RearmRefusal(); why != "" {
+		if unmakeable {
+			return runstate.PullRequest{}, runstate.Integration{}, UnrearmablePublicationError{RunID: state.RunID, Number: state.PullRequest.Number, Why: why}
+		}
+		return runstate.PullRequest{}, runstate.Integration{}, errors.New(why)
 	}
 	published := *state.PullRequest
-	if state.CheckFailure != nil && state.CheckFailure.ForgeHeadCommit != "" {
-		return runstate.PullRequest{}, runstate.Integration{}, fmt.Errorf("pull request %d failed this change's forge checks on %s, so its unchanged revision cannot be re-armed; a repair decided by the development manager continues the preserved change through `yoyo triage repair %s`, with fresh checks and independent review. If its developer session or preserved change cannot be recovered, the supported alternative is a re-run decided by the development manager through `yoyo triage rerun %s`",
-			published.Number, state.CheckFailure.ForgeHeadCommit, state.RunID, state.RunID)
-	}
-	if state.Integration == nil {
-		return runstate.PullRequest{}, runstate.Integration{}, UnrearmablePublicationError{RunID: state.RunID, Number: published.Number, Why: fmt.Sprintf(
-			"run %s recorded no promotion, so pull request %d carries nothing this harness integrated and its merge is not one to repeat", state.RunID, published.Number)}
-	}
-	if published.Merged {
-		return runstate.PullRequest{}, runstate.Integration{}, fmt.Errorf("pull request %d is merged, so there is no dropped merge to repeat", published.Number)
-	}
 	// A request nothing ever asked the forge to merge has no method on its record,
 	// because the method is recorded by the merge request that was never made. What
 	// arming it makes is the request the run's own merge would have made, so the
 	// method is the one that merge makes rather than one chosen here.
-	if strings.TrimSpace(published.MergeMethod) == "" && state.PublicationUnarmed() {
-		published.MergeMethod = string(mergeMethod)
-	}
 	if strings.TrimSpace(published.MergeMethod) == "" {
-		return runstate.PullRequest{}, runstate.Integration{}, UnrearmablePublicationError{RunID: state.RunID, Number: published.Number, Why: fmt.Sprintf(
-			"run %s records no merge method for pull request %d, so nothing says which request the reviewer's verdict authorized; a re-arm repeats that request rather than making one of its own",
-			state.RunID, published.Number)}
-	}
-	if published.HeadCommit != state.Integration.SourceCommit {
-		return runstate.PullRequest{}, runstate.Integration{}, UnrearmablePublicationError{RunID: state.RunID, Number: published.Number, Why: fmt.Sprintf(
-			"pull request %d carries %s and run %s promoted %s, so repeating its merge would put on the remote a change the authoritative branch does not have",
-			published.Number, published.HeadCommit, state.RunID, state.Integration.SourceCommit)}
+		published.MergeMethod = string(mergeMethod)
 	}
 	return published, *state.Integration, nil
 }

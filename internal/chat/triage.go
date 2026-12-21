@@ -339,9 +339,10 @@ var triageVerbs = map[string]string{
 // write: an item's record cannot come to say a budget was spent without saying
 // what was decided, by whom, and about which stoppage.
 type TriageBudgets interface {
-	// GrantRepair records a repair grant and reports what it came to, truncated
-	// to the review rounds the item's cap still has room for.
-	GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.RepairGrant, error)
+	// GrantRepair records a repair of the attempts stated, or of the configured
+	// size where none is stated (zero), and refuses one larger than the item has
+	// left, naming what is left.
+	GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error)
 	// RecordRerun records that triage caused this item to be run again.
 	RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error)
 	// RecordMergeRearm records that triage re-armed the merge the forge dropped
@@ -532,6 +533,40 @@ func (a TrackerAction) triageProblems() []error {
 	problems = append(problems, a.supersededProblems()...)
 	problems = append(problems, a.waitsOnProblems()...)
 	problems = append(problems, a.escalationProblems()...)
+	problems = append(problems, a.bindingProblems()...)
+	return problems
+}
+
+// maxRepairAttempts bounds what one repair may state it grants. No item's
+// budget reaches it, so it refuses only a number nobody meant.
+const maxRepairAttempts = 16
+
+// bindingProblems holds "stop" to the decisions that answer a stop of a named
+// run and "attempts" to a repair. Whether the stop is the one the run's record
+// keeps, and whether the item has the attempts left, need the records and are
+// asked where they are read.
+func (a TrackerAction) bindingProblems() []error {
+	var problems []error
+	decision := strings.TrimSpace(a.Decision)
+	if a.Stop != nil {
+		switch {
+		case !runstate.AnswersStop(decision):
+			problems = append(problems, fmt.Errorf("only a decision that answers a stop names \"stop\", and %q answers none", decision))
+		case strings.TrimSpace(a.Run) == "":
+			problems = append(problems, errors.New("\"stop\" names a stop of the run the decision names, and this decision names no run"))
+		default:
+			if err := a.Stop.Validate(); err != nil {
+				problems = append(problems, err)
+			}
+		}
+	}
+	switch {
+	case a.Attempts == 0:
+	case decision != decisionRepair:
+		problems = append(problems, fmt.Errorf("only %q names \"attempts\", and this decision is %q", decisionRepair, decision))
+	case a.Attempts < 0 || a.Attempts > maxRepairAttempts:
+		problems = append(problems, fmt.Errorf("a repair grants from 1 to %d attempts, and this one states %d", maxRepairAttempts, a.Attempts))
+	}
 	return problems
 }
 
@@ -941,6 +976,22 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 		outcome.fail(err)
 		return
 	}
+	// A decision answering a stop is checked as one before anything is recorded
+	// or spent: it is hers, it names the stop it answers as the entry showed it,
+	// and the entry accepts it (runstate.Store.CheckStopDecision).
+	if runstate.AnswersStop(decision) && s.options.StopDecisions != nil {
+		if _, err := s.options.StopDecisions.CheckStopDecision(runstate.StopDecisionRequest{
+			WorkItemID: id,
+			RunID:      run,
+			Decision:   decision,
+			Binding:    action.Stop,
+			Decider:    runstate.StopDecider{Role: s.state.Role},
+			ItemOpen:   s.itemOpenFor(ctx, decision, id),
+		}); err != nil {
+			outcome.refused(err)
+			return
+		}
+	}
 	if decision == decisionCauseCleared {
 		s.carryOutCauseCleared(ctx, outcome, id, run)
 		return
@@ -992,7 +1043,7 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 		OperatorReason: operatorReasonOf(action, decision),
 		Credential:     credentialOf(action, decision),
 		Hand:           handOf(action, decision),
-	})
+	}, action.Attempts)
 	if err != nil {
 		outcome.refused(refusedPastCap(err))
 		return
@@ -1683,7 +1734,7 @@ type triageSpend struct {
 // decision that spends nothing and then fails to reach the item leaves a record
 // that asking again supersedes rather than duplicates, so there is nothing there
 // for a second attempt to spend twice.
-func (s *Session) recordTriageDecision(ctx context.Context, workItemID string, decided runstate.TriageDecision) (triageSpend, error) {
+func (s *Session) recordTriageDecision(ctx context.Context, workItemID string, decided runstate.TriageDecision, attempts int) (triageSpend, error) {
 	if !decided.Spends() {
 		if s.options.Triage == nil {
 			return triageSpend{}, nil
@@ -1699,16 +1750,18 @@ func (s *Session) recordTriageDecision(ctx context.Context, workItemID string, d
 	}
 	switch decided.Decision {
 	case decisionRepair:
-		granted, err := s.options.Triage.GrantRepair(ctx, workItemID, decided)
+		granted, err := s.options.Triage.GrantRepair(ctx, workItemID, decided, attempts)
 		if err != nil {
 			return triageSpend{}, err
 		}
+		// Said in attempts alone: a grant is the attempts it hands the run, and each
+		// attempt is one round the item's budget counts.
 		spent := triageSpend{
-			clause: fmt.Sprintf("; it is granted %d further review round(s)", granted.Rounds),
-			landed: fmt.Sprintf("the repair grant is spent against %s's durable budget: %d further review round(s) are granted to it", workItemID, granted.Rounds),
+			clause: fmt.Sprintf("; it is granted %d repair attempt(s)", granted.Rounds),
+			landed: fmt.Sprintf("the repair is spent against %s's durable budget: %d repair attempt(s) are granted to it", workItemID, granted.Rounds),
 		}
 		if granted.Truncated {
-			spent.clause = fmt.Sprintf("; the grant was cut from %d round(s) to the %d the cap still had room for",
+			spent.clause = fmt.Sprintf("; the grant was cut from %d attempt(s) to the %d the item had left",
 				granted.Requested, granted.Rounds)
 		}
 		return spent, nil
@@ -1871,4 +1924,28 @@ func (s *Session) endReleasedRaise(ctx context.Context, id string, raise release
 		ended += ", and the blocked status it left is cleared"
 	}
 	return ended + fmt.Sprintf("; what becomes of that run's preserved change is the development manager's, as %q to start from it or %q where it is moot", decisionRerun, decisionRetireRaise), nil
+}
+
+// itemOpenFor is whether the item is still open, read from the tracker for a
+// decision to clear a kept change, which is carried out only for a closed item.
+// It is nil for every other decision, and where the item could not be read,
+// which leaves the decision to the check that carries it out.
+func (s *Session) itemOpenFor(ctx context.Context, decision, id string) *bool {
+	if decision != decisionRetireKeptChange || s.options.Tracker == nil || id == "" {
+		return nil
+	}
+	item, err := s.options.Tracker.Show(ctx, id)
+	if err != nil {
+		return nil
+	}
+	open := !strings.EqualFold(strings.TrimSpace(item.Status), "closed")
+	return &open
+}
+
+// StopDecisions checks a decision answering a stop of a run before it is
+// recorded (runstate.Store.CheckStopDecision): who decides, the stop and state
+// it is bound to, and that the entry accepts it. It is optional like the rest,
+// and a conversation without one records the decision unchecked.
+type StopDecisions interface {
+	CheckStopDecision(request runstate.StopDecisionRequest) (runstate.State, error)
 }

@@ -367,8 +367,11 @@ bounds provider weather nobody has classified, and the window bounds a network
 that is down.
 
 **It is not the counter `triage.review_rounds_cap` measures, and a repair grant
-is not truncated against it.** That one is the work item's durable counter, which
-spans every run of the item and takes only the verdicts that sent something back:
+is not checked against it.** That one is the work item's durable counter, which a
+repair grant is checked against, and a grant of more attempts than the item has
+left is refused, naming what is left, rather than cut down (a grant recorded
+before that rule keeps the cut it was given). It spans every run of the item and
+takes only the verdicts that sent something back:
 an approving verdict records an approved attempt instead. So the two disagree by
 design, and reading the run's field as the item's cap would over-count every
 approval — including the second verdict a replayed promotion buys.

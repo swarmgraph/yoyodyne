@@ -227,15 +227,16 @@ func TestAnEscalationWithNoReportIsRefusedAndChangesNothing(t *testing.T) {
 
 // The three decisions that buy another attempt at work that already failed go
 // through the durable budget, and the budget is what stops an item nothing else
-// was going to. A grant is cut to what the cap has room for, and the next one is
-// refused outright — with the refusal naming the cap, which is the development
+// was going to. A grant larger than what is left is refused naming what is
+// left, a grant of what is left is recorded, and the next one is refused
+// outright — with the refusal naming the cap, which is the development
 // manager's evidence for escalating instead.
 func TestARepairGrantSpendsTheDurableBudgetAndIsRefusedOnceItIsGone(t *testing.T) {
 	t.Parallel()
 
 	budgets := newTriageBudgetGate(t, runstate.TriageCaps{ReviewRounds: 2, RepairGrants: 1, Reruns: 1, MergeRearms: 1}, 2)
 	// One round is already spent by the run that stopped, so a grant of two is
-	// cut to the one the cap still has room for.
+	// refused naming the one attempt left, and a grant of one is recorded.
 	if _, err := budgets.store.RecordReviewRound(context.Background(), "yoyodyne-ifd.90", runstate.RoundKey(stoppedRun, 0), countingProcess, budgets.clock.Now()); err != nil {
 		t.Fatalf("RecordReviewRound() error = %v", err)
 	}
@@ -244,18 +245,24 @@ func TestARepairGrantSpendsTheDurableBudgetAndIsRefusedOnceItIsGone(t *testing.T
 	tracker := &fakeTracker{items: map[string]beads.WorkItem{
 		"yoyodyne-ifd.90": {ID: "yoyodyne-ifd.90", Title: "the item that stopped", Status: "open"},
 	}}
-	reply := triageReply(t, tracker, budgets, answer)
+	tooLarge := triageReply(t, tracker, budgets, answer)
+	if len(tooLarge.Actions) != 1 || tooLarge.Actions[0].Applied || !strings.Contains(tooLarge.Actions[0].Failure, "which is 1 attempt(s)") {
+		t.Fatalf("a grant past what is left = %#v, want it refused naming the 1 attempt left", tooLarge.Actions)
+	}
+	stated := trackerReply("The findings are actionable.",
+		`{"action":"triage","id":"yoyodyne-ifd.90","run":"`+stoppedRun+`","decision":"repair","attempts":1,"reason":"every finding names a file and a line, and the branch is preserved"}`)
+	reply := triageReply(t, tracker, budgets, stated)
 	if len(reply.Actions) != 1 || !reply.Actions[0].Applied {
 		t.Fatalf("actions = %#v", reply.Actions)
 	}
-	if !strings.Contains(reply.Actions[0].Summary, "the grant was cut from 2 round(s) to the 1") {
-		t.Fatalf("the truncation was not reported: %q", reply.Actions[0].Summary)
+	if !strings.Contains(reply.Actions[0].Summary, "it is granted 1 repair attempt(s)") {
+		t.Fatalf("the grant was not said in attempts: %q", reply.Actions[0].Summary)
 	}
 	counters, err := budgets.store.Counters("yoyodyne-ifd.90")
 	if err != nil {
 		t.Fatalf("Counters() error = %v", err)
 	}
-	if counters.RepairGrants != 1 || counters.TruncatedGrants != 1 || counters.GrantedRounds != 1 {
+	if counters.RepairGrants != 1 || counters.TruncatedGrants != 0 || counters.GrantedRounds != 1 {
 		t.Fatalf("counters after one grant = %#v", counters)
 	}
 
@@ -1354,8 +1361,11 @@ func newTriageBudgetGate(t *testing.T, caps runstate.TriageCaps, rounds int) *tr
 	return &triageBudgetGate{store: store, caps: caps, rounds: rounds}
 }
 
-func (b *triageBudgetGate) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.RepairGrant, error) {
-	return b.store.GrantRepair(ctx, workItemID, decision, b.rounds, b.now(), b.caps)
+func (b *triageBudgetGate) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error) {
+	if attempts < 1 {
+		attempts = b.rounds
+	}
+	return b.store.GrantRepairExactly(ctx, workItemID, decision, attempts, b.now(), b.caps)
 }
 
 func (b *triageBudgetGate) RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
