@@ -99,6 +99,10 @@ func (a Attention) Since() time.Time {
 		if a.FactoryStall != nil {
 			return a.FactoryStall.Since
 		}
+	case AttentionHeldWork:
+		if stall := a.parkedStall(); stall != nil {
+			return stall.IdleSince
+		}
 	case AttentionTrackerUnanswered:
 		if a.TrackerListings != nil {
 			return a.TrackerListings.FailingSince

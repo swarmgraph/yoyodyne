@@ -105,6 +105,9 @@ func (a Attention) Label() string {
 	if a.Kind == AttentionHeldWork && a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingDesign {
 		return "waiting on design"
 	}
+	if a.Kind == AttentionHeldWork && a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingRelease {
+		return "factory stalled on parked work"
+	}
 	if a.Kind == AttentionDocumentApproval && a.DocumentApproval != nil && a.DocumentApproval.Placement != nil {
 		return "document waiting to be put in place"
 	}
@@ -592,6 +595,11 @@ const (
 	// wait"). Unlike the other waits it is one entry per item, with since when
 	// and the item's priority, because how long each has waited is the point.
 	HeldAwaitingDesign HeldWait = "design"
+	// HeldAwaitingRelease is the work in the named epics held only by parked
+	// items while developer slots have had nothing to start past the idle
+	// limit: a stall the Lead Product Manager ends by releasing them
+	// (epicparked.go). The entry carries the stall.
+	HeldAwaitingRelease HeldWait = "release"
 )
 
 // HeldWork is how many admitted items are in one of the waits. On a design
@@ -610,6 +618,16 @@ type HeldWork struct {
 	Waited time.Duration `json:"waited,omitempty"`
 	// Priority is the item's priority as the tracker holds it.
 	Priority *int `json:"priority,omitempty"`
+	// ParkedStall is the stall on a release wait, naming each parked item.
+	ParkedStall *EpicParkedStall `json:"parked_stall,omitempty"`
+}
+
+// parkedStall is the stall on parked epic work an entry is, or nil.
+func (a Attention) parkedStall() *EpicParkedStall {
+	if a.Kind != AttentionHeldWork || a.HeldWork == nil || a.HeldWork.Awaiting != HeldAwaitingRelease {
+		return nil
+	}
+	return a.HeldWork.ParkedStall
 }
 
 // What is the thing waiting, as the terminal prints it: derived from the
@@ -780,6 +798,9 @@ func (a Attention) What() string {
 			return a.FailingTask.Says()
 		}
 	case AttentionHeldWork:
+		if stall := a.parkedStall(); stall != nil {
+			return stall.Says()
+		}
 		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingDesign {
 			return a.HeldWork.designWaitSays(a.WorkItemID)
 		}
@@ -1029,6 +1050,9 @@ func (a Attention) Whose() string {
 		}
 		return a.Mover.Possessive() + " — the harness refuses what it composed for the pass, which is a defect in the harness rather than anything waiting it out will end; every firing meets the same refusal until the harness is fixed, and the first firing that takes a turn clears this"
 	case AttentionHeldWork:
+		if a.parkedStall() != nil {
+			return a.Mover.Possessive() + " — release each parked item once what it was parked for is settled, or say why it stays parked; her pass is woken for it, and the stall clears when a developer run starts or the items are released"
+		}
 		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingCarryOut {
 			return a.Mover.Possessive() + " — the decision is made, and what is outstanding is the harness acting on it"
 		}
@@ -1601,6 +1625,7 @@ func (a Attention) ownershipRecord() ownership.Record {
 			record.AwaitingCarryOut = a.HeldWork.Awaiting == HeldAwaitingCarryOut
 			record.AwaitingWork = a.HeldWork.Awaiting == HeldAwaitingWork
 			record.NeedsDesign = a.HeldWork.Awaiting == HeldAwaitingDesign
+			record.Parked = a.HeldWork.Awaiting == HeldAwaitingRelease
 		}
 	case AttentionOperatorAction:
 		if action := a.OperatorAction; action != nil {

@@ -900,6 +900,7 @@ func standingSources(configPath string) readmodel.Sources {
 	sources.Agents = agentEndpoints(cfg)
 	sources.UnknownResetPause = cfg.Execution.UsageLimitUnknownResetPause.Duration()
 	sources.FactoryStallAfter = cfg.Execution.FactoryStallAfter.Duration()
+	sources.ParkedStallAfter = cfg.Execution.GoalReviewIdleAfterInForce()
 	sources.CouldNotRunBeforeStatus = cfg.Execution.CouldNotRunBeforeStatus
 	sources.GateChecks = cfg.GateCheckCommands()
 	sources.CheaperFirst = cfg.Execution.DeveloperCheaperFirst
