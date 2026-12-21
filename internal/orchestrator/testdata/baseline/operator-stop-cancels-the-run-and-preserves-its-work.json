@@ -125,7 +125,13 @@
         "listed": true,
         "reason": "operator-stop",
         "step": "checking",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "operator-stop",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "checking"
+        }
       }
     ],
     "target_branch": "main",

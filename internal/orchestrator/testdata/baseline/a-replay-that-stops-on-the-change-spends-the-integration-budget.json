@@ -262,7 +262,13 @@
         "listed": true,
         "reason": "integration-budget",
         "step": "reviewing",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "integration-budget",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "reviewing"
+        }
       }
     ],
     "target_branch": "main",

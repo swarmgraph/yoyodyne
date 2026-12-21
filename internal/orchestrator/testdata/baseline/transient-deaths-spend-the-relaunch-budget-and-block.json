@@ -113,7 +113,13 @@
         "listed": true,
         "reason": "relaunch-budget",
         "step": "developing",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "relaunch-budget",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "developing"
+        }
       }
     ],
     "target_branch": "main",
