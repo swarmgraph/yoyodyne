@@ -455,7 +455,9 @@ func TestAStuckQueuedMergeIsDocketedWithItsChecks(t *testing.T) {
 
 	docket := newStoreDocket(t)
 	docketer := docketerOverStore(docket, fixture.store, docketConfig())
-	docketer.Clock = fixedClock{at: time.Now().Add(3 * time.Hour)}
+	later := time.Now().Add(3 * time.Hour)
+	docketer.Clock = fixedClock{at: later}
+	docket.At(func() time.Time { return later })
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}

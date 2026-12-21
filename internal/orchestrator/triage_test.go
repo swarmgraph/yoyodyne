@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +133,24 @@ func docketerOver(states []runstate.State, docket *storeDocket) Docketer {
 	return docketerDeciding(states, docket, recorded, recorded)
 }
 
+// publicationLines is every line written to the docket for a publication,
+// which a run that has a record never gets: its publication is listed from that
+// record (runstate's recordedPublication).
+func publicationLines(t testing.TB, docket *storeDocket) []triage.Entry {
+	t.Helper()
+	lines, err := docket.Lines()
+	if err != nil {
+		t.Fatalf("read the docket's lines: %v", err)
+	}
+	var publications []triage.Entry
+	for _, line := range lines {
+		if line.Class == triage.ClassPublication {
+			publications = append(publications, line)
+		}
+	}
+	return publications
+}
+
 // docketedTriage is the configuration a docket is built against in these tests,
 // and docketedCaps the ceilings assembled from it — the same ones the guards are
 // refused against, which is the whole point of the docket reporting them.
@@ -149,8 +168,13 @@ var (
 //
 // The states are written as the docket's run records as well, so what it lists
 // of their stops is worked out from those records as the harness works it out.
+//
+// The docket lists on the same clock the docketer reads, since a publication's
+// age is weighed where the docket is listed; a test that moves the docketer's
+// clock moves the docket's with it (docket.At).
 func docketerDeciding(states []runstate.State, docket *storeDocket, decisions DocketDecisions, claimed DocketReruns) Docketer {
 	recordRuns(docket, states...)
+	docket.At(docketClock{}.Now)
 	return Docketer{
 		Docket:    docket,
 		Runs:      recordedRuns{states: states},
@@ -172,8 +196,11 @@ func docketerDeciding(states []runstate.State, docket *storeDocket, decisions Do
 // A store-backed docket of the test's not yet bound is bound to the store's
 // own state root, so it lists the stops of the records the store keeps.
 func docketerOverStore(docket Docket, store *runstate.Store, cfg config.Config) *Docketer {
-	if listing, ok := docket.(*storeDocket); ok && !listing.Bound() {
-		listing.Over(store)
+	if listing, ok := docket.(*storeDocket); ok {
+		if !listing.Bound() {
+			listing.Over(store)
+		}
+		listing.StuckMergeAge(cfg.Triage.StuckMergeAge.Duration())
 	}
 	return &Docketer{
 		Docket:    docket,
@@ -785,13 +812,18 @@ func TestAPublicationIsDocketedOnceItIsStuckAndNotBefore(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Build() error = %v", err)
 			}
+			// A publication is listed from its run's record and never written as a
+			// line, stuck or not.
+			if built.Added != 0 || len(publicationLines(t, docket)) != 0 {
+				t.Fatalf("build added %d and wrote %#v, want no publication line written", built.Added, publicationLines(t, docket))
+			}
 			if !test.wantEntry {
-				if built.Added != 0 {
-					t.Fatalf("docketed a publication that is not stuck: %#v", docket.Entries())
+				if len(built.Entries) != 0 {
+					t.Fatalf("listed a publication that is not stuck: %#v", built.Entries)
 				}
 				return
 			}
-			if built.Added != 1 || len(built.Entries) != 1 {
+			if len(built.Entries) != 1 {
 				t.Fatalf("build = %#v, want one publication entry", built)
 			}
 			entry := built.Entries[0]
@@ -820,7 +852,7 @@ func TestAPublicationsAgeIsMeasuredFromWhenItsRunEnded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 1 {
+	if len(built.Entries) != 1 || built.Entries[0].Class != triage.ClassPublication {
 		t.Fatalf("a touched record hid a stuck publication: %#v", built)
 	}
 	if !built.Entries[0].Publication.ApprovedAt.Equal(state.CompletedAt.UTC()) {
@@ -844,8 +876,10 @@ func TestBuildingTheDocketTwiceDocketsEachEventOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if first.Added != 2 || len(first.Entries) != 2 {
-		t.Fatalf("first build = %#v, want both stoppages docketed", first)
+	// The stopped run is written as a line; the publication is listed from its
+	// run's record with none.
+	if first.Added != 1 || len(first.Entries) != 2 || len(publicationLines(t, docket)) != 0 {
+		t.Fatalf("first build = %#v, want both stoppages listed and only the stopped run's line written", first)
 	}
 	second, err := docketer.Build()
 	if err != nil {
@@ -1046,8 +1080,10 @@ func TestOneRunCanBeDocketedForBothWhatStoppedAndWhatWasNeverMerged(t *testing.T
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 2 {
-		t.Fatalf("build = %#v, want the stoppage and the publication both docketed", built)
+	// The stoppage is written as a line; the publication is listed from the run's
+	// record with none.
+	if built.Added != 1 || len(publicationLines(t, docket)) != 0 {
+		t.Fatalf("build = %#v, want the stoppage's line written and the publication listed with none", built)
 	}
 	if len(built.Entries) != 1 || built.Folded != 1 || len(built.Entries[0].Earlier) != 1 {
 		t.Fatalf("build = %#v, want one live entry with the other beneath it", built)
@@ -1077,6 +1113,7 @@ func TestOneStoppageDocketedThreeWaysIsOneLiveEntry(t *testing.T) {
 	at := func(moment time.Time) Docketer {
 		docketer := docketerOver([]runstate.State{state}, docket)
 		docketer.Clock = docketClockAt{at: moment}
+		docket.At(func() time.Time { return moment })
 		return docketer
 	}
 
@@ -1094,12 +1131,13 @@ func TestOneStoppageDocketedThreeWaysIsOneLiveEntry(t *testing.T) {
 	if swept, err := at(ended.Add(30 * time.Minute)).Build(); err != nil || swept.Added != 0 {
 		t.Fatalf("sweep build = %#v, error = %v, want nothing docketed", swept, err)
 	}
+	// It is listed from the run's record too, and no line is written for it.
 	later, err := at(ended.Add(3 * time.Hour)).Build()
-	if err != nil || later.Added != 1 {
-		t.Fatalf("later build = %#v, error = %v, want the stuck publication recorded", later, err)
+	if err != nil || later.Added != 0 {
+		t.Fatalf("later build = %#v, error = %v, want the stuck publication listed with nothing written", later, err)
 	}
-	if lines, err := docket.Lines(); err != nil || len(lines) != 1 || lines[0].Class != triage.ClassPublication {
-		t.Fatalf("docket lines = %#v, error = %v, want the publication's line alone", lines, err)
+	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
+		t.Fatalf("docket lines = %#v, error = %v, want none", lines, err)
 	}
 	if len(docket.Entries()) != 3 {
 		t.Fatalf("docket = %v, want three entries listed for the run", docket.Keys())
@@ -1481,10 +1519,12 @@ func TestAPublicationDocketedUnderTheOlderKeyIsNotDocketedAgain(t *testing.T) {
 func TestABuildThatCannotDocketEverythingStillReturnsWhatItFound(t *testing.T) {
 	t.Parallel()
 
+	// The stopped run's line cannot be written. The publication beside it is
+	// listed from its run's record, with no line to fail.
 	stopped := stoppedState()
 	published := publishedState(3 * time.Hour)
 	published.RunID = "run-fedcba9876543210fedcba9876543210"
-	docket := newFailingDocket(t, triage.ClassPublication)
+	docket := newFailingDocket(t, triage.ClassStoppedRun)
 	built, err := docketerOver([]runstate.State{stopped, published}, docket).Build()
 	// The run that could not be docketed is named rather than failing the build,
 	// so the sweep that built it finishes; a reader that says the docket is
@@ -1492,14 +1532,16 @@ func TestABuildThatCannotDocketEverythingStillReturnsWhatItFound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() error = %v, want the one run's refusal named rather than failing the build", err)
 	}
-	if len(built.NotDocketed) != 1 || built.NotDocketed[0].RunID != published.RunID || !strings.Contains(built.NotDocketed[0].Problem, "unwritable") {
-		t.Fatalf("not docketed = %#v, want the publication's run and the refusal named", built.NotDocketed)
+	if len(built.NotDocketed) != 1 || built.NotDocketed[0].RunID != stopped.RunID || !strings.Contains(built.NotDocketed[0].Problem, "unwritable") {
+		t.Fatalf("not docketed = %#v, want the stopped run and the refusal named", built.NotDocketed)
 	}
 	if incomplete := built.Incomplete(); incomplete == nil || !strings.Contains(incomplete.Error(), "unwritable") {
 		t.Fatalf("Incomplete() = %v, want the refusal", incomplete)
 	}
-	if built.Added != 1 || len(built.Entries) != 1 || built.Entries[0].Class != triage.ClassStoppedRun {
-		t.Fatalf("build = %#v, want the stoppage it could docket", built)
+	if built.Added != 0 || !slices.ContainsFunc(built.Entries, func(entry triage.Entry) bool {
+		return entry.Class == triage.ClassPublication && entry.RunID == published.RunID
+	}) {
+		t.Fatalf("build = %#v, want the publication it found listed", built)
 	}
 }
 

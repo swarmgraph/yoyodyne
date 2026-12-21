@@ -192,16 +192,18 @@ func TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem(t
 			t.Errorf("holds = %v, want the item released once its publication settled", held)
 		}
 
-		// The docket entries are closed as settled, and nothing is re-derived.
+		// The stoppage is closed as settled, and the publication, listed from the
+		// run's record with no line, is off the list once the record says it
+		// finished. Nothing is re-derived.
 		rebuilt, err := run.docketer.Build()
 		if err != nil {
 			t.Fatalf("Build() after the settlement error = %v", err)
 		}
-		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 2 || rebuilt.Added != 0 {
-			t.Errorf("docket after the settlement = %#v, want the stoppage and the publication closed", rebuilt)
+		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
+			t.Errorf("docket after the settlement = %#v, want the stoppage closed and the publication off the list", rebuilt)
 		}
-		if closed, _ := run.docket.Decision(run.key); closed.Decision != settledPublicationDecision {
-			t.Errorf("publication closure = %#v, want the harness's settlement recorded on it", closed)
+		if _, listed := run.docket.Entry(run.key); listed {
+			t.Errorf("the settled publication is still listed: %#v", run.docket.Entries())
 		}
 
 		// Settled is settled: the next sweep has nothing to ask.

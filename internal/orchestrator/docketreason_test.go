@@ -83,8 +83,9 @@ func TestAStoppedRunWithNoRecordedReasonIsListedSayingSo(t *testing.T) {
 }
 
 // One build meeting every shape at once finishes: the stoppage with no
-// recorded reason is listed saying so, the run whose entry cannot be written is
-// named, and the ordinary stoppage beside them is docketed as it always was.
+// recorded reason is listed saying so, the run whose line cannot be written is
+// named and still listed from its record, and the ordinary stoppage beside them
+// is docketed as it always was.
 func TestADocketBuildFinishesPastARunWithNoReasonAndARunItCannotWrite(t *testing.T) {
 	t.Parallel()
 
@@ -92,16 +93,18 @@ func TestADocketBuildFinishesPastARunWithNoReasonAndARunItCannotWrite(t *testing
 	unexplained := stoppedState()
 	unexplained.RunID = "run-11111111111111111111111111111111"
 	unexplained.Blocker = " "
-	unwritable := publishedState(3 * docketedTriage.StuckMergeAge.Duration())
+	unwritable := stoppedState()
 	unwritable.RunID = "run-22222222222222222222222222222222"
-	docket := newFailingDocket(t, triage.ClassPublication)
+	docket := newStoreDocket(t)
+	docket.FailOnRun = unwritable.RunID
 
 	built, err := docketerOver([]runstate.State{ordinary, unexplained, unwritable}, docket).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v, want it to finish past both", err)
 	}
-	if built.Added != 2 || len(built.Entries) != 2 {
-		t.Fatalf("build = %+v, want both stoppages docketed", built)
+	// The run whose line could not be written is still listed, from its record.
+	if built.Added != 2 || len(built.Entries) != 3 {
+		t.Fatalf("build = %+v, want both lines written and all three stoppages listed", built)
 	}
 	if len(built.Unrecorded) != 1 || built.Unrecorded[0] != unexplained.RunID {
 		t.Fatalf("unrecorded = %v, want the run with no reason named", built.Unrecorded)

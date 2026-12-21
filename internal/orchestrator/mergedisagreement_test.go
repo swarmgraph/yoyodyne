@@ -85,10 +85,9 @@ func newDisagreementFixture(t *testing.T) *disagreementFixture {
 	// recorded as merged and its item still waiting on the work.
 	run.tracker.Closed = false
 	run.tracker.Item.Status = "in_progress"
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	// The docket is the one in the run store's own state root, as the harness's
+	// is, so a disagreement written on the run is listed from its record.
+	docket := newStoreDocket(t).Over(run.store).StuckMergeAge(docketedTriage.StuckMergeAge.Duration()).Store()
 	docketer := &Docketer{
 		Docket:    docket,
 		Runs:      run.store,

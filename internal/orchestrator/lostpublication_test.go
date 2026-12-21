@@ -410,8 +410,9 @@ func TestAPromotionWithoutARequestIsDocketedAndCountedBeforeReconcileRuns(t *tes
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if build.Added != 1 {
-		t.Fatalf("docket build = %#v, want the requestless publication docketed", build)
+	// It is listed from the run's record, with no line written for it.
+	if build.Added != 0 || len(publicationLines(t, fixture.docket)) != 0 {
+		t.Fatalf("docket build = %#v, want the requestless publication listed with no line written", build)
 	}
 	entries, _ := fixture.docket.List()
 	if len(entries) != 1 || entries[0].Class != triage.ClassPublication || entries[0].Key != triage.Key(triage.ClassPublication, pipelineRunID) {
@@ -440,19 +441,17 @@ func TestAPromotionWithoutARequestIsDocketedAndCountedBeforeReconcileRuns(t *tes
 	if again, err := docketerOverStore(fixture.docket, fixture.store, docketConfig()).Build(); err != nil || again.Added != 0 {
 		t.Fatalf("docket build after recovery = %#v, %v; want nothing added beside the entry the run already has", again, err)
 	}
-	// The forge merges, the settlement finishes the publication, and the entry
-	// closes with it: nothing about the publication is outstanding any more.
+	// The forge merges and the settlement finishes the publication on the run's
+	// record, which takes the entry off the list: it was listed from that record,
+	// and nothing about the publication is outstanding any more.
 	fixture.forge.PerformQueuedMerge(t)
 	results := fixture.reconcile(t)
 	if len(results) != 1 || results[0].Action != ActionCompleted || results[0].DocketProblem != "" {
-		t.Fatalf("reconciliation = %#v, want the armed merge settled and its entry closed", results)
+		t.Fatalf("reconciliation = %#v, want the armed merge settled", results)
 	}
 	entries, _ = fixture.docket.List()
-	if len(entries) != 1 || entries[0].Closed == nil {
-		t.Fatalf("docket after settlement = %#v, want the run's publication entry closed", entries)
-	}
-	if !strings.Contains(entries[0].Closed.Reason, "confirmed on main") {
-		t.Errorf("closure = %#v, want the confirmed merge named", entries[0].Closed)
+	if len(entries) != 0 || len(publicationLines(t, fixture.docket)) != 0 {
+		t.Fatalf("docket after settlement = %#v, want the run's publication off the list and no line written", entries)
 	}
 }
 
@@ -635,8 +634,8 @@ func TestAReconciledMergeTheForgeRefusesIsDocketedForTriage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if build.Added != 1 {
-		t.Fatalf("docket build = %#v, want the one publication docketed", build)
+	if build.Added != 0 || len(publicationLines(t, docket)) != 0 {
+		t.Fatalf("docket build = %#v, want the one publication listed with no line written", build)
 	}
 	entries, _ := docket.List()
 	if len(entries) != 1 || entries[0].Class != triage.ClassPublication || entries[0].Key != triage.PublicationKey(pipelineRunID, outcome.PullRequest.Number) {
