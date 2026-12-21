@@ -549,6 +549,11 @@ func (s *DocketStore) bindAnswer(entry *triage.Entry, state State) {
 	// item, on which clearing the kept change is refused when it is recorded.
 	if entry.Class != triage.ClassPublication {
 		accepted, _ = withoutKeptChangeClearing(state, accepted, refused)
+		// A re-arm answers the publication's own entry and no other: carrying
+		// one out looks for that entry on the list (orchestrator
+		// Rearmer.docketed), and recording one is refused on a run with no
+		// such entry open.
+		accepted = slices.DeleteFunc(accepted, func(decision string) bool { return decision == TriageDecisionRearm })
 	}
 	entry.Binding = &triage.Binding{Attempt: binding.Attempt, StoppedAt: binding.StoppedAt, Status: string(binding.Status), Step: string(binding.Step)}
 	entry.Accepts = accepted

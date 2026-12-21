@@ -168,10 +168,17 @@ func DecisionsAccepted(state State) (accepted []string, refused map[string]strin
 			if !raised {
 				why = fmt.Sprintf("run %s did not raise its item as unmeetable, so there is no raise to retire", state.RunID)
 			}
-		case TriageDecisionRearm:
-			if state.PullRequest == nil {
-				why = fmt.Sprintf("run %s published nothing, so it has no dropped merge to re-arm", state.RunID)
+		case TriageDecisionRerun:
+			// The record's one refusal of a re-run, which the step carrying one out
+			// makes too (orchestrator.rerunnable): a run not yet ended is owed a
+			// continuation rather than a fresh run.
+			if !state.Status.Terminal() {
+				why = fmt.Sprintf("run %s is recorded as %s rather than ended, so it is owed a continuation rather than a fresh run; a re-run is refused while anything of it is resumable", state.RunID, state.Status)
 			}
+		case TriageDecisionRearm:
+			// The record's own checks of a re-arm, which the step carrying one out
+			// makes too (rearmcheck.go).
+			why, _ = state.RearmRefusal()
 		case TriageDecisionCauseCleared:
 			why = CauseClearedRefusal(state)
 		}

@@ -383,7 +383,11 @@ recorded or spent, where:
   the merge up again, and no failing forge checks kept without a failing check
   to hand back.
   Where one of those is missing the entry does not offer it, and recording it
-  is refused naming which. A
+  is refused naming which. A `rearm` is offered only on the entry for an
+  unfinished publication, and only where the run's record shows the merge to
+  repeat: a pull request that is not merged, a promotion recorded with the pull
+  request carrying the promoted commit, a merge method where a merge was asked
+  for, and no failure of the change's own forge checks. A
   `retire-kept-change` is refused while the item is still open, because the
   harness clears a kept change only once its item is closed, so an entry for a
   stop of an open item does not offer it; on a closed item it is the one

@@ -402,3 +402,54 @@ func TestARepairOfADroppedMergeIsOfferedOnlyWhereItCanBeReplayed(t *testing.T) {
 		}
 	}
 }
+
+// A re-arm answers a publication's own entry, so the entry for an ordinary stop
+// of a run that published a pull request does not offer one, however its
+// record reads.
+func TestTheEntryForAStopOffersNoRearm(t *testing.T) {
+	t.Parallel()
+	run := newListedRun(t)
+	stoppedAt := run.state.StartedAt.Add(time.Hour)
+	head := strings.Repeat("b", 40)
+	run.state.TargetBranch = "main"
+	run.state.ProviderSessionID = "session-1"
+	// An approved change promoted through its pull request, stopped waiting on
+	// the forge's merge: the record a re-arm would repeat.
+	run.state.Phase = PhaseIntegrating
+	run.state.ProviderModel, run.state.ReviewModel = "opus", "opus"
+	run.state.ReviewDecision, run.state.ReviewSessionID = ReviewApprove, "review-1"
+	run.state.Integration = &Integration{TargetBranch: "main", SourceCommit: head, TargetCommit: head, PreviousTargetCommit: strings.Repeat("a", 40), ThroughPullRequest: true}
+	run.state.PullRequest = &PullRequest{Remote: "origin", Branch: run.state.Branch, Number: 7, URL: "https://example.invalid/pull/7", HeadCommit: head, MergeMethod: "squash"}
+	run.stop(t, stoppedAt, StopPromotionWait)
+	if accepted, refused := run.runs.DecisionsAccepted(run.state); !slices.Contains(accepted, TriageDecisionRearm) {
+		t.Fatalf("the run's record alone accepts %v (re-arm refused %q), want a re-arm among them so the entry is what leaves it out", accepted, refused[TriageDecisionRearm])
+	}
+	run.line(t, stoppedAt.Add(time.Minute))
+	for _, listed := range run.list(t, stoppedAt.Add(time.Hour)) {
+		if listed.RunID == run.state.RunID && listed.Class == triage.ClassStoppedRun {
+			if listed.Binding == nil {
+				t.Fatalf("the stopped run's entry carries no binding: %+v", listed)
+			}
+			if slices.Contains(listed.Accepts, TriageDecisionRearm) {
+				t.Fatalf("the entry for a stop offers %v, want no re-arm", listed.Accepts)
+			}
+			return
+		}
+	}
+	t.Fatal("the stopped run has no entry on the list")
+}
+
+// A run not yet ended is owed a continuation rather than a fresh run, so a
+// re-run is neither offered nor accepted on it, as the step that carries a
+// re-run out refuses it.
+func TestARerunIsNotOfferedOnARunNotYetEnded(t *testing.T) {
+	t.Parallel()
+	running := testState(t, StatusRunning)
+	accepted, refused := DecisionsAccepted(running)
+	if slices.Contains(accepted, TriageDecisionRerun) || !strings.Contains(refused[TriageDecisionRerun], "rather than ended") {
+		t.Fatalf("a run in flight accepts %v (re-run refusal %q), want no re-run", accepted, refused[TriageDecisionRerun])
+	}
+	if accepted, _ := DecisionsAccepted(testState(t, StatusFailed)); !slices.Contains(accepted, TriageDecisionRerun) {
+		t.Fatalf("an ended run accepts %v, want a re-run", accepted)
+	}
+}
