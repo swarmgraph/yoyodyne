@@ -152,6 +152,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return runStateRoot(args[1:], stdout, stderr)
 	case "project":
 		return runProject(args[1:], stdout, stderr)
+	case "director":
+		return runDirector(ctx, args[1:], stdout, stderr)
 	case "home":
 		return runHome(args[1:], stdout, stderr)
 	case "reads":
@@ -989,6 +991,7 @@ Commands:
   dashboard         serve the read model to a browser on this machine, read-only
   state-root        rebind a state-root marker that names a root no longer on disk
   project           bind a repository to its project, rename a project, and list them
+  director status   show every factory on this machine, each in one plain state
   home              move the state earlier builds kept into the machine home
   reads guard       decide one tool call of a reading session (run by its hook)
   version           print version information

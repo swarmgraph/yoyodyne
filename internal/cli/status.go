@@ -100,7 +100,14 @@ type statusOutput struct {
 	// lines are about the product. Throughput always covers the product's history.
 	Throughput *readmodel.Throughput `json:"throughput,omitempty"`
 	Standing   *readmodel.Standing   `json:"standing,omitempty"`
-	Runs       []runstate.RunSummary `json:"runs"`
+	// StandingBrief is the four lines in brief, as a message nobody asked for
+	// carries them (Standing.RenderBrief), rendered by this build so a reader
+	// running another build — the director, reading every factory on the
+	// machine — shows them exactly as this factory prints them rather than
+	// rendering this factory's fields with its own code. It is absent where
+	// Standing is.
+	StandingBrief string                `json:"standing_brief,omitempty"`
+	Runs          []runstate.RunSummary `json:"runs"`
 	// Matched and Recorded are what keep a limited listing honest: how many runs
 	// the query selected, and how many the harness holds at all.
 	Matched  int `json:"matched"`
@@ -485,6 +492,9 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 		output.HeldByError = heldByFailure
 		output.WatchError = watchFailure
 		output.StallError = stallFailure
+		if standing != nil {
+			output.StandingBrief = standing.RenderBrief()
+		}
 		return writeJSON(stdout, stderr, output)
 	}
 	// The summary comes first, then the four lines, and they are separated from

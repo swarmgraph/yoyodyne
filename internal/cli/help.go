@@ -65,6 +65,7 @@ func commandHelp() string {
 		printDashboardUsage,
 		printStateRootUsage,
 		printProjectUsage,
+		printDirectorUsage,
 		printHomeUsage,
 		printReadsUsage,
 	}

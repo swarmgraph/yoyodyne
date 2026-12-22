@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -1802,6 +1803,18 @@ func TestStatusCarriesTheFourLinesInJSON(t *testing.T) {
 	}
 	if decoded.Standing.Running == nil || decoded.Standing.NeedsHuman == nil {
 		t.Fatalf("a line is absent rather than empty: %+v", decoded.Standing)
+	}
+	// The four lines in brief are carried as this build prints them, for a
+	// reader running another build, the director, to show them unchanged.
+	if !strings.HasPrefix(decoded.StandingBrief, "Running") || strings.Count(decoded.StandingBrief, "\n") < 4 {
+		t.Fatalf("status JSON carries the brief lines as %q, want the four lines", decoded.StandingBrief)
+	}
+	// The director judges a factory from exactly this answer: with no
+	// supervisor running, it reads as Stopped rather than as unreadable,
+	// which is what says the field names it reads are the ones written here.
+	state, why, brief, err := director.StateOf([]byte(stdout))
+	if err != nil || state != director.Stopped || brief != decoded.StandingBrief {
+		t.Fatalf("the director judged this answer %s (%q), %v, with brief %q", state, why, err, brief)
 	}
 }
 
