@@ -71,11 +71,17 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	// The watch reads every factory each minute and keeps no copy of what it
 	// read beyond what it told the operator, so this command reads them
 	// itself either way, and says whether the watch is running.
-	if pid, err := directorWatchHolder(report.Home); err == nil && pid != 0 {
+	if pid, started, err := directorWatchHolder(report.Home); err == nil && pid != 0 {
 		report.WatchRunning = true
 		report.Watch = director.WatchRunning
 		if pid > 0 {
-			report.Watch = fmt.Sprintf("The director's watch is running as pid %d. %s", pid, director.ReadJustNow)
+			report.WatchPID = pid
+			since := ""
+			if !started.IsZero() {
+				report.WatchStarted = started
+				since = ", started " + started.In(time.Local).Format("2006-01-02 15:04 MST")
+			}
+			report.Watch = fmt.Sprintf("The director's watch is running as pid %d%s. %s", pid, since, director.ReadJustNow)
 		}
 	}
 	if *jsonOutput {

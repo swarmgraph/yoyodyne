@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -76,7 +77,10 @@ func withDirectorWatchFakes(t *testing.T) *recordedLaunches {
 	t.Helper()
 	launches := &recordedLaunches{}
 	previousAgent, previousLauncher, previousInterval, previousRunning := directorAgent, directorLauncher, directorInterval, directorRunning
-	previousTeller, previousWait := directorTeller, directorStartWait
+	previousTeller, previousWait, previousLeaseWait := directorTeller, directorStartWait, directorLeaseWait
+	// Long enough to outlast a check holding the lease for a moment, short
+	// enough that a refused second watch is refused quickly.
+	directorLeaseWait = time.Second
 	// No desktop notification and no webhook: nothing is told anywhere.
 	directorTeller = func() director.Teller { return director.Teller{} }
 	directorStartWait = 50 * time.Millisecond
@@ -86,7 +90,7 @@ func withDirectorWatchFakes(t *testing.T) *recordedLaunches {
 	directorRunning = func() (*redeploy.Binary, error) { return nil, redeploy.ErrUnsupported }
 	t.Cleanup(func() {
 		directorAgent, directorLauncher, directorInterval, directorRunning = previousAgent, previousLauncher, previousInterval, previousRunning
-		directorTeller, directorStartWait = previousTeller, previousWait
+		directorTeller, directorStartWait, directorLeaseWait = previousTeller, previousWait, previousLeaseWait
 	})
 	return launches
 }
@@ -127,7 +131,7 @@ func TestASecondDirectorWatchIsRefusedNamingTheProcessHoldingIt(t *testing.T) {
 		t.Fatalf("a refused start launched %+v", launches.launched)
 	}
 	stdout, _, _ := runCLI(t, "director", "status")
-	if !strings.Contains(stdout, "The director's watch is running as "+pid) {
+	if !strings.Contains(stdout, "The director's watch is running as "+pid+", started ") {
 		t.Fatalf("director status does not say the watch is running:\n%s", stdout)
 	}
 }
@@ -179,7 +183,48 @@ func TestTheDirectorWatchReadsUntilAskedToStopAndLetsItsLeaseGo(t *testing.T) {
 	if entry := alerts.Factories["calc"]; entry.Seen != director.Stopped || entry.SeenReadings < 2 {
 		t.Fatalf("alerts.json holds %+v, want calc read stopped more than once", entry)
 	}
-	if pid, err := directorWatchHolder(home); err != nil || pid != 0 {
+	if pid, _, err := directorWatchHolder(home); err != nil || pid != 0 {
 		t.Fatalf("after the watch stopped its lease is held by %d (%v)", pid, err)
+	}
+}
+
+// A check that the watch is running takes its lease for an instant. A watch
+// starting at that instant waits it out and runs, rather than taking the check
+// for a second watch and exiting, which would leave it down: its launch agent
+// restarts it only after a failed exit.
+func TestAWatchStartingWhileACheckHoldsItsLeaseStillRuns(t *testing.T) {
+	home := t.TempDir()
+	withDirectorWatchFakes(t)
+	check, held, err := runstate.TryLeasePath(filepath.Join(home, director.DirectoryName, director.LeaseFile), "a quick check")
+	if err != nil || !held {
+		t.Fatalf("take the watch's lease as a check would: %v, %v", held, err)
+	}
+	released := make(chan struct{})
+	go func() {
+		defer close(released)
+		time.Sleep(100 * time.Millisecond)
+		check.Release()
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	listing := listingOnly(home)
+	read := make(chan struct{})
+	var once sync.Once
+	reader := director.Reader{Self: "/bin/yoyo", Run: func(ctx context.Context, name string, args []string, dir string, limit time.Duration) ([]byte, error) {
+		if args[0] == "status" {
+			once.Do(func() { close(read); cancel() })
+		}
+		return listing(ctx, name, args, dir, limit)
+	}}
+	var stdout, stderr strings.Builder
+	code := runDirectorWatch(ctx, reader, home, &stdout, &stderr)
+	<-released
+	if code != 0 || strings.Contains(stdout.String(), "refused") {
+		t.Fatalf("the watch exited %d: %q, %q; want it to wait out the check and run", code, stdout.String(), stderr.String())
+	}
+	select {
+	case <-read:
+	default:
+		t.Fatalf("the watch never read a factory: %q", stderr.String())
 	}
 }

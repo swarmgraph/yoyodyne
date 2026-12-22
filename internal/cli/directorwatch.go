@@ -37,6 +37,11 @@ const directorWatchLabel = "director's watch"
 // waits less.
 var directorStartWait = 10 * time.Second
 
+// directorLeaseWait is how long a starting watch keeps trying for its lease
+// before it takes another process holding it as a second watch
+// (takeDirectorLease). A variable so a test can shorten it.
+var directorLeaseWait = 3 * time.Second
+
 // Variables so a test can put its own in place: how often the watch reads,
 // the binary it re-executes into a new build from, how it tells the operator,
 // the launch agent it is kept running by (nil where there is no launchd), and
@@ -69,25 +74,44 @@ func directorLease(home string) string {
 	return filepath.Join(home, director.DirectoryName, director.LeaseFile)
 }
 
-// directorWatchHolder is the process holding the watch's lease, and zero
-// where none does.
-func directorWatchHolder(home string) (int, error) {
+// directorWatchHolder is the process holding the watch's lease and when it took
+// it, and zero where none does. It finds out by taking the lease for an instant
+// and letting it go, so a watch starting at that instant may be refused once;
+// the watch waits that out (directorLeaseWait).
+func directorWatchHolder(home string) (int, time.Time, error) {
 	lease, held, err := runstate.TryLeasePath(directorLease(home), directorWatchLabel)
 	if err != nil {
-		return 0, err
+		return 0, time.Time{}, err
 	}
 	if held {
-		return 0, lease.Release()
+		return 0, time.Time{}, lease.Release()
 	}
-	pid, err := runstate.LeaseHolderPID(directorLease(home))
+	pid, started, err := runstate.LeaseHolderPID(directorLease(home))
 	if err != nil {
-		return 0, err
+		return 0, time.Time{}, err
 	}
 	if pid == 0 {
 		// Held by a watch that has not yet written its id: still a watch.
 		pid = -1
 	}
-	return pid, nil
+	return pid, started, nil
+}
+
+// takeDirectorLease takes the watch's lease, trying again for up to
+// directorLeaseWait. A check that the watch is running — `yoyo director
+// status`, `start` saying which process it started, `stop` waiting for it to
+// end — holds the lease for an instant, and a watch refused at that instant
+// would exit cleanly and stay down, because its launch agent restarts it only
+// after a failed exit. Only a lease still held after the wait is another watch.
+func takeDirectorLease(ctx context.Context, home string) (*runstate.Lease, bool, error) {
+	deadline := time.Now().Add(directorLeaseWait)
+	for {
+		lease, held, err := runstate.TryLeasePathNamingHolder(directorLease(home), directorWatchLabel)
+		if err != nil || held || !time.Now().Before(deadline) || ctx.Err() != nil {
+			return lease, held, err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func refusedSecondWatch(stdout io.Writer, pid int) int {
@@ -126,7 +150,7 @@ func directorStart(ctx context.Context, args []string, stdout, stderr io.Writer)
 	if *foreground {
 		return runDirectorWatch(ctx, reader, home, stdout, stderr)
 	}
-	pid, err := directorWatchHolder(home)
+	pid, _, err := directorWatchHolder(home)
 	if err != nil {
 		fmt.Fprintf(stderr, "director start failed: %v\n", err)
 		return 1
@@ -199,7 +223,7 @@ func startDirectorAgent(ctx context.Context, agent *launchd.Agent, self, home, l
 func startedAs(ctx context.Context, home string) string {
 	deadline := time.Now().Add(directorStartWait)
 	for time.Now().Before(deadline) && ctx.Err() == nil {
-		if pid, err := directorWatchHolder(home); err == nil && pid > 0 {
+		if pid, _, err := directorWatchHolder(home); err == nil && pid > 0 {
 			return fmt.Sprintf(" as pid %d", pid)
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -212,13 +236,13 @@ func startedAs(ctx context.Context, home string) string {
 // does, by letting its lease go and re-executing into the binary written over
 // it.
 func runDirectorWatch(ctx context.Context, reader director.Reader, home string, stdout, stderr io.Writer) int {
-	lease, held, err := runstate.TryLeasePathNamingHolder(directorLease(home), directorWatchLabel)
+	lease, held, err := takeDirectorLease(ctx, home)
 	if err != nil {
 		fmt.Fprintf(stderr, "director start failed: %v\n", err)
 		return 1
 	}
 	if !held {
-		pid, _ := runstate.LeaseHolderPID(directorLease(home))
+		pid, _, _ := runstate.LeaseHolderPID(directorLease(home))
 		return refusedSecondWatch(stdout, pid)
 	}
 	defer lease.Release()
@@ -287,7 +311,7 @@ func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) 
 			}
 		}
 	}
-	pid, err := directorWatchHolder(home)
+	pid, _, err := directorWatchHolder(home)
 	if err != nil {
 		fmt.Fprintf(stderr, "director stop failed: %v\n", err)
 		return 1
@@ -304,7 +328,7 @@ func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	}
 	deadline := time.Now().Add(directorStartWait)
 	for {
-		holder, err := directorWatchHolder(home)
+		holder, _, err := directorWatchHolder(home)
 		if err == nil && holder == 0 {
 			fmt.Fprintln(stdout, "the director's watch is not running")
 			return 0

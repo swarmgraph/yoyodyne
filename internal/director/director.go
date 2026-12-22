@@ -210,6 +210,10 @@ type Report struct {
 	// in words where the factories below were read from.
 	WatchRunning bool   `json:"watch_running"`
 	Watch        string `json:"watch"`
+	// WatchPID is the process holding the watch's lease, and WatchStarted
+	// when it took it, where the watch is running.
+	WatchPID     int       `json:"watch_pid,omitempty"`
+	WatchStarted time.Time `json:"watch_started,omitzero"`
 	// LeftOut is each listed project the configuration leaves out.
 	LeftOut   []string  `json:"left_out,omitempty"`
 	Factories []Factory `json:"factories"`

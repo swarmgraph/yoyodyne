@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // TryLeasePath takes the exclusive lease on one path without waiting, reporting
@@ -58,8 +59,9 @@ func TryLeasePath(path, label string) (*Lease, bool, error) {
 }
 
 // TryLeasePathNamingHolder takes the lease as TryLeasePath does, and writes this
-// process's id into the lease file once it holds it, so a second process
-// refused the lease can say which process holds it (LeaseHolderPID). The lease
+// process's id and the time it took the lease into the lease file once it holds
+// it, so a second process refused the lease can say which process holds it and
+// since when (LeaseHolderPID). The lease
 // file is a lock file, the one kind of file that is written in place: it is
 // rewritten only while its lock is held, by the one process holding it.
 func TryLeasePathNamingHolder(path, label string) (*Lease, bool, error) {
@@ -67,7 +69,7 @@ func TryLeasePathNamingHolder(path, label string) (*Lease, bool, error) {
 	if err != nil || !held {
 		return lease, held, err
 	}
-	stamp := []byte(strconv.Itoa(os.Getpid()) + "\n")
+	stamp := []byte(strconv.Itoa(os.Getpid()) + " " + time.Now().UTC().Format(time.RFC3339) + "\n")
 	if err := lease.file.Truncate(0); err == nil {
 		_, err = lease.file.WriteAt(stamp, 0)
 		if err == nil {
@@ -81,19 +83,28 @@ func TryLeasePathNamingHolder(path, label string) (*Lease, bool, error) {
 }
 
 // LeaseHolderPID is the process id a lease taken by TryLeasePathNamingHolder
-// names, and zero where the file names none. It says who wrote the file last;
-// whether that process still holds the lease is TryLeasePath's answer.
-func LeaseHolderPID(path string) (int, error) {
+// names, and when that process took it, and zero where the file names none. It
+// says who wrote the file last; whether that process still holds the lease is
+// TryLeasePath's answer.
+func LeaseHolderPID(path string) (int, time.Time, error) {
 	content, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return 0, nil
+		return 0, time.Time{}, nil
 	}
 	if err != nil {
-		return 0, err
+		return 0, time.Time{}, err
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(content)))
+	fields := strings.Fields(string(content))
+	if len(fields) == 0 {
+		return 0, time.Time{}, nil
+	}
+	pid, err := strconv.Atoi(fields[0])
 	if err != nil {
-		return 0, nil
+		return 0, time.Time{}, nil
 	}
-	return pid, nil
+	var started time.Time
+	if len(fields) > 1 {
+		started, _ = time.Parse(time.RFC3339, fields[1])
+	}
+	return pid, started, nil
 }
