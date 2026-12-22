@@ -141,7 +141,7 @@ The director shows every factory on this machine in one place: every project
 
   waiting           list, factory by factory, every entry its own status puts
                     on its needs-a-human line: what it is, why it is yours in
-                    the factory's own words or whose move it is, and the
+                    the factory's own words or which role it waits on, and the
                     command that takes it in that factory. The director takes
                     no decision itself; each is taken in its own factory
 

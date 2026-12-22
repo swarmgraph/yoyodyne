@@ -856,22 +856,10 @@ anything. `yoyo director help` says more.
 
 ## Every decision waiting on you: `yoyo director waiting`
 
-`yoyo director waiting` reads every covered factory the same way and lists,
-factory by factory, every entry its own status puts under
-`standing.needs_human`. Each factory's block says how many of its entries are
-yours and the directory its commands are typed in; each entry gives what it
-is, then why it is yours in the factory's own words (its reason from the
-closed list), or what you have to type for a role's decision, or whose move
-it is where it is not yours, and the command that takes it in that factory.
-A factory whose list could not be read says so with the error, and is never
-shown as having nothing waiting. The director takes no decision itself and
-has no command that would: you take each in its own factory. `--json` carries
-the same as fields.
-
-The watch counts the decisions each factory lists as yours. When a factory's
-count grows, it tells you once, the same way it tells you a factory stopped,
-in a line such as
+`yoyo director waiting` lists, factory by factory, every entry its own status
+puts under `standing.needs_human`: what it is, why it is yours in the
+factory's own words, or which role it waits on, and the command that takes it
+in that factory. A factory whose list could not be read says so. The director
+takes no decision itself. When the decisions a factory lists as yours grow,
+the watch tells you once, such as
 `calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.
-A count that shrinks tells nothing, and a reading that could not read the
-list keeps the count it had. The count is kept in `director/alerts.json`
-beside the state, so a restarted watch does not tell the same list again.
