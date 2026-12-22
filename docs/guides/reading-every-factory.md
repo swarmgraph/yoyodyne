@@ -1,0 +1,70 @@
+---
+id: reading-every-factory
+kind: guide
+title: 'Reading every factory on this machine: director status and director waiting'
+covers:
+    - internal/director
+    - internal/cli/director.go
+    - internal/cli/directorwatch.go
+checked_at: 11af8a890a220656a00ea8b11ecd9c9855364edb
+built: built
+parent: reading-where-things-stand
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-22T22:26:25.997613Z
+    reason: The guide to reading where things stand is 62,563 bytes at commit 11af8a89, over its 61,440-byte limit, and every further piece of the director (yoyodyne-47vxq) adds a command to it. This moves its two sections on the director, 'Every factory on this machine' and 'Every decision waiting on you', into a guide of their own, word for word. The only change is that 'standing_brief above' now links to the section of the parent guide that describes it, and there is a new opening paragraph. The parent guide's revision that drops the two sections and links down to this one follows once this lands. Later director pieces add their commands here instead.
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-22T22:26:25.997613Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6633, for document-6633.1 under the automatic approval policy
+---
+# Reading every factory on this machine: director status and director waiting
+
+Part of: overview > status-and-factory-health > reading-where-things-stand
+
+This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, and what `yoyo director waiting` lists of the decisions waiting on you across them. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
+
+## Every factory on this machine: `yoyo director status`
+
+Where one machine runs several factories, `yoyo director status` shows each
+project `yoyo project list` names, less any `director/config.yaml` in the
+machine home leaves out under `leave_out:`. It reads each through its own
+`yoyo status --json`, run with the binary and configuration its launch agent
+names, or with this binary where it has none, and never opens a factory's
+state or tracker. Each factory is in one state, judged in this order: Not
+readable (its read failed, took over 30 seconds, or its launch agent names a
+missing binary or no configuration), Stopped, Paused, Stuck, then Working or
+Idle. Its block gives the state, when it was read, why, and its four lines in
+brief as it printed them (`standing_brief`, described in [what the JSON carries beside the four lines](reading-where-things-stand.md#what-the-json-carries-beside-the-four-lines)). The first line says
+whether the director's watch is running. A project still kept in the
+earlier home, under `products/`, is read from the repository its worktrees
+belong to; where nothing names one, it is shown as Kept in the earlier home,
+not Not readable, with `yoyo home migrate`.
+
+`yoyo director start` starts the watch, kept running by the launch agent
+`com.yoyodyne.director` on macOS; one runs per machine, and a second start is
+refused naming its process. `yoyo director stop` stops it. Each minute it
+reads every factory, and tells you in one line, such as
+`calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
+when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
+again when it is Working or Idle, and every four hours at most while it stays
+that way. Factories paused on their provider together share one message. A
+factory shown as Kept in the earlier home is told once, never reminded. It
+is a desktop notification, also posted to the Slack webhook
+`slack_webhook:` gives, which is never shown. No AI provider is asked
+anything. `yoyo director help` says more.
+
+## Every decision waiting on you: `yoyo director waiting`
+
+`yoyo director waiting` lists, factory by factory, every entry its own status
+puts under `standing.needs_human`: what it is, why it is yours in the
+factory's own words, or which role it waits on, and the command that takes it
+in that factory. A factory whose list could not be read says so. The director
+takes no decision itself. When the decisions a factory lists as yours grow,
+the watch tells you once, such as
+`calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.

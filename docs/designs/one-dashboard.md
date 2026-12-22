@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-22T21:36:09.562746Z
-    reason: 'yoyodyne-kxhz3: designs one dashboard the operator opens once for every factory on the machine, on his request of December 22, 2026: each factory is still read and acted on through its own build''s dashboard code under its own supervisor, the menu of factories with their states sits at the top of every page, the document tree page of the director design''s section 13 is its first page, and the build is split into pieces that keep out of internal/director where they can, with which can be built at once.'
+    at: 2026-12-22T22:19:36.269905Z
+    reason: 'Report 0fb5fa2c from the developer of piece 3 (yoyodyne-5lue8): a factory''s main page served at /factories/<name> without the last slash resolves its relative stylesheet, scripts and links one folder too high. Section 2 now says the one dashboard sends that address on to /factories/<name>/ itself, never forwarding it, and that forwarding (build piece 5) carries the test, so the build of piece 5 cannot miss it.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-22T21:36:09.562746Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6628, for document-6628.1 under the automatic approval policy
+    at: 2026-12-22T22:19:36.269905Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6630, for document-6630.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -55,9 +55,10 @@ A factory's own dashboard is reached through the factory's own command, as the d
 
 - **Where it listens.** The factory runs `yoyo dashboard address --json`, a new command in each factory, through the director's one way of reaching a factory. It answers the loopback port its dashboard listens on for the one dashboard, the secret it made when it started, its build, and when it started, or that its dashboard is not serving the one dashboard. The command is refused to every process the harness launched for a role, as `yoyo dashboard token` is. The one dashboard keeps the answer in memory only, and asks again when a request is refused or the port does not answer.
 - **Forwarding.** A request for `/factories/<name>/...` is sent to that port with the rest of its address, its body unread and unchanged, and the factory's secret in the Authorization header in place of the browser's token. The one dashboard reads only the status of the answer, never its body, and hands the answer back as it came.
+- **The address without its last slash.** A request for exactly `/factories/<name>`, with no slash after the name, is never forwarded. The one dashboard answers it itself by sending the browser on to `/factories/<name>/`, with any query kept, using a redirect that keeps the request's method (status 308). Without the slash the browser reads the factory's main page as a file in `/factories/` rather than a folder of its own, so the stylesheet, scripts and links the page names relative to its own address would be looked for one folder too high and not found. A name the director does not cover is answered as not found, with or without the slash, and is never redirected.
 - **Where the factory keeps its secret.** In its dashboard's folder under the harness's services folder, beside the token it keeps today, which every session the harness starts is refused. A new secret is made at every start, so a secret read before a restart stops working.
 
-The factory's pages find their own readings under the address they were served from, so a factory's dashboard learns, when it serves the one dashboard, that its pages and readings sit under `/factories/<name>/`. Today the pages ask for `/api/...` from the root, so this is a change in each factory's dashboard code, built once in `internal/dashboard` and taken up by each factory on its next build.
+The factory's pages find their own readings under the address they were served from, so a factory's dashboard learns, when it serves the one dashboard, that its pages and readings sit under `/factories/<name>/`. Today the pages ask for `/api/...` from the root, so this is a change in each factory's dashboard code, built once in `internal/dashboard` and taken up by each factory on its next build. The redirect above belongs to forwarding (build piece 5) and is tested there: a request for `/factories/<name>` comes back as a 308 to `/factories/<name>/` with its query, and the page it leads to loads its stylesheet and scripts.
 
 ## 3. Signing in once, and acts reaching the right factory
 
