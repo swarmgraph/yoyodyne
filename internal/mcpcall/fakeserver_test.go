@@ -35,6 +35,9 @@ const (
 	// fakeChangedListingMode makes the fake describe its echo tool differently,
 	// so its listing's digest is not the one the plain fake gives.
 	fakeChangedListingMode = "changed-listing"
+	// fakeHangListingMode makes the fake say on its error output that it was
+	// asked for its tools, and then never answer.
+	fakeHangListingMode = "hang-listing"
 	// sleeperDeadline is how long the descendant a fake server starts lives if
 	// nothing kills it, so it ends on its own however the test ends.
 	sleeperDeadline = 60 * time.Second
@@ -108,7 +111,19 @@ func text(value string) map[string]any {
 
 // answer is the fake's answer to one request, or nil where the request needs
 // more than one message (ask-back), which each transport handles itself.
+// nullParams is the error a request whose params member is null is answered
+// with, and nil for any other request.
+func nullParams(params json.RawMessage) map[string]any {
+	if strings.TrimSpace(string(params)) != "null" {
+		return nil
+	}
+	return map[string]any{"code": -32602, "message": "params is null, which servers on the TypeScript SDK 1.0 never answer"}
+}
+
 func (s *fakeState) answer(method string, params json.RawMessage) (result any, rpcError map[string]any) {
+	if refused := nullParams(params); refused != nil {
+		return nil, refused
+	}
 	switch method {
 	case "initialize":
 		s.initParams = params
@@ -215,11 +230,26 @@ func runFakeServer(mode []string) int {
 		if err := json.Unmarshal(in.Bytes(), &m); err != nil || len(m.ID) == 0 || m.Method == "" {
 			continue
 		}
+		// A request whose params member is null is answered with an error, over
+		// both transports. The reference servers built on the TypeScript SDK 1.0
+		// refuse to read one and never answer it; answering at once keeps a
+		// client that sends one from hanging its test until the limit.
+		if refused := nullParams(m.Params); refused != nil {
+			_ = out.Encode(rpcAnswer(m.ID, nil, refused))
+			continue
+		}
 		var call struct {
 			Name string `json:"name"`
 		}
 		_ = json.Unmarshal(m.Params, &call)
 		switch {
+		case m.Method == "tools/list" && state.mode == fakeHangListingMode:
+			fmt.Fprintln(os.Stderr, "Received ListToolsRequest")
+			end := time.Now().Add(sleeperDeadline)
+			for time.Now().Before(end) {
+				time.Sleep(100 * time.Millisecond)
+			}
+			return 0
 		case m.Method == "tools/call" && call.Name == "ask-back":
 			_ = out.Encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/message", "params": map[string]any{"level": "info"}})
 			_ = out.Encode(map[string]any{"jsonrpc": "2.0", "id": "server-1", "method": "sampling/createMessage", "params": map[string]any{}})
@@ -240,7 +270,10 @@ func runFakeServer(mode []string) int {
 		case m.Method == "tools/call" && strings.HasPrefix(call.Name, "hang"):
 			// Never answers: it starts a descendant in its group, then waits out
 			// the sleeper's deadline whatever happens to its input, so only the
-			// group being killed ends either of them early.
+			// group being killed ends either of them early. It says on its error
+			// output that it took the call, with its credential, which the
+			// client has to remove before saying where the server stopped.
+			fmt.Fprintln(os.Stderr, "starting\nreceived the call to "+call.Name+" holding "+state.credential)
 			_, _ = spawnSleeper()
 			end := time.Now().Add(sleeperDeadline)
 			for time.Now().Before(end) {
