@@ -53,9 +53,11 @@ package orchestrator
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/surface"
 )
 
@@ -135,6 +137,9 @@ type inFlight struct {
 	// were taken, so which conflict is reported for a candidate is stable rather
 	// than an artifact of map ordering.
 	taken []takenSurfaces
+	// protected is the paths no developer run may write unless its item grants
+	// them, which writableSurfaces takes out of what an item names.
+	protected protectedpath.Set
 }
 
 type takenSurfaces struct {
@@ -142,8 +147,36 @@ type takenSurfaces struct {
 	paths []string
 }
 
-func newInFlight() *inFlight {
-	return &inFlight{running: map[string]holder{}, carrying: map[string]holder{}}
+func newInFlight(protected protectedpath.Set) *inFlight {
+	return &inFlight{running: map[string]holder{}, carrying: map[string]holder{}, protected: protected}
+}
+
+// writableSurfaces is the surfaces an item names that its run could actually
+// change: surface.Of with every path the protected-path check would refuse
+// that run taken out. A design, a decision record, the product's documents, or
+// the harness's own configuration is named in an item's text far more often as
+// what the work answers to than as what it changes, and no developer run may
+// write one without a grant anyway, so two items that share only such a path
+// cannot collide over it. Holding them behind each other would leave a slot
+// idle for nothing: every piece of a design names that design. A path the item
+// grants itself is kept, because its run may then write it, and the same grant
+// is what the check in front of the run's checks reads (grantEvidence).
+func (f *inFlight) writableSurfaces(item beads.WorkItem) []string {
+	paths := surface.Of(item)
+	if len(paths) == 0 {
+		return nil
+	}
+	refused := f.protected.Refused(paths, protectedpath.Grants(grantEvidence(item)...))
+	if len(refused) == 0 {
+		return paths
+	}
+	writable := make([]string, 0, len(paths))
+	for _, candidate := range paths {
+		if !slices.Contains(refused, candidate) {
+			writable = append(writable, candidate)
+		}
+	}
+	return writable
 }
 
 // take records a run over an item as work in flight, so nothing that would race
@@ -168,7 +201,7 @@ func (f *inFlight) take(item beads.WorkItem, run string) {
 	if parent := item.DecomposedFrom(); parent != "" {
 		claim(f.carrying, parent, by)
 	}
-	if paths := surface.Of(item); len(paths) > 0 {
+	if paths := f.writableSurfaces(item); len(paths) > 0 {
 		f.taken = append(f.taken, takenSurfaces{by: by, paths: paths})
 	}
 }
@@ -205,7 +238,7 @@ func (f *inFlight) against(item beads.WorkItem) (conflict, bool) {
 	if by, held := f.carrying[id]; held && by.item != id {
 		return conflict{With: by, Over: "the epic " + id + " that run was broken out of"}, true
 	}
-	mine := surface.Of(item)
+	mine := f.writableSurfaces(item)
 	if len(mine) == 0 {
 		return conflict{}, false
 	}
