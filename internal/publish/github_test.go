@@ -1884,6 +1884,40 @@ func TestGitHubDisableAutoMergeWithdrawsTheQueuedMerge(t *testing.T) {
 	}
 }
 
+// GitHub's GraphQL answer to turning off auto-merge on a request with none set
+// is "Can't disable auto-merge for this pull request": nothing to turn off, so
+// the withdrawal goes on to the merge queue. A wording the harness does not
+// know is still a refusal, carrying GitHub's words.
+func TestGitHubDisableAutoMergeReadsCantDisableAsNothingArmed(t *testing.T) {
+	t.Parallel()
+
+	notQueued := execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: `{"data":{"repository":{"pullRequest":{"id":"PR_kwDO713","isInMergeQueue":false}}}}`}
+	for _, stderr := range []string{
+		"GraphQL: Can't disable auto-merge for this pull request. (disablePullRequestAutoMerge)",
+		"GraphQL: Can’t disable auto-merge for this pull request. (disablePullRequestAutoMerge)",
+		"GraphQL: Cannot disable automerge for this pull request",
+	} {
+		runner := &scriptedRunner{}
+		runner.reply("remote get-url", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "https://example.invalid/acme/thing\n"})
+		runner.reply("pr merge 713", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: stderr})
+		runner.reply("isInMergeQueue", notQueued)
+		if err := (GitHub{Runner: runner}).DisableAutoMerge(context.Background(), 713); err != nil {
+			t.Errorf("DisableAutoMerge() on %q = %v, want nothing to turn off", stderr, err)
+		}
+		if asked := runner.matching("isInMergeQueue"); len(asked) != 1 {
+			t.Errorf("merge queue asked %d times on %q, want the withdrawal to go on to the queue once", len(asked), stderr)
+		}
+	}
+
+	const unknown = "GraphQL: Something new went wrong (disablePullRequestAutoMerge)"
+	runner := &scriptedRunner{}
+	runner.reply("remote get-url", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "https://example.invalid/acme/thing\n"})
+	runner.reply("pr merge 713", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: unknown})
+	if err := (GitHub{Runner: runner}).DisableAutoMerge(context.Background(), 713); err == nil || !strings.Contains(err.Error(), unknown) {
+		t.Errorf("DisableAutoMerge() on an unknown wording = %v, want a refusal carrying GitHub's words", err)
+	}
+}
+
 // The merge queue consumes a request's auto-merge as it takes the request, so
 // turning auto-merge off leaves a queued request queued, and the queue would
 // land the head the harness withdrew it to rewrite. Withdrawing the merge takes
