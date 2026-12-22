@@ -12,36 +12,92 @@ import (
 )
 
 // writeLiveCheck puts an executable script in a repository folder of its own
-// and returns the repository.
+// and returns the repository. The script is written whole and closed, and the
+// close checked, before anything runs it.
 func writeLiveCheck(t *testing.T, body string) string {
 	t.Helper()
 	repository := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(repository, "scripts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repository, "scripts", "is-live"), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+	file, err := os.OpenFile(filepath.Join(repository, "scripts", "is-live"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString("#!/bin/sh\n" + body + "\n"); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
 	return repository
 }
 
-// runWrittenLiveCheck runs a check whose script the test has just written. On
-// Linux, a process another parallel test forks at that moment inherits the
-// write handle the script was written through until it starts its own program,
-// and running the script meanwhile is refused as "text file busy". That refusal
-// says nothing about the check, so it is run again, a few times at most; every
-// other result is returned as it came.
-func runWrittenLiveCheck(t *testing.T, check LiveCheck) LiveCheckResult {
-	t.Helper()
-	var got LiveCheckResult
-	for try := 0; try < 20; try++ {
-		got = RunLiveCheck(context.Background(), execution.OSProcessRunner{}, check)
-		if !strings.Contains(got.Detail, "text file busy") {
-			return got
+// textFileBusyTries bounds how often runLiveCheck runs a check again after
+// Linux refused to start its script as busy.
+const textFileBusyTries = 5
+
+// runLiveCheck is RunLiveCheck for these tests' freshly written scripts.
+//
+// On Linux, starting a program that was just written can fail with "text file
+// busy" even though the file was closed: a test running beside this one may
+// fork at the moment the script is open for writing, and the new process keeps
+// a copy of that descriptor until it has started its own program. That refusal
+// says nothing about the live check, so the check is run again, a bounded
+// number of times with a short wait; any other answer is returned at once.
+func runLiveCheck(check LiveCheck) LiveCheckResult {
+	return retryTextFileBusy(func() LiveCheckResult {
+		return RunLiveCheck(context.Background(), execution.OSProcessRunner{}, check)
+	}, 50*time.Millisecond)
+}
+
+// retryTextFileBusy calls run until it gives something other than a failure
+// saying "text file busy", or textFileBusyTries calls are spent, waiting a
+// little longer after each refusal.
+func retryTextFileBusy(run func() LiveCheckResult, wait time.Duration) LiveCheckResult {
+	for try := 1; ; try++ {
+		result := run()
+		if result.Outcome != LiveCheckFailed || try == textFileBusyTries || !strings.Contains(strings.ToLower(result.Detail), "text file busy") {
+			return result
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(time.Duration(try) * wait)
 	}
-	return got
+}
+
+// Only the busy refusal is tried again, and only so many times; any other
+// failure, and any answer, comes back from the first call.
+func TestOnlyATextFileBusyRefusalIsTriedAgain(t *testing.T) {
+	t.Parallel()
+
+	busy := LiveCheckResult{Outcome: LiveCheckFailed, Detail: "the live check scripts/is-live could not be run: fork/exec scripts/is-live: text file busy"}
+	for name, test := range map[string]struct {
+		answers []LiveCheckResult
+		want    LiveCheckResult
+		calls   int
+	}{
+		"busy then live": {answers: []LiveCheckResult{busy, busy, {Outcome: LiveCheckLive}}, want: LiveCheckResult{Outcome: LiveCheckLive}, calls: 3},
+		"busy then another failure": {
+			answers: []LiveCheckResult{busy, {Outcome: LiveCheckFailed, Detail: "exit code 2"}},
+			want:    LiveCheckResult{Outcome: LiveCheckFailed, Detail: "exit code 2"}, calls: 2,
+		},
+		"another failure": {
+			answers: []LiveCheckResult{{Outcome: LiveCheckFailed, Detail: "could not be run: no such file or directory"}, {Outcome: LiveCheckLive}},
+			want:    LiveCheckResult{Outcome: LiveCheckFailed, Detail: "could not be run: no such file or directory"}, calls: 1,
+		},
+		"not yet":     {answers: []LiveCheckResult{{Outcome: LiveCheckNotYet}, {Outcome: LiveCheckLive}}, want: LiveCheckResult{Outcome: LiveCheckNotYet}, calls: 1},
+		"always busy": {answers: []LiveCheckResult{busy, busy, busy, busy, busy, {Outcome: LiveCheckLive}}, want: busy, calls: textFileBusyTries},
+	} {
+		calls := 0
+		got := retryTextFileBusy(func() LiveCheckResult {
+			answer := test.answers[calls]
+			calls++
+			return answer
+		}, 0)
+		if got != test.want || calls != test.calls {
+			t.Errorf("%s: got %#v after %d calls, want %#v after %d", name, got, calls, test.want, test.calls)
+		}
+	}
 }
 
 // Exit 0 is live, 1 is not yet, and anything else is a failed check, with the
@@ -61,7 +117,7 @@ func TestALiveCheckAnswersByItsExitCode(t *testing.T) {
 		"its args": {body: `[ "$1" = --service ] && [ "$2" = api ] || exit 1; exit 0`, want: LiveCheckLive},
 	} {
 		repository := writeLiveCheck(t, test.body)
-		got := runWrittenLiveCheck(t, LiveCheck{
+		got := runLiveCheck(LiveCheck{
 			Command: []string{"scripts/is-live", "--service", "api"}, Repository: repository, Commit: "abc123",
 		})
 		if got.Outcome != test.want || !strings.Contains(got.Detail, test.says) {
@@ -77,7 +133,7 @@ func TestALiveCheckRunsFromATemporaryFolderItLeavesNothingIn(t *testing.T) {
 
 	record := filepath.Join(t.TempDir(), "where")
 	repository := writeLiveCheck(t, `pwd -P > "`+record+`"; touch left-behind; exit 0`)
-	if got := runWrittenLiveCheck(t, LiveCheck{
+	if got := runLiveCheck(LiveCheck{
 		Command: []string{"scripts/is-live"}, Repository: repository, Commit: "abc123",
 	}); got.Outcome != LiveCheckLive {
 		t.Fatalf("result = %#v", got)
@@ -101,13 +157,13 @@ func TestALiveCheckThatOverrunsOrCannotStartFailed(t *testing.T) {
 	t.Parallel()
 
 	repository := writeLiveCheck(t, `sleep 5; exit 0`)
-	slow := runWrittenLiveCheck(t, LiveCheck{
+	slow := runLiveCheck(LiveCheck{
 		Command: []string{"scripts/is-live"}, Repository: repository, Commit: "abc123", TimeLimit: 200 * time.Millisecond,
 	})
 	if slow.Outcome != LiveCheckFailed || !strings.Contains(slow.Detail, "time limit") {
 		t.Fatalf("an overrunning check = %#v, want a failure naming its time limit", slow)
 	}
-	missing := RunLiveCheck(context.Background(), execution.OSProcessRunner{}, LiveCheck{
+	missing := runLiveCheck(LiveCheck{
 		Command: []string{"scripts/not-there"}, Repository: repository, Commit: "abc123",
 	})
 	if missing.Outcome != LiveCheckFailed || !strings.Contains(missing.Detail, "could not be run") {
