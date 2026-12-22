@@ -7,24 +7,24 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T18:32:22.983757Z
-    reason: 'yoyodyne-2bsk2: keeps factories on other machines possible without building them, on the operator''s direction of December 22, 2026. A factory is named by its project id, with room for a machine name later; one piece of code finds and reaches a factory, moved out of the status reader by piece 6 and used by every later piece; what the director and the pick keep holds factory names only, never another factory''s paths or process ids; section 10 states one machine as today''s limit; the planned invariant does not say where a factory''s commands run. Pieces 6 and 7 change as section 12 says. Also marks pieces 1 and 5 as on main.'
+    at: 2026-12-22T21:28:47.899929Z
+    reason: 'yoyodyne-hn8o7: rules the read-only view of every factory''s document tree on the machine, on the operator''s request of December 22, 2026. It is yoyo director documents, reading each factory through its own yoyo document tree command; the --json form is what the one dashboard''s first page will draw. Showing a tree to the operator is not copying it into another factory. Its build (piece 10, yoyodyne-00q5b) pulls the one way of reaching a factory out of the status reader, which piece 6 (yoyodyne-580lp) then uses. Also marks pieces 2 and 3 as on main.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-22T18:32:22.983757Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6619, for document-6619.1 under the automatic approval policy
+    at: 2026-12-22T21:28:47.899929Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6627, for document-6627.1 under the automatic approval policy
 ---
 # The director
 
 Part of: overview > supervisor
 
-Serves the director goal in [the director goals](../product/director-goals.md): one person runs several separate factories on one machine through one director, which shows the state of all of them in one place, tells the operator when one stops, brings the operator one list of the decisions waiting on them, and coordinates a change that spans several products so that its parts land in an order that keeps those products working together. Each factory keeps its own intent, roles, tracker and approvals. It answers the design item for the director (yoyodyne-47vxq.2), in the director epic (yoyodyne-47vxq).
+Serves the director goal in [the director goals](../product/director-goals.md): one person runs several separate factories on one machine through one director, which shows the state of all of them in one place, tells the operator when one stops, brings the operator one list of the decisions waiting on them, and coordinates a change that spans several products so that its parts land in an order that keeps those products working together. Each factory keeps its own intent, roles, tracker and approvals. It answers the design item for the director (yoyodyne-47vxq.2), in the director epic (yoyodyne-47vxq), and the item for one view of every factory's document tree (yoyodyne-hn8o7).
 
 The standing goals apply throughout: everything the director shows is in ordinary words, and every decision named here belongs to a role or to the director's own code, never put to the operator for approval. The director approves nothing on anybody's behalf.
 
@@ -34,7 +34,7 @@ This is not [project groups](project-groups.md). A group shares one statement of
 
 The operator decided, on December 21, 2026: the director is one thin layer over separate factories; each factory keeps its own supervisor, watch and tracker server; the director acts on a factory only through that factory's own commands; an AI model runs it; the main case is one change that spans several services; and each service says how to tell its part is done, by a command that shows whether the change is live, by a person recording the release, or, only for a service marked that way, by its change having merged.
 
-On December 22, 2026 he added that nothing built now should rule out reaching factories that run on other machines later, over a connection such as HTTPS or SSH, while nothing for that is built now. Section 12 says how the design leaves room for it.
+On December 22, 2026 he added that nothing built now should rule out reaching factories that run on other machines later, over a connection such as HTTPS or SSH, while nothing for that is built now. Section 12 says how the design leaves room for it. The same day he asked to be able to look at the document trees of every factory on the machine sooner, and for one dashboard process serving every factory. Section 13 rules the first; the second has a design of its own, whose first page is the view section 13 describes.
 
 The operator's assistant proposed a list of further points. This design takes each as follows:
 
@@ -187,7 +187,7 @@ What it can do is exactly the tools the watch gives it:
 - ask a factory for a part (`yoyo part ask`) and file the follow-up report of section 8;
 - say something to the operator in its conversation.
 
-Each tool that touches a factory goes through the one way of reaching a factory (section 12). It is given no tool that approves anything, changes a goal or any other document, runs an epic command, deploys, starts or stops a factory, or writes a factory's tracker. Those limits are what it is given, not what its instructions ask of it, so no configuration and no instruction can widen them, as [the configuration invariant](../decisions/invariants/configuration-never-grants-authority.md) requires. A deploy stays the operator's explicit approval inside the factory that deploys, as the operations goals say; the director only reads, through `yoyo item live`, whether the change is live.
+Each tool that touches a factory goes through the one way of reaching a factory (section 12). It is given no tool that approves anything, changes a goal or any other document, runs an epic command, deploys, starts or stops a factory, or writes a factory's tracker. It is not given the document trees of section 13 either; a later need for them is ruled here first. Those limits are what it is given, not what its instructions ask of it, so no configuration and no instruction can widen them, as [the configuration invariant](../decisions/invariants/configuration-never-grants-authority.md) requires. A deploy stays the operator's explicit approval inside the factory that deploys, as the operations goals say; the director only reads, through `yoyo item live`, whether the change is live.
 
 ## 10. One machine, and what crosses between factories
 
@@ -196,6 +196,8 @@ Each tool that touches a factory goes through the one way of reaching a factory 
 **The operator's direction.** On December 22, 2026 the operator asked that reaching factories on other machines, over something such as HTTPS or SSH, stay possible later. Nothing for it is built, and building it would first need the operator to change the director goal, which says one machine; the Lead Product Manager drafts that change when he asks for it. Section 12 is what keeps it possible.
 
 One factory learns about another's product only through what the director puts in a request: the purpose, the interface, and the order. That is the point of the director. It never copies one factory's documents, reports or items into another.
+
+**Showing is not copying.** The rule above is about what a factory receives. The director may show the operator what each factory's own commands print, its status, its waiting decisions and its document tree (section 13), side by side, because he owns every factory and reads each one's documents already. What is shown is read for that showing, printed, and dropped: it is written to no file, handed to no factory, and given to no AI session, the AI director's included.
 
 ## 11. What happens on a restart, and what is mended
 
@@ -216,7 +218,9 @@ The form is read and written by one function, beside the code that reaches a fac
 
 A machine name in the record as a separate field was rejected for the kept files: it would make the marker, which a person writes in an item's description, a different form from the records. Writing the machine name first, as `studio:shop`, was rejected because the marker already uses `:` between the factory and the item.
 
-**One way to reach a factory.** One piece of code, in `internal/director`, takes a factory's name and a command, finds the factory's binary and configuration as section 2 says, runs the command with its time limit, and answers what it printed or why it could not. It is the only code that turns a factory's name into a process. The watch, `yoyo director status`, updating together, the pick's `yoyo item live`, `yoyo part ask`, reading a report's handling back, and every tool of the AI director call it, and none of them finds a binary or starts another factory's command itself. Today that code is inside the status reader, where finding the launch agent and running the command sit together; piece 6 moves it out into its own function and changes the status reader to call it, because the pick is the first place one factory runs another's command.
+**One way to reach a factory.** One piece of code, in `internal/director`, takes a factory and a command, finds the factory's binary and configuration as section 2 says, runs the command in the factory's directory with the time limit it is given, and answers what it printed or why it could not, in the same plain words section 2 uses for a factory that is not readable. It is the only code that turns a factory into a process. The watch, `yoyo director status`, `yoyo director waiting`, `yoyo director documents`, updating together, the pick's `yoyo item live`, `yoyo part ask`, reading a report's handling back, and every tool of the AI director call it, and none of them finds a binary or starts another factory's command itself.
+
+Today that code is inside the status reader, `Reader.Read` in `internal/director/director.go`, where finding the launch agent and running `yoyo status --json` sit together. Whichever of piece 10 and piece 6 is built first moves it out into its own function and changes the status reader to call it, with no change in what status shows; piece 10 is placed first, so it is expected to. The other then calls it. Piece 6 adds the name form, so until it lands the function takes a listed project as `Reader.Read` does now.
 
 A later build that reaches other machines changes only this code, and what it uses to reach each machine. Whether that is HTTPS, SSH or something else is not decided here and waits for that build.
 
@@ -224,10 +228,42 @@ A later build that reaches other machines changes only this code, and what it us
 
 **What changes in the pieces still to build.**
 
-- Piece 6 (yoyodyne-580lp) changes: it writes and reads the marker in the name form above, adds the one function for names and moves the reaching code out of the status reader, and the pick reaches the other factory only through it.
-- Piece 7 (yoyodyne-v0zm3) changes: change records name each part's factory in the name form and keep nothing local, and `yoyo part ask` and reading the handling back go through the reaching code.
-- Pieces 2, 3, 4 and 8 change only in that they reach factories through the same code and key what they keep by factory name.
-- Pieces 1 and 5, already on main, need no rewrite. Piece 6 changes how piece 1 reaches a factory, and piece 5 runs only inside its own factory.
+- Piece 6 (yoyodyne-580lp) writes and reads the marker in the name form above and adds the one function for names; the pick reaches the other factory only through the reaching code, which piece 10 is expected to have moved out already.
+- Piece 7 (yoyodyne-v0zm3): change records name each part's factory in the name form and keep nothing local, and `yoyo part ask` and reading the handling back go through the reaching code.
+- Pieces 4 and 8 reach factories through the same code and key what they keep by factory name.
+- Pieces 1, 2, 3 and 5, on main, need no rewrite. The move changes how pieces 1 to 3 reach a factory and nothing they show, and piece 5 runs only inside its own factory.
+
+## 13. Every factory's document tree
+
+This section answers the item asking for one read-only view of every factory's document tree on the machine (yoyodyne-hn8o7). On December 22, 2026 the operator asked for a way to look, sooner, at the document trees of all the factories running on one machine.
+
+**Where it lives.** The smallest version is a command, `yoyo director documents`. It lists the factories the director covers, as status does, and under each prints that factory's own `yoyo document tree` output exactly as the factory printed it: the tree from the overview down, the documents not placed, and what the tree check finds. `yoyo director documents --json` carries, for each factory, its name, when it was read, the binary it was read with, and that factory's whole `yoyo document tree --json` answer under it. Nothing is parsed or redrawn by the director, so the tree a person sees is the one the factory draws.
+
+The one dashboard that serves every factory on the machine has its own design, and its first page draws this view from the same reading the `--json` form carries, so the view is never built somewhere it later moves from. The command comes first because it needs no answer to the questions only that design settles: which port, how the operator signs in, and how an act reaches the right factory.
+
+**How each tree is read.** Through the one way of reaching a factory (section 12): the factory's own `yoyo document tree` (with `--json` for the JSON form), run with its own binary and configuration path, from its own directory, at most four factories at once. Each read has a time limit of 60 seconds, twice a status read's, because the tree check reads the history folder from Git. The command reads every factory each time it runs; the watch does not read trees, and nothing is kept.
+
+- A factory that cannot be reached, for any reason section 2 gives, is shown with that reason and nothing more.
+- A factory whose command fails, times out or prints something that is not JSON in the `--json` form is shown with the error in plain words, and the others still show. A factory whose build has no `document tree` command fails this way, and the error says so.
+- A factory bound to no repository has no documents to show and says so in those words.
+
+**Why it does not break the rule against copying.** Section 10 says the director never copies one factory's documents into another, and this view copies nothing into anything: each tree is printed to the operator's own terminal, and is written to no file, handed to no factory, and given to no AI session. He owns every factory and can read each tree in each factory's own dashboard today; this puts them on one screen.
+
+**It is read-only.** The command changes no document, no tracker and no factory, and the only commands it runs are each factory's own `yoyo document tree`.
+
+**Later pieces.** Each is ruled in the design of the one dashboard, not here:
+
+- the dashboard's page of every factory's tree, the first page of that dashboard;
+- opening one document of any factory, through that factory's own reading of it;
+- searching documents across the factories;
+- counts across the factories, such as documents needing an update.
+
+**Rejected.**
+
+- *A page in each factory's own dashboard showing the others' trees.* One factory's process would read another factory, which is the director's job, and the page would move when the one dashboard arrives.
+- *The director reading each factory's documents folder from its checkout.* It is faster, but it would be a second way of building a tree that can disagree with the factory's own, and it reads around the factory's command, which the operator decided the director never does.
+- *Redrawing the trees from the JSON in the text form.* A second drawing of the tree would drift from the factory's own; printing the factory's text is exact and costs nothing.
+- *Waiting for the one dashboard before showing anything.* The operator asked for this sooner, and the command is a few hundred lines that the dashboard page reuses.
 
 ## Alternatives rejected
 
@@ -240,10 +276,11 @@ A later build that reaches other machines changes only this code, and what it us
 
 ## What is enforced in code
 
-- The director reads and acts on a factory only by running that factory's own commands; no director code opens a factory's state directory, tracker store or tracker server.
-- Only the one reaching code of section 12 turns a factory's name into a running command; no other code finds another factory's binary or runs its command.
+- The director reads and acts on a factory only by running that factory's own commands; no director code opens a factory's state directory, tracker store, tracker server or documents folder.
+- Only the one reaching code of section 12 turns a factory into a running command; no other code finds another factory's binary or runs its command.
 - A factory name with a machine name is refused until a build reaches other machines.
 - No kept file, marker or record holds another factory's path, binary, configuration path or process id.
+- What the director shows of a factory, its document tree included, is written to no file and given to no factory or AI session.
 - The AI director's tools are exactly those listed in section 9; none approves, changes a document or goal, runs an epic command, deploys, starts or stops a factory, or writes a factory's tracker.
 - Alerting runs with no provider and no AI call.
 - An item carrying `waits-on-factory` is never ready until the other factory answers live, and an unreadable factory never releases it.
@@ -259,10 +296,11 @@ Once build piece 6 lands, the architect writes the first two rules above as one 
 - With the provider logged out, the watch sends one desktop notification naming every factory that paused, and no provider is called.
 - A factory that stops for one reading and comes back raises no alert; one that stays stopped for two raises one, and its recovery raises one more.
 - `yoyo director waiting` lists each factory's waiting decisions with their reasons and commands, and offers no way to take one.
+- `yoyo director documents` prints each factory's `yoyo document tree` output byte for byte under its name; `--json` carries each factory's whole tree answer; a factory whose tree command fails or times out is shown with the error while the others show; and no file under `director/` or any factory changes.
 - `yoyo director update` asks every factory to move at once, and a factory cutting a release is reported as refusing while the others move.
 - `yoyo item live` answers each of the four states for a factory set to `live_check`, `person` and `merged`, and a factory with no setting needs a person's record.
 - An item with `waits-on-factory` is passed over, with a reason naming the other factory, until the other item is live; with the other factory unreadable it stays passed over; with a name carrying a machine name it stays passed over with the reason saying no build reaches other machines.
-- A search of the code finds one place that turns a factory's name into a running command, and the watch, the status command, the pick and `yoyo part ask` all call it.
+- A search of the code finds one place that turns a factory into a running command, and the watch, the status, waiting and documents commands, the pick and `yoyo part ask` all call it.
 - `alerts.json`, a change record and a marker hold factory names and no path or process id of any factory.
 - A request made with `yoyo part ask` reaches the Lead Product Manager as a report addressed to her; her handling is read back and recorded in the change.
 - The AI director, given an instruction to approve a document, has no tool to do it.
@@ -272,16 +310,17 @@ Once build piece 6 lands, the architect writes the first two rules above as one 
 Each is expected at about 300 to 600 changed lines.
 
 1. **The status view across factories.** On main. `yoyo director status` and `--json`: every project from `yoyo project list --json`, each read through its own `yoyo status --json` with its supervisor's binary, the five states of section 2, time limits, and Not readable for a failed read.
-2. **The watch and the alert.** `yoyo director start` and `stop`, its launch agent, its lease, reading every minute, `alerts.json` keyed by factory name, the desktop notification, one message when the provider login lapses for every factory at once, and the optional Slack webhook. Pieces 1 and 2 together are the first thing the epic delivers.
-3. **One list of waiting decisions.** `yoyo director waiting`, and the alert when a factory's list grows.
+2. **The watch and the alert.** On main. `yoyo director start` and `stop`, its launch agent, its lease, reading every minute, `alerts.json` keyed by factory name, the desktop notification, one message when the provider login lapses for every factory at once, and the optional Slack webhook.
+3. **One list of waiting decisions.** On main. `yoyo director waiting`, and the alert when a factory's list grows.
 4. **Updating together.** `yoyo director update`, and a command in each factory for the request to take up a new build where it has none.
 5. **Done for a part.** On main. The `release` setting, `yoyo item live`, the live check run with its limits, the person's record through the existing command, and the five-minute kept answer.
-6. **Holding an item behind a part in another factory.** The factory name form and its one function, the reaching code moved out of the status reader into its own function, the `waits-on-factory` marker, the pick reading the other factory's `yoyo item live` through the reaching code, and the reason recorded and shown.
+6. **Holding an item behind a part in another factory.** The factory name form and its one function, the `waits-on-factory` marker, the pick reading the other factory's `yoyo item live` through the reaching code (moving that code out of the status reader first if piece 10 has not), and the reason recorded and shown.
 7. **Change records and asking for a part.** `director/changes/` naming factories by name and keeping nothing local, `yoyo director changes`, `yoyo part ask` in each factory, and reading the handling back, all through the reaching code.
 8. **The AI director.** `yoyo director chat`, waking on events, its tools and nothing else, its model setting, and its spend recorded and shown.
 9. **A validation with two factories on one machine**, covering every check under What a reviewer can check.
+10. **Every factory's document tree** (yoyodyne-00q5b). The reaching code moved out of `Reader.Read` into its own function with status unchanged, `yoyo director documents` and `--json` as section 13 says, the 60-second limit, and tests with several factories, one whose tree command fails, and one with no repository.
 
-Piece 1 comes first; 2, 3 and 4 need it. Piece 6 needs 5. Piece 7 needs 1 and 6, because 6 adds the name form and the reaching code that 7 uses. Piece 8 needs 5, 6 and 7. Piece 9 comes last.
+Piece 1 comes first; 2, 3, 4 and 10 need it. Piece 6 needs 5. Piece 7 needs 1 and 6, because 6 adds the name form that 7 uses. Piece 8 needs 5, 6 and 7. Piece 9 comes last. Pieces 4, 6 and 10 all change `internal/director` and the director commands in `internal/cli`, so they are built one after another, not at once; piece 10 is placed first.
 
 ## Documents this changes
 
