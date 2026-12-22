@@ -49,8 +49,8 @@ func TestServesTheBacklogPageWithoutTheTokenAndNothingOfTheReadModel(t *testing.
 		`id="backlog-splits" type="checkbox"`,
 		`id="closed" class="panel backlog" data-state="loading"`, `<select id="closed-scale">`, `<select id="closed-label">`,
 		`<canvas id="closed-canvas"`, `<table id="closed-table"`,
-		`<a class="page-link" href="/">`,
-		`<script src="/assets/backlog-count.js"></script>`, `<script src="/assets/backlog.js"></script>`,
+		`<a class="page-link" href="./">`,
+		`<script src="assets/page-address.js"></script>`, `<script src="assets/backlog-count.js"></script>`, `<script src="assets/backlog.js"></script>`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the backlog page lacks %q:\n%s", expected, body)
@@ -79,7 +79,7 @@ func TestServesTheBacklogPageWithoutTheTokenAndNothingOfTheReadModel(t *testing.
 
 	// The main page reaches it from its header.
 	_, main := w.get("/", nil)
-	if !regexp.MustCompile(`(?s)<header>.*<a class="page-link" href="/backlog">.*</header>`).MatchString(main) {
+	if !regexp.MustCompile(`(?s)<header>.*<a class="page-link" href="backlog">.*</header>`).MatchString(main) {
 		t.Fatalf("the main page's header carries no link to the backlog page:\n%s", main)
 	}
 }
@@ -107,11 +107,11 @@ func TestTheBacklogPageLoadsNothingFromAnywhereElse(t *testing.T) {
 			t.Fatalf("the backlog page depends on %q, which the policy refuses or which leaves this origin:\n%s", forbidden, page)
 		}
 	}
-	// Every script, stylesheet, and link the page names is a path on this
-	// origin.
+	// Every script, stylesheet, and link the page names is on this origin,
+	// relative to the page (address_test.go).
 	for _, reference := range regexp.MustCompile(`(?:src|href)="([^"]*)"`).FindAllStringSubmatch(page, -1) {
-		if !strings.HasPrefix(reference[1], "/") || strings.HasPrefix(reference[1], "//") {
-			t.Fatalf("the backlog page names %q, which is not a path on this origin", reference[1])
+		if !relativeOnThisOrigin(reference[1]) {
+			t.Fatalf("the backlog page names %q, which is not an address on this origin relative to the page", reference[1])
 		}
 	}
 	for _, script := range []string{"/assets/backlog.js", "/assets/backlog-count.js"} {
@@ -123,7 +123,7 @@ func TestTheBacklogPageLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 		// The one request the page makes is for the backlog, on this origin.
 		for _, fetched := range regexp.MustCompile(`fetch\(([^,)]*)`).FindAllStringSubmatch(body, -1) {
-			if strings.TrimSpace(fetched[1]) != `"/api/backlog"` {
+			if strings.TrimSpace(fetched[1]) != `root + "api/backlog"` {
 				t.Fatalf("%s fetches %s, not this origin's backlog", script, fetched[1])
 			}
 		}
@@ -140,7 +140,7 @@ func TestTheChartLibraryMatchesItsPinnedRecord(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
 	_, page := w.get("/backlog", nil)
-	loads := strings.Contains(page, `<script src="/`+chartLibraryAsset+`"></script>`)
+	loads := strings.Contains(page, `<script src="`+chartLibraryAsset+`"></script>`)
 
 	content, err := fs.ReadFile(assets, chartLibraryRecord)
 	if err != nil {
@@ -199,7 +199,7 @@ func chartFixture() fstest.MapFS {
 // name, or no license beside it.
 func TestTheBacklogPageLoadsTheChartLibraryOnlyWhereItMatchesItsRecord(t *testing.T) {
 	t.Parallel()
-	const script = `<script src="/` + chartLibraryAsset + `"></script>`
+	const script = `<script src="` + chartLibraryAsset + `"></script>`
 	const table = "The chart library is not in this build"
 	recordOf := func(files fstest.MapFS) string { return string(files[chartLibraryRecord].Data) }
 
