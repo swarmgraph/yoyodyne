@@ -14,7 +14,8 @@ import (
 )
 
 // AlertsFile is where the watch keeps, for each factory, the last state it
-// told the operator about, under DirectoryName. It records only what the
+// told the operator about and the last count of decisions waiting on him,
+// under DirectoryName, keyed by the factory's project id. It records only what the
 // operator has already been told: no work waits on it and nothing is owed
 // through it, and losing it costs at most one repeated message, because the
 // watch reads every factory again before telling anyone (docs/designs/
@@ -53,12 +54,19 @@ type Entry struct {
 	Seen         State     `json:"seen,omitempty"`
 	SeenSince    time.Time `json:"seen_since,omitzero"`
 	SeenReadings int       `json:"seen_readings,omitempty"`
+	// Waiting is how many decisions the factory's own status last listed as
+	// the operator's (Yours), on the latest reading that could read its list.
+	// The ruling of section 3 covers it as one more field of this entry.
+	Waiting int `json:"waiting,omitempty"`
 }
 
 // Message is one line to tell the operator, and the factories it tells about.
 type Message struct {
 	Line      string
 	Factories []string
+	// waiting marks a message about a growing list of decisions, which Untold
+	// puts back the count for rather than the state.
+	waiting bool
 }
 
 // Worth telling: the states a factory is alerted for. Working and Idle are
@@ -110,6 +118,7 @@ func SaveAlerts(home string, alerts Alerts) error {
 func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (Alerts, []Message) {
 	next := Alerts{Factories: map[string]Entry{}}
 	var alerts, reminders, recoveries []told
+	var grown []Message
 	for _, factory := range factories {
 		entry := a.Factories[factory.ID]
 		if entry.Seen == factory.State {
@@ -136,6 +145,16 @@ func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (A
 		default:
 			entry.Told, entry.Since = factory.State, entry.SeenSince
 		}
+		if count, read := yoursOn(factory); read {
+			if count > entry.Waiting {
+				grown = append(grown, Message{
+					Line:      waitingLine(factory.ID, count, entry.Waiting),
+					Factories: []string{factory.ID},
+					waiting:   true,
+				})
+			}
+			entry.Waiting = count
+		}
 		next.Factories[factory.ID] = entry
 	}
 	alerts = next.lapsedTogether(alerts, factories, now)
@@ -148,15 +167,49 @@ func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (A
 			Factories: []string{item.id},
 		})
 	}
-	return next, messages
+	return next, append(messages, grown...)
+}
+
+// yoursOn is how many decisions a reading lists as the operator's, and
+// whether its list could be read at all. A reading that could not is no
+// count, so the count kept is the last one read rather than a drop to none
+// that the next good reading would tell again as growth.
+func yoursOn(factory Factory) (int, bool) {
+	if factory.State == NotReadable || len(factory.Status) == 0 {
+		return 0, false
+	}
+	waiting, _, err := WaitingOf(factory.Status)
+	if err != nil {
+		return 0, false
+	}
+	return Yours(waiting), true
+}
+
+// waitingLine tells the operator that a factory's list of decisions waiting
+// on him has grown, and how many wait now.
+func waitingLine(id string, count, was int) string {
+	verb := "are"
+	if count == 1 {
+		verb = "is"
+	}
+	line := fmt.Sprintf("%s: %s %s waiting on you", id, decisions(count), verb)
+	if was > 0 {
+		line += fmt.Sprintf(", up from %d", was)
+	}
+	return line + ". More: " + WaitingCommand
 }
 
 // Untold puts back, for the factories a message names, what the operator had
 // last been told before it, keeping the readings, so the next reading tells
-// it again.
+// it again: the state, or for a message about a growing list, the count.
 func (a Alerts) Untold(before Alerts, message Message) {
 	for _, id := range message.Factories {
 		entry, earlier := a.Factories[id], before.Factories[id]
+		if message.waiting {
+			entry.Waiting = earlier.Waiting
+			a.Factories[id] = entry
+			continue
+		}
 		entry.Told, entry.Since, entry.ToldAt = earlier.Told, earlier.Since, earlier.ToldAt
 		a.Factories[id] = entry
 	}

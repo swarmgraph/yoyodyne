@@ -853,3 +853,13 @@ that way. Factories paused on their provider together share one message. It
 is a desktop notification, also posted to the Slack webhook
 `slack_webhook:` gives, which is never shown. No AI provider is asked
 anything. `yoyo director help` says more.
+
+## Every decision waiting on you: `yoyo director waiting`
+
+`yoyo director waiting` lists, factory by factory, every entry its own status
+puts under `standing.needs_human`: what it is, why it is yours in the
+factory's own words, or which role it waits on, and the command that takes it
+in that factory. A factory whose list could not be read says so. The director
+takes no decision itself. When the decisions a factory lists as yours grow,
+the watch tells you once, such as
+`calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.

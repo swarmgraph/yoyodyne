@@ -17,8 +17,9 @@ const LeaseFile = "watch.lease"
 const LogFile = "watch.log"
 
 // Watch is the director's watch: plain code that reads every factory and
-// tells the operator when one stops or starts again. Nothing in it asks a
-// provider anything.
+// tells the operator when one stops or starts again, and when the decisions
+// a factory lists as waiting on him grow. Nothing in it asks a provider
+// anything.
 type Watch struct {
 	Reader Reader
 	Load   func(home string) (Config, error)

@@ -1,7 +1,7 @@
 // Package director reads every factory on this machine — every project the
 // machine home lists, each a Yoyodyne harness working on its own product — and
-// says in one place how each of them stands (docs/designs/director.md,
-// sections 1 and 2).
+// says in one place how each of them stands and which decisions wait on the
+// operator in each (docs/designs/director.md, sections 1, 2 and 4).
 //
 // It acts on a factory only through that factory's own commands. It lists the
 // factories with `yoyo project list --json`, and reads each one with that
@@ -193,6 +193,10 @@ type Factory struct {
 	// binary where nothing named the factory's.
 	Binary     string `json:"binary,omitempty"`
 	BinaryFrom string `json:"binary_from,omitempty"`
+	// Directory is where the factory's commands were run from: the checkout
+	// it is bound to, or the directory of its configuration. Like Binary it is
+	// shown, never kept.
+	Directory string `json:"directory,omitempty"`
 	// Status is the factory's whole `yoyo status --json` answer.
 	Status json.RawMessage `json:"status,omitempty"`
 }
@@ -340,6 +344,7 @@ func (r Reader) Read(ctx context.Context, project Project) Factory {
 	if dir == "" {
 		dir = filepath.Dir(configPath)
 	}
+	factory.Directory = dir
 	args := []string{"status", "--json"}
 	if configPath != "" {
 		args = append(args, "--config", configPath)
