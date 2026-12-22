@@ -36,7 +36,8 @@ This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, how a finished change leaves this machine and lands.
 It answers how a finished branch reaches the remote, what to do when you cannot
 push to it, which branch is authoritative, what publishing needs from the
-machine, and how one repository is worked from more than one machine. What
+machine, how this factory tells that a landed change is live, and how one
+repository is worked from more than one machine. What
 happens when two promotions race for the same target is in
 [losing a race for the target branch](target-branch-races.md), and how a merge
 queue lands approved changes one at a time is in
@@ -548,6 +549,61 @@ on the work item.
   fall back to a method that would replace the reviewed commit with a rewritten
   copy your local branch does not have. A protection rule requiring linear
   history has the same effect.
+
+## Telling that a landed change is live: `release`
+
+Landing on the target branch is not always the end of a change. A service is
+done when the change is running where people use it. `release` says how this
+factory tells, and `yoyo item live <item>` answers it. The director, which runs
+several factories as a set, reads that answer with `--json` to know when one
+factory's part of a change that spans products is done
+([the director design](../../designs/director.md#8-done-for-a-part-and-holding-an-item-behind-a-part-in-another-factory)).
+
+```yaml
+release:
+  by: live_check
+  live_check: [scripts/is-live, --service, api]
+```
+
+`by` takes one of three:
+
+- **`live_check`**: the harness runs the command in `live_check`, a program and
+  its arguments, without a shell. It runs from a temporary folder of its own,
+  removed afterwards, with the landed commit in the variable `YOYO_COMMIT` and
+  the environment every check starts with. A program named by a relative path,
+  such as scripts/is-live, is found in the repository; a bare name is looked
+  up on the search path. Exit 0 says that commit, or a later one, is live; exit 1
+  says it is not live yet; any other exit code, a program that cannot start, or
+  a check still running after 60 seconds is a failed check, and the answer says
+  what it printed.
+- **`person`**: a person records that the change is live, naming the item, with
+  the command for a step only a person can take:
+  `yoyo gate record live --for <item> --did "what you saw"`.
+- **`merged`**: the change is live once it has landed on the target branch.
+
+A factory with no `release` section counts as `person`, because landing alone
+is enough only for a factory marked `merged`. `live_check` with no command, a
+command with any other `by`, and any other word are refused when the
+configuration loads. A layer that names the section replaces an inherited one
+whole.
+
+`yoyo item live <item>` gives one of four answers: not landed, landed and not
+live, live, or the live check failed. It names the landed commit, when the
+answer was judged, and why, in your local time. `--json` carries the answer as
+`not_landed`, `landed_not_live`, `live` or `check_failed`, with `commit`,
+`judged_at` and `detail`. An item is landed when a commit recorded for one of
+its own runs is on its target branch, read as epic status reads it.
+
+The last answer for each item is kept for five minutes under the product's
+state folder, in `item-live`, so several readers asking at once run the check
+once: a reader that asks while another is judging waits for that answer. So a
+new deployment, or a person's record, is seen once the kept answer is five
+minutes old. A change to `release` is judged afresh at once. The kept answer is
+only a cache; deleting it costs one more run of the check.
+
+This adds the `release` configuration key. A part of the product still running
+a build from before it refuses a file that carries it; `yoyo config validate`
+and `yoyo doctor` name any such part.
 
 ## Working one repository from more than one machine: `team`
 
