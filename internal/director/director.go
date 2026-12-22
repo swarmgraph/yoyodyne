@@ -1,0 +1,375 @@
+// Package director reads every factory on this machine — every project the
+// machine home lists, each a Yoyodyne harness working on its own product — and
+// says in one place how each of them stands (docs/designs/director.md,
+// sections 1 and 2).
+//
+// It acts on a factory only through that factory's own commands. It lists the
+// factories with `yoyo project list --json`, and reads each one with that
+// factory's own `yoyo status --json`, run from the binary the factory's
+// supervisor runs from, so the reader and the records it reads were built
+// together. No code here opens a factory's state directory, its tracker store,
+// or its tracker server: every fact shown about a factory is one the factory's
+// own read model produced, and what this package adds is only what it learned
+// about the machine, such as which factories it could not read.
+package director
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// DirectoryName is the director's own directory at the top of the machine
+// home, beside projects/, because no single project owns it.
+const DirectoryName = "director"
+
+// ConfigFile is the director's configuration, under DirectoryName.
+const ConfigFile = "config.yaml"
+
+// ReadLimit is how long one factory's status command may take before the
+// factory is shown as not readable.
+const ReadLimit = 30 * time.Second
+
+// ReadsAtOnce is how many factories are read at the same time.
+const ReadsAtOnce = 4
+
+// State is how one factory stands, as the director shows it. A factory is in
+// exactly one, judged in the order the constants are declared.
+type State string
+
+const (
+	// NotReadable is a factory whose status command failed, ran past
+	// ReadLimit, or answered with something that could not be read.
+	NotReadable State = "not_readable"
+	// Stopped is a factory with no supervisor running.
+	Stopped State = "stopped"
+	// Paused is a factory the operator paused, or one paused on its provider:
+	// not logged in, the provider answering nobody, or out of usage.
+	Paused State = "paused"
+	// Stuck is a factory whose own reading says nothing has moved, or whose
+	// supervisor has left one of its parts down.
+	Stuck State = "stuck"
+	// Working is a factory whose Running or Working line names something.
+	Working State = "working"
+	// Idle is a factory whose Running and Working lines both say nothing.
+	Idle State = "idle"
+)
+
+// Words is the state as the director prints it.
+func (s State) Words() string {
+	switch s {
+	case NotReadable:
+		return "Not readable"
+	case Stopped:
+		return "Stopped"
+	case Paused:
+		return "Paused"
+	case Stuck:
+		return "Stuck"
+	case Working:
+		return "Working"
+	case Idle:
+		return "Idle"
+	}
+	return string(s)
+}
+
+// Config is the director's configuration. LeaveOut names projects, by id,
+// the director does not cover; every other listed project is covered.
+type Config struct {
+	LeaveOut []string `yaml:"leave_out" json:"leave_out,omitempty"`
+}
+
+// LoadConfig reads the director's configuration from the machine home. A home
+// with no director configuration is covered whole.
+func LoadConfig(home string) (Config, error) {
+	path := filepath.Join(home, DirectoryName, ConfigFile)
+	content, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Config{}, nil
+	}
+	if err != nil {
+		return Config{}, fmt.Errorf("the director's configuration %s could not be read: %w", path, err)
+	}
+	var config Config
+	decoder := yaml.NewDecoder(strings.NewReader(string(content)))
+	decoder.KnownFields(true)
+	// An empty file is a configuration that leaves nothing out.
+	if err := decoder.Decode(&config); err != nil && !errors.Is(err, io.EOF) {
+		return Config{}, fmt.Errorf("the director's configuration %s could not be read: %w", path, err)
+	}
+	return config, nil
+}
+
+// Project is one project as `yoyo project list --json` names it.
+type Project struct {
+	ID            string `json:"id"`
+	Directory     string `json:"directory"`
+	Bound         bool   `json:"bound"`
+	Present       bool   `json:"present"`
+	Configuration string `json:"configuration,omitempty"`
+	Problem       string `json:"problem,omitempty"`
+	Binding       *struct {
+		Repository string `json:"repository"`
+	} `json:"binding,omitempty"`
+}
+
+// Repository is the checkout the project is bound to, and empty where it is
+// bound to none.
+func (p Project) Repository() string {
+	if p.Binding == nil {
+		return ""
+	}
+	return p.Binding.Repository
+}
+
+// Listing is what `yoyo project list --json` answers.
+type Listing struct {
+	Home     string    `json:"home"`
+	Projects []Project `json:"projects"`
+	Error    string    `json:"error,omitempty"`
+}
+
+// Run runs one command with a time limit and answers what it printed on its
+// standard output. An error says the command failed, ran out of time, or
+// could not be started, in words that can be shown as they are.
+type Run func(ctx context.Context, name string, args []string, dir string, limit time.Duration) ([]byte, error)
+
+// Located is the binary a factory's supervisor runs from, and the
+// configuration it reads, as the factory's launch agent names them, with the
+// path of the launch agent that named them.
+type Located struct {
+	Agent  string
+	Binary string
+	Config string
+}
+
+// Locate finds which binary a factory's supervisor runs from. Found is false
+// where nothing names one, and the reader then uses its own binary and says so.
+type Locate func(projectID string) (located Located, found bool, err error)
+
+// Reader reads the factories.
+type Reader struct {
+	// Self is the binary the director runs as, which lists the projects and
+	// reads any factory whose own binary nothing names.
+	Self   string
+	Run    Run
+	Locate Locate
+	Now    func() time.Time
+	// Limit and AtOnce are ReadLimit and ReadsAtOnce where left zero.
+	Limit  time.Duration
+	AtOnce int
+}
+
+// Factory is one factory as the director shows it.
+type Factory struct {
+	ID string `json:"id"`
+	// State is how it stands, and StateSays the same in words.
+	State     State  `json:"state"`
+	StateSays string `json:"state_says"`
+	// Why is what the state was judged from, and for a factory not readable,
+	// the error.
+	Why string `json:"why,omitempty"`
+	// Brief is the factory's four status lines in brief, exactly as the
+	// factory printed them.
+	Brief  string    `json:"brief,omitempty"`
+	ReadAt time.Time `json:"read_at"`
+	// Binary is the binary the factory was read with, and BinaryFrom where
+	// that binary was named: the factory's launch agent, or the director's own
+	// binary where nothing named the factory's.
+	Binary     string `json:"binary,omitempty"`
+	BinaryFrom string `json:"binary_from,omitempty"`
+	// Status is the factory's whole `yoyo status --json` answer.
+	Status json.RawMessage `json:"status,omitempty"`
+}
+
+// Where a factory's binary was named.
+const (
+	FromLaunchAgent = "the factory's launch agent"
+	FromDirector    = "the director's own binary: this factory has no launch agent"
+)
+
+// Report is everything `yoyo director status` shows.
+type Report struct {
+	Home string `json:"home"`
+	// WatchRunning is whether the director's watch is running, and Watch says
+	// in words where the factories below were read from.
+	WatchRunning bool   `json:"watch_running"`
+	Watch        string `json:"watch"`
+	// LeftOut is each listed project the configuration leaves out.
+	LeftOut   []string  `json:"left_out,omitempty"`
+	Factories []Factory `json:"factories"`
+}
+
+// WatchNotRunning is what the report says where the director's watch is not
+// running, and so every factory was read by the command itself.
+const WatchNotRunning = "The director's watch is not running, so every factory was read just now, once."
+
+// Projects lists the projects through `yoyo project list --json`.
+func (r Reader) Projects(ctx context.Context) (Listing, error) {
+	out, err := r.Run(ctx, r.Self, []string{"project", "list", "--json"}, "", r.limit())
+	var listing Listing
+	if len(out) > 0 {
+		if decodeErr := json.Unmarshal(out, &listing); decodeErr != nil && err == nil {
+			err = fmt.Errorf("its answer could not be read: %v", decodeErr)
+		}
+	}
+	if listing.Error != "" {
+		err = errors.New(listing.Error)
+	}
+	if err != nil {
+		return Listing{}, fmt.Errorf("the projects on this machine could not be listed with `yoyo project list --json`: %w", err)
+	}
+	return listing, nil
+}
+
+// Status lists the projects, leaves out those the configuration names, and
+// reads every other one. The watch is not running, so every factory is read
+// here, once.
+func (r Reader) Status(ctx context.Context, load func(home string) (Config, error)) (Report, error) {
+	listing, err := r.Projects(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	config, err := load(listing.Home)
+	if err != nil {
+		return Report{}, err
+	}
+	report := Report{Home: listing.Home, Watch: WatchNotRunning}
+	var covered []Project
+	for _, project := range listing.Projects {
+		if slices.Contains(config.LeaveOut, project.ID) {
+			report.LeftOut = append(report.LeftOut, project.ID)
+			continue
+		}
+		covered = append(covered, project)
+	}
+	report.Factories = r.ReadAll(ctx, covered)
+	return report, nil
+}
+
+// ReadAll reads every project, at most AtOnce at a time, and answers them in
+// the order given.
+func (r Reader) ReadAll(ctx context.Context, projects []Project) []Factory {
+	read := make([]Factory, len(projects))
+	slots := make(chan struct{}, r.atOnce())
+	var wait sync.WaitGroup
+	for index, project := range projects {
+		wait.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wait.Done()
+			defer func() { <-slots }()
+			read[index] = r.Read(ctx, project)
+		}()
+	}
+	wait.Wait()
+	return read
+}
+
+// Read reads one factory through its own status command.
+func (r Reader) Read(ctx context.Context, project Project) Factory {
+	factory := Factory{ID: project.ID}
+	notReadable := func(why string) Factory {
+		factory.State, factory.StateSays, factory.Why = NotReadable, NotReadable.Words(), why
+		factory.ReadAt = r.now()
+		return factory
+	}
+	if project.Problem != "" {
+		return notReadable("its binding to a repository could not be read: " + project.Problem)
+	}
+	binary, configPath, from := r.Self, project.Configuration, FromDirector
+	if r.Locate != nil {
+		located, found, err := r.Locate(project.ID)
+		if err != nil {
+			return notReadable("which binary its supervisor runs from could not be read: " + err.Error())
+		}
+		if found {
+			// The launch agent says which binary and configuration the factory
+			// expects, so one that names a binary no longer there, or no
+			// configuration, is a factory that cannot be read as it expects:
+			// it is never read some other way instead.
+			if located.Config == "" {
+				return notReadable(fmt.Sprintf("its launch agent %s names no --config path", located.Agent))
+			}
+			if _, err := os.Stat(located.Binary); err != nil {
+				factory.Binary, factory.BinaryFrom = located.Binary, FromLaunchAgent
+				return notReadable(fmt.Sprintf("its launch agent %s names the binary %s, which is not there", located.Agent, located.Binary))
+			}
+			binary, configPath, from = located.Binary, located.Config, FromLaunchAgent
+		}
+	}
+	factory.Binary, factory.BinaryFrom = binary, from
+	dir := project.Repository()
+	if configPath == "" && dir == "" {
+		return notReadable("it is bound to no repository and keeps no configuration, so there is nothing to read its status from")
+	}
+	if dir == "" {
+		dir = filepath.Dir(configPath)
+	}
+	args := []string{"status", "--json"}
+	if configPath != "" {
+		args = append(args, "--config", configPath)
+	}
+	out, runErr := r.Run(ctx, binary, args, dir, r.limit())
+	factory.ReadAt = r.now()
+	if len(out) > 0 && json.Valid(out) {
+		factory.Status = json.RawMessage(out)
+	}
+	if runErr != nil {
+		why := "its status command failed: " + runErr.Error()
+		if said := statusError(out); said != "" {
+			why += ": " + said
+		}
+		return notReadable(why)
+	}
+	state, why, brief, err := StateOf(out)
+	if err != nil {
+		return notReadable(err.Error())
+	}
+	factory.State, factory.StateSays, factory.Why, factory.Brief = state, state.Words(), why, brief
+	return factory
+}
+
+func (r Reader) limit() time.Duration {
+	if r.Limit > 0 {
+		return r.Limit
+	}
+	return ReadLimit
+}
+
+func (r Reader) atOnce() int {
+	if r.AtOnce > 0 {
+		return r.AtOnce
+	}
+	return ReadsAtOnce
+}
+
+func (r Reader) now() time.Time {
+	if r.Now != nil {
+		return r.Now()
+	}
+	return time.Now()
+}
+
+// statusError is the error a status command's JSON answer carries, where it
+// carries one.
+func statusError(out []byte) string {
+	var answer struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(out, &answer) != nil {
+		return ""
+	}
+	return answer.Error
+}

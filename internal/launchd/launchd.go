@@ -345,3 +345,63 @@ func shellQuote(value string) string {
 	}
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
+
+// ProgramArguments reads the program and its arguments out of a property list
+// Render wrote: the binary the job starts the supervisor from, and the
+// configuration it reads. It is how a reader outside the product, such as the
+// director, learns which binary a product's supervisor runs from without
+// opening the product's state directory. A property list with no
+// ProgramArguments, or one that is not a property list, is an error.
+func ProgramArguments(content []byte) ([]string, error) {
+	decoder := xml.NewDecoder(bytes.NewReader(content))
+	var (
+		lastKey string
+		inArray bool
+		found   bool
+		args    []string
+	)
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			if found {
+				break
+			}
+			return nil, errors.New("the launch agent names no program it runs")
+		}
+		switch element := token.(type) {
+		case xml.StartElement:
+			switch element.Name.Local {
+			case "key":
+				var name string
+				if err := decoder.DecodeElement(&name, &element); err != nil {
+					return nil, fmt.Errorf("the launch agent could not be read: %w", err)
+				}
+				lastKey = strings.TrimSpace(name)
+			case "array":
+				if lastKey == "ProgramArguments" && !found {
+					inArray, found = true, true
+				}
+			case "string":
+				var value string
+				if err := decoder.DecodeElement(&value, &element); err != nil {
+					return nil, fmt.Errorf("the launch agent could not be read: %w", err)
+				}
+				if inArray {
+					args = append(args, value)
+				}
+			}
+		case xml.EndElement:
+			if element.Name.Local == "array" && inArray {
+				inArray = false
+				if len(args) == 0 {
+					return nil, errors.New("the launch agent names no program it runs")
+				}
+				return args, nil
+			}
+		}
+	}
+	if len(args) == 0 {
+		return nil, errors.New("the launch agent names no program it runs")
+	}
+	return args, nil
+}
