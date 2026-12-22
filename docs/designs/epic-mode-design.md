@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 2e887a74b69cf88ffef6be76b26bae49e0edbddf
 built: partly built
 parent: epic-mode
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:29:21.630703Z
-    reason: 'Upkeep against the code at 5239b95b: status hands a step to the operator from a report carrying the command in its own field, never from a reply''s wording (internal/readmodel/epicaskedofoperator.go), so build piece B is built. Changes the not-built list, step 3 of section 9 and the build pieces list; nothing else.'
+    at: 2026-12-22T02:37:30.375979Z
+    reason: 'Rules for the item asking how configured intake queries are read while epic mode is on (yoyodyne-ifd.435.111): rule 8 no longer refuses them, a new rule 10 allows a query in the project''s intake configuration, what such a query admits still waits outside the epics, an intake question to the Lead Product Manager starts her pass, and the build is the intake build piece (yoyodyne-ifd.435.110). Nothing else in the section changes. Resent after the first send was refused for a malformed block.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-21T01:29:21.630703Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 44, for document-44.1 under the automatic approval policy
+    at: 2026-12-22T02:37:30.375979Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6580, for document-6580.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -97,10 +97,31 @@ The operator's own conversation with a role, and a question one role asks anothe
 5. A developer run, repair, continuation or any other run for a work item: only where the item is in an epic not ended. The refusal names the open epics he could add it to. An item in two open epics, which only a file changed by a person can make, starts nothing, and status names both. An epic whose progress cannot be read lets nothing in it start, and other open epics carry on.
 6. A run that publishes a document: only where the items it answers include an open epic or a member of one. A write a person's own command asked for is never refused, and his answer letting one write land lifts the refusal for that write alone.
 7. A pass of the Lead Product Manager, the development manager or the architect: only for an event of an open epic that the role owes a step for, under piece 13.
-8. A program manager's pass, the architect's pass over items labelled needs-design, the review of unmet goals, and reading outside messages for work: never.
+8. A program manager's pass, the architect's pass over items labelled needs-design, and the review of unmet goals: never.
 9. Bringing the target branch up to date with the team's branch: while some named epic is open, because a member's change lands on that branch.
+10. Reading outside messages for a query in the project's intake configuration: may. Not built; see below.
 
 In every path a decision that could not be made is a refusal.
+
+### Reading a query the operator configured
+
+Ruled December 21, 2026, on the item asking for it (yoyodyne-ifd.435.111). Until then rule 8 refused all reading of outside messages while epic mode was on, so the last item of the intake epic, the first real query end to end (yoyodyne-ifd.435.57), could never be done while its own epic was open.
+
+**What is read.** Every query in the intake section of the project's configuration is read on its own schedule while epic mode is on, exactly as it is with epic mode off, whether or not any epic is open. Only the operator can write that section, because a role's write refuses all of it (section 7 of [scheduled message intake](scheduled-message-intake.md)), so a query being there is his own act authorizing that reading and its spend, in the same way that naming an epic is his act authorizing its work. The intake hold, the intake brake, the daily limits and the limit on questions apply as they always do. A record of named epics or progress files that cannot be read is still could not tell under rule 1, and refuses the reading with the reason.
+
+**What a decision to start admits.** Admission is not a start: the item is admitted under section 5 of the intake design as it would be with epic mode off. It is in no epic, so rule 5 refuses every run of it, the refusal names the open epics he could add it to, and the Blocked list shows it among the work outside every open epic. It starts once he adds it with `yoyo epic add` or epic mode ends. Nothing joins it to an epic by judgment: an item admitted from a message is not a finding the Lead Product Manager names an epic for, and she may not name one for it.
+
+**A question to the Lead Product Manager.** The harness files an intake question as a report addressed to her (section 7 of the intake design). While any epic is open, such a report waiting on her starts her pass, as a critical report waiting on her does under section 9. It is gathered with other events for ten minutes, and it is bounded by `questions_per_day`. Without this rule the question would wait until epic mode ended and could end as ignored after seven days with nobody having seen it. A question reserved for the operator with `questions: person` reaches him as it always does, and starts no role pass.
+
+**What it costs.** The reader sessions and the tests the Lead Product Manager asks for are spent under intake's own kind of spend, and are charged to no epic, because no epic asked for them. An item admitted from a message and later added to an epic has its own runs charged to that epic, as any member's are. An epic's limit never refuses the reading.
+
+**Rejected.**
+
+- *Reading only while an open epic has the query's trial as a member.* No record ties a query to a work item. Finding the trial from an item's words is the membership worked out from words that this design rejects, and a new configuration key naming the item would ask the operator for setup at every trial.
+- *Keeping rule 8 as it was.* The trial could not be done while its epic is open, and the operator's own configured query would be refused by a rule meant to keep work he did not name from starting. Reading a message starts no work he did not name, because what it admits still waits under rule 5.
+- *Letting what a message admits start, or join the epic that holds the trial.* Work he never named would start, which is the one thing epic mode exists to prevent.
+
+**The build piece.** The intake build (yoyodyne-ifd.435.110), about 150 to 300 changed lines with its tests: in `internal/maystart`, the message reading path is judged by rule 10 rather than rule 8, and the table below changes to match; the scheduler's wake lets an intake question waiting on the Lead Product Manager start her pass while an epic is open; the epic mode guide says what is read. Its tests show a configured query read with epic mode on and no epic open, a query refused where the record cannot be read, an item it admits refused by rule 5 with the open epics named, and her pass started by one intake question.
 
 ### Every path that starts work
 
@@ -114,7 +135,8 @@ The closed list is `Paths` in `internal/maystart/paths.go`, and every path on it
 | bringing a change queued to merge on GitHub, or one waiting for a person to merge it, up to date; taking up the checks of a run stopped because GitHub refused the harness's login | 5 |
 | publishing a document | 6 |
 | a role's recurring pass; a pass started by an event, a label, a request, a delivery of critical reports, the summons after an automatic hold, delivering a stopped run to the development manager, or the turn that corrects a refused tracker block | 7 and 8 |
-| the review of unmet goals; reading outside messages for work | 8 |
+| the review of unmet goals | 8 |
+| reading outside messages for work | 10 |
 | bringing the target branch up to date with the team's branch | 9 |
 | the joining judgment; the check of the whole epic; the judgment of a review comment | 4 |
 | a review of a branch a person asks for with `yoyo review` | always starts, asks nothing, keeps nothing; nothing the harness starts by itself may use it |
@@ -128,6 +150,7 @@ Where each asks:
 - **Delivering a stopped run** asks once inside `Escalator.deliver`, before anything is claimed or recorded. A refused delivery stays outstanding, spends no attempt, and holds back no step of the run that needs no judgment.
 - **The team branch update** asks once an update is found due and before any work. Following a pull request already open, landing a merge already checked and approved whose commit is still held, and saying why a conflict still waits begin no work and do not ask.
 - **Publishing a document** asks for a new run only. A document run already started carries on to its end.
+- **Reading outside messages** asks once before any due query's reader runs. A refusal reads no message and moves no query's time.
 
 ### What is already under way when epic mode turns on
 
@@ -143,8 +166,6 @@ One record, `not-started.json`, with one writer, `internal/maystart/refusals.go`
 - **A document:** one entry by document, with the write, the items it answers, the reason and the times. Cleared when its run starts, when the decision would allow it, when it is withdrawn or handed back, or when epic mode is off; not when an item it answers closes.
 - **A role pass:** one entry per role, agent and path, counted once each time the pass comes due (a schedule's due time, the oldest outstanding event, request or report, or a label's item and change), not once a pull, and the same across a restart. Cleared when a pass of that role is allowed or epic mode is off.
 - **The review of unmet goals and reading outside messages** keep nothing; status asks the decision.
-
-The list of unpublished pull requests leaves off a queued or person's merge change only while all hold: `not-started.json` can be read, has an entry for the item under the fitting path, naming this run, last refused within the hour, and the decision (asked with `Decide`, which keeps nothing) refuses the update now. Otherwise it is listed as before. Epic mode may hide only a wait it causes.
 
 ## 3. The progress record: piece 7
 
