@@ -5,6 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // statusAnswer is the part of a factory's `yoyo status --json` answer the
@@ -23,17 +27,17 @@ type standing struct {
 		SupervisorRunning bool `json:"supervisor_running"`
 		Record            struct {
 			Children []struct {
-				Service string `json:"service"`
-				State   string `json:"state"`
-				Reason  string `json:"reason"`
+				Service string              `json:"service"`
+				State   runstate.ChildState `json:"state"`
+				Reason  string              `json:"reason"`
 			} `json:"children"`
 		} `json:"record"`
 	} `json:"services"`
 	ServicesProblem string `json:"services_problem"`
 	StartsStopped   *struct {
 		Stall struct {
-			Reason string `json:"reason"`
-			Says   string `json:"says"`
+			Reason ownership.StallReason `json:"reason"`
+			Says   string                `json:"says"`
 		} `json:"stall"`
 	} `json:"starts_stopped"`
 	ProviderOutage  json.RawMessage `json:"provider_outage"`
@@ -47,29 +51,17 @@ type standing struct {
 }
 
 type attention struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
+	Kind ownership.Kind `json:"kind"`
+	ID   string         `json:"id"`
 }
 
-// The factory's own words for what the state is judged from. Each is the
-// value its read model writes: an attention entry's kind and id
-// (readmodel.AttentionKind, readmodel.HoldOperator), a stall's reason
-// (ownership.StallReason), and a part's state (runstate.ChildState). They are
-// repeated here as strings rather than imported because they are read from
-// another build's output, and what that build wrote is what is compared.
-const (
-	kindHold            = "hold"
-	kindOutage          = "outage"
-	kindFactoryStall    = "factory-stall"
-	kindDegradedService = "degraded-service"
-	holdOperator        = "operator"
-	holdCapacity        = "capacity"
-	stallOperatorHold   = "hold"
-	stallProviderAway   = "provider-away"
-	stallProviderWindow = "provider"
-	stallDrainOverrun   = "drain-overrun"
-	childDegraded       = "degraded"
-)
+// The values the state is judged from are compared through the types and
+// constants that own them: an attention entry's kind (ownership.Kind) and the
+// switch a hold entry names (readmodel.HoldOperator, readmodel.HoldCapacity),
+// a stall's reason (ownership.StallReason), and a part's state
+// (runstate.ChildState). Each is a plain string in the answer, so another
+// build's answer decodes into them, and a value this build does not know is
+// simply one nothing here matches.
 
 // StateOf reads a factory's `yoyo status --json` answer and says which state it
 // is in, what that was judged from, and the factory's four lines in brief as
@@ -125,31 +117,31 @@ func (s *standing) attentionEntries() []attention {
 }
 
 func pausedBecause(s *standing) string {
-	stall := ""
+	var stall ownership.StallReason
 	if s.StartsStopped != nil {
 		stall = s.StartsStopped.Stall.Reason
 	}
 	for _, entry := range s.attentionEntries() {
-		if entry.Kind == kindHold && entry.ID == holdOperator {
+		if entry.Kind == ownership.KindHold && entry.ID == readmodel.HoldOperator {
 			return "the operator's pause is set"
 		}
 	}
-	if stall == stallOperatorHold {
+	if stall == ownership.StallOperatorHold {
 		return "the operator's pause is set"
 	}
-	if hasValue(s.ProviderOutage) || stall == stallProviderAway {
+	if hasValue(s.ProviderOutage) || stall == ownership.StallProviderAway {
 		return "paused on its provider, which is answering nobody: not logged in, or not reachable"
 	}
 	for _, entry := range s.attentionEntries() {
-		if entry.Kind == kindOutage {
+		if entry.Kind == ownership.KindOutage {
 			return "paused on its provider, which is answering nobody: not logged in, or not reachable"
 		}
 	}
-	if hasValue(s.CapacityHold) || stall == stallProviderWindow {
+	if hasValue(s.CapacityHold) || stall == ownership.StallProviderWindow {
 		return "paused on its provider, which is out of usage"
 	}
 	for _, entry := range s.attentionEntries() {
-		if entry.Kind == kindHold && entry.ID == holdCapacity {
+		if entry.Kind == ownership.KindHold && entry.ID == readmodel.HoldCapacity {
 			return "paused on its provider, which is out of usage"
 		}
 	}
@@ -158,15 +150,15 @@ func pausedBecause(s *standing) string {
 
 func stuckBecause(s *standing) string {
 	for _, entry := range s.attentionEntries() {
-		if entry.Kind == kindFactoryStall {
+		if entry.Kind == ownership.KindFactoryStall {
 			return "its own reading says nothing has moved"
 		}
 	}
-	if s.StartsStopped != nil && s.StartsStopped.Stall.Reason == stallDrainOverrun {
+	if s.StartsStopped != nil && s.StartsStopped.Stall.Reason == ownership.StallDrainOverrun {
 		return "moving onto a new build has run past its limit"
 	}
 	for _, child := range s.Services.Record.Children {
-		if child.State == childDegraded {
+		if child.State == runstate.ChildDegraded {
 			why := "its supervisor has left " + child.Service + " down"
 			if child.Reason != "" {
 				why += ": " + child.Reason
@@ -175,7 +167,7 @@ func stuckBecause(s *standing) string {
 		}
 	}
 	for _, entry := range s.attentionEntries() {
-		if entry.Kind == kindDegradedService {
+		if entry.Kind == ownership.KindDegradedService {
 			return "its supervisor has left " + entry.ID + " down"
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
@@ -148,12 +149,16 @@ func TestStatusReadsEveryFactoryAndLeavesOutWhatTheConfigurationNames(t *testing
 		},
 	}
 	readAt := time.Date(2026, 12, 21, 16, 5, 0, 0, time.UTC)
+	alphaBinary := filepath.Join(t.TempDir(), "yoyo")
+	if err := os.WriteFile(alphaBinary, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	reader := Reader{
 		Self: "/usr/local/bin/yoyo",
 		Run:  machine.run,
 		Locate: func(id string) (Located, bool, error) {
 			if id == "alpha" {
-				return Located{Binary: "/repos/alpha/bin/yoyo", Config: "/repos/alpha/config.yaml"}, true, nil
+				return Located{Agent: "/agents/alpha.plist", Binary: alphaBinary, Config: "/repos/alpha/config.yaml"}, true, nil
 			}
 			return Located{}, false, nil
 		},
@@ -178,7 +183,7 @@ func TestStatusReadsEveryFactoryAndLeavesOutWhatTheConfigurationNames(t *testing
 		}
 	}
 	alpha, beta := report.Factories[0], report.Factories[1]
-	if alpha.ID != "alpha" || alpha.State != Working || alpha.Binary != "/repos/alpha/bin/yoyo" || alpha.BinaryFrom != FromLaunchAgent {
+	if alpha.ID != "alpha" || alpha.State != Working || alpha.Binary != alphaBinary || alpha.BinaryFrom != FromLaunchAgent {
 		t.Fatalf("alpha = %+v, want Working read with its launch agent's binary", alpha)
 	}
 	if !json.Valid(alpha.Status) || !strings.Contains(string(alpha.Status), `"standing"`) {
@@ -209,6 +214,41 @@ func TestStatusReadsEveryFactoryAndLeavesOutWhatTheConfigurationNames(t *testing
 		if !strings.Contains(text, want) {
 			t.Fatalf("rendered report lacks %q:\n%s", want, text)
 		}
+	}
+}
+
+// A launch agent that names a binary no longer there, or no configuration, is
+// the factory saying how it expects to be read: it is Not readable with that
+// reason and the path, and is never read with the director's own binary.
+func TestABrokenLaunchAgentIsNotReadableAndNeverReadAnotherWay(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "gone", "yoyo")
+	present := filepath.Join(t.TempDir(), "yoyo")
+	if err := os.WriteFile(present, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		located Located
+		want    string
+	}{
+		"binary missing": {Located{Agent: "/agents/calc.plist", Binary: missing, Config: "/repos/calc/config.yaml"}, "its launch agent /agents/calc.plist names the binary " + missing + ", which is not there"},
+		"no --config":    {Located{Agent: "/agents/calc.plist", Binary: present}, "its launch agent /agents/calc.plist names no --config path"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			machine := &fakeMachine{statuses: map[string]string{"/repos/calc/config.yaml": answer(`{` + supervised + `,"running":[],"working":[]}`)}}
+			reader := Reader{
+				Self:   "/usr/local/bin/yoyo",
+				Run:    machine.run,
+				Locate: func(string) (Located, bool, error) { return c.located, true, nil },
+			}
+			factory := reader.Read(context.Background(), Project{ID: "calc", Configuration: "/repos/calc/config.yaml"})
+			if factory.State != NotReadable || factory.Why != c.want {
+				t.Fatalf("factory = %s (%q), want Not readable with %q", factory.State, factory.Why, c.want)
+			}
+			if len(machine.calls) != 0 {
+				t.Fatalf("the factory was read anyway: %v", machine.calls)
+			}
+		})
 	}
 }
 
@@ -280,12 +320,15 @@ func TestLoadConfig(t *testing.T) {
 }
 
 // No director code opens a factory's state directory, tracker store, or
-// tracker server: the package imports none of the packages that read them,
-// and reaches a factory only through the commands it runs.
+// tracker server. The packages that open them are not imported at all. The
+// read model and run state packages own vocabularies the judgement compares
+// against, so they may be imported for those names alone: any other use of
+// them, such as opening a store or reading a record, fails here.
 func TestDirectorReachesFactoriesOnlyThroughTheirCommands(t *testing.T) {
-	forbidden := []string{
-		"/internal/runstate", "/internal/beads", "/internal/readmodel", "/internal/home",
-		"/internal/dolttool", "/internal/supervise", "/internal/config",
+	refused := []string{"/internal/beads", "/internal/home", "/internal/dolttool", "/internal/supervise", "/internal/config"}
+	vocabularyOnly := map[string]map[string]bool{
+		"/internal/readmodel": {"HoldOperator": true, "HoldCapacity": true},
+		"/internal/runstate":  {"ChildState": true, "ChildDegraded": true},
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -295,17 +338,41 @@ func TestDirectorReachesFactoriesOnlyThroughTheirCommands(t *testing.T) {
 		if strings.HasSuffix(file, "_test.go") {
 			continue
 		}
-		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
+		allowed := map[string]map[string]bool{} // by the name the file imports it as
 		for _, imported := range parsed.Imports {
 			path, _ := strconv.Unquote(imported.Path.Value)
-			for _, refused := range forbidden {
-				if strings.HasSuffix(path, refused) {
+			for _, refuse := range refused {
+				if strings.HasSuffix(path, refuse) {
 					t.Errorf("%s imports %s, which reads a factory's own records", file, path)
 				}
 			}
+			for suffix, names := range vocabularyOnly {
+				if strings.HasSuffix(path, suffix) {
+					local := filepath.Base(path)
+					if imported.Name != nil {
+						local = imported.Name.Name
+					}
+					allowed[local] = names
+				}
+			}
 		}
+		ast.Inspect(parsed, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			pkg, ok := selector.X.(*ast.Ident)
+			if !ok {
+				return true
+			}
+			if names, ok := allowed[pkg.Name]; ok && !names[selector.Sel.Name] {
+				t.Errorf("%s uses %s.%s; the director may take only the vocabulary it compares against from that package", file, pkg.Name, selector.Sel.Name)
+			}
+			return true
+		})
 	}
 }

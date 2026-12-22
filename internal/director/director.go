@@ -146,8 +146,10 @@ type Listing struct {
 type Run func(ctx context.Context, name string, args []string, dir string, limit time.Duration) ([]byte, error)
 
 // Located is the binary a factory's supervisor runs from, and the
-// configuration it reads, as the factory's launch agent names them.
+// configuration it reads, as the factory's launch agent names them, with the
+// path of the launch agent that named them.
 type Located struct {
+	Agent  string
 	Binary string
 	Config string
 }
@@ -194,7 +196,7 @@ type Factory struct {
 // Where a factory's binary was named.
 const (
 	FromLaunchAgent = "the factory's launch agent"
-	FromDirector    = "the director's own binary, because no launch agent names this factory's"
+	FromDirector    = "the director's own binary: this factory has no launch agent"
 )
 
 // Report is everything `yoyo director status` shows.
@@ -293,10 +295,18 @@ func (r Reader) Read(ctx context.Context, project Project) Factory {
 			return notReadable("which binary its supervisor runs from could not be read: " + err.Error())
 		}
 		if found {
-			binary, from = located.Binary, FromLaunchAgent
-			if located.Config != "" {
-				configPath = located.Config
+			// The launch agent says which binary and configuration the factory
+			// expects, so one that names a binary no longer there, or no
+			// configuration, is a factory that cannot be read as it expects:
+			// it is never read some other way instead.
+			if located.Config == "" {
+				return notReadable(fmt.Sprintf("its launch agent %s names no --config path", located.Agent))
 			}
+			if _, err := os.Stat(located.Binary); err != nil {
+				factory.Binary, factory.BinaryFrom = located.Binary, FromLaunchAgent
+				return notReadable(fmt.Sprintf("its launch agent %s names the binary %s, which is not there", located.Agent, located.Binary))
+			}
+			binary, configPath, from = located.Binary, located.Config, FromLaunchAgent
 		}
 	}
 	factory.Binary, factory.BinaryFrom = binary, from

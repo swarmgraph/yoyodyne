@@ -823,15 +823,19 @@ leave_out:
 ```
 
 It reads each factory through that factory's own `yoyo status --json`, run
-with the binary the factory's launch agent starts its supervisor from, and
-with this binary where the factory has no launch agent, which its block then
-says. It reads at most four factories at once and gives each 30 seconds. It
+with the binary and the configuration the factory's launch agent starts its
+supervisor with. Where the factory has no launch agent, it is read with this
+binary, and its block says "read with the director's own binary: this factory
+has no launch agent". A launch agent that names a binary no longer there, or
+names no `--config` path, makes the factory Not readable, with the launch
+agent's path and what it named; it is never read with this binary instead. It reads at most four factories at once and gives each 30 seconds. It
 never opens a factory's state directory or tracker itself.
 
 Each factory is shown in exactly one state, judged in this order:
 
 1. **Not readable**: its status command failed, gave no answer within 30
-   seconds, or answered with something that could not be read. The error is
+   seconds, or answered with something that could not be read, or its launch
+   agent names a binary that is not there or no configuration. The error is
    shown. A factory that could not be read is never shown as healthy.
 2. **Stopped**: no supervisor is running for it.
 3. **Paused**: the operator's pause is set, or it is paused on its provider:

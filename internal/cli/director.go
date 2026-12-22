@@ -87,10 +87,11 @@ status options:
   --json            emit machine-readable JSON, with each factory's whole
                     status answer under it
 
-Each factory is read with the binary its launch agent names, or with this
-binary where it has none, at most four at once, and is shown as Not readable
-where its status command fails, gives no answer within 30 seconds, or answers
-with something that cannot be read.
+Each factory is read with the binary and configuration its launch agent
+names, or with this binary where it has none, at most four at once. It is
+shown as Not readable where its launch agent names a binary that is not there
+or no configuration, or where its status command fails, gives no answer
+within 30 seconds, or answers with something that cannot be read.
 
 The director's configuration is director/config.yaml in the machine home. It
 may leave projects out by id:

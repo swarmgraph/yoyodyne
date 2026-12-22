@@ -69,7 +69,7 @@ func LaunchAgent(projectID string) (Located, bool, error) {
 	if err != nil {
 		return Located{}, false, fmt.Errorf("%s: %w", agent.Path, err)
 	}
-	located := Located{Binary: args[0]}
+	located := Located{Agent: agent.Path, Binary: args[0]}
 	for index, arg := range args {
 		if arg == "--config" && index+1 < len(args) {
 			located.Config = args[index+1]
