@@ -1011,6 +1011,20 @@ func TestAWrittenGoalIsWitnessedWhereReplacingTheNotesCannotReachIt(t *testing.T
 		t.Fatalf("Update() = %#v, want a witness carrying no words", witnessed.GoalWitness)
 	}
 
+	// A goal over that bound that is named by its identity is witnessed by the
+	// identity, which is all a restoration needs to put back for the item to
+	// resolve again.
+	named := goal.Note("[director] " + long)
+	identified := &fakeRunner{responses: []string{fmt.Sprintf(
+		`[{"id":"yoyodyne-4","title":"t","status":"open","priority":1,"issue_type":"task","notes":%q,`+
+			`"metadata":{"yoyodyne_goal_recorded":"[director]"}}]`, named)}}
+	if _, err := (Client{Runner: identified}).Update(context.Background(), "yoyodyne-4", WorkItemChange{AppendNotes: named}); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	if !slices.Contains(identified.args[0], "--set-metadata=yoyodyne_goal_recorded=[director]") {
+		t.Fatalf("a long goal named by its identity was not witnessed by the identity: %#v", identified.args[0])
+	}
+
 	// A write that records no goal witnesses none. The witness says a goal was
 	// written, and an item that got a note about anything else must not read
 	// afterwards as one whose attribution was destroyed.

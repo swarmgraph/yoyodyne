@@ -261,14 +261,22 @@ func originIn(metadata map[string]json.RawMessage) domain.WorkItemOrigin {
 }
 
 // witnessValue is what the witness holds for one goal: the statement itself
-// where it fits, and a bare "1" where it does not. The bound is the one a goals
-// document is already held to, so anything a goal can actually be stated in is
-// carried whole; something longer is witnessed without its words rather than
-// stored truncated, because a statement cut in half is not the goal and would
-// be put back as if it were.
+// where it fits, the goal's identity alone where the statement is longer but
+// opens with one, and a bare "1" otherwise. The bound is the one a goal named
+// by its words is held to. A longer goal named by its identity is witnessed by
+// that identity, which is all an attribution needs to resolve and so all a
+// restoration has to put back; anything else longer is witnessed without its
+// words rather than stored truncated, because a statement cut in half is not
+// the goal and would be put back as if it were.
 func witnessValue(statement string) string {
 	trimmed := strings.TrimSpace(statement)
-	if trimmed == "" || len(trimmed) > goal.MaxStatementBytes {
+	if trimmed == "" {
+		return "1"
+	}
+	if len(trimmed) > goal.MaxStatementBytes {
+		if identity, _ := goal.SplitIdentity(trimmed); identity != "" {
+			return "[" + identity + "]"
+		}
 		return "1"
 	}
 	return trimmed
