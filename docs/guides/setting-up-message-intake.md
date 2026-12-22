@@ -28,10 +28,13 @@ rules a message is judged by, what a hostile message can and cannot do, and how
 you read and answer intake messages at your terminal and on Slack.
 
 Which source you read and which rules you keep are yours to choose. Yoyodyne
-ships no query and no rules, and turns none on. It ships two worked examples to
+ships no query and no rules, and turns none on. It ships worked examples to
 copy and adapt, [`docs/examples/intake-query.yaml`](../examples/intake-query.yaml)
-and [`docs/examples/intake-rules.md`](../examples/intake-rules.md); nothing
-loads either of them, and a project that copies neither runs no query at all.
+for a source that can be asked for a time window,
+[`docs/examples/intake-query-newest.yaml`](../examples/intake-query-newest.yaml)
+for one that can return only its newest messages, and
+[`docs/examples/intake-rules.md`](../examples/intake-rules.md); nothing
+loads any of them, and a project that copies neither runs no query at all.
 Every setting is described in full in
 [scheduled message intake](configuration/conversations-and-reach.md#scheduled-message-intake),
 and the reasons behind them in [the design](../designs/scheduled-message-intake.md).
@@ -65,13 +68,24 @@ Copy the `mcp` and `intake` sections of
 - **`tool`** names the read tool, written as server and tool.
 - **`since_argument` and `until_argument`** name the two arguments your tool
   takes for the start and end of a time window; the harness fills them in.
-  A source that cannot be asked for a time window cannot be used.
+- **`count_argument` and `count`** take their place for a source that cannot
+  be asked for a time window and can return only its newest messages, such as
+  a channel history tool that takes a channel and a count. Copy
+  [the second worked query](../examples/intake-query-newest.yaml) instead.
+  `count_argument` names the argument that says how many messages to return,
+  and `count` is the most the harness asks for: a whole number from 1 to 200,
+  and 20 where it is left out. The harness keeps the time window itself, and
+  keeps only the messages sent inside it. Where more messages arrive between
+  two runs than one answer holds, the ones it could not reach are reported to
+  the development manager as possibly missed and counted on `yoyo status`;
+  raise `count`, or run the query more often with `every`. A query names
+  either both time arguments or `count_argument`, never both.
 - **`time_format`** says how your source writes times: `rfc3339`, the
   default, for a date and time such as `2026-11-20T08:00:00Z`, or
   `unix_seconds` for seconds since 1970, such as Slack's `ts`. It must match
   both how the source writes each message's time and how it takes
-  `since_argument` and `until_argument`; a message whose time is in the other
-  form fails the run.
+  `since_argument` and `until_argument`, where the query names them; a
+  message whose time is in the other form fails the run.
 - **`items` and `fields`** say, by plain field names, where the messages are
   in the tool's answer and where each one's identifier, sender, text, time and
   link are. Look at one real answer from your tool to find them.
@@ -207,7 +221,9 @@ and an answer after that still counts.
 messages section shows the same: how far it has read, how many messages it
 recorded, how they ended (started work, ignored, of which how many because the
 sender is not listed, or could not start), how many wait and for what, the
-minutes it skipped as too large to read, how many of its last runs failed, and
+minutes it skipped as too large to read, for a source that returns only its
+newest messages the stretches of time it may have missed and the windows it
+skipped, how many of its last runs failed, and
 its questions and whom each waits on. Neither line shows any message's text,
 sender or link.
 

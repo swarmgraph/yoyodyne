@@ -12,8 +12,12 @@ import (
 
 // intakeExample is the worked query the message intake guide ships
 // (docs/guides/setting-up-message-intake.md): an example to copy and adapt,
-// which nothing loads as a default.
-var intakeExample = filepath.Join("..", "..", "docs", "examples", "intake-query.yaml")
+// which nothing loads as a default. intakeNewestExample is the guide's second
+// one, a source that can return only its newest messages.
+var (
+	intakeExample       = filepath.Join("..", "..", "docs", "examples", "intake-query.yaml")
+	intakeNewestExample = filepath.Join("..", "..", "docs", "examples", "intake-query-newest.yaml")
+)
 
 // The worked query loads the way a project that copied it would: its mcp and
 // intake sections are put into the configuration `yoyo init` writes, and the
@@ -22,12 +26,55 @@ var intakeExample = filepath.Join("..", "..", "docs", "examples", "intake-query.
 func TestTheIntakeWorkedExampleLoadsIntoAnInitProject(t *testing.T) {
 	t.Parallel()
 
-	example, err := os.ReadFile(intakeExample)
+	cfg := loadIntakeExample(t, intakeExample)
+	query, ok := cfg.Intake.Queries["slack-bugs"]
+	if !ok {
+		t.Fatalf("the loaded configuration has no slack-bugs query: %+v", cfg.Intake)
+	}
+	if query.Tool != "slack.search_messages" || query.Reader.Provider == "" || query.Reader.Model == "" || len(query.Senders) == 0 || query.Anyone {
+		t.Fatalf("the loaded query = %+v", query)
+	}
+	if query.Rules != "docs/product/intake/intake-rules.md" || query.Questions != IntakeQuestionsLeadProductManager {
+		t.Fatalf("the loaded query's rules and questions = %q, %q", query.Rules, query.Questions)
+	}
+	// Slack's ts is seconds since 1970, so a Slack query copied from the
+	// example has to read times in that form, as the guide says.
+	if query.Format() != IntakeTimeUnixSeconds {
+		t.Fatalf("the loaded query's time format = %q, want %q", query.Format(), IntakeTimeUnixSeconds)
+	}
+	if query.Newest() {
+		t.Fatalf("the time-window example reads as a newest-messages query: %+v", query)
+	}
+}
+
+// The second worked example, a source that can return only its newest
+// messages, loads the same way and names a count rather than a window.
+func TestTheNewestMessagesWorkedExampleLoadsIntoAnInitProject(t *testing.T) {
+	t.Parallel()
+
+	cfg := loadIntakeExample(t, intakeNewestExample)
+	query, ok := cfg.Intake.Queries["bugs"]
+	if !ok {
+		t.Fatalf("the loaded configuration has no bugs query: %+v", cfg.Intake)
+	}
+	if !query.Newest() || query.CountArgument != "limit" || query.AskCount() != DefaultIntakeCount || query.SinceArgument != "" || query.UntilArgument != "" {
+		t.Fatalf("the loaded query = %+v, want a newest-messages query asking for 20 under limit", query)
+	}
+	if query.Tool != "slack.slack_get_channel_history" || query.Format() != IntakeTimeUnixSeconds {
+		t.Fatalf("the loaded query's tool and time format = %q, %q", query.Tool, query.Format())
+	}
+}
+
+// loadIntakeExample puts an example's mcp and intake sections into the
+// configuration `yoyo init` writes and loads the result as a project would.
+func loadIntakeExample(t *testing.T, file string) Config {
+	t.Helper()
+	example, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatalf("read the worked example: %v", err)
 	}
 	if !strings.HasPrefix(string(example), "# AN EXAMPLE TO COPY AND ADAPT. Yoyodyne never loads this file.") {
-		t.Fatalf("the worked example does not open by saying it is an example to copy and adapt")
+		t.Fatalf("the worked example %s does not open by saying it is an example to copy and adapt", file)
 	}
 
 	scaffold, err := NewScaffold(BuiltinV1, ScaffoldOptions{ProductID: "example", Repository: "."})
@@ -39,12 +86,12 @@ func TestTheIntakeWorkedExampleLoadsIntoAnInitProject(t *testing.T) {
 		t.Fatalf("the configuration init writes carries intake or MCP settings:\n%s", scaffold.Config.Content)
 	}
 	directory := filepath.Join(t.TempDir(), ".yoyodyne")
-	for _, file := range scaffold.Files() {
-		target := filepath.Join(directory, file.Path)
+	for _, written := range scaffold.Files() {
+		target := filepath.Join(directory, written.Path)
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(target, file.Content, 0o644); err != nil {
+		if err := os.WriteFile(target, written.Content, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -75,21 +122,7 @@ func TestTheIntakeWorkedExampleLoadsIntoAnInitProject(t *testing.T) {
 
 	cfg, err := Load(path)
 	if err != nil {
-		t.Fatalf("the worked example does not load into a project init wrote: %v", err)
+		t.Fatalf("the worked example %s does not load into a project init wrote: %v", file, err)
 	}
-	query, ok := cfg.Intake.Queries["slack-bugs"]
-	if !ok {
-		t.Fatalf("the loaded configuration has no slack-bugs query: %+v", cfg.Intake)
-	}
-	if query.Tool != "slack.search_messages" || query.Reader.Provider == "" || query.Reader.Model == "" || len(query.Senders) == 0 || query.Anyone {
-		t.Fatalf("the loaded query = %+v", query)
-	}
-	if query.Rules != "docs/product/intake/intake-rules.md" || query.Questions != IntakeQuestionsLeadProductManager {
-		t.Fatalf("the loaded query's rules and questions = %q, %q", query.Rules, query.Questions)
-	}
-	// Slack's ts is seconds since 1970, so a Slack query copied from the
-	// example has to read times in that form, as the guide says.
-	if query.Format() != IntakeTimeUnixSeconds {
-		t.Fatalf("the loaded query's time format = %q, want %q", query.Format(), IntakeTimeUnixSeconds)
-	}
+	return cfg
 }

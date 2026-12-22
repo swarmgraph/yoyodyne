@@ -35,6 +35,16 @@ intake:
       reader: {provider: claude-code, model: claude-sonnet-5-5}
       rules: docs/intake/rules.md
       questions: person
+    history:
+      tool: slack.search
+      count_argument: limit
+      count: 50
+      time_format: unix_seconds
+      items: messages
+      fields: {id: ts, sender: user, text: text, sent_at: ts}
+      senders: [U123]
+      reader: {provider: claude-code, model: claude-haiku-5-5}
+      rules: docs/intake/rules.md
 `
 
 // `yoyo config show` shows each query, says in words where one takes messages
@@ -50,6 +60,9 @@ func TestConfigShowShowsTheIntakeQueriesAndAnyone(t *testing.T) {
 	for _, want := range []string{
 		"# intake query open-reports: calls slack.search every 15m0s with times written as unix_seconds (whole seconds since 1970), messages from anyone (anyone: true), read by claude-sonnet-5-5 on claude-code and judged by the rules in docs/intake/rules.md, questions to person\n",
 		"# intake query slack-bugs: calls slack.search every 1h0m0s with times written as rfc3339 (a date and time in UTC), messages from 2 listed senders, read by claude-haiku-5-5 on claude-code and judged by the rules in docs/intake/rules.md, questions to lead-product-manager\n",
+		"# intake query history: calls slack.search every 1h0m0s for its newest 50 messages, the count put in its limit argument, with each message's time read as unix_seconds (whole seconds since 1970), messages from 1 listed sender, read by claude-haiku-5-5 on claude-code and judged by the rules in docs/intake/rules.md, questions to lead-product-manager\n",
+		"count_argument: limit\n",
+		"count: 50\n",
 		"intake:\n",
 		"anyone: true\n",
 		"- U123\n",
@@ -65,7 +78,7 @@ func TestConfigShowShowsTheIntakeQueriesAndAnyone(t *testing.T) {
 	}
 	// A query that names no format is written out as it was before the
 	// setting existed, so its configuration's revision does not move.
-	if strings.Count(stdout, "time_format:") != 1 {
+	if strings.Count(stdout, "time_format:") != 2 {
 		t.Errorf("config show prints time_format for a query that did not set it:\n%s", stdout)
 	}
 
