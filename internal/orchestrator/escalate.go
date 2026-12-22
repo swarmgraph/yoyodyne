@@ -451,13 +451,20 @@ func (e Escalator) Escalate(ctx context.Context) (EscalationSweep, error) {
 			problems = append(problems, fmt.Errorf("read what triage has already decided about %s and any carry-out refusals: %w", entry.WorkItemID, readErr))
 			continue
 		}
-		if refusal, found := counters.RefusedCarryOut(entry.RunID); found && refusal.Cause != "" {
-			entry.CarryOut = docketedCarryOut(entry, counters)
-		} else if latest := undocketedCarryOut(entry, counters, docketedRuns); latest != nil && latest.Cause != "" && !attached[entry.WorkItemID] {
+		// The entry's run is read where the store has it, so a decision on its own
+		// record is found; one it cannot load is asked about with no record of its
+		// own, which reads the item's triage record as before.
+		run := runstate.State{RunID: entry.RunID, WorkItemID: entry.WorkItemID}
+		if loaded, err := e.Runs.Load(entry.RunID); err == nil && loaded.RunID == entry.RunID && loaded.WorkItemID == entry.WorkItemID {
+			run = loaded
+		}
+		if refusal, found := runstate.RefusedCarryOutIn(run, counters, time.Now()); found && refusal.Cause != "" {
+			entry.CarryOut = docketedCarryOut(entry, counters, run)
+		} else if latest := undocketedCarryOut(entry, counters, []runstate.State{run}, docketedRuns); latest != nil && latest.Cause != "" && !attached[entry.WorkItemID] {
 			// A finding about a run without a docket entry is shown on the item's
 			// other entries, just as it is on the manager's docket.
-			if decision, found := counters.LatestDecision(); found {
-				if refusal, refused := counters.RefusedCarryOut(decision.RunID); refused && refusal.Cause != "" {
+			if decision, found := runstate.LatestStanding(runstate.StandingAboutItemIn(entry.WorkItemID, []runstate.State{run}, counters, time.Now())); found {
+				if refusal, refused := counters.RefusedCarryOutAbout(decision.RunID(), decision.TriageDecision(), true); refused && refusal.Cause != "" {
 					entry.CarryOut = latest
 					attached[entry.WorkItemID] = true
 				}

@@ -891,7 +891,7 @@ func (d Docketer) joinDecisions(entries []triage.Entry, docketedRuns map[string]
 		// could only ever be absent — and an absent one reads as a decision the
 		// harness is about to act on, which is precisely what a refused carry-out
 		// is not.
-		entry.CarryOut = docketedCarryOut(*entry, decisions.counters)
+		entry.CarryOut = docketedCarryOut(*entry, decisions.counters, run)
 		// A request to finish the run's merge is on the run rather than on the
 		// item's record, so one set aside because it no longer applies is read from
 		// the run (recoveryapplicability.go), where nothing later stands about it.
@@ -903,7 +903,7 @@ func (d Docketer) joinDecisions(entries []triage.Entry, docketedRuns map[string]
 		// otherwise nothing she reads would carry it: yoyodyne-ifd.187's re-run of
 		// an undocketed run was refused thirty-nine times onto the item's record
 		// while every entry she was shown said nothing (yoyodyne-ifd.428.52).
-		if latest := undocketedCarryOut(*entry, decisions.counters, docketedRuns); latest != nil &&
+		if latest := undocketedCarryOut(*entry, decisions.counters, runsOfItem(runs, entry.WorkItemID), docketedRuns); latest != nil &&
 			!attached[entry.WorkItemID] && (entry.CarryOut == nil || entry.CarryOut.RefusedAt.Before(latest.RefusedAt)) {
 			entry.CarryOut = latest
 			attached[entry.WorkItemID] = latest.Cause != ""
@@ -921,12 +921,26 @@ func docketedRunsOf(entries []triage.Entry) map[string]bool {
 	return runs
 }
 
+// runsOfItem is the recorded runs of one item, in the order of their
+// identifiers, for asking which decision stands about each of them.
+func runsOfItem(runs map[string]runstate.State, workItemID string) []runstate.State {
+	var item []runstate.State
+	for _, run := range runs {
+		if run.WorkItemID == workItemID {
+			item = append(item, run)
+		}
+	}
+	slices.SortFunc(item, func(a, b runstate.State) int { return strings.Compare(a.RunID, b.RunID) })
+	return item
+}
+
 // decidedAtOf is when the decision a carry-out finding is about was recorded:
-// the decision on the item's record where there is one, and otherwise the time
-// the finding itself carries.
-func decidedAtOf(counters runstate.TriageCounters, runID string, recorded runstate.TriageCarryOut) time.Time {
-	if decision, decided := counters.DecisionOf(runID); decided {
-		return decision.DecidedAt
+// the decision standing about the run, read through the one reading of
+// decisions (runstate.StandingAboutRunIn), where there is one, and otherwise
+// the time the finding itself carries.
+func decidedAtOf(counters runstate.TriageCounters, run runstate.State, recorded runstate.TriageCarryOut) time.Time {
+	if decision, decided := runstate.StandingAboutRunIn(run, counters, time.Now()); decided {
+		return decision.Decision.DecidedAt
 	}
 	return recorded.DecidedAt
 }
@@ -938,8 +952,13 @@ func decidedAtOf(counters runstate.TriageCounters, runID string, recorded runsta
 // finding about a decision she has since decided past is never shown as though
 // it stood, and it names its run so it is not read as a finding about the
 // entry's own.
-func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, docketedRuns map[string]bool) *triage.CarryOut {
-	latest, found := counters.LatestDecision()
+//
+// The latest decision is read through the one reading of decisions over the
+// item's runs given and every run its triage record names
+// (runstate.StandingAboutItemIn).
+func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, runs []runstate.State, docketedRuns map[string]bool) *triage.CarryOut {
+	standing, found := runstate.LatestStanding(runstate.StandingAboutItemIn(entry.WorkItemID, runs, counters, time.Now()))
+	latest := standing.TriageDecision()
 	if !found || docketedRuns[latest.RunID] {
 		return nil
 	}
@@ -958,7 +977,7 @@ func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, do
 		Attempts:    recorded.Attempts,
 		RefusedAt:   recorded.RefusedAt,
 		Unattempted: recorded.Unattempted,
-		DecidedAt:   decidedAtOf(counters, latest.RunID, recorded),
+		DecidedAt:   latest.DecidedAt,
 	}
 }
 
@@ -972,12 +991,17 @@ func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, do
 // repaired run that died again is docketed afresh under the same run, and what
 // the harness was stopped doing about the last stoppage says nothing about this
 // one.
-func docketedCarryOut(entry triage.Entry, counters runstate.TriageCounters) *triage.CarryOut {
+//
+// run is the entry's run as recorded, or a run with no record of its own where
+// none is; the decision standing about it is read through the one reading of
+// decisions (runstate.StandingAboutRunIn).
+func docketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, run runstate.State) *triage.CarryOut {
 	recorded, found := counters.CarryOutOf(entry.RunID)
 	if !found || recorded.RefusedAt.Before(entry.RecordedAt) {
 		return nil
 	}
-	if decision, decided := counters.DecisionOf(entry.RunID); decided && !recorded.AboutDecision(decision.Decision, decision.DecidedAt) {
+	standing, decided := runstate.StandingAboutRunIn(run, counters, time.Now())
+	if decision := standing.TriageDecision(); decided && !recorded.AboutDecision(decision.Decision, decision.DecidedAt) {
 		return nil
 	}
 	return &triage.CarryOut{
@@ -990,7 +1014,7 @@ func docketedCarryOut(entry triage.Entry, counters runstate.TriageCounters) *tri
 		Attempts:    recorded.Attempts,
 		RefusedAt:   recorded.RefusedAt,
 		Unattempted: recorded.Unattempted,
-		DecidedAt:   decidedAtOf(counters, entry.RunID, recorded),
+		DecidedAt:   decidedAtOf(counters, run, recorded),
 	}
 }
 
@@ -1227,7 +1251,8 @@ func (d Docketer) supersededBy(state runstate.State) string {
 	if err != nil {
 		return ""
 	}
-	decision, decided := counters.DecisionOf(state.RunID)
+	standing, decided := runstate.StandingAboutRunIn(state, counters, d.now())
+	decision := standing.TriageDecision()
 	if !decided || decision.Decision != runstate.TriageDecisionStop {
 		return ""
 	}
@@ -1886,7 +1911,8 @@ func (d Docketer) carryOutAwaited(state runstate.State) bool {
 	}
 	// A re-run waiting for its item to be unparked is her answer for the run as
 	// surely as one the harness owes now, so it keeps the publication off too.
-	return triage.DecisionStands(counters.StandingOf(state))
+	standing, _ := runstate.StandingAboutRunIn(state, counters, d.now())
+	return triage.DecisionStands(standing.Rule)
 }
 
 // withoutAwaitedPublications leaves out the open publication entries whose run
@@ -2249,8 +2275,17 @@ func (d Docketer) counters(ledger runstate.TriageCounters, run runstate.State, r
 		// record the status surfaces read it from, by the same rule: an item that
 		// read as the harness's on the docket and as the development manager's on
 		// the status head would be one piece of work with two next movers.
-		Standing: ledger.StandingOf(run),
+		Standing: d.standingRule(run, ledger),
 	}
+}
+
+// standingRule is the decision standing about the run's latest stop in the
+// shape the shared carry-out rule reads, through the one reading of decisions
+// (runstate.StandingAboutRunIn); a run no decision stands about carries what
+// the item's record says of it without one.
+func (d Docketer) standingRule(run runstate.State, ledger runstate.TriageCounters) triage.Standing {
+	standing, _ := runstate.StandingAboutRunIn(run, ledger, d.now())
+	return standing.Rule
 }
 
 // publicationRearms is the publication an entry is about, for the figures that

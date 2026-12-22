@@ -321,7 +321,11 @@ func (c CarryOut) finishMergeTask(entry triage.Entry, item outstandingItem) (Car
 	if err != nil || !due {
 		return CarryOutTask{}, false, err
 	}
-	if decision, decided := item.counters.DecisionOf(entry.RunID); decided && supersedesFinishMerge(decision, asked) {
+	standing, decided, err := item.standingAbout(entry.RunID, entry.WorkItemID)
+	if err != nil {
+		return CarryOutTask{}, false, err
+	}
+	if decided && supersedesFinishMerge(standing.TriageDecision(), asked) {
 		return CarryOutTask{}, false, nil
 	}
 	return CarryOutTask{
