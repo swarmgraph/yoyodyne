@@ -363,10 +363,12 @@ func (s StandingStopDecision) TriageDecision() TriageDecision {
 // before decisions were kept on run records: the item's latest decision about
 // the run, whatever stop it followed and whatever its word, a stop or a
 // decision to let a run finish included (TriageCounters.DecisionOf), so that
-// each reader acts on it exactly as it always did. In both cases the docket's
-// decision log is read for this stop alone, where it says something later
-// than the item's record does; read as before, only a role's decision there
-// stands, not the harness's own closure of the entry.
+// each reader acts on it exactly as it always did. The docket's decision log is
+// read for this stop alone. Where the run's record keeps a decision, the log
+// stands where it says something later than the item's record does. Read as
+// before, it is read only where the item's record holds no decision about the
+// run, and only a role's decision there stands, not the harness's own closure
+// of the entry.
 //
 // It reports false where no record holds a decision for the stop. A run with
 // no stop on its record is asked about with a zero stop, which the run's own
@@ -394,10 +396,15 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 	if err != nil {
 		return StandingStopDecision{}, false, err
 	}
-	// Read as before, the log stands only with a role's decision: the harness's
-	// own closures were never read as decisions about the run, and are read off
-	// the docket entry they close.
-	if asBefore && fromLog && !slices.Contains(TriageDecisionVocabulary(), strings.TrimSpace(logged.Decision)) {
+	// Read as before, the item's record answers wherever it holds a decision
+	// about the run, as TriageCounters.DecisionOf did: the log can disagree with
+	// it on purpose, as where a wait naming no work was recorded over a repair or
+	// re-run still to be carried out, which the item's record keeps standing
+	// (TriageDecision.KeepsStanding) while the log takes the wait. Where the
+	// item's record holds none, only a role's decision in the log stands: the
+	// harness's own closures were never read as decisions about the run, and are
+	// read off the docket entry they close.
+	if asBefore && fromLog && (fromItem || !slices.Contains(TriageDecisionVocabulary(), strings.TrimSpace(logged.Decision))) {
 		fromLog = false
 	}
 	// The development manager's decisions were written to both older records at

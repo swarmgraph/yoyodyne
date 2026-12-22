@@ -267,3 +267,59 @@ func TestOnlyADecisionAboutTheCurrentStopHoldsBackTheHarnessContinuationAtItsChe
 		}
 	}
 }
+
+// A wait naming no work, recorded over a repair still to be carried out, is
+// written by the development manager's conversation to both older records: the
+// item's triage record keeps the repair standing under it, and the docket's
+// decision log takes the wait. The carry-out reads the repair from the item's
+// record as before, offers it, and carries it out.
+func TestABareWaitOverARepairInTheRealDecisionLogLeavesTheRepairToCarryOut(t *testing.T) {
+	t.Parallel()
+	state := continuableState()
+	harness := newContinueHarness(t, state)
+	waitAt := docketedNow.Add(time.Hour)
+	waited := triageDecided(runstate.TriageDecisionWait, docketedRunID)
+	waited.DecidedAt = waitAt
+	kept, err := harness.runs.RecordTriageDecision(context.Background(), docketedItem, waited, waitAt)
+	if err != nil {
+		t.Fatalf("RecordTriageDecision(wait) error = %v", err)
+	}
+	if standing, _ := kept.DecisionOf(docketedRunID); standing.Decision != runstate.TriageDecisionRepair {
+		t.Fatalf("the item record holds %q, want the repair kept standing under the wait", standing.Decision)
+	}
+	decisionLog, err := runstate.NewDocketStore(harness.root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewDocketStore() error = %v", err)
+	}
+	// The stop's line, as the docket the harness keeps it on wrote it.
+	if _, err := decisionLog.RecordOnce(harness.docket.Entries()[0]); err != nil {
+		t.Fatalf("RecordOnce() on the real docket error = %v", err)
+	}
+	if recorded, err := decisionLog.Decide(triage.Closure{
+		SchemaVersion: triage.ClosureSchemaVersion,
+		Key:           triage.Key(triage.ClassStoppedRun, docketedRunID),
+		ProductID:     "yoyodyne",
+		RunID:         docketedRunID,
+		WorkItemID:    docketedItem,
+		Decision:      runstate.TriageDecisionWait,
+		Reason:        "waiting for the tracker to answer",
+		DecidedBy:     "the development manager in conversation " + decidedIn,
+		ClosedAt:      waitAt,
+	}); err != nil || !recorded {
+		t.Fatalf("Decide(wait) = recorded %t, %v; want the wait in the decision log", recorded, err)
+	}
+	if closures, err := decisionLog.Closures(); err != nil || len(closures[triage.Key(triage.ClassStoppedRun, docketedRunID)]) == 0 {
+		t.Fatalf("decision log = %v, %v; want the wait written to it", closures, err)
+	}
+
+	carrying := harness.carryOut()
+	carrying.Repairer = harness.continuer()
+	task := theOneOutstanding(t, carrying)
+	if task.Decision != runstate.TriageDecisionRepair {
+		t.Fatalf("task = %#v, want the repair the item record keeps standing", task)
+	}
+	carried, _, err := carrying.Carry(context.Background(), task)
+	if err != nil || !carried.Carried || len(harness.started) != 1 {
+		t.Fatalf("carried = %#v, %v, started %d; want the repair carried out once", carried, err, len(harness.started))
+	}
+}
