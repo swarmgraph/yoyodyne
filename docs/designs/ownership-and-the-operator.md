@@ -10,21 +10,21 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 757793ec495ec265c909a480a0022d1a62cd5bd1
+checked_at: 927ec92bf1bc94df35e3bef250c3bc9ec96b79ae
 parent: ownership
 status: active
-revision: 23
+revision: 24
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T10:51:45.854618Z
-    reason: 'The fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178, landed in 092edd44) removed ''runs waiting on the forge''s checks'' as a reason a slot is empty and added two reasons that belong to the development manager: a scheduler pull still running, and a free slot the scheduler has not reported as empty. The empty developer slot row now matches internal/ownership/emptyslot.go at main 757793ec. No other row changes.'
+    at: 2026-12-22T04:08:08.192467Z
+    reason: 'The amendment-listing change (yoyodyne-ifd.430.102) is on main at 927ec92b, but nothing outside tests records a landing, so approved changes never leave the list. This section now says how much of it is built: point 3 partly, points 1 and 2 not at all. It also records the one-time repair of past approvals, ruled the same way in the architect-loop design. The rule itself is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 23
+    revision: 24
     by: harness
-    at: 2026-12-19T10:51:45.854618Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6435, for document-6435.1 under the automatic approval policy
+    at: 2026-12-22T04:08:08.192467Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6592, for document-6592.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -216,20 +216,53 @@ matching documents and times.
 A proposal therefore reads as one of: undecided, withdrawn, declined, approved
 and not yet written, written and waiting to land, or landed in a named commit.
 
-Rejected: finding the run that publishes an approved change by matching the
-document and the time, which is what the code does today, because two
-revisions of one document written minutes apart cannot be told apart that way;
-and inferring the revision a proposal was written against from when it was
-made, for the same reason.
+**Approvals made before landings were recorded.** Once the harness records
+landings, it runs one repair per product, once. For each approved proposal with
+no landing, it looks through the Git history of the proposal's document on the
+target branch for a later revision whose recorded reason contains the
+proposal's full identifier, and records a landing for the first one it finds,
+with that revision, its commit, and "repair" in place of a run. A proposal no
+such revision names stays on the list as approved and not yet written, for its
+owner to write or to say was carried. This repair is the only place the words
+of a revision's reason are matched; after it, only a typed write naming the
+proposal takes it off the list. The same repair is stated in
+[the architect loop](architect-loop.md), which shows the list.
 
-Enforced in code: the revision and commit are recorded when a proposal is
-made; a decision on a withdrawn proposal is refused; a typed write naming a
-proposal that is not approved, or is against another document, is refused;
-and the record of a proposal is only ever added to. A test drives one
+**How much of this is built, at main 927ec92b.** Point 3 is partly built. The
+landing record exists and is checked before it is written: the proposal it
+names must exist, be against the same document, be approved, and not already
+be landed (`internal/amendment/landing.go`, `internal/runstate/amendment.go`).
+The list of approved changes not yet written is built from it and shown on
+each role's pass and by `yoyo amendment list` and `yoyo amendment show`. What
+is not built: a typed write cannot name the proposals it carries, landing a
+document records nothing, so outside tests no landing is ever written, and the
+repair above does not exist. Until they are built, every approval ever made
+stays on the list, and the publication state attached to a question between
+roles reads "not written" for every approved proposal, even after it has
+landed. Points 1 and 2 are not built: a proposal's record keeps no revision or
+commit, and a decision is only approved or declined, so nothing records a
+withdrawal.
+
+Rejected: finding the run that publishes an approved change by matching the
+document and the time, which is what the code did before the landing record,
+because two revisions of one document written minutes apart cannot be told
+apart that way; inferring the revision a proposal was written against from
+when it was made, for the same reason; treating any later landed revision of
+the same document as carrying an approved change, because that revision
+usually carries something else; and matching revision reasons from now on,
+because a reason that discusses a change without carrying it would take it off
+the list.
+
+Enforced in code, once built: the revision and commit are recorded when a
+proposal is made; a decision on a withdrawn proposal is refused; a typed write
+naming a proposal that is not approved, or is against another document, is
+refused; and the record of a proposal is only ever added to. A test drives one
 proposal through being made, approved, carried by a revision whose run is
 returned, carried again, and landed, and fails where any of those entries is
 missing; another withdraws a proposal and fails where a later decision on it
-is recorded.
+is recorded; a third runs the repair over a history in which one revision's
+reason names an approved proposal and another revision of the same document
+does not, and fails unless exactly the named one is recorded as landed.
 
 ## The operator's closed list
 
