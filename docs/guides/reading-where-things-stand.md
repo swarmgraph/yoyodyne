@@ -850,6 +850,36 @@ time, what the state was judged from, and its four lines in brief exactly as
 the factory printed them (`standing_brief` above). `--json` carries the same,
 with each factory's whole `status --json` answer under `status`.
 
-The director's watch, which will read every factory once a minute and tell
-you when one stops, is not built yet. Until it is, the command reads every
-factory itself, once, and its first line says the watch is not running.
+The command reads every factory itself each time. Its first line says whether
+the director's watch is running, and as which process.
+
+## Being told when a factory stops: `yoyo director start`
+
+`yoyo director start` starts the director's watch: on macOS through its own
+launch agent, `com.yoyodyne.director`, which keeps it running and starts it at
+login, and detached elsewhere. It logs to `director/watch.log` in the machine
+home. One watch runs per machine: a second start is refused, naming the
+watch's process. `yoyo director stop` stops it until the next start or login.
+
+The watch reads every factory once a minute, as `yoyo director status` does.
+A factory Not readable, Stopped, Paused or Stuck for two readings in a row is
+told once (one is not enough: a factory moving onto a new build stops for a
+moment), and once more when it is Working or Idle again. While it stays that way you are reminded every four hours at most.
+When every factory pauses on its provider at once, as on a lapsed login, one
+message names them all. Each message is one line, with nothing about the
+factory's work:
+
+```
+calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status
+```
+
+On macOS it is a desktop notification, and where `director/config.yaml` gives
+`slack_webhook:`, a Slack incoming webhook, it is posted there too. The
+webhook is never shown or logged. No AI provider is asked anything.
+
+`director/alerts.json` keeps the last state you were told about for each
+factory, so a restarted watch reads every factory again and compares before
+telling you anything: it neither repeats an alert nor misses one. A line it
+could not tell anywhere is tried on the next reading. When its binary is
+replaced by a new build, it starts again from that build, as the supervisor
+does.

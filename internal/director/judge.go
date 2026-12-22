@@ -116,6 +116,14 @@ func (s *standing) attentionEntries() []attention {
 	return append(append([]attention{}, s.NeedsHuman...), s.FactoryProblems...)
 }
 
+// What a factory paused on its provider was judged from. Every factory on
+// the machine pauses this way at once when the provider login lapses, so the
+// watch tells the operator about all of them in one message (alerts.go).
+const (
+	WhyProviderAway       = "paused on its provider, which is answering nobody: not logged in, or not reachable"
+	WhyProviderOutOfUsage = "paused on its provider, which is out of usage"
+)
+
 func pausedBecause(s *standing) string {
 	var stall ownership.StallReason
 	if s.StartsStopped != nil {
@@ -130,19 +138,19 @@ func pausedBecause(s *standing) string {
 		return "the operator's pause is set"
 	}
 	if hasValue(s.ProviderOutage) || stall == ownership.StallProviderAway {
-		return "paused on its provider, which is answering nobody: not logged in, or not reachable"
+		return WhyProviderAway
 	}
 	for _, entry := range s.attentionEntries() {
 		if entry.Kind == ownership.KindOutage {
-			return "paused on its provider, which is answering nobody: not logged in, or not reachable"
+			return WhyProviderAway
 		}
 	}
 	if hasValue(s.CapacityHold) || stall == ownership.StallProviderWindow {
-		return "paused on its provider, which is out of usage"
+		return WhyProviderOutOfUsage
 	}
 	for _, entry := range s.attentionEntries() {
 		if entry.Kind == ownership.KindHold && entry.ID == readmodel.HoldCapacity {
-			return "paused on its provider, which is out of usage"
+			return WhyProviderOutOfUsage
 		}
 	}
 	return ""

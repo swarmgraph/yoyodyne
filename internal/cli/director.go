@@ -35,6 +35,10 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	switch args[0] {
 	case "status":
 		return directorStatus(ctx, args[1:], stdout, stderr)
+	case "start":
+		return directorStart(ctx, args[1:], stdout, stderr)
+	case "stop":
+		return directorStop(ctx, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown director command %q\n\n", args[0])
 		printDirectorUsage(stderr)
@@ -64,6 +68,16 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
+	// The watch reads every factory each minute and keeps no copy of what it
+	// read beyond what it told the operator, so this command reads them
+	// itself either way, and says whether the watch is running.
+	if pid, err := directorWatchHolder(report.Home); err == nil && pid != 0 {
+		report.WatchRunning = true
+		report.Watch = director.WatchRunning
+		if pid > 0 {
+			report.Watch = fmt.Sprintf("The director's watch is running as pid %d. %s", pid, director.ReadJustNow)
+		}
+	}
 	if *jsonOutput {
 		return writeJSON(stdout, stderr, report)
 	}
@@ -74,6 +88,8 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 func printDirectorUsage(writer io.Writer) {
 	fmt.Fprintln(writer, strings.TrimSpace(`
 Usage: yoyo director status [--json]
+       yoyo director start [--foreground]
+       yoyo director stop
 
 The director shows every factory on this machine in one place: every project
 `+"`yoyo project list`"+` names, less any its configuration leaves out.
@@ -82,6 +98,14 @@ The director shows every factory on this machine in one place: every project
                     run with the binary its supervisor runs from, and show each
                     in one state: Not readable, Stopped, Paused, Stuck, Working,
                     or Idle, with its four status lines in brief
+
+  start             start the director's watch, which reads every factory once
+                    a minute and tells you when one is Not readable, Stopped,
+                    Paused or Stuck for two readings in a row, and when it is
+                    Working or Idle again; on macOS its launch agent
+                    com.yoyodyne.director keeps it running. One watch runs per
+                    machine: a second start is refused, naming its pid
+  stop              stop the director's watch
 
 status options:
   --json            emit machine-readable JSON, with each factory's whole
@@ -93,9 +117,20 @@ shown as Not readable where its launch agent names a binary that is not there
 or no configuration, or where its status command fails, gives no answer
 within 30 seconds, or answers with something that cannot be read.
 
+start options:
+  --foreground      run the watch in this process, as its launch agent does
+
+The watch tells you in one line: the factory, its state, since when, and
+`+"`yoyo director status`"+`. It shows a desktop notification on macOS, and posts
+the same line to a Slack incoming webhook where the configuration gives one.
+It tells you again every four hours while a factory stays that way, and names
+every factory paused on its provider in one message. It asks no AI provider
+anything. Its log is director/watch.log in the machine home.
+
 The director's configuration is director/config.yaml in the machine home. It
-may leave projects out by id:
+may leave projects out by id, and give the Slack webhook, which is never shown:
 
   leave_out:
-    - calc`))
+    - calc
+  slack_webhook: https://hooks.slack.com/services/...`))
 }
