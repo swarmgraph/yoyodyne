@@ -156,8 +156,8 @@ builds left the reason on the run, so a run they continued that then finished
 approved or landed was recorded as stopped once more, at the moment it
 finished, under the stall's reason, and that stop was listed open for her.
 Every build of her list closes such an entry itself, with the decision
-`continued after a stall` and a reason on the decision log saying the run did
-not stop there and which continuation answered it
+`continued after a stall` and a reason, kept on the run's own record, saying
+the run did not stop there and which continuation answered it
 (`runstate.State.StopLeftByStallContinuation`,
 `internal/orchestrator/docketcontinuedstall.go`). It closes only a stop that is
 the run's latest, carries the same reason as the stall before it, and follows

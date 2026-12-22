@@ -239,8 +239,17 @@ func (s *DocketStore) RecordOnce(entry triage.Entry) (bool, error) {
 // key was mistyped — which is a settled entry still on the docket and a closure
 // nothing ever joins. So is a decision made before the stoppage it claims to
 // settle was docketed: nothing would ever join that either.
+//
+// A closure of an entry about a stop of a run that has a run record, which is
+// every entry the listing works out from a run record for one of its stops, is
+// recorded on that run record (Store.RecordHarnessClosure) and not in the
+// decision log: the listing reads it back from there (closedOnRunRecord), and
+// so does the one reading of which decision stands for the stop
+// (StandingStopDecision). Every other entry's closure, and every closure
+// written before this, is in the log, and is still read there
+// (docs/designs/stopped-runs-decisions.md, section 3, points 4 and 5).
 func (s *DocketStore) Close(closure triage.Closure) (bool, error) {
-	return s.recordClosure(closure, triage.Closure.Supersedes)
+	return s.recordClosure(closure, triage.Closure.Supersedes, true)
 }
 
 // Decide records a decision a role made about one docketed stoppage, in the
@@ -259,7 +268,7 @@ func (s *DocketStore) Close(closure triage.Closure) (bool, error) {
 // answers, and replacing it would put a settled stoppage back on the docket
 // once the new decision lapsed.
 func (s *DocketStore) Decide(closure triage.Closure) (bool, error) {
-	return s.recordClosure(closure, RoleDecisionReplaces)
+	return s.recordClosure(closure, RoleDecisionReplaces, false)
 }
 
 // RoleDecisionReplaces reports a role's decision taking the place of the
@@ -303,8 +312,9 @@ func sameRoleDecision(a, b triage.Closure) bool {
 
 // recordClosure is Close and Decide: it records one closure against the entry
 // its key names, unless a decision still holding over that entry is one the new
-// closure does not replace.
-func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decided, standing triage.Closure) bool) (bool, error) {
+// closure does not replace. byHarness is Close, whose closure of a stop of a run
+// that has a run record goes onto that record (closeOnRunRecord).
+func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decided, standing triage.Closure) bool, byHarness bool) (bool, error) {
 	// The reasoning is a role's own prose and nothing bounds what a role writes,
 	// so it is cut to what a record may carry rather than refused. A settled
 	// stoppage left on the docket because the decision behind it was wordy is the
@@ -349,6 +359,11 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 		// harness ends it when that work, or the entry's own item, is closed.
 		if entry.Closed != nil && entry.Closed.Holds(closure.ClosedAt) && !replaces(closure, *entry.Closed) {
 			return false, nil
+		}
+		if byHarness {
+			if took, onRecord, err := s.closeOnRunRecord(*entry, closure); onRecord || err != nil {
+				return took, err
+			}
 		}
 		encoded, err := encodeDocketClosure(closure)
 		if err != nil {
