@@ -117,7 +117,7 @@ func SaveAlerts(home string, alerts Alerts) error {
 // anywhere, calls Untold so the next reading tries again.
 func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (Alerts, []Message) {
 	next := Alerts{Factories: map[string]Entry{}}
-	var alerts, reminders, recoveries []told
+	var alerts, reminders, recoveries, earlier []told
 	var grown []Message
 	for _, factory := range factories {
 		entry := a.Factories[factory.ID]
@@ -128,6 +128,13 @@ func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (A
 		}
 		item := told{id: factory.ID, state: factory.State, why: factory.Why, since: entry.SeenSince, was: entry.Told}
 		switch {
+		case factory.State == EarlierHome:
+			// Told once, on its first reading, since it is not a stop and does
+			// not come and go; it is never reminded, and leaving it is not told.
+			if entry.Told != EarlierHome {
+				entry.Told, entry.Since, entry.ToldAt = EarlierHome, entry.SeenSince, now
+				earlier = append(earlier, item)
+			}
 		case alerting(factory.State) && entry.Told == factory.State:
 			if now.Sub(entry.ToldAt) >= Reminder {
 				item.since = entry.Since
@@ -161,6 +168,12 @@ func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (A
 	var messages []Message
 	messages = append(messages, grouped(alerts, "", zone)...)
 	messages = append(messages, grouped(reminders, "still ", zone)...)
+	for _, item := range earlier {
+		messages = append(messages, Message{
+			Line:      fmt.Sprintf("%s is kept in the earlier home, so the director cannot read its status; `%s` moves it. More: %s", item.id, MigrateCommand, StatusCommand),
+			Factories: []string{item.id},
+		})
+	}
 	for _, item := range recoveries {
 		messages = append(messages, Message{
 			Line:      fmt.Sprintf("%s is %s again since %s, after being %s. More: %s", item.id, item.state.Words(), stamp(item.since, zone), item.was.Words(), StatusCommand),
