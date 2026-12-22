@@ -55,6 +55,65 @@ func TestDeclaredRefusesWhatCannotNameAFileInTheRepository(t *testing.T) {
 	}
 }
 
+// A declaration counts only what can be a path in the repository. Ordinary
+// words on the line are left out, and Ignored names them in the order written.
+func TestDeclaredCountsOnlyEntriesThatCanBePaths(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name          string
+		line          string
+		want, ignored []string
+	}{
+		{
+			name: "a line of paths",
+			line: "conflict-surface: internal/surface, docs/, ./Makefile .beads go.mod docs/work.md",
+			want: []string{".beads", "Makefile", "docs", "docs/work.md", "go.mod", "internal/surface"},
+		},
+		{
+			name:    "a line of prose with one path",
+			line:    "conflict-surface: the surface the status line in internal/orchestrator/conflict.go names, e.g. the reason",
+			want:    []string{"internal/orchestrator/conflict.go"},
+			ignored: []string{"the", "surface", "status", "line", "in", "names", "e.g", "reason"},
+		},
+		{
+			name:    "a line with no path",
+			line:    "conflict-surface: the surface the, version 1.5 at https://example.com/a.md",
+			ignored: []string{"the", "surface", "version", "1.5", "at", "https://example.com/a.md"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := Declared(test.line); !slices.Equal(got, test.want) {
+				t.Fatalf("Declared() = %v, want %v", got, test.want)
+			}
+			if got := Ignored(test.line); !slices.Equal(got, test.ignored) {
+				t.Fatalf("Ignored() = %v, want %v", got, test.ignored)
+			}
+		})
+	}
+}
+
+// A line with no usable path is read as if the item declared nothing, so its
+// prose is read for the files it plainly names instead.
+func TestOfReadsALineWithNoPathAsNoDeclaration(t *testing.T) {
+	t.Parallel()
+
+	item := beads.WorkItem{
+		ID:          "yoyodyne-73vpr",
+		Title:       "One dashboard, piece 1",
+		Description: "Change internal/dashboard/factories.go.\nconflict-surface: the surface the status line names",
+	}
+	if surfaces := Of(item); !slices.Equal(surfaces, []string{"internal/dashboard/factories.go"}) {
+		t.Fatalf("Of() = %v, want the files the prose names", surfaces)
+	}
+	words := beads.WorkItem{ID: "yoyodyne-i0bg2", Description: "conflict-surface: the surface the"}
+	if surfaces := Of(words); len(surfaces) != 0 {
+		t.Fatalf("Of() = %v, want nothing from a line of words", surfaces)
+	}
+}
+
 // Inference takes what is unmistakably a file and leaves everything else. The
 // rejected cases are the ones that would otherwise appear on nearly every item
 // in this repository and hold unrelated work back.
