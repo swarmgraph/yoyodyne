@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: conversations
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T23:28:16.934339Z
-    reason: 'yoyodyne-ifd.435.108: rules how a query reads a source that can only return its newest messages, which the Slack server the operator keeps requires. It answers the item''s five questions: the count_argument and count keys, keeping and dropping by sent_at, recording and reporting a possibly missed span, halving the count for the 32 KiB limit, and the one piece to build. A query with a time window reads as before.'
+    at: 2026-12-22T00:15:23.243084Z
+    reason: 'Carries the ruling for sources that return only their newest messages (yoyodyne-ifd.435.108) into the list of build pieces: names the new piece, places it before the first real query, and corrects piece 1, which still listed a missing time argument as a refusal.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-21T23:28:16.934339Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6559, for document-6559.1 under the automatic approval policy
+    at: 2026-12-22T00:15:23.243084Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6560, for document-6560.1 under the automatic approval policy
 ---
 # Scheduled message intake
 
@@ -356,16 +356,17 @@ Each change below is a revision of a document the architect owns, made by the ar
 
 ## Build pieces, for the Lead Product Manager to admit
 
-1. **The configuration.** The `intake` key, every refusal at load, including team mode, a missing time argument, and any tool that is not a declared read tool, the refusal in the section 6 write, and `yoyo config show`. Needs MCP piece 1.
+1. **The configuration.** The `intake` key, every refusal at load, including team mode, a query that names neither its two time arguments nor a count argument, or names both, and any tool that is not a declared read tool, the refusal in the section 6 write, and `yoyo config show`. Needs MCP piece 1.
 2. **The rules document.** Reading rules from the target branch, refusing a malformed rule or an inactive goal, and the sentence in the contract.
 3. **The query run and the record.** The scheduled task, the call record that keeps no result, the time windows, halving and doubling and the skipped minute, the sender check, one record and number for each key, the first run, and the failures of section 9. Needs MCP piece 3 and pieces 1 and 2.
 4. **The message reader.** The bundle with nothing, launched with no tools on each provider, its block, the retry, the limit on starts, and the daily limits. Reads how adapters launch a role first, and adds the reader to the containment test. Needs piece 3.
 5. **Starting work.** Admission from a rule, the number on the item, the search before creating, the holds, the text added to the evidence of developer and reviewer, and launching that run with no MCP tools. Reads how the tracker searches first. Needs piece 4.
 6. **Questions.** The route to the Lead Product Manager with no text, `intake.test` and `intake.answer`, the `questions: person` setting and the request to him, the deadlines at three and seven days, and the limit. Reads the follow-ups design and the item on checking requests to the operator (yoyodyne-r3xa) first. Needs piece 4.
 7. **Surfaces and guides.** `yoyo intake list`, `show` and `answer`, counts on `yoyo status` and the dashboard, spend under its own kind, the direct message and the Slack answer, and the setup guide. Reads the Slack design first. Needs pieces 5 and 6.
-8. **The first real query.** The development manager runs one query end to end against a real server on this repository's own rules, and records what happened and what it cost. The operator's only part is the login, once.
+8. **The first real query.** The development manager runs one query end to end against a real server on this repository's own rules, and records what happened and what it cost. The operator's only part is the login, once. Needs piece 9 where the server's read tool takes a count rather than a time window, as the Slack server this repository uses does.
+9. **Sources that return only their newest messages.** Ruled on the item for such sources (yoyodyne-ifd.435.108), in section 1. The `count_argument` and `count` keys, with `count` from 1 to 200 and 20 when unset. The harness keeps the window itself by each message's send time, from the time already read up to until ten minutes before now. A stretch the source no longer returns is recorded on the query as possibly missed, counted on `yoyo status`, and reported once to the development manager in set words. A cut answer halves the count within the five calls a run may make, and the count doubles back after each answer that fits. A single message still too large is recorded as skipped with one warning. About 500 to 700 lines; if it grows past about 1,200, the configuration part splits off as its own piece. Needs piece 3, and lands before piece 8.
 
-Pieces 5 and 6 can go side by side.
+Pieces 5 and 6 can go side by side, and so can pieces 9 and 4.
 
 ## What is enforced in code
 
