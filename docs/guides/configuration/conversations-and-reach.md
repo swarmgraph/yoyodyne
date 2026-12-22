@@ -518,7 +518,9 @@ agents:
   unchanged. Each call is kept in the call record under the product's state
   directory, and recorded on the conversation as `tool.requested`, then
   `tool.performed` or `tool.refused`, with the tool's name, outcome and size
-  and never its arguments or result. The servers are asked for their listings
+  and never its arguments or result. A call that runs past its time limit says
+  which step the server was on and the end of its error output
+  ([seeing what was called](mcp-servers.md#5-see-what-was-called)). The servers are asked for their listings
   once each time a conversation is opened.
 
 ## Scheduled message intake
