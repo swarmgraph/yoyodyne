@@ -42,6 +42,12 @@ var directorStartWait = 10 * time.Second
 // (takeDirectorLease). A variable so a test can shorten it.
 var directorLeaseWait = 3 * time.Second
 
+// directorLeaseRefused is called each time takeDirectorLease finds the lease
+// held and is about to try again. It is nil except in a test, which uses it to
+// let the lease go only once the watch has been refused, rather than after a
+// timer a busy machine could outrun.
+var directorLeaseRefused func()
+
 // Variables so a test can put its own in place: how often the watch reads,
 // the binary it re-executes into a new build from, how it tells the operator,
 // the launch agent it is kept running by (nil where there is no launchd), and
@@ -109,6 +115,9 @@ func takeDirectorLease(ctx context.Context, home string) (*runstate.Lease, bool,
 		lease, held, err := runstate.TryLeasePathNamingHolder(directorLease(home), directorWatchLabel)
 		if err != nil || held || !time.Now().Before(deadline) || ctx.Err() != nil {
 			return lease, held, err
+		}
+		if directorLeaseRefused != nil {
+			directorLeaseRefused()
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

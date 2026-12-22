@@ -40,6 +40,7 @@ to make the same judgement out loud instead of the question never being asked.
 | --- | --- | --- |
 | `internal/cli/directorwatch.go` | `takeDirectorLease` | Takes the director's watch's lease, trying again for a few seconds so a check holding it for an instant is not taken for a second watch. It decides which process is the watch, never what any role may do. |
 | `internal/cli/directorwatch.go` | `directorLeaseWait` | How long `takeDirectorLease` above keeps trying. |
+| `internal/cli/directorwatch.go` | `directorLeaseRefused` | A function a test sets to learn that `takeDirectorLease` above found the lease held; nil otherwise. It decides nothing. |
 | `internal/cli/directorwatch.go` | `directorLease` | Names the file the director's watch takes its lease on, so one watch runs per machine. It decides which process is the watch, never what any role may do. |
 | `internal/cli/doccheck.go` | `(documentAsker).Ask` | Makes one quick check of a document after a landing, attributed to the architect, whose documents the list of documents due belongs to, and refuses only a call `internal/budget` did not permit. The session runs with no tools at all, so the role it is attributed to chooses its account and model and grants nothing. |
 | `internal/cli/doccheck.go` | `documentChecker` | Names the architect's agent to choose which provider, account and lightest model the quick check after a landing runs on. It permits and refuses nothing any role may do. |

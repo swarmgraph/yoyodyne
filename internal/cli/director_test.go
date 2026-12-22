@@ -199,12 +199,19 @@ func TestAWatchStartingWhileACheckHoldsItsLeaseStillRuns(t *testing.T) {
 	if err != nil || !held {
 		t.Fatalf("take the watch's lease as a check would: %v, %v", held, err)
 	}
+	// The check lets the lease go only once the watch has been refused at
+	// least once, and the watch waits up to a minute, so the result never
+	// depends on how fast the machine is.
+	directorLeaseWait = time.Minute
 	released := make(chan struct{})
-	go func() {
-		defer close(released)
-		time.Sleep(100 * time.Millisecond)
-		check.Release()
-	}()
+	var release sync.Once
+	directorLeaseRefused = func() {
+		release.Do(func() {
+			check.Release()
+			close(released)
+		})
+	}
+	t.Cleanup(func() { directorLeaseRefused = nil })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	listing := listingOnly(home)
@@ -218,7 +225,11 @@ func TestAWatchStartingWhileACheckHoldsItsLeaseStillRuns(t *testing.T) {
 	}}
 	var stdout, stderr strings.Builder
 	code := runDirectorWatch(ctx, reader, home, &stdout, &stderr)
-	<-released
+	select {
+	case <-released:
+	default:
+		t.Fatal("the watch was never refused while the check held its lease, so this test proved nothing")
+	}
 	if code != 0 || strings.Contains(stdout.String(), "refused") {
 		t.Fatalf("the watch exited %d: %q, %q; want it to wait out the check and run", code, stdout.String(), stderr.String())
 	}
