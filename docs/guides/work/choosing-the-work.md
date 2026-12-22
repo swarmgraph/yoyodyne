@@ -406,7 +406,9 @@ item that declares nothing has those same fields read for the files it plainly
 names. That inference is deliberately narrow, taking a path with a separator and
 an extension on the end and nothing else: a surface invented out of prose holds
 unrelated work back, and unrelated work running at once is what the concurrency is
-for. Nothing here enforces anything — the promotion lease still serializes
+for. A path no developer run may write, such as a design, is left out of both
+unless the item grants it, because neither run will change it: every piece of
+one design names that design. Nothing here enforces anything — the promotion lease still serializes
 integration, and a change whose target moved is still replayed onto where it went
 — and what it buys is the difference between one wait and a replayed, re-checked,
 freshly reviewed run, or a stopped one where the replay will not apply. An item is

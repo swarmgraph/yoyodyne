@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -491,4 +493,104 @@ func siblings(parent string, ids ...string) []beads.WorkItem {
 		items = append(items, beads.WorkItem{ID: id, Title: id, Status: "open", Priority: 2, Parent: parent})
 	}
 	return items
+}
+
+// defaultProtected is the set of paths a project with the recommended layout
+// refuses in a developer run's change.
+func defaultProtected() protectedpath.Set {
+	return protectedpath.Protect(config.Config{Product: config.Product{
+		Specifications: config.DefaultSpecifications,
+		Designs:        config.DefaultDesigns,
+		Decisions:      config.DefaultDecisions,
+		Invariants:     config.DefaultInvariants,
+	}}, ".beads/issues.jsonl")
+}
+
+// Two pieces of one design both name the design they answer to. No developer
+// run may write a design, so neither run will change it, and the two are not
+// held behind each other for it. Two items that share a file a run may write
+// still are, and so are two items whose texts both grant the design, because
+// then their runs may both change it.
+func TestSchedulerDoesNotHoldItemsBehindEachOtherOverAPathNoRunMayWrite(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name     string
+		first    string
+		second   string
+		deferred int
+	}{
+		{
+			name:     "both name only a design",
+			first:    "Piece 1 of docs/designs/the-director.md: the listing of factories.",
+			second:   "Piece 5 of docs/designs/the-director.md: the list of decisions.",
+			deferred: 0,
+		},
+		{
+			name:     "both declare only paths no run may write",
+			first:    "conflict-surface: docs/designs/the-director.md, docs/product/director-goals.md, .yoyodyne/config.yaml",
+			second:   "conflict-surface: docs/designs/the-director.md docs/product docs/decisions/x.md .beads/issues.jsonl",
+			deferred: 0,
+		},
+		{
+			name:     "a design and a file a run may write",
+			first:    "Piece 1 of docs/designs/the-director.md, in internal/director/list.go.",
+			second:   "Piece 5 of docs/designs/the-director.md, in internal/director/list.go.",
+			deferred: 1,
+		},
+		{
+			name:     "both grant the design they name",
+			first:    "Revise docs/designs/the-director.md.\nprotected-path grant: docs/designs/the-director.md",
+			second:   "Correct docs/designs/the-director.md.\nprotected-path grant: docs/designs",
+			deferred: 1,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			first := beads.WorkItem{ID: "yoyodyne-piece1", Title: "Director piece 1", Status: "open", Priority: 1, Description: test.first}
+			second := beads.WorkItem{ID: "yoyodyne-piece5", Title: "Director piece 5", Status: "open", Priority: 1, Description: test.second}
+			harness := newScheduleHarness(first, second)
+			harness.capacity = 2
+			open := func(ctx context.Context) (Pull, error) {
+				pull, err := harness.open(ctx)
+				pull.Protected = defaultProtected()
+				return pull, err
+			}
+
+			schedule, err := Scheduler{Open: open}.Schedule(context.Background())
+			if err != nil {
+				t.Fatalf("Schedule() error = %v", err)
+			}
+			if len(schedule.Deferred) != test.deferred {
+				t.Fatalf("deferred = %#v, want %d held back: %s", schedule.Deferred, test.deferred, schedule.Render())
+			}
+			if pulled := harness.pullOrder(); len(pulled) != 2 {
+				t.Fatalf("pulled = %v, want both items run either way: %s", pulled, schedule.Render())
+			}
+		})
+	}
+}
+
+// The files an item's run would change leave out what the protected-path check
+// would refuse that run, and keep what the item grants and every file a run may
+// write.
+func TestWritableSurfacesLeaveOutWhatTheRunMayNotWrite(t *testing.T) {
+	t.Parallel()
+
+	guard := newInFlight(defaultProtected())
+	item := beads.WorkItem{ID: "yoyodyne-x", Description: "conflict-surface: docs/designs/a.md docs/designs/b.md docs/parts/developer-runs.md " +
+		"docs/product/brief.md .yoyodyne/roles/developer.yaml .beads/issues.jsonl internal/orchestrator/conflict.go\n" +
+		"protected-path grant: docs/designs/b.md"}
+	got := guard.writableSurfaces(item)
+	want := []string{"docs/designs/b.md", "docs/parts/developer-runs.md", "internal/orchestrator/conflict.go"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("writableSurfaces = %v, want %v", got, want)
+	}
+	// With nothing protected beyond the role definitions, every other named
+	// path is kept, as it was before.
+	bare := newInFlight(protectedpath.Set{}).writableSurfaces(beads.WorkItem{ID: "yoyodyne-y", Description: "Answers docs/designs/a.md."})
+	if !slices.Equal(bare, []string{"docs/designs/a.md"}) {
+		t.Fatalf("writableSurfaces with no protected set = %v, want the design kept", bare)
+	}
 }
