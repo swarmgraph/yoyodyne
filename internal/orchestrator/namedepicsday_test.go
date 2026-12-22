@@ -81,7 +81,7 @@ func startedItems(schedule Schedule) []string {
 }
 
 // Over a day of pulls nothing outside the one open epic starts, also while every
-// member is blocked, and no program manager is woken and no message is read.
+// member is blocked, and no program manager is woken, while the configured query is read.
 func TestADayOfPullsStartsNothingOutsideTheOneOpenEpic(t *testing.T) {
 	t.Parallel()
 	for status, want := range map[string][]string{"open": {blockedMember}, "blocked": nil} {
@@ -96,8 +96,9 @@ func TestADayOfPullsStartsNothingOutsideTheOneOpenEpic(t *testing.T) {
 			if got := startedItems(schedule); !slices.Equal(got, want) {
 				t.Fatalf("started %v, want %v", got, want)
 			}
-			if len(d.role.messages) != 0 || len(d.intake.started) != 0 {
-				t.Fatalf("woken %d times and read %v, want neither", len(d.role.messages), d.intake.started)
+			// The configured query is read on its schedule all the same (rule 10).
+			if len(d.role.messages) != 0 || d.intake.started["bugs"] == 0 {
+				t.Fatalf("woken %d times and read %v, want no pass and the query read", len(d.role.messages), d.intake.started)
 			}
 			for _, item := range d.harness.Items {
 				if item.ID != blockedMember && item.Status != "open" {
@@ -115,7 +116,8 @@ func TestEndingTheLastEpicStartsNothingAndTurningEpicModeOffStartsWork(t *testin
 	d := newEpicDay(t, "open")
 	d.end()
 	schedule := d.watch(func(poll int) bool { return poll < 30 })
-	if got := startedItems(schedule); len(got) != 0 || len(d.role.messages) != 0 || len(d.intake.started) != 0 {
+	// The configured query is still read, with no epic open (rule 10).
+	if got := startedItems(schedule); len(got) != 0 || len(d.role.messages) != 0 || d.intake.started["bugs"] == 0 {
 		t.Fatalf("with the last epic ended, started %v, woke %d, read %v", got, len(d.role.messages), d.intake.started)
 	}
 	for _, role := range []domain.AgentRole{domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect} {

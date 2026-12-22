@@ -124,7 +124,6 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		maystart.PromptedPass:    maystart.Pass(maystart.PromptedPass, domain.RoleProgramManager),
 		maystart.NeedsDesignPass: maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect),
 		maystart.UnmetGoalReview: maystart.GoalReview(),
-		maystart.MessagesForWork: maystart.MessageReading(),
 		maystart.JoiningJudgment: maystart.JudgmentOfAPiece(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.WholeEpicCheck:  maystart.CheckOfTheEpic(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.CommentJudgment: maystart.JudgmentOfAComment(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
@@ -154,6 +153,14 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 			t.Errorf("%s is marked wired, and no part here is known to start work that way", path.Path)
 		}
 		for part, asking := range wiredTo[path.Path] {
+			if path.Path == maystart.MessagesForWork {
+				// A configured query is read while epic mode is on (rule 10); the
+				// pull's decision is shown to read the named epics above.
+				if asking == nil || !asking(maystart.MessageReading()).MayStart() {
+					t.Errorf("%s, part %d refuses a configured query with epic mode on", path.Path, part)
+				}
+				continue
+			}
 			if start, other := notRuns[path.Path]; other {
 				if asking == nil || asking(start).MayStart() {
 					t.Errorf("%s, part %d does not read this product's named epics", path.Path, part)

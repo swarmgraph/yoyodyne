@@ -146,7 +146,8 @@ the Lead Product Manager, the development manager or the architect starts only
 while a named epic is open, and then only because something waits on that role:
 a step `yoyo status` names as owed by it in an open epic, a report waiting on it
 that names an item of an open epic (one waiting on a program manager that does
-goes to the Lead Product Manager), a critical report waiting on it, an
+goes to the Lead Product Manager), a critical report waiting on it, a question about an intake message
+waiting on the Lead Product Manager, for her, an
 architect's design or ruling that landed naming build pieces, for the Lead Product
 Manager, feedback left after an epic was delivered, for the Lead Product
 Manager, while another epic is still being worked, an item of an open epic the
@@ -224,8 +225,14 @@ product's state directory) keeps for each the events it was sent, how many turns
 it took and how large what its sessions started from was, so the saving can be
 measured. Turning epic mode off brings the passes by the clock and the
 architect's needs-design passes back. A pass
-already begun takes all its turns. The review of unmet goals and the reading of outside
-messages do not start at all. The quick check of the documents a landing
+already begun takes all its turns. The review of unmet goals does not start at all.
+Each query in the intake section of your configuration is still read on its own
+schedule, whether or not an epic is open, because you wrote it there; the intake
+hold, the intake brake and the daily limits apply as always, and a record of the
+named epics that cannot be read stops the reading, saying why. An item a message
+admits is in no epic, so it starts nothing until you add it with `yoyo epic add`
+or turn epic mode off, and it is listed with the other work outside the open
+epics. What the reading costs is intake's own and is charged to no epic. The quick check of the documents a landing
 touched, and the scheduled document pass, start only for a document inside an
 open epic, one that answers an open epic or a member of one or covers code such
 a member touches; every other document stays listed as behind the code
