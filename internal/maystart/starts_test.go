@@ -105,6 +105,7 @@ var starts = map[string]launch{
 	"internal/chat/hold.go PauseChecked.Run provider.Run":                                               because(insideASession),
 	"internal/intake/reader.go readerPass.do Judge":                                                     because("judges whether a rules document can be read, from what was read, with no session"),
 	"internal/chat/repair.go Session.carryOutRepair Judge":                                              because("judges a repair of the backlog from records, with no session"),
+	"internal/cli/itemlive.go itemLive Judge":                                                           because("judges whether an item's landed change is live from its runs, a person's record or the factory's live check command, with no session"),
 	"internal/chat/repositoryask.go usageLimitNoting.Run provider.Run":                                  because(insideASession),
 	"internal/chat/requestsize.go requestBounded.Run provider.Run (2)":                                  because(insideASession),
 	"internal/chat/requestsize.go requestBounded.Run provider.Run":                                      because(insideASession),

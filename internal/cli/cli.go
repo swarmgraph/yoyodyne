@@ -118,6 +118,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return runLanding(args[1:], stdout, stderr)
 	case "gate":
 		return runGate(args[1:], stdout, stderr)
+	case "item":
+		return runItem(ctx, args[1:], stdout, stderr)
 	case "queue":
 		return runQueue(ctx, args[1:], stdout, stderr)
 	case "review":
@@ -973,6 +975,7 @@ Commands:
   intake            read the messages the scheduled intake queries kept, and answer a question about one
   landing           hold the harness's landing on one branch for a while, or end that hold
   gate              read the steps only a person can take, and record taking one
+  item              say whether a work item's landed change is live
   queue             move a queued change between the harness's merge queue and the forge's
   review            review what a branch accumulated over a base, as one change
   cost              price work items from the runs made for them, and record it
