@@ -137,6 +137,23 @@ func Shared(left, right []string) (string, bool) {
 	return "", false
 }
 
+// AllShared is every surface two sets have in common, each as Shared names it,
+// in order and without repeats, where Shared names only the first.
+func AllShared(left, right []string) []string {
+	var shared []string
+	for _, l := range left {
+		for _, r := range right {
+			switch {
+			case l == r, within(l, r):
+				shared = appendUnique(shared, l)
+			case within(r, l):
+				shared = appendUnique(shared, r)
+			}
+		}
+	}
+	return shared
+}
+
 // cutMarker finds the marker at the start of one line and returns what follows
 // it. The marker has to start the line — after whatever a Markdown bullet,
 // quote, or emphasis put in front of it — so a sentence discussing the marker

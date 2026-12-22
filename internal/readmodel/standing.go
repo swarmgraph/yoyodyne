@@ -60,6 +60,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/teamclaim"
@@ -327,6 +328,12 @@ type Sources struct {
 	// that never hides a decision that is his.
 	DocumentConfirmations DocumentConfirmations
 	Tracker               Tracker
+	// Protected is the paths no developer run may write unless its item grants
+	// them, as the scheduler's check of overlapping files reads them, so the
+	// epics' line about a run held outside them names the same shared files the
+	// scheduler would (epicFacts.sharedWithMembers). The zero value protects
+	// nothing.
+	Protected protectedpath.Set
 	// TrackerPrefixes are the tracker's id prefixes as the configuration names
 	// them — the product's id — so a reference is still recognised, and marked
 	// as unreadable, when the tracker could not be listed. A listing adds the
