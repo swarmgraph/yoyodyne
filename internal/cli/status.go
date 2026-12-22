@@ -67,6 +67,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcall"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
+	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -896,6 +897,7 @@ func standingSources(configPath string) readmodel.Sources {
 	}
 	cfg := resolved.Config
 	sources.TrackerPrefixes = []string{string(cfg.Product.ID)}
+	sources.Protected = protectedpath.Protect(cfg)
 	sources.Capacity = cfg.Execution.MaxConcurrentDevelopers
 	sources.WorkPoll = cfg.Execution.WorkPoll.Duration()
 	sources.Slots = cfg.Execution.DeveloperSlots
