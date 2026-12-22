@@ -8,7 +8,8 @@ package readmodel
 // messages it recorded, how each message's handling ended (started, ignored,
 // of which how many because their sender is not listed, or could not start),
 // how many still wait and for what, how many minutes it skipped as too large
-// to read, how far it has read, how many runs in a row have failed, and how
+// to read, how many windows and possibly missed stretches a source that
+// returns only its newest messages left, how far it has read, how many runs in a row have failed, and how
 // many questions wait, and on whom. IntakeQueries and
 // IntakeQueryCounts carry no field a message's text, sender or link could be
 // put in.
@@ -61,6 +62,13 @@ type IntakeQueryCounts struct {
 	// SkippedMinutes is how many one-minute windows the query skipped because
 	// even one minute of messages was too large to read.
 	SkippedMinutes int `json:"skipped_minutes,omitempty"`
+	// SkippedWindows is how many windows a query whose source returns only its
+	// newest messages skipped because the newest message alone was too large
+	// to read, and MissedSpans how many stretches of time it recorded whose
+	// messages may have been missed because the source returned only its
+	// newest ones.
+	SkippedWindows int `json:"skipped_windows,omitempty"`
+	MissedSpans    int `json:"missed_spans,omitempty"`
 	// FailedInARow is how many of its runs in a row have failed.
 	FailedInARow int `json:"failed_in_a_row,omitempty"`
 	// QuestionsOpen is how many of its questions wait for an answer: those
@@ -95,7 +103,7 @@ func ReadIntakeQueries(record IntakeRecord) (*IntakeQueries, string) {
 	for name, query := range state.Queries {
 		counted.Queries = append(counted.Queries, IntakeQueryCounts{
 			Query: name, ReadUpTo: query.ReadUpTo, Messages: query.Messages, Ignored: query.Ignored,
-			SkippedMinutes: len(query.Skipped), FailedInARow: query.FailedInARow,
+			SkippedMinutes: len(query.Skipped), SkippedWindows: len(query.SkippedWindows), MissedSpans: len(query.Missed), FailedInARow: query.FailedInARow,
 		})
 	}
 	for _, message := range state.Messages {
@@ -237,6 +245,12 @@ func (query IntakeQueryCounts) says() string {
 	}
 	if query.SkippedMinutes > 0 {
 		parts = append(parts, fmt.Sprintf("%d minute(s) skipped as too large to read", query.SkippedMinutes))
+	}
+	if query.SkippedWindows > 0 {
+		parts = append(parts, fmt.Sprintf("%d window(s) skipped because the newest message alone was too large to read", query.SkippedWindows))
+	}
+	if query.MissedSpans > 0 {
+		parts = append(parts, fmt.Sprintf("%d stretch(es) of time in which messages may have been missed, because its source returns only its newest messages", query.MissedSpans))
 	}
 	if query.FailedInARow > 0 {
 		parts = append(parts, fmt.Sprintf("its last %d run(s) failed", query.FailedInARow))

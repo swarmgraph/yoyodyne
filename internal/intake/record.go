@@ -236,6 +236,13 @@ type Line struct {
 	Until      time.Time `json:"until,omitzero"`
 	NextWindow Seconds   `json:"next_window,omitempty"`
 	Skipped    bool      `json:"skipped,omitempty"`
+	// For a query whose source returns only its newest messages: the count
+	// this call asked for, the count the next call asks for, and, on a window
+	// line, the stretch of it the answer did not reach, whose messages may
+	// have been missed (newest.go).
+	Count     int     `json:"count,omitempty"`
+	NextCount int     `json:"next_count,omitempty"`
+	Missed    *Window `json:"missed,omitempty"`
 
 	// A message line holds the message; a returned line holds its key, its
 	// number, and the digest of its text where that changed. A reader's line
@@ -393,6 +400,14 @@ type QueryState struct {
 	LastFailureKind Failure
 	// Skipped is every minute the query skipped as too large to read.
 	Skipped []Window
+	// For a query whose source returns only its newest messages: NextCount is
+	// the count the next call asks for, zero being the query's own count;
+	// SkippedWindows every window skipped because its newest message alone
+	// was too large to read; and Missed every stretch whose messages may have
+	// been missed because the source returned only its newest ones.
+	NextCount      int
+	SkippedWindows []Window
+	Missed         []MissedSpan
 	// Messages is how many messages the query recorded first, and Ignored how
 	// many of those were ignored because their sender is not listed.
 	Messages int
@@ -416,6 +431,13 @@ type QueryState struct {
 type Window struct {
 	From  time.Time `json:"from"`
 	Until time.Time `json:"until"`
+}
+
+// MissedSpan is a stretch of time whose messages may have been missed, with
+// the count that was asked for.
+type MissedSpan struct {
+	Window
+	Count int
 }
 
 // State is everything the record holds, folded.
@@ -486,11 +508,23 @@ func (s *State) apply(line Line) {
 			query.ReadUpTo = line.Until
 		}
 		query.NextWindow = line.NextWindow.Duration()
-		if line.Skipped {
+		if line.NextCount > 0 {
+			query.NextCount = line.NextCount
+		}
+		switch {
+		case line.Skipped && line.Count > 0:
+			query.SkippedWindows = append(query.SkippedWindows, Window{From: line.From, Until: line.Until})
+		case line.Skipped:
 			query.Skipped = append(query.Skipped, Window{From: line.From, Until: line.Until})
+		}
+		if line.Missed != nil {
+			query.Missed = append(query.Missed, MissedSpan{Window: *line.Missed, Count: line.Count})
 		}
 	case KindNarrowed:
 		query.NextWindow = line.NextWindow.Duration()
+		if line.NextCount > 0 {
+			query.NextCount = line.NextCount
+		}
 	case KindMessage:
 		if line.Message == nil {
 			return
