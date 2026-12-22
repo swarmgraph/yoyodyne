@@ -11,6 +11,8 @@ package checks
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
 // LiveCheckTimeLimit is how long one live check may run.
@@ -84,11 +87,11 @@ func RunLiveCheck(ctx context.Context, runner execution.ProcessRunner, check Liv
 	// A folder of the check's own, made fresh and removed afterwards, so
 	// whatever it writes beside itself is gone with it and two checks never
 	// share one.
-	folder, err := os.MkdirTemp("", "yoyo-live-check-")
+	folder, remove, err := liveCheckFolder()
 	if err != nil {
 		return LiveCheckResult{Outcome: LiveCheckFailed, Detail: fmt.Sprintf("could not make a temporary folder for the live check: %v", err)}
 	}
-	defer os.RemoveAll(folder)
+	defer remove()
 
 	environment := execution.ExplicitEnvironment(nil)
 	environment = append(environment, "TMPDIR="+folder, LiveCheckCommitVariable+"="+check.Commit)
@@ -114,6 +117,38 @@ func RunLiveCheck(ctx context.Context, runner execution.ProcessRunner, check Liv
 		detail += "; it printed: " + said
 	}
 	return LiveCheckResult{Outcome: LiveCheckFailed, Detail: detail}
+}
+
+// liveCheckFolder makes a folder of the check's own in the system temporary
+// folder, through the pinned root every harness write in it goes through, and
+// returns its path and what removes it through the same root.
+func liveCheckFolder() (string, func(), error) {
+	temporary, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		return "", nil, fmt.Errorf("find the temporary folder: %w", err)
+	}
+	root, err := repowrite.OpenPinnedRoot(temporary)
+	if err != nil {
+		return "", nil, fmt.Errorf("open the temporary folder: %w", err)
+	}
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		root.Close()
+		return "", nil, err
+	}
+	directory := "yoyo-live-check-" + hex.EncodeToString(suffix)
+	created, err := root.CreateDirectory(directory)
+	if err != nil {
+		root.Close()
+		return "", nil, err
+	}
+	created.Close()
+	remove := func() {
+		// Best effort: what is left is one folder of the check's own.
+		_ = root.RemoveAll(directory)
+		_ = root.Close()
+	}
+	return filepath.Join(temporary, directory), remove, nil
 }
 
 func lastBytes(text string, limit int) string {
