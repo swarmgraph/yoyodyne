@@ -4290,14 +4290,25 @@ pulling:
 		// (boundContinuation). Should it go on after all, the promotion lease
 		// and the replay keep the two changes apart, as they always do.
 		flight := newInFlight(pull.Protected)
+		//
+		// A run epic mode holds, because its item is in none of the epics the
+		// operator named, keeps no epic member from starting over the files they
+		// share (takeOutsideEpics).
+		takeRun := func(id string, run runstate.State) {
+			if pausedForEpic(run) && pull.MayStart.refuseContinuing(run) != nil {
+				flight.takeOutsideEpics(read.items[id], run.RunID)
+				return
+			}
+			flight.take(read.items[id], run.RunID)
+		}
 		for id, run := range occupied {
 			if _, unrecorded := run.CurrentUnrecordedContinuations(); unrecorded {
 				continue
 			}
-			flight.take(read.items[id], run.RunID)
+			takeRun(id, run)
 		}
 		for id, run := range waitingRuns {
-			flight.take(read.items[id], run.RunID)
+			takeRun(id, run)
 		}
 		// Which developer slots are free, in the order this pull fills them: the
 		// slots that prefer a label first, so labelled work is pulled into the slot
@@ -4376,7 +4387,7 @@ pulling:
 
 			// Only an item that was actually held back carries the first half of
 			// this; the second is whatever this pull passed over ahead of it.
-			ordering := sequencing{after: sequencedEarlier[entry.ID], ahead: append([]string(nil), sequenced...)}
+			ordering := sequencing{after: sequencedEarlier[entry.ID], ahead: append([]string(nil), sequenced...), pastHeld: flight.pastHeld(read.items[entry.ID])}
 			delete(sequencedEarlier, entry.ID)
 
 			index := len(schedule.Started)

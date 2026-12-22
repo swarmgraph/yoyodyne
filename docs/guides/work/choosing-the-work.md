@@ -262,7 +262,8 @@ thirteen in the same order, and a test fails when the two lists differ:
 3. **A race with work in flight** withholds an item that shares an epic
    decomposition or files with a run in flight, and releases it at the first
    pull after that run ends. Files alone never hold a priority-0 item behind a
-   run over less urgent work.
+   run over less urgent work, nor an epic member behind a run waiting because
+   its item is in none of the epics you named.
 4. **A conversation executor** withholds an item whose `executor` names a
    persona conversation from every developer run; nothing clears it, and what
    moves the item is somebody opening the conversation it names.
@@ -421,7 +422,12 @@ store's listing of incomplete runs and the running line of `yoyo status` are
 built on, so a run the guard holds an item behind is a run that line lists — or,
 for a run paused on work its item waits on, the paused line beneath it: such a
 run still holds its epic and its files, because its change is still in its
-worktree, and it holds no developer slot. A run
+worktree, and it holds no developer slot. A run waiting because its item is in
+none of the epics you named is the exception for files: nothing carries it on
+until you add the item or turn epic mode off, so it holds no epic member back
+over a file they share, and is brought up to date with the member's change when
+it lands
+([which epics the factory works on](../epic-mode/which-epics-the-factory-works-on.md)). A run
 whose status is succeeded, failed, cancelled, or timed out is a record of its
 item and holds neither a developer slot nor the epic, whatever branch or pull
 request it left behind and whatever a person has yet to decide about it. And the slot a

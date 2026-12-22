@@ -25,7 +25,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/surface"
 )
 
 // maxEpicReasonBytes bounds why a record could not be read, which names the file.
@@ -361,12 +363,13 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 	}
 	epics.documentsHeld = standing.DocumentsHeld
 	facts := epicFacts{
-		record:   record,
-		view:     view,
-		items:    make(map[string]beads.WorkItem, len(listed)),
-		readable: listedErr == nil,
-		running:  map[string]bool{},
-		ready:    map[string]bool{},
+		record:    record,
+		view:      view,
+		items:     make(map[string]beads.WorkItem, len(listed)),
+		readable:  listedErr == nil,
+		running:   map[string]bool{},
+		ready:     map[string]bool{},
+		protected: sources.Protected,
 	}
 	for _, item := range listed {
 		facts.items[item.ID] = item
@@ -462,7 +465,7 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 			if run.waitingForEpic && !facts.inside(run.WorkItemID) {
 				stopped[run.WorkItemID] = true
 				epics.Problems = append(epics.Problems, fmt.Sprintf("%s has stopped before its next step because it is not in an epic you named. Its work is kept.",
-					facts.name(run.WorkItemID, run.Title)))
+					facts.name(run.WorkItemID, run.Title))+facts.sharedWithMembers(run.WorkItemID))
 			}
 		}
 	}
@@ -566,6 +569,9 @@ type epicFacts struct {
 	readable bool
 	running  map[string]bool
 	ready    map[string]bool
+	// protected is the paths no developer run may write unless its item grants
+	// them, so a file both items only answer to is not read as shared (writable).
+	protected protectedpath.Set
 }
 
 func (f epicFacts) inside(id string) bool {
@@ -709,6 +715,51 @@ func (f epicFacts) waitsOutside() []string {
 		}
 	}
 	return says
+}
+
+// sharedWithMembers says, for a run epic mode holds, each unfinished member of
+// an open epic that names files the held item names too, and which files: the
+// scheduler starts such a member past the held run rather than behind it, and
+// the held run is brought up to date with the member's change when it goes on
+// (orchestrator's takeOutsideEpics). Files are read as the scheduler reads them
+// (protectedpath.Set.Writable), so a design both items answer to is not one.
+// It is empty where the item shares no file with any member.
+func (f epicFacts) sharedWithMembers(id string) string {
+	held := f.writable(f.items[id])
+	if len(held) == 0 {
+		return ""
+	}
+	var said []string
+	seen := map[string]bool{id: true}
+	for _, epic := range f.record.Epics {
+		if !epic.Open() {
+			continue
+		}
+		for _, member := range f.view.Items(epic) {
+			if seen[member] || f.done(member) {
+				continue
+			}
+			seen[member] = true
+			if shared := surface.AllShared(f.writable(f.items[member]), held); len(shared) > 0 {
+				said = append(said, fmt.Sprintf("%s, in epic %s, over %s", f.name(member, ""), f.name(epic.WorkItemID, ""), strings.Join(shared, ", ")))
+			}
+		}
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return " It shares files with " + strings.Join(said, "; and with ") +
+		". Each of those starts without waiting for it, and it is brought up to date with their changes when it goes on." + f.toAdd(id)
+}
+
+// writable is the files an item's run could change, as the scheduler reads them.
+// The texts are the ones a grant is honoured from (orchestrator's grantEvidence).
+func (f epicFacts) writable(item beads.WorkItem) []string {
+	named := surface.Of(item)
+	if len(named) == 0 {
+		return nil
+	}
+	return f.protected.Writable(named, protectedpath.Grants(item.Title, item.Description, item.Design, item.AcceptanceCriteria))
 }
 
 // toAdd is the commands that add an item, in words, and nothing where none would.

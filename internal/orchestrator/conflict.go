@@ -53,7 +53,6 @@ package orchestrator
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -145,6 +144,9 @@ type inFlight struct {
 type takenSurfaces struct {
 	by    holder
 	paths []string
+	// outsideEpics is a run waiting for its epic whose item is outside every
+	// epic the operator named (takeOutsideEpics).
+	outsideEpics bool
 }
 
 func newInFlight(protected protectedpath.Set) *inFlight {
@@ -166,17 +168,7 @@ func (f *inFlight) writableSurfaces(item beads.WorkItem) []string {
 	if len(paths) == 0 {
 		return nil
 	}
-	refused := f.protected.Refused(paths, protectedpath.Grants(grantEvidence(item)...))
-	if len(refused) == 0 {
-		return paths
-	}
-	writable := make([]string, 0, len(paths))
-	for _, candidate := range paths {
-		if !slices.Contains(refused, candidate) {
-			writable = append(writable, candidate)
-		}
-	}
-	return writable
+	return f.protected.Writable(paths, protectedpath.Grants(grantEvidence(item)...))
 }
 
 // take records a run over an item as work in flight, so nothing that would race
@@ -203,6 +195,24 @@ func (f *inFlight) take(item beads.WorkItem, run string) {
 	}
 	if paths := f.writableSurfaces(item); len(paths) > 0 {
 		f.taken = append(f.taken, takenSurfaces{by: by, paths: paths})
+	}
+}
+
+// takeOutsideEpics records a run that epic mode is holding: it waits for its
+// epic and its item is in none of the epics the operator named, so nothing
+// carries it on until he adds the item or turns epic mode off. It still holds
+// its epic relations as take records them, but its files hold back nothing
+// (against): an epic member is the only work that may start while epic mode is
+// on, and a wait behind a run nothing will carry on lasts until a person acts.
+// The member starts and lands first. The held run, once it may go on, finds its
+// target moved at its promotion and is brought up to date with the member's
+// change there, with fresh checks and a fresh review, as any run is whose target
+// moved (pastHeld names that to the member's selection).
+func (f *inFlight) takeOutsideEpics(item beads.WorkItem, run string) {
+	before := len(f.taken)
+	f.take(item, run)
+	if len(f.taken) > before {
+		f.taken[len(f.taken)-1].outsideEpics = true
 	}
 }
 
@@ -243,7 +253,7 @@ func (f *inFlight) against(item beads.WorkItem) (conflict, bool) {
 		return conflict{}, false
 	}
 	for _, taken := range f.taken {
-		if taken.by.item == id || outranks(item, taken.by) {
+		if taken.by.item == id || taken.outsideEpics || outranks(item, taken.by) {
 			continue
 		}
 		if shared, races := surface.Shared(mine, taken.paths); races {
@@ -251,6 +261,26 @@ func (f *inFlight) against(item beads.WorkItem) (conflict, bool) {
 		}
 	}
 	return conflict{}, false
+}
+
+// pastHeld is each run epic mode is holding that shares files with the item,
+// with the first file they share: the runs against let the item start past.
+func (f *inFlight) pastHeld(item beads.WorkItem) []conflict {
+	id := strings.TrimSpace(item.ID)
+	mine := f.writableSurfaces(item)
+	if len(mine) == 0 {
+		return nil
+	}
+	var past []conflict
+	for _, taken := range f.taken {
+		if !taken.outsideEpics || taken.by.item == id {
+			continue
+		}
+		if shared, races := surface.Shared(mine, taken.paths); races {
+			past = append(past, conflict{With: taken.by, Over: "the surface " + shared})
+		}
+	}
+	return past
 }
 
 // outranks is whether a candidate is started over a surface it shares with a
@@ -302,6 +332,9 @@ type sequencing struct {
 	// them. The order is chosen rather than departed from: the queue is still
 	// read top to bottom, and what moved is only what was startable now.
 	ahead []string
+	// pastHeld is the runs epic mode is holding outside the named epics that
+	// share files with this item, which it was started past (takeOutsideEpics).
+	pastHeld []conflict
 }
 
 // reason is what the selection records about having been sequenced. It is
@@ -323,6 +356,9 @@ func (s sequencing) reason() string {
 			fmt.Fprintf(&said, ", and %d further", further)
 		}
 		said.WriteString(") were held back at this pull to keep them from racing work already in flight, so this was pulled in their place.")
+	}
+	for _, held := range s.pastHeld {
+		fmt.Fprintf(&said, " It was started although %s shares %s with it, because that run waits until its item is in an epic the operator named; it is brought up to date with this change when it may go on.", held.With, held.Over)
 	}
 	return said.String()
 }

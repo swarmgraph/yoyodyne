@@ -262,6 +262,17 @@ so does one put back to be brought up to date with its target branch. A watching
 `yoyo work` session, or whatever was carrying the run, goes on with the same run
 once its item is added or joins, or epic mode is turned off, when a developer slot is free.
 
+Such a waiting run holds back no member of an open epic over the files they
+would both change. The scheduler starts the member anyway, and the member's
+recorded reason for being chosen names the waiting run and the file they share.
+The member usually lands first, and the waiting run, once it may go on, finds
+its target branch moved when it comes to land: its change is brought up to date
+with the member's, checked again and reviewed again before it lands, as any
+change is whose target moved. `yoyo status` says, on the line for the waiting
+run, each unfinished member it shares files with, the epic it is in, which
+files, and the command that adds the waiting item to that epic, so you can
+choose to let it go on sooner.
+
 - A run that resolves a conflict with the team's branch waits the same way. The
   update asks about it at each check, and no further round is spent. If either
   branch moves meanwhile, its merge could not land: the run is ended, and the

@@ -102,7 +102,8 @@ thirteen in the same order, and a test fails when the two lists differ:
 3. **A race with work in flight** withholds an item that shares an epic
    decomposition or files with a run in flight, and releases it at the first
    pull after that run ends. Files alone never hold a priority-0 item behind a
-   run over less urgent work.
+   run over less urgent work, nor an epic member behind a run waiting because
+   its item is in none of the epics you named.
 4. **A conversation executor** withholds an item whose `executor` names a
    persona conversation from every developer run; nothing clears it, and what
    moves the item is somebody opening the conversation it names.
