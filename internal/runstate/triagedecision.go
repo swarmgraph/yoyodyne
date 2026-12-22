@@ -370,26 +370,8 @@ func (d TriageDecision) Validate() error {
 	case len(waitsOn) > MaxTriageDecisionSupersededBytes:
 		problems = append(problems, fmt.Errorf("the item waited on is %d bytes, limit is %d", len(waitsOn), MaxTriageDecisionSupersededBytes))
 	}
-	switch {
-	case d.EscalatedTo == "" && d.OperatorReason == "" && d.Hand == "":
-	case d.Decision != TriageDecisionEscalate:
-		problems = append(problems, fmt.Errorf("only a %q decision names whom it escalates to, and this one is %q", TriageDecisionEscalate, d.Decision))
-	case d.EscalatedTo != "" && d.OperatorReason != "":
-		problems = append(problems, fmt.Errorf("an escalation to the %s carries no operator reason; that is for an escalation to the operator", d.EscalatedTo.Title()))
-	case d.EscalatedTo != "" && d.Hand != "":
-		problems = append(problems, fmt.Errorf("an escalation to the %s carries no hand; that is for her own decision handed to the operator's keyboard", d.EscalatedTo.Title()))
-	case d.OperatorReason != "" && d.Hand != "":
-		problems = append(problems, errors.New("an escalation gives the operator a reason of his own or hands him her decision, and this one does both"))
-	case d.Hand != "":
-		if err := d.Hand.CheckStored(); err != nil {
-			problems = append(problems, err)
-		}
-	case d.EscalatedTo != "" && !slices.Contains(ownership.EscalatesTo(domain.RoleDevelopmentManager), d.EscalatedTo):
-		problems = append(problems, fmt.Errorf("%q is not a role triage escalates to", d.EscalatedTo))
-	case d.OperatorReason != "":
-		if err := d.OperatorReason.Check(); err != nil {
-			problems = append(problems, err)
-		}
+	if err := escalationProblems(d.Decision, d.EscalatedTo, d.OperatorReason, d.Hand); err != nil {
+		problems = append(problems, err)
 	}
 	if d.Replaces != nil {
 		if err := d.Replaces.validate(); err != nil {
@@ -400,6 +382,31 @@ func (d TriageDecision) Validate() error {
 		problems = append(problems, errors.New("a triage decision records when it was made"))
 	}
 	return errors.Join(problems...)
+}
+
+// escalationProblems refuses whom a decision escalates to where the decision is
+// not an escalation, or names more than one of a role, the operator's reason
+// and the hand, or names one that is not on its closed list. The item's triage
+// record and the run's record hold a decision to the same rule.
+func escalationProblems(decision string, to domain.AgentRole, reason ownership.OperatorReason, hand ownership.HandNeed) error {
+	switch {
+	case to == "" && reason == "" && hand == "":
+	case strings.TrimSpace(decision) != TriageDecisionEscalate:
+		return fmt.Errorf("only a %q decision names whom it escalates to, and this one is %q", TriageDecisionEscalate, decision)
+	case to != "" && reason != "":
+		return fmt.Errorf("an escalation to the %s carries no operator reason; that is for an escalation to the operator", to.Title())
+	case to != "" && hand != "":
+		return fmt.Errorf("an escalation to the %s carries no hand; that is for her own decision handed to the operator's keyboard", to.Title())
+	case reason != "" && hand != "":
+		return errors.New("an escalation gives the operator a reason of his own or hands him her decision, and this one does both")
+	case hand != "":
+		return hand.CheckStored()
+	case to != "" && !slices.Contains(ownership.EscalatesTo(domain.RoleDevelopmentManager), to):
+		return fmt.Errorf("%q is not a role triage escalates to", to)
+	case reason != "":
+		return reason.Check()
+	}
+	return nil
 }
 
 // Cite names the record itself, for an attribution that has to be checkable
