@@ -5275,7 +5275,9 @@ type State struct {
 	StopsDropped int       `json:"stops_dropped,omitempty"`
 	// StopDecisions is every decision recorded answering one of the run's stops,
 	// oldest first, each naming the stop it answers. It is written only by
-	// Store.RecordStopDecision, through a narrow update, and a whole save keeps
+	// Store.RecordStopDecision, for a role's decision, and
+	// Store.RecordHarnessClosure, for the harness's own closures, each through a
+	// narrow update, and a whole save keeps
 	// it as stored whatever the caller's copy says, so a recorded decision is
 	// never changed or removed (stopdecisionrecord.go). Absent on a run nobody
 	// has decided about on its own record.

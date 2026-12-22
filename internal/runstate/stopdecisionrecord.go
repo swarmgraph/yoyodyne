@@ -7,7 +7,9 @@ package runstate
 // stop of a run that has a run record: it passes the decision through
 // CheckStopDecision (stopdecision.go) and appends it to the run's own list of
 // decisions through the store's narrow update, so a save by the run's worker
-// never overwrites it. StandingStopDecision is the one function that reads which
+// never overwrites it. RecordHarnessClosure is its counterpart for the
+// harness's own closures of a stop, which are not decisions and are not checked
+// as one, written to the same list (section 3, points 4 and 5 of the design). StandingStopDecision is the one function that reads which
 // decision stands for a stop: the run's own list first, and the two older
 // records, the item's triage record and the docket's decision log, only for a
 // stop the run's list has no decision for. Every reader of a decision about a
@@ -33,6 +35,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
@@ -80,6 +83,36 @@ type RecordedStopDecision struct {
 	// naming none lapses; both only on a wait.
 	WaitsOn      string    `json:"waits_on,omitempty"`
 	RevisitAfter time.Time `json:"revisit_after,omitempty"`
+	// EscalatedTo, OperatorReason, Credential and Hand are whom an escalation
+	// goes to, as the item's triage record keeps them (TriageDecision): the role
+	// it goes to, or, where the operator is named, his closed-list reason with
+	// the credential it needs, or the hand her own decision is handed to. Only an
+	// escalation carries any of them, and an escalation to a role carries the
+	// role alone, so it never reads as one to the operator.
+	EscalatedTo    domain.AgentRole         `json:"escalated_to,omitempty"`
+	OperatorReason ownership.OperatorReason `json:"operator_reason,omitempty"`
+	Credential     *ownership.Credential    `json:"credential,omitempty"`
+	Hand           ownership.HandNeed       `json:"hand,omitempty"`
+	// Replaces is the re-run this decision took the place of before the harness
+	// started it, and what became of the allowance that re-run spent, as the
+	// item's triage record keeps it (TriageDecision.Replaces).
+	Replaces *TriageReplacement `json:"replaces,omitempty"`
+	// Harness marks a closure the harness recorded itself, by
+	// Store.RecordHarnessClosure, rather than a role's decision: the harness
+	// settling or taking on the stop, or closing the stop of a run in flight the
+	// development manager asked it to stop (section 3, points 4 and 5 of the
+	// decisions design). Its word is the harness's own, the one the docket's
+	// decision log keeps for the same closure, or TriageDecisionStop for that
+	// stopped run.
+	Harness bool `json:"harness,omitempty"`
+	// SupersededBy is the work item doing the stopped run's work instead, on the
+	// harness's closure of a run in flight that was stopped, where her decision
+	// named one.
+	SupersededBy string `json:"superseded_by,omitempty"`
+	// Landed is the work item a wait was on, on the harness's closure ending that
+	// wait because the item closed (triage.WaitLandedDecision). Like that closure
+	// in the log, it holds nothing.
+	Landed string `json:"landed,omitempty"`
 }
 
 // Answers reports whether this decision is about that stop.
@@ -96,9 +129,10 @@ func (d RecordedStopDecision) Validate() error {
 	if err := d.Stop.Validate(); err != nil {
 		problems = append(problems, err)
 	}
-	decision := strings.TrimSpace(d.Decision)
-	if !AnswersStop(decision) {
-		problems = append(problems, fmt.Errorf("%q is not a decision that answers a stop", d.Decision))
+	if d.Harness {
+		problems = append(problems, d.harnessClosureProblems()...)
+	} else {
+		problems = append(problems, d.roleDecisionProblems()...)
 	}
 	switch reason := strings.TrimSpace(d.Reason); {
 	case reason == "":
@@ -112,17 +146,27 @@ func (d RecordedStopDecision) Validate() error {
 	case len(by) > MaxTriageDecisionByBytes:
 		problems = append(problems, fmt.Errorf("who decided is %d bytes, limit is %d", len(by), MaxTriageDecisionByBytes))
 	}
-	switch conversation := strings.TrimSpace(d.Conversation); {
-	case conversation == "":
-		problems = append(problems, errors.New("a decision on a stop names the conversation it was recorded in"))
-	case len(conversation) > MaxTriageDecisionConversationBytes:
-		problems = append(problems, fmt.Errorf("the conversation is %d bytes, limit is %d", len(conversation), MaxTriageDecisionConversationBytes))
+	if len(strings.TrimSpace(d.Conversation)) > MaxTriageDecisionConversationBytes {
+		problems = append(problems, fmt.Errorf("the conversation is %d bytes, limit is %d", len(strings.TrimSpace(d.Conversation)), MaxTriageDecisionConversationBytes))
 	}
 	if d.Turn < 0 {
 		problems = append(problems, fmt.Errorf("turn %d is not a turn", d.Turn))
 	}
 	if d.DecidedAt.IsZero() {
 		problems = append(problems, errors.New("a decision on a stop records when it was made"))
+	}
+	return errors.Join(problems...)
+}
+
+// roleDecisionProblems is what a role's decision on a stop is refused for.
+func (d RecordedStopDecision) roleDecisionProblems() []error {
+	var problems []error
+	decision := strings.TrimSpace(d.Decision)
+	if !AnswersStop(decision) {
+		problems = append(problems, fmt.Errorf("%q is not a decision that answers a stop", d.Decision))
+	}
+	if strings.TrimSpace(d.Conversation) == "" {
+		problems = append(problems, errors.New("a decision on a stop names the conversation it was recorded in"))
 	}
 	if d.Attempts < 0 || (d.Attempts > 0 && decision != TriageDecisionRepair) {
 		problems = append(problems, fmt.Errorf("only a repair grants attempts, and this %q records %d", d.Decision, d.Attempts))
@@ -144,7 +188,72 @@ func (d RecordedStopDecision) Validate() error {
 			problems = append(problems, errors.New("a decision to look again does so after it was made"))
 		}
 	}
-	return errors.Join(problems...)
+	if err := escalationProblems(decision, d.EscalatedTo, d.OperatorReason, d.Hand); err != nil {
+		problems = append(problems, err)
+	}
+	if d.Credential != nil {
+		if err := ownership.CheckCredential(d.OperatorReason, d.Credential); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	if d.Replaces != nil {
+		if err := d.Replaces.validate(); err != nil {
+			problems = append(problems, err)
+		}
+		if by := strings.TrimSpace(d.Replaces.DecidedBy); len(by) > MaxTriageDecisionByBytes {
+			problems = append(problems, fmt.Errorf("who decided the replaced re-run is %d bytes, limit is %d", len(by), MaxTriageDecisionByBytes))
+		}
+	}
+	if strings.TrimSpace(d.SupersededBy) != "" {
+		problems = append(problems, errors.New("only the harness's closure of a run in flight that was stopped names the item doing its work instead"))
+	}
+	if strings.TrimSpace(d.Landed) != "" {
+		problems = append(problems, errors.New("only the harness's closure ending a wait names the item that landed"))
+	}
+	return problems
+}
+
+// harnessClosureProblems is what a closure the harness records itself is
+// refused for. Its word is the harness's own, carried as the word rather than
+// checked against a list, as the docket's decision log carries it
+// (triage.Closure.Decision), except that it is never a role's decision word:
+// the one exception is TriageDecisionStop, on the closure of a run in flight
+// the development manager asked to be stopped. It grants nothing, waits on
+// nothing and escalates to nobody.
+func (d RecordedStopDecision) harnessClosureProblems() []error {
+	var problems []error
+	decision := strings.TrimSpace(d.Decision)
+	switch {
+	case decision == "":
+		problems = append(problems, errors.New("a closure by the harness names what it did"))
+	case len(decision) > triage.MaxDecisionBytes:
+		problems = append(problems, fmt.Errorf("the closure's word is %d bytes, limit is %d", len(decision), triage.MaxDecisionBytes))
+	case decision != TriageDecisionStop && slices.Contains(TriageDecisionVocabulary(), decision):
+		problems = append(problems, fmt.Errorf("%q is a role's decision, and the harness records its own closures only", decision))
+	}
+	if d.Attempts != 0 || strings.TrimSpace(d.WaitsOn) != "" || !d.RevisitAfter.IsZero() {
+		problems = append(problems, errors.New("a closure by the harness grants no attempts and waits on nothing"))
+	}
+	if d.EscalatedTo != "" || d.OperatorReason != "" || d.Credential != nil || d.Hand != "" || d.Replaces != nil {
+		problems = append(problems, errors.New("a closure by the harness escalates to nobody and replaces no re-run"))
+	}
+	switch superseded := strings.TrimSpace(d.SupersededBy); {
+	case superseded == "":
+	case decision != TriageDecisionStop:
+		problems = append(problems, fmt.Errorf("only the closure of a run in flight that was stopped names the item doing its work instead, and this one is %q", decision))
+	case len(superseded) > MaxTriageDecisionSupersededBytes:
+		problems = append(problems, fmt.Errorf("the superseding item is %d bytes, limit is %d", len(superseded), MaxTriageDecisionSupersededBytes))
+	}
+	switch landed := strings.TrimSpace(d.Landed); {
+	case landed == "" && decision == triage.WaitLandedDecision:
+		problems = append(problems, fmt.Errorf("a %q closure names the item whose landing ended the wait", decision))
+	case landed == "":
+	case decision != triage.WaitLandedDecision:
+		problems = append(problems, fmt.Errorf("only a %q closure names the item that landed, and this one is %q", triage.WaitLandedDecision, decision))
+	case len(landed) > MaxTriageDecisionSupersededBytes:
+		problems = append(problems, fmt.Errorf("the landed item is %d bytes, limit is %d", len(landed), MaxTriageDecisionSupersededBytes))
+	}
+	return problems
 }
 
 // closure is the decision in the shape the docket's decision log keeps, so
@@ -162,6 +271,7 @@ func (d RecordedStopDecision) closure() triage.Closure {
 		ClosedAt:     d.DecidedAt,
 		WaitsOn:      d.WaitsOn,
 		RevisitAfter: d.RevisitAfter,
+		Landed:       d.Landed,
 	}
 }
 
@@ -226,6 +336,14 @@ type StopDecisionRecord struct {
 	Attempts     int
 	WaitsOn      string
 	RevisitAfter time.Time
+	// EscalatedTo, OperatorReason, Credential and Hand are whom an escalation
+	// goes to, and Replaces the re-run a decision took the place of, as the
+	// item's triage record keeps them (TriageDecision).
+	EscalatedTo    domain.AgentRole
+	OperatorReason ownership.OperatorReason
+	Credential     *ownership.Credential
+	Hand           ownership.HandNeed
+	Replaces       *TriageReplacement
 }
 
 // ErrNoRunRecord refuses recording a decision on the run's record for a run
@@ -271,6 +389,12 @@ func (s *Store) RecordStopDecision(ctx context.Context, record StopDecisionRecor
 		DecidedAt:    at.UTC(),
 		Attempts:     record.Attempts,
 		WaitsOn:      strings.TrimSpace(record.WaitsOn),
+
+		EscalatedTo:    record.EscalatedTo,
+		OperatorReason: record.OperatorReason,
+		Credential:     record.Credential,
+		Hand:           record.Hand,
+		Replaces:       record.Replaces,
 	}
 	if !record.RevisitAfter.IsZero() {
 		decision.RevisitAfter = record.RevisitAfter.UTC()
@@ -314,6 +438,108 @@ func (u StopDecisionRecorded) apply(state *State) (bool, error) {
 	}
 	decisions := make([]RecordedStopDecision, 0, len(state.StopDecisions)+1)
 	state.StopDecisions = append(append(decisions, state.StopDecisions...), u.Decision)
+	return true, nil
+}
+
+// HarnessStopClosure is one closure the harness records itself on the stop of
+// a run that has a run record (section 3, points 4 and 5 of the decisions
+// design): settling the stop or taking the work on, handing an escalation back,
+// ending a wait, or closing the stop of a run in flight the development manager
+// asked to be stopped. It is not a role's decision, so it is not checked as one
+// (CheckStopDecision): it names the stop it closes, and nothing about how the
+// run stood, because the harness closes a stop whatever has happened to the run
+// since, a run it continued included.
+type HarnessStopClosure struct {
+	RunID     string
+	Attempt   int
+	StoppedAt time.Time
+	// Decision is the harness's word for what it did, the one the docket's
+	// decision log keeps for the same closure, or TriageDecisionStop.
+	Decision  string
+	Reason    string
+	DecidedBy string
+	At        time.Time
+	// SupersededBy is the item doing the work instead, on the closure of a run
+	// stopped in flight; Landed the item whose closing ended a wait.
+	SupersededBy string
+	Landed       string
+}
+
+// RecordHarnessClosure records a closure of the harness's own on the stop it
+// names, onto the run's record, through the same narrow update a role's
+// decision is written through, and returns the decision standing for that stop
+// afterwards and whether this call recorded it. It stands or gives way as the
+// docket's decision log decides for the same closure (DocketStore.Close): a
+// closure taking the work on stands against a later decision by a role, and
+// one that holds nothing, such as handing an escalation back or ending a wait,
+// gives way to one (StopDecisionRecorded).
+func (s *Store) RecordHarnessClosure(ctx context.Context, closure HarnessStopClosure) (RecordedStopDecision, bool, error) {
+	runID := strings.TrimSpace(closure.RunID)
+	if runID == "" {
+		return RecordedStopDecision{}, false, errors.New("a closure by the harness names the run whose stop it closes")
+	}
+	id, err := NewStopDecisionID()
+	if err != nil {
+		return RecordedStopDecision{}, false, err
+	}
+	at := closure.At
+	if at.IsZero() {
+		at = time.Now()
+	}
+	decision := RecordedStopDecision{
+		ID:           id,
+		Stop:         StopBinding{Attempt: closure.Attempt, StoppedAt: closure.StoppedAt.UTC()},
+		Decision:     strings.TrimSpace(closure.Decision),
+		Reason:       strings.TrimSpace(closure.Reason),
+		DecidedBy:    strings.TrimSpace(closure.DecidedBy),
+		DecidedAt:    at.UTC(),
+		Harness:      true,
+		SupersededBy: strings.TrimSpace(closure.SupersededBy),
+		Landed:       strings.TrimSpace(closure.Landed),
+	}
+	written, err := s.Update(ctx, runID, HarnessClosureRecorded{Decision: decision})
+	if err != nil {
+		return RecordedStopDecision{}, false, err
+	}
+	stop, _ := written.stopOfBinding(decision.Stop)
+	standing, _ := written.StopDecisionOf(stop)
+	return standing, standing.ID == decision.ID, nil
+}
+
+// HarnessClosureRecorded appends one closure of the harness's own to the run's
+// list of decisions on its stops. It binds the closure to the stop it names as
+// the stored record keeps it, with the run's status and step as stored, and
+// refuses a stop the record does not keep. A decision still holding over the
+// stop that this closure does not supersede (triage.Closure.Supersedes) leaves
+// it unchanged, as Close leaves the docket's log.
+type HarnessClosureRecorded struct {
+	Decision RecordedStopDecision
+}
+
+func (u HarnessClosureRecorded) apply(state *State) (bool, error) {
+	decision := u.Decision
+	stop, found := state.stopOfBinding(decision.Stop)
+	if !found {
+		return false, StopNotRecordedError{RunID: state.RunID, Binding: decision.Stop}
+	}
+	decision.Stop = StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt, Status: state.Status, Step: state.Phase}
+	if err := decision.Validate(); err != nil {
+		return false, fmt.Errorf("record the harness's closure of run %s's stop: %w", state.RunID, err)
+	}
+	if standing, found := state.StopDecisionOf(stop); found {
+		if standing.ID == decision.ID {
+			return false, nil
+		}
+		held := standing.closure()
+		if held.Holds(decision.DecidedAt) && !decision.closure().Supersedes(held) {
+			return false, nil
+		}
+	}
+	if len(state.StopDecisions) >= MaxStopDecisions {
+		return false, fmt.Errorf("run %s already keeps %d decisions on its stops, the most a record keeps, and none is ever removed; nothing was recorded", state.RunID, MaxStopDecisions)
+	}
+	decisions := make([]RecordedStopDecision, 0, len(state.StopDecisions)+1)
+	state.StopDecisions = append(append(decisions, state.StopDecisions...), decision)
 	return true, nil
 }
 
@@ -379,6 +605,13 @@ func (s StandingStopDecision) TriageDecision() TriageDecision {
 		DecidedAt:    s.Decision.DecidedAt,
 		Rounds:       s.Decision.Attempts,
 		WaitsOn:      s.Decision.WaitsOn,
+
+		EscalatedTo:    s.Decision.EscalatedTo,
+		OperatorReason: s.Decision.OperatorReason,
+		Credential:     s.Decision.Credential,
+		Hand:           s.Decision.Hand,
+		Replaces:       s.Decision.Replaces,
+		SupersededBy:   s.Decision.SupersededBy,
 	}
 }
 
@@ -581,11 +814,7 @@ func unnamedDecisions(counters TriageCounters) []StandingStopDecision {
 		if strings.TrimSpace(decision.RunID) != "" {
 			continue
 		}
-		recorded := RecordedStopDecision{
-			Decision: decision.Decision, Reason: decision.Reason, DecidedBy: decision.DecidedBy,
-			Conversation: decision.Conversation, Turn: decision.Turn, DecidedAt: decision.DecidedAt,
-			Attempts: decision.Rounds, WaitsOn: decision.WaitsOn,
-		}
+		recorded := recordedOfTriageDecision(decision, StopBinding{})
 		unnamed = append(unnamed, StandingStopDecision{Decision: recorded, Source: StopDecisionOnItemRecord, Holds: true, item: decision, Rule: counters.Standing(decision.RunID)})
 	}
 	return unnamed
@@ -702,17 +931,29 @@ func itemDecisionFor(run State, stop RunStop, counters TriageCounters, from, unt
 	if !found || (!asBefore && !AnswersStop(decision.Decision)) || !within(decision.DecidedAt, from, until) {
 		return TriageDecision{}, RecordedStopDecision{}, false
 	}
-	return decision, RecordedStopDecision{
-		Stop:         StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt},
-		Decision:     decision.Decision,
-		Reason:       decision.Reason,
-		DecidedBy:    decision.DecidedBy,
-		Conversation: decision.Conversation,
-		Turn:         decision.Turn,
-		DecidedAt:    decision.DecidedAt,
-		Attempts:     decision.Rounds,
-		WaitsOn:      decision.WaitsOn,
-	}, true
+	return decision, recordedOfTriageDecision(decision, StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt}), true
+}
+
+// recordedOfTriageDecision is a decision the item's triage record keeps, in the
+// run record's shape, carrying everything that record keeps for it.
+func recordedOfTriageDecision(decision TriageDecision, stop StopBinding) RecordedStopDecision {
+	return RecordedStopDecision{
+		Stop:           stop,
+		Decision:       decision.Decision,
+		Reason:         decision.Reason,
+		DecidedBy:      decision.DecidedBy,
+		Conversation:   decision.Conversation,
+		Turn:           decision.Turn,
+		DecidedAt:      decision.DecidedAt,
+		Attempts:       decision.Rounds,
+		WaitsOn:        decision.WaitsOn,
+		EscalatedTo:    decision.EscalatedTo,
+		OperatorReason: decision.OperatorReason,
+		Credential:     decision.Credential,
+		Hand:           decision.Hand,
+		Replaces:       decision.Replaces,
+		SupersededBy:   decision.SupersededBy,
+	}
 }
 
 // stopKeys are the docket keys a stop of a run is listed under.
@@ -754,6 +995,7 @@ func decisionOfClosure(closure triage.Closure, stop RunStop) RecordedStopDecisio
 		DecidedAt:    closure.ClosedAt,
 		WaitsOn:      closure.WaitsOn,
 		RevisitAfter: closure.RevisitAfter,
+		Landed:       closure.Landed,
 	}
 }
 
