@@ -31,6 +31,10 @@
 (function () {
   "use strict";
 
+  // The address this page and its readings sit under (page-address.js).
+  // A document's page is documents/<id>, one folder below it.
+  var root = pageAddress.root(window.location && window.location.pathname, 1);
+
   var storageKey = "yoyo-dashboard-token";
 
   var page = document.getElementById("page");
@@ -40,7 +44,7 @@
   var switchToken = document.getElementById("switch-token");
 
   // The id is the last part of this page's own address.
-  var id = decodeURIComponent(window.location.pathname.replace(/^\/documents\//, ""));
+  var id = decodeURIComponent(window.location.pathname.slice(window.location.pathname.lastIndexOf("/") + 1));
 
   function text(element, words) {
     document.getElementById(element).textContent = words;
@@ -96,7 +100,7 @@
   function read(current) {
     switchToken.removeAttribute("hidden");
     show("loading");
-    fetch("/api/documents/" + encodeURIComponent(id), {
+    fetch(root + "api/documents/" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
     })
@@ -159,7 +163,7 @@
     if (parent.address) {
       line.appendChild(document.createTextNode("Part of: "));
       var a = document.createElement("a");
-      a.setAttribute("href", parent.address);
+      a.setAttribute("href", pageAddress.under(root, parent.address));
       a.textContent = parent.title || parent.id;
       line.appendChild(a);
       line.setAttribute("data-parent", "linked");
@@ -411,7 +415,7 @@
     if (!address) {
       return null;
     }
-    return { href: address + fragment, outside: false };
+    return { href: pageAddress.under(root, address) + fragment, outside: false };
   }
 
   // link is the element a link token opens: an a where it leads somewhere the
