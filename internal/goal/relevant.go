@@ -40,11 +40,25 @@ func (s Set) ResolveRelevant(named []string) ([]string, error) {
 		}
 		reference := strings.TrimSpace(name)
 		if attribution.Resolved() {
-			reference = attribution.Goal.Reference()
+			reference = relevantReference(attribution.Goal)
 		}
 		resolved = append(resolved, reference)
 	}
 	return resolved, nil
+}
+
+// relevantReference is what the stored list carries for one resolved goal: its
+// Reference where that fits within MaxStatementBytes, and the identity alone
+// where a goal carrying one is stated in more words than that. Every entry of
+// the list is held to that bound again when the tracker writes it
+// (ValidateRelevant), so the full words of a long goal would have the whole
+// list refused; the identity is all an entry needs to resolve.
+func relevantReference(g Goal) string {
+	reference := g.Reference()
+	if g.Identity != "" && len(reference) > MaxStatementBytes {
+		return "[" + g.Identity + "]"
+	}
+	return reference
 }
 
 // DescribeRelevant resolves identities for readers without dropping claims that
