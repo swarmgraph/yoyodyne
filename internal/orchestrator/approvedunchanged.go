@@ -75,7 +75,7 @@ func (a *activeRun) completeUnchanged(ctx context.Context) (Outcome, error) {
 			return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("close the work item an approved run with no file changes finished: %w", err)), runstate.StatusFailed)
 		}
 		a.outcome.WorkItemClosed = true
-		a.closeDocketWithItem("closed by run " + a.state.RunID + ", approved with no file changes")
+		a.state = p.closeDocketWithItem(a.state, "closed by run "+a.state.RunID+", approved with no file changes")
 	} else {
 		var settleErr error
 		if !decided {

@@ -276,7 +276,7 @@ func (a *activeRun) completeEnvironmentsConfirmed(ctx context.Context) (Outcome,
 		return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("close the work item whose environments' tests passed at the target's head: %w", err)), runstate.StatusFailed)
 	}
 	a.outcome.WorkItemClosed = true
-	a.closeDocketWithItem("closed by run " + a.state.RunID + ", whose environments' tests passed at the target's head")
+	a.state = p.closeDocketWithItem(a.state, "closed by run "+a.state.RunID+", whose environments' tests passed at the target's head")
 	a.recordPrice()
 	ended, err := p.Store.Update(context.WithoutCancel(ctx), a.state.RunID, runstate.EnvironmentsConfirmedCompleted{At: p.clock().Now()})
 	if err != nil {
