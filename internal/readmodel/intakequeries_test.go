@@ -19,6 +19,34 @@ type fakeIntakeRecord struct {
 
 func (f fakeIntakeRecord) Read() (intake.State, error) { return f.state, f.err }
 
+// A query whose source returns only its newest messages has the stretches it
+// may have missed, and the windows it skipped, counted beside skipped minutes.
+func TestStatusCountsANewestMessagesQuerysMissedStretchesAndSkippedWindows(t *testing.T) {
+	readUpTo := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
+	span := intake.Window{From: readUpTo, Until: readUpTo.Add(40 * time.Minute)}
+	state := intake.State{Messages: map[string]*intake.Recorded{}, Queries: map[string]*intake.QueryState{
+		"history": {ReadUpTo: readUpTo, Messages: 3,
+			Missed:         []intake.MissedSpan{{Window: span, Count: 20}, {Window: span, Count: 20}},
+			SkippedWindows: []intake.Window{span}},
+	}}
+	counted, problem := ReadIntakeQueries(fakeIntakeRecord{state: state})
+	if problem != "" || counted == nil || len(counted.Queries) != 1 {
+		t.Fatalf("ReadIntakeQueries() = %+v, %q", counted, problem)
+	}
+	if history := counted.Queries[0]; history.MissedSpans != 2 || history.SkippedWindows != 1 || history.SkippedMinutes != 0 {
+		t.Fatalf("history = %+v", history)
+	}
+	rendered := Standing{IntakeQueries: counted}.RenderIntakeQueries()
+	for _, want := range []string{"2 stretch(es) of time in which messages may have been missed, because its source returns only its newest messages", "1 window(s) skipped because the newest message alone was too large to read"} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("status does not say %q:\n%s", want, rendered)
+		}
+	}
+	if strings.Contains(rendered, "minute(s) skipped") {
+		t.Errorf("status counts a skipped window as a skipped minute:\n%s", rendered)
+	}
+}
+
 func TestStatusCountsEachIntakeQuerysSkippedMinutesAndShowsNoMessageContent(t *testing.T) {
 	readUpTo := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
 	state := intake.State{

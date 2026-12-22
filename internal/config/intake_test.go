@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -175,9 +176,17 @@ func TestTheIntakeSectionIsRefusedInPlainWords(t *testing.T) {
 		{"no tool", intakeWith(t, "tool: slack.search", ""), []string{"names no tool"}},
 		{"no since argument", intakeWith(t, "since_argument: after", ""), []string{"names no since_argument", "one time window at a time", "window's start"}},
 		{"no until argument", intakeWith(t, "until_argument: before", ""), []string{"names no until_argument", "window's end"}},
-		{"neither time argument", strings.Replace(intakeWith(t, "since_argument: after", ""), "      until_argument: before\n", "", 1), []string{"names neither since_argument nor until_argument"}},
+		{"neither time argument", strings.Replace(intakeWith(t, "since_argument: after", ""), "      until_argument: before\n", "", 1), []string{"names neither since_argument and until_argument nor count_argument"}},
 		{"one argument for both ends", intakeWith(t, "until_argument: before", "until_argument: after"), []string{`"after" as both`}},
-		{"a literal for a filled argument", intakeWith(t, "arguments: {query: in-bugs, channels: [bugs, support]}", "arguments: {query: in-bugs, after: '0'}"), []string{`sets "after"`, "fills with the time window"}},
+		{"a literal for a filled argument", intakeWith(t, "arguments: {query: in-bugs, channels: [bugs, support]}", "arguments: {query: in-bugs, after: '0'}"), []string{`sets "after"`, "fills in itself"}},
+		{"a count argument beside a time window", intakeWith(t, "items: messages", "items: messages\n      count_argument: limit"), []string{"names count_argument and also since_argument or until_argument", "never both"}},
+		{"a count argument beside one time argument", newestWith(t, "count_argument: limit", "count_argument: limit\n      until_argument: before"), []string{"names count_argument and also since_argument or until_argument"}},
+		{"a count with no count argument", intakeWith(t, "items: messages", "items: messages\n      count: 20"), []string{"sets count but names no count_argument"}},
+		{"a count of zero", newestWith(t, "count: 50", "count: 0"), []string{"intake.queries.slack-bugs.count is 0", "a whole number from 1 to 200, and 20 where it is left out"}},
+		{"a count over 200", newestWith(t, "count: 50", "count: 201"), []string{"count is 201", "from 1 to 200"}},
+		{"a negative count", newestWith(t, "count: 50", "count: -1"), []string{"count is -1"}},
+		{"a count that is not a whole number", newestWith(t, "count: 50", "count: 2.5"), []string{"count is not a whole number", "from 1 to 200"}},
+		{"a literal for the count argument", newestWith(t, "arguments: {query: in-bugs, channels: [bugs, support]}", "arguments: {query: in-bugs, limit: 5}"), []string{`sets "limit"`, "fills in itself"}},
 		{"no senders and no anyone", intakeWith(t, "senders: [U123, U456]", ""), []string{"lists no senders and does not say anyone: true"}},
 		{"an empty senders list", intakeWith(t, "senders: [U123, U456]", "senders: []"), []string{"lists no senders and does not say anyone: true"}},
 		{"anyone: false and no senders", intakeWith(t, "senders: [U123, U456]", "anyone: false"), []string{"lists no senders and does not say anyone: true"}},
@@ -217,6 +226,80 @@ func TestTheIntakeSectionIsRefusedInPlainWords(t *testing.T) {
 				t.Errorf("%s: Decode() error = %v, want it to say %q", test.name, err, want)
 			}
 		}
+	}
+}
+
+// newestProject is the example query read from a source that can return only
+// its newest messages: count_argument in place of the time window's two
+// arguments.
+func newestProject(t *testing.T) string {
+	t.Helper()
+	project := strings.Replace(intakeProject, "      since_argument: after\n      until_argument: before\n", "      count_argument: limit\n      count: 50\n", 1)
+	if project == intakeProject {
+		t.Fatal("the example query has no time window to replace")
+	}
+	return project
+}
+
+// newestWith is newestProject with one line replaced, or removed where with
+// is empty.
+func newestWith(t *testing.T, line, with string) string {
+	t.Helper()
+	project := newestProject(t)
+	old := "      " + line + "\n"
+	if !strings.Contains(project, old) {
+		t.Fatalf("the newest-messages query has no line %q", line)
+	}
+	if with != "" {
+		with = "      " + with + "\n"
+	}
+	return strings.Replace(project, old, with, 1)
+}
+
+// A query may name a source that can return only its newest messages, by
+// count_argument in place of the time window's two arguments, with the count
+// it names or 20 where it names none.
+func TestAnIntakeQueryMayNameASourceWithNoTimeWindow(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := Decode(strings.NewReader(newestProject(t)))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	query := cfg.Intake.Queries["slack-bugs"]
+	if !query.Newest() || query.CountArgument != "limit" || query.AskCount() != 50 || query.SinceArgument != "" || query.UntilArgument != "" {
+		t.Fatalf("query = %#v, want a newest-messages query asking for 50 under limit", query)
+	}
+	unset, err := Decode(strings.NewReader(newestWith(t, "count: 50", "")))
+	if err != nil {
+		t.Fatalf("Decode() with no count error = %v", err)
+	}
+	if query := unset.Intake.Queries["slack-bugs"]; query.Count != 0 || query.AskCount() != DefaultIntakeCount || DefaultIntakeCount != 20 {
+		t.Fatalf("query with no count = count %d, asks %d; want none written and 20 asked", query.Count, query.AskCount())
+	}
+	for _, bound := range []int{MinimumIntakeCount, MaximumIntakeCount} {
+		cfg, err := Decode(strings.NewReader(newestWith(t, "count: 50", "count: "+strconv.Itoa(bound))))
+		if err != nil {
+			t.Fatalf("count %d: Decode() error = %v", bound, err)
+		}
+		if got := cfg.Intake.Queries["slack-bugs"].AskCount(); got != bound {
+			t.Fatalf("count %d: asks %d", bound, got)
+		}
+	}
+	// A query with a time window is read as it always was.
+	window, err := Decode(strings.NewReader(intakeProject))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	if query := window.Intake.Queries["slack-bugs"]; query.Newest() || query.Count != 0 {
+		t.Fatalf("the time-window query = %#v, want no count", query)
+	}
+	encoded, err := json.Marshal(window.Intake)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "count") {
+		t.Fatalf("a query with a time window serializes a count: %s", encoded)
 	}
 }
 

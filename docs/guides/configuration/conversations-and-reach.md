@@ -561,8 +561,12 @@ Loading refuses, saying what is wrong in plain words:
 
 - a `tool` that is not declared under `mcp` as `read`, because a query runs
   with nobody watching and must change nothing outside the harness;
-- a query without both `since_argument` and `until_argument`, or naming one
-  argument for both, or setting either among its literal `arguments`;
+- a query without both `since_argument` and `until_argument`, or
+  `count_argument` instead of them, or naming both kinds, or naming one
+  argument for both ends, or setting a filled argument among its literal
+  `arguments`;
+- a `count` that is not a whole number from 1 to 200, or a `count` without
+  `count_argument`;
 - a query with neither a `senders` list nor `anyone: true`, or with both;
 - a `time_format` other than `rfc3339` or `unix_seconds`, naming the query and
   the two values;
@@ -646,6 +650,27 @@ prints one line for each query: how far it has read, how many messages it has
 recorded, how they ended and how many wait, the minutes it skipped, and how
 many of its last runs failed. `yoyo intake list` and `yoyo intake show` read
 the messages themselves, at your terminal only.
+
+### A source that returns only its newest messages
+
+A query that names `count_argument` in place of the two time arguments reads a
+source that takes only a count, such as a channel history tool
+([the worked example](../../examples/intake-query-newest.yaml)). `count` is
+the most it asks for, 20 when left out, and `yoyo config show` names both.
+
+- **One call to a run.** The harness fills `count_argument` with the count it
+  will ask for next, and keeps each returned message sent at or after the time
+  read up to and more than ten minutes before now, by its `sent_at`, whatever
+  order they came in. Then the time read up to moves to ten minutes before now.
+- **A stretch it could not have seen.** Where the answer holds as many
+  messages as were asked for, or `more_field` is true, and its oldest message
+  is newer than the time read up to, that stretch is recorded on the query as
+  possibly missed, counted on `yoyo status`, and reported once to the
+  development manager. `more_field` never counts such an answer as cut.
+- **An answer that is cut** halves the count and asks again, within the
+  run's five calls; one that fits doubles it again, up to `count`. Where a
+  count of one is still cut, the window is recorded as skipped, the query
+  moves past it, and one warning goes to the development manager.
 
 ### The rules document
 

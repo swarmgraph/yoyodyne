@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,10 +61,18 @@ type IntakeQuery struct {
 	// Arguments are literal arguments handed to the tool on every call.
 	Arguments map[string]any `yaml:"arguments,omitempty" json:"arguments,omitempty"`
 	// SinceArgument and UntilArgument name the two arguments the harness fills
-	// with the start and end of the time window it is reading. Both are
-	// required: a source that cannot be asked for a window cannot be read.
+	// with the start and end of the time window it is reading. A query names
+	// both of them, or CountArgument instead.
 	SinceArgument string `yaml:"since_argument" json:"since_argument"`
 	UntilArgument string `yaml:"until_argument" json:"until_argument"`
+	// CountArgument names the argument of a source that can return only its
+	// newest messages that says how many to return, and Count is the most it
+	// is asked for: DefaultIntakeCount where the query names none. The harness
+	// keeps the time window itself (Newest). Count is kept as written, so a
+	// query that names none serializes as one built before the setting
+	// existed; AskCount says the count that applies.
+	CountArgument string `yaml:"count_argument,omitempty" json:"count_argument,omitempty"`
+	Count         int    `yaml:"count,omitempty" json:"count,omitempty"`
 	// TimeFormat is how the harness writes the window's two times and reads
 	// each message's sent_at. It is kept as written, so a query that names none
 	// serializes and digests as one built before the setting existed; Format
@@ -102,6 +111,24 @@ type IntakeQuery struct {
 	// key nobody has is refused when the configuration is checked; it is never
 	// serialized.
 	readerWritten *intakeReaderDocument
+	// countWritten says count was written, so a count of zero written in the
+	// file is refused rather than read as the default; it is never serialized.
+	countWritten bool
+	// countNotWhole says the count written was not a whole number.
+	countNotWhole bool
+}
+
+// Newest reports a query whose source can return only its newest messages:
+// it names count_argument rather than a time window's two arguments.
+func (q IntakeQuery) Newest() bool { return q.CountArgument != "" }
+
+// AskCount is the most messages a newest-messages query asks for in one call:
+// the count it names, or DefaultIntakeCount where it names none.
+func (q IntakeQuery) AskCount() int {
+	if q.Count == 0 && !q.countWritten {
+		return DefaultIntakeCount
+	}
+	return q.Count
 }
 
 // Format is the time format the query's times are written and read in:
@@ -214,6 +241,16 @@ const (
 	MinimumIntakeEvery = Duration(5 * time.Minute)
 )
 
+// The count a newest-messages query asks for where it names none, and the
+// bounds a count it names is held to: the least that can be asked for, and a
+// most that keeps one answer of ordinary messages near the 32 KiB a call may
+// return.
+const (
+	DefaultIntakeCount = 20
+	MinimumIntakeCount = 1
+	MaximumIntakeCount = 200
+)
+
 // DefaultIntakeLimits are the limits a query that names none runs under.
 var DefaultIntakeLimits = IntakeLimits{
 	MessagesPerRun:  20,
@@ -236,6 +273,8 @@ type intakeQueryDocument struct {
 	Arguments     map[string]any        `yaml:"arguments"`
 	SinceArgument string                `yaml:"since_argument"`
 	UntilArgument string                `yaml:"until_argument"`
+	CountArgument string                `yaml:"count_argument"`
+	Count         *intakeCountDocument  `yaml:"count"`
 	TimeFormat    IntakeTimeFormat      `yaml:"time_format"`
 	MoreField     string                `yaml:"more_field"`
 	Every         *Duration             `yaml:"every"`
@@ -247,6 +286,28 @@ type intakeQueryDocument struct {
 	Rules         string                `yaml:"rules"`
 	Questions     *IntakeQuestions      `yaml:"questions"`
 	Limits        *intakeLimitsDocument `yaml:"limits"`
+}
+
+// intakeCountDocument is the count as written. It is read by hand so a number
+// with a decimal part, which YAML would otherwise cut to a whole one, is
+// refused rather than quietly asked for as less.
+type intakeCountDocument struct {
+	value    int
+	notWhole bool
+}
+
+func (d *intakeCountDocument) UnmarshalYAML(unmarshal func(any) error) error {
+	var written string
+	if err := unmarshal(&written); err != nil {
+		return fmt.Errorf("an intake query's count is a whole number from %d to %d: %w", MinimumIntakeCount, MaximumIntakeCount, err)
+	}
+	value, err := strconv.Atoi(strings.TrimSpace(written))
+	if err != nil {
+		d.notWhole = true
+		return nil
+	}
+	d.value = value
+	return nil
 }
 
 type intakeLimitsDocument struct {
@@ -272,6 +333,7 @@ func resolveIntake(document intakeDocument) Intake {
 			Arguments:     copyIntakeArguments(written.Arguments),
 			SinceArgument: strings.TrimSpace(written.SinceArgument),
 			UntilArgument: strings.TrimSpace(written.UntilArgument),
+			CountArgument: strings.TrimSpace(written.CountArgument),
 			TimeFormat:    IntakeTimeFormat(strings.TrimSpace(string(written.TimeFormat))),
 			MoreField:     strings.TrimSpace(written.MoreField),
 			Every:         DefaultIntakeEvery,
@@ -285,6 +347,9 @@ func resolveIntake(document intakeDocument) Intake {
 		}
 		if written.Every != nil {
 			query.Every = *written.Every
+		}
+		if written.Count != nil {
+			query.Count, query.countWritten, query.countNotWhole = written.Count.value, true, written.Count.notWhole
 		}
 		if written.Reader != nil {
 			query.Reader = written.Reader.IntakeReader
@@ -369,9 +434,13 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 	key := "intake.queries." + name
 	problems = append(problems, c.intakeToolProblems(key, query.Tool)...)
 
+	problems = append(problems, intakeCountProblems(key, query)...)
 	switch {
+	case query.Newest() && (query.SinceArgument != "" || query.UntilArgument != ""):
+		problems = append(problems, fmt.Sprintf("%s names count_argument and also since_argument or until_argument; a query names either the two arguments of a time window, for a source that can be asked for one, or count_argument, for a source that can return only its newest messages, never both", key))
+	case query.Newest():
 	case query.SinceArgument == "" && query.UntilArgument == "":
-		problems = append(problems, fmt.Sprintf("%s names neither since_argument nor until_argument; the harness reads a source one time window at a time, so a query has to name the two arguments it fills with the window's start and end", key))
+		problems = append(problems, fmt.Sprintf("%s names neither since_argument and until_argument nor count_argument; a query names the two arguments the harness fills with a time window's start and end, or, for a source that can return only its newest messages, count_argument, the argument that says how many to return", key))
 	case query.SinceArgument == "":
 		problems = append(problems, fmt.Sprintf("%s names no since_argument; the harness reads a source one time window at a time, so a query has to name the argument it fills with the window's start", key))
 	case query.UntilArgument == "":
@@ -379,9 +448,9 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 	case query.SinceArgument == query.UntilArgument:
 		problems = append(problems, fmt.Sprintf("%s names %q as both since_argument and until_argument; the start and end of a window are two arguments", key, query.SinceArgument))
 	}
-	for _, filled := range []string{query.SinceArgument, query.UntilArgument} {
+	for _, filled := range []string{query.SinceArgument, query.UntilArgument, query.CountArgument} {
 		if _, written := query.Arguments[filled]; filled != "" && written {
-			problems = append(problems, fmt.Sprintf("%s.arguments sets %q, which is the argument the harness fills with the time window; leave it out of arguments", key, filled))
+			problems = append(problems, fmt.Sprintf("%s.arguments sets %q, which is an argument the harness fills in itself; leave it out of arguments", key, filled))
 		}
 	}
 
@@ -451,6 +520,29 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 		}
 	}
 	return problems
+}
+
+// intakeCountProblems refuses a count outside its bounds, and a count on a
+// query that names no count_argument, which would ask for nothing.
+func intakeCountProblems(key string, query IntakeQuery) []string {
+	if query.Count == 0 && !query.countWritten {
+		return nil
+	}
+	var problems []string
+	if !query.Newest() {
+		problems = append(problems, fmt.Sprintf("%s sets count but names no count_argument; count is how many messages to ask a source that can return only its newest messages for, so it needs count_argument, the argument that carries it", key))
+	}
+	if query.countNotWhole || query.Count < MinimumIntakeCount || query.Count > MaximumIntakeCount {
+		problems = append(problems, fmt.Sprintf("%s.count is %s; it is a whole number from %d to %d, and %d where it is left out", key, describeIntakeCount(query), MinimumIntakeCount, MaximumIntakeCount, DefaultIntakeCount))
+	}
+	return problems
+}
+
+func describeIntakeCount(query IntakeQuery) string {
+	if query.countNotWhole {
+		return "not a whole number"
+	}
+	return strconv.Itoa(query.Count)
 }
 
 // intakeReaderTakes is what a refusal of the reader setting says it takes.
