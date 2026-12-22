@@ -364,7 +364,8 @@ func (r Reconciler) keptChangeRetired(state runstate.State) *runstate.TriageDeci
 	if err != nil {
 		return nil
 	}
-	decision, found := counters.DecisionOf(state.RunID)
+	standing, found := runstate.StandingAboutRunIn(state, counters, r.clock().Now())
+	decision := standing.TriageDecision()
 	if !found || decision.Decision != runstate.TriageDecisionRetireKeptChange {
 		return nil
 	}

@@ -76,7 +76,6 @@ type settledWork struct {
 // only a run nobody has decided about, since a decision recorded after a closure
 // is somebody deciding past it.
 func settledWorkOf(runID, workItemID string, recorded []runstate.State, closure *triage.Closure, counters runstate.TriageCounters, now time.Time) (settledWork, bool) {
-	_, decided := counters.DecisionOf(runID)
 	var run runstate.State
 	known := false
 	for _, state := range recorded {
@@ -85,6 +84,11 @@ func settledWorkOf(runID, workItemID string, recorded []runstate.State, closure 
 			break
 		}
 	}
+	asked := run
+	if !known {
+		asked = runstate.State{RunID: runID, WorkItemID: workItemID}
+	}
+	_, decided := runstate.StandingAboutRunIn(asked, counters, now)
 	if known && run.WorkItemID != workItemID {
 		return settledWork{}, false
 	}
@@ -100,7 +104,7 @@ func settledWorkOf(runID, workItemID string, recorded []runstate.State, closure 
 				later.RunID, later.PullRequest.Number, later.PullRequest.MergeCommit, later.Integration.TargetBranch, later.CompletedAt.UTC().Format(time.RFC3339), run.RunID)}, true
 		}
 	}
-	if stop, found := recordedSupersession(counters, runID); found {
+	if stop, found := recordedSupersession(counters, asked, now); found {
 		return settledWork{account: fmt.Sprintf(
 			"the development manager recorded that %s does this item's work instead, in the %q %s, so recovering run %s would redo work another item has taken over",
 			strings.TrimSpace(stop.SupersededBy), stop.Decision, stop.Cite(), runID)}, true
@@ -141,13 +145,14 @@ func laterSettledPublication(run runstate.State, recorded []runstate.State) (run
 
 // recordedSupersession is the latest decision on the item's record naming the
 // item that does its work instead, where it was made no earlier than the
-// decision about runID. A recovery decided after it is somebody deciding past
-// the supersession, and the recovery stands.
-func recordedSupersession(counters runstate.TriageCounters, runID string) (runstate.TriageDecision, bool) {
+// decision standing about run, read through the one reading of decisions
+// (runstate.StandingAboutRunIn). A recovery decided after it is somebody
+// deciding past the supersession, and the recovery stands.
+func recordedSupersession(counters runstate.TriageCounters, run runstate.State, now time.Time) (runstate.TriageDecision, bool) {
 	var latest runstate.TriageDecision
 	found := false
-	for _, decision := range counters.Decisions {
-		if decision.Decision != runstate.TriageDecisionStop || strings.TrimSpace(decision.SupersededBy) == "" {
+	for _, decision := range runstate.StopsInFlight(counters) {
+		if strings.TrimSpace(decision.SupersededBy) == "" {
 			continue
 		}
 		if !found || !decision.DecidedAt.Before(latest.DecidedAt) {
@@ -157,7 +162,7 @@ func recordedSupersession(counters runstate.TriageCounters, runID string) (runst
 	if !found {
 		return runstate.TriageDecision{}, false
 	}
-	if current, decided := counters.DecisionOf(runID); decided && current.DecidedAt.After(latest.DecidedAt) {
+	if current, decided := runstate.StandingAboutRunIn(run, counters, now); decided && current.Decision.DecidedAt.After(latest.DecidedAt) {
 		return runstate.TriageDecision{}, false
 	}
 	return latest, true
@@ -426,7 +431,7 @@ func (r replacement) names() string {
 // A recovery decided after either is somebody deciding past the replacement,
 // and it stands. A listing that cannot be read establishes nothing.
 func replacementOf(ctx context.Context, task CarryOutTask, counters runstate.TriageCounters, item func(context.Context, string) (beads.WorkItem, bool), unfinished func(context.Context) ([]beads.WorkItem, bool)) (replacement, bool) {
-	if stop, found := recordedSupersession(counters, task.RunID); found && !stop.DecidedAt.Before(task.DecidedAt) {
+	if stop, found := recordedSupersession(counters, runstate.State{RunID: task.RunID, WorkItemID: task.WorkItemID}, time.Now()); found && !stop.DecidedAt.Before(task.DecidedAt) {
 		if id := strings.TrimSpace(stop.SupersededBy); id != task.WorkItemID {
 			found := replacement{id: id, how: fmt.Sprintf("the development manager recorded that it does this item's work instead, in the %q %s", stop.Decision, stop.Cite())}
 			if other, ok := item(ctx, id); ok && other.ID == id {

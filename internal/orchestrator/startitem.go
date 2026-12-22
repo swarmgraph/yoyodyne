@@ -110,7 +110,7 @@ func (c StartCheck) Refuse(ctx context.Context, workItemID string, since time.Ti
 			return &StartRefusal{Says: fmt.Sprintf("run %s of %s is in flight, and an item is never given two runs at once", run.RunID, id)}, nil
 		}
 	}
-	if refusal, err := c.heldByAStop(id); refusal != nil || err != nil {
+	if refusal, err := c.heldByAStop(id, runs); refusal != nil || err != nil {
 		return refusal, err
 	}
 	if waiting := item.WaitingOn(nil); len(waiting) > 0 {
@@ -122,7 +122,13 @@ func (c StartCheck) Refuse(ctx context.Context, workItemID string, since time.Ti
 // heldByAStop is a stop of the item still waiting for the development
 // manager's decision, a decision about one of its stopped runs that holds it,
 // or a decided re-run or repair of one still to be carried out.
-func (c StartCheck) heldByAStop(id string) (*StartRefusal, error) {
+//
+// The decisions are read through the one reading of decisions
+// (runstate.StandingAboutItemIn). A run whose own record keeps decisions is
+// read with that record; every other run is asked about with no record of its
+// own, so a decision held only on the item's triage record is weighed exactly
+// as that record alone weighs it.
+func (c StartCheck) heldByAStop(id string, runs []runstate.State) (*StartRefusal, error) {
 	if c.Docket != nil {
 		entries, err := c.Docket.List()
 		if err != nil {
@@ -148,8 +154,15 @@ func (c StartCheck) heldByAStop(id string) (*StartRefusal, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read what triage has recorded about %s: %w", id, err)
 		}
-		for _, decision := range counters.Decisions {
-			if (decision.Decision == runstate.TriageDecisionRerun || decision.Decision == runstate.TriageDecisionRepair) && counters.AwaitingCarryOut(decision.RunID) {
+		var deciding []runstate.State
+		for _, run := range runs {
+			if len(run.StopDecisions) > 0 {
+				deciding = append(deciding, run)
+			}
+		}
+		for _, standing := range runstate.StandingAboutItemIn(id, deciding, counters, time.Now()) {
+			decision := standing.TriageDecision()
+			if (decision.Decision == runstate.TriageDecisionRerun || decision.Decision == runstate.TriageDecisionRepair) && triage.AwaitingCarryOut(standing.Rule) {
 				return &StartRefusal{Says: fmt.Sprintf("%s is held after the stop of run %s: the %q decided about it has still to be carried out, and that is what starts it", id, decision.RunID, decision.Decision)}, nil
 			}
 		}

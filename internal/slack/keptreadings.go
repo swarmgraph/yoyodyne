@@ -160,8 +160,12 @@ func (f *HarnessFeed) escalationRuns(states []runstate.State, unread map[string]
 		// A triage record that cannot be read is left for the reading to say,
 		// so the run is read back for it as if it were escalated.
 		if counters, err := f.Decisions.Counters(item); err == nil {
-			decision, decided := counters.DecisionOf(run.runID)
-			if !decided || !decision.EscalatesToOperator() {
+			asked, held := f.escalated[run.runID]
+			if !held {
+				asked = runstate.State{RunID: run.runID, WorkItemID: item}
+			}
+			standing, decided := runstate.StandingAboutRunIn(asked, counters, time.Now())
+			if decision := standing.TriageDecision(); !decided || !decision.EscalatesToOperator() {
 				continue
 			}
 		}

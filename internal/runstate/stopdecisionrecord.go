@@ -440,12 +440,27 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 // record after it exactly as StandingStopDecision does; the docket's decision
 // log and the item's re-run claims are not read, so a decision held only in the
 // log is not found, and a re-run already claimed still reads as one to carry
-// out.
+// out. Where nothing is found, the decision is empty and its Rule still carries
+// what the item's record says of the run without one (undecidedRule).
 func StandingStopDecisionIn(run State, stop RunStop, counters TriageCounters, at time.Time) (StandingStopDecision, bool) {
 	if decision, found := run.StopDecisionOf(stop); found {
 		return standingOf(run, counters, decision, StopDecisionOnRunRecord, decision.closure(), at), true
 	}
-	return standingInOlderRecords(run, stop, counters, triage.Closure{}, false, at)
+	if standing, found := standingInOlderRecords(run, stop, counters, triage.Closure{}, false, at); found {
+		return standing, true
+	}
+	return StandingStopDecision{Rule: undecidedRule(run, counters), runID: strings.TrimSpace(run.RunID)}, false
+}
+
+// undecidedRule is what the item's triage record says of a run no decision
+// stands about, in the shape the shared carry-out rule reads: nothing decided,
+// with the item's outstanding grant and any carry-out finding about the run
+// carried as TriageCounters.StandingOf carries them, so a surface showing the
+// figures for an undecided stop shows what it always did.
+func undecidedRule(run State, counters TriageCounters) triage.Standing {
+	_, refused := counters.RefusedCarryOut(run.RunID)
+	_, settled := counters.NoLongerApplies(run.RunID)
+	return triage.Standing{GrantOutstanding: counters.GrantOutstanding(), Refused: refused, NoLongerApplies: settled}
 }
 
 // standingInOlderRecords is the decision the two older records keep about a
@@ -531,7 +546,7 @@ func (s *Store) StandingAboutItem(workItemID string, runs []State, at time.Time)
 			standing = append(standing, decision)
 		}
 	}
-	return byDecisionTime(standing), nil
+	return byDecisionTime(append(standing, unnamedDecisions(counters)...)), nil
 }
 
 // StandingAboutItemIn is StandingAboutItem for a caller holding the item's
@@ -543,7 +558,27 @@ func StandingAboutItemIn(workItemID string, runs []State, counters TriageCounter
 			standing = append(standing, decision)
 		}
 	}
-	return byDecisionTime(standing)
+	return byDecisionTime(append(standing, unnamedDecisions(counters)...))
+}
+
+// unnamedDecisions is each decision the item's triage record keeps that names
+// no run, as the record keeps it. No run can be asked about it, and a reader
+// such as the holds on the item still has to see it to say that its run
+// reference cannot be reconciled.
+func unnamedDecisions(counters TriageCounters) []StandingStopDecision {
+	var unnamed []StandingStopDecision
+	for _, decision := range counters.Decisions {
+		if strings.TrimSpace(decision.RunID) != "" {
+			continue
+		}
+		recorded := RecordedStopDecision{
+			Decision: decision.Decision, Reason: decision.Reason, DecidedBy: decision.DecidedBy,
+			Conversation: decision.Conversation, Turn: decision.Turn, DecidedAt: decision.DecidedAt,
+			Attempts: decision.Rounds, WaitsOn: decision.WaitsOn,
+		}
+		unnamed = append(unnamed, StandingStopDecision{Decision: recorded, Source: StopDecisionOnItemRecord, Holds: true, item: decision, Rule: counters.Standing(decision.RunID)})
+	}
+	return unnamed
 }
 
 // LatestStanding is the decision decided last among those given, oldest
@@ -553,6 +588,21 @@ func LatestStanding(standing []StandingStopDecision) (StandingStopDecision, bool
 		return StandingStopDecision{}, false
 	}
 	return standing[len(standing)-1], true
+}
+
+// StopsInFlight is every decision the item's triage record keeps to stop one
+// of its runs in flight, oldest first. A stop answers no stop of a run
+// (AnswersStop), so it is never kept on a run's own record and is not replaced
+// by a later decision about a stop: the item's record is the one that keeps
+// it, and this is how a reader outside this package reads it there.
+func StopsInFlight(counters TriageCounters) []TriageDecision {
+	var stops []TriageDecision
+	for _, decision := range counters.Decisions {
+		if decision.Decision == TriageDecisionStop {
+			stops = append(stops, decision)
+		}
+	}
+	return stops
 }
 
 // itemRuns is each run of the item to ask about: the runs given that belong to
