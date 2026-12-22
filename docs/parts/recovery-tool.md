@@ -1,0 +1,73 @@
+---
+id: recovery-tool
+kind: part
+title: 'The recovery tool: the development manager''s requests on one run'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/runrecover/recover.go
+    - internal/runrecover/runrecover.go
+checked_at: 0dab1434f8b5fb796d3134ada94a2a4393ea37bf
+built: built
+parent: stopped-runs
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-22T03:15:01.759868Z
+    reason: 'The stopped runs part is at 16,354 of its 16,384-byte limit (report 8adcfc36, filed for the stopped-run recovery read-model piece, yoyodyne-ifd.428.99.4.1.3), so its next correction would be refused. This splits out the recovery tool: rules 7 to 17 of that part move here unchanged as rules 1 to 11, with the three traps about it. It covers the two code files of internal/runrecover by name, which is more specific than the parent''s folder entry, so no file is covered twice. The parent''s next revision replaces those rules with one line linking here, keeps its other rule numbers so citations of rules 23 and 27 still hold, and drops internal/runrecover from its code list.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-22T03:15:01.759868Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6581, for document-6581.1 under the automatic approval policy
+---
+# The recovery tool: the development manager's requests on one run
+
+Part of: overview > stopped-runs
+
+## What the part does
+
+The recovery tool is how the development manager acts on one run directly, rather than through a decision on her list of stopped work. It continues a run still in flight, finishes the merge of a run's approved change, makes a run wait for the work its item depends on, or records a hold naming who acts next. Each request is checked as the harness acts, recorded on the run in the same write as its effect, and read back.
+
+Why a run stops, the list of stopped work and the decisions recorded on it are in [the stopped runs part](stopped-runs.md). These rules were rules 7 to 17 of that part until December 21, 2026, when they moved here because that part had reached its size limit. Their wording is unchanged.
+
+## Rules that must hold
+
+1. Only the development manager may use the recovery tool. Every other role is refused for having no grant.
+2. A request names the run, the health observation the decision rests on, the status and phase the caller expects, optionally the stop it answers, one action and a reason. Each text it carries is at most 600 bytes. A wait carries what it waits on, and only a wait does. A hold carries its owner, next action and when it is looked at again, and only a hold does.
+3. Every check is made as the harness acts, against the run's record read while the harness alone holds the run: what the caller expected, the observation's age (asked before taking the run and again just before acting), whether the item still waits on unfinished work, and whether another process holds the run.
+4. A run another process holds is never acted on, so a live worker, or one whose state is uncertain, refuses every action.
+5. A request is recorded on the run in the same write as its effect, then read back. Applied means written and read back, not that the run recovered. Unknown means the write could not be read back, and the next request on that run settles it before doing anything else.
+6. A request whose identifier has been used before is answered from the record without acting again. A used identifier with other content is refused.
+7. The recovery tool refuses repair, running again, giving the item back, and asking the Lead Product Manager as not yet built, each refusal naming the work that builds it. Repair and running again are carried out instead from a decision on the list of stopped work (rule 27 of [the stopped runs part](stopped-runs.md)).
+8. Continuing is for a run still in flight that the pipeline can take up from its record. It is refused while the item still waits on unfinished work, because a continued run would only stop again. The work session's next pull takes it up.
+9. A wait is only on the run's item's dependencies closing. A wait on anything else has nothing that would look at it again, so it is refused and recorded as a hold instead. A wait is refused on a run that lands a document, a run that brings an outside file in, and a run whose integration has begun or finished. A wait keeps the run's phase, branch, worktree and session, and gives back its developer slot until that work closes.
+10. A hold's owner is one of the managing roles.
+11. Releasing what a run holds is refused, in flight or ended: an ended run holds no developer slot and no files, since both are counted only from runs in flight, so saying it applied would claim a change nobody made.
+
+All eleven rules are enforced in code with a refusal.
+
+## What it connects to
+
+- The pipeline, which says whether a run can be continued, whether its integration can be finished, and whether it may wait.
+- The work session, whose next pull continues a run and finishes an approved change's merge.
+- The tracker, read as the harness acts, for what the run's item still waits on.
+- Health observations, which every request names, and run inspection, whose expected states are named in each answer as the way to check the effect.
+- The ownership registry, which says who may own a hold.
+
+## Where its code is
+
+The recovery tool is in the run recovery folder, `internal/runrecover`, in `recover.go` and `runrecover.go`.
+
+## How to test it
+
+Run the project's Go tests for the run recovery folder. A change to the recovery tool needs a test where another process holds the run, and one where the write cannot be read back.
+
+## Known traps
+
+- **Applied is not recovered.** An applied answer says the record changed. Whether the run then recovered is checked with the expected state the answer names.
+- **Do not make release say applied.** It is refused on purpose. Giving back an item's claim is giving the item back, which is not built yet.
+- **A wait clears an outstanding continuation.** Otherwise the work session would take up a run that is meant to be waiting.
