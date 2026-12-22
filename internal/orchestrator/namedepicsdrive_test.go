@@ -97,7 +97,15 @@ func TestEveryPathOnTheClosedListStartsNothingOutsideTheNamedEpics(t *testing.T)
 					asked = append(asked, start.Path())
 					return epics.ask(start)
 				})
-				if started != 0 {
+				switch {
+				case entry.Path == maystart.MessagesForWork:
+					// A configured query is read while epic mode is on whether or
+					// not an epic is open (rule 10); what it admits is refused as
+					// any item outside the epics is.
+					if started == 0 {
+						t.Error("the configured query was not read with epic mode on")
+					}
+				case started != 0:
 					t.Errorf("%d started outside the named epics", started)
 				}
 				if !slices.Contains(asked, entry.Path) {

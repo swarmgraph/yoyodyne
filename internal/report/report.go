@@ -372,6 +372,13 @@ const FindingOperatorQuestionRun = "epic-finding-question:"
 // section 7, "A document already confirmed and kept waiting").
 const HeldDocumentQuestionRun = "epic-document-question:"
 
+// IntakeQuestionRun opens the run identifier of the question the harness files
+// the Lead Product Manager about one intake message whose reading did not say
+// clearly whether a rule applies (internal/intake, question.go). While an epic
+// is open, one waiting on her starts her pass (docs/designs/epic-mode-design.md,
+// section 2, rule 10).
+const IntakeQuestionRun = "intake-question:"
+
 var (
 	idPattern = regexp.MustCompile(`^report-[a-f0-9]{32}$`)
 	// buildPattern is what a recorded build may look like: a Git object name,
