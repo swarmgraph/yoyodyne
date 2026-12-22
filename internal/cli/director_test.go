@@ -60,6 +60,42 @@ func TestDirectorStatusShowsEachFactoryInWordsAndInJSON(t *testing.T) {
 	}
 }
 
+func TestDirectorWaitingListsEachFactorysDecisionsAndOffersNoWayToTakeOne(t *testing.T) {
+	home := t.TempDir()
+	withDirectorReader(t, func(_ context.Context, _ string, args []string, _ string, _ time.Duration) ([]byte, error) {
+		if args[0] == "project" {
+			return []byte(`{"home":` + strconvQuote(home) + `,"projects":[{"id":"calc","configuration":"/repos/calc/config.yaml"}]}`), nil
+		}
+		return []byte(`{"standing":{"services":{"supervisor_running":true},"needs_human":[{"kind":"amendment","id":"am-1","mover":"operator","ownership":{"owner":"operator","reason":"fundamental-intent","remedy":"decide it","capability":"yoyo amendment approve|decline am-1"},"what":"a change to v1-goals is proposed and undecided (am-1)","owner_reason":"a change to the fundamental goals, which only the operator decides"}]}}`), nil
+	})
+	stdout, stderr, code := runCLI(t, "director", "waiting")
+	if code != 0 {
+		t.Fatalf("director waiting = %d, stderr %q", code, stderr)
+	}
+	for _, want := range []string{"calc: 1 decision waiting on you, 1 entry listed\n", "  type its commands in /repos/calc\n", "    yours, because: a change to the fundamental goals, which only the operator decides\n", "    command: yoyo amendment approve|decline am-1\n"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("director waiting lacks %q:\n%s", want, stdout)
+		}
+	}
+	stdout, stderr, code = runCLI(t, "director", "waiting", "--json")
+	if code != 0 {
+		t.Fatalf("director waiting --json = %d, stderr %q", code, stderr)
+	}
+	var report director.WaitingReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("decode: %v (%q)", err, stdout)
+	}
+	if len(report.Factories) != 1 || report.Factories[0].Yours != 1 || report.Factories[0].Entries[0].ReasonID != "fundamental-intent" {
+		t.Fatalf("director waiting --json = %+v, want calc with its one decision", report)
+	}
+	// The director lists decisions; it has no command that takes one.
+	for _, verb := range []string{"approve", "decline", "decide", "resolve", "take"} {
+		if _, _, code := runCLI(t, "director", verb); code != 2 {
+			t.Fatalf("director %s = %d, want it refused as no director command", verb, code)
+		}
+	}
+}
+
 func TestDirectorStatusFailsWhereTheProjectsCannotBeListed(t *testing.T) {
 	withDirectorReader(t, func(context.Context, string, []string, string, time.Duration) ([]byte, error) {
 		return []byte(`{"error":"the machine home could not be resolved"}`), nil

@@ -35,6 +35,8 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	switch args[0] {
 	case "status":
 		return directorStatus(ctx, args[1:], stdout, stderr)
+	case "waiting":
+		return directorWaiting(ctx, args[1:], stdout, stderr)
 	case "start":
 		return directorStart(ctx, args[1:], stdout, stderr)
 	case "stop":
@@ -91,9 +93,41 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	return 0
 }
 
+// directorWaiting lists every decision each factory's own status says waits
+// on a person. It takes none of them, and the director has no command that
+// would: each is taken in its own factory (docs/designs/director.md,
+// section 4).
+func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("director waiting", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
+	positional, err := parseArguments(flags, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) != 0 {
+		fmt.Fprintln(stderr, "director waiting does not accept positional arguments")
+		return 2
+	}
+	reader, err := newDirectorReader()
+	if err != nil {
+		return commandFailure(stdout, stderr, *jsonOutput, err)
+	}
+	report, err := reader.Waiting(ctx, director.LoadConfig)
+	if err != nil {
+		return commandFailure(stdout, stderr, *jsonOutput, err)
+	}
+	if *jsonOutput {
+		return writeJSON(stdout, stderr, report)
+	}
+	fmt.Fprint(stdout, report.Render(time.Local))
+	return 0
+}
+
 func printDirectorUsage(writer io.Writer) {
 	fmt.Fprintln(writer, strings.TrimSpace(`
 Usage: yoyo director status [--json]
+       yoyo director waiting [--json]
        yoyo director start [--foreground]
        yoyo director stop
 
@@ -104,6 +138,12 @@ The director shows every factory on this machine in one place: every project
                     run with the binary its supervisor runs from, and show each
                     in one state: Not readable, Stopped, Paused, Stuck, Working,
                     or Idle, with its four status lines in brief
+
+  waiting           list, factory by factory, every entry its own status puts
+                    on its needs-a-human line: what it is, why it is yours in
+                    the factory's own words or whose move it is, and the
+                    command that takes it in that factory. The director takes
+                    no decision itself; each is taken in its own factory
 
   start             start the director's watch, which reads every factory once
                     a minute and tells you when one is Not readable, Stopped,
@@ -130,8 +170,9 @@ The watch tells you in one line: the factory, its state, since when, and
 `+"`yoyo director status`"+`. It shows a desktop notification on macOS, and posts
 the same line to a Slack incoming webhook where the configuration gives one.
 It tells you again every four hours while a factory stays that way, and names
-every factory paused on its provider in one message. It asks no AI provider
-anything. Its log is director/watch.log in the machine home.
+every factory paused on its provider in one message. When the decisions a
+factory lists as yours grow, it tells you once, naming the factory, how many
+wait, and `+"`yoyo director waiting`"+`. It asks no AI provider anything. Its log is director/watch.log in the machine home.
 
 The director's configuration is director/config.yaml in the machine home. It
 may leave projects out by id, and give the Slack webhook, which is never shown:
