@@ -830,44 +830,26 @@ rather than rendering its fields with code of its own. It is absent where
 
 ## Every factory on this machine: `yoyo director status`
 
-Where one machine runs several factories, each its own project with its own
-supervisor, `yoyo director status` shows all of them in one place. It covers
-every project `yoyo project list --json` names, less any that
-`director/config.yaml` in the machine home leaves out by id:
+Where one machine runs several factories, `yoyo director status` shows each
+project `yoyo project list` names, less any `director/config.yaml` in the
+machine home leaves out under `leave_out:`. It reads each through its own
+`yoyo status --json`, run with the binary and configuration its launch agent
+names, or with this binary where it has none, and never opens a factory's
+state or tracker. Each factory is in one state, judged in this order: Not
+readable (its read failed, took over 30 seconds, or its launch agent names a
+missing binary or no configuration), Stopped, Paused, Stuck, then Working or
+Idle. Its block gives the state, when it was read, why, and its four lines in
+brief as it printed them (`standing_brief` above). The first line says
+whether the director's watch is running.
 
-```yaml
-leave_out:
-  - calc
-```
-
-It reads each factory through that factory's own `yoyo status --json`, run
-with the binary and the configuration the factory's launch agent starts its
-supervisor with. Where the factory has no launch agent, it is read with this
-binary, and its block says "read with the director's own binary: this factory
-has no launch agent". A launch agent that names a binary no longer there, or
-names no `--config` path, makes the factory Not readable, with the launch
-agent's path and what it named; it is never read with this binary instead. It reads at most four factories at once and gives each 30 seconds. It
-never opens a factory's state directory or tracker itself.
-
-Each factory is shown in exactly one state, judged in this order:
-
-1. **Not readable**: its status command failed, gave no answer within 30
-   seconds, or answered with something that could not be read, or its launch
-   agent names a binary that is not there or no configuration. The error is
-   shown. A factory that could not be read is never shown as healthy.
-2. **Stopped**: no supervisor is running for it.
-3. **Paused**: the operator's pause is set, or it is paused on its provider:
-   not logged in, the provider answering nobody, or out of usage.
-4. **Stuck**: its own reading says nothing has moved, moving onto a new build
-   has run past its limit, or its supervisor has left a part down.
-5. **Working** or **Idle**: Working where its Running or Working line names
-   something, and Idle where both say nothing.
-
-Each block gives the factory's id and state, when it was read in your local
-time, what the state was judged from, and its four lines in brief exactly as
-the factory printed them (`standing_brief` above). `--json` carries the same,
-with each factory's whole `status --json` answer under `status`.
-
-The director's watch, which will read every factory once a minute and tell
-you when one stops, is not built yet. Until it is, the command reads every
-factory itself, once, and its first line says the watch is not running.
+`yoyo director start` starts the watch, kept running by the launch agent
+`com.yoyodyne.director` on macOS; one runs per machine, and a second start is
+refused naming its process. `yoyo director stop` stops it. Each minute it
+reads every factory, and tells you in one line, such as
+`calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
+when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
+again when it is Working or Idle, and every four hours at most while it stays
+that way. Factories paused on their provider together share one message. It
+is a desktop notification, also posted to the Slack webhook
+`slack_webhook:` gives, which is never shown. No AI provider is asked
+anything. `yoyo director help` says more.

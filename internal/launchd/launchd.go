@@ -405,3 +405,23 @@ func ProgramArguments(content []byte) ([]string, error) {
 	}
 	return args, nil
 }
+
+// DirectorLabel is the job that keeps the director's watch running: one per
+// user, over every product on the machine, so it carries no product's id. It
+// does not start with the supervisor's prefix, so no product's agent is ever
+// read as the director's or the other way round.
+const DirectorLabel = "com.yoyodyne.director"
+
+// DirectorAgent names the director's watch's agent on this machine. It is
+// driven exactly as a product's agent is: the same property list, restarted on
+// an unsuccessful exit and started at login.
+func DirectorAgent(controller Controller) *Agent {
+	agent := &Agent{Label: DirectorLabel, controller: controller}
+	if controller.UserHomeDir != nil {
+		if home, err := controller.UserHomeDir(); err == nil && home != "" {
+			agent.home = home
+			agent.Path = filepath.Join(home, filepath.FromSlash(agentsDirectory), agent.Label+".plist")
+		}
+	}
+	return agent
+}
