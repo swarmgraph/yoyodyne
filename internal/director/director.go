@@ -86,8 +86,12 @@ func (s State) Words() string {
 
 // Config is the director's configuration. LeaveOut names projects, by id,
 // the director does not cover; every other listed project is covered.
+// SlackWebhook is a Slack incoming webhook the watch also posts each alert
+// to. It is the operator's credential, kept only in this file, so it is never
+// written out anywhere else or shown.
 type Config struct {
-	LeaveOut []string `yaml:"leave_out" json:"leave_out,omitempty"`
+	LeaveOut     []string `yaml:"leave_out" json:"leave_out,omitempty"`
+	SlackWebhook string   `yaml:"slack_webhook" json:"-"`
 }
 
 // LoadConfig reads the director's configuration from the machine home. A home
@@ -206,6 +210,10 @@ type Report struct {
 	// in words where the factories below were read from.
 	WatchRunning bool   `json:"watch_running"`
 	Watch        string `json:"watch"`
+	// WatchPID is the process holding the watch's lease, and WatchStarted
+	// when it took it, where the watch is running.
+	WatchPID     int       `json:"watch_pid,omitempty"`
+	WatchStarted time.Time `json:"watch_started,omitzero"`
 	// LeftOut is each listed project the configuration leaves out.
 	LeftOut   []string  `json:"left_out,omitempty"`
 	Factories []Factory `json:"factories"`
@@ -214,6 +222,14 @@ type Report struct {
 // WatchNotRunning is what the report says where the director's watch is not
 // running, and so every factory was read by the command itself.
 const WatchNotRunning = "The director's watch is not running, so every factory was read just now, once."
+
+// WatchRunning and ReadJustNow are what the report says where the watch is
+// running: the watch keeps no copy of its readings, so the command still
+// reads every factory itself.
+const (
+	WatchRunning = "The director's watch is running. " + ReadJustNow
+	ReadJustNow  = "Every factory below was read just now, by this command."
+)
 
 // Projects lists the projects through `yoyo project list --json`.
 func (r Reader) Projects(ctx context.Context) (Listing, error) {
@@ -247,15 +263,22 @@ func (r Reader) Status(ctx context.Context, load func(home string) (Config, erro
 	}
 	report := Report{Home: listing.Home, Watch: WatchNotRunning}
 	var covered []Project
+	covered, report.LeftOut = Cover(listing, config)
+	report.Factories = r.ReadAll(ctx, covered)
+	return report, nil
+}
+
+// Cover splits the listed projects into those the director covers and the ids
+// of those its configuration leaves out.
+func Cover(listing Listing, config Config) (covered []Project, leftOut []string) {
 	for _, project := range listing.Projects {
 		if slices.Contains(config.LeaveOut, project.ID) {
-			report.LeftOut = append(report.LeftOut, project.ID)
+			leftOut = append(leftOut, project.ID)
 			continue
 		}
 		covered = append(covered, project)
 	}
-	report.Factories = r.ReadAll(ctx, covered)
-	return report, nil
+	return covered, leftOut
 }
 
 // ReadAll reads every project, at most AtOnce at a time, and answers them in

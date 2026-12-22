@@ -39,7 +39,7 @@ This describes how the supervisor part works now. It was written on December 8, 
 
 The design it builds is [management and supervision](../designs/management-and-supervision.md).
 
-- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. It is designed and not yet built.
+- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. Its status view across the factories and its watch, which tells the operator when one stops, are built in `internal/director`; the rest is designed and not yet built.
 
 ## What the part does
 
@@ -94,7 +94,7 @@ Beyond starting and stopping, it does four things.
 
 **The operator's old maintenance job.** A launch job the operator wrote by hand once did this part's work every ten minutes. Two managers of one process fought each other, so `yoyo doctor` reports the job, and the supervisor removes it when the supervisor is installed. Only a job in this user's own launch agents folder is removed. One loaded from anywhere else is reported and left alone.
 
-**The launch agent.** On macOS it runs `yoyo start --foreground` from the binary that installed it, and only that. It is set to leave the supervisor's processes running when the job itself ends. Without that setting, launchd killed every process the job had started at the end of each pass.
+**The launch agent.** On macOS it runs `yoyo start --foreground` from the binary that installed it, and only that. The director's watch has a launch agent of its own, `com.yoyodyne.director`, written by the same code (`launchd.DirectorAgent`), which runs `yoyo director start --foreground` and names no product. It is set to leave the supervisor's processes running when the job itself ends. Without that setting, launchd killed every process the job had started at the end of each pass.
 
 ## Where its code is
 
