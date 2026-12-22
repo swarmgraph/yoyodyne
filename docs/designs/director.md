@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: supervisor
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-22T00:24:57.374147Z
-    reason: 'The design the director epic (yoyodyne-47vxq) asks for, carried in the architect''s design item (yoyodyne-47vxq.2): how the director reads each factory, alerts with no provider, gathers waiting decisions, updates factories together, and coordinates a change across products, with nine build pieces, the first two being the status view with health and the alert.'
+    at: 2026-12-22T00:58:28.492722Z
+    reason: 'Answers the design hold on the director''s watch and alert piece (yoyodyne-vzvov), raised by the design reviewer''s report 4bc0023d: records why the alert file needs none of the four lists in the waiting records invariant, so the piece can be built without being refused under it.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-22T00:24:57.374147Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6563, for document-6563.1 under the automatic approval policy
+    at: 2026-12-22T00:58:28.492722Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6567, for document-6567.1 under the automatic approval policy
 ---
 # The director
 
@@ -88,6 +88,10 @@ The message is one line: the factory's id, its state, since when (local time wit
 On macOS the message is a desktop notification from the watch's own process. Where the operator gives the director a Slack incoming webhook in its configuration, the same line is posted there too; the webhook is the operator's credential, kept only in the director's configuration, and is never shown. Telling the operator needs no provider, so it works when the provider login has lapsed, which is exactly when every factory stops at once. In that case the watch sends one message naming every factory that paused for it, rather than one per factory.
 
 Two readings rather than one keep a factory moving onto a new build, which stops its scheduler for a moment, from raising an alert. A move that runs past its own limit is reported by the factory as Stuck and is alerted then.
+
+**Why `alerts.json` needs none of the four lists.** The file outlives the watch's process, and the four-hour reminder repeats something on a clock, so [the waiting records invariant](../decisions/invariants/new-waiting-records-need-a-ruling.md) asks why none of its four lists fits. None does, for three reasons. First, each of the four lists lives inside one factory and is about that factory's own boundaries, runs, held checks or picks, while the watch sits outside every factory and must keep working when a factory's supervisor, scheduler and follow-up store have all stopped, which is the case it exists to report. Second, the file holds nothing back: no work, run, item or intake waits on it, and nothing is owed through it. A stopped factory is already recorded where it belongs, by that factory's own status and its own lists, and the watch only reads that. Third, the file records only what the operator has already been told, one entry per factory: the state, when it began, and when he was last told. Losing it costs at most one repeated message, and it can never hide a stop, because after a restart the watch reads every factory again before telling anyone.
+
+The reminder adds no new check: the watch reads every factory every minute anyway, and the four-hour rule decides only whether a reading already taken is told again. The file has one writer, the watch, which holds the one lease per machine and writes the file whole through the harness's checked state writer. Build piece 3 keeps the last count of each factory's waiting decisions as one more field in the same entry, written the same way, and this ruling covers it. Any other writer to the file, or any other file of this kind in `director/`, needs its own ruling.
 
 ## 4. One list of the decisions waiting on the operator
 
