@@ -458,8 +458,9 @@ func StandingStopDecisionIn(run State, stop RunStop, counters TriageCounters, at
 // carried as TriageCounters.StandingOf carries them, so a surface showing the
 // figures for an undecided stop shows what it always did.
 func undecidedRule(run State, counters TriageCounters) triage.Standing {
-	_, refused := counters.RefusedCarryOut(run.RunID)
-	_, settled := counters.NoLongerApplies(run.RunID)
+	_, refused := counters.RefusedCarryOutAbout(run.RunID, TriageDecision{}, false)
+	finding, found := counters.CarryOutOf(run.RunID)
+	settled := found && finding.Cause == triage.CarryOutNoLongerApplies
 	return triage.Standing{GrantOutstanding: counters.GrantOutstanding(), Refused: refused, NoLongerApplies: settled}
 }
 
@@ -597,6 +598,35 @@ func LatestStanding(standing []StandingStopDecision) (StandingStopDecision, bool
 		return StandingStopDecision{}, false
 	}
 	return standing[len(standing)-1], true
+}
+
+// RefusedCarryOutIn is the refusal standing about the decision the one reading
+// of decisions finds about the run (StandingAboutRunIn), for a caller holding
+// the item's triage record and no run store. A refusal recorded about a
+// decision a later one replaced, on either record, does not stand.
+func RefusedCarryOutIn(run State, counters TriageCounters, at time.Time) (TriageCarryOut, bool) {
+	standing, decided := StandingAboutRunIn(run, counters, at)
+	return counters.RefusedCarryOutAbout(run.RunID, standing.TriageDecision(), decided)
+}
+
+// CarryOutFindingsIn counts the item's carry-out findings as they stand, each
+// judged against the decision the one reading of decisions finds about its run
+// (CarryOutFindingsAbout): the run as given where it is among runs, and
+// otherwise a run with no record of its own, which reads the item's triage
+// record as before.
+func CarryOutFindingsIn(runs []State, counters TriageCounters, at time.Time) (refused, unattempted int) {
+	byRun := make(map[string]State, len(runs))
+	for _, run := range runs {
+		byRun[run.RunID] = run
+	}
+	return counters.CarryOutFindingsAbout(func(runID string) (TriageDecision, bool) {
+		run, known := byRun[runID]
+		if !known {
+			run = State{RunID: runID}
+		}
+		standing, decided := StandingAboutRunIn(run, counters, at)
+		return standing.TriageDecision(), decided
+	})
 }
 
 // StopsInFlight is every decision the item's triage record keeps to stop one

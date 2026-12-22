@@ -281,7 +281,9 @@ func (read standing) of(workItemID string, run runstate.State) decidedStanding {
 	reading := decidedStanding{carryOut: triage.AwaitingCarryOut(standing), parked: triage.WaitingOnParking(standing), namedEpics: triage.WaitingOnNamedEpics(standing), decided: standing.Decided, carriedOut: standing.CarriedOut, problem: problem}
 	// A refusal of a repair since carried out is about a decision that no
 	// longer stands over the run, so it does not hold the later stop.
-	if refused, found := counters.RefusedCarryOut(run.RunID); found && !standing.CarriedOut {
+	// The refusal is judged against the decision the one reading found, so one
+	// recorded about a decision since replaced on either record does not stand.
+	if refused, refusedFound := counters.RefusedCarryOutAbout(run.RunID, decision.TriageDecision(), found); refusedFound && !standing.CarriedOut {
 		reading.refused = &refused
 	}
 	if decision := decision.TriageDecision(); found && problem == "" {
@@ -972,7 +974,7 @@ func holdDecisions(held map[string]backlog.Hold, runs []runstate.State, escalate
 // another one superseded is never asked about. rule is that decision in the
 // shape the shared carry-out rule reads.
 func decisionHold(workItemID string, decision runstate.TriageDecision, rule triage.Standing, counters runstate.TriageCounters, byRun map[string]runstate.State, latest runstate.State, decided standing, look Look) (backlog.Hold, string) {
-	_, refused := counters.RefusedCarryOut(decision.RunID)
+	_, refused := counters.RefusedCarryOutAbout(decision.RunID, decision, true)
 	// A repair carried out on its run holds nothing: what stands after it is
 	// the run's later stop, which the stoppage holds read afresh.
 	if _, recorded := byRun[decision.RunID]; recorded && rule.CarriedOut {

@@ -2700,7 +2700,7 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 		switch {
 		case !entry.Ready:
 			waits.count(entry)
-			waits.countCarryOuts(sources.Decisions, entry)
+			waits.countCarryOuts(sources.Decisions, sources.Runs, entry, now)
 			kind := entry.HoldKind()
 			held := Refused{WorkItemID: entry.ID, Title: entry.Title, Reason: entry.Hold(), Kind: kind}
 			if kind == backlog.HeldForAPerson {
@@ -2846,7 +2846,12 @@ type heldWork struct {
 // pass attempted, from the item's own triage record. A record that cannot be
 // read counts nothing here: the hold's own reason already says the record could
 // not be read, which is where that is stated.
-func (h *heldWork) countCarryOuts(decisions Decisions, entry backlog.Entry) {
+//
+// Each finding is judged against the decision the one reading of decisions
+// finds about its run (runstate.CarryOutFindingsIn), with the run's own record
+// read where the runs can be asked for one, so a finding about a decision a
+// later one replaced on the run's own record is not counted.
+func (h *heldWork) countCarryOuts(decisions Decisions, runs Runs, entry backlog.Entry, now time.Time) {
 	if held, _ := entry.Awaits(); !held || decisions == nil {
 		return
 	}
@@ -2854,9 +2859,32 @@ func (h *heldWork) countCarryOuts(decisions Decisions, entry backlog.Entry) {
 	if err != nil {
 		return
 	}
-	refused, unattempted := counters.CarryOutFindings()
+	refused, unattempted := runstate.CarryOutFindingsIn(findingRuns(runs, counters), counters, now)
 	h.carryOutsRefused += refused
 	h.carryOutsUnattempted += unattempted
+}
+
+// runLoader is the one run's record a reading of runs can be asked for. It is
+// satisfied by *runstate.Store.
+type runLoader interface {
+	Load(runID string) (runstate.State, error)
+}
+
+// findingRuns is the record of each run the item's carry-out findings are
+// about, where runs can be asked for one; a run it cannot load is left out and
+// read from the item's triage record alone.
+func findingRuns(runs Runs, counters runstate.TriageCounters) []runstate.State {
+	loader, ok := runs.(runLoader)
+	if !ok {
+		return nil
+	}
+	var loaded []runstate.State
+	for _, finding := range counters.CarryOuts {
+		if run, err := loader.Load(finding.RunID); err == nil && run.RunID == finding.RunID {
+			loaded = append(loaded, run)
+		}
+	}
+	return loaded
 }
 
 func (h *heldWork) count(entry backlog.Entry) {

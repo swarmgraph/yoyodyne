@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // The holds on items and the escalations the read model lists read the decision
@@ -103,6 +104,46 @@ func TestTheReadModelReadsAnEscalationFromEitherRecord(t *testing.T) {
 			listed := len(standing)+len(ended) == 1 && (len(standing) == 0 || standing[0].RunID == runID) && (len(ended) == 0 || ended[0].RunID == runID)
 			if test.listed != listed || len(standing)+len(ended) > 1 {
 				t.Fatalf("Escalations() = %#v, %#v, want run %s read as escalated %t", standing, ended, runID, test.listed)
+			}
+		})
+	}
+}
+
+// A refusal of a re-run, recorded on the item's triage record, shows on the
+// hold while that re-run stands; once a later decision on the run's own record
+// replaces the re-run, the refusal is about a decision that no longer stands,
+// and the hold no longer shows it.
+func TestAHoldShowsARefusalOnlyWhileItsDecisionStands(t *testing.T) {
+	t.Parallel()
+	stopped := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	const item, runID = "yoyodyne-ifd.428.99.4.1.3", "run-aaaa1111"
+	const refusal = "the stopped run's preserved checkout was retired before the re-run could start from it"
+	decidedAt := stopped.Add(time.Minute)
+	refused := runstate.TriageCounters{
+		Decisions: []runstate.TriageDecision{{Decision: runstate.TriageDecisionRerun, RunID: runID, DecidedAt: decidedAt}},
+		CarryOuts: []runstate.TriageCarryOut{{
+			RunID: runID, Cause: triage.CarryOutWorktreeGone, Decision: runstate.TriageDecisionRerun, DecidedAt: decidedAt,
+			Gate: "the stopped run's checkout", Refusal: refusal, Clears: "a re-run decided again", Attempts: 1, RefusedAt: decidedAt.Add(time.Minute),
+		}},
+	}
+	for _, test := range []struct {
+		name  string
+		onRun string
+		shown bool
+	}{
+		{name: "the re-run stands", shown: true},
+		{name: "replaced on the run's record", onRun: runstate.TriageDecisionEscalate, shown: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			run := withDecisionOnRecord(preservedRun(runID, item, stopped), test.onRun, stopped.Add(time.Hour))
+			held := heldForAPerson([]runstate.State{run}, nil, decisions(map[string]runstate.TriageCounters{item: refused}), asRecorded)
+			reason := heldReason(t, held, item)
+			if strings.Contains(reason, refusal) != test.shown {
+				t.Fatalf("the hold says %q, want the refusal shown %t", reason, test.shown)
+			}
+			if refusedCount, _ := runstate.CarryOutFindingsIn([]runstate.State{run}, refused, time.Now()); (refusedCount == 1) != test.shown {
+				t.Fatalf("CarryOutFindingsIn() counts %d refused, want the refusal counted %t", refusedCount, test.shown)
 			}
 		})
 	}

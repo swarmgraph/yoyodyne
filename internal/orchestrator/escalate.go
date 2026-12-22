@@ -458,13 +458,13 @@ func (e Escalator) Escalate(ctx context.Context) (EscalationSweep, error) {
 		if loaded, err := e.Runs.Load(entry.RunID); err == nil && loaded.RunID == entry.RunID && loaded.WorkItemID == entry.WorkItemID {
 			run = loaded
 		}
-		if refusal, found := counters.RefusedCarryOut(entry.RunID); found && refusal.Cause != "" {
+		if refusal, found := runstate.RefusedCarryOutIn(run, counters, time.Now()); found && refusal.Cause != "" {
 			entry.CarryOut = docketedCarryOut(entry, counters, run)
 		} else if latest := undocketedCarryOut(entry, counters, []runstate.State{run}, docketedRuns); latest != nil && latest.Cause != "" && !attached[entry.WorkItemID] {
 			// A finding about a run without a docket entry is shown on the item's
 			// other entries, just as it is on the manager's docket.
 			if decision, found := runstate.LatestStanding(runstate.StandingAboutItemIn(entry.WorkItemID, []runstate.State{run}, counters, time.Now())); found {
-				if refusal, refused := counters.RefusedCarryOut(decision.RunID()); refused && refusal.Cause != "" {
+				if refusal, refused := counters.RefusedCarryOutAbout(decision.RunID(), decision.TriageDecision(), true); refused && refusal.Cause != "" {
 					entry.CarryOut = latest
 					attached[entry.WorkItemID] = true
 				}
