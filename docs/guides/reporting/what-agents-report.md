@@ -731,7 +731,7 @@ is wrong with a change as a finding instead, and the Lead Product Manager stops 
 asks you.
 
 ```sh
-yoyo amendment list                       # what is waiting to be decided
+yoyo amendment list                       # what is waiting to be decided, and approved changes not yet written
 yoyo amendment show <id>                  # one proposal and what became of it
 yoyo amendment approve <id> --reason ...  # record the change as authorized
 yoyo amendment decline <id> --reason ...  # turn it down, keeping why

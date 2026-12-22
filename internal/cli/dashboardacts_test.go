@@ -93,8 +93,11 @@ func TestTheDashboardDecidesAProposedChangeAsTheCommandLineDoes(t *testing.T) {
 	if _, err := actor.Find(context.Background(), readmodel.DecisionAmendment, "", "", proposal.ID); !errors.Is(err, dashboard.ErrNotWaiting) {
 		t.Fatalf("Find() after deciding = %v, want ErrNotWaiting", err)
 	}
-	// The command line agrees it is decided, and still lists the ordinary one.
-	if stdout, _, code := runCLI(t, "amendment", "list", "--config", configPath); code != 0 || strings.Contains(stdout, proposal.ID) || !strings.Contains(stdout, ordinary.ID) {
+	// The command line agrees it is decided, and still lists the ordinary one;
+	// the approved one is listed only as not yet written into its document.
+	stdout, _, code := runCLI(t, "amendment", "list", "--config", configPath)
+	undecided, unwritten, _ := strings.Cut(stdout, "approved change(s) are not yet written")
+	if code != 0 || strings.Contains(undecided, proposal.ID) || !strings.Contains(undecided, ordinary.ID) || !strings.Contains(unwritten, proposal.ID) {
 		t.Fatalf("amendment list after the dashboard decided = %q (code %d)", stdout, code)
 	}
 }
