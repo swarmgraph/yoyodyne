@@ -24,6 +24,9 @@
 (function () {
   "use strict";
 
+  // The address this page and its readings sit under (page-address.js).
+  var root = pageAddress.root(window.location && window.location.pathname, 0);
+
   var storageKey = "yoyo-dashboard-token";
   var every = 60000;
   var soon = 10000;
@@ -130,7 +133,7 @@
 
   function read(current) {
     var mine = generation;
-    fetch("/api/delivery", {
+    fetch(root + "api/delivery", {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
     })

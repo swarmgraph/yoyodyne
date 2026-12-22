@@ -40,8 +40,8 @@ func TestServesTheDeliveryPageWithoutTheTokenAndNothingOfTheReadModel(t *testing
 		`<main id="page" data-state="signin">`, "state-loading", "state-error", "state-ready",
 		`<select id="delivery-scale">`, `value="daily"`, `value="weekly"`,
 		`id="delivery-zone"`, `id="delivery-measures"`, `id="delivery-nochart"`,
-		`<a class="page-link" href="/">`, `<a class="page-link" href="/backlog">`,
-		`<script src="/assets/delivery-figures.js"></script>`, `<script src="/assets/delivery.js"></script>`,
+		`<a class="page-link" href="./">`, `<a class="page-link" href="backlog">`,
+		`<script src="assets/page-address.js"></script>`, `<script src="assets/delivery-figures.js"></script>`, `<script src="assets/delivery.js"></script>`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the delivery page lacks %q:\n%s", expected, body)
@@ -69,11 +69,11 @@ func TestServesTheDeliveryPageWithoutTheTokenAndNothingOfTheReadModel(t *testing
 	}
 
 	_, main := w.get("/", nil)
-	if !regexp.MustCompile(`(?s)<header>.*<a class="page-link" href="/backlog">[^<]*</a>[^<]*<a class="page-link" href="/delivery">.*</header>`).MatchString(main) {
+	if !regexp.MustCompile(`(?s)<header>.*<a class="page-link" href="backlog">[^<]*</a>[^<]*<a class="page-link" href="delivery">.*</header>`).MatchString(main) {
 		t.Fatalf("the main page's header carries no link to the delivery page beside the backlog page's:\n%s", main)
 	}
 	_, backlog := w.get("/backlog", nil)
-	if !strings.Contains(backlog, `<a class="page-link" href="/delivery">`) {
+	if !strings.Contains(backlog, `<a class="page-link" href="delivery">`) {
 		t.Fatalf("the backlog page does not link to the delivery page:\n%s", backlog)
 	}
 }
@@ -100,8 +100,8 @@ func TestTheDeliveryPageLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	for _, reference := range regexp.MustCompile(`(?:src|href)="([^"]*)"`).FindAllStringSubmatch(page, -1) {
-		if !strings.HasPrefix(reference[1], "/") || strings.HasPrefix(reference[1], "//") {
-			t.Fatalf("the delivery page names %q, which is not a path on this origin", reference[1])
+		if !relativeOnThisOrigin(reference[1]) {
+			t.Fatalf("the delivery page names %q, which is not an address on this origin relative to the page", reference[1])
 		}
 	}
 	for _, script := range []string{"/assets/delivery.js", "/assets/delivery-figures.js"} {
@@ -112,7 +112,7 @@ func TestTheDeliveryPageLoadsNothingFromAnywhereElse(t *testing.T) {
 			}
 		}
 		for _, fetched := range regexp.MustCompile(`fetch\(([^,)]*)`).FindAllStringSubmatch(body, -1) {
-			if strings.TrimSpace(fetched[1]) != `"/api/delivery"` {
+			if strings.TrimSpace(fetched[1]) != `root + "api/delivery"` {
 				t.Fatalf("%s fetches %s, not this origin's delivery measures", script, fetched[1])
 			}
 		}
@@ -124,7 +124,7 @@ func TestTheDeliveryPageLoadsNothingFromAnywhereElse(t *testing.T) {
 // not otherwise. No second chart library is in the build.
 func TestTheDeliveryPageSharesTheBacklogPagesChartLibrary(t *testing.T) {
 	t.Parallel()
-	const script = `<script src="/` + chartLibraryAsset + `"></script>`
+	const script = `<script src="` + chartLibraryAsset + `"></script>`
 
 	w := serve(t, stubReader{standing: standingWith("title")})
 	_, delivery := w.get("/delivery", nil)

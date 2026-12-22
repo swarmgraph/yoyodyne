@@ -127,9 +127,24 @@ func decidedStopEndsTheRun(t *testing.T, beside bool) {
 	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
 		t.Fatalf("docket lines = %+v, %v; want none, whether or not the docket can see the run's record", lines, err)
 	}
-	closures, err := docket.Closures()
-	if err != nil || len(closures) != map[bool]int{true: 1, false: 0}[beside] {
-		t.Fatalf("docket closures = %+v, %v; want her decision closing the listed stop, and nothing where no stop is listed", closures, err)
+	// Her decision closing the stop is written on the stopped run's own record,
+	// where the docket can see that record, and never to the decision log.
+	if closures, err := docket.Closures(); err != nil || len(closures) != 0 {
+		t.Fatalf("docket closures = %+v, %v; want none: the closure goes on the run's record", closures, err)
+	}
+	closed, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !beside {
+		if len(closed.StopDecisions) != 0 {
+			t.Fatalf("run record decisions = %+v; want nothing where the docket lists no stop", closed.StopDecisions)
+		}
+	} else if latest, _ := closed.LatestStop(); len(closed.StopDecisions) != 1 {
+		t.Fatalf("run record decisions = %+v; want her decision closing the listed stop", closed.StopDecisions)
+	} else if decided := closed.StopDecisions[0]; !decided.Answers(latest) || !decided.Harness ||
+		decided.Decision != runstate.TriageDecisionStop || decided.SupersededBy != "yoyodyne-ifd.398" || decided.DecidedBy != decidedBy {
+		t.Fatalf("run record decision = %+v; want her stop, naming the item doing the work instead", decided)
 	}
 	if stopped.WorktreeRemoved || stopped.BranchRemoved {
 		t.Fatalf("stopped state = %#v, want the artifacts preserved", stopped)

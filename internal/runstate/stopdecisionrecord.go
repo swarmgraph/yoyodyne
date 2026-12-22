@@ -18,7 +18,11 @@ package runstate
 // and, for a caller holding the item's triage record and no run store, the
 // same reading without the log (StandingStopDecisionIn).
 //
-// The writers still write where they wrote before; moving them onto
+// Every closure the harness makes of a stop of a run that has a run record is
+// written by RecordHarnessClosure, through the docket's Close
+// (DocketStore.closeOnRunRecord), and none is written to the docket's decision
+// log any more; closures already there are still read. The writers of roles'
+// decisions still write where they wrote before; moving them onto
 // RecordStopDecision is later work, and every reader is moved onto
 // StandingStopDecision before any writer is, so no decision goes unread.
 
@@ -28,6 +32,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -35,6 +40,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -293,7 +299,10 @@ func (s State) StopDecisionOf(stop RunStop) (RecordedStopDecision, bool) {
 // in StandingStopDecision. An entry no decision on the run's record answers
 // keeps what the log joined to it.
 func closedOnRunRecord(entry *triage.Entry, state State, productID domain.ProductID) {
-	if entry.Stop == nil {
+	// Only an entry about a stop is answered by a decision about that stop. An
+	// unfinished publication's entry may carry the stop its run made, and is
+	// settled on its own, by the publication or a decision about it.
+	if entry.Stop == nil || !isDocketStopKind(entry.Class) {
 		return
 	}
 	stop, found := state.stopOfBinding(StopBinding{Attempt: entry.Stop.Attempt, StoppedAt: entry.Stop.StoppedAt})
@@ -304,6 +313,12 @@ func closedOnRunRecord(entry *triage.Entry, state State, productID domain.Produc
 	if !decided {
 		return
 	}
+	// A role's decision the log joined to the entry after the harness's own
+	// closure on the run's record was made is the later word, as it was when both
+	// were in the log: the writers of roles' decisions still write there.
+	if decision.Harness && entry.Closed != nil && isRoleWord(entry.Closed.Decision) && entry.Closed.ClosedAt.After(decision.DecidedAt) {
+		return
+	}
 	closed := decision.closure()
 	closed.SchemaVersion = triage.ClosureSchemaVersion
 	closed.Key = entry.Key
@@ -311,6 +326,64 @@ func closedOnRunRecord(entry *triage.Entry, state State, productID domain.Produc
 	closed.RunID = state.RunID
 	closed.WorkItemID = state.WorkItemID
 	entry.Closed = &closed
+}
+
+// closeOnRunRecord records a closure the harness makes of a docket entry onto
+// the run record the entry was listed from, and reports whether it was one:
+// an entry about a stop of a run (a stopped run, a run that died before it took
+// its item, an escalation) whose run's record keeps that stop. That is the
+// entry closedOnRunRecord reads a decision back onto, so a closure written here
+// is always read. Any other entry's closure is the decision log's, and onRecord
+// is false.
+//
+// The closure of a run in flight the development manager asked to be stopped
+// (TriageDecisionStop) carries the item doing the run's work instead, which the
+// stop's own copy of her request names (AskedStop.SupersededBy).
+func (s *DocketStore) closeOnRunRecord(entry triage.Entry, closure triage.Closure) (took, onRecord bool, err error) {
+	runID := strings.TrimSpace(entry.RunID)
+	if s.runs == nil || entry.Stop == nil || runID == "" || entry.RunUnreadable != "" || !isDocketStopKind(entry.Class) || isRoleWord(closure.Decision) {
+		return false, false, nil
+	}
+	state, err := s.runs.Read(runID)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("read run %s to record the harness's closure of its stop: %w", runID, err)
+	}
+	stop, kept := state.stopOfBinding(StopBinding{Attempt: entry.Stop.Attempt, StoppedAt: entry.Stop.StoppedAt})
+	if !kept {
+		return false, false, nil
+	}
+	supersededBy := ""
+	if strings.TrimSpace(closure.Decision) == TriageDecisionStop && stop.Requested != nil {
+		supersededBy = stop.Requested.SupersededBy
+	}
+	_, took, err = s.runs.RecordHarnessClosure(context.Background(), HarnessStopClosure{
+		RunID:        runID,
+		Attempt:      stop.Attempt,
+		StoppedAt:    stop.StoppedAt,
+		Decision:     closure.Decision,
+		Reason:       closure.Reason,
+		DecidedBy:    oneline.Bound(strings.TrimSpace(closure.DecidedBy), MaxTriageDecisionByBytes),
+		At:           closure.ClosedAt,
+		SupersededBy: supersededBy,
+		Landed:       closure.Landed,
+	})
+	if err != nil {
+		return false, true, fmt.Errorf("record the harness's closure of run %s's stop on its run record: %w", runID, err)
+	}
+	return took, true, nil
+}
+
+// isRoleWord reports a role's decision word, other than the stop of a run in
+// flight the harness closes on her behalf. A role's decision sent through Close
+// is not the harness's own closure: it stays in the decision log, where the
+// writers of roles' decisions still write, until those writers move onto
+// RecordStopDecision.
+func isRoleWord(decision string) bool {
+	word := strings.TrimSpace(decision)
+	return word != TriageDecisionStop && slices.Contains(TriageDecisionVocabulary(), word)
 }
 
 // stopOfBinding is the stop on the record a binding names.
@@ -652,10 +725,19 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 		}
 		counters = read
 	}
+	from, until := stopWindow(run, stop)
 	if decision, found := run.StopDecisionOf(stop); found {
+		if decision.Harness {
+			logged, fromLog, err := s.loggedDecisionFor(run, from, until)
+			if err != nil {
+				return StandingStopDecision{}, false, err
+			}
+			if later, found := laterRoleDecision(run, stop, counters, decision, logged, fromLog, at); found {
+				return s.claimed(run, later), true, nil
+			}
+		}
 		return s.claimed(run, standingOf(run, counters, decision, StopDecisionOnRunRecord, decision.closure(), at)), true, nil
 	}
-	from, until := stopWindow(run, stop)
 	logged, fromLog, err := s.loggedDecisionFor(run, from, until)
 	if err != nil {
 		return StandingStopDecision{}, false, err
@@ -677,6 +759,9 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 // what the item's record says of the run without one (undecidedRule).
 func StandingStopDecisionIn(run State, stop RunStop, counters TriageCounters, at time.Time) (StandingStopDecision, bool) {
 	if decision, found := run.StopDecisionOf(stop); found {
+		if later, found := laterRoleDecision(run, stop, counters, decision, triage.Closure{}, false, at); decision.Harness && found {
+			return later, true
+		}
 		return standingOf(run, counters, decision, StopDecisionOnRunRecord, decision.closure(), at), true
 	}
 	if standing, found := standingInOlderRecords(run, stop, counters, triage.Closure{}, false, at); found {
@@ -695,6 +780,20 @@ func undecidedRule(run State, counters TriageCounters) triage.Standing {
 	finding, found := counters.CarryOutOf(run.RunID)
 	settled := found && finding.Cause == triage.CarryOutNoLongerApplies
 	return triage.Standing{GrantOutstanding: counters.GrantOutstanding(), Refused: refused, NoLongerApplies: settled}
+}
+
+// laterRoleDecision is a role's decision the two older records keep about the
+// stop, made after the harness's own closure of it on the run's record. The
+// harness's closures are written to the run's record while the writers of
+// roles' decisions still write to the older records, so a role deciding after
+// the harness closed the stop is the later word, as it was when both were kept
+// in the older records.
+func laterRoleDecision(run State, stop RunStop, counters TriageCounters, closure RecordedStopDecision, logged triage.Closure, fromLog bool, at time.Time) (StandingStopDecision, bool) {
+	standing, found := standingInOlderRecords(run, stop, counters, logged, fromLog, at)
+	if !found || !isRoleWord(standing.Decision.Decision) || !standing.Decision.DecidedAt.After(closure.DecidedAt) {
+		return StandingStopDecision{}, false
+	}
+	return standing, true
 }
 
 // standingInOlderRecords is the decision the two older records keep about a
@@ -1049,4 +1148,26 @@ func (s *Store) notRerunSince(run State, decision RecordedStopDecision) bool {
 		return true
 	}
 	return !rerunClaimedSince(claims, TriageDecision{RunID: run.RunID, DecidedAt: decision.DecidedAt})
+}
+
+// WithStopDecisionsFrom is the run's holder taking in the decisions the
+// harness wrote onto its run's record while it held the run, such as the
+// closures of its item's earlier stops it makes as its item closes. Before is
+// the record as stored when the holder's copy was last in step with it, and
+// after the record as stored once the closures were written. Where they differ
+// in the run's decisions alone, the holder's copy takes those decisions and the
+// stored revision, and keeps everything else it holds, saved or not, so its
+// next save is made from a copy in step with the store. Where anything else
+// changed between them, the copy is returned as held, and the next save is
+// refused as any save over another writer's update is.
+func WithStopDecisionsFrom(held, before, after State) State {
+	if held.Revision != before.Revision || after.Revision == before.Revision {
+		return held
+	}
+	if fields := differingFields(before, after); len(fields) != 1 || fields[0] != "stop_decisions" {
+		return held
+	}
+	held.StopDecisions = after.StopDecisions
+	held.Revision = after.Revision
+	return held
 }

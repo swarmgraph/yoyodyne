@@ -66,6 +66,9 @@ var standingWarningAgeSeconds = 5 * 60;
 (function () {
   "use strict";
 
+  // The address this page and its readings sit under (page-address.js).
+  var root = pageAddress.root(window.location && window.location.pathname, 0);
+
   // Each reading's ordinary clock, the longest it backs off to, and how long
   // an answer may take before it counts as slow.
   var every = { standing: 10000, summary: 10000, throughput: 60000, spend: 60000 };
@@ -3709,7 +3712,7 @@ var standingWarningAgeSeconds = 5 * 60;
       render();
       renderDecide(true);
     };
-    fetch(path, {
+    fetch(pageAddress.under(root, path), {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + current },
       cache: "no-store",
@@ -4071,7 +4074,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // — and sends the page back to asking for it rather than being reported as a
   // failure of the read model.
   function read(path, current, onBody, onFailure) {
-    fetch(path, {
+    fetch(pageAddress.under(root, path), {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
     })

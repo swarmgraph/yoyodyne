@@ -133,7 +133,7 @@ This description covers, but does not yet describe:
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
-`DocketStore.List` lists the docket: a stop, an unfinished publication or a stopped document run its run's record keeps is listed from it, one entry per stop and kind, a stop closed by that record's own decision before the log's, and other entries from their lines ([the stopped runs design](../designs/stopped-runs-design.md), step 2).
+`DocketStore.List` lists the docket: a stop, an unfinished publication or a stopped document run its run's record keeps is listed from it, one entry per stop and kind, a stop closed by that record's own decision before the log's, and other entries from their lines ([the stopped runs design](../designs/stopped-runs-design.md), step 2). `DocketStore.Close`, which every closure the harness makes goes through, writes the closure of such a stop onto the run's record and not to the decision log; closures of other entries, and a role's decision word sent through it, still go to the log. A role's decision in the older records made after the harness's closure on the run's record is read over it, because the writers of roles' decisions still write there.
 
 ## How to test it
 
@@ -145,4 +145,5 @@ Run the project's Go tests for the recovery, follow-up and triage folders, and t
 - **Read the credential refusal first.** SSH follows a refused key with a closed connection, and reading the second line alone would wait two hours on a key nobody is going to load.
 - **Unreachable is narrower than recoverable.** Only a connection that was never opened means nothing was asked of the remote. A connection that reset part way may have delivered the request before the reply was lost.
 - **Spending is not carrying out.** A decision spends the item's limits when it is recorded. A rerun replaced before it ran is given back by the replacing decision, not by editing the item's record by hand.
+- **A closure on a run that is held moves its record on.** The harness's closure of a stop is a narrow update to the run's record, so a run that closes its own item's entries while it still holds its record takes the closure in afterwards (`runstate.WithStopDecisionsFrom`), or its next save is refused as stale.
 - **A key is not a stop.** One run's key can carry a second stop after a repair. Compare when the stop was recorded with when the last decision was made.

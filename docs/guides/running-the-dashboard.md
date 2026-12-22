@@ -538,6 +538,23 @@ the code with no part description in one line, and
 document records the code it covers and how the quick check after each landing
 decides its state.
 
+### The pages under another address
+
+Every page names its stylesheet, its scripts, its links to the other pages and
+the readings it asks for relative to the address it was served from, never
+from the top of the address. At the dashboard's own address that changes
+nothing: the main page at `/` asks for `/api/standing`, and the page for one
+document at `/documents/<id>` asks for `/api/documents/<id>`. Served under
+`/factories/<name>/`, where
+[the one dashboard](../designs/one-dashboard.md#2-reaching-a-factorys-own-dashboard)
+shows a factory's pages and passes the rest of each address on to that
+factory's dashboard, the same pages ask for `/factories/<name>/api/standing`
+and `/factories/<name>/api/documents/<id>`, so each works there unchanged. The
+main page has to be opened at an address ending in `/`, such as
+`/factories/<name>/`: without the last `/`, what it names is looked for one
+folder too high. Each page works out the address it sits under in
+`internal/dashboard/assets/page-address.js`.
+
 ### The dashboard under the product
 
 With `services.dashboard.enabled` set, the dashboard is one of the parts the
