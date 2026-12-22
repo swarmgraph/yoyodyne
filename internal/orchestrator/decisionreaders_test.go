@@ -152,3 +152,48 @@ func TestTheStartCheckReadsADecidedReRunFromEitherRecord(t *testing.T) {
 		})
 	}
 }
+
+// The decisions the carry-out offers for runs the list holds no entry for are
+// built from the one reading of decisions over the item's runs: a re-run kept
+// only on the run's own record is offered, one kept only on the item's triage
+// record is offered as before, and a later decision on the run's own record
+// that is not a re-run leaves nothing to offer, whatever the item's record
+// still says.
+func TestTheCarryOutOffersAReRunReadFromEitherRecord(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name          string
+		onItem, onRun string
+		offered       bool
+	}{
+		{name: "only on the item's record", onItem: runstate.TriageDecisionRerun, offered: true},
+		{name: "only on the run's record", onRun: runstate.TriageDecisionRerun, offered: true},
+		{name: "replaced on the run's record", onItem: runstate.TriageDecisionRerun, onRun: runstate.TriageDecisionEscalate, offered: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			harness := newDocketedHarness(t, stoppedState())
+			if test.onItem != "" {
+				recordRerunDecision(t, harness.runs, docketedItem, docketedRunID)
+			}
+			if test.onRun != "" {
+				recordOnRunRecord(t, harness.runs, test.onRun, time.Now())
+			}
+			carrying := harness.carryOut()
+			item := carrying.outstandingFor(docketedItem)
+			item.standing = carrying.standingReader(time.Now())
+			item.history = onceRecorded(carrying.Runs)
+			decisions, err := undocketedDecisions(item, docketedItem, map[string]bool{})
+			if err != nil {
+				t.Fatalf("undocketedDecisions() error = %v", err)
+			}
+			offered := len(decisions) == 1 && decisions[0].RunID == docketedRunID && decisions[0].Decision == runstate.TriageDecisionRerun
+			if offered != test.offered || (!test.offered && len(decisions) > 0 && decisions[0].Decision == runstate.TriageDecisionRerun) {
+				t.Fatalf("undocketedDecisions() = %#v, want a re-run of %s offered %t", decisions, docketedRunID, test.offered)
+			}
+			if test.onRun == runstate.TriageDecisionRerun && decisions[0].Reason != onRunReasoning {
+				t.Fatalf("the offered re-run carries %q, want the run record's reasoning", decisions[0].Reason)
+			}
+		})
+	}
+}

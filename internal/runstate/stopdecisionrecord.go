@@ -536,9 +536,30 @@ func (s *Store) StandingAboutItem(workItemID string, runs []State, at time.Time)
 	if err != nil {
 		return nil, fmt.Errorf("read the triage record of %s: %w", workItemID, err)
 	}
+	return StandingAboutItemBy(workItemID, runs, counters, func(run State) (StandingStopDecision, bool, error) {
+		return s.StandingAboutRun(run, at)
+	})
+}
+
+// StandingAboutItemIn is StandingAboutItem for a caller holding the item's
+// triage record and no run store (StandingStopDecisionIn).
+func StandingAboutItemIn(workItemID string, runs []State, counters TriageCounters, at time.Time) []StandingStopDecision {
+	standing, _ := StandingAboutItemBy(workItemID, runs, counters, func(run State) (StandingStopDecision, bool, error) {
+		decision, found := StandingAboutRunIn(run, counters, at)
+		return decision, found, nil
+	})
+	return standing
+}
+
+// StandingAboutItemBy is StandingAboutItem with each run asked about through
+// read, for a caller that holds its own form of the one reading, such as the
+// carry-out's reading of each run once a pass. The item's triage record says
+// which runs it keeps a decision about, and which decisions name no run;
+// read is what says which decision stands about each run.
+func StandingAboutItemBy(workItemID string, runs []State, counters TriageCounters, read func(State) (StandingStopDecision, bool, error)) ([]StandingStopDecision, error) {
 	var standing []StandingStopDecision
 	for _, run := range itemRuns(workItemID, runs, counters) {
-		decision, found, err := s.StandingAboutRun(run, at)
+		decision, found, err := read(run)
 		if err != nil {
 			return nil, err
 		}
@@ -547,18 +568,6 @@ func (s *Store) StandingAboutItem(workItemID string, runs []State, at time.Time)
 		}
 	}
 	return byDecisionTime(append(standing, unnamedDecisions(counters)...)), nil
-}
-
-// StandingAboutItemIn is StandingAboutItem for a caller holding the item's
-// triage record and no run store (StandingStopDecisionIn).
-func StandingAboutItemIn(workItemID string, runs []State, counters TriageCounters, at time.Time) []StandingStopDecision {
-	var standing []StandingStopDecision
-	for _, run := range itemRuns(workItemID, runs, counters) {
-		if decision, found := StandingAboutRunIn(run, counters, at); found {
-			standing = append(standing, decision)
-		}
-	}
-	return byDecisionTime(append(standing, unnamedDecisions(counters)...))
 }
 
 // unnamedDecisions is each decision the item's triage record keeps that names
