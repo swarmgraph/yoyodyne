@@ -138,7 +138,13 @@ decisions that settle a stoppage spend no budget, so nothing the harness reads c
 somebody had settled from one nobody had looked at. The decision is recorded
 beside the entry rather than over it: the entry stays on the log, which is what
 stops the same stoppage being docketed a second time from the same records, and
-what a reader is shown is the join of the two. So the docket in that
+what a reader is shown is the join of the two. Where the harness itself
+closes a stop of a run that has a run record, such as settling it, taking the
+work on, or closing it with its item, the closure is kept on that run's record
+rather than beside the entry in the log, and is read from there; closures
+written to the log before that are still read. Her own decisions are still
+written beside the entry, and one she makes after the harness's closure is read
+as the later word, as it was when both were kept beside it. So the docket in that
 conversation is the stoppages nobody has decided about, and a settled one is
 neither listed there nor delivered again.
 

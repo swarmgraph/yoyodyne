@@ -205,9 +205,25 @@ func TestAWaitOnNamedWorkStaysOffTheDocketUntilThatWorkClosesAndThenReturnsOnce(
 		!strings.Contains(back.Closed.Describe(), "nothing to do until the recovery work lands") {
 		t.Fatalf("returned entry's decision = %#v, want it naming the landed work and the earlier wait", back.Closed)
 	}
+	// The development manager's wait is in the docket's decision log, where her
+	// decisions are still written; the harness's one record of its end is on the
+	// stopped run's own record, and in the log no more.
 	closures, err := store.Closures()
-	if err != nil || len(closures[entry.Key]) != 2 {
-		t.Fatalf("Closures() = %#v, %v, want the wait and one record of its end", closures[entry.Key], err)
+	if err != nil || len(closures[entry.Key]) != 1 || closures[entry.Key][0].Decision != "wait" {
+		t.Fatalf("Closures() = %#v, %v, want the wait alone", closures[entry.Key], err)
+	}
+	stopped, err := runs.Load(entry.RunID)
+	if err != nil {
+		t.Fatalf("Load(%s) error = %v", entry.RunID, err)
+	}
+	var ends []runstate.RecordedStopDecision
+	for _, decided := range stopped.StopDecisions {
+		if decided.Harness && decided.Decision == triage.WaitLandedDecision && decided.Landed == recovery {
+			ends = append(ends, decided)
+		}
+	}
+	if len(ends) != 1 || len(stopped.StopDecisions) != 1 {
+		t.Fatalf("run record decisions = %#v, want one record of the wait's end, by the harness", stopped.StopDecisions)
 	}
 
 	// Decided again, it stays decided: the closed work does not put it back twice.

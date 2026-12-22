@@ -9318,7 +9318,7 @@ func (a *activeRun) complete(ctx context.Context) (Outcome, error) {
 				return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("close integrated work item: %w", err)), runstate.StatusFailed)
 			}
 			a.outcome.WorkItemClosed = true
-			p.closeDocketWithItem(a.state, "closed by run "+a.state.RunID+", whose change landed")
+			a.closeDocketWithItem("closed by run " + a.state.RunID + ", whose change landed")
 		}
 	}
 	// The item is priced when the run that spent it ends, whether or not the
@@ -9376,11 +9376,24 @@ func (a *activeRun) awaitsPersonMerge() bool {
 // A closure that could not be written does not fail a run whose work is
 // integrated and whose item is closed. The reconcile sweep closes every entry
 // whose item the tracker holds as closed, so the next sweep closes this one.
-func (p Pipeline) closeDocketWithItem(state runstate.State, reason string) {
+//
+// A closure of one of this run's own earlier stops is written onto this run's
+// record (runstate's DocketStore.Close), which moves the record on while this
+// run holds it, so the run's copy takes in those decisions afterwards
+// (runstate.WithStopDecisionsFrom) and its next save is not refused as stale.
+func (a *activeRun) closeDocketWithItem(reason string) {
+	p := a.pipeline
 	if p.Docket == nil {
 		return
 	}
-	_, _ = p.Docket.SettleClosedItem(state.WorkItemID, reason)
+	before, err := p.Store.Load(a.state.RunID)
+	_, _ = p.Docket.SettleClosedItem(a.state.WorkItemID, reason)
+	if err != nil {
+		return
+	}
+	if after, err := p.Store.Load(a.state.RunID); err == nil {
+		a.state = runstate.WithStopDecisionsFrom(a.state, before, after)
+	}
 }
 
 // cleanUp removes what this run created, once its work is somewhere else, and

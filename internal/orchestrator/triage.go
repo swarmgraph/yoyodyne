@@ -1159,9 +1159,12 @@ func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
 // (runstate.State.StopCarriesItsRequest), and the listing works the entry out
 // from that record; only the closure is written here, never a line
 // (docs/designs/stopped-runs-list.md, three more kinds the docket build still
-// writes lines for, point 3). Where the listing does not show the stop the run
-// ended on, such as a record whose final save did not land, there is no entry
-// to settle and nothing is written.
+// writes lines for, point 3). The closure goes through the docket's Close, which
+// writes it onto the stopped run's own record, carrying the item her request
+// named as doing the work instead, and not to the decision log
+// (runstate's DocketStore.Close). Where the listing does not show the stop the
+// run ended on, such as a record whose final save did not land, there is no
+// entry to settle and nothing is written.
 func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopRequest) error {
 	if err := d.validate(); err != nil {
 		return err

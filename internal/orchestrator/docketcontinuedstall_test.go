@@ -1,8 +1,8 @@
 package orchestrator
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -74,6 +74,12 @@ func continuedStallRun(t *testing.T, runs *runstate.Store, docketer Docketer, ru
 		ClosedAt:      continuedAt,
 	}); err != nil {
 		t.Fatalf("Close(stall of %s) error = %v", runID, err)
+	}
+	// The harness's closure is written on the run's own record, so the record is
+	// read again before it is saved.
+	stalled = reloadRun(t, runs, runID)
+	if decided, found := stalled.StopDecisionOf(stalled.Stops[len(stalled.Stops)-1]); !found || !decided.Harness || decided.Decision != triage.ContinuedStallDecision {
+		t.Fatalf("stall of %s decisions = %+v, want the harness's closure on its record", runID, stalled.StopDecisions)
 	}
 	// An older build's continuation: the failure and blocker go, the reason stays.
 	continued := stalled
@@ -224,19 +230,17 @@ func TestAStopLeftByAStallTheHarnessContinuedIsSettledOnce(t *testing.T) {
 		t.Fatalf("open entries of the twice-stalled run after settling = %+v, want its second stall still open", open)
 	}
 
-	before, err := os.ReadFile(docket.ClosurePath())
-	if err != nil {
-		t.Fatalf("read the decision log: %v", err)
+	// The settling closure is on the landed run's own record, and nothing is
+	// written to the decision log.
+	if _, err := os.Stat(docket.ClosurePath()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the decision log = %v, want none written: every closure here is the harness's own on a run record", err)
 	}
+	before := reloadRun(t, runs, landedRun).StopDecisions
 	again, err := docketer.settleStopsLeftByStallContinuation(recorded, docketedNow.Add(time.Hour))
 	if err != nil || again != 0 {
 		t.Fatalf("second settle = %d, %v; want nothing changed", again, err)
 	}
-	after, err := os.ReadFile(docket.ClosurePath())
-	if err != nil {
-		t.Fatalf("read the decision log again: %v", err)
-	}
-	if !bytes.Equal(before, after) {
-		t.Fatalf("the decision log changed on the second settle:\n%s\nthen\n%s", before, after)
+	if after := reloadRun(t, runs, landedRun).StopDecisions; len(after) != len(before) {
+		t.Fatalf("the landed run's decisions changed on the second settle:\n%+v\nthen\n%+v", before, after)
 	}
 }

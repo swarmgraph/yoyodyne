@@ -205,9 +205,25 @@ func (d *StoreDocket) Entry(key string) (triage.Entry, bool) {
 }
 
 // Decision is the latest decision recorded about one key, whether or not it
-// still holds.
+// still holds, about any of the key's stops: the latest the listing joins to an
+// entry under the key, which for a stop of a run that has a run record may be on
+// that record rather than in the decision log, and otherwise the log's latest
+// under the key.
 func (d *StoreDocket) Decision(key string) (triage.Closure, bool) {
 	d.t.Helper()
+	listed, err := d.List()
+	if err != nil {
+		d.t.Fatalf("list the docket: %v", err)
+	}
+	var latest *triage.Closure
+	for _, entry := range listed {
+		if entry.Key == key && entry.Closed != nil && (latest == nil || entry.Closed.ClosedAt.After(latest.ClosedAt)) {
+			latest = entry.Closed
+		}
+	}
+	if latest != nil {
+		return *latest, true
+	}
 	recorded := d.Decisions()[key]
 	if len(recorded) == 0 {
 		return triage.Closure{}, false
