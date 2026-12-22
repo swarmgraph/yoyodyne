@@ -402,8 +402,11 @@ filing implies.
 An item says which
 files those are by naming them after `conflict-surface:` on a line of its own, in
 its title, description, design guidance, or acceptance criteria — the fields
-somebody authored, not the notes the harness appends each run's record to — and an
-item that declares nothing has those same fields read for the files it plainly
+somebody authored, not the notes the harness appends each run's record to. Only
+an entry that can be a path counts on that line, so two items whose lines share
+only ordinary words such as "the" are not held behind each other, and a line with
+no path counts as no line; the role that wrote it is told which words were left
+out. An item that declares nothing has those same fields read for the files it plainly
 names. That inference is deliberately narrow, taking a path with a separator and
 an extension on the end and nothing else: a surface invented out of prose holds
 unrelated work back, and unrelated work running at once is what the concurrency is

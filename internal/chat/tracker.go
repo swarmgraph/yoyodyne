@@ -2535,6 +2535,9 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		// the words the survey uses, because the label is what a seat watches for
 		// and the operator reads this line rather than the item.
 		labelled := labelsLabel(created.Labels)
+		// Words on a conflict-surface line that the scheduler does not read are
+		// named to the role that wrote them; see ignoredSurfaceClause.
+		gating += ignoredSurfaceClause(authored.Title, authored.Description)
 		if priority != nil {
 			outcome.applied("%s at priority %d: %s%s%s%s%s%s",
 				creation.applied(created.ID), *priority, singleLine(created.Title, maxSurveyTitleBytes), labelled, parked, from, answering, gating)
@@ -2597,7 +2600,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.fail(err)
 			return
 		}
-		outcome.applied("updated %s: %s", id, strings.Join(action.arguments(), ", "))
+		outcome.applied("updated %s: %s%s", id, strings.Join(action.arguments(), ", "), ignoredSurfaceClause(change.Title, change.Description))
 	case actionLabel:
 		// The label and the reason are written together, for the reason a parking's
 		// are: the label is what a filter reads and the note is what somebody

@@ -572,6 +572,54 @@ func TestSchedulerDoesNotHoldItemsBehindEachOtherOverAPathNoRunMayWrite(t *testi
 	}
 }
 
+// Two conflict-surface lines that share only ordinary words do not hold one item
+// behind the other; two that share a real path among the words still do.
+func TestSchedulerSequencesOnlyOnRealPathsADeclarationShares(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name          string
+		first, second string
+		deferred      int
+	}{
+		{
+			name:     "only words in common",
+			first:    "conflict-surface: the surface the status line names",
+			second:   "conflict-surface: the surface the",
+			deferred: 0,
+		},
+		{
+			name:     "a path among the words",
+			first:    "conflict-surface: the surface internal/surface names",
+			second:   "conflict-surface: the internal/surface package",
+			deferred: 1,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			first := beads.WorkItem{ID: "yoyodyne-73vpr", Title: "One dashboard piece 1", Status: "open", Priority: 1, Description: test.first}
+			second := beads.WorkItem{ID: "yoyodyne-i0bg2", Title: "The status line", Status: "open", Priority: 1, Description: test.second}
+			harness := newScheduleHarness(first, second)
+			harness.capacity = 2
+			if test.deferred == 0 {
+				harness.developersMeet(2)
+			}
+
+			schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+			if err != nil {
+				t.Fatalf("Schedule() error = %v", err)
+			}
+			if len(schedule.Deferred) != test.deferred {
+				t.Fatalf("deferred = %#v, want %d held back: %s", schedule.Deferred, test.deferred, schedule.Render())
+			}
+			if test.deferred == 1 && !strings.Contains(schedule.Deferred[0].Reason, "internal/surface") {
+				t.Fatalf("deferred reason = %q, want the shared path named", schedule.Deferred[0].Reason)
+			}
+		})
+	}
+}
+
 // The files an item's run would change leave out what the protected-path check
 // would refuse that run, and keep what the item grants and every file a run may
 // write.

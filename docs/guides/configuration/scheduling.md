@@ -170,7 +170,12 @@ run over less urgent work for sharing files with it: it is started, and the
 less urgent change is the one likely to replay. It still waits behind a run
 over the epic it was broken out of. An item says which files it will change
 by naming them after `conflict-surface:` on a line of its own, in its title,
-description, design guidance, or acceptance criteria; an item that declares
+description, design guidance, or acceptance criteria. Only an entry that can
+be a path counts there — one with a slash, one starting with a full stop, or one
+ending in an extension — so ordinary words on the line are left out, a top-level
+file or folder is written with a slash (`./Makefile`, `docs/`), and a line with
+no such entry counts as no line at all. The role that admits or updates the item
+is told which words were left out. An item that declares
 nothing has those same fields read for the files it plainly names, and that
 inference takes only a path with a separator and an extension on the end, because
 a surface invented out of prose would hold unrelated work back. Either way, a
