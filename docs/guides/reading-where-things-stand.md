@@ -343,7 +343,15 @@ has the rule.
   epics is said as held by epic mode, in the words this line uses. Your pause
   is already said on each of them as your hold, never as the harness's. Where
   a member nothing refuses is ready and the session chooses nothing, every one
-  of them still says it is a stall.
+  of them still says it is a stall, counting that member alone.
+
+  Ready work outside every open epic is never counted on a stall's line, while
+  epic mode is on, whatever stopped the choosing: it never starts until you add
+  it or turn epic mode off, so it is said as held by epic mode, as one group of
+  nobody's, beside whatever stall the members meet. That needs only the record
+  of the epics you named and the members they hold, so a run going, or a part
+  of the reading that could not be read, such as one record, does not put that
+  work back on the stall's line.
 
   A member waiting on a step of a role that was woken for it until its passes
   ran out, so that no pass starts for it again, waits on nobody who will move
@@ -504,7 +512,14 @@ has the rule.
   limit once its process is gone, and is never reported over the session that
   replaced it, while a session still running past that limit is reported,
   named. With no session holding the lock the reason is no watch session
-  running, naming the last one and saying it never recorded stopping. The
+  running, naming the last one and saying it never recorded stopping. Where the
+  lock cannot say which session holds it, or the session holding it has not
+  written its first line yet, as in the moment a session restarting onto a new
+  build hands the watch to the one replacing it, a session that never recorded
+  stopping and that a later session followed is still read as stopped: only one
+  session can hold the watch, so only the latest is spoken of. Then the reason
+  is the restart, and the ready work it holds is said as `held while the watch
+  session restarts onto a new build`, never as work nothing is choosing. The
   session line above the runs reads the same way: it names the running
   session, `the session choosing work, watch-…, is idle as of …`, or says
   `no watch session is running; the last one, watch-…, stopped as of …` when
@@ -550,12 +565,15 @@ has the rule.
   the reason — the operator for his own hold or a target branch that diverged,
   the harness for a session that is not running, the development manager or the
   harness for a hold the brake placed and the Lead Product Manager once it is
-  escalated, nobody for a usage window), except while epic mode is on and
-  nothing in the epics you named may start: a watch session idle then has
-  nothing it may start, so the ready work it passes over is counted near the
-  end and nobody's. A member its epic's budget refuses is counted as held by
-  the budget you set on it, naming `yoyo epic budget`; the work outside the
-  epics is counted last, as held by epic mode, saying `nothing in the epics
+  escalated, nobody for a usage window; a session restarting onto a new build
+  is said as `held while the watch session restarts onto a new build`). While
+  epic mode is on, that group counts members of the named epics only: the work
+  outside the epics is counted last, as held by epic mode and nobody's, saying
+  `nothing outside the epics you named starts while epic mode is on`. Where,
+  besides, nothing in the epics you named may start, a watch session idle then
+  has nothing it may start, so the group is not said at all. A member its
+  epic's budget refuses is counted as held by the budget you set on it, naming
+  `yoyo epic budget`; the work outside the epics says `nothing in the epics
   you named is ready to start, and while epic mode is on nothing outside them
   starts`, or, where a ready member is held by a limit you set, `every member
   of the epics you named that is ready is held by a limit you set`; and the
