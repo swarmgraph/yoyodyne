@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 3fa459d210630fa50cdc3ff1e0f79c09adc10cae
+checked_at: efe9e3bfadcce869b8f069b9bbd85fafda2de045
 built: built
 parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T14:55:05.059392Z
-    reason: 'Reviewer report on the operator-stop change (yoyodyne-ifd.428.184), landed at bf335e9f: a stop no longer cancels the runs the scheduler hosts; it keeps each and continues it on the next start. The rule that the scheduler is never stopped to take up a build stands; only its reason changes. Nothing else in the section changes.'
+    at: 2026-12-22T00:41:27.463628Z
+    reason: The director design (docs/designs/director.md) landed on main at efe9e3bf with this part as its parent. This adds the line linking down to it, so the rule that a parent links to each of its children holds. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-19T14:55:05.059392Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6458, for document-6458.1 under the automatic approval policy
+    at: 2026-12-22T00:41:27.463628Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6565, for document-6565.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -38,6 +38,8 @@ Part of: overview
 This describes how the supervisor part works now. It was written on December 8, 2026 from main commit fbc86ebd525f. For each folder it covers, the package description at the top of the main file was read. Also read were the restart limits, the interfaces each started process answers, and the move onto a new build. The tests and most function bodies were not read. Where this description says nothing about something, that is why.
 
 The design it builds is [management and supervision](../designs/management-and-supervision.md).
+
+- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. It is designed and not yet built.
 
 ## What the part does
 
