@@ -159,7 +159,12 @@ harness's own merge or by a person's, the candidate's pull request is returned
 to draft, any merging when ready a person turned on is turned off, and the
 entry is built again on the target as it stands, earning its checks and review
 again. No repair attempt is spent, and the pass and the candidate's record name
-the commit the target moved to. Where the local target cannot follow GitHub's,
+the commit the target moved to. GitHub answering that it "can't disable
+auto-merge for this pull request", which is what it says when none was turned
+on, counts as nothing to turn off. Where GitHub will not turn merging when ready
+off for any other reason, the candidate is left as it is, the pass says so in
+GitHub's words and ends waiting rather than stopped, and the next pass asks
+again, so nobody has to run `yoyo queue retry` for it. Where the local target cannot follow GitHub's,
 because somebody's work in the checkout is in the way, the candidate is left as
 it is and the pass says so. A candidate whose own pull request a person merged
 is that candidate landing, and is recorded as below. GitHub can still merge
