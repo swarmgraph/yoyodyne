@@ -35,6 +35,9 @@ const continueGrantRounds = 2
 // continueHarness is the durable state a repair-continue acts on, held together
 // so a test can drive one decision without rebuilding four stores.
 type continueHarness struct {
+	// root is the state directory the run store and the docket's decision log
+	// are kept under.
+	root      string
 	docket    *storeDocket
 	runs      *runstate.Store
 	intake    *runstate.IntakeHoldStore
@@ -119,6 +122,7 @@ func newUndecidedHarness(t *testing.T, state runstate.State) *continueHarness {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
 	return &continueHarness{
+		root:      root,
 		docket:    docket,
 		runs:      runs,
 		intake:    intake,

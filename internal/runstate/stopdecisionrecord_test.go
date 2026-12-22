@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // recordOnRun records one decision on the run's own record, bound to its
@@ -87,9 +89,14 @@ func TestADecisionOnTheRunRecordIsReadBeforeTheItemRecord(t *testing.T) {
 	}
 }
 
-// A stop whose run record carries no decision is read from the older records:
-// the item's triage record, and the docket's decision log where nothing else
-// answers it. A decision made about an earlier stop answers no later one.
+// A stop whose run record carries no decision is read from the older records.
+// A run whose own record keeps no decision at all is read from them as every
+// reader read them before decisions were kept on run records: the item's
+// latest decision about the run stands wherever that record holds one, after a
+// later stop and beside a later decision in the docket's log, and the log is
+// read only where the item's record holds none
+// (TestADecisionAboutAnEarlierStopAnswersNoLaterOneOnceTheRunRecordKeepsOne is
+// the run whose record does keep one).
 func TestAStopDecidedOnlyInTheOldRecordsIsReadFromThem(t *testing.T) {
 	t.Parallel()
 	run, stoppedAt := stoppedListedRun(t)
@@ -102,19 +109,59 @@ func TestAStopDecidedOnlyInTheOldRecordsIsReadFromThem(t *testing.T) {
 		t.Fatalf("standing = %+v (decided %v), want the re-scope on the item record", standing, decided)
 	}
 
-	// The run stops again: the re-scope was about the first stop and the second
-	// is undecided until the decision log answers it.
+	// The run stops again, and the log takes a later escalation. Its own record
+	// keeps no decision, so the item record's re-scope is read as before.
 	run.resume(t)
 	second := stoppedAt.Add(time.Hour)
 	run.stop(t, second, StopReviewBudget)
-	if standing, decided := standingFor(t, run, second.Add(time.Minute)); decided {
-		t.Fatalf("a decision about the first stop answers the second: %+v", standing)
-	}
 	run.line(t, second.Add(time.Minute))
 	run.decide(t, TriageDecisionEscalate, second.Add(5*time.Minute), "development manager in conversation chat-log", nil)
-	standing, decided = standingFor(t, run, second.Add(10*time.Minute))
+	if standing, decided := standingFor(t, run, second.Add(10*time.Minute)); !decided || standing.Source != StopDecisionOnItemRecord || standing.Decision.Decision != TriageDecisionRescope {
+		t.Fatalf("after a second stop, standing = %+v (decided %v), want the item record's re-scope read as before", standing, decided)
+	}
+
+	// A run whose item record holds no decision about it is read from the log.
+	logged, loggedAt := stoppedListedRun(t)
+	logged.line(t, loggedAt.Add(time.Minute))
+	logged.decide(t, TriageDecisionEscalate, loggedAt.Add(5*time.Minute), "development manager in conversation chat-log", nil)
+	standing, decided = standingFor(t, logged, loggedAt.Add(10*time.Minute))
 	if !decided || standing.Source != StopDecisionInDecisionLog || standing.Decision.Decision != TriageDecisionEscalate || !standing.Holds {
 		t.Fatalf("standing = %+v (decided %v), want the escalation in the decision log", standing, decided)
+	}
+}
+
+// A wait naming no work, recorded over a repair still to be carried out, leaves
+// the repair standing on the item's record while the docket's log takes the
+// wait, as the development manager's conversation records it. Read as before,
+// the repair is what stands and is still to be carried out.
+func TestABareWaitInTheLogLeavesTheItemRecordsRepairStanding(t *testing.T) {
+	t.Parallel()
+	run, stoppedAt := stoppedListedRun(t)
+	ctx := context.Background()
+	repairAt := stoppedAt.Add(10 * time.Minute)
+	if _, err := run.runs.Triage().GrantRepair(ctx, run.state.WorkItemID, TriageDecision{
+		Decision: TriageDecisionRepair, RunID: run.state.RunID, Reason: "the findings are narrow",
+		DecidedBy: "development-manager", Conversation: "chat-before", Turn: 3,
+	}, 2, repairAt, TriageCaps{ReviewRounds: 6, RepairGrants: 1, Reruns: 1, MergeRearms: 2}); err != nil {
+		t.Fatalf("GrantRepair() error = %v", err)
+	}
+	waitAt := stoppedAt.Add(20 * time.Minute)
+	kept, err := run.runs.RecordTriageDecision(ctx, run.state.WorkItemID, TriageDecision{
+		Decision: TriageDecisionWait, RunID: run.state.RunID, Reason: "waiting for the tracker to answer",
+		DecidedBy: "development-manager", Conversation: "chat-before", Turn: 4, DecidedAt: waitAt,
+	}, waitAt)
+	if err != nil {
+		t.Fatalf("RecordTriageDecision(wait) error = %v", err)
+	}
+	if standing, _ := kept.DecisionOf(run.state.RunID); standing.Decision != TriageDecisionRepair {
+		t.Fatalf("the item record holds %q, want the repair kept standing under the wait", standing.Decision)
+	}
+	run.line(t, stoppedAt.Add(time.Minute))
+	run.decide(t, TriageDecisionWait, waitAt, "development manager in conversation chat-before", nil)
+
+	standing, decided := standingFor(t, run, stoppedAt.Add(30*time.Minute))
+	if !decided || standing.Source != StopDecisionOnItemRecord || standing.Decision.Decision != TriageDecisionRepair || !standing.ToCarryOut {
+		t.Fatalf("standing = %+v (decided %v), want the item record's repair, still to be carried out", standing, decided)
 	}
 }
 
@@ -185,5 +232,75 @@ func TestRecordingOnTheRunRecordIsHeldToTheStopDecisionCheck(t *testing.T) {
 	}
 	if got := reload(t, run.runs, run.state.RunID).StopDecisions; len(got) != 0 {
 		t.Fatalf("refused decisions left %+v on the record", got)
+	}
+}
+
+// A decision held only in the item's triage record is read whole, exactly as
+// that record keeps it, whatever its word: a decision about a run in flight,
+// which answers no stop, included.
+func TestADecisionHeldOnlyOnTheItemRecordIsReadWholeAsBefore(t *testing.T) {
+	t.Parallel()
+	run, stoppedAt := stoppedListedRun(t)
+	for _, word := range []string{TriageDecisionRescope, TriageDecisionStop} {
+		at := stoppedAt.Add(10 * time.Minute)
+		if word == TriageDecisionStop {
+			at = stoppedAt.Add(20 * time.Minute)
+		}
+		recordOnItem(t, run, word, at)
+		held, err := run.runs.Triage().Counters(run.state.WorkItemID)
+		if err != nil {
+			t.Fatalf("Counters() error = %v", err)
+		}
+		want, _ := held.DecisionOf(run.state.RunID)
+		standing, decided := standingFor(t, run, at.Add(time.Minute))
+		if !decided || standing.Source != StopDecisionOnItemRecord || standing.TriageDecision() != want {
+			t.Fatalf("%s: standing = %+v (decided %v), want the item record's decision %+v whole", word, standing.TriageDecision(), decided, want)
+		}
+	}
+}
+
+// Once the run's own record keeps a decision, a decision answers only the stop
+// it was made about: the run record's wait about the first stop answers none
+// after it, nor does the item record's re-scope made before the second stop;
+// one made on the item record after the second stop does.
+func TestADecisionAboutAnEarlierStopAnswersNoLaterOneOnceTheRunRecordKeepsOne(t *testing.T) {
+	t.Parallel()
+	run, stoppedAt := stoppedListedRun(t)
+	recordOnItem(t, run, TriageDecisionRescope, stoppedAt.Add(10*time.Minute))
+	recorded, _ := recordOnRun(t, run, TriageDecisionWait, "waiting for the tracker to answer", stoppedAt.Add(20*time.Minute))
+	standing, decided := standingFor(t, run, stoppedAt.Add(30*time.Minute))
+	if !decided || standing.Source != StopDecisionOnRunRecord || standing.Decision.ID != recorded.ID {
+		t.Fatalf("standing = %+v (decided %v), want the wait on the run's record", standing, decided)
+	}
+	if got := standing.TriageDecision(); got.RunID != run.state.RunID || got.Decision != TriageDecisionWait || got.Conversation != "chat-decisions" || !got.DecidedAt.Equal(recorded.DecidedAt) {
+		t.Fatalf("TriageDecision() = %+v, want the wait in the item record's shape", got)
+	}
+
+	run.resume(t)
+	second := stoppedAt.Add(time.Hour)
+	run.stop(t, second, StopReviewBudget)
+	run.state = reload(t, run.runs, run.state.RunID)
+	if standing, decided := standingFor(t, run, second.Add(time.Minute)); decided {
+		t.Fatalf("a decision about the first stop answers the second: %+v", standing)
+	}
+	recordOnItem(t, run, TriageDecisionEscalate, second.Add(5*time.Minute))
+	standing, decided = standingFor(t, run, second.Add(10*time.Minute))
+	if !decided || standing.Source != StopDecisionOnItemRecord || standing.Decision.Decision != TriageDecisionEscalate {
+		t.Fatalf("standing = %+v (decided %v), want the item record's escalation made after the second stop", standing, decided)
+	}
+}
+
+// Read as before, a closure the harness wrote to the decision log about the
+// stop does not stand in place of the item record's decision: the readers that
+// act on a decision never read the harness's closures as one.
+func TestAHarnessClosureInTheLogDoesNotReplaceTheItemRecordsDecision(t *testing.T) {
+	t.Parallel()
+	run, stoppedAt := stoppedListedRun(t)
+	recordOnItem(t, run, TriageDecisionRescope, stoppedAt.Add(10*time.Minute))
+	run.line(t, stoppedAt.Add(time.Minute))
+	run.decide(t, triage.SupersededByLaterRunDecision, stoppedAt.Add(20*time.Minute), "the harness", nil)
+	standing, decided := standingFor(t, run, stoppedAt.Add(30*time.Minute))
+	if !decided || standing.Source != StopDecisionOnItemRecord || standing.Decision.Decision != TriageDecisionRescope {
+		t.Fatalf("standing = %+v (decided %v), want the item record's re-scope", standing, decided)
 	}
 }
