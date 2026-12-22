@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: supervisor
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T00:58:28.492722Z
-    reason: 'Answers the design hold on the director''s watch and alert piece (yoyodyne-vzvov), raised by the design reviewer''s report 4bc0023d: records why the alert file needs none of the four lists in the waiting records invariant, so the piece can be built without being refused under it.'
+    at: 2026-12-22T01:46:42.795989Z
+    reason: 'Approved amendment 2750114f from the run building the status view across factories (yoyodyne-a2m3u): the supervisor''s record holds no binary path and lies inside the state directory the director may not open, so each factory is read with the binary its launch agent names instead.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-22T00:58:28.492722Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6567, for document-6567.1 under the automatic approval policy
+    at: 2026-12-22T01:46:42.795989Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6573, for document-6573.1 under the automatic approval policy
 ---
 # The director
 
@@ -64,20 +64,29 @@ A factory is a project directory under `projects/` in the machine home, as `yoyo
 
 The watch reads each factory once a minute, at most four at once, through the factory's own commands and nothing else:
 
-- **Its standing:** `yoyo status --json` for that project, run from the binary that factory's supervisor runs from, as its supervisor's record names it. A factory developing its own harness runs a binary it built itself; reading it with that binary means the reader and the records it reads were built together.
+- **Its standing:** `yoyo status --json` for that project, run with the binary that factory's supervisor is started from, and given that factory's configuration path. A factory developing its own harness runs a binary it built itself; reading it with that binary means the reader and the records it reads were built together.
 - **Whether its supervisor is alive:** from the same command's report on the supervisor and its services.
 
-Each read has a time limit of 30 seconds. A read that fails, times out or returns something the watch cannot parse makes that factory's entry say so in plain words, with the error, and never makes the factory read as healthy. The watch never opens a factory's state directory, tracker store or tracker server itself. That is the operator's decision that the director acts only through each factory's commands, and it is also what keeps the read model invariant: every number the director shows is one the factory's own read model produced, as [the read model invariant](../decisions/invariants/surfaces-project-one-read-model.md) requires. The director adds only facts about the machine, such as which factories it could not read.
+**Which binary.** The binary and the configuration path come from the factory's launch agent, the file setup installs in the user's `Library/LaunchAgents` under the label `com.yoyodyne.supervisor.<project id>`. Its program arguments are the binary followed by `start --foreground --config <path>`. The director takes the first argument as the binary and the value after `--config` as the configuration path, and reads nothing else from that file; the environment the file carries is never read, copied or shown. Reading this file is not acting on the factory: it lies outside the factory's state directory, and it only chooses which binary runs the factory's own command.
+
+- Where a factory has no launch agent, the director runs the command with its own binary and the factory's block says so, in the words "read with the director's own binary: this factory has no launch agent".
+- Where the launch agent names a binary that no longer exists, or names no `--config` path, the factory is Not readable, with that reason and the path it named. The director never falls back to its own binary quietly in that case, because the file says which binary the factory expects.
+
+The supervisor's own record was rejected as the source. It holds a process id and the builds the supervisor runs and has installed, but no path to a binary, and it lives in the factory's state directory, which the director never opens. A factory reporting its binary through one of its own commands was rejected too, because the director needs a binary to run that command in the first place.
+
+One limit is accepted and stated: a supervisor someone started by hand from a different binary than its launch agent names is read with the launch agent's binary. Its status still comes from the factory's own command, only possibly built from a different revision than the running supervisor.
+
+Each read has a time limit of 30 seconds. A read that fails, times out or returns something the watch cannot parse makes that factory's entry say so in plain words, with the error, and never makes the factory read as healthy. The watch never opens a factory's state directory, tracker store or tracker server itself. That is the operator's decision that the director acts only through each factory's commands, and it is also what keeps the read model invariant: every number the director shows is one the factory's own read model produced, as [the read model invariant](../decisions/invariants/surfaces-project-one-read-model.md) requires. The director adds only facts about the machine, such as which factories it could not read and which binary it read each with.
 
 A factory is in exactly one of these states, judged in this order:
 
-1. **Not readable**: its status command failed or timed out.
+1. **Not readable**: its status command failed or timed out, or its launch agent names a binary that does not exist.
 2. **Stopped**: no supervisor is running for it.
 3. **Paused**: the operator's pause is set, or the factory has paused on its provider (not logged in, or out of usage).
 4. **Stuck**: its own stall reading says nothing has moved, or a service the supervisor runs is left down.
 5. **Working** or **Idle**, as its own Running and Working lines say.
 
-`yoyo director status` prints one block per factory: its id, its state in words, its four status lines in their brief form exactly as the factory prints them, and when it was read. `--json` carries the same with each factory's whole `status --json` under it. The command reads what the watch last recorded; where the watch is not running it reads every factory itself, once, and says the watch is not running.
+`yoyo director status` prints one block per factory: its id, its state in words, its four status lines in their brief form exactly as the factory prints them, when it was read, and, where it was read with the director's own binary, the line saying so. `--json` carries the same with each factory's whole `status --json` under it and the binary path each was read with. The command reads what the watch last recorded; where the watch is not running it reads every factory itself, once, and says the watch is not running.
 
 ## 3. Telling the operator when a factory stops
 
