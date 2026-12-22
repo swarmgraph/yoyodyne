@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -147,12 +148,29 @@ func TestDirectorStartLaunchesTheWatchDetachedWhereThereIsNoLaunchAgent(t *testi
 func TestTheDirectorWatchReadsUntilAskedToStopAndLetsItsLeaseGo(t *testing.T) {
 	home := t.TempDir()
 	withDirectorWatchFakes(t)
-	reader := director.Reader{Self: "/bin/yoyo", Run: listingOnly(home)}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	// The watch is asked to stop when its third reading begins, so two
+	// readings have been written whatever the machine's speed. The outer
+	// deadline is there only so a watch that hangs cannot run forever.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+	listing := listingOnly(home)
+	var statusReads atomic.Int32
+	asked := make(chan struct{})
+	reader := director.Reader{Self: "/bin/yoyo", Run: func(ctx context.Context, name string, args []string, dir string, limit time.Duration) ([]byte, error) {
+		if args[0] == "status" && statusReads.Add(1) == 3 {
+			close(asked)
+			cancel()
+		}
+		return listing(ctx, name, args, dir, limit)
+	}}
 	var stdout, stderr strings.Builder
 	if code := runDirectorWatch(ctx, reader, home, &stdout, &stderr); code != 0 {
 		t.Fatalf("the watch exited %d: %s", code, stderr.String())
+	}
+	select {
+	case <-asked:
+	default:
+		t.Fatalf("the watch stopped before its third reading began: %s", stderr.String())
 	}
 	alerts, err := director.LoadAlerts(home)
 	if err != nil {
