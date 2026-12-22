@@ -306,6 +306,45 @@ func EarlierLayout(root string) bool {
 	return err == nil && info.IsDir()
 }
 
+// EarlierRepository is the repository a product kept the earlier way belongs
+// to, as a worktree the earlier layout keeps for it under
+// `worktrees/<product id>/` names it, or nothing where no worktree there names
+// a repository that is still there. The earlier layout records no binding, so
+// this is the one place outside the product's records that names its
+// repository; it reads only each worktree's .git file, and the product's
+// records directory is never opened.
+func EarlierRepository(root, productID string) string {
+	products := filepath.Join(filepath.Clean(root), earlierWorktreesDirectoryName, productID)
+	repositories, err := os.ReadDir(products)
+	if err != nil {
+		return ""
+	}
+	for _, repository := range repositories {
+		if !repository.IsDir() {
+			continue
+		}
+		worktrees, err := os.ReadDir(filepath.Join(products, repository.Name()))
+		if err != nil {
+			continue
+		}
+		for _, worktree := range worktrees {
+			directory := filepath.Join(products, repository.Name(), worktree.Name())
+			if !worktree.IsDir() || !isLinkedWorktree(directory) {
+				continue
+			}
+			common, err := CommonGitDirectory(directory)
+			if err != nil || common == "" {
+				continue
+			}
+			checkout := RepositoryOf(common)
+			if info, err := os.Stat(checkout); err == nil && info.IsDir() && !SameDirectory(checkout, common) {
+				return checkout
+			}
+		}
+	}
+	return ""
+}
+
 // ProjectDirectory is one project's directory under a home.
 func ProjectDirectory(root, productID string) string {
 	return filepath.Join(filepath.Clean(root), ProjectsDirectoryName, productID)

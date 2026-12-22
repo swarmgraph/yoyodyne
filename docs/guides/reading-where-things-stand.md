@@ -840,7 +840,10 @@ readable (its read failed, took over 30 seconds, or its launch agent names a
 missing binary or no configuration), Stopped, Paused, Stuck, then Working or
 Idle. Its block gives the state, when it was read, why, and its four lines in
 brief as it printed them (`standing_brief` above). The first line says
-whether the director's watch is running.
+whether the director's watch is running. A project still kept in the
+earlier home, under `products/`, is read from the repository its worktrees
+belong to; where nothing names one, it is shown as Kept in the earlier home,
+not Not readable, with `yoyo home migrate`.
 
 `yoyo director start` starts the watch, kept running by the launch agent
 `com.yoyodyne.director` on macOS; one runs per machine, and a second start is
@@ -849,7 +852,8 @@ reads every factory, and tells you in one line, such as
 `calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
 when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
 again when it is Working or Idle, and every four hours at most while it stays
-that way. Factories paused on their provider together share one message. It
+that way. Factories paused on their provider together share one message. A
+factory shown as Kept in the earlier home is told once, never reminded. It
 is a desktop notification, also posted to the Slack webhook
 `slack_webhook:` gives, which is never shown. No AI provider is asked
 anything. `yoyo director help` says more.

@@ -132,6 +132,9 @@ type FactoryWaiting struct {
 	// Unread is why the list could not be read, where it could not; such a
 	// factory is never shown as having nothing waiting.
 	Unread string `json:"unread,omitempty"`
+	// EarlierHome marks a list unread because the factory is still kept in
+	// the earlier home, which is not a fault, so it is not shown as an error.
+	EarlierHome bool `json:"earlier_home,omitempty"`
 	// Problem is what the factory itself says it could not read of the line.
 	Problem string    `json:"problem,omitempty"`
 	Yours   int       `json:"yours"`
@@ -164,8 +167,8 @@ func (r Reader) Waiting(ctx context.Context, load func(home string) (Config, err
 // with.
 func (f Factory) Waiting() FactoryWaiting {
 	listed := FactoryWaiting{ID: f.ID, Directory: f.Directory, ReadAt: f.ReadAt, Entries: []Waiting{}}
-	if f.State == NotReadable {
-		listed.Unread = f.Why
+	if f.State == NotReadable || f.State == EarlierHome {
+		listed.Unread, listed.EarlierHome = f.Why, f.State == EarlierHome
 		return listed
 	}
 	entries, problem, err := WaitingOf(f.Status)
@@ -195,6 +198,9 @@ func (r WaitingReport) Render(zone *time.Location) string {
 	for _, factory := range r.Factories {
 		fmt.Fprintf(&out, "\n%s: ", factory.ID)
 		switch {
+		case factory.EarlierHome:
+			out.WriteString("its list could not be read\n")
+			out.WriteString("  because " + factory.Unread + "\n")
 		case factory.Unread != "":
 			out.WriteString("its list could not be read\n")
 			out.WriteString("  error: " + factory.Unread + "\n")

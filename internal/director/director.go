@@ -51,6 +51,12 @@ const (
 	// NotReadable is a factory whose status command failed, ran past
 	// ReadLimit, or answered with something that could not be read.
 	NotReadable State = "not_readable"
+	// EarlierHome is a factory still kept in the earlier home, under
+	// products/, whose repository nothing outside its records names, so there
+	// is nowhere to run its status command from. It is not a fault in the
+	// factory, and `yoyo home migrate` is what moves it. A factory kept there
+	// whose repository is named is read like any other, in its true state.
+	EarlierHome State = "earlier_home"
 	// Stopped is a factory with no supervisor running.
 	Stopped State = "stopped"
 	// Paused is a factory the operator paused, or one paused on its provider:
@@ -70,6 +76,8 @@ func (s State) Words() string {
 	switch s {
 	case NotReadable:
 		return "Not readable"
+	case EarlierHome:
+		return "Kept in the earlier home"
 	case Stopped:
 		return "Stopped"
 	case Paused:
@@ -126,16 +134,35 @@ type Project struct {
 	Binding       *struct {
 		Repository string `json:"repository"`
 	} `json:"binding,omitempty"`
+	// Earlier is a project still kept in the earlier home, under products/,
+	// and EarlierRepository the repository a worktree kept for it there names,
+	// where one does. A listing from a build that predates either leaves it
+	// out.
+	Earlier           bool   `json:"earlier_layout,omitempty"`
+	EarlierRepository string `json:"earlier_repository,omitempty"`
 }
 
-// Repository is the checkout the project is bound to, and empty where it is
-// bound to none.
+// Repository is the checkout the project is bound to, or for a project kept
+// in the earlier home the repository its worktrees name, and empty where
+// nothing names one.
 func (p Project) Repository() string {
 	if p.Binding == nil {
-		return ""
+		return p.EarlierRepository
 	}
 	return p.Binding.Repository
 }
+
+// MigrateCommand moves a home kept the earlier way into the machine home. It
+// is the home package's command of that name, written out here because the
+// director imports nothing that reads a factory's records; a test holds the
+// two to the same words.
+const MigrateCommand = "yoyo home migrate"
+
+// WhyEarlierHome is what a factory kept in the earlier home, with nothing
+// naming its repository, is shown with.
+const WhyEarlierHome = "it is still kept in the earlier home, under products/, and nothing outside its records names its repository, " +
+	"so there is nowhere to run its status command from; this is not a fault in the factory. " +
+	"`" + MigrateCommand + "` moves it into the machine home, where it is read like any other"
 
 // Listing is what `yoyo project list --json` answers.
 type Listing struct {
@@ -338,6 +365,11 @@ func (r Reader) Read(ctx context.Context, project Project) Factory {
 	}
 	factory.Binary, factory.BinaryFrom = binary, from
 	dir := project.Repository()
+	if configPath == "" && dir == "" && project.Earlier {
+		factory.State, factory.StateSays, factory.Why = EarlierHome, EarlierHome.Words(), WhyEarlierHome
+		factory.ReadAt = r.now()
+		return factory
+	}
 	if configPath == "" && dir == "" {
 		return notReadable("it is bound to no repository and keeps no configuration, so there is nothing to read its status from")
 	}

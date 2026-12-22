@@ -162,6 +162,9 @@ names, or with this binary where it has none, at most four at once. It is
 shown as Not readable where its launch agent names a binary that is not there
 or no configuration, or where its status command fails, gives no answer
 within 30 seconds, or answers with something that cannot be read.
+A factory still kept in the earlier home is read from the repository its
+worktrees belong to; where nothing names one it is shown as Kept in the
+earlier home, with `+"`yoyo home migrate`"+` to move it, and the watch says so once.
 
 start options:
   --foreground      run the watch in this process, as its launch agent does
