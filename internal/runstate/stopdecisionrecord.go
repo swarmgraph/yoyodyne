@@ -18,7 +18,11 @@ package runstate
 // and, for a caller holding the item's triage record and no run store, the
 // same reading without the log (StandingStopDecisionIn).
 //
-// The writers still write where they wrote before; moving them onto
+// Every closure the harness makes of a stop of a run that has a run record is
+// written by RecordHarnessClosure, through the docket's Close
+// (DocketStore.closeOnRunRecord), and none is written to the docket's decision
+// log any more; closures already there are still read. The writers of roles'
+// decisions still write where they wrote before; moving them onto
 // RecordStopDecision is later work, and every reader is moved onto
 // StandingStopDecision before any writer is, so no decision goes unread.
 
@@ -28,6 +32,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -35,6 +40,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -311,6 +317,54 @@ func closedOnRunRecord(entry *triage.Entry, state State, productID domain.Produc
 	closed.RunID = state.RunID
 	closed.WorkItemID = state.WorkItemID
 	entry.Closed = &closed
+}
+
+// closeOnRunRecord records a closure the harness makes of a docket entry onto
+// the run record the entry was listed from, and reports whether it was one:
+// an entry about a stop of a run (a stopped run, a run that died before it took
+// its item, an escalation) whose run's record keeps that stop. That is the
+// entry closedOnRunRecord reads a decision back onto, so a closure written here
+// is always read. Any other entry's closure is the decision log's, and onRecord
+// is false.
+//
+// The closure of a run in flight the development manager asked to be stopped
+// (TriageDecisionStop) carries the item doing the run's work instead, which the
+// stop's own copy of her request names (AskedStop.SupersededBy).
+func (s *DocketStore) closeOnRunRecord(entry triage.Entry, closure triage.Closure) (took, onRecord bool, err error) {
+	runID := strings.TrimSpace(entry.RunID)
+	if s.runs == nil || entry.Stop == nil || runID == "" || entry.RunUnreadable != "" || !isDocketStopKind(entry.Class) {
+		return false, false, nil
+	}
+	state, err := s.runs.Read(runID)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("read run %s to record the harness's closure of its stop: %w", runID, err)
+	}
+	stop, kept := state.stopOfBinding(StopBinding{Attempt: entry.Stop.Attempt, StoppedAt: entry.Stop.StoppedAt})
+	if !kept {
+		return false, false, nil
+	}
+	supersededBy := ""
+	if strings.TrimSpace(closure.Decision) == TriageDecisionStop && stop.Requested != nil {
+		supersededBy = stop.Requested.SupersededBy
+	}
+	_, took, err = s.runs.RecordHarnessClosure(context.Background(), HarnessStopClosure{
+		RunID:        runID,
+		Attempt:      stop.Attempt,
+		StoppedAt:    stop.StoppedAt,
+		Decision:     closure.Decision,
+		Reason:       closure.Reason,
+		DecidedBy:    oneline.Bound(strings.TrimSpace(closure.DecidedBy), MaxTriageDecisionByBytes),
+		At:           closure.ClosedAt,
+		SupersededBy: supersededBy,
+		Landed:       closure.Landed,
+	})
+	if err != nil {
+		return false, true, fmt.Errorf("record the harness's closure of run %s's stop on its run record: %w", runID, err)
+	}
+	return took, true, nil
 }
 
 // stopOfBinding is the stop on the record a binding names.
