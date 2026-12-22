@@ -251,7 +251,7 @@ func (r *Reader) handleQuestionReport(message Recorded, now time.Time) (bool, er
 		SchemaVersion: report.HandlingSchemaVersion,
 		ReportID:      message.Asked.Report,
 		Role:          report.HarnessReporter,
-		RunID:         "intake-question:" + message.Number,
+		RunID:         report.IntakeQuestionRun + message.Number,
 		ProductID:     r.Attribution.ProductID,
 		RepositoryID:  r.Attribution.RepositoryID,
 		RecordedAt:    now,
@@ -365,7 +365,7 @@ func (p *readerPass) ask(message Recorded) (bool, error) {
 		}
 	default:
 		id, filed := p.fileReport(report.Entry{Severity: report.SeverityNote, For: domain.RoleProductManager,
-			Message: QuestionWording(p.name, p.query, message, p.rules)}, "intake-question:"+message.Number)
+			Message: QuestionWording(p.name, p.query, message, p.rules)}, report.IntakeQuestionRun+message.Number)
 		if !filed {
 			// It waits unasked, and is asked on a later pass.
 			return false, nil

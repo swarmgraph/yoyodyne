@@ -106,7 +106,7 @@ func TestStatusSaysTheModeTheEpicsAndEachProblem(t *testing.T) {
   Role passes not started: 2, since %[1]s
   Documents kept waiting for the epics: none
   The review of unmet goals: may not start; the review of unmet goals does not start while the factory works only on the epics the operator named
-  Reading outside messages for work: may not start; outside messages are not read for work while the factory works only on the epics the operator named
+  Reading outside messages for work: may start
   Rename the flag (yoyodyne-stop) has stopped before its next step because it is not in an epic you named. Its work is kept.
   Say the mode (yoyodyne-ep.4) waits for Read the file (yoyodyne-dep), which is not in an epic you named. To add it: yoyo epic add yoyodyne-ep yoyodyne-dep
   Not started: Tidy the log (yoyodyne-out), by the scheduler pulling ready work (refused since %[1]s, last at %[1]s: it is not in an open epic the operator named). To add it: yoyo epic add yoyodyne-ep yoyodyne-out
