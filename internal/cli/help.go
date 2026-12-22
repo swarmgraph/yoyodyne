@@ -48,6 +48,7 @@ func commandHelp() string {
 		printReleaseUsage,
 		printLandingUsage,
 		printGateUsage,
+		printItemUsage,
 		printQueueUsage,
 		printReviewUsage,
 		printCostUsage,
