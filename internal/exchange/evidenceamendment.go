@@ -68,18 +68,14 @@ type AmendmentDecision struct {
 
 // AmendmentPublication is how far the decided change has got into its
 // document: the run carrying it, the commit it landed at, or why it came back.
-//
-// Matched says how the publication was found where it was not read off a
-// record linking it to this amendment — today, by its document and the time
-// after the approval — and is said beside it, so a reader knows the run named
-// may be publishing some other revision of the same document.
+// It is read only off a record naming this amendment as carried, never matched
+// by the document and the time (amendment.LandingOn).
 type AmendmentPublication struct {
-	Matched string
-	State   AmendmentPublicationState
-	Run     string
-	Commit  string
-	Reason  string
-	At      time.Time
+	State  AmendmentPublicationState
+	Run    string
+	Commit string
+	Reason string
+	At     time.Time
 }
 
 // AmendmentEvidence is one amendment's three states.
@@ -205,9 +201,6 @@ func (a AmendmentEvidence) Text() string {
 		rendered.WriteString("\n")
 	default:
 		fmt.Fprintf(&rendered, "  %s\n", publication.State)
-	}
-	if matched := strings.TrimSpace(publication.Matched); matched != "" && publication.State != AmendmentNotWritten {
-		fmt.Fprintf(&rendered, "  how this was found: %s\n", matched)
 	}
 	return rendered.String()
 }
