@@ -39,7 +39,7 @@ This describes how the supervisor part works now. It was written on December 8, 
 
 The design it builds is [management and supervision](../designs/management-and-supervision.md).
 
-- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. Its status view across the factories, its watch, which tells the operator when one stops or when a factory's list of decisions waiting on him grows, and its list of those decisions (`yoyo director waiting`) are built in `internal/director`; the rest is designed and not yet built.
+- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. Its status view across the factories, its watch, which tells the operator when one stops or when a factory's list of decisions waiting on him grows, and its list of those decisions (`yoyo director waiting`) are built in `internal/director`, and the first piece of [the one dashboard](../designs/one-dashboard.md), its All factories page and its menu of factories (`yoyo director dashboard`), in `internal/machinedash`; the rest is designed and not yet built.
 
 ## What the part does
 

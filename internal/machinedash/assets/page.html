@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every factory on this machine</title>
+<link rel="stylesheet" href="/assets/machinedash.css">
+<script src="/assets/machinedash.js" defer></script>
+</head>
+<body>
+<nav id="bar" aria-label="Factories">
+  <label for="menu">Factory:</label>
+  <select id="menu"></select>
+  <span id="this-page"></span>
+</nav>
+<main>
+  <form id="sign-in" hidden>
+    <p>This dashboard needs its token. <code>yoyo director dashboard token</code> prints it.</p>
+    <label for="token">Token:</label>
+    <input id="token" type="password" autocomplete="off">
+    <button type="submit">Sign in</button>
+  </form>
+  <p id="message" role="status">Reading every factory…</p>
+  <h1 id="title"></h1>
+  <div id="notes"></div>
+  <div id="content"></div>
+</main>
+</body>
+</html>
