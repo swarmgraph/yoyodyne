@@ -206,6 +206,14 @@ the agent is an AI model run by a provider, such as Anthropic or OpenAI. So:
   server. Agents are shown each tool's description from that list, and your
   `read` and `act` marks describe the tools as they were when you declared them,
   so a changed list is worth a look.
+- A server that does not answer within the call's time limit of 60 seconds is
+  stopped, and the reason the call failed says
+  which step it was on: reading its credential, starting its process, the
+  opening exchange, listing its tools, or the call itself. For a server the
+  harness starts, the reason also carries the last 300 bytes of what it wrote to
+  its error output, with secrets removed, or says it wrote nothing. The agent or
+  intake query that asked is given that reason, and the record keeps it. Many
+  servers write a line at each step, so the last line says where one stopped.
 
 ## The worked example
 
