@@ -41,6 +41,8 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return directorStart(ctx, args[1:], stdout, stderr)
 	case "stop":
 		return directorStop(ctx, args[1:], stdout, stderr)
+	case "dashboard":
+		return directorDashboard(ctx, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown director command %q\n\n", args[0])
 		printDirectorUsage(stderr)

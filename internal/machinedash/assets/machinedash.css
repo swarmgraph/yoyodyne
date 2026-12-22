@@ -1,0 +1,13 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1b1b1b; background: #fafafa; }
+#bar { display: flex; gap: 0.6em; align-items: center; padding: 0.6em 1em; background: #24303d; color: #fff; }
+#bar select { font-size: 1em; max-width: 60vw; }
+#this-page strong { font-weight: 700; }
+main { padding: 1em; max-width: 70em; }
+.block { background: #fff; border: 1px solid #ccc; border-left: 6px solid #888; margin: 0 0 1em; padding: 0.6em 1em; }
+.block h2 { margin: 0.2em 0; font-size: 1.15em; }
+.block.state-stopped, .block.state-not_readable { border-left-color: #b00020; }
+.block.state-stuck, .block.state-paused { border-left-color: #b26a00; }
+.block.state-working { border-left-color: #1e7a34; }
+.brief { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; margin: 0.4em 0; }
+.why, .read-at { color: #444; overflow-wrap: anywhere; }
+code { background: #eee; padding: 0 0.25em; }
