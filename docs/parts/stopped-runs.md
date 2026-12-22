@@ -18,6 +18,8 @@ covers:
     - internal/runstate/triagedecision.go
     - internal/runstate/triageoverride.go
     - internal/runstate/startdecision.go
+    - internal/runstate/stopdecision.go
+    - internal/runstate/stopdecisionrecord.go
     - internal/runstate/rerun.go
     - internal/runstate/escalation.go
     - internal/runstate/escalationended.go
@@ -39,21 +41,21 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 6abab9033b69eb6e9cb79d2024f5cc01b510ad89
+checked_at: 6d870c4bb6451128bf657a30fa07b3f75207215b
 parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T07:42:41.498987Z
-    reason: 'yoyodyne-ifd.428.165 landed the development manager''s start decision, so rule 23 now lists eleven decisions and rule 27 says the harness carries out a recorded start. This replaces document-6405.1, which was refused at 16619 bytes: five rules are reworded shorter with the same meaning so the part fits its 16384-byte limit. The code list adds startdecision.go, startitem.go and internal/chat/triagestart.go, which the reviewer of 428.165 named.'
+    at: 2026-12-22T03:33:31.320284Z
+    reason: 'Finishes the split for report 8adcfc36: the part was at 16,354 of its 16,384-byte limit. Rules 7 to 17 move to the recovery tool part (document-6581.1, waiting to merge) as one line that keeps the other rule numbers, and the recovery tool''s three traps and testing sentence go with them. Approved amendment 366e9e20 adds rule 30, the one check on every decision about a stop, which is on main in internal/runstate/stopdecision.go, and adds stopdecision.go and stopdecisionrecord.go to the code list. The recovery tool part is named in words until it lands, when a link replaces them. Rule 22''s change (approved amendment 1ef502bc) waits for part 2c (yoyodyne-ifd.428.99.4.1.3) to land.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-19T07:42:41.498987Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6408, for document-6408.1 under the automatic approval policy
+    at: 2026-12-22T03:33:31.320284Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6586, for document-6586.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, the development manager's list and decisions, waiting out dropped connections, the recovery tool, and follow-ups
 
@@ -69,7 +71,7 @@ It does six things:
 - Tells a dropped connection, a missing network or a refusing gateway apart from a real answer about the work, and waits the first kind out with growing pauses instead of failing the run.
 - Keeps the development manager's list of stopped work, called the triage docket, puts each entry in front of her in her own conversation, and records her decision about it against the item's limits on attempts.
 - Carries out a recorded repair or rerun itself, on the same pass that chooses other work, so nobody has to type a command for it.
-- Carries out the development manager's recovery requests on one run: continue it, finish the merge of its approved change, make it wait for the work its item depends on, or record a hold naming who acts next.
+- Carries out the development manager's recovery requests on one run through the recovery tool, which has a part of its own, the recovery tool part, filed beside this one.
 - Keeps the record of each wait one role leaves for another, called a follow-up: who waits, who has to act, the one check whose passing ends it, and its two deadlines.
 
 ## Rules that must hold
@@ -80,17 +82,7 @@ It does six things:
 4. Only a closed list of transport failures is waited out instead of failing the run: a connection reset or closed, a network or name lookup that is not there, a connection refused or timed out before anything read the request, and a gateway refusing in words. Anything else keeps the behaviour it already had.
 5. A refused credential is never waited out, whatever the connection said after it. Asking again earns the same refusal until somebody loads the key or logs in.
 6. The pauses between attempts run 1, 1, 2, 3, 5, 8 seconds and so on, and never exceed thirty minutes. One step's whole wait ends after two hours. None of this is configurable: how long a connection takes to come back is the same for every project.
-7. Only the development manager may use the recovery tool. Every other role is refused for having no grant.
-8. A request names the run, the health observation the decision rests on, the status and phase the caller expects, optionally the stop it answers, one action and a reason. Each text it carries is at most 600 bytes. A wait carries what it waits on, and only a wait does. A hold carries its owner, next action and when it is looked at again, and only a hold does.
-9. Every check is made as the harness acts, against the run's record read while the harness alone holds the run: what the caller expected, the observation's age (asked before taking the run and again just before acting), whether the item still waits on unfinished work, and whether another process holds the run.
-10. A run another process holds is never acted on, so a live worker, or one whose state is uncertain, refuses every action.
-11. A request is recorded on the run in the same write as its effect, then read back. Applied means written and read back, not that the run recovered. Unknown means the write could not be read back, and the next request on that run settles it before doing anything else.
-12. A request whose identifier has been used before is answered from the record without acting again. A used identifier with other content is refused.
-13. The recovery tool refuses repair, running again, giving the item back, and asking the Lead Product Manager as not yet built, each refusal naming the work that builds it. Repair and running again are carried out instead from a decision on the triage docket (rule 27).
-14. Continuing is for a run still in flight that the pipeline can take up from its record. It is refused while the item still waits on unfinished work, because a continued run would only stop again. The work session's next pull takes it up.
-15. A wait is only on the run's item's dependencies closing. A wait on anything else has nothing that would look at it again, so it is refused and recorded as a hold instead. A wait is refused on a run that lands a document, a run that brings an outside file in, and a run whose integration has begun or finished. A wait keeps the run's phase, branch, worktree and session, and gives back its developer slot until that work closes.
-16. A hold's owner is one of the managing roles.
-17. Releasing what a run holds is refused, in flight or ended: an ended run holds no developer slot and no files, since both are counted only from runs in flight, so saying it applied would claim a change nobody made.
+7. Rules 7 to 17 moved to the recovery tool part on December 21, 2026, as its rules 1 to 11, with their wording unchanged. The numbers 7 to 17 are kept here so that citations of the later rules still hold.
 18. A follow-up names who waits and who owns it. The operator owns one only for a reason on his closed list, and never one that he or his assistant recorded. It is about at least one record, has one check from a closed list, and has two deadlines: back to its owner, then later to the owner's manager.
 19. A follow-up ends only when its check passes, or when its owner, whoever waits, or the operator closes it with a reason. Being read or acknowledged ends nothing.
 20. A check that could not be run has not passed. A follow-up's latest result is written only when it changes, so it says when the current answer began.
@@ -103,17 +95,16 @@ It does six things:
 27. The harness carries out a recorded repair, rerun or start by itself, through the same checks a command typed by hand passes: the intake hold, the item's limits, the one rerun for each stop, the rules for what the stopped run kept, and developer capacity. A rerun is claimed against its stop before the fresh run starts, and records what became of the stopped run's branch and worktree.
 28. An approved change that something outside the work stopped on its way to the target branch is taken up again at the step it stopped at, with the approval it already had, and charges the item nothing. One run is taken up this way at most sixteen times; past that, it needs a rerun or a person.
 29. The harness settles three kinds of entry by itself, each with the reason written on the decision log: a cancelled run that kept nothing, an attempt that never became a run once its item has been started again, and an older stopped run once a later run of the same item has started after it and had its change approved.
+30. Every decision answering a stop of a run that has a run record passes one check before it is recorded, and only one: only the development manager decides; the decision names the stop it answers and the run's status and step, and is refused, saying the state moved, where those differ; and the list offers exactly the decisions that check accepts. No second check is added beside it.
 
-Rules 1, 2, 7 to 19 and 21 to 28 are enforced in code with a refusal. Rules 4 to 6 are enforced by the closed lists of phrases in the recovery folder, and rule 3 by how the stop reason is read back.
+Rules 1, 2, 18, 19, 21 to 28 and 30 are enforced in code with a refusal. Rules 4 to 6 are enforced by the closed lists of phrases in the recovery folder, and rule 3 by how the stop reason is read back.
 
 ## What it connects to
 
-- The pipeline, which writes the stop reason, and which says whether a run can be continued, whether its integration can be finished, and whether it may wait.
-- The work session, whose next pull continues a run, which carries out recorded repairs and reruns, and which finishes an approved change's merge when it carries out recorded decisions.
+- The pipeline, which writes the stop reason.
+- The work session, which carries out recorded repairs and reruns, and which finishes an approved change's merge when it carries out recorded decisions.
 - The development manager's conversation, which each docket entry is delivered into and where her decisions are recorded.
-- The tracker, read as the harness acts, for what the run's item still waits on.
-- Health observations, which every recovery request names, and run inspection, whose expected states are named in each answer as the way to check the effect.
-- The ownership registry, which says who acts next, and which resolves a follow-up's owner and the role an escalation goes to.
+- The ownership registry, which resolves a follow-up's owner and the role an escalation goes to.
 - Git, the forge, the tracker's command and the provider programs, whose printed failures the transport rules read.
 
 These designs and guides sit under this description:
@@ -124,12 +115,13 @@ These designs and guides sit under this description:
 - [Deciding what becomes of stopped work](../guides/conversation/deciding-stopped-work.md): how the development manager decides on a run that stopped.
 - [The triage docket](../guides/conversation/the-triage-docket.md): the list of stopped work waiting for a decision.
 - [Causes outside the work, and refused decisions](../guides/run-stops/causes-and-refusals.md): stops whose cause was outside the work, and decisions the harness refused to carry out.
+- The recovery tool part: the development manager's requests on one run.
 
 ## Where its code is
 
-The recovery tool is in the run recovery folder, `internal/runrecover`. Waiting out dropped connections is in the recovery folder, `internal/recovery`, and the forge's own wait is one file of the orchestrator folder. The follow-up record is in the follow-up folder, `internal/followup`, and the runner that checks open follow-ups is one file of the orchestrator folder.
+The recovery tool's two files in the run recovery folder, `internal/runrecover`, are described in the recovery tool part. Waiting out dropped connections is in the recovery folder, `internal/recovery`, and the forge's own wait is one file of the orchestrator folder. The follow-up record is in the follow-up folder, `internal/followup`, and the runner that checks open follow-ups is one file of the orchestrator folder.
 
-What a docket entry is, its seven kinds and how the development manager is shown a part of the list at a time, is in the triage folder, `internal/triage`. The two logs, the item's record of what triage spent and decided, the raises of its limits, the rerun record, the delivery record and the record of an integration taken up again are files of the run state folder, `internal/runstate`, named in the code list. Entries are built from run records beside the one listing function, in that folder's `docketentry.go`, `docketstops.go`, `docketpublications.go` and `docketdocuments.go`. Delivering them, carrying decisions out, reruns, continuing a repair, and the three entries the harness settles itself are files of the orchestrator folder, `internal/orchestrator`.
+What a docket entry is, its seven kinds and how the development manager is shown a part of the list at a time, is in the triage folder, `internal/triage`. The two logs, the item's record of what triage spent and decided, the raises of its limits, the rerun record, the delivery record and the record of an integration taken up again are files of the run state folder, `internal/runstate`, named in the code list. The one check on a decision about a stop is `stopdecision.go` there, and recording that decision on the run's record and reading the decision that stands is `stopdecisionrecord.go`. Entries are built from run records beside the one listing function, in that folder's `docketentry.go`, `docketstops.go`, `docketpublications.go` and `docketdocuments.go`. Delivering them, carrying decisions out, reruns, continuing a repair, and the three entries the harness settles itself are files of the orchestrator folder, `internal/orchestrator`.
 
 This description covers, but does not yet describe:
 
@@ -137,8 +129,7 @@ This description covers, but does not yet describe:
 - runs parked to be run again later;
 - noticing a run that has stalled, continuing after one, and waiting for a continuation;
 - run inspection;
-- the closed list of follow-up checks;
-- how recovery requests are kept on the run's record, and how many.
+- the closed list of follow-up checks.
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
@@ -146,15 +137,12 @@ A developer changing any of those reads the code first, and adds what it does he
 
 ## How to test it
 
-Run the project's Go tests for the run recovery, recovery, follow-up and triage folders, and the run state and orchestrator tests whose files this part names. A change to the recovery tool needs a test where another process holds the run, and one where the write cannot be read back. A change to the transport phrases needs a test that a refused credential, followed by a closed connection, is still not waited out. A change to recording a decision needs a test that the decision and the spend it makes are written together and refused together. A change to delivery needs a test that two processes delivering the same entry at once make one delivery.
+Run the project's Go tests for the recovery, follow-up and triage folders, and the run state and orchestrator tests whose files this part names. A change to the transport phrases needs a test that a refused credential, followed by a closed connection, is still not waited out. A change to recording a decision needs a test that the decision and the spend it makes are written together and refused together. A change to delivery needs a test that two processes delivering the same entry at once make one delivery.
 
 ## Known traps
 
-- **Applied is not recovered.** An applied answer says the record changed. Whether the run then recovered is checked with the expected state the answer names.
 - **Never add a bare timeout, a bare status number or a bare denial to the transport phrases.** A check that timed out and a provider that answered with an error are answers about the work, and a protected branch refusing a push is the forge applying a rule. A bare number also turns up in commit identifiers and byte counts.
 - **Read the credential refusal first.** SSH follows a refused key with a closed connection, and reading the second line alone would wait two hours on a key nobody is going to load.
 - **Unreachable is narrower than recoverable.** Only a connection that was never opened means nothing was asked of the remote. A connection that reset part way may have delivered the request before the reply was lost.
-- **Do not make release say applied.** It is refused on purpose. Giving back an item's claim is giving the item back, which is not built yet.
-- **A wait clears an outstanding continuation.** Otherwise the work session would take up a run that is meant to be waiting.
 - **Spending is not carrying out.** A decision spends the item's limits when it is recorded. A rerun replaced before it ran is given back by the replacing decision, not by editing the item's record by hand.
 - **A key is not a stop.** One run's key can carry a second stop after a repair. Compare when the stop was recorded with when the last decision was made.
