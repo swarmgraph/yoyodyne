@@ -1239,7 +1239,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 			// step it waits on is named with the pieces asked about (piecesAsked).
 			return epicMember{}, nil
 		case stalled && (group.Mover.IsOperator() || EpicWait{Owner: group.Mover}.outside()):
-			return waits(group.Mover, "is ready, and nothing starts: %s", strings.TrimPrefix(group.WaitsOn, stalledGroupSays))
+			return waits(group.Mover, "is ready, and nothing starts: %s", withoutStallGroupSays(group.WaitsOn))
 		}
 		return epicMember{underway: true}, nil
 	}

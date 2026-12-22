@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -35,15 +36,60 @@ type WatchPulls interface {
 // Where the lock cannot be asked, or is held by a process whose stamp names no
 // session, the log is returned as it is: what it says is then the best reading
 // there is.
+//
+// Where the lock can be asked and cannot settle it — it will not answer, its
+// holder's stamp names no session, or its holder has not written its first
+// line — a session that never recorded stopping and that a later session
+// followed is still read as stopped (supersededStopped). Only one session can
+// hold the watch, so a session that started after another's last line took the
+// watch from a process that had already let it go. While a session restarting
+// onto a new build hands the watch to the one that replaces it, the new holder
+// has written nothing yet, and reading the whole log as it is there named a
+// session that died a month before as stuck winding down.
 func SessionsAsTheyStand(sessions []runstate.WatchTransition, holding WatchHolding) []runstate.WatchTransition {
 	if holding == nil {
 		return sessions
 	}
 	holder, held, err := holding.Holding()
 	if err != nil || (held && holder == "") {
-		return sessions
+		return supersededStopped(sessions)
 	}
 	return goneStopped(sessions, holder, held)
+}
+
+// supersededStopped is the log with each session that has not recorded
+// stopping, and whose last line came before a later session's first, read as
+// stopped there (stopsAdded). Only the latest session to start is spoken of as
+// running, unless the lock says otherwise.
+func supersededStopped(sessions []runstate.WatchTransition) []runstate.WatchTransition {
+	first := map[string]time.Time{}
+	for _, transition := range sessions {
+		if begun, seen := first[transition.SessionID]; !seen || transition.At.Before(begun) {
+			first[transition.SessionID] = transition.At
+		}
+	}
+	gone := map[string]bool{}
+	for _, session := range Live(sessions) {
+		last := lastLine(sessions, session.SessionID)
+		for other, begun := range first {
+			if other != session.SessionID && begun.After(last) {
+				gone[session.SessionID] = true
+				break
+			}
+		}
+	}
+	return stopsAdded(sessions, gone, "it never recorded stopping, and a later watch session started after its last line, which only one that had let the product's watch go could have")
+}
+
+// lastLine is the moment of a session's latest line on the log, notes included.
+func lastLine(sessions []runstate.WatchTransition, session string) time.Time {
+	var at time.Time
+	for _, line := range sessions {
+		if line.SessionID == session && line.At.After(at) {
+			at = line.At
+		}
+	}
+	return at
 }
 
 // SessionsHeld is the watch log read as it stands: each listing is
@@ -74,16 +120,15 @@ func (s heldSessions) List() ([]runstate.WatchTransition, error) {
 	return SessionsAsTheyStand(transitions, s.holding), nil
 }
 
-// goneStopped adds, right after the last line of each session that has not
-// recorded stopping and is not the holder, a stop marked as one no session
-// wrote. The stop carries the moment of the session's last line, which is the
-// last anything showed it alive, so a stall it leaves behind is dated from
-// there.
+// goneStopped reads each session that has not recorded stopping and is not the
+// holder as stopped (stopsAdded).
 //
 // A holder the log has not heard from yet, one that has just taken the watch
-// and not written its first line, leaves the log as it is: for those moments
-// the log has no running session to name, and reading every other one as
-// stopped would say nobody is watching while somebody is.
+// and not written its first line, leaves the rest of the log as it is: for
+// those moments the log has no running session to name, and reading every
+// other one as stopped would say nobody is watching while somebody is. A
+// session a later one followed is still read as stopped (supersededStopped),
+// so what is left as it is is the latest session alone.
 func goneStopped(sessions []runstate.WatchTransition, holder string, held bool) []runstate.WatchTransition {
 	gone := map[string]bool{}
 	holderSpoke := false
@@ -94,7 +139,18 @@ func goneStopped(sessions []runstate.WatchTransition, holder string, held bool) 
 		}
 		gone[session.SessionID] = true
 	}
-	if len(gone) == 0 || (held && !holderSpoke) {
+	if held && !holderSpoke {
+		return supersededStopped(sessions)
+	}
+	return stopsAdded(sessions, gone, goneReason(holder, held))
+}
+
+// stopsAdded adds, right after the last line of each session gone names, a
+// stop marked as one no session wrote, for the reason given. The stop carries
+// the moment of the session's last line, which is the last anything showed it
+// alive, so a stall it leaves behind is dated from there.
+func stopsAdded(sessions []runstate.WatchTransition, gone map[string]bool, reason string) []runstate.WatchTransition {
+	if len(gone) == 0 {
 		return sessions
 	}
 	last := map[string]int{}
@@ -109,19 +165,13 @@ func goneStopped(sessions []runstate.WatchTransition, holder string, held bool) 
 		if !gone[transition.SessionID] || last[transition.SessionID] != index {
 			continue
 		}
-		at := transition.At
-		for _, line := range sessions {
-			if line.SessionID == transition.SessionID && line.At.After(at) {
-				at = line.At
-			}
-		}
 		read = append(read, runstate.WatchTransition{
 			SchemaVersion: transition.SchemaVersion,
 			ProductID:     transition.ProductID,
 			SessionID:     transition.SessionID,
 			State:         runstate.WatchStopped,
-			At:            at,
-			Reason:        goneReason(holder, held),
+			At:            lastLine(sessions, transition.SessionID),
+			Reason:        reason,
 			Build:         transition.Build,
 			ProcessGone:   true,
 		})
