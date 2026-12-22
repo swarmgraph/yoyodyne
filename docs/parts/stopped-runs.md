@@ -142,9 +142,7 @@ This description covers, but does not yet describe:
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
-`DocketStore.List` lists the docket: a stop, an unfinished publication or a stopped document run that its run's record keeps is listed from it, one entry per stop and kind, and other entries from their lines, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2. A stop listed from its run's record is closed by the decision that run's own record keeps about it where there is one, ahead of anything the decision log says about it; otherwise by the decision log, as before.
-
-Which decision stands about a stopped run is read in one place, `internal/runstate/stopdecisionrecord.go`: the run's own record first, then the item's record of what triage decided, then the decision log. The holds on items, the read model's escalations, the docket's figures and carry-out findings, a direct start of an item, and the rest of the harness ask it there. Those that hold the item's record and no run store, such as the holds, read it without the decision log, which they never read.
+`DocketStore.List` lists the docket: a stop, an unfinished publication or a stopped document run its run's record keeps is listed from it, one entry per stop and kind, a stop closed by that record's own decision before the log's, and other entries from their lines ([the stopped runs design](../designs/stopped-runs-design.md), step 2).
 
 ## How to test it
 
