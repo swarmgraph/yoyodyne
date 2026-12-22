@@ -129,6 +129,8 @@ type CarryOutReruns interface {
 //
 // It is satisfied by *runstate.Store.
 type CarryOutRuns interface {
+	Load(runID string) (runstate.State, error)
+	StopDecisions
 	Incomplete() ([]runstate.State, error)
 	Recorded() ([]runstate.State, error)
 	Held(runID string) (bool, error)
@@ -516,6 +518,7 @@ func (c CarryOut) read() (carryOutReading, error) {
 	itemOf := c.itemReader()
 	unfinishedOf := c.unfinishedReader()
 	now := c.now()
+	standingOf := c.standingReader(now)
 	read := make(map[string]outstandingItem, len(entries))
 	var items []string
 	docketed := make(map[string]bool, len(entries))
@@ -526,6 +529,7 @@ func (c CarryOut) read() (carryOutReading, error) {
 		item, seen := read[workItemID]
 		if !seen {
 			item = c.outstandingFor(workItemID)
+			item.standing = standingOf
 			read[workItemID] = item
 			items = append(items, workItemID)
 			if item.problem != nil {
@@ -725,7 +729,11 @@ func (c CarryOut) read() (carryOutReading, error) {
 		if item.problem != nil {
 			continue
 		}
-		for _, decision := range undocketedDecisions(item, docketed) {
+		undocketed, err := undocketedDecisions(item, workItemID, docketed)
+		if err != nil {
+			problems = append(problems, err)
+		}
+		for _, decision := range undocketed {
 			// A re-run is answered by any run of the item started since it was
 			// decided, as the hold reads it (readmodel's decisionHold): offering it
 			// again would start the item a second time beside that run.
@@ -1000,6 +1008,46 @@ type outstandingItem struct {
 	counters runstate.TriageCounters
 	claimed  []runstate.Rerun
 	problem  error
+	// standing reads which decision stands about one of the item's runs, through
+	// the one reading (CarryOut.standingReader).
+	standing func(runID, workItemID string) (runstate.StandingStopDecision, bool, error)
+}
+
+// standingAbout is the decision standing about one of the item's runs. An item
+// read without the one reading wired, which only a caller outside a pass
+// builds, reads every run as undecided.
+func (i outstandingItem) standingAbout(runID, workItemID string) (runstate.StandingStopDecision, bool, error) {
+	if i.standing == nil {
+		return runstate.StandingStopDecision{}, false, nil
+	}
+	return i.standing(runID, workItemID)
+}
+
+// standingReader asks the one reading which decision stands about each run, at
+// most once a run for one pass (StopDecisions). A run whose record cannot be
+// loaded, or is held under another item, is asked about as a run whose own
+// record keeps no decision and no stop under the item asked, which leaves the
+// item's triage record and the docket's log to answer exactly as before.
+func (c CarryOut) standingReader(at time.Time) func(runID, workItemID string) (runstate.StandingStopDecision, bool, error) {
+	type answer struct {
+		standing runstate.StandingStopDecision
+		found    bool
+		err      error
+	}
+	read := make(map[[2]string]answer)
+	return func(runID, workItemID string) (runstate.StandingStopDecision, bool, error) {
+		key := [2]string{runID, workItemID}
+		if known, seen := read[key]; seen {
+			return known.standing, known.found, known.err
+		}
+		run, err := c.Runs.Load(runID)
+		if err != nil || run.RunID != runID || run.WorkItemID != workItemID {
+			run = runstate.State{RunID: runID, WorkItemID: workItemID}
+		}
+		standing, found, err := standingDecision(c.Runs, run, workItemID, at)
+		read[key] = answer{standing: standing, found: found, err: err}
+		return standing, found, err
+	}
 }
 
 func (c CarryOut) outstandingFor(workItemID string) outstandingItem {
@@ -1075,7 +1123,11 @@ func (i outstandingItem) repairOutstanding(workItemID string, history func() ([]
 // second — they are totals nothing clears — which is why the claims and the
 // continuations recorded on the item's runs are read beside them.
 func (i outstandingItem) taskFor(entry triage.Entry, now time.Time, history func() ([]runstate.State, error), github func() bool, githubWired bool) (CarryOutTask, bool, *heldDecision, error) {
-	decision, found := i.counters.DecisionOf(entry.RunID)
+	standing, found, err := i.standingAbout(entry.RunID, entry.WorkItemID)
+	if err != nil {
+		return CarryOutTask{}, false, nil, err
+	}
+	decision := standing.TriageDecision()
 	if !found {
 		// Old budgets predate durable decisions. Offer them only to record the
 		// missing authorization, never to execute on the budget alone. Carry
@@ -1134,7 +1186,9 @@ func (i outstandingItem) taskFor(entry triage.Entry, now time.Time, history func
 			// grant reading unspent, but the stop after it is a stoppage of its own,
 			// and the decision is not carried out a second time on it.
 			if !state.RepairDispatchPending() {
-				if state.RepairContinuedSince(decision.DecidedAt) {
+				// Asked of the run's own continuations where no decision stands, so a
+				// budget from before decisions were durable is offered as before.
+				if (found && standing.RepairContinued) || (!found && state.RepairContinuedSince(decision.DecidedAt)) {
 					return CarryOutTask{}, false, nil, nil
 				}
 				continue
@@ -1195,12 +1249,16 @@ func (c CarryOut) checkStageTask(entry triage.Entry, item outstandingItem, histo
 	// does a repair already carried out on the run, whose continuation is what
 	// the bound stopped. The run's record answers the second (StandingOf), and
 	// where it cannot be read any decision holds the continuation back.
-	if decision, decided := item.counters.DecisionOf(entry.RunID); decided && !decision.InFlight() {
-		run, found, err := entryRun(entry, history)
+	standing, decided, err := item.standingAbout(entry.RunID, entry.WorkItemID)
+	if err != nil {
+		return CarryOutTask{}, false, err
+	}
+	if decided && !standing.TriageDecision().InFlight() {
+		_, found, err := entryRun(entry, history)
 		if err != nil {
 			return CarryOutTask{}, false, err
 		}
-		if !found || item.counters.StandingOf(run).Decided {
+		if !found || !standing.RepairContinued {
 			return CarryOutTask{}, false, nil
 		}
 	}
@@ -1245,7 +1303,11 @@ func (c CarryOut) stallTask(entry triage.Entry, item outstandingItem) (CarryOutT
 	// A decision about an earlier stoppage may already have put this run back
 	// to work. It does not decide a later silent session in that repair; only a
 	// decision made about the current stoppage takes precedence over the harness.
-	if decision, decided := item.counters.DecisionOf(entry.RunID); decided && !decision.InFlight() && !decision.DecidedAt.Before(entry.RecordedAt) {
+	standing, decided, err := item.standingAbout(entry.RunID, entry.WorkItemID)
+	if err != nil {
+		return CarryOutTask{}, false, err
+	}
+	if decision := standing.TriageDecision(); decided && !decision.InFlight() && !decision.DecidedAt.Before(entry.RecordedAt) {
 		return CarryOutTask{}, false, nil
 	}
 	due, err := c.Stalls.Due(entry.RunID)
@@ -1373,7 +1435,11 @@ func (c CarryOut) Carry(ctx context.Context, task CarryOutTask) (account Carried
 		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, err.Error(),
 			"the item's triage record becoming readable again"), Outcome{}, nil
 	}
-	_, decided := counters.DecisionOf(task.RunID)
+	_, decided, err := c.standingReader(c.now())(task.RunID, task.WorkItemID)
+	if err != nil {
+		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, err.Error(),
+			"the item's triage record and the run's own record becoming readable again"), Outcome{}, nil
+	}
 	// Before anything is asked of the action, which would claim, unblock, or
 	// re-enter the run: a recovery of work its closed item has since settled is
 	// recorded as not applying rather than attempted or handed back for a decision.
@@ -2029,10 +2095,23 @@ func (c CarryOut) DeliverNotes(ctx context.Context) error {
 // runs, still holds the item, so it has to be attempted or refused rather than
 // passed over as decided past (yoyodyne-ifd.428.94). A re-run superseded by a
 // later decision about the same run is not standing, and is not taken.
-func undocketedDecisions(item outstandingItem, docketed map[string]bool) []runstate.TriageDecision {
+//
+// Each is taken only while the one reading still finds it standing about its
+// run (StopDecisions), so one a later decision on the run's own record replaced
+// is not taken either.
+func undocketedDecisions(item outstandingItem, workItemID string, docketed map[string]bool) ([]runstate.TriageDecision, error) {
 	var decisions []runstate.TriageDecision
+	var problems []error
 	taken := make(map[string]bool)
-	if latest, found := item.latestDecision(); found && !docketed[latest.RunID] {
+	stands := func(decision runstate.TriageDecision) bool {
+		current, found, err := item.standingAbout(decision.RunID, workItemID)
+		if err != nil {
+			problems = append(problems, err)
+			return false
+		}
+		return found && current.TriageDecision() == decision
+	}
+	if latest, found := item.latestDecision(); found && !docketed[latest.RunID] && stands(latest) {
 		decisions = append(decisions, latest)
 		taken[latest.RunID] = true
 	}
@@ -2040,13 +2119,13 @@ func undocketedDecisions(item outstandingItem, docketed map[string]bool) []runst
 		if decision.Decision != runstate.TriageDecisionRerun || docketed[decision.RunID] || taken[decision.RunID] {
 			continue
 		}
-		if current, found := item.counters.DecisionOf(decision.RunID); !found || current != decision {
+		if !stands(decision) {
 			continue
 		}
 		decisions = append(decisions, decision)
 		taken[decision.RunID] = true
 	}
-	return decisions
+	return decisions, errors.Join(problems...)
 }
 
 // startedSince reports a run of the item other than the one a decision is about

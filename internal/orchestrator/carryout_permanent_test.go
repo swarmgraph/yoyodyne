@@ -407,12 +407,21 @@ func (s legacyCarryDecisions) Counters(id string) (runstate.TriageCounters, erro
 	return counters, err
 }
 
+// legacyCarryRuns is the run store as the same old record reads through the
+// one reading of decisions (StopDecisions): it holds none about the run.
+type legacyCarryRuns struct{ CarryOutRuns }
+
+func (legacyCarryRuns) StandingStopDecision(runstate.State, runstate.RunStop, time.Time) (runstate.StandingStopDecision, bool, error) {
+	return runstate.StandingStopDecision{}, false, nil
+}
+
 func TestAPreDecisionRecordGrantIsDocketedOnceWithoutAuthorizingARepair(t *testing.T) {
 	t.Parallel()
 	harness := newContinueHarness(t, continuableState())
 	watch := harness.carryOut()
 	legacy := legacyCarryDecisions{harness.runs.Triage()}
 	watch.Decisions = legacy
+	watch.Runs = legacyCarryRuns{watch.Runs}
 	watch.Notes = harness.tracker
 	repairer := &countedRepair{RepairContinuer: harness.continuer()}
 	watch.Repairer = repairer

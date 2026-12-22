@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,19 @@ type noteRuns struct{ recorded []runstate.State }
 func (r noteRuns) Incomplete() ([]runstate.State, error) { return nil, nil }
 func (r noteRuns) Recorded() ([]runstate.State, error)   { return r.recorded, nil }
 func (r noteRuns) Held(string) (bool, error)             { return false, nil }
+func (r noteRuns) Load(runID string) (runstate.State, error) {
+	for _, state := range r.recorded {
+		if state.RunID == runID {
+			return state, nil
+		}
+	}
+	return runstate.State{}, os.ErrNotExist
+}
+
+// StandingStopDecision finds no decision: delivering notes reads none.
+func (r noteRuns) StandingStopDecision(runstate.State, runstate.RunStop, time.Time) (runstate.StandingStopDecision, bool, error) {
+	return runstate.StandingStopDecision{}, false, nil
+}
 
 type noDocket struct{}
 
