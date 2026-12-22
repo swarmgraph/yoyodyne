@@ -40,22 +40,22 @@ covers:
     - internal/cli/sidestream.go
     - internal/config/services.go
     - internal/agentcontext/merge.go
-checked_at: be909b2b0db8b0be3e7614822f603592681bc20a
+checked_at: b8eb0db77ef6c3c13d37c6774801360c7c662f68
 built: partly built
 parent: reports-and-asks
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T13:26:49.779438Z
-    reason: 'Ruling for yoyodyne-ifd.428.243: moves onto a new build were counted at 36 minutes on December 19 against 30 a day. Adds part 7 (held time counts only what was held, and a pull that finds every seat taken ends a hold) and part 8 (a seat freed while the restart waits on a check in one of its own runs is filled), rules out spacing moves again, and names two build pieces. The rest of the section is unchanged.'
+    at: 2026-12-22T04:11:20.948883Z
+    reason: 'For the item that lists approved changes not yet written into their documents (yoyodyne-ifd.430.102): on main at 927ec92b the amendment attachment gives only three decision states and two publication states, and since no landing is recorded outside tests, an approved change is shown as not written with a false claim. Records what is built, rules that an attachment never says more than its record shows, names the one rendering fix, and corrects verification case 2. The rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-19T13:26:49.779438Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6452, for document-6452.1 under the automatic approval policy
+    at: 2026-12-22T04:11:20.948883Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6594, for document-6594.1 under the automatic approval policy
 ---
 # Management and supervision: the typed request contract and process residency
 
@@ -83,12 +83,22 @@ The request kinds, readiness vocabulary, outcome summaries, execution profiles, 
 
 **Kinds supported, and what each carries.** No other kind is accepted; adding one is a revision of this section naming its identity, its source and what is redacted from it.
 
-- **Amendment**, named by its `amendment-` id. Three states, reported as three separate fields and never merged into one: the proposal (its text, the role that proposed it, the document and the revision it was proposed against); the decision (none, approved, declined or withdrawn, with who decided, when, and the reason recorded); and publication (not written, written and waiting, in a run with the run named, landed with the commit named, or returned with the reason). A proposal with no decision is shown as undecided whatever any exchange said about it.
+- **Amendment**, named by its `amendment-` id. Three states, reported as three separate fields and never merged into one: the proposal (its text, the role that proposed it, the document and the revision it was proposed against); the decision (none, approved, declined or withdrawn, with who decided, when, and the reason recorded); and publication (not written, written and waiting, in a run with the run named, landed with the commit named, or returned with the reason). A proposal with no decision is shown as undecided whatever any exchange said about it. What of this is built is stated under *What the amendment attachment gives today*, below.
 - **Work item**, named by its tracker id: what the tracker read returns, with its notes window, stamped with when the harness read it.
 - **Document**, named by its document id and the revision the writer read: its kind, owner, current revision, the latest entries of its revision log and approvals, the commit it was read at, any later revision written and not yet landed, and as much of its body as the bounds leave.
 - **Run**, named by its run id: its item, state, attempts, stop reason and outcome as the run record holds them.
 - **Report**, named by its `report-` id: the whole message, who filed it, and how it was handled.
 - **Turn**, named by a conversation id and a turn number, and only a turn of the asking or the answering role's own conversation.
+
+**What the amendment attachment gives today.** Checked on main at commit 927ec92b. The amendment attachment is read from the amendment log alone (`internal/cli/exchangeevidence.go`), and the log holds less than the bullet above promises, because the proposal record it reads is the one [who owns what, and when it reaches the operator](ownership-and-the-operator.md) describes under *What the record of a proposal keeps*, of which only part is built.
+
+- The revision a proposal was written against is not kept, so the attachment says it was not recorded with the proposal. That is true and stays as it is until the proposal record keeps the revision.
+- The decision is none, approved or declined. Withdrawn is defined in `internal/exchange/evidenceamendment.go` but nothing can set it, because a proposal cannot yet be withdrawn.
+- Publication is not written or landed. Landed is read from the landing record (`amendment.LandingOn`), and nothing outside tests writes that record yet, so today every approved change reads as not written. Written and waiting, in a run and returned are defined and never set.
+
+The rule for the gap, decided here: an attachment never says more than its record shows. Until a landing is recorded for an approved change, its publication reads "no landing of this change has been recorded", not "not written" with the claim that no revision carrying it was written, which is false for a change whose revision has landed. The three missing publication states are given only once a written revision names the changes it carries, as the ownership design rules; they are never guessed from a document run of the same document by its document and its time, because a revision that does not name a change may carry something else. Rejected: guessing from document runs, which would show a change as landed when an unrelated revision of its document landed; and dropping the publication field until it is complete, which would hide the decision's consequence altogether.
+
+Build piece, under the item that lists approved changes not yet written into their documents (yoyodyne-ifd.430.102): in `internal/exchange/evidenceamendment.go`, an approved change with no landing recorded reads as above. It is a few lines with its test, and is combined with the neighbouring work on that item rather than admitted alone. Writing the landing record, keeping the revision a proposal was written against, and withdrawal are the ownership design's pieces and are not repeated here.
 
 **Provenance and freshness.** Every attachment names the store it came from, the revision or commit it reflects, and when the harness observed it, shown to a person in the operator's local time. Where the writer named a revision and the record has moved since, the attachment carries the current record and says so: the revision named, the revision now, and that the answer should be read against the current one.
 
@@ -109,7 +119,7 @@ The request kinds, readiness vocabulary, outcome summaries, execution profiles, 
 **Verification.**
 
 1. The incident replayed: an exchange naming amendment-fdc094d6a05f0f396e318d83c81b7184 while it has no decision attaches it as proposed and undecided, unpublished; the answer cannot be shown as standing on a decision.
-2. The same amendment approved but not landed, and approved and landed: each attachment shows exactly that state, the landed one with its commit.
+2. The same amendment approved with no landing recorded: the attachment says no landing of this change has been recorded, and does not say that no revision carrying it was written. Once landings are recorded, the same amendment approved and landed: the attachment shows it landed, with its commit.
 3. A name that matches no record: the round goes, the absence is said to both parties, and nothing is invented.
 4. A record moved past the named revision: current record attached, both revisions named.
 5. A store that cannot be read: one retry, then the absence said; a second failure in the same exchange files the warning report.
