@@ -84,6 +84,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -1803,11 +1804,16 @@ func (s *Session) recordTriageDecision(ctx context.Context, workItemID string, d
 // is known here. Telling her at the moment she records it is the point, since a
 // wait she meant as a cancellation and a cancellation she never meant are the
 // two ways this goes wrong, and she is the only one who knows which she meant.
+//
+// What stands is read through the one reading of decisions
+// (runstate.StandingAboutRunIn) over the record the store returned from the
+// write, which is the item's triage record the decision was written to.
 func keptStanding(decided runstate.TriageDecision, counters runstate.TriageCounters) string {
 	if !decided.KeepsStanding() {
 		return ""
 	}
-	standing, found := counters.DecisionOf(decided.RunID)
+	read, found := runstate.StandingAboutRunIn(runstate.State{RunID: decided.RunID}, counters, time.Now())
+	standing := read.TriageDecision()
 	if !found || standing.Decision == decided.Decision {
 		return ""
 	}
@@ -1860,7 +1866,8 @@ func replacedStanding(decided runstate.TriageDecision, counters runstate.TriageC
 // replacement is the re-run the decision just recorded replaced before the
 // harness started it, where the store recorded one on it.
 func replacement(decided runstate.TriageDecision, counters runstate.TriageCounters) (runstate.TriageReplacement, bool) {
-	recorded, found := counters.DecisionOf(decided.RunID)
+	read, found := runstate.StandingAboutRunIn(runstate.State{RunID: decided.RunID}, counters, time.Now())
+	recorded := read.TriageDecision()
 	if !found || recorded.Decision != decided.Decision || recorded.Replaces == nil {
 		return runstate.TriageReplacement{}, false
 	}

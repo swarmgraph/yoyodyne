@@ -697,7 +697,8 @@ func (r Rearmer) decided(state runstate.State, published runstate.PullRequest, k
 			"triage has decided %d re-arm(s) of publication %s and the harness has made %d, so this drop has no decision of its own to act on: a merge the forge dropped a second time is an escalation rather than another re-arm",
 			decided, key, published.MergeRearms)
 	}
-	standing, found := counters.DecisionOf(state.RunID)
+	read, found := runstate.StandingAboutRunIn(state, counters, r.now())
+	standing := read.TriageDecision()
 	if !found {
 		return runstate.TriageCounters{}, runstate.TriageDecision{}, permanentCarryOut(triage.CarryOutDecisionMissing, fmt.Errorf(
 			"a re-arm of publication %s is recorded as spent and no decision about the stoppage of run %s stands on %s's record, so its durable record disagrees with itself and nothing here is safe to carry out: the decision spends the budget as it is recorded, in one write",

@@ -486,7 +486,8 @@ func (r Reconciler) recoveryNeedsArtifacts(ctx context.Context, state runstate.S
 	if err != nil {
 		return fmt.Sprintf("the recovery decision could not be read, so the artifacts are kept: %v", err), noRelease
 	}
-	standing := counters.StandingOf(state)
+	read, _ := runstate.StandingAboutRunIn(state, counters, r.clock().Now())
+	standing := read.Rule
 	if !standing.Decided && state.HarnessContinuesCheckStage() {
 		return "the outstanding automatic check continuation still needs this run's branch and checkout", release
 	}

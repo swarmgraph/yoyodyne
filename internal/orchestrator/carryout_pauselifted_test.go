@@ -227,7 +227,7 @@ func TestAWaitOnALiftedSwitchIsReplacedByWhatHoldsTheDecisionNow(t *testing.T) {
 			// The entry is listed from the run's record, and the build joins the
 			// item's triage record onto it.
 			entry := openEntryOf(t, docketerOverStore(harness.docket, harness.runs, rearmConfig()), docketedRunID)
-			entry.CarryOut = docketedCarryOut(entry, counters)
+			entry.CarryOut = docketedCarryOut(entry, counters, runstate.State{RunID: entry.RunID})
 			rendered := entry.Render()
 			if strings.Contains(rendered, gate.gate) || !strings.Contains(rendered, "Fresh work (yoyodyne-fresh)") {
 				t.Fatalf("rendered entry = %q, want it to name the work in the way and no longer %s", rendered, gate.name)

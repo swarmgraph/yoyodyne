@@ -511,6 +511,7 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 			listed[index].RunUnreadable = says
 		}
 		if state, known := runs[run]; known {
+			closedOnRunRecord(&listed[index], state, s.productID)
 			s.bindAnswer(&listed[index], state)
 		}
 	}

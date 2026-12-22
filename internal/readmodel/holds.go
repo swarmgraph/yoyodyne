@@ -236,11 +236,13 @@ func holdHandedBack(stoppages Stoppages, reasons map[string]backlog.Hold, runs [
 	}
 }
 
-// latestStop is the stop an item's triage record stands at, where the decision
-// recorded last about any of its runs is a stop.
-type latestStop func(workItemID string) (runstate.TriageDecision, bool)
+// latestStop is the stop an item stands at, where the decision standing last
+// about any of its runs is a stop, read with the item's runs beside its triage
+// record.
+type latestStop func(workItemID string, runs []runstate.State) (runstate.TriageDecision, bool)
 
-// standingStops asks the same reading for the stop an item stands at.
+// standingStops asks the same reading for the stop an item stands at, through
+// the one reading of decisions (runstate.StandingAboutItemIn).
 // A record that cannot be read holds nothing here: which item a stop
 // superseded it with is unknown, and every other hold on the item is still read
 // and still says what it could not.
@@ -248,12 +250,13 @@ func standingStops(decided standing) latestStop {
 	if decided == nil {
 		return nil
 	}
-	return func(workItemID string) (runstate.TriageDecision, bool) {
+	return func(workItemID string, runs []runstate.State) (runstate.TriageDecision, bool) {
 		counters, problem := decided(workItemID)
 		if problem != "" {
 			return runstate.TriageDecision{}, false
 		}
-		latest, found := counters.LatestDecision()
+		standing, found := runstate.LatestStanding(runstate.StandingAboutItemIn(workItemID, runs, counters, time.Now()))
+		latest := standing.TriageDecision()
 		if !found || latest.Decision != runstate.TriageDecisionStop {
 			return runstate.TriageDecision{}, false
 		}
@@ -271,15 +274,19 @@ func (read standing) of(workItemID string, run runstate.State) decidedStanding {
 	if problem == "" && counters.WorkItemID != "" && counters.WorkItemID != workItemID {
 		problem = fmt.Sprintf("the triage record belongs to %s rather than %s", counters.WorkItemID, workItemID)
 	}
-	// The docket asks the same shared rule of the same run and ledger.
-	standing := counters.StandingOf(run)
+	// The docket asks the same shared rule of the same run, through the one
+	// reading of decisions: the run's own record first, then the item's.
+	decision, found := runstate.StandingAboutRunIn(run, counters, time.Now())
+	standing := decision.Rule
 	reading := decidedStanding{carryOut: triage.AwaitingCarryOut(standing), parked: triage.WaitingOnParking(standing), namedEpics: triage.WaitingOnNamedEpics(standing), decided: standing.Decided, carriedOut: standing.CarriedOut, problem: problem}
 	// A refusal of a repair since carried out is about a decision that no
 	// longer stands over the run, so it does not hold the later stop.
-	if refused, found := counters.RefusedCarryOut(run.RunID); found && !standing.CarriedOut {
+	// The refusal is judged against the decision the one reading found, so one
+	// recorded about a decision since replaced on either record does not stand.
+	if refused, refusedFound := counters.RefusedCarryOutAbout(run.RunID, decision.TriageDecision(), found); refusedFound && !standing.CarriedOut {
 		reading.refused = &refused
 	}
-	if decision, found := counters.DecisionOf(run.RunID); found && problem == "" {
+	if decision := decision.TriageDecision(); found && problem == "" {
 		reading.rerun = decision.Decision == runstate.TriageDecisionRerun
 		reading.decidedAt = decision.DecidedAt
 		reading.waits = decision.Decision == runstate.TriageDecisionWait
@@ -940,8 +947,9 @@ func holdDecisions(held map[string]backlog.Hold, runs []runstate.State, escalate
 		var hold backlog.Hold
 		var referenceProblem string
 		found := false
-		for _, decision := range counters.Decisions {
-			candidate, problem := decisionHold(workItemID, decision, counters, byRun, latest[workItemID], decided, look)
+		for _, standing := range runstate.StandingAboutItemIn(workItemID, runs, counters, time.Now()) {
+			decision := standing.TriageDecision()
+			candidate, problem := decisionHold(workItemID, decision, standing.Rule, counters, byRun, latest[workItemID], decided, look)
 			if candidate.Reason == "" || (found && (decision.DecidedAt.Before(selected.DecidedAt) ||
 				(decision.DecidedAt.Equal(selected.DecidedAt) && decision.RunID >= selected.RunID))) {
 				continue
@@ -960,20 +968,19 @@ func holdDecisions(held map[string]backlog.Hold, runs []runstate.State, escalate
 	}
 }
 
-func decisionHold(workItemID string, decision runstate.TriageDecision, counters runstate.TriageCounters, byRun map[string]runstate.State, latest runstate.State, decided standing, look Look) (backlog.Hold, string) {
-	// An earlier decision about this run may still be in the record. It cannot
-	// hold the item after another decision supersedes it, even if the run is
-	// missing and its reference would otherwise be reported as unresolved.
-	if current, found := counters.DecisionOf(decision.RunID); found && current != decision {
-		return backlog.Hold{}, ""
-	}
-	_, refused := counters.RefusedCarryOut(decision.RunID)
+// decisionHold is the hold one decision standing about one of the item's runs
+// places, read by the one reading of decisions (runstate.StandingAboutItemIn),
+// which gives only the decision that stands about each run: an earlier decision
+// another one superseded is never asked about. rule is that decision in the
+// shape the shared carry-out rule reads.
+func decisionHold(workItemID string, decision runstate.TriageDecision, rule triage.Standing, counters runstate.TriageCounters, byRun map[string]runstate.State, latest runstate.State, decided standing, look Look) (backlog.Hold, string) {
+	_, refused := counters.RefusedCarryOutAbout(decision.RunID, decision, true)
 	// A repair carried out on its run holds nothing: what stands after it is
 	// the run's later stop, which the stoppage holds read afresh.
-	if run, recorded := byRun[decision.RunID]; recorded && counters.StandingOf(run).CarriedOut {
+	if _, recorded := byRun[decision.RunID]; recorded && rule.CarriedOut {
 		return backlog.Hold{}, ""
 	}
-	if !decision.Spends() || (decision.Decision == runstate.TriageDecisionRepair && !counters.GrantOutstanding() && !refused) {
+	if !decision.Spends() || (decision.Decision == runstate.TriageDecisionRepair && !rule.GrantOutstanding && !refused) {
 		return backlog.Hold{}, ""
 	}
 	run, recorded := byRun[decision.RunID]
@@ -990,7 +997,7 @@ func decisionHold(workItemID string, decision runstate.TriageDecision, counters 
 	default:
 		// A re-run is carried out by starting a newer run; a repair continues
 		// its named run, and a re-arm settles that run's publication instead.
-		if !run.Status.Terminal() || (!triage.DecisionStands(counters.StandingOf(run)) && !refused) ||
+		if !run.Status.Terminal() || (!triage.DecisionStands(rule) && !refused) ||
 			(decision.Decision == runstate.TriageDecisionRerun && latest.RunID != run.RunID && !latest.StartedAt.Before(decision.DecidedAt)) ||
 			(decision.Decision == runstate.TriageDecisionRearm && mergeConfirmed(run)) {
 			return backlog.Hold{}, ""
@@ -1044,7 +1051,7 @@ func supersededHolds(runs []runstate.State, stopped latestStop, look Look) map[s
 		if run.Status != runstate.StatusCancelled || strings.TrimSpace(run.Blocker) != "" {
 			continue
 		}
-		decision, found := stopped(workItemID)
+		decision, found := stopped(workItemID, runs)
 		if !found || decision.RunID != run.RunID {
 			continue
 		}
