@@ -12,22 +12,22 @@ covers:
     - internal/artifact/publication.go
     - internal/artifact/section.go
     - internal/orchestrator/documentpublication.go
-checked_at: 45057979f4dbda5a8edb70a193cb0a96dd0884db
+checked_at: 927ec92bf1bc94df35e3bef250c3bc9ec96b79ae
 built: built
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T07:29:56.534112Z
-    reason: The refusal of a new document that names no parent (yoyodyne-p4zy) is on main at 45057979, and the part's first section already describes it, but rule 4, which lists every refusal made before anybody is asked, did not. Rule 4 now lists it. The part is also placed under the overview, which already links to it (yoyodyne-huoe). Nothing else changes. Answers the reviewer's report 1aa9002f.
+    at: 2026-12-22T03:52:11.342176Z
+    reason: 'The developer''s report on the director goal fix (yoyodyne-huy1m) is right: that change adds a check of the text below a document''s header (bodycheck.go), run in Store.CheckWrite before anybody is asked, which refuses a part description with wrong sections or size and a goals document stating a goal with no identity over 400 bytes. Rule 4 lists every refusal made before anybody is asked, so it now lists this one. Nothing else in the section changes. Answers report 305fc9ee.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T07:29:56.534112Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5843, for document-5843.1 under the automatic approval policy
+    at: 2026-12-22T03:52:11.342176Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6575, for document-6575.1 under the automatic approval policy
 ---
 # Writing, approving and publishing documents
 
@@ -49,7 +49,7 @@ It does four things:
 1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records, part descriptions and guides to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
 2. A document is unapproved, approved as it stands, or amended since it was approved, and this is read from `approved` and `since`: no `approved` line is unapproved, `since` at zero is approved as it stands, and anything else is amended. The store works out `since` as it records each revision, in one place. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not raise it; for a document stating goals, a rewording is left out of the count only where the document stood approved before it.
 3. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked.
-4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), a new document naming no parent once the project has an overview (the overview and invariants aside), an id already taken, reviving a superseded or retired document, a section heading the document lacks or has twice, and a covers pattern that cannot be read, holds pattern characters in its folder, or matches no file directly in its folder. A covers entry that is a plain file or folder naming nothing is not refused here; the header check run by the tests refuses it. The store repeats these checks when it writes.
+4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), a new document naming no parent once the project has an overview (the overview and invariants aside), an id already taken, reviving a superseded or retired document, a section heading the document lacks or has twice, a covers pattern that cannot be read, holds pattern characters in its folder, or matches no file directly in its folder, and text below the header that its kind refuses. That last check is the one in `bodycheck.go`: a part description whose sections or size are wrong, and a goals document stating a goal with no identity whose words run over 400 bytes, because work could not name it, which the goal package registers. It runs on a creation and on a revision that carries text; for a revision of one section it judges the whole document that section would leave, and a revision carrying no text keeps the document's text, which is not judged again. A covers entry that is a plain file or folder naming nothing is not refused here; the header check run by the tests refuses it. The store repeats these checks when it writes.
 5. A confirmed document never becomes an uncommitted change in the main checkout. It is prepared as the file a reviewed run lands, carrying a digest of the file it replaces, so a file changed underneath it is caught. The run sets the checked commit, only for a document that covers code, and the landed copy is compared with the confirmed one allowing that difference alone. Approval from the command line writes into the checkout only where no reviewed run can carry it: no reviewer configured, or intent kept in a companion repository.
 6. Every write goes through the confined repository writer, and the limits on a write are the ones the Documents part states.
 
