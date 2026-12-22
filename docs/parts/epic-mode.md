@@ -12,21 +12,21 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 62fded48727e3ff165b24762cd8369c942544366
+checked_at: 9cdf73163738813baadc3b5511482a1f0225f9d1
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T10:51:55.99482Z
-    reason: 'yoyodyne-lssw.3: the old second part of the epic mode design is being retired now that the designs are merged into epic-mode-design. This points the part''s one sentence naming it at the merged design, so nothing in the part names a design about to go. Written from main at 62fded48; only that sentence changes.'
+    at: 2026-12-22T18:49:02.456816Z
+    reason: 'Approved amendment f6c1d516 from the build of configured intake reading in epic mode (yoyodyne-ifd.435.110): rule 7 no longer says outside messages are never read, and states rule 10 of the epic mode design instead. Held until that item closes so the part never runs ahead of main.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-15T10:51:55.99482Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6066, for document-6066.1 under the automatic approval policy
+    at: 2026-12-22T18:49:02.456816Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6613, for document-6613.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -54,7 +54,7 @@ It is seven folders:
 4. The decision on whether something may start is the only code that answers that question. It is asked beside the hold on new work, the hold for design and every other check, and a yes from it lifts none of them. Only may starts anything; could not tell is not a yes.
 5. The operator's own conversation with a role, and a question one role asks another inside a turn already allowed, always may start, even where the record cannot be read.
 6. An item in more than one open epic may not start until the operator ends all but one or takes it out of the others. An epic whose progress cannot be read lets nothing in it start, and other open epics carry on.
-7. While epic mode is on, the clock starts no role pass, the architect's pass over items labelled needs-design does not start, no program manager pass starts, the review of unmet goals does not start, and outside messages are not read for work.
+7. While epic mode is on, the clock starts no role pass, the architect's pass over items labelled needs-design does not start, no program manager pass starts, and the review of unmet goals does not start. A query in the project's intake configuration is still read on its own schedule, whether or not an epic is open, because only the operator writes that section; where the record of named epics or the progress files cannot be read, the reading is refused with the reason. An item a message admits starts nothing until the operator adds it to an open epic or epic mode ends, and while an epic is open an intake question waiting on the Lead Product Manager starts her pass.
 8. A run that publishes a document starts only where the document answers an open epic or a member of one. A write a person's own command asked for is never refused, and the operator's answer letting one write land lifts the refusal for that write alone. A quick check of a document after a landing runs only for a document judged inside an open epic.
 9. A budget refuses only new starts: ready work, a run the operator named, and a rerun that was decided. A run already under way finishes its repairs, its review and its landing whatever the epic has spent, and a check of the whole epic that is owed is made past the limit.
 10. Cost that cannot be priced is never counted as nothing and never counts toward a limit. It is said beside the figure. A run reserved for two namings is shared equally between them, and a pass woken for several is shared the same way.
