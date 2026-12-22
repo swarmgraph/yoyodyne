@@ -15,16 +15,22 @@ covers:
     - internal/orchestrator/passedover.go
     - internal/orchestrator/repeatleave.go
     - internal/orchestrator/standingrulings.go
-checked_at: 180fbebeceb73cb540126a27e59bc37e33f09f4a
+checked_at: eb3575c62690eac1e5551280ff43be1c27f8234f
 built: built
 parent: status-and-factory-health
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T18:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the section 'Where things stand, in five answers: the summary', and of 'Where the harness stands: the four lines' its opening, its example, the paragraph on how work items are named, and the whole Running line, are moved as they were, with only their relative links fixed for the new folder and this opening paragraph added."
+    at: 2026-12-22T23:07:11.804182Z
+    reason: 'This guide was 4 bytes under its 61,440-byte limit for a level 2 document (report a99e6fc4, about the document-tree view piece yoyodyne-00q5b). This shortens the director status section to a pointer and frees about 2 KB. The full text already sits in the new guide on pull request #5468. The pointer names that guide in words rather than as a link, so the link check does not refuse it before that guide lands. The heading is kept, so links to it still work.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-22T23:07:11.804182Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6638, for document-6638.1 under the automatic approval policy
 ---
 # Reading where things stand: the summary and the running line
 
@@ -830,33 +836,7 @@ rather than rendering its fields with code of its own. It is absent where
 
 ## Every factory on this machine: `yoyo director status`
 
-Where one machine runs several factories, `yoyo director status` shows each
-project `yoyo project list` names, less any `director/config.yaml` in the
-machine home leaves out under `leave_out:`. It reads each through its own
-`yoyo status --json`, run with the binary and configuration its launch agent
-names, or with this binary where it has none, and never opens a factory's
-state or tracker. Each factory is in one state, judged in this order: Not
-readable (its read failed, took over 30 seconds, or its launch agent names a
-missing binary or no configuration), Stopped, Paused, Stuck, then Working or
-Idle. Its block gives the state, when it was read, why, and its four lines in
-brief as it printed them (`standing_brief` above). The first line says
-whether the director's watch is running. A project still kept in the
-earlier home, under `products/`, is read from the repository its worktrees
-belong to; where nothing names one, it is shown as Kept in the earlier home,
-not Not readable, with `yoyo home migrate`.
-
-`yoyo director start` starts the watch, kept running by the launch agent
-`com.yoyodyne.director` on macOS; one runs per machine, and a second start is
-refused naming its process. `yoyo director stop` stops it. Each minute it
-reads every factory, and tells you in one line, such as
-`calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
-when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
-again when it is Working or Idle, and every four hours at most while it stays
-that way. Factories paused on their provider together share one message. A
-factory shown as Kept in the earlier home is told once, never reminded. It
-is a desktop notification, also posted to the Slack webhook
-`slack_webhook:` gives, which is never shown. No AI provider is asked
-anything. `yoyo director help` says more.
+Where one machine runs several factories, `yoyo director status` shows every factory on it in one place. `yoyo director start` and `yoyo director stop` start and stop the watch that tells you when a factory stops, and `yoyo director help` says more. These commands are described in full in the guide to reading every factory on this machine, filed beside this one in `docs/guides`. Any new director command is described there, not here, because this guide is at its size limit.
 
 ## Every decision waiting on you: `yoyo director waiting`
 
