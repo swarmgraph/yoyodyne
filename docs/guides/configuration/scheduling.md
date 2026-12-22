@@ -172,7 +172,12 @@ by naming them after `conflict-surface:` on a line of its own, in its title,
 description, design guidance, or acceptance criteria; an item that declares
 nothing has those same fields read for the files it plainly names, and that
 inference takes only a path with a separator and an extension on the end, because
-a surface invented out of prose would hold unrelated work back. An item the tree
+a surface invented out of prose would hold unrelated work back. Either way, a
+path no developer run may write is left out — a design, a decision record, the
+product's documents, the harness's configuration folder, a role definition, or
+the tracker's export — unless the item grants it on a `protected-path grant:`
+line, so two items that both name the design they answer to are not held
+behind each other for it. An item the tree
 is not ready for — one that pinpoints a `file:line` or a package-qualified
 symbol the repository no longer has, or that says in its own authored words that
 something must land before it starts — is named with the unmet prerequisite and
