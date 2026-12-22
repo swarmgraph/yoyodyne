@@ -165,6 +165,10 @@ func conversationTriage(parts components, role domain.AgentRole) chat.TriageBudg
 		caps:   orchestrator.TriageCaps(parts.config.Execution, parts.config.Triage),
 		rounds: orchestrator.TriageRepairGrantRounds(parts.config.Triage),
 		clock:  execution.RealClock{},
+		// How long a wait naming no work item holds on the run's own record: the
+		// same age the list's decision log holds one for
+		// (conversationDocketEntries).
+		revisitAfter: parts.config.Triage.StuckMergeAge.Duration(),
 	}
 }
 
@@ -183,6 +187,9 @@ type conversationTriageBudgets struct {
 	caps   runstate.TriageCaps
 	rounds int
 	clock  execution.Clock
+	// revisitAfter is how long a wait naming no work item holds before the stop
+	// is put to her again.
+	revisitAfter time.Duration
 }
 
 // GrantRepair records the development manager's repair of the attempts she
@@ -228,10 +235,30 @@ func (b conversationTriageBudgets) RecordMergeRearm(ctx context.Context, workIte
 // a wait naming no work item leaves a repair or re-run that is still to be
 // carried out standing (runstate.Store.RecordTriageDecision).
 func (b conversationTriageBudgets) RecordDecision(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
+	decision = b.lapsing(decision)
 	if b.runs == nil {
 		return b.store.RecordDecision(ctx, workItemID, decision, b.clock.Now())
 	}
 	return b.runs.RecordTriageDecision(ctx, workItemID, decision, b.clock.Now())
+}
+
+// lapsing gives a wait naming no work item, kept on the run's own record, the
+// time it lapses at, as the list's decision log gives one
+// (conversationDocketLog.Close). Where no age is configured, which the
+// configuration's own validation refuses, it lapses at once, so the stop is put
+// to her again rather than settled for good.
+func (b conversationTriageBudgets) lapsing(decision runstate.TriageDecision) runstate.TriageDecision {
+	if decision.Answer == nil || strings.TrimSpace(decision.Decision) != runstate.TriageDecisionWait || strings.TrimSpace(decision.WaitsOn) != "" {
+		return decision
+	}
+	answer := *decision.Answer
+	wait := b.revisitAfter
+	if wait <= 0 {
+		wait = time.Second
+	}
+	answer.RevisitAfter = b.clock.Now().UTC().Add(wait)
+	decision.Answer = &answer
+	return decision
 }
 
 // conversationStarts wires the development manager's decision to start an item

@@ -1029,10 +1029,10 @@ func (r Rerunner) decided(entry triage.Entry, prior runstate.State) (decided run
 // the decision this carry-out read, so it does not hold back the one that
 // replaced it.
 //
-// A decision on the stopped run's own record is recorded under the run's write
-// lock rather than the item's triage lock (runstate.Store.RecordStopDecision),
-// so one recorded there is found here when it came first but is not held off
-// while the claim is taken.
+// The development manager's decision on the stopped run's own record is
+// recorded under the same item lock, through the item's triage record
+// (runstate stopdecisionspend.go), so it is held off while the claim is taken
+// just as a decision kept on the item's record is.
 func (r Rerunner) claimStanding(ctx context.Context, entry triage.Entry, read runstate.TriageDecision, claim runstate.Rerun) (runstate.Rerun, error) {
 	_, release, err := r.Decisions.LockCounters(ctx, entry.WorkItemID)
 	if err != nil {

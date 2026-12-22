@@ -141,12 +141,18 @@ stops the same stoppage being docketed a second time from the same records, and
 what a reader is shown is the join of the two. Where the harness itself
 closes a stop of a run that has a run record, such as settling it, taking the
 work on, or closing it with its item, the closure is kept on that run's record
-rather than beside the entry in the log, and is read from there; closures
-written to the log before that are still read. Her own decisions are still
-written beside the entry, and one she makes after the harness's closure is read
-as the later word, as it was when both were kept beside it. So the docket in that
-conversation is the stoppages nobody has decided about, and a settled one is
-neither listed there nor delivered again.
+rather than beside the entry in the log, and is read from there. Her own
+decision about the stop of such a run is kept on that run's record too, beside
+the stop it answers, and nothing of it is written to the docket's log or to the
+item's list of decisions; what it spends, and what it gives back by replacing an
+earlier decision, is still written to the item's triage record in the same act.
+Her decision settles every entry of the run that was open when she made it, its
+unfinished publication included. Closures and decisions written to the log or
+the item's record before this are still read, and a decision of hers in the log
+made after the harness's closure is read as the later word, as it was when both
+were kept beside the entry. So the docket in that conversation is the stoppages
+nobody has decided about, and a settled one is neither listed there nor
+delivered again.
 
 **An entry closes with its item.** Every entry is about a work item, and a
 closed item asks nobody anything, so when the item is closed or retired the
@@ -238,8 +244,8 @@ run out. **A later decision of hers about the same stoppage replaces the one
 standing**, so the entry shows the decision the harness acts on: a second wait
 replaces the first, whatever the first waited on. Two things are left in place:
 the same decision recorded again, and a wait naming nothing recorded over a repair
-or a re-run, which stays standing as it does on the item's own record because it is
-what she is waiting for. A closure the harness made itself is not replaced by a
+or a re-run still to be carried out, which stays standing because it is what she
+is waiting for; she is told so as she records the wait. A closure the harness made itself is not replaced by a
 later decision. **A repair or
 a re-run the harness tried to carry out and could not comes back the same way**:
 the entry is listed again carrying the decision she made and the check that

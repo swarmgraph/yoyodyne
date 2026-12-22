@@ -21,10 +21,13 @@ package runstate
 // Every closure the harness makes of a stop of a run that has a run record is
 // written by RecordHarnessClosure, through the docket's Close
 // (DocketStore.closeOnRunRecord), and none is written to the docket's decision
-// log any more; closures already there are still read. The writers of roles'
-// decisions still write where they wrote before; moving them onto
-// RecordStopDecision is later work, and every reader is moved onto
-// StandingStopDecision before any writer is, so no decision goes unread.
+// log any more; closures already there are still read. The development
+// manager's decisions on such a stop are written by RecordStopDecision, through
+// the item's triage record where they spend or replace something there
+// (stopdecisionspend.go), and none is written to the log or to the item's list
+// of decisions; decisions already there are still read. Every reader reads
+// through StandingStopDecision, so no decision goes unread wherever it was
+// written.
 
 import (
 	"context"
@@ -298,11 +301,16 @@ func (s State) StopDecisionOf(stop RunStop) (RecordedStopDecision, bool) {
 // stands ahead of anything the docket's decision log says about it, as it does
 // in StandingStopDecision. An entry no decision on the run's record answers
 // keeps what the log joined to it.
+//
+// An entry of the run that is about no stop, such as its unfinished
+// publication, is closed by her decision on the run's latest stop
+// (closedByRoleDecision).
 func closedOnRunRecord(entry *triage.Entry, state State, productID domain.ProductID) {
-	// Only an entry about a stop is answered by a decision about that stop. An
-	// unfinished publication's entry may carry the stop its run made, and is
-	// settled on its own, by the publication or a decision about it.
+	// An entry about a stop is answered by a decision about that stop. Any other
+	// entry of the run, such as its unfinished publication, is settled on its
+	// own: by the publication, or by a decision of hers about the run.
 	if entry.Stop == nil || !isDocketStopKind(entry.Class) {
+		closedByRoleDecision(entry, state, productID)
 		return
 	}
 	stop, found := state.stopOfBinding(StopBinding{Attempt: entry.Stop.Attempt, StoppedAt: entry.Stop.StoppedAt})
@@ -315,10 +323,40 @@ func closedOnRunRecord(entry *triage.Entry, state State, productID domain.Produc
 	}
 	// A role's decision the log joined to the entry after the harness's own
 	// closure on the run's record was made is the later word, as it was when both
-	// were in the log: the writers of roles' decisions still write there.
+	// were in the log: decisions written there before they moved onto run
+	// records are still read.
 	if decision.Harness && entry.Closed != nil && isRoleWord(entry.Closed.Decision) && entry.Closed.ClosedAt.After(decision.DecidedAt) {
 		return
 	}
+	closeEntryBy(entry, decision, state, productID)
+}
+
+// closedByRoleDecision closes an entry of the run that is about no stop, such
+// as its unfinished publication, by her decision standing for the run's latest
+// stop, where that decision was made no earlier than the entry and later than
+// anything the log joined to it. Her decision about a run settles every entry
+// of the run that was open when she made it, as closing it in the log did (the
+// conversation's DocketClosure), and it is no longer written to the log. A
+// closure the harness made of the run's stop settles no other entry: its
+// closures of those are still the log's (DocketStore.closeOnRunRecord).
+func closedByRoleDecision(entry *triage.Entry, state State, productID domain.ProductID) {
+	if entry.Document != nil || entry.Class == triage.ClassProductDecision {
+		return
+	}
+	latest, stopped := state.LatestStop()
+	if !stopped {
+		return
+	}
+	decision, decided := state.StopDecisionOf(latest)
+	if !decided || decision.Harness || decision.DecidedAt.Before(entry.RecordedAt) ||
+		(entry.Closed != nil && !decision.DecidedAt.After(entry.Closed.ClosedAt)) {
+		return
+	}
+	closeEntryBy(entry, decision, state, productID)
+}
+
+// closeEntryBy puts a decision kept on the run's record on the entry it closes.
+func closeEntryBy(entry *triage.Entry, decision RecordedStopDecision, state State, productID domain.ProductID) {
 	closed := decision.closure()
 	closed.SchemaVersion = triage.ClosureSchemaVersion
 	closed.Key = entry.Key
@@ -417,6 +455,11 @@ type StopDecisionRecord struct {
 	Credential     *ownership.Credential
 	Hand           ownership.HandNeed
 	Replaces       *TriageReplacement
+	// StandingCarriedOut says the caller read, under the item's triage lock,
+	// that the repair or re-run standing about the stop has been carried out,
+	// so a wait naming no work item replaces it, as it does on the item's
+	// record (TriageDecision.KeepsStanding), rather than being kept behind it.
+	StandingCarriedOut bool
 }
 
 // ErrNoRunRecord refuses recording a decision on the run's record for a run
@@ -475,7 +518,7 @@ func (s *Store) RecordStopDecision(ctx context.Context, record StopDecisionRecor
 	if err := decision.Validate(); err != nil {
 		return RecordedStopDecision{}, false, fmt.Errorf("record a decision on run %s's stop: %w", state.RunID, err)
 	}
-	written, err := s.Update(ctx, state.RunID, StopDecisionRecorded{Decision: decision})
+	written, err := s.Update(ctx, state.RunID, StopDecisionRecorded{Decision: decision, StandingCarriedOut: record.StandingCarriedOut})
 	if err != nil {
 		return RecordedStopDecision{}, false, err
 	}
@@ -490,6 +533,9 @@ func (s *Store) RecordStopDecision(ctx context.Context, record StopDecisionRecor
 // still holds and this one does not replace it.
 type StopDecisionRecorded struct {
 	Decision RecordedStopDecision
+	// StandingCarriedOut lets a wait naming nothing replace a role's repair or
+	// re-run the caller found carried out (StopDecisionRecord).
+	StandingCarriedOut bool
 }
 
 func (u StopDecisionRecorded) apply(state *State) (bool, error) {
@@ -502,7 +548,10 @@ func (u StopDecisionRecorded) apply(state *State) (bool, error) {
 			return false, nil
 		}
 		held := standing.closure()
-		if held.Holds(u.Decision.DecidedAt) && !RoleDecisionReplaces(u.Decision.closure(), held) {
+		decided := u.Decision.closure()
+		replaces := RoleDecisionReplaces(decided, held) ||
+			(u.StandingCarriedOut && !standing.Harness && !sameRoleDecision(decided, held))
+		if held.Holds(u.Decision.DecidedAt) && !replaces {
 			return false, nil
 		}
 	}
