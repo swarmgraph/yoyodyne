@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: supervisor
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T01:46:42.795989Z
-    reason: 'Approved amendment 2750114f from the run building the status view across factories (yoyodyne-a2m3u): the supervisor''s record holds no binary path and lies inside the state directory the director may not open, so each factory is read with the binary its launch agent names instead.'
+    at: 2026-12-22T16:21:50.577057Z
+    reason: 'Writes approved amendment b612c0ea and answers the reviewer''s report on director piece 2 (yoyodyne-vzvov): the watch keeps no copy of its readings, so yoyo director status reads every factory itself each time and says whether the watch runs and which process holds its lease.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-22T01:46:42.795989Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6573, for document-6573.1 under the automatic approval policy
+    at: 2026-12-22T16:21:50.577057Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6607, for document-6607.1 under the automatic approval policy
 ---
 # The director
 
@@ -86,7 +86,11 @@ A factory is in exactly one of these states, judged in this order:
 4. **Stuck**: its own stall reading says nothing has moved, or a service the supervisor runs is left down.
 5. **Working** or **Idle**, as its own Running and Working lines say.
 
-`yoyo director status` prints one block per factory: its id, its state in words, its four status lines in their brief form exactly as the factory prints them, when it was read, and, where it was read with the director's own binary, the line saying so. `--json` carries the same with each factory's whole `status --json` under it and the binary path each was read with. The command reads what the watch last recorded; where the watch is not running it reads every factory itself, once, and says the watch is not running.
+`yoyo director status` prints one block per factory: its id, its state in words, its four status lines in their brief form exactly as the factory prints them, when it was read, and, where it was read with the director's own binary, the line saying so. `--json` carries the same with each factory's whole `status --json` under it and the binary path each was read with.
+
+**The command reads every factory itself, each time it runs.** It reads them the same way the watch does, at most four at once under the same time limit, and it never depends on the watch. The watch keeps no copy of its readings. What it keeps is `alerts.json` (section 3), the last state it told the operator about for each factory, and the command never shows that as a factory's status. Above the blocks, the command says whether the watch is running: where it is, which process holds the watch's lease, by its process id and when it started; where it is not, a line saying the watch is not running and that every factory was read just now. `--json` carries the same as fields.
+
+Showing what the watch last read was rejected. A stored copy of each factory's standing is a second record that can disagree with the factory's own commands, and it can be up to a minute old; reading afresh costs at most a few seconds for a handful of factories. A later piece that needs the watch's readings kept, for example to show how a factory's state changed over a day, has to be ruled in this design first, naming the file in `director/`, what it holds and how long it is kept, before it is built.
 
 ## 3. Telling the operator when a factory stops
 
