@@ -104,6 +104,9 @@ func (s Store) Identify(role domain.AgentRole, id, body, reason string, now time
 	if err := identityOnly(current, body); err != nil {
 		return Artifact{}, fmt.Errorf("artifact %q is not identity-revised: %w", id, err)
 	}
+	if err := checkBody(existing.Kind, body); err != nil {
+		return Artifact{}, fmt.Errorf("artifact %q: %w", id, err)
+	}
 	identified := existing
 	identified.Revisions = append(append([]Revision(nil), existing.Revisions...), Revision{
 		Action: ActionIdentified,

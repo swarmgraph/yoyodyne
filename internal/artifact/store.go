@@ -351,7 +351,7 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 	if body == "" {
 		return Artifact{}, "", fmt.Errorf("artifact %q has no document below its frontmatter; identity is attached to a document rather than standing on its own", created.ID)
 	}
-	if err := checkPart(created.Kind, body); err != nil {
+	if err := checkBody(created.Kind, body); err != nil {
 		return Artifact{}, "", fmt.Errorf("artifact %q: %w", created.ID, err)
 	}
 	path, relative, err := s.path(created.ID, draft.Directory)
@@ -487,7 +487,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	if err := amended.Validate(); err != nil {
 		return Artifact{}, "", err
 	}
-	if err := checkPart(amended.Kind, body); err != nil {
+	if err := checkBody(amended.Kind, body); err != nil {
 		return Artifact{}, "", fmt.Errorf("amending artifact %q: %w", id, err)
 	}
 	return amended, body, nil

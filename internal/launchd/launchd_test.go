@@ -210,3 +210,29 @@ func TestInstallIsConfinedToTheHomeDirectory(t *testing.T) {
 		t.Errorf("the write landed outside the home: %v", entries)
 	}
 }
+
+// The director reads which binary a product's supervisor runs from, and the
+// configuration it reads, from the launch agent Render wrote.
+func TestProgramArgumentsReadsWhatRenderWrote(t *testing.T) {
+	content := Render(Spec{
+		Label:       Label("calc"),
+		Program:     "/Users/someone/calc & co/bin/yoyo",
+		Args:        []string{"start", "--foreground", "--config", "/Users/someone/calc/.yoyodyne/config.yaml"},
+		Log:         "/tmp/supervisor.log",
+		Environment: map[string]string{"PATH": "/usr/bin"},
+	})
+	args, err := ProgramArguments(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/Users/someone/calc & co/bin/yoyo", "start", "--foreground", "--config", "/Users/someone/calc/.yoyodyne/config.yaml"}
+	if strings.Join(args, "|") != strings.Join(want, "|") {
+		t.Fatalf("ProgramArguments = %q, want %q", args, want)
+	}
+	if _, err := ProgramArguments([]byte("<plist><dict><key>Label</key><string>x</string></dict></plist>")); err == nil {
+		t.Fatal("a property list naming no program was read as naming one")
+	}
+	if _, err := ProgramArguments([]byte("not a property list")); err == nil {
+		t.Fatal("something that is not a property list was read as one")
+	}
+}

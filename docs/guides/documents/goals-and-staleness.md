@@ -57,6 +57,12 @@ arrangement and the one a re-wording breaks. `yoyo goals list` says which goals
 those are, and `yoyo goals attribution` says which work items still match that
 way.
 
+A goal with an identifier is read whatever the length of its words, because work
+names it by the identifier. A goal with none is named by its words, so one over
+400 bytes is reported as a goal work cannot name rather than read, and writing a
+goals document that states one through the harness is refused when it is
+written, naming the goal.
+
 One thing identity does not reach: an admission that quotes a goal's *earlier*
 wording and carries no identifier still resolves against nothing, because the
 words are the whole of what it gave. What closes that is naming the goal by its
