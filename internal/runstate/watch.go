@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
@@ -1125,7 +1126,17 @@ func (s *WatchStore) Lease(sessionID string) (*Lease, bool, error) {
 // sink's store answers about the sink the same way: the lock is dropped by the
 // operating system when its holder dies, so the answer is about a process. It
 // stamps nothing, because it is a question rather than a session.
+// watchAsking keeps this process's askers whether the watch is held to one at a
+// time (WatchStore.Held).
+var watchAsking sync.Mutex
+
 func (s *WatchStore) Held() (bool, error) {
+	// The lock is asked for by taking it, so two askers in one process at once
+	// would each find the other holding it and read a watch session that is not
+	// there; `yoyo status` asks for its watch line beside the picture of where
+	// the harness stands, which asks too.
+	watchAsking.Lock()
+	defer watchAsking.Unlock()
 	lease, held, err := TryLeasePath(filepath.Join(s.root, watchLeaseFile), "watch session")
 	if err != nil {
 		return false, err

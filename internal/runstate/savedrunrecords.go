@@ -69,6 +69,23 @@ type savedRunRecords struct {
 	Shape   string           `json:"shape"`
 	Product string           `json:"product"`
 	Records []savedRunRecord `json:"records"`
+	// Prices is what each ended run was priced at, with a stamp of every file
+	// the price was read from, as the memo keeps it (keptPrice), so a named
+	// epic's cost is not read again from its runs' event logs while none of
+	// them has changed.
+	Prices []savedRunPrice `json:"prices,omitempty"`
+}
+
+type savedRunPrice struct {
+	Files []savedPriceFile `json:"files"`
+	Price RunPrice         `json:"price"`
+}
+
+// savedPriceFile is one file a price was read from: its stamp where it was
+// there, and none where it was absent and must still be.
+type savedPriceFile struct {
+	Path  string      `json:"path"`
+	Stamp *savedStamp `json:"stamp,omitempty"`
 }
 
 type savedRunRecord struct {
@@ -111,6 +128,25 @@ func (m *RecordMemo) TakeUpSaved(s *Store) (int, error) {
 		m.kept[runID] = keptRecord{stamp: FileStamp{saved: &stamp}, state: record.State, shown: true}
 		taken++
 	}
+	for _, price := range saved.Prices {
+		runID := price.Price.RunID
+		if _, held := m.prices[runID]; held {
+			continue
+		}
+		files := make([]keptFile, 0, len(price.Files))
+		for _, file := range price.Files {
+			kept := keptFile{path: file.Path, found: file.Stamp != nil}
+			if file.Stamp != nil {
+				stamp := *file.Stamp
+				kept.stamp = FileStamp{saved: &stamp}
+			}
+			files = append(files, kept)
+		}
+		if m.prices == nil {
+			m.prices = map[string]keptPrice{}
+		}
+		m.prices[runID] = keptPrice{files: files, price: price.Price}
+	}
 	m.changed = taken != len(saved.Records)
 	return taken, nil
 }
@@ -151,6 +187,16 @@ func readSavedRunRecords(s *Store) (savedRunRecords, error) {
 			return savedRunRecords{}, fmt.Errorf("the saved copy of ended run records holds a record it should not: %q", record.State.RunID)
 		}
 	}
+	for _, price := range saved.Prices {
+		if !runIDPattern.MatchString(price.Price.RunID) || len(price.Files) == 0 {
+			return savedRunRecords{}, fmt.Errorf("the saved copy of ended run records holds a price it should not: %q", price.Price.RunID)
+		}
+		for _, file := range price.Files {
+			if !filepath.IsAbs(file.Path) {
+				return savedRunRecords{}, fmt.Errorf("the saved copy of ended run records prices run %s from a file with no full path", price.Price.RunID)
+			}
+		}
+	}
 	return saved, nil
 }
 
@@ -175,8 +221,28 @@ func (m *RecordMemo) SaveTo(s *Store) (bool, error) {
 		}
 		saved.Records = append(saved.Records, savedRunRecord{Stamp: stamp, State: record.state})
 	}
+prices:
+	for runID, kept := range m.prices {
+		if record, held := m.kept[runID]; !held || !record.shown {
+			continue
+		}
+		price := savedRunPrice{Price: kept.price}
+		for _, file := range kept.files {
+			entry := savedPriceFile{Path: file.path}
+			if file.found {
+				stamp, ok := file.stamp.identity()
+				if !ok {
+					continue prices
+				}
+				entry.Stamp = &stamp
+			}
+			price.Files = append(price.Files, entry)
+		}
+		saved.Prices = append(saved.Prices, price)
+	}
 	m.changed = false
 	m.mu.Unlock()
+	sort.Slice(saved.Prices, func(i, j int) bool { return saved.Prices[i].Price.RunID < saved.Prices[j].Price.RunID })
 	sort.Slice(saved.Records, func(i, j int) bool { return saved.Records[i].State.RunID < saved.Records[j].State.RunID })
 
 	failed := func(err error) (bool, error) {

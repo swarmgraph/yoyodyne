@@ -565,6 +565,11 @@ func (m *RecordMemo) keepPrice(s *Store, state State, price RunPrice, queueFiles
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.priced++
+	if _, had := m.prices[state.RunID]; had || state.Status.Terminal() {
+		// An ended run's price is saved with the ended run records
+		// (savedrunrecords.go), so the saved copy is out of date.
+		m.changed = true
+	}
 	delete(m.prices, state.RunID)
 	if err != nil || len(queueFiles) != queued {
 		return
