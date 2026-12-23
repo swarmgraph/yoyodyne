@@ -169,6 +169,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			runstate.ForgeCertificateFailure{
 				SupervisorPID: 4242, Since: moment.Add(-time.Hour), Checks: 3, LatestAt: moment, Latest: "x509: certificate signed by unknown authority",
 			}.Says()},
+		AttentionUnpublishedTag: {unpublishedTagAttention(unpublishedTagFixture()), unpublishedTagFixture().Says()},
 		AttentionUnrunCheck: {unrunCheckAttention(UnrunCheck{
 			Command: "make codex-resume", Changes: 3, Since: moment.Add(-3 * time.Hour), LatestAt: moment, LatestRunID: "run-latest",
 			Reason: "codex is not installed on this machine",
@@ -320,6 +321,7 @@ func TestEveryAttentionKindCarriesItsRecordAndDerivesItsSentence(t *testing.T) {
 		AttentionCapacityDegraded:  "default:seven_day",
 		AttentionKeptHeavyCheck:    "permit-0123456789abcdef",
 		AttentionUnreadableRun:     "run-unreadable",
+		AttentionUnpublishedTag:    "v0.8.0",
 	} {
 		if got := fixtures[kind].entry.ID; got != want {
 			t.Errorf("%s: id = %q, want %q", kind, got, want)

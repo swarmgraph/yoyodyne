@@ -220,6 +220,7 @@ func AttentionKinds() []Kind {
 		KindConcern,
 		KindEpicStepNotTaken,
 		KindConversationTurnTooLarge,
+		KindUnpublishedTag,
 	}
 }
 
