@@ -375,3 +375,51 @@ func TestARefusedUpdateFromTheTeamsBranchIsAProblem(t *testing.T) {
 		t.Fatalf("RenderEpics() = %q, want no refused update once it may start", says)
 	}
 }
+
+// The dashboard's epic card draws from fields rather than from status's
+// lines: the running members by title, who moves each wait in status's own
+// head words, and the line status prints for what it lists in the history. The
+// lines status prints are those it printed before.
+func TestAnOpenEpicCarriesWhatItsCardIsDrawnFrom(t *testing.T) {
+	t.Parallel()
+	root, sources := epicFixture(t)
+	if _, err := operatorOf(t, root).Remove("yoyodyne-ep", "yoyodyne-ep.3", "not needed any more", moment); err != nil {
+		t.Fatal(err)
+	}
+	standing := ReadStanding(context.Background(), sources)
+	if standing.Epics == nil || len(standing.Epics.Open) != 1 {
+		t.Fatalf("open epics = %+v, want one", standing.Epics)
+	}
+	open := standing.Epics.Open[0]
+	if want := []EpicMember{{WorkItemID: "yoyodyne-ep.2", Title: "Wire the runs"}}; fmt.Sprint(open.RunningMembers) != fmt.Sprint(want) {
+		t.Errorf("RunningMembers = %+v, want %+v", open.RunningMembers, want)
+	}
+	if len(open.Waits) == 0 {
+		t.Fatal("the epic carries no waits")
+	}
+	for _, wait := range open.Waits {
+		if wait.WaitingOn != wait.Owner.WaitingOn() {
+			t.Errorf("wait %q: WaitingOn = %q, want %q", wait.Says, wait.WaitingOn, wait.Owner.WaitingOn())
+		}
+	}
+	if len(open.TakenOut) != 1 || open.TakenOut[0].WorkItemID != "yoyodyne-ep.3" || open.TakenOut[0].Title != "Ask the decision" || open.TakenOut[0].Words != "not needed any more" {
+		t.Errorf("TakenOut = %+v, want yoyodyne-ep.3 by its title with the operator's words, though the epic is not delivered", open.TakenOut)
+	}
+	if strings.Contains(standing.RenderEpics(), "not needed any more") {
+		t.Errorf("status says a member taken out of an epic not yet delivered:\n%s", standing.RenderEpics())
+	}
+}
+
+func TestAnEpicsLandedCommitCarriesTheLineStatusPrints(t *testing.T) {
+	t.Parallel()
+	landed := EpicLandedCommit{WorkItemID: "yoyodyne-ep.1", RunID: "run-1", Commit: "abc123", Branch: "main", name: "Keep the record (yoyodyne-ep.1)"}
+	open := OpenEpic{WorkItemID: "yoyodyne-ep", EpicStanding: EpicStanding{State: EpicWorking, Landed: []EpicLandedCommit{landed},
+		Feedback: []EpicFeedback{{Comment: "c1", Member: "yoyodyne-ep.1", PullRequest: 7, Says: "rename it"}}}}
+	open.forTheCard(epicFacts{}, epicscope.Epic{WorkItemID: "yoyodyne-ep"})
+	if open.Landed[0].Says != landed.Line() {
+		t.Errorf("Landed says %q, want %q", open.Landed[0].Says, landed.Line())
+	}
+	if want := open.Feedback[0].Line("yoyodyne-ep"); open.Feedback[0].Said != want {
+		t.Errorf("Feedback said %q, want %q", open.Feedback[0].Said, want)
+	}
+}

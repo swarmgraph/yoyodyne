@@ -11,6 +11,7 @@
       "spend": "ready",
       "throughput": "ready",
       "managers": "ready",
+      "epics": "ready",
       "reports": "ready"
     },
     "popups": {
@@ -62,6 +63,72 @@
       "decide": "closed"
     }
   },
+  "epic-cards": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "epics": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "epics-uncounted": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "epics": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "epics-none-open": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "epics": "empty",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "mode-turned-on": {
     "page": "ready",
     "sections": {
@@ -74,6 +141,7 @@
       "spend": "ready",
       "throughput": "ready",
       "managers": "ready",
+      "epics": "ready",
       "reports": "ready"
     },
     "popups": {

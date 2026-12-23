@@ -44,6 +44,17 @@ var pageWords = (function () {
       stale: "behind on its passes",
       working: "working"
     },
+    // Where a named epic stands (readmodel.EpicStates), the first line of its
+    // card in Open epics, in the words `yoyo status` says it in.
+    epic: {
+      cancelled: "cancelled: you ended it before it was delivered",
+      "delivered-integrated": "delivered, integrated: every member's change is on the target branch",
+      "delivered-handed-over": "delivered, handed over: every change is approved, and at least one pull request is not merged",
+      working: "working",
+      "out-of-budget": "out of budget",
+      "waiting-on-the-operator": "waiting on you",
+      "blocked-outside-the-factory": "blocked outside the factory"
+    },
     // A work item's status as the tracker stores it, on the item's card. The
     // tracker keeps no closed list of its statuses, so these are the ones the
     // harness writes and reads.

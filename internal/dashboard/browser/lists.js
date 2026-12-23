@@ -89,6 +89,20 @@ function heldEntry(name, list, holds) {
   };
 }
 
+// epicList is one list on an open epic's card, by the key the page gives it.
+// The lists inside an epic's history are not here: the history opens closed,
+// so its lists are checked by tests/epics.spec.js instead.
+function epicList(name, key, holds) {
+  return {
+    name: "Open epics: " + name,
+    holds,
+    find(page) {
+      const region = page.locator(`#epic-cards [data-list="${key}"]`);
+      return { region, heading: region.locator(":scope > h4"), rows: region.locator(":scope > ul > li") };
+    },
+  };
+}
+
 const lists = [
   summaryAnswer("Landed", 50),
   summaryAnswer("In progress", 160),
@@ -99,6 +113,8 @@ const lists = [
   panelList("Running now", "cards", 150),
   problemKind("Stalled", "stalled", 5),
   blockedGroup("Waiting on you", "yours", 50),
+  epicList("running now", "epic-yoyodyne-ep1-running", 2),
+  epicList("waiting on the operator", "epic-yoyodyne-ep3-waits-operator", 2),
   blockedGroup("Waiting on the Lead Product Manager", "product-manager", 50),
   blockedGroup("Waiting on the architect", "architect", 50),
   blockedGroup("Waiting on the development manager", "development-manager", 50),

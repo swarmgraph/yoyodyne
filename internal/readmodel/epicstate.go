@@ -39,6 +39,12 @@ const (
 	EpicBlockedOutside  EpicState = "blocked-outside-the-factory"
 )
 
+// EpicStates is every state a named epic can stand in, which the dashboard's
+// table of words is held to.
+func EpicStates() []EpicState {
+	return []EpicState{EpicCancelled, EpicIntegrated, EpicHandedOver, EpicWorking, EpicOutOfBudget, EpicWaitsOnOperator, EpicBlockedOutside}
+}
+
 var epicStateSays = map[EpicState]string{
 	EpicCancelled:       "Cancelled: you ended it before it was delivered",
 	EpicIntegrated:      "Delivered, integrated: every member's change is on the target branch",
@@ -55,6 +61,10 @@ type EpicWait struct {
 	WorkItemID string `json:"work_item_id,omitempty"`
 	Owner      Mover  `json:"owner"`
 	Says       string `json:"says"`
+	// WaitingOn is who moves it in the words status heads its line with, such
+	// as "Waiting on the development manager", which the dashboard's epic card
+	// heads each group of waits with (OpenEpic.forTheCard).
+	WaitingOn string `json:"waiting_on,omitempty"`
 	// CheckOwed is the check of the whole epic owed and not begun, and
 	// CheckUnderway one begun and not finished. The harness makes both.
 	CheckOwed     bool `json:"check_owed,omitempty"`
@@ -105,8 +115,9 @@ type EpicStanding struct {
 	CostProblem string             `json:"cost_problem,omitempty"`
 	// epic is the epic's identifier, which the cost line names its command with.
 	epic string
-	// TakenOut is each item the operator took out of a delivered epic, with the
-	// operator's words, shown beside the delivery.
+	// TakenOut is each item the operator took out of the epic, with the
+	// operator's words. Status shows it beside a delivery only; the dashboard's
+	// epic card lists it in the epic's history for an open epic too.
 	TakenOut []EpicTakenOut `json:"taken_out,omitempty"`
 	// Feedback is each comment left on a member's merged pull request once the
 	// epic was delivered, and the item it became, shown beside the epic while that
@@ -155,6 +166,9 @@ type EpicLandedCommit struct {
 	// the member is counted done by that tie: the commit, run and document are
 	// then that item's own landed change (epictie.go).
 	DeliveredBy string `json:"delivered_by,omitempty"`
+	// Says is the line status prints for it (Line), which the dashboard's epic
+	// card lists in the epic's history.
+	Says string `json:"says,omitempty"`
 	// name is the member as status names it.
 	name string
 }
@@ -194,6 +208,9 @@ type EpicFeedback struct {
 	PullRequest int    `json:"pull_request"`
 	Says        string `json:"says"`
 	WorkItemID  string `json:"work_item_id,omitempty"`
+	// Said is what status prints for it after "Feedback " (EpicFeedback.Line),
+	// which the dashboard's epic card lists in the epic's history.
+	Said string `json:"said,omitempty"`
 }
 
 // feedbackAfterDelivery is each comment the naming read once the epic was
@@ -239,6 +256,8 @@ type EpicTakenOut struct {
 	WorkItemID string    `json:"work_item_id"`
 	At         time.Time `json:"at"`
 	Words      string    `json:"words"`
+	// Title is the item's title, as the epic card names it.
+	Title string `json:"title,omitempty"`
 }
 
 // takenOut is each item the operator took out of the epic and has not put back,

@@ -14,7 +14,13 @@
       "progress": [
         "Working"
       ],
-      "state": "working"
+      "state": "working",
+      "running_members": [
+        {
+          "work_item_id": "yoyodyne-ifd.428.3",
+          "title": "Keep the tracker's password in the services folder"
+        }
+      ]
     },
     {
       "work_item_id": "yoyodyne-uei7b",
@@ -27,9 +33,17 @@
       "members_says": "1 member, 1 open: 0 done, 0 running, 0 ready, 1 waiting",
       "progress": [
         "Waiting on the operator",
-        "Waiting on you: The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer"
+        "Waiting on the operator: The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer"
       ],
-      "state": "waiting-on-the-operator"
+      "state": "waiting-on-the-operator",
+      "waits": [
+        {
+          "work_item_id": "yoyodyne-uei7b",
+          "owner": "operator",
+          "says": "The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer",
+          "waiting_on": "Waiting on the operator"
+        }
+      ]
     }
   ],
   "suggestions": 0,

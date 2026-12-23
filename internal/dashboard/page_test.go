@@ -54,14 +54,15 @@ var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "fact
 
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
-// was before they existed: the reports not yet handled, the merge queues, the
+// was before they existed: the open epics, shown only in epic mode, the
+// reports not yet handled, the merge queues, the
 // operator's interventions, the items he raised on purpose, the MCP calls, and the intake queries. Each opens hidden in its loading
 // state, carries the same four states as the rest, and is left out of a
 // scenario's render and matrix while it is hidden.
-var shownWhenPresent = []string{"reports", "queues", "interventions", "raised", "mcp", "intake"}
+var shownWhenPresent = []string{"epics", "reports", "queues", "interventions", "raised", "mcp", "intake"}
 
 // pageOrder is every section in the order the page carries them.
-var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
+var pageOrder = []string{"yours", "epics", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -913,14 +914,21 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	}
 	// A section shown only where there is something to list is hidden, ready,
 	// or unreadable; it is never shown loading or empty, because then there is
-	// nothing it could say that the page does not already.
+	// nothing it could say that the page does not already. Open epics is the
+	// exception: it is shown while epic mode is on, says on one line when no
+	// epic is open, and is never unreadable, because a record of the epics that
+	// cannot be read says no mode, and the section is then not shown at all.
 	for _, id := range shownWhenPresent {
-		for _, state := range []string{"hidden", "error", "ready"} {
+		reaches, never := []string{"hidden", "error", "ready"}, []string{"loading", "empty"}
+		if id == "epics" {
+			reaches, never = []string{"hidden", "empty", "ready"}, []string{"loading", "error"}
+		}
+		for _, state := range reaches {
 			if !reached[id][state] {
 				t.Errorf("no scenario leaves section %s %s", id, state)
 			}
 		}
-		for _, state := range []string{"loading", "empty"} {
+		for _, state := range never {
 			if reached[id][state] {
 				t.Errorf("a scenario shows section %s %s, which it never is while shown", id, state)
 			}
@@ -1399,19 +1407,21 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		}
 	}
 	// The header says which mode the factory is in, in the sentence `yoyo
-	// status` prints after "Mode: ". In epic mode it names each open epic by
-	// title and id with its members, linking to that epic's progress at the
-	// foot of the page; in goal mode it names no epic. A page read in one mode
-	// and read again in the other says only the mode it was read in last.
+	// status` prints after "Mode: ", and names no epic: in epic mode each open
+	// epic is a card in the section Open epics, straight after Waiting on you,
+	// and in goal mode that section is not shown. A page read in one mode and
+	// read again in the other says only the mode it was read in last.
 	epicModeSays := `<p id="factory-mode-says" class="factory-mode-says">Mode: epic mode; only work in the epics you named starts</p>`
 	goalModeSays := `<p id="factory-mode-says" class="factory-mode-says">Mode: goal mode; epic mode is off, so the factory works the whole backlog in priority order</p>`
-	epicNamed := []string{
-		`<a class="page-link" href="#epic-yoyodyne-ifd.428">Local services the harness runs for itself (yoyodyne-ifd.428)</a>`,
-		`<span> — 5 members, 2 open: 3 done, 1 running, 1 ready, 0 waiting</span>`,
-		`<a class="page-link" href="#epic-yoyodyne-uei7b">The dashboard says which mode the factory is in (yoyodyne-uei7b)</a>`,
-		`<div class="epic-progress-entry" id="epic-yoyodyne-ifd.428">`,
-		`<div class="epic-progress-entry" id="epic-yoyodyne-uei7b">`,
-		`<li>Waiting on you: The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer</li>`,
+	epicCarded := []string{
+		`<section id="epics" class="panel epics" data-state="ready" aria-labelledby="epics-heading">`,
+		`<article class="epic-card" id="epic-yoyodyne-ifd.428" data-epic="yoyodyne-ifd.428" aria-labelledby="epic-yoyodyne-ifd.428-title">`,
+		`<span class="epic-card-name">Local services the harness runs for itself</span>`,
+		`<span class="epic-counts">3 of 5 done, 1 running, 1 ready</span>`,
+		`<span class="epic-row-title">Keep the tracker's password in the services folder</span>`,
+		`<p class="epic-state epic-state-waiting-on-the-operator">Waiting on you.</p>`,
+		`aria-expanded="true">Waiting on the operator: 1</button>`,
+		`<li class="epic-row">The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer</li>`,
 	}
 	for scenario, epicMode := range map[string]bool{"mode-epic": true, "mode-turned-on": true, "mode-goal": false, "mode-changed": false} {
 		body := page(scenario)
@@ -1422,17 +1432,62 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		if !strings.Contains(body, says) || strings.Contains(body, other) {
 			t.Errorf("the %s render does not say the mode it was last read in, and that alone", scenario)
 		}
-		if header := strings.Index(body, "</header>"); header < 0 || strings.Index(body, says) > header {
+		header := strings.Index(body, "</header>")
+		if header < 0 || strings.Index(body, says) > header {
 			t.Errorf("the %s render does not say the mode in the header", scenario)
 		}
-		for _, named := range epicNamed {
-			if strings.Contains(body, named) != epicMode {
-				t.Errorf("the %s render carries %q: %t, want %t", scenario, named, !epicMode, epicMode)
+		if header >= 0 && strings.Contains(body[:header], "yoyodyne-ifd.428") {
+			t.Errorf("the %s render names an epic in the header", scenario)
+		}
+		for _, carded := range epicCarded {
+			if strings.Contains(body, carded) != epicMode {
+				t.Errorf("the %s render carries %q: %t, want %t", scenario, carded, !epicMode, epicMode)
 			}
 		}
-		if !epicMode && (!strings.Contains(body, `<ul id="factory-epics" class="factory-epics" aria-label="The open epics" hidden></ul>`) || !strings.Contains(body, `<div id="epic-progress" class="epic-progress" aria-label="Where each open epic stands" hidden></div>`)) {
-			t.Errorf("the %s render does not leave the list of open epics and their progress hidden and empty", scenario)
+		if strings.Contains(body, `id="epic-progress"`) || strings.Contains(body, `id="factory-epics"`) {
+			t.Errorf("the %s render still carries the header's list of epics or their progress at the foot of the page", scenario)
 		}
+	}
+	// The cards: one with work running, one with everything done whose long
+	// history is folded under one control, closed on load, with each list in it
+	// showing ten rows before its Show all; and one waiting on the operator,
+	// whose group of waits comes first. A figure that could not be counted is
+	// said as that, never a bar or a zero; with no epic open the section says
+	// so on one line.
+	cards := page("epic-cards")
+	for _, expected := range []string{
+		`<span id="epics-heading-count" class="heading-count">: 3</span>`,
+		`<progress class="epic-bar" max="7" value="3" aria-label="3 of 7 done"></progress>`,
+		`<span class="epic-counts">3 of 7 done, 2 running, 1 ready, 1 waiting</span>`,
+		`aria-expanded="true">Running now: 2</button>`,
+		`<p class="epic-cost">Cost: $41.20 in provider reported cost; no limit is set.</p>`,
+		`<p class="epic-counts epic-all-done">Everything in it is done: 50 of 50 members.</p>`,
+		`aria-expanded="false">History: 20 taken out, 3 joined without you, 44 counted done, 1 left after delivery</button>`,
+		`<div class="epic-history-body" hidden>`,
+		`aria-expanded="true">Taken out by you: 20</button>`,
+		`aria-expanded="true">Joined without you: 3 of the 12 that may</button>`,
+		`aria-expanded="true">How members were counted as done: 44</button>`,
+		`data-show-all="epic-yoyodyne-ep2-landed">Show all 44</button>`,
+		`<p class="epic-cost">Cost: $312.75 in provider reported cost, of a limit of $400.00. Not counted in it, because their cost is unknown in whole or in part: 2 runs.</p>`,
+		`<p class="epic-cost">Cost: $18.50 in provider reported cost, of a limit of $20.00.</p>`,
+	} {
+		if !strings.Contains(cards, expected) {
+			t.Errorf("the epic-cards render lacks %q", expected)
+		}
+	}
+	yoursAt := strings.Index(cards, `aria-expanded="true">Waiting on the operator: 2</button>`)
+	architectAt := strings.Index(cards, `aria-expanded="true">Waiting on the architect: 1</button>`)
+	if yoursAt < 0 || architectAt < 0 || yoursAt > architectAt {
+		t.Errorf("the epic-cards render does not list the operator's waits first, then the architect's (%d, %d)", yoursAt, architectAt)
+	}
+	if summary, epics := strings.Index(cards, `<section id="summary"`), strings.Index(cards, `<section id="epics"`); epics < 0 || summary < epics || epics < strings.Index(cards, `<section id="yours"`) {
+		t.Errorf("the epic-cards render does not put Open epics straight after Waiting on you")
+	}
+	if uncounted := page("epics-uncounted"); !strings.Contains(uncounted, `<p class="epic-uncounted">Its members could not be counted: the tracker could not be listed: bd list timed out after 2m0s</p>`) || strings.Contains(uncounted, `class="epic-bar"`) || strings.Contains(uncounted, "0 of ") {
+		t.Errorf("the epics-uncounted render does not say why its members could not be counted in place of a bar")
+	}
+	if none := page("epics-none-open"); !strings.Contains(none, `<p id="epics-empty" class="empty">Every epic you named has ended.</p>`) {
+		t.Errorf("the epics-none-open render does not say on one line that every epic has ended")
 	}
 	// A standing that says nothing of the mode leaves the header silent on it.
 	if body := page("busy"); !strings.Contains(body, `<div id="factory-mode" class="factory-mode" hidden>`) || strings.Contains(body, "Mode: ") {
