@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/backend
-checked_at: 8d624d9633fc2ec2c73ff43742e62e041f9b66b5
+checked_at: 6ffd324b80596c6421270c4e02fbcd69fb15e5d9
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:40:34.945111Z
-    reason: 'yoyodyne-fq4h: the provider adapters part linked to none of the four documents that name it as their parent. Only ''What it connects to'' changes: its existing points are kept word for word, and one point links the two designs, the decision record and the guide filed under the part. Checked against main 411730a1e702. The covers list is given whole and unchanged.'
+    at: 2026-12-23T08:49:40.300601Z
+    reason: 'Report from the reviewer of yoyodyne-xwkz.2: rule 22 named only yoyodyne- names as blocks. Kept tool calls piece 2 also reads a call named after a catalog tool, such as artifact.design.mutate, as that tool''s block, per rule 1 of the block-sent-as-a-tool-call design. Rule 22 changes; rules 10 and 21 lose redundant words to keep the part under its size limit, with no change of meaning.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T08:13:44.709237Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5853, for document-5853.1 under the automatic approval policy
+    at: 2026-12-23T08:49:40.300601Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6717, for document-6717.1 under the automatic approval policy
 ---
 # Provider adapters: how the harness asks a provider for one invocation, and what it reads back
 
@@ -49,7 +49,7 @@ One function builds the adapter for a provider description, and every caller ask
 7. Where the harness names a recorder, the adapter records what the invocation is sent before the provider starts, and starts the provider only if that record was written.
 8. Where the request carries the attempt the harness reserved for it, the provider is started only once that attempt is registered. A version check is never started that way.
 9. A developer run's scratch folder is confirmed to be that run's own folder before the run starts, and the run is refused where it is not. A developer with no folder for local services is not started.
-10. Text shown to somebody watching a reply form has already been masked and recorded. A watched invocation and an unwatched one record exactly the same thing.
+10. Text shown to somebody watching a reply form has already been masked and recorded. A watched invocation and an unwatched one record the same thing.
 11. Six ways an invocation can end are not failures of the work, and each asks for something different:
     - An exhausted usage limit asks for a wait until the reset the provider names. Where it names none, nobody guesses one.
     - An overloaded provider server asks for a short wait and another attempt. It never names a reset time.
@@ -66,8 +66,8 @@ One function builds the adapter for a provider description, and every caller ask
 18. An adapter whose provider cannot start helper agents refuses a request for them rather than dropping it.
 19. On Claude Code, a request's list of allowed tools is used only by a session that writes its worktree, and a role held to reading only is refused if the request gives it any tool. A request that leaves the list out gets its role's own: the developer's tools for a session that writes, none for one that reads. A session that reads a directory, which is the reviewer's and the architect's reading her checkout, is given the reviewer's reading tools whatever the list says: Read, Glob, Grep, and a shell its settings hold to Git commands that only read. Every other session with an empty list is launched with no tools. Codex holds a session to the sandbox for its role instead, and refuses a list that names tools; an empty list runs under that sandbox.
 20. Which adapter runs a provider, and which environment variable names a provider's home, are each answered in one place and nowhere else. The variable is read from the adapter's own constant, so the variable a login command names and the variable an invocation sets cannot differ.
-21. Only the architect's conversation turn may name a clean checkout to read, only while held to reading only, and only by an absolute path. Every adapter refuses any other request that names one, so no caller and no configuration can hand reading tools to another management role. Claude Code runs the turn in that checkout with the reviewer's reading tools and the hook that guards them. Codex gives the turn no reads, because no Codex profile keeps reads inside one folder, and the turn runs as an architect turn on Codex always has. Whether an adapter gives those reads is something the adapter states, and the architect is offered only the tools her turn will actually have.
-22. What a tool call was handed is never kept, with two exceptions. In a session reading a checkout, what each call read (the file, the search and where it looked, or the command) is kept so that a ruling can cite what it rests on. A call to a tool whose name opens with `yoyodyne-` is not a tool at all but one of the harness's own blocks sent the wrong way. It is classed as a block, never allowed by any role's tool access, and kept with what it carried, masked and cut at 64 KiB, so that a caller able to resume the session can hand it back for the role to write as a block. A provider that turns the hyphens into underscores is read the same way. The event log keeps which block it was and how many bytes it carried, never the content, and a helper agent's call of this kind is not the role's and is not handed back.
+21. Only the architect's conversation turn may name a clean checkout to read, only while held to reading only, and only by an absolute path. Every adapter refuses any other request that names one, so no caller and no configuration can hand reading tools to another management role. Claude Code runs the turn in that checkout with the reviewer's reading tools and the hook that guards them. Codex gives the turn no reads, because no Codex profile keeps reads inside one folder, and the turn runs as an architect turn on Codex always has. Whether an adapter gives those reads is something the adapter states, and the architect is offered only the tools her turn has.
+22. What a tool call was handed is never kept, with two exceptions. In a session reading a checkout, what each call read (the file, the search and where it looked, or the command) is kept so that a ruling can cite what it rests on. A call named after one of the harness's blocks is that block sent the wrong way, not a tool: a name opening with `yoyodyne-`, or a catalog tool's name, such as `artifact.design.mutate`, read as that tool's block (`backend.GrantBlocks`). Case is ignored, and dots, hyphens and underscores a provider swapped are read alike. It is classed as a block, never allowed by any role's tool access, and kept with what it carried, masked and cut at 64 KiB, so that a caller able to resume the session can hand it back for the role to write as a block. The event log keeps which block it was and how many bytes it carried, never the content, and a helper agent's call of this kind is not the role's and is not handed back.
 
 ## What it connects to
 
