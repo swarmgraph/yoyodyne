@@ -996,6 +996,7 @@ Commands:
   project           bind a repository to its project, rename a project, and list them
   director status   show every factory on this machine, each in one plain state
   director waiting  list the decisions each factory says are waiting on you
+  director documents show every factory's document tree, read through its own commands
   home              move the state earlier builds kept into the machine home
   reads guard       decide one tool call of a reading session (run by its hook)
   version           print version information

@@ -27,7 +27,7 @@ approved:
 
 Part of: overview > status-and-factory-health > reading-where-things-stand
 
-This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, and what `yoyo director waiting` lists of the decisions waiting on you across them. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
+This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, and what `yoyo director documents` shows of each one's document tree. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
 
 ## Every factory on this machine: `yoyo director status`
 
@@ -68,3 +68,27 @@ in that factory. A factory whose list could not be read says so. The director
 takes no decision itself. When the decisions a factory lists as yours grow,
 the watch tells you once, such as
 `calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.
+
+## Every factory's document tree: `yoyo director documents`
+
+`yoyo director documents` shows, factory by factory, the document tree each
+covered factory's own `yoyo document tree` prints, byte for byte, under the
+factory's name, when it was read, and the directory it was read from. Each
+factory is reached the same way `yoyo director status` reaches it: with the
+binary and configuration its launch agent names, or with this binary where it
+has none, at most four at once. Each tree read may take 60 seconds, twice a
+status read, because the tree check reads the history folder from Git.
+
+A factory whose tree cannot be read is shown with the reason in plain words,
+and the others still show: its command failed, gave no answer in 60 seconds,
+printed nothing, or, in the `--json` form, printed something that is not
+JSON. A factory on a build from before `yoyo document tree` existed is said
+to be. A factory bound to no repository is shown as having no documents to
+show, and one still kept in the earlier home is shown with
+`yoyo home migrate`; neither is an error. `--json` carries, for each factory,
+its name, when it was read, the binary it was read with, and its whole
+`yoyo document tree --json` answer under `tree`, or the reason under
+`unread`.
+
+The command only shows the trees. It changes no document and no factory, and
+copies nothing from one factory into another.
