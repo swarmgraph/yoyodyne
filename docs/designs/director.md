@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T07:42:03.783713Z
-    reason: 'Applies the approved proposal from the item that trims the director''s list to the operator''s entries (yoyodyne-8ihj9), amendment 7f65e6c4: the command lists only his entries with a count of the rest, an option lists everything, and the JSON form marks each entry. Records why, and that the watch counts only his entries, as waiting.go already does.'
+    at: 2026-12-23T17:10:08.179569Z
+    reason: 'Rules the question holding the AI director piece (yoyodyne-j754q), raised by the developer and the reviewer: the chat command runs the turn for the operator''s message itself, under the turn lease that keeps every turn one at a time, rather than handing it to the watch through a file of waiting messages or a connection. Says that the watch''s readings never wait on a turn and ask no provider anything, and why each other way was rejected.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-23T07:42:03.783713Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6710, for document-6710.1 under the automatic approval policy
+    at: 2026-12-23T17:10:08.179569Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6793, for document-6793.1 under the automatic approval policy
 ---
 # The director
 
@@ -178,11 +178,17 @@ The tracker's `external:<project>:<capability>` dependency was rejected. Nothing
 
 ## 9. The AI director
 
-The watch starts the AI director's turn only when one of these happens: the operator sends it a message (`yoyo director chat`), a part's state changes (admitted, declined, landed, live, or its check failed), or a factory that holds a part of an open change enters or leaves a state section 3 alerts on. Events within ten minutes of each other are put to it in one turn. With no open change and no message, it is never woken.
+A turn of the AI director starts only when one of these happens: the operator sends it a message (`yoyo director chat`), a part's state changes (admitted, declined, landed, live, or its check failed), or a factory that holds a part of an open change enters or leaves a state section 3 alerts on. The watch starts the turns for the last two. `yoyo director chat` runs the turn for the operator's message itself, in its own process. Events within ten minutes of each other are put to it in one turn. With no open change and no message, it is never woken.
 
-Its model is set in `director/config.yaml`; the default is the most capable model the factories' accounts offer, which is Opus 5.5 (`claude-opus-5-5`) today. It uses the machine's provider accounts, as every factory does. What each turn spends is recorded in `director/` and shown by `yoyo director status` per turn and in total, so its cost is visible like any factory's.
+**One turn at a time.** Every turn, whichever starts it, holds the turn lease, `director/turn.lease`, from before its first provider call until its record is written. A turn that finds the lease held waits up to 45 minutes and is then not started, and says why: the chat command tells the operator, and the watch writes it to `watch.log`. Nothing is owed through a turn that did not start, because the next turn reads every change record afresh.
 
-What it can do is exactly the tools the watch gives it:
+**The watch's readings never wait on a turn.** The watch looks at the open changes and runs turns alongside its readings, never inside them, so a slow or waiting turn holds back no alert. Its readings and alerts ask no provider anything, so the operator is still told when every factory's provider login has lapsed.
+
+**Why the chat command runs its own turn** (ruled December 23, 2026, for the AI director piece, yoyodyne-j754q). Handing the message to the watch would need either a file of messages waiting for the watch, which is a new record of waiting work, or a connection the watch listens on, which is a new local service. Neither gains anything: the lease already keeps turns one at a time, a turn starts from the change records and its conversation file rather than from the process that runs it, and its tools are fixed in code wherever it runs. Running the turn in the command also lets the operator talk to the AI director while the watch is stopped. Rejected: a file of waiting messages, because it is a second account of what waits that can disagree with the conversation after a crash, and a message in it goes unanswered whenever the watch is down; and a connection to the watch, because it is one more service to keep out of every session's reach, for no gain.
+
+Its model is set in `director/config.yaml`; the default is the most capable model the factories' accounts offer, which is Opus 5.5 (`claude-opus-5-5`) today. It uses the machine's provider accounts, as every factory does. What each turn spends is recorded in `director/turns.jsonl` and shown by `yoyo director status` per turn and in total, so its cost is visible like any factory's.
+
+What it can do is exactly the tools it is given in code:
 
 - read each factory's status, an item, and a report, through the factory's own commands;
 - read and write the change records;
