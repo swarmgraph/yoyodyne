@@ -42,6 +42,8 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return directorDocuments(ctx, args[1:], stdout, stderr)
 	case "update":
 		return directorUpdate(ctx, args[1:], stdout, stderr)
+	case "changes":
+		return directorChanges(ctx, args[1:], stdout, stderr)
 	case "start":
 		return directorStart(ctx, args[1:], stdout, stderr)
 	case "stop":
@@ -255,6 +257,7 @@ Usage: yoyo director status [--json]
        yoyo director waiting [--all] [--json]
        yoyo director documents [--json]
        yoyo director update [--follow duration] [--json]
+       yoyo director changes [--json]
        yoyo director start [--foreground]
        yoyo director stop
 
@@ -286,6 +289,13 @@ The director shows every factory on this machine in one place: every project
                     Each factory finishes its running work first and moves
                     itself; the director stops no process and builds or
                     installs nothing
+
+  changes           list every open change that spans products, each part with
+                    its factory and its state read live from that factory, and
+                    record what each factory's Lead Product Manager made of the
+                    request for its part: the item admitted, or why declined.
+                    Where an admitted item is not held behind the parts that
+                    come first, one further report says so
 
   start             start the director's watch, which reads every factory once
                     a minute and tells you when one is Not readable, Stopped,

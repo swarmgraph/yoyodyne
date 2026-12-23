@@ -122,6 +122,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return runGate(args[1:], stdout, stderr)
 	case "item":
 		return runItem(ctx, args[1:], stdout, stderr)
+	case "part":
+		return runPart(args[1:], stdout, stderr)
 	case "queue":
 		return runQueue(ctx, args[1:], stdout, stderr)
 	case "review":
@@ -978,7 +980,8 @@ Commands:
   intake            read the messages the scheduled intake queries kept, and answer a question about one
   landing           hold the harness's landing on one branch for a while, or end that hold
   gate              read the steps only a person can take, and record taking one
-  item              say whether a work item's landed change is live
+  item              say whether a work item's landed change is live, or show one item
+  part              file the director's request for this factory's part of a change
   queue             move a queued change between the harness's merge queue and the forge's
   review            review what a branch accumulated over a base, as one change
   cost              price work items from the runs made for them, and record it
@@ -1001,6 +1004,7 @@ Commands:
   director waiting  list the decisions each factory says are waiting on you
   director documents show every factory's document tree, read through its own commands
   director update   ask every factory at once to take up its newest build, and follow each
+  director changes  list every open change that spans products, each part's state read from its factory
   home              move the state earlier builds kept into the machine home
   reads guard       decide one tool call of a reading session (run by its hook)
   version           print version information
