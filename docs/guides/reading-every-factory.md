@@ -51,8 +51,12 @@ belong to; where nothing names one, it is shown as Kept in the earlier home,
 not Not readable, with `yoyo home migrate`.
 
 `yoyo director start` starts the watch, kept running by the launch agent
-`com.yoyodyne.director` on macOS; one runs per machine, and a second start is
-refused naming its process. `yoyo director stop` stops it. Each minute it
+`com.yoyodyne.director` on macOS, and the [one dashboard](#one-dashboard-for-every-factory-yoyo-director-dashboard)
+beside it. One watch runs per machine. Run again while its launch agent runs
+it, `yoyo director start` moves it onto the build the command is run from,
+naming the process it replaced, rather than starting a second; a watch running
+any other way, such as `--foreground` in a terminal, or any watch where there
+is no launchd, is refused naming its process. `yoyo director stop` stops it. Each minute it
 reads every factory, waiting 30 seconds for their answers, and goes on
 without a factory whose read is still running. That read goes on, up to its
 five minutes, and no second read of the factory starts while it runs. The
@@ -67,6 +71,39 @@ factory shown as Kept in the earlier home is told once, never reminded. It
 is a desktop notification, also posted to the Slack webhook
 `slack_webhook:` gives, which is never shown. No AI provider is asked
 anything. `yoyo director help` says more.
+
+## One dashboard for every factory: `yoyo director dashboard`
+
+On macOS `yoyo director start` also starts the one dashboard, one page at
+`http://127.0.0.1:8760/` for every factory the director covers, kept running
+by a launch agent of its own, `com.yoyodyne.director.dashboard`, logging to
+`director/dashboard.log` in the machine home. It goes in this order: first
+the watch is moved onto the build the command is run from, then the one
+dashboard is installed from that same binary, so the two always run one
+build. It moves onto a new build as the watch does: when its binary is
+written over, it stops and its launch agent starts it again from the new one.
+Started this way it prints no token into its log; `yoyo director dashboard
+token` prints it. The watch does not depend on it: you are told when a
+factory stops whether or not the one dashboard runs. `yoyo director stop`
+stops the one dashboard and removes its launch agent, along with stopping
+the watch. Elsewhere than macOS nothing starts it, and `yoyo director
+dashboard` is run by hand; `yoyo director help` gives its options.
+
+While its launch agent is installed for this machine home, every factory here
+whose configuration does not state `services.dashboard.serve` serves the one
+dashboard alone, with no address of its own, and its supervisor moves it onto
+that when the one dashboard starts and back onto its own page when
+`yoyo director stop` removes it. A factory that states `serve: own` keeps its
+own page, for example while its build is older than the one dashboard.
+`yoyo doctor` in a factory says which it uses, and why
+([serving the one dashboard](running-the-dashboard.md#serving-the-one-dashboard)).
+
+Bind a person to a token of their own under `dashboard.people` in
+`director/config.yaml` only after `yoyo director start` has run on the one
+dashboard's build. A watch still on a build from before that key existed
+refuses the whole file, because it refuses keys it does not know, and so
+fails to start, and you stop being told when a factory stops; running
+`yoyo director start` first moves the watch onto a build that reads it.
 
 ## Every decision waiting on you: `yoyo director waiting`
 

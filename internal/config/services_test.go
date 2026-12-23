@@ -150,6 +150,46 @@ func TestTheDashboardsServeChoiceIsReadAndAWrongOneRefused(t *testing.T) {
 	}
 }
 
+// withOneDashboardRuns answers whether the director runs the one dashboard
+// for the length of a test. Such a test is not parallel, so no parallel test
+// reads the answer while it is set.
+func withOneDashboardRuns(t *testing.T, runs bool) {
+	t.Helper()
+	previous := OneDashboardRuns
+	OneDashboardRuns = func() bool { return runs }
+	t.Cleanup(func() { OneDashboardRuns = previous })
+}
+
+// Unstated, serve is machine while the director runs the one dashboard and own
+// otherwise; a stated choice is kept whatever the director runs, and the
+// revision does not move with the director.
+func TestTheDashboardServesTheOneDashboardByDefaultWhereTheDirectorRunsIt(t *testing.T) {
+	unstated := loadProject(t, minimalProjectConfig, nil)
+	if got := unstated.Config.Services.Dashboard.EffectiveServe(); got != DashboardServeOwn {
+		t.Fatalf("with no director, the unstated serve is %q, want own", got)
+	}
+	revision := unstated.Config.Revision()
+
+	withOneDashboardRuns(t, true)
+	dashboard := unstated.Config.Services.Dashboard
+	if got := dashboard.EffectiveServe(); got != DashboardServeMachine || !dashboard.ServeTakenFromDirector() {
+		t.Fatalf("with the one dashboard running, the unstated serve is %q (from the director: %t), want machine", got, dashboard.ServeTakenFromDirector())
+	}
+	if got := unstated.Config.Services.StartSettings(ServiceDashboard)[SettingDashboardServe]; got != "machine" {
+		t.Errorf("the dashboard's start settings carry serve %q, want the effective machine", got)
+	}
+	if unstated.Config.Revision() != revision {
+		t.Error("the revision moved with whether the director runs the one dashboard")
+	}
+	for _, stated := range DashboardServes {
+		resolved := loadProject(t, minimalProjectConfig+"services:\n  dashboard:\n    serve: "+string(stated)+"\n", nil)
+		dashboard := resolved.Config.Services.Dashboard
+		if got := dashboard.EffectiveServe(); got != stated || dashboard.ServeTakenFromDirector() || !dashboard.ServeStated {
+			t.Errorf("serve stated as %q reads %q while the one dashboard runs", stated, got)
+		}
+	}
+}
+
 // A name that is not one of the four is refused, and the refusal names the
 // four rather than the Go type the decoder would have named.
 func TestAnUnknownServiceNameIsRefusedAndTheServicesAreNamed(t *testing.T) {

@@ -301,9 +301,14 @@ The director shows every factory on this machine in one place: every project
                     a minute and tells you when one is Not readable, Stopped,
                     Paused or Stuck for two readings in a row, and when it is
                     Working or Idle again; on macOS its launch agent
-                    com.yoyodyne.director keeps it running. One watch runs per
-                    machine: a second start is refused, naming its pid
-  stop              stop the director's watch
+                    com.yoyodyne.director keeps it running, and the one
+                    dashboard's own, com.yoyodyne.director.dashboard, keeps
+                    the one dashboard running from the same binary. One watch
+                    runs per machine: a start while its launch agent runs it
+                    moves it onto this binary first; any other second start
+                    is refused, naming its pid
+  stop              stop the director's watch, and stop the one dashboard and
+                    remove its launch agent
 
 status options:
   --json            emit machine-readable JSON, with each factory's whole

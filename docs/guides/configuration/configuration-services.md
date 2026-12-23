@@ -57,7 +57,7 @@ services:
     token: generated
     hide_summary: false
     editor: vscode
-    serve: own
+    # serve: own
   scheduler:
     enabled: true
   maintenance:
@@ -211,10 +211,17 @@ web-security conventions made configuration:
   own copy of the documents as the target branch holds them, kept under the
   state root and refreshed when the branch moves, never the project's checkout.
   The page reads the setting on every reading, so a change needs no restart.
-- **`serve`** is whom the product's dashboard serves: `own`, the default, its
-  own page on `port`; `machine`, only the
+- **`serve`** is whom the product's dashboard serves: `own`, its own page on
+  `port`; `machine`, only the
   [one dashboard](../../designs/one-dashboard.md) every factory on this machine
-  is shown through, with no page of its own; or `both`. Serving the one
+  is shown through, with no page of its own; or `both`. Left out, as the file
+  `yoyo init` writes leaves it, it is `machine` while `yoyo director start` has
+  the one dashboard running for this machine home, and `own` otherwise, so a
+  factory follows the director's one dashboard as it is started and stopped;
+  `yoyo doctor` says which it uses, and why. State `own` to keep the factory's
+  own page whatever the director runs. Under `machine` the dashboard neither
+  reads nor needs the token `token` names, so an empty or missing store does
+  not stop it starting. Serving the one
   dashboard adds a loopback port no browser is told, which answers only a
   secret the dashboard makes at each start and grants nothing the page does
   not already hold ([serving the one

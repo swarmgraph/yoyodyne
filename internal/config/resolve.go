@@ -817,6 +817,7 @@ func (r *resolution) apply(applied layer) error {
 			}
 			if dashboard.Serves != nil {
 				r.config.Services.Dashboard.Serves = DashboardServe(strings.TrimSpace(string(*dashboard.Serves)))
+				r.config.Services.Dashboard.ServeStated = true
 				r.origins["services.dashboard.serve"] = applied.origin
 			}
 		}

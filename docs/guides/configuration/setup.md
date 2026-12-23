@@ -357,7 +357,7 @@ services:           # the parts of the product, each on or off; see Services
     token: generated
     hide_summary: false
     editor: vscode
-    serve: own
+    # serve: own
   scheduler:
     enabled: true
   maintenance:
@@ -549,13 +549,16 @@ Up to three layers produce the effective configuration, later ones winning:
    `services.slack.enabled` (`false`), `services.dashboard.enabled` (`false`),
    `services.dashboard.port` (8765), `services.dashboard.bind` (`127.0.0.1`),
    `services.dashboard.allowed_hosts` (empty), `services.dashboard.token`
-   (`generated`), `services.dashboard.serve` (`own`), `services.scheduler.enabled` (`true`),
+   (`generated`), `services.scheduler.enabled` (`true`),
    `services.maintenance.enabled` (`true`), `services.maintenance.every`
    (`10m`), `services.maintenance.tracker_cleanup.every` (`24h`),
    `services.maintenance.tracker_cleanup.grown_megabytes` (128),
    `services.maintenance.tracker_cleanup.max_hold` (`15s`),
    `services.maintenance.tracker_limits.store_megabytes` (1024), and
    `services.maintenance.tracker_limits.listing_seconds` (10).
+   `services.dashboard.serve` is the one value under `services` it leaves out,
+   on purpose: unstated, it follows whether the director runs the one dashboard
+   on this machine ([`serve`](configuration-services.md#services)).
    `triage.repair_grant_attempts` is filled in too, but as a derivation rather
    than a fixed default: it takes the size of the effective
    `execution.repair_attempts_before_replan`, read after every layer has been

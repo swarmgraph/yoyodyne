@@ -40,7 +40,7 @@ It reads, and takes exactly three acts besides: approve, decline, and ask about 
 
 The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document in the document tree and where each that covers code stands against the target branch, one document's header and text as the target branch holds them at the commit that reading names, read from Git rather than the checkout, with its parent and every document in the tree by its path, every work item the tracker holds for the backlog page, one work item whole for the card the page opens, and one program manager instance's lane report.
 
-The setting `services.dashboard.serve` says whom it serves: `own`, the default, its own port only; `machine`, the one dashboard only; `both`, the two at once.
+The setting `services.dashboard.serve` says whom it serves: `own`, its own port only; `machine`, the one dashboard only; `both`, the two at once. Unstated, it is `machine` while the director runs the one dashboard, else `own`.
 
 ## Rules that must hold
 
