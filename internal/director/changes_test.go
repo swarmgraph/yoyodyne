@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,8 +15,10 @@ import (
 
 // partMachine stands in for two factories, shop and garden, answering the
 // project listing, `yoyo part ask`, `yoyo reports`, `yoyo item show` and
-// `yoyo item live`.
+// `yoyo item live`. A turn reads every factory's status at once, so run holds
+// mu while it records and answers a call.
 type partMachine struct {
+	mu          sync.Mutex
 	listing     string
 	handlings   map[string]string // by factory directory, the handlings JSON array
 	description string
@@ -24,6 +27,8 @@ type partMachine struct {
 }
 
 func (m *partMachine) run(_ context.Context, name string, args []string, dir string, _ time.Duration) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.asked = append(m.asked, filepath.Base(dir)+": "+strings.Join(args, " "))
 	switch {
 	case args[0] == "project":
