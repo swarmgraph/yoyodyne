@@ -131,7 +131,7 @@ and paste it into the page. The one dashboard makes a new shared token every tim
        mason:
          token: keychain   # or: file
    ```
-4. Restart the one dashboard so it reads the binding, which it reads only as it starts: `yoyo director stop`, then `yoyo director start`. Running `yoyo director start` alone, on a build already running, does not restart it.
+4. Wait up to ten seconds: the one dashboard reads `dashboard.people` again every ten seconds while it runs, so the binding and the stored token take effect without a restart, in whichever order you write them. Running `yoyo director start` also restarts it and says whose own token it now accepts, such as `the one dashboard accepts mason's own token`, or, on standard error, why it does not.
 5. On the page, choose to use a different token and paste your own. The page then says who you are signed in as.
 
 A token that is too short, is the shared token, or cannot be read binds nobody, and the one dashboard says why in `director/dashboard.log` in the machine home, with the command that stores a missing keychain item. Your own token does not change when the one dashboard restarts.
@@ -161,7 +161,7 @@ dashboard:
       token: keychain   # or: file
 ```
 
-`leave_out`, `slack_webhook` and `dashboard.people` are the only keys. A key the build does not know makes the whole file refused, and the watch then fails to start, so check the file after every change with `yoyo director status`, which reads it too. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`. The watch and the one dashboard read the file as they start, so after a change run `yoyo director stop` and `yoyo director start`.
+`leave_out`, `slack_webhook` and `dashboard.people` are the only keys. A key the build does not know makes the whole file refused, and the watch then fails to start, so check the file after every change with `yoyo director status`, which reads it too. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`. The one dashboard reads `dashboard.people` again every ten seconds, so a binding needs no restart; after any other change run `yoyo director stop` and `yoyo director start`.
 
 The folder also holds what the director keeps for itself, none of which you edit: `alerts.json` (what the watch last told you about each factory), `watch.lease`, `watch.log` and `dashboard.log`, and `changes/` for changes that span products.
 
