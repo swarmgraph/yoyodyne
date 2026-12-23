@@ -40,6 +40,20 @@ func (d triageRecording) RecordDecision(ctx context.Context, workItemID string, 
 	return d.runs.RecordTriageDecision(ctx, workItemID, decision, now)
 }
 
+// recoveryCaps are the item's limits the test recordings spend against.
+var recoveryCaps = runstate.TriageCaps{ReviewRounds: 8, RepairGrants: 2, Reruns: 1, MergeRearms: 1}
+
+func (d triageRecording) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error) {
+	if attempts < 1 {
+		attempts = 2
+	}
+	return d.runs.Triage().GrantRepairExactly(ctx, workItemID, decision, attempts, now, recoveryCaps)
+}
+
+func (d triageRecording) RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
+	return d.runs.Triage().RecordRerun(ctx, workItemID, decision, now, recoveryCaps)
+}
+
 // stoppedRun is a run that ended at its checks with its change kept, which is
 // a stop on the development manager's list. The same run is made in each
 // store it is given, so two ways of deciding on it can be compared.
@@ -393,5 +407,44 @@ func TestAFinishNamingAStopIsHerDecisionAndTakesItOffHerList(t *testing.T) {
 	}
 	if listed, open := recovered.openOnHerList(state.RunID, failedAt); !listed || !open {
 		t.Fatalf("the new stop is listed %t, open %t; want an open entry of its own", listed, open)
+	}
+}
+
+// A repair through run.recover that answers a stop on the list is her repair on
+// that stop, spent against the item's budget as the triage action spends it, and
+// written before the request's own entry; a re-run once the item's re-runs are
+// spent is refused by that budget and writes nothing.
+func TestARepairAnsweringAStopIsHerRepairDecision(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h := newHarness(t)
+	state := stoppedRun(t, h.store)
+	stop, _ := state.LatestStop()
+	request := Request{ID: "dm-repair-1", Run: state.RunID, Observation: h.observe(time.Minute), ExpectStatus: state.Status, ExpectPhase: state.Phase,
+		Stop: &Stop{Attempt: stop.Attempt, At: stop.StoppedAt}, Action: runstate.RecoverRepair, Attempts: 2, Reason: "the failing check is the change's own"}
+
+	result := h.deciding().RecoverFor(ctx, requester, request)
+	if result.Outcome != Applied || !strings.Contains(result.Says, `"repair" decision`) {
+		t.Fatalf("RecoverFor() = %+v, want applied and saying her repair is recorded", result)
+	}
+	read := h.read(state.RunID)
+	if len(read.StopDecisions) != 1 || read.StopDecisions[0].Decision != runstate.TriageDecisionRepair {
+		t.Fatalf("decisions kept = %+v, want her one repair", read.StopDecisions)
+	}
+	if _, found := read.RecoveryRequest(request.ID); !found {
+		t.Fatal("the request's own entry is not on the run")
+	}
+	counters, err := h.store.Triage().Counters(state.WorkItemID)
+	if err != nil {
+		t.Fatalf("Counters() error = %v", err)
+	}
+	if counters.RepairGrants != 1 {
+		t.Fatalf("repair grants spent = %d, want the one this repair spent", counters.RepairGrants)
+	}
+
+	// A request naming no stop is refused before anything is read.
+	request.ID, request.Stop = "dm-repair-2", nil
+	if refused := h.deciding().RecoverFor(ctx, requester, request); refused.Outcome != Refused {
+		t.Fatalf("RecoverFor() naming no stop = %+v, want refused", refused)
 	}
 }

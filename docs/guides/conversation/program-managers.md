@@ -265,9 +265,22 @@ action does not fit the run as it stands. Each action:
   flight, and `run.verify` "reservation released" reads met for it; if its item
   is still claimed after the stop, that claim is given back by giving the item
   back. The answer says all of this.
-- **repair**, **rerun**, **give the item back** and **ask the lead product
-  manager** are refused as not yet built, naming stopped-run recovery, which
-  builds them.
+- **repair** and **rerun** answer a stop on her list of stopped runs, so each
+  names that stop as the list shows it, and a repair may say how many attempts
+  it grants with `"attempts"`. Each is checked as the same decision through the
+  triage action is, recorded as her repair or rerun on that stop, and spent
+  against the item's limits, before the request's own entry is written; one the
+  item's limits refuse writes nothing. A run still in flight is refused: it is
+  continued, waits or is held. The work session then carries the decision out,
+  as it carries out every repair and rerun decided on the list: it records the
+  carry-out on the stopped run under the run's lease before it acts and what it
+  came to after, leaves alone a run another process holds or that is still
+  recorded in flight, answers the same decision carried again from that record
+  without acting a second time, and checks an act that was taken with
+  `run.verify`, "repair started" for a repair and "rerun holds the item" for a
+  rerun.
+- **give the item back** and **ask the lead product manager** are refused as
+  not yet built, naming stopped-run recovery, which builds them.
 
 Every request is answered applied, refused or unknown, with what was done or
 why not, whose move comes next and what it is, and the `run.verify` expected

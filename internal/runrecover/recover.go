@@ -59,7 +59,16 @@ type Recoverer struct {
 	// such request, because recording it anywhere else would be a second account
 	// of the decision.
 	StopDecisions StopDecisions
-	Now           func() time.Time
+	// Verify is run.verify's check of a repair or re-run the harness carried out
+	// (runinspect.Inspector.VerifyCarried). Nil answers unknown.
+	Verify func(ctx context.Context, runID string, expect runinspect.Expected, act runinspect.CarriedAct) runinspect.Verification
+	// RerunClaims is the claims re-runs took on their stops
+	// (*runstate.RerunStore), read to settle a re-run whose carry-out was
+	// recorded and whose result was not. Nil settles none that way.
+	RerunClaims interface {
+		Claimed(workItemID string) ([]runstate.Rerun, error)
+	}
+	Now func() time.Time
 }
 
 // StopDecisions is the one check on a decision about a stop
@@ -69,9 +78,14 @@ type Recoverer struct {
 // decision made here and the same decision made through the triage action
 // therefore pass one check and write one record
 // (docs/designs/stopped-runs-decisions.md, section 3, point 1).
+//
+// A repair and a re-run spend the item's budget as they are recorded, through
+// the same two recordings the triage action spends them through.
 type StopDecisions interface {
 	CheckStopDecision(request runstate.StopDecisionRequest) (runstate.State, error)
 	RecordDecision(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error)
+	GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error)
+	RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error)
 }
 
 // Requester is who sent a request: the role, and the conversation and turn it was
@@ -88,12 +102,26 @@ type Requester struct {
 // recorded as a wait naming no work item, which lapses and puts the stop to her
 // again. Continue and finishing the merge are recorded under their own names,
 // continue and finish-merge, which the triage decision does not carry (section
-// 3, point 3). A dependency wait answers no stop: it is taken only by a run
-// still in flight, and is held to the request's own expectations.
+// 3, point 3). A repair and a re-run are recorded as her repair and rerun, which
+// the work session then carries out through run.recover (carry.go). A
+// dependency wait answers no stop: it is taken only by a run still in flight,
+// and is held to the request's own expectations.
 var stopDecisionWords = map[runstate.RecoveryAction]string{
 	runstate.RecoverHold:        runstate.TriageDecisionWait,
 	runstate.RecoverContinue:    runstate.StopDecisionContinue,
 	runstate.RecoverFinishMerge: runstate.StopDecisionFinishMerge,
+	runstate.RecoverRepair:      runstate.TriageDecisionRepair,
+	runstate.RecoverRerun:       runstate.TriageDecisionRerun,
+}
+
+// decidedFirst is the actions whose decision on the stop is recorded before the
+// request's own entry. Each spends the item's budget, so a refusal by that
+// budget has to change nothing; and the decision is itself what the work
+// session carries out, so a decision recorded with no entry beside it is still
+// carried out.
+var decidedFirst = map[runstate.RecoveryAction]bool{
+	runstate.RecoverRepair: true,
+	runstate.RecoverRerun:  true,
 }
 
 func (r Recoverer) now() time.Time {
@@ -106,8 +134,6 @@ func (r Recoverer) now() time.Time {
 // notBuilt names the slice of stopped-run recovery that builds each action
 // this build refuses.
 var notBuilt = map[runstate.RecoveryAction]string{
-	runstate.RecoverRepair:   "a repair through run.recover is built by stopped-run recovery (yoyodyne-ifd.428.99); until then a repair is decided on the list of stopped runs as before, and the harness carries it out",
-	runstate.RecoverRerun:    "a rerun through run.recover is built by stopped-run recovery (yoyodyne-ifd.428.99); until then a rerun is decided on the list of stopped runs as before, and the harness carries it out",
 	runstate.RecoverGiveBack: "giving the item back is built by stopped-run recovery (yoyodyne-ifd.428.99)",
 	runstate.RecoverAsk:      "asking the Lead Product Manager through run.recover is built by stopped-run recovery (yoyodyne-ifd.428.99); until then ask her with the ask block",
 }
@@ -207,12 +233,40 @@ func (r Recoverer) RecoverFor(ctx context.Context, requester Requester, request 
 		return refuse(refusal.why, refusal.says, "observe again with health.observe and decide from the new observation")
 	}
 
-	next, effect := r.effect(ctx, state, request)
+	next, effect := r.effect(ctx, state, request, listed)
 	if effect.refusal != "" {
 		result.NextOwner = effect.owner
 		return refuse(effect.refusal, effect.says, effect.next)
 	}
+	if word := stopDecisionWords[request.Action]; decidedFirst[request.Action] {
+		if refusal := r.recordStopDecision(ctx, state, request, requester, word); refusal != nil {
+			result.Differs = refusal.differs
+			why := refusal.why
+			if why == RefusedNotAllowed {
+				why = RefusedOverBudget
+			}
+			return refuse(why, refusal.says+"; nothing was changed", "decide something the item's budget holds, or raise it first")
+		}
+		// Recording the decision wrote it onto the run's record, so the entry is
+		// written onto the record as it now reads. The repair or re-run writes
+		// nothing else here.
+		reread, err := r.Runs.Load(state.RunID)
+		if err != nil {
+			result.Outcome, result.NextOwner = Unknown, ownership.MoverDevelopmentManager
+			result.Says = fmt.Sprintf("her %q decision on run %s's stop was recorded, and the run could not be read again to write the request's own entry beside it (%v); the work session carries the decision out from the stop's record", word, state.RunID, err)
+			return result
+		}
+		state, next = reread, reread
+	}
 	result = r.write(result, state, next, request, by, digest, effect)
+	if decidedFirst[request.Action] && result.Outcome != Applied {
+		result.Says += fmt.Sprintf("; her %q decision on the stop was recorded before this, and the work session carries it out from the stop's record", stopDecisionWords[request.Action])
+		return result
+	}
+	if decidedFirst[request.Action] {
+		result.Says += fmt.Sprintf("; her %q decision on the stop of attempt %d is kept on run %s's own record and spent against %s's budget, as the same decision through the triage action is", stopDecisionWords[request.Action], request.Stop.Attempt, state.RunID, state.WorkItemID)
+		return result
+	}
 	// The decision on the stop is recorded once the request's own entry reads
 	// back, so a decision is never kept for a continue or a finish the harness
 	// has no request to carry out. One that cannot be recorded then leaves the
@@ -315,11 +369,11 @@ func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State,
 	if stop, found := state.LatestStop(); found {
 		standing, decided := state.StopDecisionOf(stop)
 		lapsed := !standing.RevisitAfter.IsZero() && !r.now().Before(standing.RevisitAfter)
-		if decided && !standing.Harness && standing.Decision == word && !lapsed {
+		if decided && !standing.Harness && standing.Decision == word && !lapsed && !decidedFirst[request.Action] {
 			return nil
 		}
 	}
-	_, err := r.StopDecisions.RecordDecision(ctx, state.WorkItemID, runstate.TriageDecision{
+	decision := runstate.TriageDecision{
 		Decision:     word,
 		RunID:        state.RunID,
 		Reason:       request.Reason,
@@ -327,7 +381,16 @@ func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State,
 		Conversation: requester.Conversation,
 		Turn:         requester.Turn,
 		Answer:       &runstate.StopAnswer{Binding: binding(request), Decider: runstate.StopDecider{Role: requester.Role}},
-	})
+	}
+	var err error
+	switch request.Action {
+	case runstate.RecoverRepair:
+		_, err = r.StopDecisions.GrantRepair(ctx, state.WorkItemID, decision, request.Attempts)
+	case runstate.RecoverRerun:
+		_, err = r.StopDecisions.RecordRerun(ctx, state.WorkItemID, decision)
+	default:
+		_, err = r.StopDecisions.RecordDecision(ctx, state.WorkItemID, decision)
+	}
 	if err != nil {
 		refusal := stopRefusalOf(err)
 		refusal.says = fmt.Sprintf("the %q decision on run %s's stop was not recorded: %s", word, state.RunID, refusal.says)
@@ -456,13 +519,22 @@ type effect struct {
 	applied string
 }
 
-func (r Recoverer) effect(ctx context.Context, state runstate.State, request Request) (runstate.State, effect) {
+func (r Recoverer) effect(ctx context.Context, state runstate.State, request Request, listed bool) (runstate.State, effect) {
 	next := state
 	now := r.now()
 	notAllowed := func(says, next string) (runstate.State, effect) {
 		return state, effect{refusal: RefusedNotAllowed, says: says, owner: ownership.MoverDevelopmentManager, next: next}
 	}
 	switch request.Action {
+	case runstate.RecoverRepair, runstate.RecoverRerun:
+		// The decision is recorded on the stop it answers, and the work session
+		// carries it out through run.recover, recorded before and after on the run
+		// (carry.go). Nothing else is written here.
+		if !state.Status.Terminal() || !listed {
+			return notAllowed(fmt.Sprintf("a %s answers a stop of a run that has ended, and run %s is %s with no stop on the list named", request.Action, state.RunID, state.Status),
+				"name the stop as the list of stopped runs shows it; a run still in flight is continued, waited or held")
+		}
+		return next, effect{applied: fmt.Sprintf("the %s of run %s is recorded; the work session's next carry-out of recorded decisions carries it out through run.recover, recorded on the run before and after, and checks it", request.Action, state.RunID)}
 	case runstate.RecoverContinue:
 		if !state.Status.InFlight() {
 			return notAllowed(fmt.Sprintf("run %s has ended %s, and only a run still in flight is continued", state.RunID, state.Status),

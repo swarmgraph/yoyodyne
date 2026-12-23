@@ -254,7 +254,11 @@ a higher priority than its item
 through these same two actions and under every condition
 each of them asks — so
 recording the decision is what causes it, and the verbs are what fires one *now*
-rather than at the next pull. A re-arm is not typed either, whether of a merge
+rather than at the next pull. The pass carries each through `run.recover`: it
+records the repair or re-run on the stopped run before acting and what it came
+to after, leaves alone a run another process holds or one still recorded as
+running, does not act again on a decision already carried out, and checks an
+act that was taken with `run.verify`. A re-arm is not typed either, whether of a merge
 the forge dropped or of a request nothing ever asked the forge to merge — the
 pass makes it itself through `yoyo triage rearm`'s own action, on every pull,
 outside the developer slots since it is one merge request rather than a run, and
@@ -356,8 +360,10 @@ A decision that answers a stop of a run (`repair`, `rerun`, `rescope`,
 `cause-cleared`) is checked before anything is recorded or spent
 ([the decisions design](../../designs/stopped-runs-decisions.md), sections 2,
 4 and 5). So is a `run.recover` request that names the stop: a hold is
-recorded as her `wait`, and continuing and finishing the merge as her
-`continue` and `finish-merge`, on the run's own record by the same recording.
+recorded as her `wait`, continuing and finishing the merge as her
+`continue` and `finish-merge`, and a repair or a rerun as her `repair` or
+`rerun`, spent as the triage action spends it, on the run's own record by the
+same recording.
 The triage action neither offers nor accepts those two, and the entry's line
 below does not list them. A finish is accepted only for a change that is
 approved and stopped short of its promotion, or whose merge the forge accepted

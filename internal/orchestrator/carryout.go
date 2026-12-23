@@ -295,7 +295,14 @@ type CarryOut struct {
 	// clock says. Optional: a carry-out wired without it leaves such a refusal to
 	// the ordinary pacing.
 	GitHub func(ctx context.Context) error
-	Clock  execution.Clock
+	// Recovery is run.recover's carrying of a decision (runrecover.Recoverer's
+	// CarryOut), the one way a repair or a re-run on the list is carried out:
+	// recorded on the run under its lease before the act and its result after, a
+	// repeat answered from that record, a run whose worker is live or may be left
+	// alone, and an act that was taken checked with run.verify. Optional: wired
+	// without it, the carry-out uses the recovery tool over its own run store.
+	Recovery CarryOutRecovery
+	Clock    execution.Clock
 
 	// reading is the one reading of decisions a sweep (read) asks about every
 	// stopped run through, set on the sweep's own copy and nowhere else.
@@ -484,6 +491,11 @@ type CarriedOut struct {
 	// what would clear it. It is what a pass prints, and it is the same sentence
 	// the item's own record now carries.
 	Problem string `json:"problem,omitempty"`
+	// Granted is the repair attempts a carried-out repair added to the run.
+	Granted int `json:"granted,omitempty"`
+	// Recovery is run.recover's account of carrying the decision out: what was
+	// recorded on the run, and what run.verify found after an act was taken.
+	Recovery string `json:"recovery,omitempty"`
 	// RecordProblem is a finding this attempt could not write down. It is reported
 	// beside the attempt rather than in place of it, and never left unsaid: a
 	// refusal nobody recorded is a decision that reads as never attempted, which is
@@ -1532,7 +1544,7 @@ func (c CarryOut) Carry(ctx context.Context, task CarryOutTask) (account Carried
 		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, err.Error(),
 			"the item's triage record becoming readable again"), Outcome{}, nil
 	}
-	_, decided, err := c.standingReader(c.now())(task.RunID, task.WorkItemID)
+	standing, decided, err := c.standingReader(c.now())(task.RunID, task.WorkItemID)
 	if err != nil {
 		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, err.Error(),
 			"the item's triage record and the run's own record becoming readable again"), Outcome{}, nil
@@ -1551,9 +1563,9 @@ func (c CarryOut) Carry(ctx context.Context, task CarryOutTask) (account Carried
 	}
 	switch task.Decision {
 	case runstate.TriageDecisionRerun:
-		return c.rerun(ctx, task, carried)
+		return c.throughRecovery(ctx, task, carried, standing, runstate.RecoverRerun, c.rerun)
 	case runstate.TriageDecisionRepair:
-		return c.repair(ctx, task, carried)
+		return c.throughRecovery(ctx, task, carried, standing, runstate.RecoverRepair, c.repair)
 	default:
 		return CarriedOut{}, Outcome{}, fmt.Errorf(
 			"%q is not a decision the harness carries out; it carries out %q and %q, and every other decision asks for no run at all",
@@ -1681,6 +1693,7 @@ func (c CarryOut) repair(ctx context.Context, task CarryOutTask, carried Carried
 	}
 	carried.Carried = true
 	carried.Reason = result.Reason
+	carried.Granted = result.Granted
 	carried.RecordProblem = result.RecordProblem
 	return carried, result.Outcome, runErr
 }

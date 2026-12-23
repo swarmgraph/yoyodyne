@@ -46,7 +46,14 @@ to her once, as the one entry her docket folds the two into.
 recorded is fired by the pass itself, oldest decision first, as many per pull as
 there are developer slots free for them — and as a session's `--limit` leaves,
 since each is a run started — against a developer slot exactly as a pulled item
-is. **Work on a change a run already wrote and kept goes first**, ahead of
+is. Each is carried out through `run.recover`, the development manager's
+recovery tool: the repair or re-run is written on the stopped run, while the
+harness alone holds that run, before it is acted on, and what it came to is
+written after. A run another process holds, or one still recorded as running,
+is not acted on beside its worker: the decision waits and is tried again. The
+same decision is never acted on twice, and one that was acted on is checked
+with `run.verify`, a repair for "repair started" and a re-run for "rerun holds
+the item". **Work on a change a run already wrote and kept goes first**, ahead of
 fresh work of any priority and whatever label the slot prefers, because the
 longer a repair waits for a slot the more the target moves under it and the
 dearer the repair becomes (the operator's rule, in [the operating rules](../../product/operating-rules.md)). That is a repair of a
