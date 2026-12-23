@@ -1943,7 +1943,7 @@ func carryOutGate(err error) (gate, clears string) {
 			"somebody saying what became of the worktree the stopped run preserved; what is in it is what a continued developer would be handed back, so this is a person's to look at"
 	case carryOutCause(err) == triage.CarryOutMergeLanded:
 		return runstate.TriageGatePreservedWork,
-			"the development manager deciding to finish the merge through the recovery tool, which confirms the commit on the target branch, closes the item and brings the local target branch up to date; the refused re-run spent nothing"
+			"the development manager escalating the item to the Lead Product Manager, naming the commit the target branch carries, so that the item is closed on that landing: finishing the merge of a run whose change is already promoted is not built yet (yoyodyne-ifd.428.99.8), and until it is the item stays held for her. The refused re-run spent nothing"
 	case carryOutCause(err) == triage.CarryOutClaimLostRepeatedly:
 		return runstate.TriageGateHarness,
 			"somebody finding out why the fresh runs could not take the item, usually a tracker refusing the write that marks it taken, and the development manager then recording a new decision; every claim was given back, so the re-run is not spent"

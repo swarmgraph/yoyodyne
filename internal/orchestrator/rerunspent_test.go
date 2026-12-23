@@ -159,7 +159,7 @@ func failedMerging() runstate.State {
 }
 
 // A run recorded as merged whose commit is on the target branch is finished:
-// the re-run is refused for good and names finishing the merge, never asking
+// the re-run is refused for good and names the escalation that settles it, never asking
 // the forge to merge again, and nothing is claimed or started.
 func TestARerunOfARunRecordedAsMergedWhoseCommitLandedIsRefusedAsFinished(t *testing.T) {
 	t.Parallel()
@@ -175,11 +175,17 @@ func TestARerunOfARunRecordedAsMergedWhoseCommitLandedIsRefusedAsFinished(t *tes
 			if carryOutCause(err) != triage.CarryOutMergeLanded {
 				t.Fatalf("Rerun() error = %v, want it refused as finished", err)
 			}
-			if !strings.Contains(err.Error(), "finishing the merge") || strings.Contains(err.Error(), "rearm") {
-				t.Fatalf("refusal = %q, want finishing the merge named and no re-arm", err)
+			// Finishing the merge of a promoted run is not built yet, and the recovery
+			// tool refuses this run, so the refusal must not send her to it: it names
+			// the escalation that works now, and never a re-arm.
+			if RecoveryFinishable(stopped) == nil {
+				t.Fatal("the recovery tool accepts finishing this run's merge; the refusal should name it again")
 			}
-			if _, clears := carryOutGate(err); !strings.Contains(clears, "finish the merge") {
-				t.Fatalf("clears = %q, want finishing the merge", clears)
+			for _, words := range []string{err.Error(), func() string { _, clears := carryOutGate(err); return clears }()} {
+				if !strings.Contains(words, "escalat") || !strings.Contains(words, "Lead Product Manager") ||
+					strings.Contains(words, "recovery tool") || strings.Contains(words, "rearm") || strings.Contains(words, "re-arm") {
+					t.Fatalf("refusal says %q, want the escalation named and neither the recovery tool nor a re-arm", words)
+				}
 			}
 			if result.Started || len(harness.started) != 0 {
 				t.Fatalf("started = %#v, want nothing started", harness.started)
@@ -320,7 +326,7 @@ func TestAGiveBackOfARerunAFreshRunWorkedOnIsRefused(t *testing.T) {
 // A re-run refused because the stopped run's change is already on the target
 // branch keeps holding its item, though that run left no branch or worktree:
 // releasing it would let an ordinary pull start the finished work again. The
-// refusal names finishing the merge, not a fresh pull.
+// refusal names the escalation, not a fresh pull.
 func TestACarryOutRefusedAsMergeLandedReleasesNoHold(t *testing.T) {
 	t.Parallel()
 

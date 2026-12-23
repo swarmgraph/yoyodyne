@@ -98,7 +98,7 @@ func (r Rerunner) mergeNotLanded(ctx context.Context, prior runstate.State) (str
 	}
 	if reading.Found != "" {
 		return "", permanentCarryOut(triage.CarryOutMergeLanded, fmt.Errorf(
-			"run %s %s, and %s carries %s, so its change has landed and a fresh run would do the work again: the re-run is refused as finished, and the decision to take is finishing the merge through the recovery tool, which confirms the commit, closes the item and brings the local target branch up to date",
+			"run %s %s, and %s carries %s, so its change has landed and a fresh run would do the work again: the re-run is refused as finished. What is left is finishing the merge, and for a run whose change is already promoted that step is not built yet (finishing the merge of such a run, yoyodyne-ifd.428.99.8); until it is, the development manager escalates the item to the Lead Product Manager, naming the commit the target branch carries, so that the item is closed on that landing",
 			prior.RunID, how, target, reading.Found))
 	}
 	found := describeReading(reading, commits[0], strings.Join(commits[1:], ", "))
