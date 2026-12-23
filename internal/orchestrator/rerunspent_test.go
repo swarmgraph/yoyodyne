@@ -174,10 +174,10 @@ func TestARerunOfARunRecordedAsMergedWhoseCommitLandedIsRefusedAsFinished(t *tes
 			if carryOutCause(err) != triage.CarryOutMergeLanded {
 				t.Fatalf("Rerun() error = %v, want it refused as finished", err)
 			}
-			if !strings.Contains(err.Error(), "finish-merge") || strings.Contains(err.Error(), "rearm") {
+			if !strings.Contains(err.Error(), "finishing the merge") || strings.Contains(err.Error(), "rearm") {
 				t.Fatalf("refusal = %q, want finishing the merge named and no re-arm", err)
 			}
-			if _, clears := carryOutGate(err); !strings.Contains(clears, "finish-merge") {
+			if _, clears := carryOutGate(err); !strings.Contains(clears, "finish the merge") {
 				t.Fatalf("clears = %q, want finishing the merge", clears)
 			}
 			if result.Started || len(harness.started) != 0 {

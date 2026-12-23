@@ -98,7 +98,7 @@ func (r Rerunner) mergeNotLanded(ctx context.Context, prior runstate.State) (str
 	}
 	if reading.Found != "" {
 		return "", permanentCarryOut(triage.CarryOutMergeLanded, fmt.Errorf(
-			"run %s %s, and %s carries %s, so its change has landed and a fresh run would do the work again: the re-run is refused as finished, and the decision to take is finishing the merge (finish-merge), which confirms the commit, closes the item and brings the local target branch up to date",
+			"run %s %s, and %s carries %s, so its change has landed and a fresh run would do the work again: the re-run is refused as finished, and the decision to take is finishing the merge through the recovery tool, which confirms the commit, closes the item and brings the local target branch up to date",
 			prior.RunID, how, target, reading.Found))
 	}
 	found := describeReading(reading, commits[0], strings.Join(commits[1:], ", "))
