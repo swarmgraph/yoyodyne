@@ -315,3 +315,15 @@ func TestAWatchStartingWhileACheckHoldsItsLeaseStillRuns(t *testing.T) {
 		t.Fatalf("the watch never read a factory: %q", stderr.String())
 	}
 }
+
+func TestADirectorCommandSaysWhichFactoriesAreStillBeingRead(t *testing.T) {
+	var stderr strings.Builder
+	still := stillBeingRead(&stderr, "status", director.ReadLimit)
+	still([]director.Slow{{ID: "calc", Since: time.Now().Add(-90 * time.Second)}})
+	said := stderr.String()
+	for _, want := range []string{"Still being read: calc (for 1m30s).", "may take 5m0s before it is shown as not readable", "the others are read meanwhile"} {
+		if !strings.Contains(said, want) {
+			t.Fatalf("said %q, want %q in it", said, want)
+		}
+	}
+}

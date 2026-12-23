@@ -37,9 +37,13 @@ machine home leaves out under `leave_out:`. It reads each through its own
 `yoyo status --json`, run with the binary and configuration its launch agent
 names, or with this binary where it has none, and never opens a factory's
 state or tracker. Each factory is in one state, judged in this order: Not
-readable (its read failed, took over 30 seconds, or its launch agent names a
-missing binary or no configuration), Stopped, Paused, Stuck, then Working or
-Idle. Its block gives the state, when it was read, why, and its four lines in
+readable (its read failed, took over five minutes, or its launch agent names
+a missing binary or no configuration), Stopped, Paused, Stuck, then Working or
+Idle. A factory's read is allowed five minutes because a healthy factory with
+a long history can take well over a minute to answer. While one is slow, the
+command says on standard error every 30 seconds which factories are still
+being read and for how long, such as
+`Still being read: calc (for 1m30s).`, and reads the others meanwhile. Its block gives the state, when it was read, why, and its four lines in
 brief as it printed them (`standing_brief`, described in [what the JSON carries beside the four lines](reading-where-things-stand.md#what-the-json-carries-beside-the-four-lines)). The first line says
 whether the director's watch is running. A project still kept in the
 earlier home, under `products/`, is read from the repository its worktrees
@@ -49,7 +53,11 @@ not Not readable, with `yoyo home migrate`.
 `yoyo director start` starts the watch, kept running by the launch agent
 `com.yoyodyne.director` on macOS; one runs per machine, and a second start is
 refused naming its process. `yoyo director stop` stops it. Each minute it
-reads every factory, and tells you in one line, such as
+reads every factory, waiting 30 seconds for their answers. A factory whose
+read is still running after that is still being read: its read goes on, up to
+its five minutes, the watch's log says so with its last reading and when it
+was taken, and you are told nothing about it until it answers or its five
+minutes run out. The watch tells you in one line, such as
 `calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
 when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
 again when it is Working or Idle, and every four hours at most while it stays
@@ -76,11 +84,13 @@ covered factory's own `yoyo document tree` prints, byte for byte, under the
 factory's name, when it was read, and the directory it was read from. Each
 factory is reached the same way `yoyo director status` reaches it: with the
 binary and configuration its launch agent names, or with this binary where it
-has none, at most four at once. Each tree read may take 60 seconds, twice a
-status read, because the tree check reads the history folder from Git.
+has none, at most four at once. Each tree read may take five minutes, the same
+as a status read, because the tree check reads the history folder from Git;
+while one is slow, the command says on standard error which factories are
+still being read, as `yoyo director status` does.
 
 A factory whose tree cannot be read is shown with the reason in plain words,
-and the others still show: its command failed, gave no answer in 60 seconds,
+and the others still show: its command failed, gave no answer in five minutes,
 printed nothing, or, in the `--json` form, printed something that is not
 JSON. A factory on a build from before `yoyo document tree` existed is said
 to be. A factory bound to no repository is shown as having no documents to
