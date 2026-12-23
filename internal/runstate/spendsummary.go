@@ -119,7 +119,12 @@ func (s *SpendStore) summaryPath() string {
 // summary was last read on, where since is no earlier than the summary's
 // horizon.
 func (s *SpendStore) ReadSince(since time.Time) (SpendLog, error) {
-	summary, tail, err := s.readOn(since)
+	// The answer is made while the lock is held: the summary's lines and maps
+	// are the ones the next reading in this process reads on into, and what
+	// leaves here is a copy that shares nothing a later reading changes.
+	keptSummaries.mu.Lock()
+	defer keptSummaries.mu.Unlock()
+	summary, tail, err := s.readOnLocked(since)
 	if err != nil {
 		return SpendLog{}, err
 	}
@@ -141,11 +146,12 @@ func (s *SpendStore) ReadSince(since time.Time) (SpendLog, error) {
 	return narrowed, nil
 }
 
-// readOn is the summary read on to the end of the log, for an answer from
-// since on, and the last line where it has no newline yet.
-func (s *SpendStore) readOn(since time.Time) (spendSummary, *spendTail, error) {
-	keptSummaries.mu.Lock()
-	defer keptSummaries.mu.Unlock()
+// readOnLocked is the summary read on to the end of the log, for an answer
+// from since on, and the last line where it has no newline yet. The caller
+// holds keptSummaries.mu, and holds it for as long as it reads what is
+// returned, which shares its lines and maps with the summary kept for the
+// next reading.
+func (s *SpendStore) readOnLocked(since time.Time) (spendSummary, *spendTail, error) {
 	path := s.Path()
 	kept := keptSummaries.logs[path]
 	if kept == nil {
@@ -372,12 +378,15 @@ func readBoundedSummary(path string, into *spendSummary) error {
 // holds whenever they were recorded, and what reading on needs. It reports
 // whether it did; where it did not, kept reads the log from its start.
 func (s *SpendStore) seedBranchReviews(kept *KeptSpendLog, file *os.File, info os.FileInfo) bool {
+	// The summary this process holds is read on into by every ReadSince, so
+	// it is copied from while the lock is held, and what kept is given is a
+	// copy sharing nothing a later reading changes.
 	keptSummaries.mu.Lock()
+	defer keptSummaries.mu.Unlock()
 	var summary spendSummary
 	if memo := keptSummaries.logs[s.Path()]; memo != nil {
 		summary = memo.summary
 	}
-	keptSummaries.mu.Unlock()
 	if summary.Version != spendSummaryVersion {
 		summary = spendSummary{}
 		if readBoundedSummary(s.summaryPath(), &summary) != nil || summary.Version != spendSummaryVersion {

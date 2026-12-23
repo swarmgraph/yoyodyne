@@ -1,8 +1,10 @@
 package runstate
 
 import (
+	"fmt"
 	"os"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -186,4 +188,73 @@ func TestASummaryOfAReplacedCostLogIsMadeAgain(t *testing.T) {
 	sinceAgrees(t, store, since)
 	forgetSummary(store)
 	sinceAgrees(t, store, since)
+}
+
+// Readings of the summary in one process at once, as the dashboard makes them
+// from separate goroutines, share nothing a reading changes while another uses
+// it: narrowed readings and kept branch review readings run beside lines being
+// appended, later estimates among them, and every answer read afterwards is
+// what Read says. Run under the race check, a shared map or line shows here.
+func TestReadingsOfTheSummaryAtOnceShareNothingTheyChange(t *testing.T) {
+	store := newTestSpendStore(t, t.TempDir())
+	now := time.Now()
+	since := now.AddDate(0, 0, -7)
+	appendLine := func(line Spend) {
+		t.Helper()
+		if err := store.Append(line); err != nil {
+			t.Errorf("Append() error = %v", err)
+		}
+	}
+	line := testSpend(SpendPhaseDevelopment, 1)
+	line.At = now.AddDate(0, 0, -1)
+	appendLine(line)
+	review := branchReviewSpend("judgment-1", 2)
+	review.At = now.AddDate(0, 0, -60)
+	appendLine(review)
+
+	done := make(chan struct{})
+	var readers sync.WaitGroup
+	for reader := range 4 {
+		readers.Add(1)
+		go func() {
+			defer readers.Done()
+			kept := &KeptSpendLog{}
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if reader%2 == 0 {
+					if _, err := store.ReadSince(since); err != nil {
+						t.Errorf("ReadSince() error = %v", err)
+					}
+				} else if _, err := store.ReadBranchReviewsKept(kept); err != nil {
+					t.Errorf("ReadBranchReviewsKept() error = %v", err)
+				}
+			}
+		}()
+	}
+	for index := range 40 {
+		call := testSpend(SpendPhaseReview, 0)
+		if index%3 == 0 {
+			call = branchReviewSpend("judgment-1", 0)
+		}
+		call.At = now.Add(-time.Duration(index) * time.Minute)
+		call.Classification, call.Unknown = SpendUnknown, "the provider did not say"
+		call.InvocationID = fmt.Sprintf("call-%024d", index)
+		call.Cost = &pricing.Figure{Kind: pricing.KindEstimated, USD: float64(index), Entry: "opus", Schedule: "2026-11-01"}
+		appendLine(call)
+		later := call
+		later.InvocationID = fmt.Sprintf("call-%024d", index+1000)
+		later.Revises = call.InvocationID
+		later.Replaces = "opus at rate data 2026-11-01"
+		later.Cost = &pricing.Figure{Kind: pricing.KindEstimated, USD: float64(2 * index), Entry: "opus", Schedule: "2026-11-28"}
+		appendLine(later)
+	}
+	close(done)
+	readers.Wait()
+
+	sinceAgrees(t, store, since)
+	spendsAgree(t, store, &KeptSpendLog{})
 }
