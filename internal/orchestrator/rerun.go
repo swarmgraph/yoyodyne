@@ -178,6 +178,9 @@ type RerunRuns interface {
 	Runs(workItemID string) ([]runstate.State, error)
 	AdoptRun(ctx context.Context, runID string) (runstate.State, *runstate.Lease, error)
 	Save(state runstate.State) error
+	// Update is the run store's narrow change to one run, which is how a re-run
+	// writes a merge disagreement onto the stopped run (recordDisagreement).
+	Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error)
 }
 
 // StopDecisions is the one reading of which decision stands for a run's stop

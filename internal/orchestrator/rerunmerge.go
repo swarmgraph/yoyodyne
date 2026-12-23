@@ -16,7 +16,6 @@ package orchestrator
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -112,25 +111,16 @@ func (r Rerunner) mergeNotLanded(ctx context.Context, prior runstate.State) (str
 }
 
 // recordDisagreement writes on the stopped run's record that its target branch
-// does not carry the change it is recorded as merging, under the run's own
-// lease. A disagreement already on the record is left as it stands.
+// does not carry the change it is recorded as merging, through the run store's
+// narrow update. A disagreement already on the record is left as it stands.
 func (r Rerunner) recordDisagreement(ctx context.Context, prior runstate.State, reading gitworktree.TargetReading, found string) error {
-	state, lease, err := r.Runs.AdoptRun(ctx, prior.RunID)
-	if errors.Is(err, runstate.ErrRunHeld) {
-		return fmt.Errorf("a live process holds run %s, so what its target branch shows is that process's to record", prior.RunID)
-	}
-	if err != nil {
-		return fmt.Errorf("take run %s to record that its target branch does not carry its change: %w", prior.RunID, err)
-	}
-	defer lease.Release()
-	if state.MergeDisagreement != nil || !disagreementCandidate(state) {
+	if prior.MergeDisagreement != nil {
 		return nil
 	}
-	state.MergeDisagreement = newMergeDisagreement(state, reading, state.PullRequest.State,
-		fmt.Sprintf("run %s is recorded as merged and a re-run of it was decided, but %s", state.RunID, found), r.now())
-	state.UpdatedAt = r.now()
-	if err := r.Runs.Save(state); err != nil {
-		return fmt.Errorf("record on run %s that its target branch does not carry its change: %w", state.RunID, err)
+	disagreement := newMergeDisagreement(prior, reading, prior.PullRequest.State,
+		fmt.Sprintf("run %s is recorded as merged and a re-run of it was decided, but %s", prior.RunID, found), r.now())
+	if _, err := r.Runs.Update(ctx, prior.RunID, runstate.MergeDisagreementFound{Disagreement: *disagreement, At: r.now()}); err != nil {
+		return fmt.Errorf("record on run %s that its target branch does not carry its change: %w", prior.RunID, err)
 	}
 	return nil
 }
