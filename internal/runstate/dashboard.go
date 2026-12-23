@@ -117,6 +117,28 @@ type DashboardInstance struct {
 	// dashboard, which answers only the secret in DashboardMachineSecretFile;
 	// zero where it does not serve the one dashboard. No browser is told it.
 	MachinePort int `json:"machine_port,omitempty"`
+	// ReadyBySecret says the readiness request is made to ReadyURL carrying
+	// the one dashboard's secret rather than the shared token: a dashboard
+	// serving the one dashboard alone publishes no shared token, and its
+	// ReadyURL is then its one-dashboard port (docs/designs/one-dashboard.md,
+	// section 5).
+	ReadyBySecret bool `json:"ready_by_secret,omitempty"`
+	// SecretProblem is why the one dashboard's secret could not be published
+	// safely, which holds the dashboard to serving nothing as TokenProblem
+	// does. It never carries the secret.
+	SecretProblem string `json:"secret_problem,omitempty"`
+}
+
+// Unsafe is why the dashboard can never become ready because a credential it
+// publishes could not be kept safely, and empty where nothing stops it.
+func (i DashboardInstance) Unsafe() string {
+	switch {
+	case i.TokenProblem != "":
+		return i.TokenProblem
+	case i.SecretProblem != "":
+		return i.SecretProblem
+	}
+	return ""
 }
 
 // Validate refuses a record nothing could use.

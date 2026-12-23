@@ -180,7 +180,12 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	case !supervised:
 		url, err = server.Listen(*port)
 	}
-	if err == nil && supervised {
+	// Serving its own page, the supervisor confirms it with the shared token on
+	// a readiness port of its own. Serving the one dashboard alone, it has no
+	// shared token to confirm with, and is confirmed on the one dashboard's port
+	// with the secret instead (docs/designs/one-dashboard.md, section 5).
+	bySecret := supervised && !serve.ServesOwn()
+	if err == nil && supervised && !bySecret {
 		readyURL, err = server.ListenReadiness()
 	}
 	// The port for the one dashboard is one the operating system chooses on
@@ -188,11 +193,23 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// start, and published beside the token before the dashboard is recorded,
 	// so a recorded port always has its secret beside it.
 	var machineReceipt runstate.DashboardTokenReceipt
+	var secretProblem string
 	if err == nil && serve.ServesMachine() {
 		machinePort, machineSecret, err = server.ListenMachine()
 		if err == nil {
-			machineReceipt, err = records.PublishMachineSecret(machineSecret)
+			var publishErr error
+			// A secret that cannot be published safely is the file owner's to
+			// settle, as an unsafe token is: the dashboard records why and serves
+			// nothing, and the supervisor leaves it down rather than trying again.
+			if machineReceipt, publishErr = records.PublishMachineSecret(machineSecret); publishErr != nil {
+				secretProblem = publishErr.Error()
+				fmt.Fprintf(stderr, "the one dashboard's secret could not be published: %v\n", publishErr)
+			}
 		}
+	}
+	if err == nil && bySecret {
+		server.ConfirmBySecret()
+		readyURL = fmt.Sprintf("http://127.0.0.1:%d/", machinePort)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -234,12 +251,20 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 		Port:      instancePort,
 		ReadyURL:  readyURL,
 		// Zero where it does not serve the one dashboard.
-		MachinePort: machinePort,
-		Supervised:  supervised,
+		MachinePort:   machinePort,
+		ReadyBySecret: bySecret,
+		SecretProblem: secretProblem,
+		Supervised:    supervised,
 		// What it could not apply of who it accepts, kept current as it re-reads.
 		AccessProblems: reading.problems,
 	}
-	receipt, published := publishDashboardToken(records, source, server, supervised, &instance, stderr)
+	// Serving the one dashboard alone, it publishes no shared token: nothing
+	// reads one, and keeping a credential nothing uses on disk is what that
+	// setting exists to end.
+	receipt, published := runstate.DashboardTokenReceipt{}, false
+	if !bySecret {
+		receipt, published = publishDashboardToken(records, source, server, supervised, &instance, stderr)
+	}
 	// The record is rewritten as the dashboard becomes ready and as what it
 	// could not apply changes, which happen on two goroutines.
 	var recording sync.Mutex
@@ -252,8 +277,8 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 				fmt.Fprintf(stderr, "the dashboard is ready and could not record that it is: %v\n", err)
 			}
 		})
-		if instance.TokenProblem != "" {
-			server.Block(instance.TokenProblem)
+		if problem := instance.Unsafe(); problem != "" {
+			server.Block(problem)
 		}
 	} else {
 		instance.ReadyAt = instance.StartedAt
@@ -286,7 +311,11 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if supervised {
 		// Its output goes to a log, so it says where the token is and never what.
-		fmt.Fprintf(stdout, "started by the product's supervisor as %s; it serves its health answer alone until the supervisor confirms it with its token\n", *startID)
+		if bySecret {
+			fmt.Fprintf(stdout, "started by the product's supervisor as %s; it serves its health answer alone until the supervisor confirms it with the one dashboard's secret, and publishes no shared token\n", *startID)
+		} else {
+			fmt.Fprintf(stdout, "started by the product's supervisor as %s; it serves its health answer alone until the supervisor confirms it with its token\n", *startID)
+		}
 		if published {
 			fmt.Fprintf(stdout, "the token is in %s, readable by its owner alone, and `yoyo dashboard token` prints it for a person\n", records.TokenPath())
 		}
@@ -960,7 +989,8 @@ shown through: on a loopback port the operating system chooses and no browser
 is told, answering only requests carrying, as their bearer token, the secret it
 made at that start, kept beside its token in
 <state root>/services/dashboard-<product id>/machine-secret. Under `+"`machine`"+` it
-serves no page of its own. A name in the X-Yoyodyne-Person header, which only
+serves no page of its own and publishes no shared token, and the supervisor
+confirms it with that secret on that port instead. A name in the X-Yoyodyne-Person header, which only
 the one dashboard sets, is believed only beside that secret and acts only for
 a person this project's operators settings name, with the grant the decision
 needs; the act is recorded as theirs, through the one dashboard.

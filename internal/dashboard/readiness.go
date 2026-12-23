@@ -21,6 +21,11 @@ package dashboard
 // so a request to that port can reach either of them; the second port reaches
 // only the new one, which is what lets the supervisor confirm the dashboard it
 // started before it stops the one it replaces.
+//
+// A dashboard serving the one dashboard alone publishes no shared token, so it
+// opens no such second port and is confirmed instead on the port it serves the
+// one dashboard on, which is also its own and nobody else's, with the secret it
+// made for the one dashboard (ConfirmBySecret).
 
 import (
 	"encoding/json"
@@ -73,6 +78,15 @@ func (s *Server) Block(problem string) {
 	s.gated = true
 }
 
+// ConfirmBySecret has the readiness request accepted on the port the server
+// serves the one dashboard on, carrying the one dashboard's secret, in place
+// of the shared token. It is what a dashboard serving the one dashboard alone
+// is confirmed by, since it publishes no shared token
+// (docs/designs/one-dashboard.md, section 5). A request with the secret and no
+// person's name has the shared token's rights and no more, so the readiness
+// request gains nothing the shared token lacked.
+func (s *Server) ConfirmBySecret() { s.readyBySecret = true }
+
 // Ready reports whether the server serves the read model.
 func (s *Server) Ready() bool { return s.ready.Load() }
 
@@ -93,6 +107,9 @@ func (s *Server) notReady() string {
 	if s.blocked != "" {
 		return "this dashboard cannot become ready: " + s.blocked
 	}
+	if s.readyBySecret {
+		return "this dashboard is not ready yet: it serves its health answer until the supervisor has confirmed it with the one dashboard's secret"
+	}
 	return "this dashboard is not ready yet: it serves its health answer until the supervisor has confirmed it with its token"
 }
 
@@ -108,11 +125,18 @@ func (s *Server) serveHealth(writer http.ResponseWriter, request *http.Request) 
 	writeJSON(writer, request, http.StatusOK, s.health())
 }
 
-// serveReady is the readiness request: refused without the token, refused
-// with the reason where the dashboard cannot become ready, and otherwise the
-// moment it becomes ready.
-func (s *Server) serveReady(writer http.ResponseWriter, request *http.Request) {
-	if !s.presented(request) {
+// serveReady is the readiness request: refused without the credential it is
+// confirmed by, refused with the reason where the dashboard cannot become
+// ready, and otherwise the moment it becomes ready. machine is whether it came
+// on the port the dashboard serves the one dashboard on, where the secret was
+// already checked: there it is accepted only where the dashboard is confirmed
+// by the secret, and on every other port only with the shared token.
+func (s *Server) serveReady(writer http.ResponseWriter, request *http.Request, machine bool) {
+	switch {
+	case machine && !s.readyBySecret:
+		refuse(writer, request, http.StatusUnauthorized, "this dashboard is confirmed with its token on its readiness port, not with the one dashboard's secret")
+		return
+	case !machine && !s.presented(request):
 		refuse(writer, request, http.StatusUnauthorized, "this dashboard requires its token, as a bearer token")
 		return
 	}
@@ -153,7 +177,7 @@ func (s *Server) serveReadiness(writer http.ResponseWriter, request *http.Reques
 	case healthPath:
 		s.serveHealth(writer, request)
 	case readyPath:
-		s.serveReady(writer, request)
+		s.serveReady(writer, request, false)
 	default:
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
 	}
