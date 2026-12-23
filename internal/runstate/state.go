@@ -3763,6 +3763,9 @@ func (c RepairContinuation) Validate() error {
 	if c.FreshSession != "" && (c.Stall || c.CheckStage || c.ByHarness) {
 		problems = append(problems, errors.New("a fresh developer session belongs to a decided repair handed back to a developer, not to a stall, a check-stage continuation, or a harness grant"))
 	}
+	if c.RecoveryRequest != "" && (!c.ByHarness || !ValidRecoveryRequestID(c.RecoveryRequest)) {
+		problems = append(problems, errors.New("recovery_request names a request of the harness's own by a plain identifier, on a continuation the harness made"))
+	}
 	if c.KeptChange != "" && (c.Stall || c.CheckStage || c.ByHarness) {
 		problems = append(problems, errors.New("a kept change handed back with its stop belongs to a decided repair, not to a stall, a check-stage continuation, or a harness grant"))
 	}

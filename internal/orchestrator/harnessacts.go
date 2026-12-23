@@ -58,9 +58,7 @@ type HarnessRecoverer interface {
 // manager's list while she is unavailable.
 type HarnessActor struct {
 	Docket CarryOutDocket
-	Runs   interface {
-		Recorded() ([]runstate.State, error)
-	}
+	Runs   HarnessRuns
 	Claims interface {
 		List() ([]runstate.Rerun, error)
 	}
@@ -118,6 +116,13 @@ func (a HarnessActor) Act(ctx context.Context) ([]HarnessActTaken, error) {
 			return nil, nil
 		}
 	}
+	entries, err := a.Docket.List()
+	if err != nil {
+		return nil, fmt.Errorf("read the list of stopped runs: %w", err)
+	}
+	if len(openStops(entries)) == 0 {
+		return nil, nil
+	}
 	observation := a.Observe(ctx)
 	if observation.ID == "" {
 		return nil, fmt.Errorf("no health observation could be taken, so the harness took no act of its own: %s", nonEmpty(observation.Problem, "nothing was said"))
@@ -125,13 +130,9 @@ func (a HarnessActor) Act(ctx context.Context) ([]HarnessActTaken, error) {
 	if !observation.Unavailable {
 		return nil, nil
 	}
-	entries, err := a.Docket.List()
+	runs, err := HarnessActRuns(a.Runs, entries, a.now().Add(-runstate.SharedFailureWindow))
 	if err != nil {
-		return nil, fmt.Errorf("read the list of stopped runs: %w", err)
-	}
-	runs, err := a.Runs.Recorded()
-	if err != nil {
-		return nil, fmt.Errorf("read the run records: %w", err)
+		return nil, err
 	}
 	var claims []runstate.Rerun
 	if a.Claims != nil {
@@ -146,8 +147,8 @@ func (a HarnessActor) Act(ctx context.Context) ([]HarnessActTaken, error) {
 	var taken []HarnessActTaken
 	var problems []error
 	seen := map[string]bool{}
-	for _, entry := range entries {
-		if entry.Closed != nil || (entry.Class != triage.ClassStoppedRun && entry.Class != triage.ClassPublication) || seen[entry.RunID] {
+	for _, entry := range openStops(entries) {
+		if seen[entry.RunID] {
 			continue
 		}
 		seen[entry.RunID] = true
@@ -177,11 +178,11 @@ func (a HarnessActor) Act(ctx context.Context) ([]HarnessActTaken, error) {
 func (a HarnessActor) actOn(ctx context.Context, observation HarnessObservation, state runstate.State, stop runstate.RunStop, runs []runstate.State, claims []runstate.Rerun) (*HarnessActTaken, error) {
 	now := a.now()
 	in := runstate.HarnessActInputs{Unavailable: true, Run: state, ProductRuns: runs, PerHour: a.PerHour, Now: now}
-	for _, run := range runs {
-		if run.WorkItemID == state.WorkItemID {
-			in.ItemRuns = append(in.ItemRuns, run)
-		}
+	itemRuns, err := a.Runs.Runs(state.WorkItemID)
+	if err != nil {
+		return nil, fmt.Errorf("read the runs of %s: %w", state.WorkItemID, err)
 	}
+	in.ItemRuns = itemRuns
 	for _, claim := range claims {
 		if claim.WorkItemID == state.WorkItemID {
 			in.Claims = append(in.Claims, claim)
@@ -198,6 +199,12 @@ func (a HarnessActor) actOn(ctx context.Context, observation HarnessObservation,
 		}
 	} else if runstate.HarnessContinuable(state) == "" {
 		in.CauseCleared, _ = a.Causes.Cleared(observation, state, now)
+		// A stop the harness continues once its cause clears is left alone while
+		// the cause stands: its one act is kept for the continue, and the stop
+		// stays on her list meanwhile. The next pull looks again.
+		if !in.CauseCleared {
+			return nil, nil
+		}
 	}
 	choice := runstate.ChooseHarnessAct(in)
 	if choice.Act == runstate.HarnessNoAct {
@@ -223,6 +230,54 @@ func (a HarnessActor) actOn(ctx context.Context, observation HarnessObservation,
 		act.Verified = a.Recover.VerifyHarnessAct(ctx, state.RunID, request.ID).Verdict
 	}
 	return act, nil
+}
+
+// HarnessRuns is the run records the harness's own acts read, through the
+// run store's indexes rather than every record it holds.
+type HarnessRuns interface {
+	Load(runID string) (runstate.State, error)
+	Runs(workItemID string) ([]runstate.State, error)
+	RunsEndedOrStartedSince(since time.Time) ([]runstate.State, []runstate.Unreadable, error)
+}
+
+// HarnessActRuns is the runs the harness's own acts are counted and listed
+// from: every run that started or ended since the moment, which holds the
+// continues of the last hour and the failures of the last day, and every run
+// with an open stop on the development manager's list, which holds every act
+// still standing on a stop however long ago its run ended.
+func HarnessActRuns(runs HarnessRuns, entries []triage.Entry, since time.Time) ([]runstate.State, error) {
+	recent, _, err := runs.RunsEndedOrStartedSince(since)
+	if err != nil {
+		return nil, fmt.Errorf("read the runs since %s: %w", since.Local().Format("Jan 2 15:04 MST"), err)
+	}
+	seen := make(map[string]bool, len(recent))
+	for _, run := range recent {
+		seen[run.RunID] = true
+	}
+	for _, entry := range openStops(entries) {
+		if seen[entry.RunID] {
+			continue
+		}
+		seen[entry.RunID] = true
+		state, err := runs.Load(entry.RunID)
+		if err != nil {
+			continue
+		}
+		recent = append(recent, state)
+	}
+	return recent, nil
+}
+
+// openStops is the entries on the development manager's list that nothing has
+// settled: stopped runs and publications.
+func openStops(entries []triage.Entry) []triage.Entry {
+	var open []triage.Entry
+	for _, entry := range entries {
+		if entry.Closed == nil && (entry.Class == triage.ClassStoppedRun || entry.Class == triage.ClassPublication) && entry.RunID != "" {
+			open = append(open, entry)
+		}
+	}
+	return open
 }
 
 // mayBeUnavailable is false only where the development manager's latest pass

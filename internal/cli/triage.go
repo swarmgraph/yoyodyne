@@ -944,6 +944,10 @@ func carryOutFrom(parts components) *orchestrator.CarryOut {
 		// The other: a first silent-stream stall, continued by the harness once in
 		// the session and at the phase it stalled in. It spends nothing either.
 		Stalls: stallContinuerFrom(parts),
+		// The harness's own acts on the stops on the development manager's list
+		// while she is unavailable: a continue, a finish of the merge, or a hold
+		// owned by her that keeps the stop listed, each through run.recover.
+		HarnessActs: harnessActorFrom(parts),
 		// A merge the development manager asked through run.recover to have
 		// finished, carried out through the same resumer `yoyo triage resume`
 		// carries one out through, with its checks. What became of the request is
