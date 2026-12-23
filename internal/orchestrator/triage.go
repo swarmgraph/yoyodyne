@@ -284,6 +284,13 @@ type DocketBuild struct {
 	// A run docketed again since the wait is a question again, and is in Entries
 	// instead.
 	Waiting []triage.Entry `json:"waiting,omitempty"`
+	// CarryingOut are the stoppages whose repair or re-run the harness is still
+	// carrying out, each marked so (triage.Entry.CarryingOut) and folded one per
+	// run as Entries are (beingCarriedOut). Like Waiting they are closed, are not
+	// among Entries, and are counted in Closed; they are carried so her docket
+	// shows each such decision as being carried out until it is carried out and
+	// checked, or refused, which puts it back among Entries.
+	CarryingOut []triage.Entry `json:"carrying_out,omitempty"`
 	// Added is how many lines this build wrote to the docket's log. A stop of a
 	// run that has a run record gets none, so what a sweep put on the list is
 	// read from the list instead (NewlyListed).
@@ -364,13 +371,15 @@ func (b DocketBuild) Incomplete() error {
 }
 
 // Listed is what the development manager's docket is rendered from: the open
-// stoppages and, after them, the ones she is waiting on. triage.Live tells the
-// two apart by the decision each carries, so they are handed over as one list.
+// stoppages and, after them, the decisions being carried out and the ones she
+// is waiting on. triage.Live tells them apart by the decision each carries, so
+// they are handed over as one list.
 func (b DocketBuild) Listed() []triage.Entry {
-	if len(b.Waiting) == 0 {
+	if len(b.Waiting) == 0 && len(b.CarryingOut) == 0 {
 		return b.Entries
 	}
-	return append(slices.Clone(b.Entries), b.Waiting...)
+	listed := append(slices.Clone(b.Entries), b.CarryingOut...)
+	return append(listed, b.Waiting...)
 }
 
 // Build scans every recorded run, dockets what has stopped and is not docketed
@@ -518,6 +527,10 @@ func (d Docketer) Build() (DocketBuild, error) {
 	listable, awaited := withoutAwaitedPublications(listable, now)
 	unlisted += awaited
 	listable = d.withoutRefusedUpdates(listable, byID, now)
+	// A repair or re-run decided and not yet carried out and checked, or
+	// refused, is being carried out, and stays on her list as that until it
+	// ends (beingCarriedOut).
+	carrying := beingCarriedOut(listable, byID, now)
 	open, closed := openDocket(listable, now)
 	// One live entry per stopped run. The repeats are folded here, where every
 	// docket anybody reads is built, rather than rewritten on the log — so the
@@ -529,7 +542,7 @@ func (d Docketer) Build() (DocketBuild, error) {
 	// Where a run a product decision is about stands now, which is what she
 	// decides between stopping it and letting it finish from.
 	joinProductDecisions(live, byID, now)
-	return DocketBuild{Entries: live, Waiting: waitingDocket(waiting, live), Added: added, Closed: closed + unlisted, Folded: len(open) - len(live),
+	return DocketBuild{Entries: live, Waiting: waitingDocket(waiting, live), CarryingOut: waitingDocket(carrying, live), Added: added, Closed: closed + unlisted, Folded: len(open) - len(live),
 		NotDocketed: missed}, errors.Join(problems...)
 }
 
@@ -660,7 +673,8 @@ func listableDocket(entries []triage.Entry, now time.Time) (listable, waiting []
 
 // waitingDocket is the waited stoppages folded one per run, less any run that
 // has an open entry: a run docketed again since somebody decided to wait on it
-// is a question again, and the open entry speaks for it.
+// is a question again, and the open entry speaks for it. The decisions being
+// carried out are folded beside the open entries the same way.
 func waitingDocket(waiting, open []triage.Entry) []triage.Entry {
 	if len(waiting) == 0 {
 		return nil
@@ -698,6 +712,45 @@ func harnessCarriesOut(decision string) bool {
 	default:
 		return false
 	}
+}
+
+// beingCarriedOut marks, and returns, each settled entry whose decision is a
+// repair or re-run the harness has neither carried out and checked nor refused:
+// the decision still stands by the shared rule (triage.DecisionStands, joined
+// onto the entry's counters), no re-run has been claimed against the entry, and
+// the run's record keeps no carry-out applied since the decision
+// (runstate.State.CarriedSince). A carry-out refused since the decision leaves
+// the entry undecided, carrying the refusal, so it is not among these; a
+// carry-out still recorded as carrying is, until its result is written.
+//
+// Until one of those ends it, the entry stays on the development manager's
+// list showing the decision as being carried out (stopped-runs-list design: an
+// entry leaves the list only once its decision is carried out and checked). An
+// entry whose item's record could not be read is left out of them, because
+// what its decision came to is not known.
+func beingCarriedOut(entries []triage.Entry, runs map[string]runstate.State, now time.Time) []triage.Entry {
+	var carrying []triage.Entry
+	for index := range entries {
+		entry := &entries[index]
+		if entry.Undecided(now) || entry.CountersProblem != "" {
+			continue
+		}
+		action, carried := runstate.CarriedAction(entry.Closed.Decision)
+		if !carried || !entry.Counters.DecisionStands() {
+			continue
+		}
+		if action == runstate.RecoverRerun && entry.Rerun != nil {
+			continue
+		}
+		if state, recorded := runs[entry.RunID]; recorded {
+			if request, found := state.CarriedSince(action, entry.Closed.ClosedAt); found && request.Outcome == runstate.RecoveryApplied {
+				continue
+			}
+		}
+		entry.CarryingOut = true
+		carrying = append(carrying, *entry)
+	}
+	return carrying
 }
 
 // openDocket separates the stoppages nobody has decided about from the ones a
