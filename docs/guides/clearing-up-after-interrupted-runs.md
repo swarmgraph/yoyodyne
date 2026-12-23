@@ -621,9 +621,15 @@ records a claim against the stoppage under
 and the claim counts as spent whatever the fresh run came to. The harness gives
 a claim back by itself only where it can prove the fresh run bought nothing —
 the run was refused before it was reserved, the environment refused it before
-any agent of it ran, or it ended before it took the work item, its tracker claim
-refused or never confirmed ([triage thresholds](configuration/triage-thresholds.md#triage-thresholds)
-says which). A fresh run that died after taking the item, while its worktree
+any agent of it ran, or it ended before it took the work item, failed,
+cancelled or out of time, its tracker claim refused or never confirmed
+([triage thresholds](configuration/triage-thresholds.md#triage-thresholds)
+says which). A re-run is counted as spent only once its fresh run holds the
+item. One decision has its claim given back that way for at most three fresh
+runs that never took the item; the third is given back too, and the harness
+then stops carrying the decision out until she records a new one
+([refused decisions](run-stops/causes-and-refusals.md#decisions-the-harness-refuses-to-carry-out),
+`claim-lost-repeatedly`). A fresh run that died after taking the item, while its worktree
 was being prepared, with nothing classifying why, is not provable that way, and
 neither is a give-back the harness tried and could not write. Such a claim stays
 spent, and her re-run decision reads as carried out by a run that did nothing.
@@ -665,10 +671,14 @@ What happens next is hers to decide and the harness's to carry out:
    record keeps every earlier give-back when it is claimed again.
 
 A give-back is refused, with nothing written, where no give-back decision
-stands on the claim, while the run the claim was spent on is still going, and
-where the item has been run again since by some other run — giving the claim
-back then would start the item a second time; the decision is then hers to
-change. `yoyo triage give-back` is also refused from any process the harness
+stands on the claim, while the run the claim was spent on is still going,
+where that run took the item and worked on it — a developer session ran, or its
+change was promoted or admitted to the merge queue — and where the item has
+been run again since by some other run — giving the claim back then would start
+the item a second time; the decision is then hers to change. A claim that names
+no fresh run, because the carry-out stopped before writing it, is held to the
+re-run of its stopped run that began after the claim was taken, where there is
+one. `yoyo triage give-back` is also refused from any process the harness
 launched for a role, including a shell an agent opened. Editing or deleting a
 file under `reruns/` by hand is never the recovery: a claim changed that way
 carries no account of who changed it or why, and the docket, the carry-out, and

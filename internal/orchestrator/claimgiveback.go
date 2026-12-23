@@ -59,6 +59,9 @@ type ClaimGiverRuns interface {
 	Load(runID string) (runstate.State, error)
 	Incomplete() ([]runstate.State, error)
 	Latest(workItemID string) (runstate.State, error)
+	// Runs is every run of one item, read to find the fresh run a claim that
+	// names none bought (boughtRun).
+	Runs(workItemID string) ([]runstate.State, error)
 }
 
 // ClaimGiverNotes writes the give-back onto the work item, where anybody reading
@@ -184,7 +187,13 @@ func (g ClaimGiver) giveBack(ctx context.Context, claim runstate.Rerun, by strin
 // going: a claim is given back for a run that bought nothing, and a run in
 // flight may yet buy something. A claim naming no fresh run is held to no run
 // of its item being in flight, because the run it started may not have been
-// recorded on it yet.
+// recorded on it yet, and to no run it bought having worked on the item.
+//
+// It also refuses a claim whose fresh run took the item and worked on it
+// (workedOnItem): that run carried the re-run out, and giving its claim back
+// would start the same work a second time beside what it did. A fresh run that
+// took the item and died before any agent of it ran, such as while its worktree
+// was being prepared, is the case a give-back exists for and is not refused.
 func (g ClaimGiver) spentRunEnded(claim runstate.Rerun) error {
 	if run := strings.TrimSpace(claim.RunID); run != "" {
 		state, err := g.Runs.Load(run)
@@ -193,6 +202,9 @@ func (g ClaimGiver) spentRunEnded(claim runstate.Rerun) error {
 		}
 		if !state.Status.Terminal() {
 			return fmt.Errorf("run %s, which the re-run claim of %s was spent on, is recorded as %s rather than ended, so its claim is not given back while it may still buy something; the decision stands and is carried out once it ends", run, claim.WorkItemID, state.Status)
+		}
+		if err := workedOnItemRefusal(claim, state); err != nil {
+			return err
 		}
 		// The claim goes back so the stopped work is run again. An item already run
 		// again since, by some other run, would be started a second time beside it.
@@ -214,7 +226,44 @@ func (g ClaimGiver) spentRunEnded(claim runstate.Rerun) error {
 			return fmt.Errorf("the re-run claim of %s names no fresh run and run %s of the item is in flight, so the claim may be that run's and is not given back; the decision stands and is carried out once it ends", claim.WorkItemID, state.RunID)
 		}
 	}
-	return nil
+	bought, found, err := g.boughtRun(claim)
+	if err != nil || !found {
+		return err
+	}
+	return workedOnItemRefusal(claim, bought)
+}
+
+// boughtRun finds the fresh run a claim that names none started: a re-run of
+// the claim's stopped run begun at or after the claim was taken. A carry-out
+// that died between starting that run and writing it on the claim leaves
+// exactly this, and the run is what the claim bought.
+func (g ClaimGiver) boughtRun(claim runstate.Rerun) (runstate.State, bool, error) {
+	runs, err := g.Runs.Runs(claim.WorkItemID)
+	if err != nil {
+		return runstate.State{}, false, fmt.Errorf("read the runs of %s to find the one the re-run claim started: %w", claim.WorkItemID, err)
+	}
+	for _, state := range runs {
+		if state.Selection != nil && state.Selection.RerunOf == claim.PriorRunID && !state.StartedAt.Before(claim.ClaimedAt) {
+			return state, true, nil
+		}
+	}
+	return runstate.State{}, false, nil
+}
+
+// workedOnItem reports a run that took its work item and went on to work on
+// it: a developer session ran, or its change was promoted or admitted to the
+// merge queue.
+func workedOnItem(state runstate.State) bool {
+	took := state.WorkItemClaimedAt != nil || strings.TrimSpace(state.WorktreePath) != ""
+	worked := strings.TrimSpace(state.ProviderSessionID) != "" || state.Integration != nil || state.MergeQueue != nil
+	return took && worked
+}
+
+func workedOnItemRefusal(claim runstate.Rerun, state runstate.State) error {
+	if !workedOnItem(state) {
+		return nil
+	}
+	return fmt.Errorf("run %s took %s and worked on it under the re-run claim of the stoppage of run %s, so the re-run was carried out and its claim is not given back: giving it back would start the same work a second time. The development manager decides about run %s itself instead", state.RunID, claim.WorkItemID, claim.PriorRunID, state.RunID)
 }
 
 func (g ClaimGiver) now() time.Time {

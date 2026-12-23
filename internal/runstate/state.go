@@ -6746,6 +6746,21 @@ func (s State) DiedBeforeClaiming() bool {
 		strings.TrimSpace(s.Failure) != ""
 }
 
+// EndedBeforeClaiming reports a run that ended without succeeding before it took
+// its work item: failed, cancelled or out of time, with no claim time and no
+// checkout. It is DiedBeforeClaiming widened to the run that was cancelled or
+// timed out on its way to the claim, such as a run whose tracker write marking
+// the item taken failed and that was then stopped. Such a run never held the
+// item, so a re-run claim spent on it bought nothing.
+func (s State) EndedBeforeClaiming() bool {
+	switch s.Status {
+	case StatusFailed, StatusCancelled, StatusTimedOut:
+	default:
+		return false
+	}
+	return s.WorkItemClaimedAt == nil && strings.TrimSpace(s.WorktreePath) == ""
+}
+
 // DiedInItsOwnProcess reports a run that failed inside its own process, handing
 // nobody a blocker and integrating nothing, with an account of what killed it.
 //

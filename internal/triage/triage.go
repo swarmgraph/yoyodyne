@@ -1352,6 +1352,16 @@ const (
 	// CarryOutRunGone is a decision naming a run whose record no longer exists,
 	// so there is nothing left for a re-run or a repair to start from.
 	CarryOutRunGone CarryOutCause = "run-gone"
+	// CarryOutMergeLanded is a re-run decided on a run recorded as merged, or one
+	// that failed while merging, whose commit the harness found on the target
+	// branch. The change has landed, so a fresh run would do the work again; what
+	// is left is finishing the merge.
+	CarryOutMergeLanded CarryOutCause = "merge-landed"
+	// CarryOutClaimLostRepeatedly is a re-run decision whose fresh runs ended
+	// before taking the item as many times as one decision allows. Each claim was
+	// given back, and the harness stops carrying the decision out until the
+	// development manager records a new one.
+	CarryOutClaimLostRepeatedly CarryOutCause = "claim-lost-repeatedly"
 )
 
 // CarryOutCauses is the closed list the record and the inventory share.
@@ -1359,7 +1369,7 @@ func CarryOutCauses() []CarryOutCause {
 	return []CarryOutCause{CarryOutWorktreeGone, CarryOutBranchGone, CarryOutHeadMoved,
 		CarryOutDecisionSuperseded, CarryOutDecisionMissing, CarryOutStoppageMissing,
 		CarryOutPublicationUnmakeable, CarryOutBackendUnavailable, CarryOutNoLongerApplies, CarryOutMergeDropped,
-		CarryOutCheckRerunsSpent, CarryOutItemClosed, CarryOutRunGone}
+		CarryOutCheckRerunsSpent, CarryOutItemClosed, CarryOutRunGone, CarryOutMergeLanded, CarryOutClaimLostRepeatedly}
 }
 
 // ClearsSayDecision reports a cause for which another re-run about the same run
@@ -1367,6 +1377,17 @@ func CarryOutCauses() []CarryOutCause {
 // names the decisions that apply and no general advice is added beside it.
 func (c CarryOutCause) ClearsSayDecision() bool {
 	return c == CarryOutItemClosed || c == CarryOutRunGone || c == CarryOutStoppageMissing
+}
+
+// KeepsRerunHold reports a cause whose refused re-run goes on holding its item
+// even where the stopped run left no branch or worktree. A change already on the
+// target branch is finished rather than to be started again, so a pull must not
+// start it; and a claim the tracker keeps refusing would have every ordinary
+// pull start a short run that loses it again, which the limit on give-backs is
+// there to stop. Each holds the item for the development manager's next
+// decision instead.
+func (c CarryOutCause) KeepsRerunHold() bool {
+	return c == CarryOutMergeLanded || c == CarryOutClaimLostRepeatedly
 }
 
 func (c CarryOutCause) Valid() bool {
