@@ -267,6 +267,10 @@ type CarryOut struct {
 	// without it leaves such a stoppage on the docket for her, which is what it
 	// was before yoyodyne-a0s.
 	Stalls CarryOutStalls
+	// HarnessActs takes the harness's own acts on the stops on the development
+	// manager's list while she is unavailable (harnessacts.go). Optional: a
+	// carry-out wired without it takes none, and every stop waits for her.
+	HarnessActs *HarnessActor
 	// Integrations finishes the merges the development manager asked for through
 	// run.recover (recoveryrequest.go). Optional: a carry-out wired without it
 	// leaves such a request on the run for `yoyo triage resume`.
@@ -1410,8 +1414,11 @@ func entryRun(entry triage.Entry, history func() ([]runstate.State, error)) (run
 // about the stoppage is hers to have carried out instead, so only an entry
 // nobody decided anything about is taken.
 func (c CarryOut) stallTask(entry triage.Entry, item outstandingItem) (CarryOutTask, bool, error) {
-	if c.Stalls == nil || !entry.HarnessContinuesStall {
+	if c.Stalls == nil {
 		return CarryOutTask{}, false, nil
+	}
+	if !entry.HarnessContinuesStall {
+		return c.harnessContinueTask(entry, item)
 	}
 	// A decision about an earlier stoppage may already have put this run back
 	// to work. It does not decide a later silent session in that repair; only a
@@ -1433,6 +1440,40 @@ func (c CarryOut) stallTask(entry triage.Entry, item outstandingItem) (CarryOutT
 		DocketKey:  entry.Key,
 		Decision:   DecisionContinueStall,
 		Reason:     "the harness stopped this run's AI session itself, because it went silent or its total budget ran out, and continues the run itself once",
+	}, true, nil
+}
+
+// harnessContinueTask reports the harness's own run.recover continue of an
+// ended run, asked while the development manager was unavailable, that the
+// work session has still to take up (runstate.HarnessContinueOutstanding). It
+// is carried out by the same continuation a silent session's is, spending
+// nothing. A decision she recorded about the stop after the request was made is
+// hers to have carried out instead.
+func (c CarryOut) harnessContinueTask(entry triage.Entry, item outstandingItem) (CarryOutTask, bool, error) {
+	if item.history == nil {
+		return CarryOutTask{}, false, nil
+	}
+	state, found, err := entryRun(entry, item.history)
+	if err != nil || !found {
+		return CarryOutTask{}, false, err
+	}
+	asked, outstanding := state.HarnessContinueOutstanding()
+	if !outstanding {
+		return CarryOutTask{}, false, nil
+	}
+	standing, decided, err := item.standingAbout(entry.RunID, entry.WorkItemID)
+	if err != nil {
+		return CarryOutTask{}, false, err
+	}
+	if decision := standing.TriageDecision(); decided && !decision.InFlight() && decision.DecidedAt.After(asked.RequestedAt) {
+		return CarryOutTask{}, false, nil
+	}
+	return CarryOutTask{
+		WorkItemID: entry.WorkItemID,
+		RunID:      entry.RunID,
+		DocketKey:  entry.Key,
+		Decision:   DecisionContinueStall,
+		Reason:     "the harness asked on its own, while the development manager was unavailable, to continue this run whose stop was outside the work once its cause cleared, and continues it itself once",
 	}, true, nil
 }
 

@@ -1,0 +1,350 @@
+package orchestrator
+
+// The harness's own acts on a stop while the development manager is
+// unavailable (docs/designs/forward-progress.md, point 4). On each pull the
+// watch loop asks HarnessActor.Act: it takes a fresh health observation, and
+// only where that observation finds her unavailable does it look at the stops
+// on her list. For each it lets runstate.ChooseHarnessAct pick the one act, if
+// any, within the bounds, sends that act through run.recover with the harness
+// named and the time she became unavailable, and checks it with run.verify.
+//
+// It never repairs, reruns, gives an item back, raises a limit, cancels a run,
+// or lifts a hold or the operator's pause. A continue it asks for is taken up
+// by the carry-out of recorded decisions as a silent session's continuation is
+// (stallcontinue.go, harnessContinueTask); a finish of the merge by the same
+// carry-out's finish of a merge asked for through run.recover.
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/runinspect"
+	"github.com/mason-bryant/yoyodyne/internal/runrecover"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
+)
+
+// HarnessObservation is what the acts read of one health observation: its
+// identity and time, which every act is bound to, the development manager's
+// availability as it found it, and whether every copy of the harness is on the
+// newest build.
+type HarnessObservation struct {
+	ID          string
+	ObservedAt  time.Time
+	Unavailable bool
+	Since       time.Time
+	// NewBuildRunning is no copy of the harness found on an old build.
+	NewBuildRunning bool
+	// Problem is why no observation could be taken, where none was.
+	Problem string
+}
+
+// HarnessRecoverer is run.recover as the harness's own acts use it; it is
+// satisfied by runrecover.Recoverer.
+type HarnessRecoverer interface {
+	RecoverFor(ctx context.Context, requester runrecover.Requester, request runrecover.Request) runrecover.Result
+	VerifyHarnessAct(ctx context.Context, runID, requestID string) runinspect.Verification
+}
+
+// HarnessActor takes the harness's own acts on the stops on the development
+// manager's list while she is unavailable.
+type HarnessActor struct {
+	Docket CarryOutDocket
+	Runs   interface {
+		Recorded() ([]runstate.State, error)
+	}
+	Claims interface {
+		List() ([]runstate.Rerun, error)
+	}
+	// Observe takes and keeps a fresh health observation.
+	Observe func(ctx context.Context) HarnessObservation
+	// Passes is the record of recurring passes. Optional: where it is wired,
+	// no observation is taken while the development manager's latest pass
+	// completed within the hour, since every reason she counts as unavailable
+	// needs her latest pass overdue or not completing (mayBeUnavailable).
+	Passes interface {
+		List() ([]runstate.Sweep, []runstate.UnreadableSweep, error)
+	}
+	// Causes says whether a stop's cause has demonstrably cleared.
+	Causes HarnessCauses
+	// OnTarget reads whether the run's commit is on its target branch, read as
+	// the act is decided.
+	OnTarget func(ctx context.Context, state runstate.State) (bool, error)
+	// Finishable is the recovery tool's rule for finishing a merge
+	// (RecoveryFinishable).
+	Finishable func(runstate.State) error
+	Recover    HarnessRecoverer
+	// PerHour is execution.harness_recovery_per_hour in force.
+	PerHour int
+	Clock   execution.Clock
+}
+
+// HarnessActTaken is one act the harness sent, and what became of it.
+type HarnessActTaken struct {
+	RunID      string                  `json:"run_id"`
+	WorkItemID string                  `json:"work_item_id"`
+	Act        runstate.HarnessAct     `json:"act"`
+	Request    string                  `json:"request"`
+	Says       string                  `json:"says"`
+	Outcome    runrecover.Outcome      `json:"outcome"`
+	Result     string                  `json:"result"`
+	Verified   runinspect.Verdict      `json:"verified,omitempty"`
+	Action     runstate.RecoveryAction `json:"action"`
+}
+
+func (a HarnessActor) now() time.Time {
+	if a.Clock == nil {
+		return execution.RealClock{}.Now().UTC()
+	}
+	return a.Clock.Now().UTC()
+}
+
+// Act takes the observation and every act it allows. While the development
+// manager is available it sends nothing.
+func (a HarnessActor) Act(ctx context.Context) ([]HarnessActTaken, error) {
+	if a.Observe == nil || a.Docket == nil || a.Runs == nil || a.Recover == nil {
+		return nil, errors.New("the harness's own acts on a stop need an observation, the list of stopped runs, the run records and run.recover wired")
+	}
+	if a.Passes != nil {
+		if passes, _, err := a.Passes.List(); err == nil && !mayBeUnavailable(passes, a.now()) {
+			return nil, nil
+		}
+	}
+	observation := a.Observe(ctx)
+	if observation.ID == "" {
+		return nil, fmt.Errorf("no health observation could be taken, so the harness took no act of its own: %s", nonEmpty(observation.Problem, "nothing was said"))
+	}
+	if !observation.Unavailable {
+		return nil, nil
+	}
+	entries, err := a.Docket.List()
+	if err != nil {
+		return nil, fmt.Errorf("read the list of stopped runs: %w", err)
+	}
+	runs, err := a.Runs.Recorded()
+	if err != nil {
+		return nil, fmt.Errorf("read the run records: %w", err)
+	}
+	var claims []runstate.Rerun
+	if a.Claims != nil {
+		if claims, err = a.Claims.List(); err != nil {
+			return nil, fmt.Errorf("read the re-run claims: %w", err)
+		}
+	}
+	byID := make(map[string]runstate.State, len(runs))
+	for _, run := range runs {
+		byID[run.RunID] = run
+	}
+	var taken []HarnessActTaken
+	var problems []error
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		if entry.Closed != nil || (entry.Class != triage.ClassStoppedRun && entry.Class != triage.ClassPublication) || seen[entry.RunID] {
+			continue
+		}
+		seen[entry.RunID] = true
+		state, found := byID[entry.RunID]
+		if !found || !state.Status.Terminal() {
+			continue
+		}
+		stop, stopped := state.LatestStop()
+		if !stopped {
+			continue
+		}
+		// A stop she has already decided is hers to have carried out.
+		if _, decided := state.StopDecisionOf(stop); decided {
+			continue
+		}
+		act, err := a.actOn(ctx, observation, state, stop, runs, claims)
+		if err != nil {
+			problems = append(problems, err)
+		}
+		if act != nil {
+			taken = append(taken, *act)
+		}
+	}
+	return taken, errors.Join(problems...)
+}
+
+func (a HarnessActor) actOn(ctx context.Context, observation HarnessObservation, state runstate.State, stop runstate.RunStop, runs []runstate.State, claims []runstate.Rerun) (*HarnessActTaken, error) {
+	now := a.now()
+	in := runstate.HarnessActInputs{Unavailable: true, Run: state, ProductRuns: runs, PerHour: a.PerHour, Now: now}
+	for _, run := range runs {
+		if run.WorkItemID == state.WorkItemID {
+			in.ItemRuns = append(in.ItemRuns, run)
+		}
+	}
+	for _, claim := range claims {
+		if claim.WorkItemID == state.WorkItemID {
+			in.Claims = append(in.Claims, claim)
+		}
+	}
+	if a.Finishable != nil && a.Finishable(state) == nil {
+		in.FinishMergeAccepted = true
+		if a.OnTarget != nil {
+			onTarget, err := a.OnTarget(ctx, state)
+			if err != nil {
+				return nil, fmt.Errorf("read whether run %s's commit is on its target branch: %w", state.RunID, err)
+			}
+			in.CommitOnTarget = onTarget
+		}
+	} else if runstate.HarnessContinuable(state) == "" {
+		in.CauseCleared, _ = a.Causes.Cleared(observation, state, now)
+	}
+	choice := runstate.ChooseHarnessAct(in)
+	if choice.Act == runstate.HarnessNoAct {
+		return nil, nil
+	}
+	request := runrecover.Request{
+		ID: harnessRequestID(state.RunID, stop, choice.Act), Run: state.RunID, Observation: observation.ID,
+		ExpectStatus: state.Status, ExpectPhase: state.Phase, Stop: &runrecover.Stop{Attempt: stop.Attempt, At: stop.StoppedAt},
+		Action: choice.Act.RecoveryAction(), Reason: oneline.Bound(choice.Says, runrecover.MaxTextBytes),
+	}
+	if choice.Act == runstate.HarnessKeepListed {
+		request.Hold = &runrecover.HoldRequest{
+			Owner:      domain.RoleDevelopmentManager,
+			NextAction: "decide this stop when you are back; the harness took no other act on it",
+			FollowUp:   "the stop stays on your list until you decide it",
+		}
+	}
+	acting := &runstate.HarnessActing{Since: observation.Since}
+	result := a.Recover.RecoverFor(ctx, runrecover.Requester{Role: domain.RoleDevelopmentManager, Harness: acting}, request)
+	act := &HarnessActTaken{RunID: state.RunID, WorkItemID: state.WorkItemID, Act: choice.Act, Request: request.ID, Says: choice.Says,
+		Outcome: result.Outcome, Result: result.Says, Action: request.Action}
+	if result.Outcome == runrecover.Applied && !result.Repeat {
+		act.Verified = a.Recover.VerifyHarnessAct(ctx, state.RunID, request.ID).Verdict
+	}
+	return act, nil
+}
+
+// mayBeUnavailable is false only where the development manager's latest pass
+// completed within the hour, which no reason she counts as unavailable allows
+// for long: an overdue pass is at least an hour overdue, three passes in a row
+// not completing leave her latest not completed, and an endpoint refusing every
+// call stops her next pass completing. It decides nothing; the observation does.
+func mayBeUnavailable(passes []runstate.Sweep, now time.Time) bool {
+	var latest *runstate.Sweep
+	for index := range passes {
+		pass := passes[index]
+		if pass.Role != domain.RoleDevelopmentManager || pass.IsSkip() {
+			continue
+		}
+		if latest == nil || pass.StartedAt.After(latest.StartedAt) {
+			latest = &passes[index]
+		}
+	}
+	if latest == nil || latest.Unfinished() {
+		return true
+	}
+	return now.Sub(runstate.LastCompletedPassEnd(passes, domain.RoleDevelopmentManager)) >= time.Hour
+}
+
+// harnessRequestID is the one identifier an act of the harness's own on one
+// stop is sent under, so a send whose answer was lost is answered from the
+// record rather than made again.
+func harnessRequestID(runID string, stop runstate.RunStop, act runstate.HarnessAct) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s", runID, stop.Attempt, stop.StoppedAt.UTC().Format(time.RFC3339Nano), act)))
+	return "harness-" + string(act) + "-" + hex.EncodeToString(sum[:])[:24]
+}
+
+// HarnessCauses says whether the cause of a stop outside the work has
+// demonstrably cleared, from the harness's own records and the observation the
+// act is bound to:
+//
+//   - a usage limit, or an account the provider refused, once no refusal the
+//     provider recorded still stands;
+//   - a provider that could not be reached, or a session that ended after its
+//     retries, once no provider outage stands;
+//   - a restart onto a new build, once the observation finds no copy of the
+//     harness on an old build.
+//
+// A cause with an environment check of its own is cleared only by that check,
+// which is not read here, so such a stop is kept listed for her.
+type HarnessCauses struct {
+	UsageLimits interface {
+		List() ([]runstate.UsageLimitExhaustion, error)
+	}
+	Outages interface {
+		Standing() (runstate.ProviderOutage, bool, error)
+	}
+	UnknownResetPause time.Duration
+}
+
+// Cleared answers whether the run's latest stop's cause has cleared, and why
+// not where it has not.
+func (c HarnessCauses) Cleared(observation HarnessObservation, state runstate.State, now time.Time) (bool, string) {
+	stop, _ := state.LatestStop()
+	switch stop.Reason {
+	case runstate.StopUsagePause, runstate.StopDeveloperAccount, runstate.StopReviewAccount:
+		if c.UsageLimits == nil {
+			return false, "what the provider has refused is not wired to be read"
+		}
+		refusals, err := c.UsageLimits.List()
+		if err != nil {
+			return false, fmt.Sprintf("what the provider has refused could not be read: %v", err)
+		}
+		for _, refusal := range refusals {
+			if refusal.WindowClosed(now, c.UnknownResetPause) {
+				return false, "a usage limit the provider named has not reset yet"
+			}
+		}
+		return c.noOutage()
+	case runstate.StopProvider, runstate.StopRelaunchBudget:
+		return c.noOutage()
+	case runstate.StopRedeploy:
+		if !observation.NewBuildRunning {
+			return false, "a copy of the harness is still on an old build"
+		}
+		return true, ""
+	}
+	return false, fmt.Sprintf("nothing the harness reads shows the cause of a %s stop has cleared", stop.Reason)
+}
+
+func (c HarnessCauses) noOutage() (bool, string) {
+	if c.Outages == nil {
+		return false, "whether the provider answers is not wired to be read"
+	}
+	outage, standing, err := c.Outages.Standing()
+	switch {
+	case err != nil:
+		return false, fmt.Sprintf("whether the provider answers could not be read: %v", err)
+	case standing:
+		return false, strings.TrimSpace(outage.Says())
+	}
+	return true, ""
+}
+
+// ScheduleHarnessActs takes the harness's own acts on the stops on the
+// development manager's list while she is unavailable. A ScheduleCarryOut that
+// also satisfies it has them taken on every pull; it is satisfied by *CarryOut.
+type ScheduleHarnessActs interface {
+	CarryHarnessActs(ctx context.Context) ([]HarnessActTaken, error)
+}
+
+// CarryHarnessActs is HarnessActs.Act, or nothing where none is wired.
+func (c CarryOut) CarryHarnessActs(ctx context.Context) ([]HarnessActTaken, error) {
+	if c.HarnessActs == nil {
+		return nil, nil
+	}
+	return c.HarnessActs.Act(ctx)
+}
+
+func (s Scheduler) carryOutHarnessActs(ctx context.Context, schedule *Schedule, pull Pull) {
+	acts, takes := pull.CarryOut.(ScheduleHarnessActs)
+	if pull.CarryOut == nil || !takes {
+		return
+	}
+	taken, err := acts.CarryHarnessActs(ctx)
+	schedule.HarnessActs = append(schedule.HarnessActs, taken...)
+	if err != nil {
+		schedule.CarryOutProblem = joinProblem(schedule.CarryOutProblem, fmt.Sprintf("the harness's own acts on stops while the development manager is unavailable were not all taken on this pull: %v", err))
+	}
+}

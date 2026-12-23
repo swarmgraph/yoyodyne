@@ -3727,6 +3727,13 @@ type RepairContinuation struct {
 	// MaxHarnessStallContinuations times for one run. It spends no grant, so it
 	// records none, and it is always a stall.
 	ByHarness bool `json:"by_harness,omitempty"`
+	// RecoveryRequest names the request of the harness's own, made through
+	// run.recover while the development manager was unavailable, that this
+	// continuation carries out (HarnessContinueOutstanding). That request is
+	// already counted as the harness's one act on the stop, so this
+	// continuation is not counted again (ActsOnStops). Empty on a continuation
+	// of a silent session.
+	RecoveryRequest string `json:"recovery_request,omitempty"`
 	// FreshSession says this decided repair starts a fresh developer session on
 	// the preserved change, because the run recorded none to re-enter, and is why
 	// it recorded none. Empty on every continuation that re-enters a session. It

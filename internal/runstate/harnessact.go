@@ -29,6 +29,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 // HarnessActing marks a recovery request the harness made on its own while the
@@ -345,4 +347,53 @@ func (u RecordHarnessVerified) apply(state *State) (bool, error) {
 		return true, nil
 	}
 	return false, fmt.Errorf("run %s records no request %s", state.RunID, u.RequestID)
+}
+
+// HarnessContinueOutstanding is the harness's own continue of this ended run
+// that the work session has still to take up, and whether there is one: the
+// run has ended, its record asks to be continued by a request the harness made
+// on its own, that request was applied, and the run is still one the harness
+// continues (HarnessContinuable) at a step the pipeline takes a run up at, with
+// the branch, worktree and developer session it is continued in. The work
+// session takes it up as it takes up a run whose AI session went silent
+// (internal/orchestrator's stallcontinue.go).
+func (s State) HarnessContinueOutstanding() (RecoveryRequest, bool) {
+	if !s.Status.Terminal() || !s.RecoveryContinuationOutstanding(RecoverContinue) {
+		return RecoveryRequest{}, false
+	}
+	request, found := s.RecoveryRequest(s.RecoveryContinuation.RequestID)
+	if !found || request.Harness == nil || request.Outcome != RecoveryApplied || HarnessContinuable(s) != "" {
+		return RecoveryRequest{}, false
+	}
+	switch s.Phase {
+	case PhaseDeveloping, PhaseChecking, PhaseReviewing:
+	default:
+		return RecoveryRequest{}, false
+	}
+	if s.WorktreePath == "" || s.Branch == "" || s.BaseCommit == "" || s.TargetBranch == "" || s.WorktreeRemoved || s.BranchRemoved ||
+		strings.TrimSpace(s.ProviderSessionID) == "" {
+		return RecoveryRequest{}, false
+	}
+	return request, true
+}
+
+// LastCompletedPassEnd is when the role's latest completed pass ended, or the
+// zero time where none has. A firing skipped because nothing had changed is not
+// a completed pass, and neither is one that ended without completing, as the
+// reading of whether a role is unavailable counts them.
+func LastCompletedPassEnd(passes []Sweep, role domain.AgentRole) time.Time {
+	var end time.Time
+	for _, pass := range passes {
+		if pass.Role != role || pass.IsSkip() || pass.Unfinished() {
+			continue
+		}
+		ended := pass.EndedAt
+		if ended.IsZero() {
+			ended = pass.StartedAt
+		}
+		if ended.After(end) {
+			end = ended
+		}
+	}
+	return end
 }
