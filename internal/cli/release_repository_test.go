@@ -201,6 +201,73 @@ func TestTheReleaseWorkflowPublishesTheCuratedNotesAlone(t *testing.T) {
 	}
 }
 
+// TestTheReleaseWorkflowRunsEveryCheckBeforePublishing holds the release
+// workflow to running every target the Makefile's `check` names, each in a job
+// the publishing job waits on. The checks run as jobs side by side rather than
+// as one `make check` step in the publishing job, because run one after another
+// they outgrew that job's time limit and no page was published; this is what
+// keeps the split from dropping one of them on the way.
+func TestTheReleaseWorkflowRunsEveryCheckBeforePublishing(t *testing.T) {
+	t.Parallel()
+
+	match := regexp.MustCompile(`(?m)^check:(.*)$`).FindStringSubmatch(releaseFileText(t, "../../Makefile"))
+	if match == nil {
+		t.Fatal("the Makefile has no check target for this test to compare the release workflow with")
+	}
+	targets := strings.Fields(match[1])
+	if len(targets) == 0 {
+		t.Fatal("the Makefile's check target names nothing")
+	}
+
+	jobs := workflowJobs(releaseFileText(t, releaseWorkflowPath))
+	release, ok := jobs["release"]
+	if !ok {
+		t.Fatalf("%s has no job named release for this test to read", releaseWorkflowPath)
+	}
+	if !strings.Contains(release, "gh release create") {
+		t.Fatalf("%s's release job no longer publishes, so which checks it waits on cannot be held here", releaseWorkflowPath)
+	}
+	needsMatch := regexp.MustCompile(`(?m)^    needs: \[([^\]]*)\]$`).FindStringSubmatch(release)
+	if needsMatch == nil {
+		t.Fatalf("%s's release job waits on no job, so it can publish before any check has passed", releaseWorkflowPath)
+	}
+	for _, target := range targets {
+		run := regexp.MustCompile(`(?m)^\s+run: make ` + regexp.QuoteMeta(target) + `$`)
+		found := false
+		for _, name := range strings.Split(needsMatch[1], ",") {
+			if run.MatchString(jobs[strings.TrimSpace(name)]) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s runs `make %s` in no job its release job waits on, so a release can be published without the check `make check` runs", releaseWorkflowPath, target)
+		}
+	}
+}
+
+// workflowJobs splits a GitHub workflow's jobs section into each job's text,
+// keyed by the job's name. A job is a line indented two spaces under `jobs:`
+// and runs to the next such line.
+func workflowJobs(workflow string) map[string]string {
+	jobs := map[string]string{}
+	_, section, found := strings.Cut(workflow, "\njobs:\n")
+	if !found {
+		return jobs
+	}
+	name := regexp.MustCompile(`^  ([A-Za-z0-9_-]+):$`)
+	current := ""
+	for _, line := range strings.Split(section, "\n") {
+		if m := name.FindStringSubmatch(line); m != nil {
+			current = m[1]
+			continue
+		}
+		if current != "" {
+			jobs[current] += line + "\n"
+		}
+	}
+	return jobs
+}
+
 // releaseFileText reads one file of this checkout, reached from the package the
 // test lives in.
 func releaseFileText(t *testing.T, path string) string {

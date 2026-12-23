@@ -126,7 +126,8 @@ that package lands or the check limit returns to thirty minutes, and a
 package that grows until it needs more than the check limit allows is a
 package to split, not a figure to raise again. GitHub's `test` and `race` jobs
 are held above it the other way: each job's `timeout-minutes` in
-`.github/workflows/ci.yml` is at least the figure plus five minutes to check
+`.github/workflows/ci.yml`, and in the jobs of the same names that
+`.github/workflows/release.yml` runs before it publishes a tag, is at least the figure plus five minutes to check
 out and set up Go, because a job cancelled while a package is inside its own
 limit leaves a log naming no failing test.
 `internal/cli/ci_job_limits_repository_test.go` fails when either job falls
