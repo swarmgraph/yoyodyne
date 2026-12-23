@@ -297,6 +297,54 @@ func (s State) StopDecisionOf(stop RunStop) (RecordedStopDecision, bool) {
 	return RecordedStopDecision{}, false
 }
 
+// keepsUnsettledListedStop reports a run whose record keeps a marked stop
+// (RunStop.Listed) that no decision on the record settles for good. It is the
+// one rule for the run index's field naming runs whose stops the development
+// manager's list finds from the record (runIndexEntry.ListedStops), so a run
+// settled for good drops out of what the listing reads
+// (docs/designs/stopped-runs-decisions.md, section 6, point 1).
+func (s State) keepsUnsettledListedStop() bool {
+	return slices.ContainsFunc(s.Stops, func(stop RunStop) bool { return stop.Listed && !s.stopSettledForGood(stop) })
+}
+
+// stopSettledForGood reports a stop that a decision on the run's record settles
+// for good, so that nothing can put it back on the list and nothing about it is
+// left for the harness to carry out:
+//
+//   - her retry or retirement of a document run, bound to a publication dated no
+//     earlier than the stop (State.DocumentDecisionSettles), which is carried
+//     out as it is recorded;
+//   - a closure the harness made of the stop that holds with no end: the harness
+//     settling or taking the stop on is the last word about it;
+//   - a role's decision that holds with no end, about a stop the run has made a
+//     later stop after, which is how the record shows the decision was carried
+//     out.
+//
+// A wait never settles for good, because it lapses or ends when the work it
+// names lands, nor does any closure that holds only until a moment or holds
+// nothing. A role's decision about the run's latest stop does not either, even
+// where it holds: the harness finds the decisions it carries out, a repair, a
+// re-run, a re-arm or a finished merge, by walking the list, so the run stays
+// named until the harness has acted and recorded so.
+func (s State) stopSettledForGood(stop RunStop) bool {
+	if s.Document != nil && s.DocumentDecision != nil && s.DocumentDecisionSettles(stop.StoppedAt) {
+		return true
+	}
+	decision, decided := s.StopDecisionOf(stop)
+	if !decided || strings.TrimSpace(decision.Decision) == TriageDecisionWait {
+		return false
+	}
+	closure := decision.closure()
+	if !closure.RevisitAfter.IsZero() || !closure.Holds(closure.ClosedAt) {
+		return false
+	}
+	if decision.Harness {
+		return true
+	}
+	latest, stopped := s.LatestStop()
+	return stopped && latest.StoppedAt.After(stop.StoppedAt)
+}
+
 // closedOnRunRecord closes an entry listed from a run's record for one of its
 // stops by the decision the run's own record keeps about that stop, which
 // stands ahead of anything the docket's decision log says about it, as it does
@@ -306,7 +354,14 @@ func (s State) StopDecisionOf(stop RunStop) (RecordedStopDecision, bool) {
 // An entry of the run that is about no stop, such as its unfinished
 // publication, is closed by her decision on the run's latest stop
 // (closedByRoleDecision).
+//
+// An entry of a document run is closed by her retry or retirement of the run,
+// recorded on its record, where that decision is bound to the publication the
+// entry is about (closedByDocumentDecision).
 func closedOnRunRecord(entry *triage.Entry, state State, productID domain.ProductID) {
+	if closedByDocumentDecision(entry, state, productID) {
+		return
+	}
 	// An entry about a stop is answered by a decision about that stop. Any other
 	// entry of the run, such as its unfinished publication, is settled on its
 	// own: by the publication, or by a decision of hers about the run.
@@ -354,6 +409,40 @@ func closedByRoleDecision(entry *triage.Entry, state State, productID domain.Pro
 		return
 	}
 	closeEntryBy(entry, decision, state, productID)
+}
+
+// closedByDocumentDecision closes an entry of a document run by the development
+// manager's retry or retirement of the run, where the decision is bound to the
+// publication the entry is dated from (State.DocumentDecisionSettles), and
+// reports whether the decision settles the entry. The entry is joined to the
+// decision by that date and not by its key, so the escalation the reviewer
+// raised on the same stop, which the record lists under a key of its own, is
+// settled with the stopped run's entry rather than coming back as undecided
+// (docs/designs/stopped-runs-decisions.md, section 6, point 3). A closure the
+// decision log already joined to the entry, which is the same decision written
+// there before, is left where it is; so is any later closure there that holds.
+func closedByDocumentDecision(entry *triage.Entry, state State, productID domain.ProductID) bool {
+	if state.Document == nil || state.DocumentDecision == nil || entry.Class == triage.ClassProductDecision {
+		return false
+	}
+	at := entry.RecordedAt
+	if entry.Stop != nil {
+		at = entry.Stop.StoppedAt
+	}
+	if !state.DocumentDecisionSettles(at) {
+		return false
+	}
+	if entry.Closed != nil && !entry.Closed.ClosedAt.Before(state.DocumentDecision.DecidedAt) && entry.Closed.Holds(entry.Closed.ClosedAt) {
+		return true
+	}
+	closed := state.DocumentDecision.closure()
+	closed.SchemaVersion = triage.ClosureSchemaVersion
+	closed.Key = entry.Key
+	closed.ProductID = productID
+	closed.RunID = state.RunID
+	closed.WorkItemID = state.WorkItemID
+	entry.Closed = &closed
+	return true
 }
 
 // closeEntryBy puts a decision kept on the run's record on the entry it closes.

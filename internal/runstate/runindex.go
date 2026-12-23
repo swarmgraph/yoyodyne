@@ -76,7 +76,11 @@ const (
 	// DocumentListed flag and each document run's write (DocumentWrite) for the
 	// same reason: an older index never flagged the document runs the list finds
 	// from the record, nor said which run is the latest of a document's writes.
-	runIndexVersion = 16
+	// Format 17 narrowed the ListedStops flag to runs keeping a marked stop that
+	// no decision on the record settles for good: an older index names runs
+	// settled for good, which the listing would go on reading, so it is rebuilt
+	// rather than trusted.
+	runIndexVersion = 17
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -149,22 +153,31 @@ type runIndexEntry struct {
 	// hold it.
 	EndedAt time.Time `json:"ended_at,omitzero"`
 	// ListedStops is a run whose record keeps at least one stop carrying the
-	// mark that it is listed from the record (RunStop.Listed), which the
+	// mark that it is listed from the record (RunStop.Listed) that no decision
+	// on the record settles for good (State.keepsUnsettledListedStop), which the
 	// development manager's list reads to find runs no docket line names
-	// (Store.RunsWithListedStops). A recorded stop is never changed or dropped
-	// but past MaxRunStops, so once set it stays set. Format 13 did not hold it.
+	// (Store.runsForTheDocket). A run whose latest decision is a wait stays
+	// named. Because a later stop or a new decision can set it again, it is kept
+	// as InFlight and Outstanding are: wider than the record during a write,
+	// exact after it. Format 13 did not hold it, and format 16 held it for every
+	// run keeping a marked stop, settled or not.
 	ListedStops bool `json:"listed_stops,omitempty"`
 	// Publication is a run whose record alone says its publication may be on the
 	// development manager's list (publicationMayBeListed), which the list reads
 	// to find runs no docket line names (Store.runsForTheDocket). Unlike
 	// ListedStops it clears once the record says the publication is finished, so
 	// it is kept as InFlight and Outstanding are: wider than the record during a
-	// write, exact after it. Format 14 did not hold it.
+	// write, exact after it. Format 14 did not hold it. It is narrowed as
+	// ListedStops is, to a publication no decision on the record settles for
+	// good, and no decision there does yet: her decisions about a publication
+	// are carried out by the harness finding them on the list, and its own
+	// closures of one are the decision log's.
 	Publication bool `json:"publication,omitempty"`
 	// DocumentListed is a document run whose record alone says the development
 	// manager's list may show it (DocumentMayBeListed). Like Publication it
 	// clears once the record says the publication finished or was handed back,
-	// and is kept as Publication is. Format 15 did not hold it.
+	// or once her retry or retirement of the run is recorded, which settles it
+	// for good, and is kept as Publication is. Format 15 did not hold it.
 	DocumentListed bool `json:"document_listed,omitempty"`
 	// DocumentWrite is which write of which conversation a document run lands,
 	// its turn and attempt, and whether it landed, which the list reads from the
@@ -227,7 +240,7 @@ func runIndexEntryOf(state State) runIndexEntry {
 		DesignPieces:  state.DesignPiecesWaiting(),
 		Answers:       answersOf(state),
 		EndedAt:       endedAtOf(state),
-		ListedStops:   state.earliestListedStop() >= 0,
+		ListedStops:   state.keepsUnsettledListedStop(),
 		Publication:   publicationMayBeListed(state),
 		// The one rule for both is DocumentMayBeListed.
 		DocumentListed: DocumentMayBeListed(state),
@@ -367,7 +380,7 @@ type unreadableRun struct {
 	// ListedStops is a record whose stops, decoded on their own, still show one
 	// carrying the mark that it is listed from the record, so the development
 	// manager's list names the run as unreadable rather than dropping it
-	// (Store.RunsWithListedStops).
+	// (Store.runsForTheDocket).
 	ListedStops bool `json:"listed_stops,omitempty"`
 	// Publication is a record the index named for its publication
 	// (runIndexEntry.Publication) before it stopped reading, or whose merge

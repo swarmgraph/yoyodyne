@@ -197,8 +197,8 @@ func TestADecidedRerunEndingWithNoBlockerIsMarkedAndListed(t *testing.T) {
 }
 
 // A run stopped on her request carries the request on its stop, is listed with
-// no line showing who asked and why, and shows as settled by the closure
-// written for it alone.
+// no line showing who asked and why, and once the closure written for it alone
+// settles it for good, leaves the list.
 func TestARunStoppedOnHerRequestCarriesItOnItsStopAndIsListedWithNoLine(t *testing.T) {
 	t.Parallel()
 	asked := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
@@ -235,9 +235,14 @@ func TestARunStoppedOnHerRequestCarriesItOnItsStopAndIsListedWithNoLine(t *testi
 	if lines, err := run.docket.Lines(); err != nil || len(lines) != 0 {
 		t.Fatalf("Lines() = %+v, %v; want no line written", lines, err)
 	}
-	entries = stopsOf(run.list(t, at.Add(time.Hour)), run.state.RunID)
-	if len(entries) != 1 || entries[0].Closed == nil || entries[0].Closed.Decision != TriageDecisionStop {
-		t.Fatalf("listed = %+v, want the stop settled by her decision", entries)
+	// The closure settles the stop for good, so it is on the run's record and the
+	// run leaves what the listing reads.
+	settled := reload(t, run.runs, run.state.RunID)
+	if decided, found := settled.StopDecisionOf(stop); !found || decided.Decision != TriageDecisionStop || !decided.Harness {
+		t.Fatalf("decision on the stop = %+v (found %t), want the closure on the run's record", decided, found)
+	}
+	if entries = stopsOf(run.list(t, at.Add(time.Hour)), run.state.RunID); len(entries) != 0 {
+		t.Fatalf("listed = %+v, want a stop settled for good off the list", entries)
 	}
 }
 
