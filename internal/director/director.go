@@ -38,14 +38,22 @@ const DirectoryName = "director"
 const ConfigFile = "config.yaml"
 
 // ReadLimit is how long one factory's status command may take before the
-// factory is shown as not readable.
-const ReadLimit = 30 * time.Second
+// factory is shown as not readable. It is a few minutes because a healthy
+// factory with a long history can spend well over a minute of processor time
+// answering `yoyo status --json`, and a slow answer is not a fault
+// (docs/designs/director.md, section 12).
+const ReadLimit = 5 * time.Minute
 
 // TreeReadLimit is how long one factory's `yoyo document tree` may take
-// before its tree is shown as not readable: twice a status read's, because
-// the tree check reads the history folder from Git
-// (docs/designs/director.md, section 13).
-const TreeReadLimit = 2 * ReadLimit
+// before its tree is shown as not readable. It is the same few minutes as a
+// status read: the tree check reads the history folder from Git, and a factory
+// slow to answer its status is slow to answer this too.
+const TreeReadLimit = ReadLimit
+
+// StillEvery is how long a factory's read runs before the reader says it is
+// still being read, and how often it says so again while the read goes on.
+// The other factories are read meanwhile.
+const StillEvery = 30 * time.Second
 
 // ReadsAtOnce is how many factories are read at the same time.
 const ReadsAtOnce = 4
@@ -218,6 +226,18 @@ type Reader struct {
 	Limit     time.Duration
 	TreeLimit time.Duration
 	AtOnce    int
+	// Still, where set, is told which factories are still being read once a
+	// read has run StillEvery, and again every StillEvery while any goes on,
+	// so a command waiting on a slow factory says so rather than going quiet.
+	// StillAfter is StillEvery where left zero.
+	Still      func(still []Slow)
+	StillAfter time.Duration
+}
+
+// Slow is one factory whose read is still running, and since when.
+type Slow struct {
+	ID    string
+	Since time.Time
 }
 
 // Factory is one factory as the director shows it.
@@ -334,8 +354,16 @@ func Cover(listing Listing, config Config) (covered []Project, leftOut []string)
 // the order given.
 func (r Reader) ReadAll(ctx context.Context, projects []Project) []Factory {
 	read := make([]Factory, len(projects))
-	r.each(len(projects), func(index int) { read[index] = r.Read(ctx, projects[index]) })
+	r.each(ids(projects), func(index int) { read[index] = r.Read(ctx, projects[index]) })
 	return read
+}
+
+func ids(projects []Project) []string {
+	listed := make([]string, len(projects))
+	for index, project := range projects {
+		listed[index] = project.ID
+	}
+	return listed
 }
 
 // Read reads one factory through its own status command, reached the one way
@@ -389,6 +417,13 @@ func (r Reader) treeLimit() time.Duration {
 		return r.TreeLimit
 	}
 	return TreeReadLimit
+}
+
+func (r Reader) stillAfter() time.Duration {
+	if r.StillAfter > 0 {
+		return r.StillAfter
+	}
+	return StillEvery
 }
 
 func (r Reader) atOnce() int {

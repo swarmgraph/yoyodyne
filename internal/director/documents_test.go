@@ -132,9 +132,9 @@ func TestDocumentsListsEveryFactoryWithItsTreeAndShowsTheOneThatCannotBeRead(t *
 	if delta.ID != "delta" || !delta.NoRepository || delta.Unread != WhyNoRepository {
 		t.Fatalf("delta = %+v, want it shown as bound to no repository", delta)
 	}
-	// Each tree read is given the 60-second limit, twice a status read's.
-	if machine.limits["document"] != TreeReadLimit || TreeReadLimit != 60*time.Second {
-		t.Fatalf("a tree read was given %s, want %s", machine.limits["document"], 60*time.Second)
+	// Each tree read is given the few minutes a status read is.
+	if machine.limits["document"] != TreeReadLimit || TreeReadLimit != 5*time.Minute {
+		t.Fatalf("a tree read was given %s, want %s", machine.limits["document"], 5*time.Minute)
 	}
 
 	zone := time.FixedZone("PST", -8*3600)
@@ -273,7 +273,7 @@ func TestStatusAndDocumentsReachAFactoryTheSameWay(t *testing.T) {
 		t.Fatalf("calls = %v, want %v", machine.calls, want)
 	}
 	// The one way of reaching a factory runs each command under the time
-	// limit it is given: 30 seconds for status, 60 for a document tree.
+	// limit it is given: a few minutes for each.
 	if machine.limits["status"] != ReadLimit || machine.limits["document"] != TreeReadLimit {
 		t.Fatalf("limits = %v, want status %s and document tree %s", machine.limits, ReadLimit, TreeReadLimit)
 	}
