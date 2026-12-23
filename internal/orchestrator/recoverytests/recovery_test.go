@@ -3,6 +3,7 @@ package recoverytests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -597,30 +598,92 @@ func TestAnUnclassifiableProviderDeathStillBlocksOnTheRelaunchBudget(t *testing.
 	}
 }
 
-func TestRecoverableProviderDeathsEndOnTheRecoveryWindow(t *testing.T) {
+// The AI provider's window is thirty minutes on the clock from the first wait,
+// not the two hours the forge, the remote and the tracker keep, because every
+// ask there is a full paid invocation. A connection that comes back at 29
+// minutes is still asked, on the last wait cut to end at the window's edge.
+func TestAProviderDropThatRecoversAt29MinutesIsCarriedOn(t *testing.T) {
 	t.Parallel()
-	repository := testharness.PipelineRepository(t)
-	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	provider := testharness.TransientDeathBackend(1000, testharness.ApproveVerdict)
-	pipeline, store := testharness.NewAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
-	pipeline.Config.Execution.TransientRelaunchesBeforeBlocking = 2
-	pipeline = testharness.Waiting(pipeline, &testharness.PausingClock{Instant: testharness.BaseTime}, 6*time.Hour, 6*time.Hour)
-	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
-	if err == nil || !outcome.Blocked {
-		t.Fatalf("Run() = %+v, %v; want the exhausted recovery window to block", outcome, err)
+	outcome, state, clock, _, err := runProviderDownUntil(t, 29*time.Minute)
+	if err != nil || outcome.Blocked {
+		t.Fatalf("Run() = blocked %t, %v; want the drop waited out inside thirty minutes", outcome.Blocked, err)
 	}
-	state, err := store.Load(outcome.RunID)
-	if err != nil {
-		t.Fatal(err)
+	if outcome.Integration == nil || !outcome.WorkItemClosed {
+		t.Fatalf("outcome = %#v, want the change promoted and the item closed", outcome)
+	}
+	if waited := clock.Instant.Sub(testharness.BaseTime); waited > recovery.ProviderWindow {
+		t.Errorf("the run waited %s at the provider, want no more than %s", waited, recovery.ProviderWindow)
+	}
+	if attempts := state.RetryAttempts(runstate.RetryProviderInvocation); attempts < 2 {
+		t.Errorf("provider retries = %d, want the series taken: %#v", attempts, state.Retries)
+	}
+}
+
+// Still down at 31 minutes, the run stops outside the work with its change kept
+// and nothing charged, and the stop says it was the AI provider, how many times
+// it was asked, and that the thirty-minute window ran out.
+func TestAProviderDropStillDownAt31MinutesStopsOnTheThirtyMinuteWindow(t *testing.T) {
+	t.Parallel()
+	outcome, state, clock, blocker, err := runProviderDownUntil(t, 31*time.Minute)
+	if err == nil || !outcome.Blocked {
+		t.Fatalf("Run() = blocked %t, %v; want the spent window to stop the run", outcome.Blocked, err)
 	}
 	if state.StopClass != runstate.StopRecoveryWindow || outcome.StopClass != state.StopClass {
-		t.Errorf("saved cause = %q, outcome cause = %q; want the recovery window", state.StopClass, outcome.StopClass)
+		t.Fatalf("saved cause = %q, outcome cause = %q; want the recovery window", state.StopClass, outcome.StopClass)
 	}
-	boundary := runstate.RetryProviderInvocation
-	waited := state.RetryWaited(boundary)
-	if waited > recovery.Window || waited+recovery.Interval(state.RetryAttempts(boundary)+1) <= recovery.Window {
-		t.Errorf("waited %s over %d retries; want the next wait to exceed the recovery window", waited, state.RetryAttempts(boundary))
+	if waited := clock.Instant.Sub(testharness.BaseTime); waited != recovery.ProviderWindow {
+		t.Errorf("the run stopped %s after the first wait, want exactly %s", waited, recovery.ProviderWindow)
 	}
+	if waited := state.RetryWaited(runstate.RetryProviderInvocation); waited >= recovery.Window {
+		t.Errorf("waited %s at the provider; the two-hour window must not apply there", waited)
+	}
+	if !runstate.StopKeptOutOfHoldAfter(state.StopClass, state.Retries) {
+		t.Error("the spent provider window counts toward the hold; want it outside the work")
+	}
+	if outcome.RepairAttempts != 0 {
+		t.Errorf("repair attempts = %d, want nothing charged", outcome.RepairAttempts)
+	}
+	if state.Branch == "" || state.WorktreePath == "" {
+		t.Errorf("branch %q, worktree %q; want the change kept", state.Branch, state.WorktreePath)
+	}
+	attempts := state.RetryAttempts(runstate.RetryProviderInvocation)
+	for _, want := range []string{"The AI provider kept dropping the connection", fmt.Sprintf("asked again %d time(s)", attempts), "thirty-minute window"} {
+		if !strings.Contains(outcome.Failure, want) {
+			t.Errorf("failure %q does not say %q", outcome.Failure, want)
+		}
+		if !strings.Contains(blocker, want) {
+			t.Errorf("blocker %q does not say %q", blocker, want)
+		}
+	}
+}
+
+// runProviderDownUntil runs an item whose developer's connection drops on every
+// invocation until downFor has passed on the controlled clock, and is served
+// after that. The clock moves only when the harness waits, so the first drop is
+// met at testharness.BaseTime.
+func runProviderDownUntil(t *testing.T, downFor time.Duration) (orchestrator.Outcome, runstate.State, *testharness.PausingClock, string, error) {
+	t.Helper()
+	repository := testharness.PipelineRepository(t)
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+	clock := &testharness.PausingClock{Instant: testharness.BaseTime}
+	provider := testharness.TransientDeathBackend(1<<30, testharness.ApproveVerdict)
+	served := testharness.TransientDeathBackend(0, testharness.ApproveVerdict)
+	dying := provider.Respond
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleDeveloper && clock.Instant.Before(testharness.BaseTime.Add(downFor)) {
+			return dying(request)
+		}
+		return served.Respond(request)
+	}
+	pipeline, store := testharness.NewAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
+	pipeline.Config.Execution.TransientRelaunchesBeforeBlocking = 2
+	pipeline = testharness.Waiting(pipeline, clock, 6*time.Hour, 6*time.Hour)
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	state, loadErr := store.Load(outcome.RunID)
+	if loadErr != nil {
+		t.Fatal(loadErr)
+	}
+	return outcome, state, clock, tracker.BlockReason, err
 }
 
 // A process that dies mid-wait must come back to the window it had already

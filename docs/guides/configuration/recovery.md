@@ -531,7 +531,7 @@ naming the provider's own last message. A death that is plainly a dropped
 connection does not: it is
 [waited out and asked again](#waiting-out-a-network-that-dropped) past the
 budget, on the backoff every other transport failure gets, and only a run that
-spends that window as well stops. This budget is the right bound for provider
+spends the provider's thirty-minute window as well stops. This budget is the right bound for provider
 weather nobody has classified; a reset connection is not that, and stopping on
 one is what once cost four runs their finished work in one day.
 
@@ -580,7 +580,7 @@ product, exactly as the [watching session's](watching-and-waiting.md#watching-in
 retry of a tracker it could not read is: what they measure is how long a
 connection that comes back takes rather than anything about a project. Each
 boundary has its own window because a network that dropped a push says nothing
-about a merge.
+about a merge. The AI provider's window is shorter: thirty minutes on the clock from the first wait, because every ask there is a full paid invocation. The last wait is cut to end when the thirty minutes are up, so the provider is asked once more then. A run still dropping after that stops outside the work, with its change kept and nothing charged, and its blocker names the AI provider, how many times it was asked, and the thirty-minute window. A drop met more than thirty minutes after the last wait ended begins a window of its own.
 
 **Nothing that is an answer is waited on.** An authentication failure, a merge
 the forge refused, a protected branch whose requirements are unmet, a conflict,

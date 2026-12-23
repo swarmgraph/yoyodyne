@@ -38,6 +38,14 @@ const (
 	// it, and short enough that a person hears about one that has not on the same
 	// afternoon it happened.
 	Window = 2 * time.Hour
+	// ProviderWindow bounds the AI provider's recovery instead of Window. Every
+	// ask there is a full paid invocation rather than a cheap request, so a
+	// dropped connection is asked again for at most half an hour, counted on the
+	// clock from the first wait rather than as the sum of the waits, because the
+	// invocations between the waits take time and cost money too
+	// (stopped-runs-design, section 2, "The AI provider"). The forge, the remote
+	// and the tracker keep Window.
+	ProviderWindow = 30 * time.Minute
 )
 
 // Interval is the wait before a boundary's nth attempt, counted from 1. The

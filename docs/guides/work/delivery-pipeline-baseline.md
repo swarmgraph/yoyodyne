@@ -337,7 +337,7 @@ the kind does.
 | `charged_replays` | `execution.integration_retries_before_reconciliation` | Replays that stopped on the change — conflicted, or handed back for a failing check, a refused path, missing verification, or a repair verdict; the one that takes the count past the budget stops the run there. A replay that passed is charged nothing | The replayed change |
 | `transient_relaunches` | `execution.transient_relaunches_before_blocking` | Provider invocations reissued after one died without judging the work; the developer and the reviewer share it | The provider |
 | `usage_limit_paused_seconds` | `execution.usage_limit_max_pause` | Total waiting committed across every pause | The provider's capacity |
-| `retries` | nothing in the configuration | Per boundary: a two-hour window of Fibonacci waits capped at half an hour | The network under one boundary |
+| `retries` | nothing in the configuration | Per boundary: a two-hour window of Fibonacci waits capped at half an hour, except provider invocation, whose window is thirty minutes on the clock from its first wait, the last wait cut to end at the window's edge | The network under one boundary |
 | `review_rounds` | nothing in the run | Nothing the run stops on — it counts every verdict **this run** obtained, approvals included | What this run has cost |
 
 The first four are per run and go with it, and each is what stops the run when it
@@ -358,6 +358,14 @@ connection reset, a network drop, a transport-level refusal, a subprocess that
 produced no verdict at all — are waited on; everything else is reported exactly
 as promptly as it was before, which is what keeps this a wait around the existing
 behavior rather than a second opinion about it.
+
+Provider invocation is the one boundary measured differently. Its window is
+thirty minutes, counted on the clock from the first wait rather than as the sum
+of the waits, because every ask there is a full paid invocation and the
+invocations between the waits take time too. The last wait is cut to end at the
+edge of the window, so the provider is asked once more when the thirty minutes
+are up; a drop met more than thirty minutes after the last wait ended begins a
+window of its own. Every other boundary keeps its two hours.
 
 The provider's boundary is the one that interacts with a counter above it.
 `transient_relaunches` is spent first and bounds every death; past it, a death
