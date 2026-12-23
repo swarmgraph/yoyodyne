@@ -173,6 +173,47 @@ func TestABlockCalledAsAToolBesideTheBlockIsNotHandedBack(t *testing.T) {
 	}
 }
 
+// A call named after a grant, beside the block the same reply writes as text,
+// is a corrected mistake: it is not handed back, the block is what is acted on,
+// and the one report on the call is a warning, never a critical error.
+func TestAGrantCalledAsAToolBesideItsBlockIsAWarning(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	first := architectBlockCall()
+	first.ToolCalls[0].Tool = "report.file"
+	first.ToolCalls[0].Kind = backendapi.ClassifyTool("report.file")
+	first.FinalText = reportReply("Reported.", blockCallReportEntry)
+	provider := &fakeBackend{results: []backendapi.RunResult{first}}
+	options := testOptions(t, provider)
+	options.Role = domain.RoleArchitect
+	options.Agent = string(domain.RoleArchitect)
+	options.Store = newTestStore(t, root)
+	reports := &fakeReports{}
+	options.Reports = reports
+	toolUse := &toolUsePile{}
+	options.ToolUse = tooluse.Watch{Reports: toolUse, RepositoryID: "yoyodyne", Clock: fixedClock{}, Problem: func(err error) { t.Errorf("tool-use report: %v", err) }}
+	session := openTestSession(t, options)
+	if _, err := session.Send(context.Background(), "Check the design."); err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if len(provider.requests) != 1 || len(reports.appended) != 1 {
+		t.Fatalf("turns = %d, reports = %d, want one turn and the block's one report", len(provider.requests), len(reports.appended))
+	}
+	if settled := onlyEventPayload(t, root, session, execution.EventBlockCallSettled); !strings.Contains(settled, `"resent":true`) || !strings.Contains(settled, `"block":"yoyodyne-report"`) {
+		t.Fatalf("settled = %s", settled)
+	}
+	if len(toolUse.reports) != 1 {
+		t.Fatalf("tool-use reports = %#v, want one", toolUse.reports)
+	}
+	filed := toolUse.reports[0]
+	if filed.Severity != report.SeverityWarning || !strings.HasPrefix(filed.Message, tooluse.ResentLabel) ||
+		!strings.Contains(filed.Message, `called a tool named "report.file"`) || !strings.Contains(filed.Message, "the name of a grant used through the yoyodyne-report block") ||
+		!strings.Contains(filed.Message, "the same reply also carried the yoyodyne-report block") {
+		t.Fatalf("report = %s %q", filed.Severity, filed.Message)
+	}
+}
+
 // A turn the call was handed back in that fails never put it in front of the
 // architect, so it is recorded and reported as not handed back, with why.
 func TestABlockCallWhoseHandBackTurnFailsWasNotHandedBack(t *testing.T) {

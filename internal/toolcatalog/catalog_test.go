@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/action"
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/rolecapability"
@@ -47,7 +49,7 @@ func TestRoleToolsAreExactlyTheGrantedDescriptors(t *testing.T) {
 			for _, required := range entry.Capabilities {
 				held = held && grants.Holds(role, required)
 			}
-			heading := "## " + entry.Name + " ("
+			heading := "(grant: " + entry.Name + ";"
 			count := strings.Count(contract, heading)
 			// The MCP tools are described per agent from its own list, by
 			// mcpcall.Instructions, so the role's section names neither.
@@ -62,7 +64,7 @@ func TestRoleToolsAreExactlyTheGrantedDescriptors(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(Contract(domain.RoleProgramManager), "## log.read (reads") || strings.Contains(Contract(domain.RoleDeveloper), "## log.read (") {
+	if !strings.Contains(Contract(domain.RoleProgramManager), "(grant: log.read; reads") || strings.Contains(Contract(domain.RoleDeveloper), "(grant: log.read;") {
 		t.Fatal("log.read grants drifted")
 	}
 }
@@ -128,7 +130,63 @@ func TestHeldToolsAreTheToolsTheSetHolds(t *testing.T) {
 	if len(names) != len(Names(domain.RoleArchitect))-1 || strings.Contains(strings.Join(names, ","), string(capability.ExchangeAsk)) {
 		t.Fatalf("NamesHeld(without the ask) = %v", names)
 	}
-	if strings.Contains(ContractHeld(narrowed), "## "+string(capability.ExchangeAsk)+" ") {
+	if strings.Contains(ContractHeld(narrowed), "(grant: "+string(capability.ExchangeAsk)+";") {
 		t.Fatal("the narrowed contract still describes the ask")
+	}
+}
+
+// A role that calls a grant's name as a tool has its call read as the grant's
+// block, from the table beside the block name check (backend.GrantBlocks). That
+// table names every catalog entry's grant and block, exactly, and nothing else.
+func TestEveryGrantIsReadAsTheBlockItsEntryNames(t *testing.T) {
+	t.Parallel()
+	listed := map[string]bool{}
+	for _, entry := range Registry().Actions() {
+		grant := string(entry.Tool.ID)
+		listed[grant] = true
+		if block, known := backend.GrantBlocks[grant]; !known || block != entry.Tool.Block {
+			t.Errorf("the catalog asks for %s in the %s block, and the table beside the block name check says %q", grant, entry.Tool.Block, block)
+		}
+		if block, ok := backend.BlockName(grant); !ok || block != entry.Tool.Block {
+			t.Errorf("a call named %q is read as %q, %v, want the %s block", grant, block, ok, entry.Tool.Block)
+		}
+	}
+	for grant := range backend.GrantBlocks {
+		if !listed[grant] {
+			t.Errorf("the table beside the block name check names %s, which the catalog does not list", grant)
+		}
+	}
+}
+
+// The section says, before any entry, that none of them is a tool to call, and
+// each entry's heading opens with what it does and the block it is written in,
+// naming the grant only after them.
+func TestTheToolsSectionNamesTheBlockBeforeTheGrant(t *testing.T) {
+	t.Parallel()
+	for _, role := range domain.Roles() {
+		for name, section := range map[string]string{"conversation": Contract(role), "run": RunContract(role)} {
+			opening := "# Blocks this role may write\n\nNone of these is a tool to call: each is a block you write as text at the end of your reply"
+			if !strings.HasPrefix(section, opening) {
+				t.Errorf("%s %s tools section does not open by saying none is a tool to call:\n%s", role, name, section)
+			}
+			for _, line := range strings.Split(section, "\n") {
+				if strings.HasPrefix(line, "## ") && !strings.Contains(line, ", with the `yoyodyne-") {
+					t.Errorf("%s %s heading %q does not name its block after what it does", role, name, line)
+				}
+			}
+		}
+	}
+	design := ""
+	for _, entry := range Registry().Actions() {
+		if entry.Tool.ID == capability.ArtifactDesignMutate {
+			design = entry.Tool.Heading(entry.Summary)
+		}
+	}
+	want := "## Draft a document through the harness's checked way of writing one, with the `yoyodyne-artifact` block " + action.GrantMark(capability.ArtifactDesignMutate, action.ToolAct)
+	if design != want || !strings.HasSuffix(design, "(grant: artifact.design.mutate; makes a change)") {
+		t.Fatalf("design write heading = %q, want %q", design, want)
+	}
+	if !strings.Contains(Contract(domain.RoleArchitect), design+"\n\n") {
+		t.Fatalf("the architect's section does not carry the design write heading:\n%s", Contract(domain.RoleArchitect))
 	}
 }
