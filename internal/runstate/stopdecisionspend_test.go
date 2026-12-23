@@ -331,3 +331,62 @@ func TestAReplacementAndAReRunClaimNeverBothStand(t *testing.T) {
 		}
 	}
 }
+
+// An unfinished publication's entry is closed by her decision on the run's
+// latest stop where she made it no earlier than the entry, and not by a
+// decision made before the entry nor by the harness's own closure of the stop:
+// those settle the stop's entry alone.
+func TestHerDecisionOnTheRunRecordSettlesTheRunsUnfinishedPublication(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	ended := time.Date(2026, 8, 19, 9, 0, 0, 0, time.UTC)
+	decide := func(t *testing.T, run *publicationRun, at time.Time) {
+		t.Helper()
+		binding, found := BindingOf(run.state)
+		if !found {
+			t.Fatalf("run %s keeps no stop to decide", run.state.RunID)
+		}
+		if _, recorded, err := run.runs.RecordStopDecision(ctx, StopDecisionRecord{
+			StopDecisionRequest: StopDecisionRequest{
+				WorkItemID: run.state.WorkItemID, RunID: run.state.RunID, Decision: TriageDecisionWait,
+				Binding: &binding, Decider: developmentManager,
+			},
+			Reason: "the forge is looking at its checks again", Conversation: "chat-0123456789abcdef", Turn: 4,
+			At: at, WaitsOn: "yoyodyne-ifd.900",
+		}); err != nil || !recorded {
+			t.Fatalf("RecordStopDecision() = %v, %v; want the wait recorded", recorded, err)
+		}
+	}
+	publicationOf := func(t *testing.T, run *publicationRun) triage.Entry {
+		t.Helper()
+		listed := run.publications(t, ended.Add(3*time.Hour))
+		if len(listed) != 1 {
+			t.Fatalf("publication entries = %+v, want the one the record makes", listed)
+		}
+		return listed[0]
+	}
+
+	after := newPublishedRun(t, ended, stuck)
+	decide(t, after, ended.Add(time.Hour))
+	if entry := publicationOf(t, after); entry.Closed == nil || entry.Closed.Decision != TriageDecisionWait || entry.Closed.WaitsOn != "yoyodyne-ifd.900" {
+		t.Fatalf("publication closed by %+v, want her wait on the run's record", entry.Closed)
+	}
+
+	before := newPublishedRun(t, ended, stuck)
+	decide(t, before, ended.Add(-time.Hour))
+	if entry := publicationOf(t, before); entry.Closed != nil {
+		t.Fatalf("publication closed by %+v, want a decision made before it was listed to leave it open", entry.Closed)
+	}
+
+	harness := newPublishedRun(t, ended, stuck)
+	stop, _ := harness.state.LatestStop()
+	if _, recorded, err := harness.runs.RecordHarnessClosure(ctx, HarnessStopClosure{
+		RunID: harness.state.RunID, Attempt: stop.Attempt, StoppedAt: stop.StoppedAt,
+		Decision: triage.ResumedDecision, Reason: "the harness took the integration up again", DecidedBy: "the harness", At: ended.Add(time.Hour),
+	}); err != nil || !recorded {
+		t.Fatalf("RecordHarnessClosure() = %v, %v; want the closure recorded", recorded, err)
+	}
+	if entry := publicationOf(t, harness); entry.Closed != nil {
+		t.Fatalf("publication closed by %+v, want the harness's closure of the stop to leave it open", entry.Closed)
+	}
+}

@@ -416,9 +416,9 @@ func (s *DocketStore) closeOnRunRecord(entry triage.Entry, closure triage.Closur
 
 // isRoleWord reports a role's decision word, other than the stop of a run in
 // flight the harness closes on her behalf. A role's decision sent through Close
-// is not the harness's own closure: it stays in the decision log, where the
-// writers of roles' decisions still write, until those writers move onto
-// RecordStopDecision.
+// is not the harness's own closure: it stays in the decision log, which keeps
+// roles' decisions only about runs that have no run record, and those written
+// before decisions moved onto run records (RecordStopDecision).
 func isRoleWord(decision string) bool {
 	word := strings.TrimSpace(decision)
 	return word != TriageDecisionStop && slices.Contains(TriageDecisionVocabulary(), word)

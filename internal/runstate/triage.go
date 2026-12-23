@@ -1320,9 +1320,6 @@ func (s *TriageStore) RecordRerun(ctx context.Context, workItemID string, decisi
 		if carriedOver {
 			return write()
 		}
-		if carriedOver {
-			return nil
-		}
 		// The caps as the operator's own recorded decisions leave them, for the
 		// reason a grant's are: this refusal is the one that deadlocked the
 		// escalation protocol, and an override is what crosses it.
