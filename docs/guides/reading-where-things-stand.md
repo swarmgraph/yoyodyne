@@ -669,7 +669,9 @@ has the rule.
   The counts are in
   the head of the line as well as against each item, so the hourly channel
   message, which prints the heads and drops the entries, still says which of the
-  two the queue is full of. Reporting both as one thing is what once went wrong:
+  two the queue is full of. They count every held item, each once, whatever
+  its tracker status, so they include one marked in progress or deferred and
+  one listed below as parked or waiting on a design. Reporting both as one thing is what once went wrong:
   thirty-three items read as a decision backlog for days while the development
   manager had decided every one of them and the gap was the carry-out.
 
