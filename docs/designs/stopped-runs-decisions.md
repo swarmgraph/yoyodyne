@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: 26e8f856d838668f997c35db439e82eaea914e01
+checked_at: bbf766774ff835518c694adc68e1e52814b343dc
 built: proposed
 parent: stopped-runs-design
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T14:22:43.203747Z
-    reason: 'Settles the developer''s report eb20d385 on yoyodyne-ifd.428.99.4.3: a role''s decision in the old logs, made after the harness''s closure of a run since settled for good, is no longer read once the run leaves the index. Section 7 now says that is accepted and why, and that no test may expect otherwise. The matching wording of rule 22 in the stopped-runs part follows in the part''s next revision.'
+    at: 2026-12-23T14:40:20.468675Z
+    reason: 'Amendment 84c45495 from the developer on yoyodyne-ifd.428.99.4.3: TestAnEntryIsClosedWithItsItem also expects a count of decided entries for a run that finding its item closed settles for good, and it failed on GitHub for that reason. Point 4 now allows that count to move in any test where a run is settled for good, by the number of such runs, with a comment, naming the three tests known today; every assertion about work still stays unchanged.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-23T14:22:43.203747Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6766, for document-6766.1 under the automatic approval policy
+    at: 2026-12-23T14:40:20.468675Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6770, for document-6770.1 under the automatic approval policy
 ---
 # Stopped-run decisions
 
@@ -110,13 +110,15 @@ This is point 6 of how the list finds a stopped run, and point 4 of finding publ
 
    These do not: a decision still to be carried out, such as a repair, re-run, continue, finish, rearm, cause-cleared, rescope or retirement whose ending is not yet recorded; a wait, because it lapses or ends when its work lands; an escalation, because it waits on the role it names; and a closure by which the harness takes the work on rather than ending it, such as continuing a run or ending a wait because the work it waited on landed, because the harness's later steps for that run still find it through the listing. Until slice 4b records endings, only the closures in the first list settle an entry for good, and the narrowing is built with those alone.
 3. **The test that decides it.** Every harness step that reads the docket's listing finds exactly the same work to do with the narrowing as without it. The orchestrator tests that broke when every harness closure was counted are part of that test, and every assertion they make about work passes unchanged: the entries listed, what is carried out, the item closed or blocked, the holds, the run record, and a second sweep finding nothing. None of those is rewritten to fit the narrowing.
-4. **The count of decided entries is not work.** `DocketBuild.Closed` is how many decided entries the list leaves out, shown so a reader knows they were settled rather than missed. No harness step reads it to find work. After the narrowing it counts the decided entries of runs the index still names. A run settled for good leaves the list entirely and is not counted, because counting it would mean reading it, which is what the narrowing stops. Its comment in `internal/orchestrator/triage.go` says so. This is the one expectation the tests may change, and only where the run is settled for good. In `TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem` and `TestReconcileFinishesADroppedMergeSomebodyMadeByHand`, the expected `Closed` after the merge is confirmed moves from 1 to 0, with a comment saying the run was settled for good and left the index. Every other line of both tests stays as it is.
+4. **The count of decided entries is not work.** `DocketBuild.Closed` is how many decided entries the list leaves out, shown so a reader knows they were settled rather than missed. No harness step reads it to find work. After the narrowing it counts the decided entries of runs the index still names. A run settled for good leaves the list entirely and is not counted, because counting it would mean reading it, which is what the narrowing stops. Its comment in `internal/orchestrator/triage.go` says so. This is the one expectation the tests may change, and only in a test where a run is settled for good by a closure in point 2's first list: there the expected `Closed` falls by the number of runs so settled, with a comment saying those runs were settled for good and left the index. Every other line of such a test stays as it is. The tests known to need it are `TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem` and `TestReconcileFinishesADroppedMergeSomebodyMadeByHand`, settled by a confirmed merge, and `TestAnEntryIsClosedWithItsItem` in `internal/orchestrator/docketclosed_test.go`, settled by finding the item closed; in each, the expected `Closed` after the run is settled moves from 1 to 0. A test where a run is not settled for good keeps its count.
 5. **Format.** The index format moves on by one, and its comment says why. The rebuild works out every field from every record.
 6. **A decided publication on a retired run** is never listed again (report-3db76160ea0ed446ad8dbf84bbc1da73). Its decision names the publication's own date, so it is joined to the entry by that date and not by a key that a later reading dates differently.
 
 Rejected (December 23, 2026, from the developer's finding on yoyodyne-ifd.428.99.4.3): counting every decision and every harness closure as settling for good, because a decision not yet carried out, and a run the harness has taken on, would leave the listing their carrying out reads; and keeping a second list for the harness's steps, because two lists of the same runs disagree, which is what this design exists to end.
 
 Rejected (December 23, 2026, from the developer's report 245e0bcc on the same piece): keeping a run named after its merge is confirmed so the count stays, because confirming a merge is the commonest way a stop settles, and the narrowing would then drop almost nothing; and keeping the count from somewhere other than the listing, because that is either a second account of settled entries, which disagrees with the run records, or a read of every record, which undoes the narrowing.
+
+Rejected (December 23, 2026, from the developer's proposal 84c45495 on the same piece): naming each test one at a time as it fails, because every run settled for good drops the count for the same reason, and a list that grows one failure at a time costs a round of review each time.
 
 ## 7. The last small step
 
