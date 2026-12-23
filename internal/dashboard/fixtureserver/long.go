@@ -114,6 +114,11 @@ var longBorrowed = []struct{ fixture, key string }{
 	{"standing-unhandled-reports", "raised_items"},
 }
 
+// longEpics is the fixture the long sample's mode and open epics are taken
+// from whole: epic mode with three open epics, one of them with a history as
+// long as a real one gets.
+const longEpics = "epics-cards"
+
 // longSample is the long sample's three readings as JSON, and the original of
 // every identifier a repeat was given, so a card opened on a repeat answers
 // with the entry it repeats.
@@ -140,6 +145,9 @@ func buildLong(dir string) (longSample, error) {
 			return sample, fmt.Errorf("%s.json carries no %s for the long sample to borrow", borrowed.fixture, borrowed.key)
 		}
 		sample.standing[borrowed.key] = value
+	}
+	if sample.standing["epics"], err = loadMap(dir, longEpics); err != nil {
+		return sample, err
 	}
 	// The runs waiting for GitHub's checks are the busy sample's runs, paused.
 	if running, ok := sample.standing["running"].([]any); ok {

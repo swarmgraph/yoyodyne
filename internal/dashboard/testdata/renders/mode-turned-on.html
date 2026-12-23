@@ -20,18 +20,6 @@
       </p>
       <div id="factory-mode" class="factory-mode">
         <p id="factory-mode-says" class="factory-mode-says">Mode: epic mode; only work in the epics you named starts</p>
-        <ul id="factory-epics" class="factory-epics" aria-label="The open epics">
-          <li class="factory-epic">
-            <span>Open epic: </span>
-            <a class="page-link" href="#epic-yoyodyne-ifd.428">Local services the harness runs for itself (yoyodyne-ifd.428)</a>
-            <span> — 5 members, 2 open: 3 done, 1 running, 1 ready, 0 waiting</span>
-          </li>
-          <li class="factory-epic">
-            <span>Open epic: </span>
-            <a class="page-link" href="#epic-yoyodyne-uei7b">The dashboard says which mode the factory is in (yoyodyne-uei7b)</a>
-            <span> — 1 member, 1 open: 0 done, 0 running, 0 ready, 1 waiting</span>
-          </li>
-        </ul>
       </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 2</a>
@@ -150,6 +138,66 @@
                   <button class="show-all" type="button" data-show-all="blocked:yours">Show all 2</button>
                 </p>
               </div>
+            </div>
+          </div>
+        </section>
+        <section id="epics" class="panel epics" data-state="ready" aria-labelledby="epics-heading">
+          <div class="panel-head">
+            <h2 id="epics-heading">
+              <span class="heading-name">Open epics</span>
+              <span id="epics-heading-count" class="heading-count">: 2</span>
+            </h2>
+            <p class="panel-note">each epic you named and have not ended: what it is doing, who it waits on, and what it has cost, with its history folded under it</p>
+          </div>
+          <div class="section-ready">
+            <div id="epic-cards" class="epic-cards">
+              <article class="epic-card" id="epic-yoyodyne-ifd.428" data-epic="yoyodyne-ifd.428" aria-labelledby="epic-yoyodyne-ifd.428-title">
+                <h3 class="epic-card-title" id="epic-yoyodyne-ifd.428-title">
+                  <span class="epic-card-name">Local services the harness runs for itself</span>
+                  <span class="card-id"> yoyodyne-ifd.428</span>
+                </h3>
+                <p class="epic-state epic-state-working">Working.</p>
+                <div class="epic-progress-line">
+                  <progress class="epic-bar" max="5" value="3" aria-label="3 of 5 done"></progress>
+                  <span class="epic-counts">3 of 5 done, 1 running, 1 ready</span>
+                </div>
+                <div class="folded-list" data-list="epic-yoyodyne-ifd.428-running">
+                  <h4 class="epic-list-head">
+                    <button class="fold" type="button" data-fold="epic-yoyodyne-ifd.428-running" aria-expanded="true">Running now: 1</button>
+                  </h4>
+                  <ul class="epic-list">
+                    <li class="epic-row">
+                      <span class="epic-row-title">Keep the tracker's password in the services folder</span>
+                      <span class="card-id"> yoyodyne-ifd.428.3</span>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="epic-yoyodyne-ifd.428-running">Show all 1</button>
+                  </p>
+                </div>
+              </article>
+              <article class="epic-card" id="epic-yoyodyne-uei7b" data-epic="yoyodyne-uei7b" aria-labelledby="epic-yoyodyne-uei7b-title">
+                <h3 class="epic-card-title" id="epic-yoyodyne-uei7b-title">
+                  <span class="epic-card-name">The dashboard says which mode the factory is in</span>
+                  <span class="card-id"> yoyodyne-uei7b</span>
+                </h3>
+                <p class="epic-state epic-state-waiting-on-the-operator">Waiting on you.</p>
+                <div class="epic-progress-line">
+                  <progress class="epic-bar" max="1" value="0" aria-label="0 of 1 done"></progress>
+                  <span class="epic-counts">0 of 1 done, 1 waiting</span>
+                </div>
+                <div class="folded-list" data-list="epic-yoyodyne-uei7b-waits-operator">
+                  <h4 class="epic-list-head">
+                    <button class="fold" type="button" data-fold="epic-yoyodyne-uei7b-waits-operator" aria-expanded="true">Waiting on the operator: 1</button>
+                  </h4>
+                  <ul class="epic-list epic-waits-yours">
+                    <li class="epic-row">The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer</li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="epic-yoyodyne-uei7b-waits-operator">Show all 1</button>
+                  </p>
+                </div>
+              </article>
             </div>
           </div>
         </section>
@@ -1235,23 +1283,6 @@
             </div>
           </div>
         </section>
-        <div id="epic-progress" class="epic-progress" aria-label="Where each open epic stands">
-          <div class="epic-progress-entry" id="epic-yoyodyne-ifd.428">
-            <h3>Open epic: Local services the harness runs for itself (yoyodyne-ifd.428)</h3>
-            <p class="epic-members">5 members, 2 open: 3 done, 1 running, 1 ready, 0 waiting</p>
-            <ul class="epic-lines">
-              <li>Working</li>
-            </ul>
-          </div>
-          <div class="epic-progress-entry" id="epic-yoyodyne-uei7b">
-            <h3>Open epic: The dashboard says which mode the factory is in (yoyodyne-uei7b)</h3>
-            <p class="epic-members">1 member, 1 open: 0 done, 0 running, 0 ready, 1 waiting</p>
-            <ul class="epic-lines">
-              <li>Waiting on the operator</li>
-              <li>Waiting on you: The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer</li>
-            </ul>
-          </div>
-        </div>
       </div>
     </main>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>

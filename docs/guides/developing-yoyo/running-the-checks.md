@@ -572,14 +572,20 @@ busy sample's entries with new identifiers until every list the main page
 draws as rows holds at least 50 entries, and the merge queue 60 with a third
 handed back; some repeats carry a 240-character title or an unbroken path of
 more than 80 characters, and each repeat's times move back, so the sample spans
-several days. The readiness test runs on it as well as on the `quiet` sample.
+several days. It also carries epic mode with the three open epics of
+`testdata/fixtures/epics-cards.json`, so the Open epics section is on it too.
+The readiness test runs on it as well as on the `quiet` sample.
 Its Go tests hold every list to its length, and hold every list of the standing
 the page's script reads to being lengthened or named in `longExempt` with the
 reason it is never long, so a list the page starts drawing cannot stay short
 unnoticed. Run `go run ./internal/dashboard/fixtureserver -scenario long` to
 look at it in your own browser.
 
-Besides the readiness test, five checks run. The first four run in both
+Two more samples are the quiet page with the standing's epics replaced: `epics`,
+in epic mode with the open epics of `epics-cards.json`, and `goal`, in goal
+mode.
+
+Besides the readiness test, six checks run. The first four run in both
 windows, each as one test for each list or section so a failure names what it
 found:
 
@@ -613,6 +619,17 @@ found:
   with headings, lists, a table, code and links drawn; that HTML in the text
   is shown as text and never run; where each kind of link leads; and that the
   switch changes to Raw, keeps `?view=raw` across a reload, and changes back.
+- `tests/epics.spec.js`: on the `epics` sample, in both windows, the Open
+  epics cards: an epic with work running shows its bar, its counts and the
+  members running now by title; an epic with everything done is a short card
+  whose long history is folded under one control until opened, each list in
+  it showing 10 rows before its Show all; an epic waiting on the operator says
+  so in words and lists his waits first; the section sits straight after
+  Waiting on you with one card for each open epic in the read model's order,
+  and the header names no epic. On the `goal` sample, the page shows no cards.
+  The last test checks the layout: cards side by side, at most three to a row
+  and each about 45 to 75 characters wide, in the desktop window, and one
+  column in the phone window.
   Where it does not, it checks that the page shows Raw and says the formatted
   view is not available. These run in both windows, except the test that clicks a
   name with Ctrl or Cmd held and follows the new tab: it runs only in the desktop

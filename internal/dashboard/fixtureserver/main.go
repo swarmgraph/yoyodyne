@@ -57,6 +57,9 @@ type scenario struct {
 	// documents is the fixture the Design Documents page's reading is served
 	// from, in place of `documents.json`.
 	documents string
+	// epics is the fixture the standing's mode and open epics are served
+	// from, in place of what the standing fixture says of them.
+	epics string
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
@@ -74,7 +77,13 @@ var scenarios = map[string]scenario{
 	// documents is the quiet dashboard with a document tree on its Design
 	// Documents page, and the documents its lines link to under documents/.
 	"documents": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
-	"refused":   {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
+	// epics is the quiet dashboard in epic mode with three open epics as
+	// cards: one with work running, one with everything done and a long
+	// history, and one waiting on the operator; goal is the quiet dashboard
+	// with epic mode off.
+	"epics":   {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-cards"},
+	"goal":    {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", epics: "epics-off"},
+	"refused": {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
 }
 
 // fixtureReader is a read model that answers from fixtures. A work item is
@@ -293,6 +302,12 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 	}
 	if s.standing != "" {
 		if err := load(dir, s.standing, &r.standing); err != nil {
+			return nil, err
+		}
+	}
+	if s.epics != "" {
+		r.standing.Epics = &readmodel.Epics{}
+		if err := load(dir, s.epics, r.standing.Epics); err != nil {
 			return nil, err
 		}
 	}

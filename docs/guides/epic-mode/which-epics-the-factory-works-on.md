@@ -365,9 +365,9 @@ status also says:
 - each open epic, with how many of its recorded items there are, how many are
   open, and how many are done, running, ready and waiting, such as `5 members,
   2 open: 3 done, 1 running, 1 ready, 0 waiting`, and
-  [where it stands](#where-a-named-epic-stands). The dashboard's header names
-  each open epic with the same counts, linking to the same lines of where it
-  stands;
+  [where it stands](#where-a-named-epic-stands). The dashboard's main page
+  shows each open epic as a card in its section Open epics, drawn from the same
+  reading;
 - each epic you ended and have not named again, with whether it was delivered first;
 - how many unfinished items outside the open epics were admitted from a report filed
   during one of them. Each such report names the epic, and the items start nothing;
