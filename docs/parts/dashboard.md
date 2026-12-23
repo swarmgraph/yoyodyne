@@ -10,21 +10,21 @@ covers:
     - internal/dashboard/readiness.go
     - internal/dashboard/listen_shared.go
     - internal/dashboard/machine.go
-checked_at: cc46e061d08fa0ad6cf528e1dca1891c8690e0db
+checked_at: 4d43618e392d3d4db5309109ca00ee3207beebe4
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T06:11:10.269096Z
-    reason: 'Describes what main at 0212cfaed builds for the one dashboard: a factory''s pages under the address they were served from (yoyodyne-5lue8) and a factory''s dashboard serving the one dashboard on a second loopback port behind a secret (yoyodyne-fj54z). Adds the missing line linking down to the one-dashboard design, which names this part as its parent, and adds machine.go to what the part covers. To stay under the size limit, the page design and Blocked list paragraphs are shortened to point at the dashboard design''s sections, which hold those rules.'
+    at: 2026-12-23T08:20:47.588879Z
+    reason: 'Approved proposal amendment-747f2318 from the developer of yoyodyne-45pnm: rule 11 now says how readiness is confirmed under each serve setting, as section 5 of the one dashboard design rules, with the secret kept rather than published. Rules 11 and 12 are shortened so the part stays under its size limit. Held until that item closes so the part describes only what main builds.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-23T06:11:10.269096Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6701, for document-6701.1 under the automatic approval policy
+    at: 2026-12-23T08:20:47.588879Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6714, for document-6714.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -54,8 +54,8 @@ The setting `services.dashboard.serve` says whom it serves: `own`, the default, 
 8. An act is taken by a person, never by a token. The shared token reads everything and resolves to nobody, so it is refused every act with words telling the person to use their own token. A person's own token must be at least 64 characters, must not be the shared token, and must not be one another person also holds; a token two people hold resolves to neither.
 9. A person may decide only where they hold the grant the decision needs: the grant to own intent for a document, proposed work, or a concern; the grant to decide amendments for a proposed change, with the grant to own intent beside it where the document belongs to the Lead Product Manager. Asking is held to the same grant as deciding.
 10. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done; one decided since the page last read is refused, and nothing is done.
-11. A dashboard the supervisor starts serves nothing but its health answer until the supervisor has made one request with its token and had it accepted. A dashboard whose token could not be published never becomes ready and never says the token anywhere else.
-12. Where it serves the one dashboard, it listens on a second port on 127.0.0.1 that the operating system chooses, and answers there only a request whose bearer token is the secret this process made at its start. A restart makes a new secret. That port holds Host to its own address and refuses any request carrying an Origin header, because no page is ever served from it.
+11. A dashboard the supervisor starts serves only its health answer until the supervisor's readiness request is accepted, carrying the shared token under `own` and `both`, and under `machine`, which publishes none, the one dashboard's secret on that port. A token that cannot be published safely, or a secret that cannot be kept safely, is the file owner's to settle and is not retried: the dashboard never becomes ready and never says either anywhere else.
+12. Where it serves the one dashboard, it listens on a second port on 127.0.0.1 that the operating system chooses, and answers there only a request whose bearer token is the secret this process made at its start. A restart makes a new secret. That port holds Host to its own address and refuses any request carrying an Origin header.
 13. On that port the secret resolves to nobody. A person is named only by the `X-Yoyodyne-Person` header, which is believed only beside the secret and ignored on the dashboard's own port. The name is checked against this factory's own operators settings and grants; a name it does not know, or no name, acts on nothing. An act through the one dashboard is recorded on this factory's own records, naming the person, the namespace they were known by, and that it came through the one dashboard.
 
 ## What it connects to

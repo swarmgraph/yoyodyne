@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T06:03:29.627016Z
-    reason: 'Sections 2 and 13 both landed on main at 0212cfaed with the five-minute limits, so section 12''s sentence promising a later revision to bring them into line is no longer true. Only that sentence changes: it now says sections 2 and 13 state the same limits and point here.'
+    at: 2026-12-23T07:42:03.783713Z
+    reason: 'Applies the approved proposal from the item that trims the director''s list to the operator''s entries (yoyodyne-8ihj9), amendment 7f65e6c4: the command lists only his entries with a count of the rest, an option lists everything, and the JSON form marks each entry. Records why, and that the watch counts only his entries, as waiting.go already does.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-23T06:03:29.627016Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6698, for document-6698.1 under the automatic approval policy
+    at: 2026-12-23T07:42:03.783713Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6710, for document-6710.1 under the automatic approval policy
 ---
 # The director
 
@@ -112,9 +112,11 @@ The reminder adds no new check: the watch reads every factory every minute anywa
 
 ## 4. One list of the decisions waiting on the operator
 
-`yoyo director waiting` prints every entry each factory's own status puts under `standing.needs_human`, grouped by factory, each with its reason from the operator's closed list exactly as the factory gives it, and the command that takes the decision in that factory. The dashboard of each factory takes its decisions as it does today. The director lists them; it never takes one, and it has no command that would.
+`yoyo director waiting` lists, for each factory, the entries its own status puts under `standing.needs_human` that wait on the operator. Those are the entries the factory names him as the owner of, each with its reason from the operator's closed list exactly as the factory gives it, and the entries where a role has decided and he has to type the command, each with what the factory says to type. Each entry is shown with the command that takes the decision in that factory. The factory's other entries, which wait on one of its roles, are not listed: one line under the factory says how many there are. `yoyo director waiting --all` lists those too, each naming the role the factory says it waits on. `yoyo director waiting --json` carries every entry, each marked as the operator's or not. The dashboard of each factory takes its decisions as it does today. The director lists them; it never takes one, and it has no command that would.
 
-The watch also counts these. When a factory's list grows, the operator is told once, in the same way as section 3, naming the factory and how many decisions wait. A growing list is the one case the watch tells him about something other than a stop, because it is the one other thing that waits on him alone.
+Listing every entry was the first version. The item that trimmed the list to the operator's entries (yoyodyne-8ihj9) changed it, because one factory listed 87 entries that were not the operator's, and they buried the few that were. That is the opposite of one list of the decisions waiting on him. Leaving the other entries out with no trace was rejected, because the count tells him a factory's roles have work waiting without asking him to read it. A second command for the other entries was rejected, because one command with one option is less to learn.
+
+The watch also counts the entries that wait on the operator. When that count grows for a factory, the operator is told once, in the same way as section 3, naming the factory and how many decisions wait on him. A growing list is the one case the watch tells him about something other than a stop, because it is the one other thing that waits on him alone. Entries that wait on a role are never counted toward it.
 
 ## 5. Updating every factory together
 
