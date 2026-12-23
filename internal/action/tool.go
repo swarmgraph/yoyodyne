@@ -69,8 +69,27 @@ func (t Tool) Validate(name string, requires []capability.Capability) error {
 // A role copies its instructions' wording into what people read, so every
 // label and limit here is said in ordinary words rather than in the names the
 // descriptor's fields carry.
+//
+// The heading opens with what the entry does and the block it is written in,
+// and names the grant only after them. A heading that opened with the grant's
+// name read like the name of something to call, and roles called it as a tool
+// (docs/designs/block-sent-as-a-tool-call.md).
 func (t Tool) Contract(summary string) string {
-	return fmt.Sprintf("## %s (%s)\n\n%s Use the `%s` block. %s\n\nLimits: %s\n\nWhat it reaches: %s.\n\nWhat the harness still checks: %s\n\n%s\n", t.ID, classWords[t.Class], summary, t.Block, t.Parameters, t.Bounds.words(), t.Scope, t.Gates, t.Framing)
+	return fmt.Sprintf("%s\n\n%s\n\nLimits: %s\n\nWhat it reaches: %s.\n\nWhat the harness still checks: %s\n\n%s\n", t.Heading(summary), t.Parameters, t.Bounds.words(), t.Scope, t.Gates, t.Framing)
+}
+
+// Heading is the line an entry of the generated section opens with: what it
+// does, the block it is written in, and then the grant and what kind of thing
+// it does, such as "## Record a concern about product intent, with the
+// `yoyodyne-concern` block (grant: concern.raise; records what you say)".
+func (t Tool) Heading(summary string) string {
+	return fmt.Sprintf("## %s, with the `%s` block %s", strings.TrimRight(strings.TrimSpace(summary), "."), t.Block, GrantMark(t.ID, t.Class))
+}
+
+// GrantMark is how an entry's heading names its grant, which is how a reader
+// or a test finds a grant's entry in the generated section.
+func GrantMark(id capability.Capability, class ToolClass) string {
+	return fmt.Sprintf("(grant: %s; %s)", id, classWords[class])
 }
 
 // classWords says what each class of tool does, for the heading a role reads.

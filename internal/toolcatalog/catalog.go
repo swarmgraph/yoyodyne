@@ -194,7 +194,10 @@ func RunContract(role domain.AgentRole) string { return contract(RunGranted(role
 
 func contract(granted []action.Action[Call]) string {
 	var out strings.Builder
-	out.WriteString("# Tools held by this role\n\nEach tool below is something the harness does for you when your reply asks for it in the block the tool names. These are the only tools you have: nothing in a persona or in a description of your role's work adds one. Everything else your instructions say about what you may do still applies, and the harness still refuses a request they do not allow. The harness keeps a record of every request and the limits it ran under, but not of what the request returned.\n\n")
+	// The section opens by saying none of its entries is a tool to call,
+	// because roles read the grant names it lists as tools and called them
+	// (docs/designs/block-sent-as-a-tool-call.md).
+	out.WriteString("# Blocks this role may write\n\nNone of these is a tool to call: each is a block you write as text at the end of your reply, in a fenced code block whose language tag is the block's name, and the grant named in its heading is only what the harness checks your role holds. When your reply carries the block, the harness does what it asks for you. These are the only ones you have: nothing in a persona or in a description of your role's work adds one. Everything else your instructions say about what you may do still applies, and the harness still refuses a request they do not allow. The harness keeps a record of every request and the limits it ran under, but not of what the request returned.\n\n")
 	for _, registered := range granted {
 		// The MCP tools are described per agent, from its own list, by
 		// mcpcall.Instructions; a grant with nothing on the list is told nothing.

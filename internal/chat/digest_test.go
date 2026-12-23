@@ -329,7 +329,7 @@ func TestOneNamedReadModelQueryIsAnsweredInFullInTheSameReply(t *testing.T) {
 	if !strings.Contains(reply.Text, "Three stoppages wait") || strings.Contains(reply.Text, "yoyodyne-readmodel") {
 		t.Fatalf("reply text = %q", reply.Text)
 	}
-	if !strings.Contains(provider.requests[0].SystemPrompt, "## readmodel.read") || !strings.Contains(provider.requests[0].SystemPrompt, "`yoyodyne-readmodel` block") {
+	if !strings.Contains(provider.requests[0].SystemPrompt, "(grant: readmodel.read;") || !strings.Contains(provider.requests[0].SystemPrompt, "`yoyodyne-readmodel` block") {
 		t.Error("the program manager's contract does not say how to ask the read model")
 	}
 }

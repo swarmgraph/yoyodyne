@@ -33,6 +33,62 @@ func TestABlockNameIsReadAsABlockAndNotATool(t *testing.T) {
 	}
 }
 
+// A tool named after a grant the catalog lists is read as that grant's block,
+// in lower case and with a provider's underscores or hyphens standing for the
+// dots, and a name that only looks like one is not.
+func TestAGrantNameIsReadAsItsBlock(t *testing.T) {
+	t.Parallel()
+	for tool, want := range map[string]string{
+		"artifact.design.mutate":  "yoyodyne-artifact",
+		"Artifact_Design_Mutate":  "yoyodyne-artifact",
+		"artifact-design-mutate":  "yoyodyne-artifact",
+		" work-item.read ":        "yoyodyne-tracker",
+		"work_item_read":          "yoyodyne-tracker",
+		"report.file":             "yoyodyne-report",
+		"repository.ask":          "yoyodyne-reading-helper",
+		"artifact.design":         "",
+		"artifact.design.mutated": "",
+		"artifactdesignmutate":    "",
+	} {
+		got, ok := BlockName(tool)
+		if got != want || ok != (want != "") {
+			t.Errorf("BlockName(%q) = %q, %v, want %q", tool, got, ok, want)
+		}
+		if NamesGrant(tool) != (want != "") {
+			t.Errorf("NamesGrant(%q) = %v", tool, NamesGrant(tool))
+		}
+		if kind := ClassifyTool(tool); (kind == ToolKindBlock) != (want != "") {
+			t.Errorf("ClassifyTool(%q) = %q", tool, kind)
+		}
+	}
+	if NamesGrant("yoyodyne-artifact") {
+		t.Error("a block's own name was read as a grant's")
+	}
+}
+
+// No two grants read as one name once the dots, hyphens and underscores are
+// read alike, none reads as a tool a provider ships, and every grant's block
+// is a block name.
+func TestEveryGrantNameIsItsOwn(t *testing.T) {
+	t.Parallel()
+	seen := map[string]string{}
+	for grant, block := range GrantBlocks {
+		key := grantKey(grant)
+		if other, taken := seen[key]; taken {
+			t.Errorf("%s and %s read as the same name %q", grant, other, key)
+		}
+		seen[key] = grant
+		if got, ok := BlockName(block); !ok || got != block || NamesGrant(block) {
+			t.Errorf("%s's block %q is not a block name", grant, block)
+		}
+	}
+	for tool := range toolKinds {
+		if grant, taken := seen[grantKey(tool)]; taken {
+			t.Errorf("the provider tool %q reads as the grant %s", tool, grant)
+		}
+	}
+}
+
 // Only a block-named call keeps what it was handed, unwrapped from a one-field
 // object, redacted, and bounded.
 func TestOnlyABlockCallKeepsItsContent(t *testing.T) {

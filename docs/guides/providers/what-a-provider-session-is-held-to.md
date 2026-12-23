@@ -512,7 +512,15 @@ for every role and checks that the report is filed.
 A call to a tool named after one of the harness's own blocks — any name opening
 with `yoyodyne-`, such as `yoyodyne-artifact` or `yoyodyne-memory`, with hyphens
 or underscores — is not a tool at all: it is a role that meant to write that
-block as text in its reply. The Claude Code adapter keeps what such a call was
+block as text in its reply. So is a call named after a grant a role's
+instructions list, such as `artifact.design.mutate` or `work-item.read`: it is
+read exactly as a call to that grant's block, comparing the name in lower case
+with underscores or hyphens also matching the dots. The table from each grant to
+its block is `backend.GrantBlocks` in `internal/backend/toolcalls.go`, and a
+test in `internal/toolcatalog` holds every grant the catalog lists to it. Each
+role's instructions list these under the heading `Blocks this role may write`,
+which opens by saying none of them is a tool to call, and each entry's heading
+names what it does and its block before the grant. The Claude Code adapter keeps what such a call was
 handed, redacted and cut at 64 KiB, and keeps no other call's input. The harness
 applies nothing from the call; a write reaches it only as a block in the reply.
 In a conversation turn and in a review, the call's content is handed back to the

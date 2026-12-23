@@ -46,8 +46,8 @@ const (
 	// role's tool access permits it.
 	ToolKindOutside ToolKind = "outside"
 	// ToolKindBlock is not a tool at all: it is a call to a tool named after one
-	// of the harness's own blocks (BlockName), which a role writes as text in
-	// its reply. No role's tool access permits it, because no such tool exists;
+	// of the harness's own blocks, or after a grant its catalog asks for in one
+	// (BlockName), which a role writes as text in its reply. No role's tool access permits it, because no such tool exists;
 	// a caller that can resume the session hands the call back to the role to
 	// resend as a block.
 	ToolKindBlock ToolKind = "block"
@@ -110,16 +110,105 @@ const MaxBlockCallContentBytes = 64 << 10
 // and including any added later.
 const blockNamePrefix = "yoyodyne-"
 
-// BlockName says whether a tool name is one of the harness's block names, and
-// gives the block's name as the fence is written. A provider that sanitizes
-// tool names may turn the hyphens into underscores, so those are read as
-// hyphens.
+// BlockName says whether a tool name is one of the harness's block names, or
+// the name of a tool the harness's catalog lists (GrantBlocks), and gives the
+// block's name as the fence is written. A provider that sanitizes tool names
+// may turn the hyphens into underscores, so those are read as hyphens.
 func BlockName(tool string) (string, bool) {
 	name := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(tool)), "_", "-")
-	if !strings.HasPrefix(name, blockNamePrefix) || len(name) == len(blockNamePrefix) {
-		return "", false
+	if strings.HasPrefix(name, blockNamePrefix) && len(name) > len(blockNamePrefix) {
+		return name, true
 	}
-	return name, true
+	if block, known := grantBlocks[grantKey(tool)]; known {
+		return block, true
+	}
+	return "", false
+}
+
+// NamesGrant says whether a tool name is a catalog tool's name rather than a
+// block's own, so what is said about the call can name both.
+func NamesGrant(tool string) bool {
+	_, known := grantBlocks[grantKey(tool)]
+	return known
+}
+
+// GrantBlocks is the block each tool in the harness's catalog
+// (internal/toolcatalog) is asked for in. A role's instructions list each tool
+// by its name, such as artifact.design.mutate, and a role that reads that name
+// as something to call sends its block as a tool call named after it, so such
+// a call is read exactly as one named after the block. A test in
+// internal/toolcatalog holds every catalog entry's name and block to this
+// table, so the two cannot drift.
+var GrantBlocks = map[string]string{
+	"work-item.read":           "yoyodyne-tracker",
+	"work-item.mutate":         "yoyodyne-tracker",
+	"work-item.repair-state":   "yoyodyne-tracker",
+	"work-item.admit":          "yoyodyne-tracker",
+	"work-item.attribute":      "yoyodyne-tracker",
+	"work-item.update":         "yoyodyne-tracker",
+	"work-item.label":          "yoyodyne-tracker",
+	"work-item.reprioritize":   "yoyodyne-tracker",
+	"work-item.park":           "yoyodyne-tracker",
+	"work-item.unpark":         "yoyodyne-tracker",
+	"work-item.link":           "yoyodyne-tracker",
+	"work-item.unlink":         "yoyodyne-tracker",
+	"work-item.reparent":       "yoyodyne-tracker",
+	"work-item.agreement-note": "yoyodyne-tracker",
+	"backlog.admit":            "yoyodyne-tracker",
+	"backlog.order":            "yoyodyne-tracker",
+	"work.decompose":           "yoyodyne-tracker",
+	"work.triage":              "yoyodyne-tracker",
+	"amendment.decide":         "yoyodyne-tracker",
+	"report.handle-addressed":  "yoyodyne-tracker",
+	"repository.read":          "yoyodyne-repository",
+	"repository.list":          "yoyodyne-repository",
+	"repository.search":        "yoyodyne-repository",
+	"repository.ask":           "yoyodyne-reading-helper",
+	"research.commission":      "yoyodyne-research",
+	"report.file":              "yoyodyne-report",
+	"amendment.propose":        "yoyodyne-amendment",
+	"exchange.ask":             "yoyodyne-ask",
+	"proposal.raise":           "yoyodyne-proposal",
+	"concern.raise":            "yoyodyne-concern",
+	"evaluation.record":        "yoyodyne-evaluation",
+	"agent-context.mutate":     "yoyodyne-memory",
+	"lane-report.write":        "yoyodyne-lane-report",
+	"stop-cause.record":        "yoyodyne-stop-causes",
+	"readmodel.read":           "yoyodyne-readmodel",
+	"pass.request":             "yoyodyne-pass-request",
+	"run.record-landed-defect": "yoyodyne-landed-defect",
+	"service.request-restart":  "yoyodyne-restart",
+	"mcp.read":                 "yoyodyne-mcp",
+	"mcp.act":                  "yoyodyne-mcp",
+	"artifact.product.mutate":  "yoyodyne-artifact",
+	"artifact.design.mutate":   "yoyodyne-artifact",
+	"log.read":                 "yoyodyne-log",
+	"run.inspect":              "yoyodyne-run",
+	"run.verify":               "yoyodyne-run",
+	"run.recover":              "yoyodyne-recover",
+	"health.observe":           "yoyodyne-health",
+	"health.follow":            "yoyodyne-health",
+}
+
+// grantBlocks is GrantBlocks keyed as grantKey reads a tool name.
+var grantBlocks = func() map[string]string {
+	keyed := make(map[string]string, len(GrantBlocks))
+	for grant, block := range GrantBlocks {
+		keyed[grantKey(grant)] = block
+	}
+	return keyed
+}()
+
+// grantKey is a tool name as it is compared with a catalog tool's name: in
+// lower case, with dots, underscores and hyphens all read as one, because a
+// provider that does not allow dots in a tool name changes them to either.
+func grantKey(tool string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '_' || r == '-' {
+			return '.'
+		}
+		return r
+	}, strings.ToLower(strings.TrimSpace(tool)))
 }
 
 // BlockCallContent is what to keep from the input a block-named call was
@@ -186,10 +275,14 @@ func CarriesBlock(reply, block string) bool {
 func HandBackPrompt(calls []ToolCall, what string) string {
 	var b strings.Builder
 	b.WriteString("# A block was sent as a tool call\n\n")
-	b.WriteString("In your last reply you called a tool named after one of the harness's blocks. There is no such tool: a block is text you write in your reply, in a fenced code block whose language tag is the block's name. The harness applied nothing from the call, so whatever it carried has not been done.\n\n")
+	b.WriteString("In your last reply you called a tool named after one of the harness's blocks, or after a grant your instructions list beside one. There is no such tool: a block is text you write in your reply, in a fenced code block whose language tag is the block's name. The harness applied nothing from the call, so whatever it carried has not been done.\n\n")
 	for _, call := range calls {
 		block, _ := BlockName(call.Tool)
-		fmt.Fprintf(&b, "You called %q. Write it as a fenced block opening with ```%s on its own line. What the call carried", call.Tool, block)
+		fmt.Fprintf(&b, "You called %q.", call.Tool)
+		if NamesGrant(call.Tool) {
+			fmt.Fprintf(&b, " That is the name of a grant, which you use by writing the %s block.", block)
+		}
+		fmt.Fprintf(&b, " Write it as a fenced block opening with ```%s on its own line. What the call carried", block)
 		if len(call.Content) >= MaxBlockCallContentBytes {
 			fmt.Fprintf(&b, ", cut at %d bytes,", MaxBlockCallContentBytes)
 		}
