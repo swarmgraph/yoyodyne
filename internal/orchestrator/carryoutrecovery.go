@@ -105,7 +105,46 @@ func (c CarryOut) throughRecovery(ctx context.Context, task CarryOutTask, carrie
 	if clears == "" {
 		clears = "the development manager recording another decision"
 	}
-	return c.stopped(ctx, task, carried, runstate.TriageGateHarness, waiting, "run.recover did not carry it out: "+result.Says, clears), Outcome{}, nil
+	refusal := "run.recover did not carry it out: " + result.Says
+	// A worker that is live is waited on for a few tries, because one holding
+	// the run's lease for a moment is usual; one still there try after try is
+	// a run nothing is going to end by itself, and the decision is refused on
+	// the entry, handed back to the development manager.
+	if result.Refusal == runrecover.RefusedWorkerPresent {
+		if tries := c.workerPresentTries(task); tries >= MaxWorkerPresentTries {
+			waiting = false
+			refusal = fmt.Sprintf("a worker of run %s was live or might have been on %d tries in a row, so the %s was not carried out beside it and is handed back as refused. %s", task.RunID, tries, task.Decision, refusal)
+			clears = workerPresentRefusedClears
+		}
+	}
+	return c.stopped(ctx, task, carried, runstate.TriageGateHarness, waiting, refusal, clears), Outcome{}, nil
+}
+
+// MaxWorkerPresentTries bounds the tries in a row a decision is carried again
+// while a worker of its run is live or might be. Step 4 of the stopped runs
+// design lists a live or uncertain worker among the reasons a decision is
+// refused; the first tries wait instead, because a lease held for a moment by
+// another process clears by itself.
+const MaxWorkerPresentTries = 3
+
+// workerPresentRefusedClears is what clears a decision refused because a worker
+// of its run stayed live.
+const workerPresentRefusedClears = "the run's worker ending, or the development manager recording another decision; the harness tries this one again at its paced interval"
+
+// workerPresentTries is how many tries in a row this one makes that found a
+// worker of the run live, counted from the waiting finding standing about the
+// same decision. A record that cannot be read counts this as the first try.
+func (c CarryOut) workerPresentTries(task CarryOutTask) int {
+	counters, err := c.Decisions.Counters(task.WorkItemID)
+	if err != nil {
+		return 1
+	}
+	prior, found := counters.CarryOutOf(task.RunID)
+	if !found || !prior.Waiting || prior.Cause != "" || prior.SlowTracker > 0 || !prior.AboutDecision(task.Decision, task.DecidedAt) ||
+		!strings.Contains(prior.Refusal, "run.recover did not carry it out") {
+		return 1
+	}
+	return prior.Attempts + 1
 }
 
 // actedSays is what the act came to, for the run's record of the carry-out.
