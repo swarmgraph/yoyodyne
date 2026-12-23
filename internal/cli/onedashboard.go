@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,6 +11,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
+	"github.com/mason-bryant/yoyodyne/internal/machinedash"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -71,34 +74,57 @@ func oneDashboardSpec(agent *launchd.Agent, self, home string) []byte {
 }
 
 // installOneDashboard installs the one dashboard's agent from self where it
-// is missing or different, and has launchd run it: a dashboard already
-// running from a property list that changed is booted out first, so it comes
-// back on the binary the list now names.
-func installOneDashboard(ctx context.Context, agent *launchd.Agent, self, home string) error {
+// is missing or different, and has launchd run it. A dashboard already
+// running is always started again, so the process left running after
+// `yoyo director start` has read the director's configuration as it is now:
+// one whose property list changed is booted out first, so it comes back on
+// the binary the list now names, and one whose list is the same is restarted
+// in place. restarted says whether one was running.
+func installOneDashboard(ctx context.Context, agent *launchd.Agent, self, home string) (restarted bool, err error) {
 	wanted := oneDashboardSpec(agent, self, home)
 	installed, found, err := agent.Installed()
 	if err != nil {
-		return err
+		return false, err
 	}
 	loaded, err := agent.Loaded(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if !found || !launchd.Same(installed, wanted) {
-		if loaded {
-			if err := agent.Bootout(ctx); err != nil {
-				return err
-			}
-			loaded = false
-		}
-		if err := agent.Install(wanted); err != nil {
-			return err
-		}
+	if found && launchd.Same(installed, wanted) && loaded {
+		return true, agent.Restart(ctx)
 	}
 	if loaded {
-		return agent.Kickstart(ctx)
+		if err := agent.Bootout(ctx); err != nil {
+			return true, err
+		}
 	}
-	return agent.Bootstrap(ctx)
+	if !found || !launchd.Same(installed, wanted) {
+		if err := agent.Install(wanted); err != nil {
+			return loaded, err
+		}
+	}
+	return loaded, agent.Bootstrap(ctx)
+}
+
+// dashboardPeopleSaid is what `yoyo director start` says of who the one
+// dashboard it started accepts, read as that dashboard reads it, so a person
+// whose own token is refused sees why without opening the dashboard's log.
+// The token's own value is never printed.
+func dashboardPeopleSaid(ctx context.Context, home string, stdout, stderr io.Writer) {
+	people, problems, err := machinedash.ReadBound(ctx, home, directorKeychain(), "")
+	if err != nil {
+		fmt.Fprintf(stderr, "the director's configuration could not be read, so who the one dashboard accepts is not known: %v\n", err)
+		return
+	}
+	for _, person := range people {
+		fmt.Fprintf(stdout, "the one dashboard accepts %s's own token\n", person.Name)
+	}
+	for _, problem := range problems {
+		fmt.Fprintln(stderr, problem)
+	}
+	if len(people) == 0 && len(problems) == 0 {
+		fmt.Fprintln(stdout, "nobody is bound to a token of their own under dashboard.people, so the one dashboard reads only")
+	}
 }
 
 // removeOneDashboard stops the one dashboard and removes its agent, so the
