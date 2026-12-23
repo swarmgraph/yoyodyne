@@ -394,7 +394,7 @@ type epicStandings struct {
 }
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
-	s := &epicStandings{epicFacts: facts, needs: needs, needsProblem: needsProblem, conversations: sources.Conversations, problem: problem, recorded: map[string][]runstate.State{}, groups: map[string]WaitGroup{},
+	s := &epicStandings{epicFacts: facts, needs: needs, needsProblem: needsProblem, conversations: epicConversationsOf(sources), problem: problem, recorded: map[string][]runstate.State{}, groups: map[string]WaitGroup{},
 		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]RunningRun{}, unfinished: map[string]struct{}{}}
 	s.ctx, s.carried, s.onBranch, s.onBranchAt = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}, map[string]EpicLandedCommit{}
 	s.contents, _ = sources.Remains.(TargetContents)

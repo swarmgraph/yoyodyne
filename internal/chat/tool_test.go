@@ -203,7 +203,7 @@ func TestDevelopmentManagerReadsThePassRecordAsTheProgramManagerDoes(t *testing.
 	request := "```yoyodyne-log\n" + `{"requests":[{"record":"pass","cursor":0,"max_bytes":4096}]}` + "\n```"
 	read := func(role domain.AgentRole) LogRound {
 		authority, known := AuthorityFor(role)
-		if !known || !authority.LogReads || !strings.Contains(authority.Contract, "## log.read (") {
+		if !known || !authority.LogReads || !strings.Contains(authority.Contract, "(grant: log.read;") {
 			t.Fatalf("the %s is not granted log.read: reads=%t", role.Title(), authority.LogReads)
 		}
 		root := t.TempDir()
@@ -318,10 +318,10 @@ func TestPersonaAndRemitCannotAddLogGrant(t *testing.T) {
 	if authority.LogReads {
 		t.Fatal("persona widened authority")
 	}
-	if !strings.Contains(prompt, "# Tools held by this role") || strings.Index(prompt, "# Tools held by this role") > strings.Index(prompt, "# Configured") {
+	if !strings.Contains(prompt, "# Blocks this role may write") || strings.Index(prompt, "# Blocks this role may write") > strings.Index(prompt, "# Configured") {
 		t.Fatal("generated tools must precede persona")
 	}
-	if strings.Contains(authority.Contract, "## log.read (") {
+	if strings.Contains(authority.Contract, "(grant: log.read;") {
 		t.Fatal("ungranted tool described")
 	}
 }

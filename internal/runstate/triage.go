@@ -243,6 +243,11 @@ type TriageCounters struct {
 	// carry-out that read them from two places could act on a decision the spend
 	// beside it never authorized. See triagedecision.go.
 	Decisions []TriageDecision `json:"decisions,omitempty"`
+	// DecisionSpends name the decision each repair or re-run kept on a run's own
+	// record was paid for by, the latest one for each run, so the same decision
+	// recorded again after a crash takes nothing more. See
+	// stopdecisionspend.go.
+	DecisionSpends []TriageDecisionSpend `json:"decision_spends,omitempty"`
 	// Start is the development manager's decision to start this item directly,
 	// where she recorded one: the one decision keyed by the item rather than by a
 	// stop, kept apart from the decisions above so nothing that reads those as
@@ -360,6 +365,7 @@ func (c TriageCounters) Validate() error {
 	}
 	problems = append(problems, validateTriageOverrides(c.Overrides)...)
 	problems = append(problems, validateTriageDecisions(c.Decisions)...)
+	problems = append(problems, validateDecisionSpends(c.DecisionSpends)...)
 	if c.Start != nil {
 		if err := c.Start.validate(c.WorkItemID); err != nil {
 			problems = append(problems, fmt.Errorf("start: %w", err))
@@ -1149,16 +1155,26 @@ func (s *TriageStore) grantRepair(ctx context.Context, workItemID string, decisi
 		return RepairGrant{}, err
 	}
 	granted := RepairGrant{Requested: rounds}
-	counters, err := s.update(ctx, workItemID, when, func(counters *TriageCounters) error {
+	counters, err := s.updateThen(ctx, workItemID, when, func(counters *TriageCounters) (func() error, error) {
 		// Where the decision is kept, and what it replaces, are read before
 		// anything is spent, so a refusal of the decision spends nothing.
 		place, err := s.placeOf(workItemID, decided)
 		if err != nil {
-			return err
+			return nil, err
+		}
+		// The same repair recorded again after the budget was taken for it and
+		// before it reached the run's record takes nothing more
+		// (stopdecisionspend.go).
+		if place != nil {
+			if spent, found := place.unrecordedSpend(*counters, decided, TriageRepairGrantBudget, rounds); found {
+				granted.Rounds = spent.Decision.Rounds
+				granted.Truncated = spent.Decision.Truncated
+				return s.writeSpent(ctx, place, counters, spent), errNoTriageChange
+			}
 		}
 		standing, found, _, err := s.standingAbout(place, *counters, decided, when)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		// The caps as the operator's own recorded decisions leave them. Every
 		// refusal below is against these rather than against what the project
@@ -1213,7 +1229,7 @@ func (s *TriageStore) grantRepair(ctx context.Context, workItemID string, decisi
 			return nil
 		}
 		if err := s.spendShared(ctx, workItemID, counters, SharedSpend{Budget: TriageRepairGrantBudget, Run: decided.RunID}, check); err != nil {
-			return err
+			return nil, err
 		}
 		granted.Rounds = rounds
 		if granted.Rounds > remaining {
@@ -1230,9 +1246,9 @@ func (s *TriageStore) grantRepair(ctx context.Context, workItemID string, decisi
 		decided.Rounds = granted.Rounds
 		decided.Truncated = granted.Truncated
 		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, standing, found, &decided); err != nil {
-			return err
+			return nil, err
 		}
-		return s.put(ctx, place, counters, standing, found, decided, false)
+		return s.putSpent(ctx, place, counters, standing, found, decided, TriageRepairGrantBudget, rounds)
 	})
 	if err != nil {
 		return RepairGrant{}, err
@@ -1276,7 +1292,7 @@ func (s *TriageStore) RecordRerun(ctx context.Context, workItemID string, decisi
 	if err != nil {
 		return TriageCounters{}, err
 	}
-	return s.update(ctx, workItemID, when, func(counters *TriageCounters) error {
+	return s.updateThen(ctx, workItemID, when, func(counters *TriageCounters) (func() error, error) {
 		// The decision is put on the record ahead of the budget it is measured
 		// against, because recording it is what releases a repair it supersedes: a
 		// re-run decided in place of a repair the harness could not carry out has
@@ -1290,19 +1306,27 @@ func (s *TriageStore) RecordRerun(ctx context.Context, workItemID string, decisi
 		// recorded without asking the caps again (settleReplacedRerun).
 		place, err := s.placeOf(workItemID, decided)
 		if err != nil {
-			return err
+			return nil, err
+		}
+		// The same re-run recorded again after the budget was taken for it and
+		// before it reached the run's record takes nothing more
+		// (stopdecisionspend.go).
+		if place != nil {
+			if spent, found := place.unrecordedSpend(*counters, decided, TriageRerunBudget, 0); found {
+				return s.writeSpent(ctx, place, counters, spent), errNoTriageChange
+			}
 		}
 		standing, found, _, err := s.standingAbout(place, *counters, decided, when)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		carriedOver, err := s.settleReplacedRerun(ctx, workItemID, counters, standing, found, &decided)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if place == nil {
 			if err := counters.recordDecision(decided); err != nil {
-				return err
+				return nil, err
 			}
 		} else if found {
 			// On the run's record the decision is written last, below, once the
@@ -1311,11 +1335,11 @@ func (s *TriageStore) RecordRerun(ctx context.Context, workItemID string, decisi
 			counters.replaceStanding(standing, &decided)
 			found = false
 		}
-		write := func() error {
+		write := func() (func() error, error) {
 			if place == nil {
-				return nil
+				return nil, nil
 			}
-			return s.put(ctx, place, counters, standing, found, decided, false)
+			return s.putSpent(ctx, place, counters, standing, found, decided, TriageRerunBudget, 0)
 		}
 		if carriedOver {
 			return write()
@@ -1358,7 +1382,7 @@ func (s *TriageStore) RecordRerun(ctx context.Context, workItemID string, decisi
 			return nil
 		}
 		if err := s.spendShared(ctx, workItemID, counters, SharedSpend{Budget: TriageRerunBudget, Run: decided.RunID}, check); err != nil {
-			return err
+			return nil, err
 		}
 		counters.Reruns++
 		return write()
@@ -1548,6 +1572,72 @@ func (s *TriageStore) update(ctx context.Context, workItemID string, at time.Tim
 	}
 	counters.UpdatedAt = when.UTC()
 	if err := s.save(id, counters); err != nil {
+		return TriageCounters{}, err
+	}
+	return counters, nil
+}
+
+// updateThen is update for a change that has a second write to make once the
+// counters are durable, still under the item's lock: the decision a repair or
+// re-run paid for, written to the run's own record after the budget it was
+// taken from (stopdecisionspend.go). A change that returns errNoTriageChange
+// with a write leaves the counters as they are and makes the write. Where the
+// write fails, the counters are put back as they were loaded, so a decision
+// the run's record refused has spent nothing; a process that dies before
+// either leaves the spend naming the decision, which recording it again mends.
+func (s *TriageStore) updateThen(ctx context.Context, workItemID string, at time.Time, change func(*TriageCounters) (func() error, error)) (TriageCounters, error) {
+	id := strings.TrimSpace(workItemID)
+	if id == "" {
+		return TriageCounters{}, errors.New("a work item is required to record its triage counters")
+	}
+	release, err := s.lock(ctx, id)
+	if err != nil {
+		return TriageCounters{}, err
+	}
+	defer release()
+
+	counters, err := s.load(id)
+	if err != nil {
+		return TriageCounters{}, err
+	}
+	// A second reading rather than a copy, because a change may alter what the
+	// record's lists hold in place.
+	before, err := s.load(id)
+	if err != nil {
+		return TriageCounters{}, err
+	}
+	then, err := change(&counters)
+	if errors.Is(err, errNoTriageChange) {
+		if then != nil {
+			if err := then(); err != nil {
+				return TriageCounters{}, err
+			}
+		}
+		return counters, nil
+	}
+	if err != nil {
+		return TriageCounters{}, err
+	}
+	when := at
+	if when.IsZero() {
+		when = time.Now()
+	}
+	counters.UpdatedAt = when.UTC()
+	if err := s.save(id, counters); err != nil {
+		return TriageCounters{}, err
+	}
+	if then == nil {
+		return counters, nil
+	}
+	if err := then(); err != nil {
+		// An item with no record before is put back as an empty one, which reads
+		// exactly as no record does.
+		if before.UpdatedAt.IsZero() {
+			before.UpdatedAt = counters.UpdatedAt
+		}
+		if restored := s.save(id, before); restored != nil {
+			return TriageCounters{}, errors.Join(err, fmt.Errorf("put %s's budget back as it was: %w", id, restored))
+		}
 		return TriageCounters{}, err
 	}
 	return counters, nil

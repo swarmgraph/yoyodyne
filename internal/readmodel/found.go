@@ -180,6 +180,93 @@ type oneLook struct {
 	once     sync.Once
 	branches map[string]bool
 	err      error
+	// mu guards what the reading has already asked of the repository about
+	// commits: each target branch's history, listed once (BranchHistories),
+	// and each answer about a commit, which never changes.
+	mu         sync.Mutex
+	histories  map[string]branchHistory
+	descends   map[[2]string]bool
+	firstAdded map[[2]string]string
+}
+
+// BranchHistories lists every commit in a local branch's history in one
+// command. It is an optional capability of a BranchListing, satisfied by
+// *gitworktree.Manager; a reading through one answers whether each commit
+// recorded for an epic's members is on its target branch from one listing a
+// branch, where asking each took a Git process a commit.
+type BranchHistories interface {
+	BranchHistory(ctx context.Context, branch string) (map[string]bool, error)
+}
+
+type branchHistory struct {
+	commits map[string]bool
+	err     error
+}
+
+// ContainsCommit answers from the branch's history listed once for the
+// reading. A listing that fails, or a repository that cannot list one, leaves
+// each commit to be asked about on its own, as before.
+func (l *oneLook) ContainsCommit(ctx context.Context, commit, branch string) (bool, error) {
+	histories, listable := l.BranchListing.(BranchHistories)
+	if !listable {
+		return l.BranchListing.ContainsCommit(ctx, commit, branch)
+	}
+	l.mu.Lock()
+	history, listed := l.histories[branch]
+	if !listed {
+		history.commits, history.err = histories.BranchHistory(ctx, branch)
+		if l.histories == nil {
+			l.histories = map[string]branchHistory{}
+		}
+		l.histories[branch] = history
+	}
+	l.mu.Unlock()
+	if history.err != nil {
+		return l.BranchListing.ContainsCommit(ctx, commit, branch)
+	}
+	return history.commits[commit], nil
+}
+
+// CommitDescendsFrom and FirstAdded are each asked once a reading for the same
+// commits: the answer about two commits never changes.
+func (l *oneLook) CommitDescendsFrom(ctx context.Context, ancestor, descendant string) (bool, error) {
+	key := [2]string{ancestor, descendant}
+	l.mu.Lock()
+	known, asked := l.descends[key]
+	l.mu.Unlock()
+	if asked {
+		return known, nil
+	}
+	descends, err := l.BranchListing.CommitDescendsFrom(ctx, ancestor, descendant)
+	if err == nil {
+		l.mu.Lock()
+		if l.descends == nil {
+			l.descends = map[[2]string]bool{}
+		}
+		l.descends[key] = descends
+		l.mu.Unlock()
+	}
+	return descends, err
+}
+
+func (l *oneLook) FirstAdded(ctx context.Context, commit, path string) (string, error) {
+	key := [2]string{commit, path}
+	l.mu.Lock()
+	known, asked := l.firstAdded[key]
+	l.mu.Unlock()
+	if asked {
+		return known, nil
+	}
+	added, err := l.BranchListing.FirstAdded(ctx, commit, path)
+	if err == nil {
+		l.mu.Lock()
+		if l.firstAdded == nil {
+			l.firstAdded = map[[2]string]string{}
+		}
+		l.firstAdded[key] = added
+		l.mu.Unlock()
+	}
+	return added, err
 }
 
 func (l *oneLook) Survives(ctx context.Context, worktree gitworktree.Worktree) (gitworktree.Survival, error) {

@@ -273,8 +273,14 @@ func blockCallMessage(request backend.RunRequest, outcome backend.BlockCallOutco
 	if outcome.Resent {
 		label = ResentLabel
 	}
-	return fmt.Sprintf("%s The %s called a tool named %q on %s%s, but %s is a block the %s writes as text in its reply, not a tool. %s",
-		label, speakerWords(request), call.Tool, invocation, identity, block, speakerWords(request), consequence)
+	named := fmt.Sprintf("%s is a block", block)
+	if backend.NamesGrant(call.Tool) {
+		// A grant's name is what a role's instructions list each block's work
+		// under, so the report names the block it stands for.
+		named = fmt.Sprintf("that is the name of a grant used through the %s block, which is a block", block)
+	}
+	return fmt.Sprintf("%s The %s called a tool named %q on %s%s, but %s the %s writes as text in its reply, not a tool. %s",
+		label, speakerWords(request), call.Tool, invocation, identity, named, speakerWords(request), consequence)
 }
 
 // file files each entry as the harness's own report, keyed by the call or the

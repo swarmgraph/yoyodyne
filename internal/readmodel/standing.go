@@ -305,6 +305,9 @@ type Gates interface {
 // that this derivation can be exercised without a state directory, which is the
 // only way a format nobody may break gets a fixture that holds it.
 type Sources struct {
+	// epicLogs, where set, is the conversations' logs as the epic lines read
+	// them, scanned from the start of the reading (epicconversations.go).
+	epicLogs *epicConversations
 	// Repository is where the current terms register is read at render time.
 	Repository string
 	Runs       Runs
@@ -1438,6 +1441,7 @@ const maxUndecidedReportAge = 7 * 24 * time.Hour
 func ReadStanding(ctx context.Context, sources Sources) Standing {
 	now := sources.now()
 	sources = sources.oneRunReading().lookingOnce()
+	sources = sources.scanningEpicLogsEarly()
 	// The tracker is asked twice in all, both at once, starting now
 	// (sharedlisting.go).
 	Step(ctx, "asking the tracker for the admitted and ready work")
@@ -3644,6 +3648,11 @@ func (s Sources) oneRunReading() Sources {
 	// all four read the same moment, as they read one listing of the runs.
 	if s.Sessions != nil {
 		s.Sessions = &sessionsOnce{Sessions: s.Sessions, holding: s.WatchHolding}
+	}
+	// The epic records are asked of for every member, entry and epic, so the
+	// reading reads each of them once (epicreading.go).
+	if records, ok := s.Epics.(epicRecords); ok && records.reading == nil {
+		s.Epics = records.oneReading()
 	}
 	return s
 }

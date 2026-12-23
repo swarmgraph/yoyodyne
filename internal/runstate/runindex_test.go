@@ -334,3 +334,30 @@ func TestARecordThatCouldNotBeOpenedIsTriedAgain(t *testing.T) {
 		t.Fatalf("Incomplete() once the record opens again = %d, %v", len(active), err)
 	}
 }
+
+// One reading lists the folder of run records once however many choices it
+// makes through the index, and a run recorded after that listing is still
+// found: the index is never brought up to date against the remembered one.
+func TestOneReadingListsTheRunFolderOnceAndStillFindsALaterRun(t *testing.T) {
+	t.Parallel()
+	store, err := NewStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := createRun(t, store, "yoyodyne-a1", StatusSucceeded).RunID
+	reading := store.OneReading()
+	for range 5 {
+		runs, err := reading.Runs("yoyodyne-a1")
+		if err != nil || len(runs) != 1 || runs[0].RunID != first {
+			t.Fatalf("Runs() = %v, %v", runs, err)
+		}
+	}
+	if !reading.reading.namesRead {
+		t.Fatal("the reading did not keep its listing of the folder")
+	}
+	later := createRun(t, store, "yoyodyne-a1", StatusSucceeded).RunID
+	runs, err := reading.Runs("yoyodyne-a1")
+	if err != nil || len(runs) != 2 {
+		t.Fatalf("after a later run was recorded, Runs() = %d runs, %v, want both (%s, %s)", len(runs), err, first, later)
+	}
+}

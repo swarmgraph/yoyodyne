@@ -3,6 +3,7 @@ package runstate
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
@@ -257,4 +258,86 @@ func TestReadingsOfTheSummaryAtOnceShareNothingTheyChange(t *testing.T) {
 
 	sinceAgrees(t, store, since)
 	spendsAgree(t, store, &KeptSpendLog{})
+}
+
+// The summary is built from the whole log by one process at a time. A reading
+// that finds none waits while another holds the build, then reads on from the
+// summary that one wrote rather than building it again from the whole log.
+func TestAReadingQueuedBehindABuildOfTheSummaryUsesWhatItWrote(t *testing.T) {
+	store := newTestSpendStore(t, t.TempDir())
+	recent, since := time.Now().AddDate(0, 0, -1), time.Now().AddDate(0, 0, -7)
+	for _, amount := range []float64{3, 5} {
+		line := testSpend(SpendPhaseDevelopment, amount)
+		line.At = recent
+		if err := store.Append(line); err != nil {
+			t.Fatalf("Append() error = %v", err)
+		}
+	}
+	sinceAgrees(t, store, since)
+	built, err := os.ReadFile(store.summaryPath())
+	if err != nil {
+		t.Fatalf("the first reading wrote no summary: %v", err)
+	}
+
+	// Another process is building the summary: it holds the lock, and none is
+	// written yet.
+	unlock, err := store.lockSummaryBuild()
+	if err != nil {
+		t.Fatalf("lockSummaryBuild() error = %v", err)
+	}
+	if err := os.Remove(store.summaryPath()); err != nil {
+		t.Fatal(err)
+	}
+	forgetSummary(store)
+	answered := make(chan SpendLog, 1)
+	go func() {
+		got, err := store.ReadSince(since)
+		if err != nil {
+			t.Errorf("ReadSince() error = %v", err)
+		}
+		answered <- got
+	}()
+	select {
+	case <-answered:
+		t.Fatal("a reading that found no summary went ahead while another build held it")
+	case <-time.After(200 * time.Millisecond):
+	}
+	// That process writes the summary and lets go.
+	if err := os.WriteFile(store.summaryPath(), built, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	written, err := os.Stat(store.summaryPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	got := <-answered
+	if want := readFrom(t, store, since); !reflect.DeepEqual(got, want) {
+		t.Fatalf("ReadSince() = %#v, want %#v", got, want)
+	}
+	after, err := os.Stat(store.summaryPath())
+	if err != nil || !os.SameFile(written, after) {
+		t.Fatalf("the queued reading built and wrote the summary again (%v)", err)
+	}
+}
+
+// A reader waits for another process's build of a summary only so long, so a
+// holder that hung without dying cannot hold every reader behind it.
+func TestABuildLockHeldTooLongIsNotWaitedFor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "summary.json")
+	unlock, err := lockBuilding(path, "a summary")
+	if err != nil {
+		t.Fatalf("lockBuilding() error = %v", err)
+	}
+	defer unlock()
+	saved := buildLockWait
+	buildLockWait = 50 * time.Millisecond
+	defer func() { buildLockWait = saved }()
+	started := time.Now()
+	if _, err := lockBuilding(path, "a summary"); err == nil {
+		t.Fatal("a second lockBuilding() took the lock another holder still holds")
+	}
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Fatalf("the second reader waited %s for a lock held too long", waited)
+	}
 }

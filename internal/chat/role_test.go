@@ -574,7 +574,7 @@ func TestAuthorityHeldIsTheTablesDerivationOverADefinitionsSet(t *testing.T) {
 	if held.Research || held.MayAct(actionClose) || !held.ParentRequired || held.Owns != shipped.Owns {
 		t.Fatalf("narrowed product manager = %+v", held)
 	}
-	researchTool := "## " + string(capability.ResearchCommission) + " "
+	researchTool := "(grant: " + string(capability.ResearchCommission) + ";"
 	if !strings.HasPrefix(held.Contract, contracts[domain.RoleProductManager]) ||
 		!strings.Contains(shipped.Contract, researchTool) || strings.Contains(held.Contract, researchTool) {
 		t.Fatalf("narrowed product manager's contract still lists %q, or is not the shipped role's", researchTool)
@@ -722,7 +722,7 @@ func TestEveryKindOfTurnIsHeldToTheDefinitionsSet(t *testing.T) {
 func TestTheSystemPromptSentIsTheDefinitionsSet(t *testing.T) {
 	t.Parallel()
 
-	askTool := "## " + string(capability.ExchangeAsk) + " "
+	askTool := "(grant: " + string(capability.ExchangeAsk) + ";"
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", ResolvedModel: "claude-opus-5-20260514", FinalText: "Noted."},
 	}}

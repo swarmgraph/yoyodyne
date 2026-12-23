@@ -439,12 +439,17 @@ func (s State) stopOfBinding(binding StopBinding) (RunStop, bool) {
 // CheckStopDecision is asked about, and what the record keeps beside it.
 type StopDecisionRecord struct {
 	StopDecisionRequest
+	// ID is the decision's identifier where it was made before the decision is
+	// recorded: a repair or re-run, whose budget names it before the decision is
+	// written (stopdecisionspend.go). Left empty, one is made here.
+	ID           string
 	Reason       string
 	Conversation string
 	Turn         int
 	At           time.Time
-	// Attempts is what a repair grants. Taking them from the item's budget is
-	// not done here yet (section 4 of the decisions design).
+	// Attempts is what a repair grants. They are taken from the item's budget by
+	// the caller, before this records the decision (section 4 of the decisions
+	// design).
 	Attempts     int
 	WaitsOn      string
 	RevisitAfter time.Time
@@ -484,12 +489,31 @@ func (s *Store) RecordStopDecision(ctx context.Context, record StopDecisionRecor
 	if strings.TrimSpace(state.RunID) == "" {
 		return RecordedStopDecision{}, false, fmt.Errorf("%w: run %s", ErrNoRunRecord, strings.TrimSpace(record.RunID))
 	}
-	if record.Binding == nil {
-		return RecordedStopDecision{}, false, fmt.Errorf("run %s keeps no stop on its record for a decision to answer, so nothing was recorded", state.RunID)
-	}
-	id, err := NewStopDecisionID()
+	decision, err := recordedOf(state, record)
 	if err != nil {
 		return RecordedStopDecision{}, false, err
+	}
+	written, err := s.Update(ctx, state.RunID, StopDecisionRecorded{Decision: decision, StandingCarriedOut: record.StandingCarriedOut})
+	if err != nil {
+		return RecordedStopDecision{}, false, err
+	}
+	stop, _ := written.stopOfBinding(decision.Stop)
+	standing, _ := written.StopDecisionOf(stop)
+	return standing, standing.ID == decision.ID, nil
+}
+
+// recordedOf is the decision a record asks for, as the run's record keeps it.
+func recordedOf(state State, record StopDecisionRecord) (RecordedStopDecision, error) {
+	if record.Binding == nil {
+		return RecordedStopDecision{}, fmt.Errorf("run %s keeps no stop on its record for a decision to answer, so nothing was recorded", state.RunID)
+	}
+	id := strings.TrimSpace(record.ID)
+	if id == "" {
+		made, err := NewStopDecisionID()
+		if err != nil {
+			return RecordedStopDecision{}, err
+		}
+		id = made
 	}
 	at := record.At
 	if at.IsZero() {
@@ -517,15 +541,28 @@ func (s *Store) RecordStopDecision(ctx context.Context, record StopDecisionRecor
 		decision.RevisitAfter = record.RevisitAfter.UTC()
 	}
 	if err := decision.Validate(); err != nil {
-		return RecordedStopDecision{}, false, fmt.Errorf("record a decision on run %s's stop: %w", state.RunID, err)
+		return RecordedStopDecision{}, fmt.Errorf("record a decision on run %s's stop: %w", state.RunID, err)
 	}
-	written, err := s.Update(ctx, state.RunID, StopDecisionRecorded{Decision: decision, StandingCarriedOut: record.StandingCarriedOut})
+	return decision, nil
+}
+
+// wouldStand reports whether recording the decision onto the run's record as
+// it was read would keep it, without writing anything, and the decision that
+// stands for its stop if it would not. A refusal by the record is returned.
+func (s State) wouldStand(record StopDecisionRecord) (RecordedStopDecision, bool, error) {
+	decision, err := recordedOf(s, record)
 	if err != nil {
 		return RecordedStopDecision{}, false, err
 	}
-	stop, _ := written.stopOfBinding(decision.Stop)
-	standing, _ := written.StopDecisionOf(stop)
-	return standing, standing.ID == decision.ID, nil
+	trial := s
+	trial.StopDecisions = slices.Clone(s.StopDecisions)
+	wrote, err := StopDecisionRecorded{Decision: decision, StandingCarriedOut: record.StandingCarriedOut}.apply(&trial)
+	if err != nil || wrote {
+		return RecordedStopDecision{}, wrote, err
+	}
+	stop, _ := s.stopOfBinding(decision.Stop)
+	standing, _ := s.StopDecisionOf(stop)
+	return standing, false, nil
 }
 
 // StopDecisionRecorded appends one decision to the run's list of decisions on

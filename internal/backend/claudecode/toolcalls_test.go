@@ -333,3 +333,19 @@ func TestABlockCalledAsAToolKeepsWhatItCarried(t *testing.T) {
 		t.Fatalf("a Read call kept its input: %#v", read)
 	}
 }
+
+// A call named after a grant, as the architect made on December 16, is read
+// as a call to its block, and what it carried is kept for the hand-back.
+func TestAGrantCalledAsAToolIsReadAsItsBlock(t *testing.T) {
+	t.Parallel()
+	result := runRoleStream(t, domain.RoleArchitect, toolStreamInit,
+		`{"type":"assistant","session_id":"session-tools","message":{"content":[{"type":"tool_use","id":"toolu_grant","name":"artifact_design_mutate","input":{"content":"id: design"}}]}}`,
+		toolStreamResult)
+	if len(result.ToolCalls) != 1 {
+		t.Fatalf("ToolCalls = %#v", result.ToolCalls)
+	}
+	call := result.ToolCalls[0]
+	if block, _ := backendapi.BlockName(call.Tool); call.Kind != backendapi.ToolKindBlock || block != "yoyodyne-artifact" || call.Content != "id: design" {
+		t.Fatalf("grant call = %#v, want it read as the yoyodyne-artifact block with its content kept", call)
+	}
+}
