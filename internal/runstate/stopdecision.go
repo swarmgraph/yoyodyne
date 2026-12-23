@@ -269,7 +269,7 @@ func (s *Store) CheckStopDecision(request StopDecisionRequest) (State, error) {
 	} else if request.Binding != nil {
 		return state, StopNotRecordedError{RunID: state.RunID, Binding: *request.Binding}
 	}
-	accepted, refused := s.decisionsAccepted(state)
+	accepted, refused := s.decisionsAccepted(state, nil)
 	if request.ItemOpen != nil && *request.ItemOpen {
 		accepted, refused = withoutKeptChangeClearing(state, accepted, refused)
 	}
@@ -285,10 +285,13 @@ func (s *Store) CheckStopDecision(request StopDecisionRequest) (State, error) {
 // re-run carried out twice already on the same failure of the item is not
 // accepted a third time (Store.SameActRefusal).
 func (s *Store) DecisionsAccepted(state State) (accepted []string, refused map[string]string) {
-	return s.decisionsAccepted(state)
+	return s.decisionsAccepted(state, nil)
 }
 
-func (s *Store) decisionsAccepted(state State) ([]string, map[string]string) {
+// decisionsAccepted is DecisionsAccepted, reading the re-runs taken through
+// reruns where it is set, so a list that asks about many stops reads every
+// re-run record once rather than once a stop.
+func (s *Store) decisionsAccepted(state State, reruns *rerunListing) ([]string, map[string]string) {
 	accepted, refused := DecisionsAccepted(state)
 	// A repair or a re-run already carried out twice on this failure of the
 	// item is refused a third time (sameact.go), and the list offers neither.
@@ -304,7 +307,7 @@ func (s *Store) decisionsAccepted(state State) ([]string, map[string]string) {
 	if _, already := refused[TriageDecisionRerun]; already {
 		return accepted, refused
 	}
-	if fresh, rerun := s.rerunOfStop(state); rerun {
+	if fresh, rerun := s.rerunOfStop(state, reruns); rerun {
 		where := "a fresh run the harness has not recorded yet"
 		if fresh != "" {
 			where = "run " + fresh
@@ -320,12 +323,15 @@ func (s *Store) decisionsAccepted(state State) ([]string, map[string]string) {
 // at or after that stop and not given back. A claim list that cannot be read
 // is read as no re-run, which leaves the decision to the carry-out's own guard
 // that refuses a second re-run of one stop.
-func (s *Store) rerunOfStop(state State) (string, bool) {
+func (s *Store) rerunOfStop(state State, reruns *rerunListing) (string, bool) {
 	stop, found := state.LatestStop()
 	if !found || strings.TrimSpace(state.WorkItemID) == "" {
 		return "", false
 	}
-	claims, err := s.Reruns().Claimed(state.WorkItemID)
+	if reruns == nil {
+		reruns = &rerunListing{store: s.Reruns()}
+	}
+	claims, err := reruns.claimed(state.WorkItemID)
 	if err != nil {
 		return "", false
 	}

@@ -33,11 +33,12 @@ func upkeepBudget(spend *runstate.SpendStore, documents config.Documents) func()
 		if spend == nil {
 			return doccheck.Budget{}, errors.New("no spend log is open to count document upkeep against")
 		}
-		lines, err := spend.List()
+		now, zone := time.Now(), readmodel.DeliveryZone()
+		log, err := spend.ReadSince(doccheck.BudgetReadsFrom(now, zone))
 		if err != nil {
 			return doccheck.Budget{}, fmt.Errorf("read the spend log: %w", err)
 		}
-		return doccheck.WeekBudget(lines, documents.UpkeepWeeklyBudget, time.Now(), readmodel.DeliveryZone()), nil
+		return doccheck.WeekBudgetOf(log, documents.UpkeepWeeklyBudget, now, zone), nil
 	}
 }
 

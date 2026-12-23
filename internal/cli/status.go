@@ -446,7 +446,11 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 				observeProgramManagers(resolved.Config, stateRoot, time.Now())
 			}
 		}
-		read := readmodel.ReadStanding(context.Background(), standingSources(*configPath))
+		// Read through a keeper that lives for this one reading, as the
+		// dashboard's lives across its builds, so a record the picture reads in
+		// several places — the run records, the sweep log, the docket, the cost
+		// log for each named epic — is decoded once rather than once a place.
+		read := readmodel.ReadStanding(context.Background(), new(readmodel.KeptReadings).Over(standingSources(*configPath)))
 		standing = &read
 		summary = statusSummary(ctx, *configPath, standing, period)
 		// Every run record, read here where the history beside it already reads
