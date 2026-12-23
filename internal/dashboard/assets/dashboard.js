@@ -640,56 +640,273 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   // renderMode says in the header which mode the factory is in, in the
-  // sentence `yoyo status` prints after "Mode: " (Epics.ModeSays), and in epic
-  // mode names each open epic by title and id with its members as status counts
-  // them (OpenEpic.MembersSays). Each name links to that epic's progress, at
-  // the foot of the page: the lines status prints under the epic
-  // (OpenEpic.Progress). In goal mode it names no epic. Where the standing says
-  // nothing of the mode, as one read before anything could read the epics, the
-  // header says nothing of it either.
+  // sentence `yoyo status` prints after "Mode: " (Epics.ModeSays). The open
+  // epics themselves are cards in their own section (renderEpics), not in the
+  // header. Where the standing says nothing of the mode, as one read before
+  // anything could read the epics, the header says nothing of it either.
   function renderMode(standing) {
     var mode = document.getElementById("factory-mode");
     var says = document.getElementById("factory-mode-says");
-    var list = document.getElementById("factory-epics");
-    var progress = document.getElementById("epic-progress");
-    clear(list);
-    clear(progress);
     var epics = standing && standing.epics && standing.epics.mode_says ? standing.epics : null;
     says.textContent = epics ? "Mode: " + epics.mode_says : "";
     setHidden(mode, !epics);
-    if (epics && epics.mode === "epic") {
-      if (epics.none_open_says) {
-        list.appendChild(el("li", null, epics.none_open_says));
-      }
-      (epics.open || []).forEach(function (epic) {
-        var name = epic.title + " (" + epic.work_item_id + ")";
-        var counted = epic.members_says
-          ? epic.members_says
-          : "its members could not be counted" + (epics.items_problem ? ": " + epics.items_problem : "");
-        var line = el("li", "factory-epic");
-        line.appendChild(el("span", null, "Open epic: "));
-        var link = el("a", "page-link", name);
-        link.setAttribute("href", "#epic-" + epic.work_item_id);
-        line.appendChild(link);
-        line.appendChild(el("span", null, " \u2014 " + counted));
-        list.appendChild(line);
+  }
 
-        var entry = el("div", "epic-progress-entry");
-        entry.setAttribute("id", "epic-" + epic.work_item_id);
-        entry.appendChild(el("h3", null, "Open epic: " + name));
-        entry.appendChild(el("p", "epic-members", counted));
-        var lines = el("ul", "epic-lines");
-        (epic.progress || []).forEach(function (said) {
-          lines.appendChild(el("li", null, said));
-        });
-        if (lines.firstChild) {
-          entry.appendChild(lines);
-        }
-        progress.appendChild(entry);
-      });
+  // ---- Open epics: one card for each ----------------------------------------
+
+  // renderEpics is the section Open epics, shown only while epic mode is on:
+  // one card for each open epic, in the read model's order, as the dashboard
+  // design's rules on epic cards set (docs/designs/dashboard-design.md, under
+  // "Rules for the page"). With no epic open it says so on one line, in the
+  // read model's words. Every figure and word on a card is one of the epic's
+  // own fields (readmodel.OpenEpic); nothing is taken out of status's lines.
+  function renderEpics() {
+    var standing = model.standing;
+    var panel = document.getElementById("epics");
+    var cards = document.getElementById("epic-cards");
+    var counted = document.getElementById("epics-heading-count");
+    clear(cards);
+    counted.textContent = "";
+    var epics = standing && standing.epics ? standing.epics : null;
+    setHidden(panel, !epics || epics.mode !== "epic");
+    if (!epics || epics.mode !== "epic") {
+      return;
     }
-    setHidden(list, !list.firstChild);
-    setHidden(progress, !progress.firstChild);
+    var open = epics.open || [];
+    if (open.length === 0) {
+      section("epics", "empty", epics.none_open_says || "No epic you named is open.");
+      return;
+    }
+    counted.textContent = ": " + open.length;
+    open.forEach(function (epic) {
+      cards.appendChild(epicCard(epic, epics.items_problem));
+    });
+    section("epics", "ready");
+  }
+
+  function capitalised(text) {
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  }
+
+  // namedRow is a row naming one work item by its title, with its identifier
+  // after it in smaller type, and what follows it.
+  function namedRow(id, title, after) {
+    var row = el("li", "epic-row");
+    row.appendChild(el("span", "epic-row-title", title || id));
+    row.appendChild(el("span", "card-id", " " + id));
+    if (after) {
+      row.appendChild(el("span", null, after));
+    }
+    return row;
+  }
+
+  // epicList is one list on a card, folded the page's one way and showing at
+  // most rowsOnLoad rows before its Show all button; rows fills it.
+  function epicList(key, label, className, rows) {
+    return foldedList(key, "h4", "epic-list-head", label, "epic-list" + (className ? " " + className : ""), rows, false);
+  }
+
+  // epicCard is one open epic, in the order the design sets: its title with
+  // its identifier, its state in words, how far its members are, the members
+  // running now, what it waits on grouped by who moves it with the operator's
+  // group first, its cost, and then its history under one control, closed
+  // when the page loads.
+  function epicCard(epic, itemsProblem) {
+    var key = "epic-" + epic.work_item_id;
+    var card = el("article", "epic-card");
+    card.setAttribute("id", key);
+    card.setAttribute("data-epic", epic.work_item_id);
+    card.setAttribute("aria-labelledby", key + "-title");
+    var title = el("h3", "epic-card-title");
+    title.setAttribute("id", key + "-title");
+    title.appendChild(el("span", "epic-card-name", epic.title || epic.work_item_id));
+    title.appendChild(el("span", "card-id", " " + epic.work_item_id));
+    card.appendChild(title);
+
+    // Its state, always in words: the colour beside them only repeats them.
+    var state = el("p", "epic-state" + (epic.state ? " epic-state-" + epic.state : " epic-state-unknown"));
+    if (epic.state) {
+      state.textContent = capitalised(pageWords.said("epic", epic.state)) + ".";
+      if (epic.budget) {
+        state.textContent += " The next start is refused by its budget: " + epic.budget;
+      }
+    } else {
+      state.textContent = "Where it stands could not be worked out: " + (epic.state_problem || "the reading says no more");
+    }
+    card.appendChild(state);
+    if (named(epic.delivered_before)) {
+      card.appendChild(el("p", "epic-note", "It was delivered at " + moment(epic.delivered_before) + " and opened again since."));
+    }
+
+    // How far its members are. Where they could not be counted the card says
+    // why, and never shows a bar or a zero.
+    var total = (epic.done || 0) + (epic.running || 0) + (epic.ready || 0) + (epic.waiting || 0);
+    if (itemsProblem) {
+      card.appendChild(el("p", "epic-uncounted", "Its members could not be counted: " + itemsProblem));
+    } else if (total === 0) {
+      card.appendChild(el("p", "epic-counts", "No member of it is counted."));
+    } else if (!epic.open_members) {
+      card.appendChild(el("p", "epic-counts epic-all-done", "Everything in it is done: " + epic.done + " of " + total + " " + plural(total, "member") + "."));
+    } else {
+      var progress = el("div", "epic-progress-line");
+      var bar = el("progress", "epic-bar");
+      bar.setAttribute("max", String(total));
+      bar.setAttribute("value", String(epic.done || 0));
+      bar.setAttribute("aria-label", epic.done + " of " + total + " done");
+      progress.appendChild(bar);
+      var parts = [epic.done + " of " + total + " done"];
+      [["running", epic.running], ["ready", epic.ready], ["waiting", epic.waiting]].forEach(function (part) {
+        if (part[1]) {
+          parts.push(part[1] + " " + part[0]);
+        }
+      });
+      progress.appendChild(el("span", "epic-counts", parts.join(", ")));
+      card.appendChild(progress);
+    }
+
+    var running = epic.running_members || [];
+    if (running.length > 0) {
+      card.appendChild(epicList(key + "-running", "Running now: " + running.length, null, function (list) {
+        running.forEach(function (member) {
+          list.appendChild(namedRow(member.work_item_id, member.title));
+        });
+      }));
+    }
+
+    // What it waits on, one group for each mover, in the vocabulary's order,
+    // which puts the operator's first.
+    var groups = [];
+    (epic.waits || []).forEach(function (wait) {
+      var group = groups.filter(function (each) { return each.owner === wait.owner; })[0];
+      if (!group) {
+        group = { owner: wait.owner, head: wait.waiting_on || "Waiting on " + moverLabel(wait.owner) + " move", waits: [] };
+        groups.push(group);
+      }
+      group.waits.push(wait);
+    });
+    groups.sort(function (a, b) { return moverRank(a.owner) - moverRank(b.owner); });
+    groups.forEach(function (group) {
+      card.appendChild(epicList(key + "-waits-" + group.owner, group.head + ": " + group.waits.length, group.owner === "operator" ? "epic-waits-yours" : "epic-waits", function (list) {
+        group.waits.forEach(function (wait) {
+          list.appendChild(el("li", "epic-row", wait.says));
+        });
+      }));
+    });
+
+    var cost = epicCost(epic);
+    if (cost) {
+      card.appendChild(cost);
+    }
+
+    var history = epicHistory(key, epic);
+    if (history) {
+      card.appendChild(history);
+    }
+    return card;
+  }
+
+  // epicCost is what the epic has cost in provider reported cost, with its
+  // limit where one is set, and what could not be priced said beside it and
+  // never counted as nothing. An epic that nothing was spent on and that has
+  // no limit has no cost to say.
+  function epicCost(epic) {
+    if (epic.cost_problem) {
+      return el("p", "epic-cost epic-uncounted", "What it has cost could not be read: " + epic.cost_problem);
+    }
+    var cost = epic.cost;
+    if (!cost) {
+      return null;
+    }
+    var said = "Cost: " + money(cost.known_usd) + " in provider reported cost";
+    said += cost.budget ? ", of a limit of " + money(cost.budget.limit_usd) + "." : "; no limit is set.";
+    var unknown = [];
+    if (cost.unknown_runs) {
+      unknown.push(count(cost.unknown_runs, "run"));
+    }
+    if (cost.unpriced_calls) {
+      unknown.push(count(cost.unpriced_calls, "paid call"));
+    }
+    if (cost.unpriced_passes) {
+      unknown.push(cost.unpriced_passes + (cost.unpriced_passes === 1 ? " role pass" : " role passes"));
+    }
+    if (unknown.length > 0) {
+      said += " Not counted in it, because their cost is unknown in whole or in part: " + unknown.join(", ") + ".";
+    }
+    if (cost.skipped_lines) {
+      said += " " + cost.skipped_lines + " " + (cost.skipped_lines === 1 ? "line" : "lines") + " of the cost log could not be read, and may belong to its paid calls.";
+    }
+    return el("p", "epic-cost", said);
+  }
+
+  // epicHistory is everything about the epic that is done with, under one
+  // control closed when the page loads: the members taken out with your words,
+  // those that joined without you and the findings that did not, how each
+  // member was counted as done, and the comments left after delivery. An
+  // epic with none of these has no history to fold.
+  function epicHistory(key, epic) {
+    var parts = [];
+    var counts = [];
+    var takenOut = epic.taken_out || [];
+    if (takenOut.length > 0) {
+      counts.push(takenOut.length + " taken out");
+      parts.push(epicList(key + "-taken-out", "Taken out by you: " + takenOut.length, null, function (list) {
+        takenOut.forEach(function (out) {
+          list.appendChild(namedRow(out.work_item_id, out.title, ", taken out at " + moment(out.at) + ": " + out.words));
+        });
+      }));
+    }
+    var joined = epic.joined || [];
+    if (joined.length > 0) {
+      counts.push(joined.length + " joined without you");
+      parts.push(epicList(key + "-joined", "Joined without you: " + joined.length + (epic.joined_may ? " of the " + epic.joined_may + " that may" : ""), null, function (list) {
+        joined.forEach(function (piece) {
+          list.appendChild(namedRow(piece.work_item_id, piece.title, ", " + piece.act + ", joined at " + moment(piece.at) + ": " + piece.reason));
+        });
+      }));
+    }
+    var findings = epic.findings || [];
+    if (findings.length > 0) {
+      counts.push(findings.length + " asked of you");
+      parts.push(epicList(key + "-findings", "Findings that did not join, asked of you: " + findings.length, null, function (list) {
+        findings.forEach(function (finding) {
+          list.appendChild(el("li", "epic-row", finding.says));
+        });
+      }));
+    }
+    var landed = epic.landed_by_commit || [];
+    if (landed.length > 0) {
+      counts.push(landed.length + " counted done");
+      parts.push(epicList(key + "-landed", "How members were counted as done: " + landed.length, null, function (list) {
+        landed.forEach(function (commit) {
+          list.appendChild(el("li", "epic-row", commit.says));
+        });
+      }));
+    }
+    var feedback = epic.feedback || [];
+    if (feedback.length > 0) {
+      counts.push(feedback.length + " left after delivery");
+      parts.push(epicList(key + "-feedback", "Comments left after delivery: " + feedback.length, null, function (list) {
+        feedback.forEach(function (comment) {
+          list.appendChild(el("li", "epic-row", "Feedback " + comment.said));
+        });
+      }));
+    }
+    if (parts.length === 0) {
+      return null;
+    }
+    var block = el("div", "epic-history");
+    block.setAttribute("data-list", key + "-history");
+    var heading = el("h4", "epic-history-head");
+    var body = el("div", "epic-history-body");
+    parts.forEach(function (part) {
+      body.appendChild(part);
+    });
+    var more = el("p", "show-all-line");
+    block.appendChild(heading);
+    block.appendChild(body);
+    block.appendChild(more);
+    foldList(key + "-history", heading, "History: " + counts.join(", "), body, more, true);
+    return block;
   }
 
   // renderYoursLink is the header's one link to what waits on the operator,
@@ -3989,6 +4206,7 @@ var standingWarningAgeSeconds = 5 * 60;
     show("ready");
     renderHeader();
     renderYours();
+    renderEpics();
     renderSummary();
     renderLive();
     renderPipeline();

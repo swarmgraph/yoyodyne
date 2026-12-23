@@ -277,12 +277,58 @@ type OpenEpic struct {
 	OpenMembers int    `json:"open_members"`
 	MembersSays string `json:"members_says,omitempty"`
 	// Progress is each line status prints under the epic, saying where it
-	// stands and what it waits for, which the dashboard shows as its progress.
+	// stands and what it waits for.
 	Progress []string `json:"progress,omitempty"`
+	// RunningMembers is each member counted in Running, by title, which the
+	// dashboard's epic card lists as running now.
+	RunningMembers []EpicMember `json:"running_members,omitempty"`
+	// JoinedMay is how many items may join it without the operator, said beside
+	// those that have (epicprogress.MaxJoined), where any has.
+	JoinedMay int `json:"joined_may,omitempty"`
 	EpicStanding
 	// readyMembers is each member counted in Ready, which the judgment of what
 	// a free slot could take names (emptyslotsepics.go).
 	readyMembers []string
+}
+
+// EpicMember is one member of an epic by its identifier and title.
+type EpicMember struct {
+	WorkItemID string `json:"work_item_id"`
+	Title      string `json:"title"`
+}
+
+// forTheCard puts beside the epic's fields what the dashboard's epic card
+// names them by, so the card draws each from a field of its own and never
+// from a sentence taken apart: each item's title, who moves each wait, and the
+// line status prints for each landed commit, feedback and finding. Status's
+// own lines are unchanged. Taken-out members are carried for an epic not yet
+// delivered too, for the card's history; status still says them beside a
+// delivery only (EpicStanding.render).
+func (o *OpenEpic) forTheCard(f epicFacts, epic epicscope.Epic) {
+	if o.State != "" && o.TakenOut == nil {
+		o.TakenOut = takenOut(epic)
+	}
+	for at := range o.TakenOut {
+		o.TakenOut[at].Title = f.title(o.TakenOut[at].WorkItemID, "")
+	}
+	for at := range o.Joined {
+		o.Joined[at].Title = f.title(o.Joined[at].WorkItemID, "")
+	}
+	if len(o.Joined) > 0 {
+		o.JoinedMay = epicprogress.MaxJoined
+	}
+	for at := range o.Landed {
+		o.Landed[at].Says = o.Landed[at].Line()
+	}
+	for at := range o.Feedback {
+		o.Feedback[at].Said = o.Feedback[at].Line(o.WorkItemID)
+	}
+	for at := range o.Findings {
+		o.Findings[at].Says = o.Findings[at].Line()
+	}
+	for at := range o.Waits {
+		o.Waits[at].WaitingOn = o.Waits[at].Owner.WaitingOn()
+	}
 }
 
 // readEpics reads the epic lines from the records, the runs and the queue the
@@ -436,6 +482,7 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 		if epic.Open() {
 			counted := facts.count(epic)
 			counted.EpicStanding = standings.of(epic)
+			counted.forTheCard(facts, epic)
 			epics.Open = append(epics.Open, counted)
 			continue
 		}
@@ -632,6 +679,7 @@ func (f epicFacts) count(epic epicscope.Epic) OpenEpic {
 			counted.Done++
 		case f.running[id]:
 			counted.Running++
+			counted.RunningMembers = append(counted.RunningMembers, EpicMember{WorkItemID: id, Title: f.title(id, "")})
 		case f.ready[id]:
 			counted.Ready++
 			counted.readyMembers = append(counted.readyMembers, id)

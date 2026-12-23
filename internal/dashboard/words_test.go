@@ -30,6 +30,9 @@ func storedValueLists() map[string][]string {
 	for _, kind := range readmodel.ProblemKinds() {
 		lists["problem"] = append(lists["problem"], string(kind))
 	}
+	for _, state := range readmodel.EpicStates() {
+		lists["epic"] = append(lists["epic"], string(state))
+	}
 	for _, status := range []readmodel.ProgramManagerStatus{readmodel.ProgramManagerBlocked, readmodel.ProgramManagerStale, readmodel.ProgramManagerWorking} {
 		lists["manager"] = append(lists["manager"], string(status))
 	}

@@ -462,10 +462,24 @@ const raisedItems = fixture("standing-unhandled-reports").raised_items;
 const epicModeOn = Object.assign(fixture("standing-busy"), { epics: fixture("epics-on") });
 const epicModeOff = Object.assign(fixture("standing-busy"), { epics: fixture("epics-off") });
 
+// The open epics as cards: one with work running, one with everything done
+// and a long history, and one waiting on the operator; the same epics where
+// their members could not be counted; and epic mode with every epic ended.
+const epicCards = Object.assign(fixture("standing-busy"), { epics: fixture("epics-cards") });
+const epicsUncounted = Object.assign(fixture("standing-busy"), {
+  epics: Object.assign(fixture("epics-on"), { items_problem: "the tracker could not be listed: bd list timed out after 2m0s" }),
+});
+const epicsNoneOpen = Object.assign(fixture("standing-busy"), {
+  epics: { mode: "epic", mode_says: "epic mode; only work in the epics you named starts", none_open_says: "Every epic you named has ended.", suggestions: 0, items_held_out: 0, passes_not_started: 0 },
+});
+
 const pages = [
   { name: "mode-epic", token: "t", standing: ok(epicModeOn), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-goal", token: "t", standing: ok(epicModeOff), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-changed", token: "t", standing: ok(epicModeOn), then: { "/api/standing": ok(epicModeOff) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "epic-cards", token: "t", standing: ok(epicCards), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "epics-uncounted", token: "t", standing: ok(epicsUncounted), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "epics-none-open", token: "t", standing: ok(epicsNoneOpen), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "mode-turned-on", token: "t", standing: ok(epicModeOff), then: { "/api/standing": ok(epicModeOn) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
@@ -912,7 +926,7 @@ async function run(scenario, shared) {
   // A section shown only where the product has what it lists is dropped from
   // the render and the matrix while it is hidden, so a page without it renders
   // exactly as it did before the section existed.
-  const shownWhenPresent = ["reports", "queues", "interventions", "raised", "mcp", "intake"];
+  const shownWhenPresent = ["epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
   const popups = ["grouping", "card", "report", "decide"];
   sections.forEach((id) => {
     matrix.sections[id] = document.getElementById(id).getAttribute("data-state");
@@ -1131,8 +1145,8 @@ async function main() {
     if (scenario.name === "summary-hidden" || scenario.name === "busy") {
       const hidden = scenario.name === "summary-hidden";
       const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
-      const optional = ["reports", "queues", "interventions", "raised", "mcp", "intake"];
-      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
+      const optional = ["epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
+      const expected = ["yours", "epics", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
         .filter((id) => !(hidden && id === "summary"))
         .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);

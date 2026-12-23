@@ -1360,38 +1360,12 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* Which mode the factory is in, and in epic mode each open epic linking to its
-   progress at the foot of the page: plain information, never a warning. */
+/* Which mode the factory is in: plain information, never a warning. The open
+   epics are cards in their own section, below. */
 .factory-mode {
   flex-basis: 100%;
   font-size: 0.95rem;
   color: var(--ink-soft);
-}
-
-.factory-epics {
-  list-style: none;
-  margin: 0.25rem 0 0;
-  padding: 0;
-}
-
-.epic-progress {
-  margin-top: 2rem;
-  border-top: 1px solid var(--rule);
-  padding-top: 1rem;
-}
-
-.epic-progress-entry + .epic-progress-entry {
-  margin-top: 1rem;
-}
-
-.epic-members {
-  color: var(--ink-soft);
-  margin-top: 0.25rem;
-}
-
-.epic-lines {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
 }
 
 .header-links {
@@ -1500,6 +1474,155 @@ input[type="checkbox"]:focus-visible {
   border-bottom-color: var(--rule-strong);
 }
 
+/* ---- Open epics: one card for each ---------------------------------------- */
+
+/* The cards may sit side by side, the one exception the page's rule that lists
+   read down the page makes for them: each card is at least about 45 and at
+   most about 75 characters wide, as many sit in a row as fit at that width and
+   never more than three, and below the width of two, as on a phone, they sit
+   in one column. They read left to right and then down, which is their order
+   in the page too, and a card is as tall as what it holds. */
+.epics .heading-count {
+  color: inherit;
+}
+
+.epic-cards {
+  font-size: 0.92rem;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 45ch), calc((100% - 2rem) / 3)), 1fr));
+  align-items: start;
+  max-width: calc(3 * 75ch + 2rem);
+}
+
+.epic-card {
+  max-width: 75ch;
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.75rem 0.95rem 0.85rem;
+  background: var(--panel-inset);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.epic-card-title {
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.epic-card-title .card-id,
+.epic-row .card-id {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.epic-state {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Each state is said in words first; the rule and the tint beside them only
+   repeat what the words say. */
+.epic-card:has(.epic-state-waiting-on-the-operator) {
+  border-left: 6px double var(--attention);
+}
+
+.epic-state-waiting-on-the-operator,
+.epic-state-out-of-budget,
+.epic-state-blocked-outside-the-factory,
+.epic-state-unknown {
+  color: var(--attention);
+}
+
+.epic-state-delivered-integrated,
+.epic-state-delivered-handed-over {
+  color: var(--landed);
+}
+
+.epic-note,
+.epic-cost {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.epic-uncounted {
+  margin: 0;
+  color: var(--attention);
+}
+
+.epic-progress-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.75rem;
+}
+
+.epic-bar {
+  flex: 1 1 10rem;
+  max-width: 20rem;
+  height: 0.6rem;
+  appearance: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.epic-bar::-webkit-progress-bar {
+  background: var(--panel);
+}
+
+.epic-bar::-webkit-progress-value {
+  background: var(--landed);
+}
+
+.epic-bar::-moz-progress-bar {
+  background: var(--landed);
+}
+
+.epic-counts {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.epic-list-head,
+.epic-history-head {
+  font-size: 0.9rem;
+  margin: 0 0 0.3rem;
+}
+
+.epic-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.epic-row {
+  overflow-wrap: anywhere;
+}
+
+.epic-waits-yours {
+  border-left: 6px double var(--attention);
+  padding-left: 1.4rem;
+}
+
+.epic-history {
+  border-top: 1px solid var(--rule);
+  padding-top: 0.5rem;
+}
+
+.epic-history-body {
+  display: grid;
+  gap: 0.5rem;
+}
+
 /* ---- narrow screens ------------------------------------------------------------ */
 
 @media (max-width: 40rem) {
@@ -1543,6 +1666,7 @@ input[type="checkbox"]:focus-visible {
 /* Under a forced palette the tints go and the words, weights, and border styles
    stay; the badges keep a visible edge so a state is still boxed. */
 @media (forced-colors: active) {
+  .epic-bar,
   .phase,
   .held-state,
   .manager-status,

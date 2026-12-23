@@ -1,0 +1,648 @@
+{
+  "mode": "epic",
+  "mode_says": "epic mode; only work in the epics you named starts",
+  "open": [
+    {
+      "work_item_id": "yoyodyne-ep1",
+      "title": "Local services the harness runs for itself",
+      "done": 3,
+      "running": 2,
+      "ready": 1,
+      "waiting": 1,
+      "open_members": 4,
+      "members_says": "7 members, 4 open: 3 done, 2 running, 1 ready, 1 waiting",
+      "progress": [
+        "Working",
+        "Cost: $41.20 in provider reported cost, over 6 runs; no budget is set",
+        "Waiting on the development manager: Move the tracker's socket into the services folder (yoyodyne-ep1.7) waits for Keep the token out of every session (yoyodyne-ep1.5)"
+      ],
+      "running_members": [
+        {
+          "work_item_id": "yoyodyne-ep1.4",
+          "title": "Serve the one dashboard on a socket file in the services folder"
+        },
+        {
+          "work_item_id": "yoyodyne-ep1.5",
+          "title": "Keep the token out of every session"
+        }
+      ],
+      "state": "working",
+      "waits": [
+        {
+          "work_item_id": "yoyodyne-ep1.7",
+          "owner": "development-manager",
+          "says": "Move the tracker's socket into the services folder (yoyodyne-ep1.7) waits for Keep the token out of every session (yoyodyne-ep1.5)",
+          "waiting_on": "Waiting on the development manager"
+        }
+      ],
+      "cost": {
+        "known_usd": 41.2,
+        "runs": 6
+      }
+    },
+    {
+      "work_item_id": "yoyodyne-ep2",
+      "title": "Factory health",
+      "done": 50,
+      "running": 0,
+      "ready": 0,
+      "waiting": 0,
+      "open_members": 0,
+      "members_says": "50 members, 0 open: 50 done, 0 running, 0 ready, 0 waiting",
+      "progress": [
+        "Delivered, integrated: every member's change is on the target branch",
+        "Delivered without yoyodyne-ep2.60, which you took out at 2026-09-01 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.61, which you took out at 2026-09-02 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.62, which you took out at 2026-09-03 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.63, which you took out at 2026-09-04 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.64, which you took out at 2026-09-05 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.65, which you took out at 2026-09-06 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.66, which you took out at 2026-09-07 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.67, which you took out at 2026-09-08 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.68, which you took out at 2026-09-09 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.69, which you took out at 2026-09-10 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.70, which you took out at 2026-09-11 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.71, which you took out at 2026-09-12 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.72, which you took out at 2026-09-13 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.73, which you took out at 2026-09-14 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.74, which you took out at 2026-09-15 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.75, which you took out at 2026-09-16 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.76, which you took out at 2026-09-17 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.77, which you took out at 2026-09-18 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.78, which you took out at 2026-09-01 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Delivered without yoyodyne-ep2.79, which you took out at 2026-09-02 02:00 PDT: not needed once the harness checks its own health; the check covers it",
+        "Report on the health of piece 1 of the factory (yoyodyne-ep2.1) is done: commit 0000000000000000000000000000000000abc000, recorded for its run run-0001, is on main",
+        "Report on the health of piece 2 of the factory (yoyodyne-ep2.2) is done: commit 0000000000000000000000000000000000abc001, recorded for its run run-0002, is on main",
+        "Report on the health of piece 3 of the factory (yoyodyne-ep2.3) is done: commit 0000000000000000000000000000000000abc002, recorded for its run run-0003, is on main",
+        "Report on the health of piece 4 of the factory (yoyodyne-ep2.4) is done: commit 0000000000000000000000000000000000abc003, recorded for its run run-0004, is on main",
+        "Report on the health of piece 5 of the factory (yoyodyne-ep2.5) is done: commit 0000000000000000000000000000000000abc004, recorded for its run run-0005, is on main",
+        "Report on the health of piece 6 of the factory (yoyodyne-ep2.6) is done: commit 0000000000000000000000000000000000abc005, recorded for its run run-0006, is on main",
+        "Report on the health of piece 7 of the factory (yoyodyne-ep2.7) is done: commit 0000000000000000000000000000000000abc006, recorded for its run run-0007, is on main",
+        "Report on the health of piece 8 of the factory (yoyodyne-ep2.8) is done: commit 0000000000000000000000000000000000abc007, recorded for its run run-0008, is on main",
+        "Report on the health of piece 9 of the factory (yoyodyne-ep2.9) is done: commit 0000000000000000000000000000000000abc008, recorded for its run run-0009, is on main",
+        "Report on the health of piece 10 of the factory (yoyodyne-ep2.10) is done: commit 0000000000000000000000000000000000abc009, recorded for its run run-0010, is on main",
+        "Report on the health of piece 11 of the factory (yoyodyne-ep2.11) is done: commit 0000000000000000000000000000000000abc00a, recorded for its run run-0011, is on main",
+        "Report on the health of piece 12 of the factory (yoyodyne-ep2.12) is done: commit 0000000000000000000000000000000000abc00b, recorded for its run run-0012, is on main",
+        "Report on the health of piece 13 of the factory (yoyodyne-ep2.13) is done: commit 0000000000000000000000000000000000abc00c, recorded for its run run-0013, is on main",
+        "Report on the health of piece 14 of the factory (yoyodyne-ep2.14) is done: commit 0000000000000000000000000000000000abc00d, recorded for its run run-0014, is on main",
+        "Report on the health of piece 15 of the factory (yoyodyne-ep2.15) is done: commit 0000000000000000000000000000000000abc00e, recorded for its run run-0015, is on main",
+        "Report on the health of piece 16 of the factory (yoyodyne-ep2.16) is done: commit 0000000000000000000000000000000000abc00f, recorded for its run run-0016, is on main",
+        "Report on the health of piece 17 of the factory (yoyodyne-ep2.17) is done: commit 0000000000000000000000000000000000abc010, recorded for its run run-0017, is on main",
+        "Report on the health of piece 18 of the factory (yoyodyne-ep2.18) is done: commit 0000000000000000000000000000000000abc011, recorded for its run run-0018, is on main",
+        "Report on the health of piece 19 of the factory (yoyodyne-ep2.19) is done: commit 0000000000000000000000000000000000abc012, recorded for its run run-0019, is on main",
+        "Report on the health of piece 20 of the factory (yoyodyne-ep2.20) is done: commit 0000000000000000000000000000000000abc013, recorded for its run run-0020, is on main",
+        "Report on the health of piece 21 of the factory (yoyodyne-ep2.21) is done: commit 0000000000000000000000000000000000abc014, recorded for its run run-0021, is on main",
+        "Report on the health of piece 22 of the factory (yoyodyne-ep2.22) is done: commit 0000000000000000000000000000000000abc015, recorded for its run run-0022, is on main",
+        "Report on the health of piece 23 of the factory (yoyodyne-ep2.23) is done: commit 0000000000000000000000000000000000abc016, recorded for its run run-0023, is on main",
+        "Report on the health of piece 24 of the factory (yoyodyne-ep2.24) is done: commit 0000000000000000000000000000000000abc017, recorded for its run run-0024, is on main",
+        "Report on the health of piece 25 of the factory (yoyodyne-ep2.25) is done: commit 0000000000000000000000000000000000abc018, recorded for its run run-0025, is on main",
+        "Report on the health of piece 26 of the factory (yoyodyne-ep2.26) is done: commit 0000000000000000000000000000000000abc019, recorded for its run run-0026, is on main",
+        "Report on the health of piece 27 of the factory (yoyodyne-ep2.27) is done: commit 0000000000000000000000000000000000abc01a, recorded for its run run-0027, is on main",
+        "Report on the health of piece 28 of the factory (yoyodyne-ep2.28) is done: commit 0000000000000000000000000000000000abc01b, recorded for its run run-0028, is on main",
+        "Report on the health of piece 29 of the factory (yoyodyne-ep2.29) is done: commit 0000000000000000000000000000000000abc01c, recorded for its run run-0029, is on main",
+        "Report on the health of piece 30 of the factory (yoyodyne-ep2.30) is done: commit 0000000000000000000000000000000000abc01d, recorded for its run run-0030, is on main",
+        "Report on the health of piece 31 of the factory (yoyodyne-ep2.31) is done: commit 0000000000000000000000000000000000abc01e, recorded for its run run-0031, is on main",
+        "Report on the health of piece 32 of the factory (yoyodyne-ep2.32) is done: commit 0000000000000000000000000000000000abc01f, recorded for its run run-0032, is on main",
+        "Report on the health of piece 33 of the factory (yoyodyne-ep2.33) is done: commit 0000000000000000000000000000000000abc020, recorded for its run run-0033, is on main",
+        "Report on the health of piece 34 of the factory (yoyodyne-ep2.34) is done: commit 0000000000000000000000000000000000abc021, recorded for its run run-0034, is on main",
+        "Report on the health of piece 35 of the factory (yoyodyne-ep2.35) is done: commit 0000000000000000000000000000000000abc022, recorded for its run run-0035, is on main",
+        "Report on the health of piece 36 of the factory (yoyodyne-ep2.36) is done: commit 0000000000000000000000000000000000abc023, recorded for its run run-0036, is on main",
+        "Report on the health of piece 37 of the factory (yoyodyne-ep2.37) is done: commit 0000000000000000000000000000000000abc024, recorded for its run run-0037, is on main",
+        "Report on the health of piece 38 of the factory (yoyodyne-ep2.38) is done: commit 0000000000000000000000000000000000abc025, recorded for its run run-0038, is on main",
+        "Report on the health of piece 39 of the factory (yoyodyne-ep2.39) is done: commit 0000000000000000000000000000000000abc026, recorded for its run run-0039, is on main",
+        "Report on the health of piece 40 of the factory (yoyodyne-ep2.40) is done: commit 0000000000000000000000000000000000abc027, recorded for its run run-0040, is on main",
+        "Report on the health of piece 41 of the factory (yoyodyne-ep2.41) is done: commit 0000000000000000000000000000000000abc028, recorded for its run run-0041, is on main",
+        "Report on the health of piece 42 of the factory (yoyodyne-ep2.42) is done: commit 0000000000000000000000000000000000abc029, recorded for its run run-0042, is on main",
+        "Report on the health of piece 43 of the factory (yoyodyne-ep2.43) is done: commit 0000000000000000000000000000000000abc02a, recorded for its run run-0043, is on main",
+        "Report on the health of piece 44 of the factory (yoyodyne-ep2.44) is done: commit 0000000000000000000000000000000000abc02b, recorded for its run run-0044, is on main",
+        "Joined without you: 3 of the 12 that may",
+        "  yoyodyne-ep2.50, split by the development manager from yoyodyne-ep2.1, joined at 2026-09-10 04:00 PDT: the piece asks only for what the epic's description already asks",
+        "  yoyodyne-ep2.51, split by the development manager from yoyodyne-ep2.2, joined at 2026-09-11 04:00 PDT: the piece asks only for what the epic's description already asks",
+        "  yoyodyne-ep2.52, split by the development manager from yoyodyne-ep2.3, joined at 2026-09-12 04:00 PDT: the piece asks only for what the epic's description already asks",
+        "Cost: $312.75 in provider reported cost, over 61 runs, of a limit of $400.00"
+      ],
+      "joined_may": 12,
+      "state": "delivered-integrated",
+      "cost": {
+        "known_usd": 312.75,
+        "runs": 61,
+        "unknown_runs": 2,
+        "budget": {
+          "limit_usd": 400,
+          "set_at": "2026-09-01T08:00:00Z"
+        }
+      },
+      "taken_out": [
+        {
+          "work_item_id": "yoyodyne-ep2.60",
+          "at": "2026-09-01T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 1 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.61",
+          "at": "2026-09-02T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 2 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.62",
+          "at": "2026-09-03T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 3 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.63",
+          "at": "2026-09-04T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 4 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.64",
+          "at": "2026-09-05T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 5 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.65",
+          "at": "2026-09-06T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 6 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.66",
+          "at": "2026-09-07T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 7 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.67",
+          "at": "2026-09-08T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 8 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.68",
+          "at": "2026-09-09T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 9 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.69",
+          "at": "2026-09-10T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 10 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.70",
+          "at": "2026-09-11T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 11 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.71",
+          "at": "2026-09-12T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 12 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.72",
+          "at": "2026-09-13T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 13 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.73",
+          "at": "2026-09-14T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 14 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.74",
+          "at": "2026-09-15T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 15 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.75",
+          "at": "2026-09-16T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 16 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.76",
+          "at": "2026-09-17T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 17 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.77",
+          "at": "2026-09-18T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 18 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.78",
+          "at": "2026-09-01T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 19 of the factory"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.79",
+          "at": "2026-09-02T09:00:00Z",
+          "words": "not needed once the harness checks its own health; the check covers it",
+          "title": "Report on the health of piece 20 of the factory"
+        }
+      ],
+      "joined": [
+        {
+          "work_item_id": "yoyodyne-ep2.50",
+          "act": "split by the development manager from yoyodyne-ep2.1",
+          "reason": "the piece asks only for what the epic's description already asks",
+          "at": "2026-09-10T11:00:00Z",
+          "title": "Say the health of piece 1 in plain words"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.51",
+          "act": "split by the development manager from yoyodyne-ep2.2",
+          "reason": "the piece asks only for what the epic's description already asks",
+          "at": "2026-09-11T11:00:00Z",
+          "title": "Say the health of piece 2 in plain words"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.52",
+          "act": "split by the development manager from yoyodyne-ep2.3",
+          "reason": "the piece asks only for what the epic's description already asks",
+          "at": "2026-09-12T11:00:00Z",
+          "title": "Say the health of piece 3 in plain words"
+        }
+      ],
+      "landed_by_commit": [
+        {
+          "work_item_id": "yoyodyne-ep2.1",
+          "run_id": "run-0001",
+          "commit": "0000000000000000000000000000000000abc000",
+          "branch": "main",
+          "says": "Report on the health of piece 1 of the factory (yoyodyne-ep2.1) is done: commit 0000000000000000000000000000000000abc000, recorded for its run run-0001, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.2",
+          "run_id": "run-0002",
+          "commit": "0000000000000000000000000000000000abc001",
+          "branch": "main",
+          "says": "Report on the health of piece 2 of the factory (yoyodyne-ep2.2) is done: commit 0000000000000000000000000000000000abc001, recorded for its run run-0002, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.3",
+          "run_id": "run-0003",
+          "commit": "0000000000000000000000000000000000abc002",
+          "branch": "main",
+          "says": "Report on the health of piece 3 of the factory (yoyodyne-ep2.3) is done: commit 0000000000000000000000000000000000abc002, recorded for its run run-0003, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.4",
+          "run_id": "run-0004",
+          "commit": "0000000000000000000000000000000000abc003",
+          "branch": "main",
+          "says": "Report on the health of piece 4 of the factory (yoyodyne-ep2.4) is done: commit 0000000000000000000000000000000000abc003, recorded for its run run-0004, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.5",
+          "run_id": "run-0005",
+          "commit": "0000000000000000000000000000000000abc004",
+          "branch": "main",
+          "says": "Report on the health of piece 5 of the factory (yoyodyne-ep2.5) is done: commit 0000000000000000000000000000000000abc004, recorded for its run run-0005, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.6",
+          "run_id": "run-0006",
+          "commit": "0000000000000000000000000000000000abc005",
+          "branch": "main",
+          "says": "Report on the health of piece 6 of the factory (yoyodyne-ep2.6) is done: commit 0000000000000000000000000000000000abc005, recorded for its run run-0006, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.7",
+          "run_id": "run-0007",
+          "commit": "0000000000000000000000000000000000abc006",
+          "branch": "main",
+          "says": "Report on the health of piece 7 of the factory (yoyodyne-ep2.7) is done: commit 0000000000000000000000000000000000abc006, recorded for its run run-0007, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.8",
+          "run_id": "run-0008",
+          "commit": "0000000000000000000000000000000000abc007",
+          "branch": "main",
+          "says": "Report on the health of piece 8 of the factory (yoyodyne-ep2.8) is done: commit 0000000000000000000000000000000000abc007, recorded for its run run-0008, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.9",
+          "run_id": "run-0009",
+          "commit": "0000000000000000000000000000000000abc008",
+          "branch": "main",
+          "says": "Report on the health of piece 9 of the factory (yoyodyne-ep2.9) is done: commit 0000000000000000000000000000000000abc008, recorded for its run run-0009, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.10",
+          "run_id": "run-0010",
+          "commit": "0000000000000000000000000000000000abc009",
+          "branch": "main",
+          "says": "Report on the health of piece 10 of the factory (yoyodyne-ep2.10) is done: commit 0000000000000000000000000000000000abc009, recorded for its run run-0010, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.11",
+          "run_id": "run-0011",
+          "commit": "0000000000000000000000000000000000abc00a",
+          "branch": "main",
+          "says": "Report on the health of piece 11 of the factory (yoyodyne-ep2.11) is done: commit 0000000000000000000000000000000000abc00a, recorded for its run run-0011, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.12",
+          "run_id": "run-0012",
+          "commit": "0000000000000000000000000000000000abc00b",
+          "branch": "main",
+          "says": "Report on the health of piece 12 of the factory (yoyodyne-ep2.12) is done: commit 0000000000000000000000000000000000abc00b, recorded for its run run-0012, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.13",
+          "run_id": "run-0013",
+          "commit": "0000000000000000000000000000000000abc00c",
+          "branch": "main",
+          "says": "Report on the health of piece 13 of the factory (yoyodyne-ep2.13) is done: commit 0000000000000000000000000000000000abc00c, recorded for its run run-0013, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.14",
+          "run_id": "run-0014",
+          "commit": "0000000000000000000000000000000000abc00d",
+          "branch": "main",
+          "says": "Report on the health of piece 14 of the factory (yoyodyne-ep2.14) is done: commit 0000000000000000000000000000000000abc00d, recorded for its run run-0014, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.15",
+          "run_id": "run-0015",
+          "commit": "0000000000000000000000000000000000abc00e",
+          "branch": "main",
+          "says": "Report on the health of piece 15 of the factory (yoyodyne-ep2.15) is done: commit 0000000000000000000000000000000000abc00e, recorded for its run run-0015, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.16",
+          "run_id": "run-0016",
+          "commit": "0000000000000000000000000000000000abc00f",
+          "branch": "main",
+          "says": "Report on the health of piece 16 of the factory (yoyodyne-ep2.16) is done: commit 0000000000000000000000000000000000abc00f, recorded for its run run-0016, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.17",
+          "run_id": "run-0017",
+          "commit": "0000000000000000000000000000000000abc010",
+          "branch": "main",
+          "says": "Report on the health of piece 17 of the factory (yoyodyne-ep2.17) is done: commit 0000000000000000000000000000000000abc010, recorded for its run run-0017, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.18",
+          "run_id": "run-0018",
+          "commit": "0000000000000000000000000000000000abc011",
+          "branch": "main",
+          "says": "Report on the health of piece 18 of the factory (yoyodyne-ep2.18) is done: commit 0000000000000000000000000000000000abc011, recorded for its run run-0018, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.19",
+          "run_id": "run-0019",
+          "commit": "0000000000000000000000000000000000abc012",
+          "branch": "main",
+          "says": "Report on the health of piece 19 of the factory (yoyodyne-ep2.19) is done: commit 0000000000000000000000000000000000abc012, recorded for its run run-0019, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.20",
+          "run_id": "run-0020",
+          "commit": "0000000000000000000000000000000000abc013",
+          "branch": "main",
+          "says": "Report on the health of piece 20 of the factory (yoyodyne-ep2.20) is done: commit 0000000000000000000000000000000000abc013, recorded for its run run-0020, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.21",
+          "run_id": "run-0021",
+          "commit": "0000000000000000000000000000000000abc014",
+          "branch": "main",
+          "says": "Report on the health of piece 21 of the factory (yoyodyne-ep2.21) is done: commit 0000000000000000000000000000000000abc014, recorded for its run run-0021, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.22",
+          "run_id": "run-0022",
+          "commit": "0000000000000000000000000000000000abc015",
+          "branch": "main",
+          "says": "Report on the health of piece 22 of the factory (yoyodyne-ep2.22) is done: commit 0000000000000000000000000000000000abc015, recorded for its run run-0022, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.23",
+          "run_id": "run-0023",
+          "commit": "0000000000000000000000000000000000abc016",
+          "branch": "main",
+          "says": "Report on the health of piece 23 of the factory (yoyodyne-ep2.23) is done: commit 0000000000000000000000000000000000abc016, recorded for its run run-0023, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.24",
+          "run_id": "run-0024",
+          "commit": "0000000000000000000000000000000000abc017",
+          "branch": "main",
+          "says": "Report on the health of piece 24 of the factory (yoyodyne-ep2.24) is done: commit 0000000000000000000000000000000000abc017, recorded for its run run-0024, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.25",
+          "run_id": "run-0025",
+          "commit": "0000000000000000000000000000000000abc018",
+          "branch": "main",
+          "says": "Report on the health of piece 25 of the factory (yoyodyne-ep2.25) is done: commit 0000000000000000000000000000000000abc018, recorded for its run run-0025, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.26",
+          "run_id": "run-0026",
+          "commit": "0000000000000000000000000000000000abc019",
+          "branch": "main",
+          "says": "Report on the health of piece 26 of the factory (yoyodyne-ep2.26) is done: commit 0000000000000000000000000000000000abc019, recorded for its run run-0026, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.27",
+          "run_id": "run-0027",
+          "commit": "0000000000000000000000000000000000abc01a",
+          "branch": "main",
+          "says": "Report on the health of piece 27 of the factory (yoyodyne-ep2.27) is done: commit 0000000000000000000000000000000000abc01a, recorded for its run run-0027, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.28",
+          "run_id": "run-0028",
+          "commit": "0000000000000000000000000000000000abc01b",
+          "branch": "main",
+          "says": "Report on the health of piece 28 of the factory (yoyodyne-ep2.28) is done: commit 0000000000000000000000000000000000abc01b, recorded for its run run-0028, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.29",
+          "run_id": "run-0029",
+          "commit": "0000000000000000000000000000000000abc01c",
+          "branch": "main",
+          "says": "Report on the health of piece 29 of the factory (yoyodyne-ep2.29) is done: commit 0000000000000000000000000000000000abc01c, recorded for its run run-0029, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.30",
+          "run_id": "run-0030",
+          "commit": "0000000000000000000000000000000000abc01d",
+          "branch": "main",
+          "says": "Report on the health of piece 30 of the factory (yoyodyne-ep2.30) is done: commit 0000000000000000000000000000000000abc01d, recorded for its run run-0030, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.31",
+          "run_id": "run-0031",
+          "commit": "0000000000000000000000000000000000abc01e",
+          "branch": "main",
+          "says": "Report on the health of piece 31 of the factory (yoyodyne-ep2.31) is done: commit 0000000000000000000000000000000000abc01e, recorded for its run run-0031, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.32",
+          "run_id": "run-0032",
+          "commit": "0000000000000000000000000000000000abc01f",
+          "branch": "main",
+          "says": "Report on the health of piece 32 of the factory (yoyodyne-ep2.32) is done: commit 0000000000000000000000000000000000abc01f, recorded for its run run-0032, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.33",
+          "run_id": "run-0033",
+          "commit": "0000000000000000000000000000000000abc020",
+          "branch": "main",
+          "says": "Report on the health of piece 33 of the factory (yoyodyne-ep2.33) is done: commit 0000000000000000000000000000000000abc020, recorded for its run run-0033, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.34",
+          "run_id": "run-0034",
+          "commit": "0000000000000000000000000000000000abc021",
+          "branch": "main",
+          "says": "Report on the health of piece 34 of the factory (yoyodyne-ep2.34) is done: commit 0000000000000000000000000000000000abc021, recorded for its run run-0034, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.35",
+          "run_id": "run-0035",
+          "commit": "0000000000000000000000000000000000abc022",
+          "branch": "main",
+          "says": "Report on the health of piece 35 of the factory (yoyodyne-ep2.35) is done: commit 0000000000000000000000000000000000abc022, recorded for its run run-0035, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.36",
+          "run_id": "run-0036",
+          "commit": "0000000000000000000000000000000000abc023",
+          "branch": "main",
+          "says": "Report on the health of piece 36 of the factory (yoyodyne-ep2.36) is done: commit 0000000000000000000000000000000000abc023, recorded for its run run-0036, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.37",
+          "run_id": "run-0037",
+          "commit": "0000000000000000000000000000000000abc024",
+          "branch": "main",
+          "says": "Report on the health of piece 37 of the factory (yoyodyne-ep2.37) is done: commit 0000000000000000000000000000000000abc024, recorded for its run run-0037, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.38",
+          "run_id": "run-0038",
+          "commit": "0000000000000000000000000000000000abc025",
+          "branch": "main",
+          "says": "Report on the health of piece 38 of the factory (yoyodyne-ep2.38) is done: commit 0000000000000000000000000000000000abc025, recorded for its run run-0038, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.39",
+          "run_id": "run-0039",
+          "commit": "0000000000000000000000000000000000abc026",
+          "branch": "main",
+          "says": "Report on the health of piece 39 of the factory (yoyodyne-ep2.39) is done: commit 0000000000000000000000000000000000abc026, recorded for its run run-0039, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.40",
+          "run_id": "run-0040",
+          "commit": "0000000000000000000000000000000000abc027",
+          "branch": "main",
+          "says": "Report on the health of piece 40 of the factory (yoyodyne-ep2.40) is done: commit 0000000000000000000000000000000000abc027, recorded for its run run-0040, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.41",
+          "run_id": "run-0041",
+          "commit": "0000000000000000000000000000000000abc028",
+          "branch": "main",
+          "says": "Report on the health of piece 41 of the factory (yoyodyne-ep2.41) is done: commit 0000000000000000000000000000000000abc028, recorded for its run run-0041, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.42",
+          "run_id": "run-0042",
+          "commit": "0000000000000000000000000000000000abc029",
+          "branch": "main",
+          "says": "Report on the health of piece 42 of the factory (yoyodyne-ep2.42) is done: commit 0000000000000000000000000000000000abc029, recorded for its run run-0042, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.43",
+          "run_id": "run-0043",
+          "commit": "0000000000000000000000000000000000abc02a",
+          "branch": "main",
+          "says": "Report on the health of piece 43 of the factory (yoyodyne-ep2.43) is done: commit 0000000000000000000000000000000000abc02a, recorded for its run run-0043, is on main"
+        },
+        {
+          "work_item_id": "yoyodyne-ep2.44",
+          "run_id": "run-0044",
+          "commit": "0000000000000000000000000000000000abc02b",
+          "branch": "main",
+          "says": "Report on the health of piece 44 of the factory (yoyodyne-ep2.44) is done: commit 0000000000000000000000000000000000abc02b, recorded for its run run-0044, is on main"
+        }
+      ],
+      "feedback": [
+        {
+          "comment": "c-101",
+          "member": "yoyodyne-ep2.12",
+          "pull_request": 4410,
+          "says": "the health line should name the part that is down",
+          "work_item_id": "yoyodyne-ep2.90",
+          "said": "after delivery, on merged pull request #4410 of yoyodyne-ep2.12 (comment c-101): the health line should name the part that is down; it is yoyodyne-ep2.90, which starts nothing: the Lead Product Manager asks you whether to add it with `yoyo epic add yoyodyne-ep2 yoyodyne-ep2.90`, which opens the epic again"
+        }
+      ]
+    },
+    {
+      "work_item_id": "yoyodyne-ep3",
+      "title": "Each open epic is a card on the factory dashboard",
+      "done": 1,
+      "running": 0,
+      "ready": 0,
+      "waiting": 2,
+      "open_members": 2,
+      "members_says": "3 members, 2 open: 1 done, 0 running, 0 ready, 2 waiting",
+      "progress": [
+        "Waiting on the operator",
+        "Waiting on you: Approve the dashboard design's revision (yoyodyne-ep3.2) waits for your approval of document dashboard-design"
+      ],
+      "state": "waiting-on-the-operator",
+      "waits": [
+        {
+          "work_item_id": "yoyodyne-ep3.3",
+          "owner": "architect",
+          "says": "Build the epic cards (yoyodyne-ep3.3) waits for the architect's ruling on how cards sit side by side",
+          "waiting_on": "Waiting on the architect"
+        },
+        {
+          "work_item_id": "yoyodyne-ep3.2",
+          "owner": "operator",
+          "says": "Approve the dashboard design's revision (yoyodyne-ep3.2) waits for your approval of document dashboard-design",
+          "waiting_on": "Waiting on the operator"
+        },
+        {
+          "work_item_id": "yoyodyne-ep3.3",
+          "owner": "operator",
+          "says": "Build the epic cards (yoyodyne-ep3.3) waits for your answer to whether the cards replace the header lines",
+          "waiting_on": "Waiting on the operator"
+        }
+      ],
+      "cost": {
+        "known_usd": 18.5,
+        "runs": 3,
+        "budget": {
+          "limit_usd": 20,
+          "set_at": "2026-09-18T08:00:00Z"
+        }
+      }
+    }
+  ],
+  "suggestions": 0,
+  "items_held_out": 2,
+  "passes_not_started": 0
+}

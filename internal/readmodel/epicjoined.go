@@ -22,6 +22,8 @@ type EpicJoined struct {
 	Act        string    `json:"act"`
 	Reason     string    `json:"reason"`
 	At         time.Time `json:"at"`
+	// Title is the item's title, as the epic card names it.
+	Title string `json:"title,omitempty"`
 }
 
 // EpicFindingQuestion is a finding admitted naming the epic that did not join, and
@@ -35,6 +37,9 @@ type EpicFindingQuestion struct {
 	// KeepOut is the command that answers no: it keeps the finding out of the
 	// epic with the operator's words, and the question leaves every list.
 	KeepOut string `json:"keep_out"`
+	// Says is the line status prints for it (Line), which the dashboard's epic
+	// card lists in the epic's history.
+	Says string `json:"says,omitempty"`
 }
 
 // joinedOf is each item that joined the naming without the operator, and the
