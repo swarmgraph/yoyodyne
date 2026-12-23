@@ -218,7 +218,12 @@ still open, and stops naming either once the record says the publication is
 finished or handed back, so a stuck publication, a disagreement or a stopped
 document run is listed with no line too: one stuck only on its age once that
 age has passed. The docket's build writes no line for a document run; one
-written before that is kept and still read. Each says when it stopped, in your local time with the zone, and
+written before that is kept and still read. Her retry or retirement of a
+document run records the date of the publication it answers, and settles every
+entry of the run dated no later, under whatever kind it is listed, the
+escalation the reviewer raised on the same stop included, and no later
+publication. A retry or retirement recorded before decisions carried that date
+is bound to the run's last stop before it was made. Each says when it stopped, in your local time with the zone, and
 how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why; one
 the index names for a marked stop, an unfinished publication or a document run
