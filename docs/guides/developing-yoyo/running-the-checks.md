@@ -649,7 +649,8 @@ having run none, or without saying how many ran, as a failure. It holds the
 one-process target alone to starting the tests with
 `DASHBOARD_BROWSER_ONE_PROCESS` set to 1, and holds
 `scripts/dashboard-browser.paths` to choosing the tests for a change to
-`internal/dashboard` or to the list itself and for nothing else.
+`internal/dashboard`, to the one dashboard's page under
+`internal/machinedash/assets`, or to the list itself, and for nothing else.
 
 **A developer may run them as one process, as its own evidence; the harness's
 run decides.** Chromium will not start normally inside the developer's
