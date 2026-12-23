@@ -179,6 +179,10 @@ func (s *SpendStore) ReadBranchReviewsKept(kept *KeptSpendLog) (SpendLog, error)
 	}
 	if !kept.kept.carriesOn(info) {
 		kept.forget(keptLog{file: info, decoded: kept.kept.decoded})
+		// A reading starting from nothing starts from the summary of the
+		// log's recent lines where there is one (spendsummary.go), which
+		// holds every line charged to a branch review call.
+		s.seedBranchReviews(kept, file, info)
 	}
 	var tail *Spend
 	var tailUnreadable []UnreadableSpend

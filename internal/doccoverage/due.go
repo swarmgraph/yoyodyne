@@ -3,6 +3,7 @@ package doccoverage
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 )
 
@@ -89,13 +90,42 @@ func (s Standing) Behind() bool { return len(s.Changes) > 0 }
 // where the review read it and it has not been revised since, and is
 // otherwise needs review, because nothing says it was ever true of the code.
 func Stand(ctx context.Context, git Git, documents []Document, head string, checks map[string]CheckResult) ([]Standing, error) {
+	git = git.remembering()
 	seeds, err := readSeeds(ctx, git, head)
 	if err != nil {
 		return nil, err
 	}
+	// Each document asks Git a few questions of its own, a process each, and
+	// on a repository of a few hundred documents asking them one document
+	// after another took most of what `yoyo status` spent. Up to
+	// standConcurrently documents are asked about at once; what each answers,
+	// and the first error in the documents' order, are as asking in turn gives.
+	type stood struct {
+		standing Standing
+		listed   bool
+		err      error
+	}
+	answers := make([]stood, len(documents))
+	next := make(chan int)
+	var asking sync.WaitGroup
+	for range min(standConcurrently, len(documents)) {
+		asking.Add(1)
+		go func() {
+			defer asking.Done()
+			for index := range next {
+				standing, listed, err := standOne(ctx, git, documents[index], head, checks, seeds)
+				answers[index] = stood{standing, listed, err}
+			}
+		}()
+	}
+	for index := range documents {
+		next <- index
+	}
+	close(next)
+	asking.Wait()
 	var standings []Standing
-	for _, document := range documents {
-		standing, listed, err := standOne(ctx, git, document, head, checks, seeds)
+	for index, document := range documents {
+		standing, listed, err := answers[index].standing, answers[index].listed, answers[index].err
 		if err != nil {
 			return nil, err
 		}
@@ -111,6 +141,9 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 	}
 	return standings, nil
 }
+
+// standConcurrently is how many documents Stand asks Git about at once.
+const standConcurrently = 8
 
 // BuiltNotStated is what the list says of a document whose kind says whether
 // it is built and whose header does not.

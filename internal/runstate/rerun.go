@@ -744,13 +744,44 @@ func (s *RerunStore) Claimed(workItemID string) ([]Rerun, error) {
 	if err != nil {
 		return nil, err
 	}
+	return claimedOf(recorded, id), nil
+}
+
+// claimedOf is the re-runs among recorded taken of the item's stoppages.
+func claimedOf(recorded []Rerun, workItemID string) []Rerun {
 	var claimed []Rerun
 	for _, rerun := range recorded {
-		if rerun.WorkItemID == id && rerun.Spent() {
+		if rerun.WorkItemID == workItemID && rerun.Spent() {
 			claimed = append(claimed, rerun)
 		}
 	}
-	return claimed, nil
+	return claimed
+}
+
+// rerunListing is the re-run records read once, the first time a claim is
+// asked about, and answered from after: what one list of stopped runs reads,
+// rather than every record once for each stop it lists.
+type rerunListing struct {
+	store  *RerunStore
+	read   bool
+	listed []Rerun
+	err    error
+}
+
+// claimed is RerunStore.Claimed answered from the listing.
+func (l *rerunListing) claimed(workItemID string) ([]Rerun, error) {
+	id := strings.TrimSpace(workItemID)
+	if id == "" {
+		return nil, errors.New("a work item is required to read the re-runs taken of its stoppages")
+	}
+	if !l.read {
+		l.listed, l.err = l.store.List()
+		l.read = true
+	}
+	if l.err != nil {
+		return nil, l.err
+	}
+	return claimedOf(l.listed, id), nil
 }
 
 // List reports every re-run recorded for this product, oldest claim first. A

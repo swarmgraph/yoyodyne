@@ -369,6 +369,10 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// A run whose process is gone is settled before anything is read, so the
 	// listing below reads it as what it now is rather than as running.
 	processGone, processGoneFailure := settleRunsWithNoProcess(ctx, *configPath, store, time.Now())
+	// From here the records are only read, so the history, the summaries of
+	// what each run left, and the weekly cost figures share one listing of
+	// them rather than listing every record once each.
+	store = store.OneReading()
 	query := runstate.RunQuery{
 		WorkItemID: workItemID,
 		FailedOnly: *failedOnly,
@@ -446,7 +450,11 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 				observeProgramManagers(resolved.Config, stateRoot, time.Now())
 			}
 		}
-		read := readmodel.ReadStanding(context.Background(), standingSources(*configPath))
+		// Read through a keeper that lives for this one reading, as the
+		// dashboard's lives across its builds, so a record the picture reads in
+		// several places — the run records, the sweep log, the docket, the cost
+		// log for each named epic — is decoded once rather than once a place.
+		read := readmodel.ReadStanding(context.Background(), new(readmodel.KeptReadings).Over(standingSources(*configPath)))
 		standing = &read
 		summary = statusSummary(ctx, *configPath, standing, period)
 		// Every run record, read here where the history beside it already reads

@@ -281,6 +281,17 @@ func (r Reader) Complete() bool { return r.missing == 0 }
 // Unreadable is how many lines that may carry a cost could not be read.
 func (r Reader) Unreadable() int { return r.missing }
 
+// FirstProblem is why the first line Unreadable counts could not be read, and
+// is empty where none was. With Unreadable it is all a Reader holds, so a
+// reading put down after some line is taken up again by ResumeReader.
+func (r Reader) FirstProblem() string { return r.first }
+
+// ResumeReader is a Reader that has already read lines of a log, unreadable of
+// which could not be read, the first of them for the reason first.
+func ResumeReader(unreadable int, first string) Reader {
+	return Reader{missing: unreadable, first: first}
+}
+
 // Missing says what an incomplete total is missing, in words a person reads,
 // and is empty for a complete one. The figure beside it covers the lines that
 // could be read, so it is at least what the log recorded and may be less than

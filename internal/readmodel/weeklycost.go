@@ -174,7 +174,7 @@ func ReadWeeklyCost(ctx context.Context, sources WeeklyCostSources) WeeklyCost {
 		problem = absent("the spend log", sources.SpendProblem)
 	default:
 		var err error
-		if log, err = sources.Spend.Read(); err != nil {
+		if log, err = ReadSpendSince(sources.Spend, first); err != nil {
 			problem = fmt.Sprintf("the spend log could not be read: %v", err)
 		}
 	}

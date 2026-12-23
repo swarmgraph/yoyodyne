@@ -19,9 +19,12 @@ package runstate
 // What two roles spent asking each other is money the harness spent, and a
 // total without it is short.
 //
-// It is read-only in the strongest sense: no lease is taken, nothing is
-// adopted, and nothing is written, so a stream another process is appending to
-// is read exactly as a finished one is. That is what lets an operator watch a
+// It is read-only towards the streams: no lease is taken, nothing is adopted,
+// and no record is written, so a stream another process is appending to is
+// read exactly as a finished one is. The one thing a spend report writes is
+// what it keeps of what it read, under the product's spend index
+// (streamspendindex.go, streamspendprogress.go), which the next report reads
+// instead of the logs and which can be deleted without losing anything. That is what lets an operator watch a
 // live run without the watching being an act on it.
 
 import (
@@ -356,7 +359,15 @@ func (s *StreamStore) entries(kind StreamKind, match string) ([]streamEntry, err
 // asks all of that of every row it prints.
 func (s *StreamStore) describe(entry streamEntry, current map[string]ConversationIdentity, priced bool) (Stream, streamScan, error) {
 	stream := Stream{ID: entry.id, Kind: entry.kind, Path: entry.path, Status: StreamStatusUnknown, Updated: entry.updated}
-	scanned, err := scanStreamLog(entry.path, entry.kind, priced)
+	// A conversation or side conversation priced for a report is read on
+	// from where the last report stopped (streamspendprogress.go).
+	var scanned streamScan
+	var err error
+	if priced && progressKept(entry.kind) {
+		scanned, err = s.scanResuming(entry)
+	} else {
+		scanned, err = scanStreamLog(entry.path, entry.kind, priced)
+	}
 	if err != nil {
 		return Stream{}, streamScan{}, fmt.Errorf("%s %s: %w", entry.kind, entry.id, err)
 	}
@@ -501,6 +512,10 @@ type streamScan struct {
 	// and is empty where all of it could. The invocations above are the ones
 	// that could be read.
 	missing string
+	// unreadable and problem are how many lines of cost evidence could not be
+	// read and why the first could not, which is what missing says in words.
+	unreadable int
+	problem    string
 }
 
 // scanStreamLog reads an event log once. A log that is gone is empty rather than
@@ -516,86 +531,108 @@ func scanStreamLog(path string, kind StreamKind, priced bool) (streamScan, error
 	}
 	defer file.Close()
 
-	var scanned streamScan
-	// costs turns each terminal's reported figure into what that invocation cost,
-	// by the rule the ledger prices a run by. It earns most of its keep on a
-	// conversation, which is one session resumed turn after turn: a log of three
-	// hundred turns carries the running total three hundred times, and summing
-	// those is what had this product's management conversations reading thirty
-	// times what they cost.
-	var costs SessionCosts
-	// reviewing is the review bracket the ledger keeps for a run log recorded
-	// before a terminal named its own role, kept here for the same logs and the
-	// same reason. It decides nothing for a terminal that names itself.
-	reviewing := false
-	// session is the one the last terminal named, which a duplicate terminal
-	// recorded before it named its own is priced against.
-	session := ""
-	// evidence reads the cost lines, and counts the ones it could not read.
-	var evidence costevent.Reader
+	reading := streamScanner{kind: kind, priced: priced}
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 64*1024), maxEncodedEventBytes)
 	for scanner.Scan() {
-		line := scanner.Bytes()
-		scanned.events++
-		var read struct {
-			Type      execution.EventType `json:"type"`
-			Timestamp time.Time           `json:"timestamp"`
-		}
-		// A line that will not decode still happened, so it is counted; what it
-		// cannot do is say anything about when or what. Where it may have said
-		// what an invocation cost, the evidence reader counts it as missing
-		// rather than letting it pass unremarked.
-		if err := json.Unmarshal(line, &read); err != nil {
-			if priced {
-				evidence.Read(line)
-			}
-			continue
-		}
-		if scanned.first.IsZero() {
-			scanned.first = read.Timestamp
-		}
-		if read.Type == execution.EventReviewCompleted {
-			scanned.reviewed = true
-		}
-		if !priced {
-			continue
-		}
-		terminal, ok := evidence.Read(line)
-		if !ok {
-			continue
-		}
-		if terminal.Type == execution.EventReviewStarted {
-			reviewing = true
-			continue
-		}
-		// A second terminal to one invocation is more of that invocation's cost,
-		// by the ledger's rule and for the ledger's reason.
-		if terminal.DuplicateTerminal() {
-			cost := costs.Own(terminal.Session(session), terminal.Payload.TotalCostUSD)
-			if last := len(scanned.invocations) - 1; last >= 0 {
-				scanned.invocations[last].CostUSD += cost
-			}
-			continue
-		}
-		if !terminal.Terminal() {
-			continue
-		}
-		announced := reviewing
-		reviewing = false
-		session = terminal.Payload.SessionID
-		scanned.invocations = append(scanned.invocations, Invocation{
-			At:      terminal.Timestamp,
-			Role:    invocationRole(kind, terminal, announced),
-			CostUSD: costs.Own(session, terminal.Payload.TotalCostUSD),
-			Usage:   eventTokens(terminal),
-		})
+		reading.read(scanner.Bytes())
 	}
 	if err := scanner.Err(); err != nil {
 		return streamScan{}, fmt.Errorf("read event log: %w", err)
 	}
-	scanned.missing = evidence.Missing()
-	return scanned, nil
+	return reading.done(), nil
+}
+
+// streamScanner is one pass over an event log, a line at a time: what it has
+// counted so far, and what pricing the next terminal needs of the lines before
+// it. A pass can be put down after any line and taken up again from there
+// (streamspendprogress.go), because nothing it holds depends on a line it has
+// not read.
+type streamScanner struct {
+	kind    StreamKind
+	priced  bool
+	scanned streamScan
+	// costs turns each terminal's reported figure into what that invocation
+	// cost, by the rule the ledger prices a run by. It earns most of its keep on
+	// a conversation, which is one session resumed turn after turn: a log of
+	// three hundred turns carries the running total three hundred times, and
+	// summing those is what had this product's management conversations reading
+	// thirty times what they cost.
+	costs SessionCosts
+	// reviewing is the review bracket the ledger keeps for a run log recorded
+	// before a terminal named its own role, kept here for the same logs and the
+	// same reason. It decides nothing for a terminal that names itself.
+	reviewing bool
+	// session is the one the last terminal named, which a duplicate terminal
+	// recorded before it named its own is priced against.
+	session string
+	// evidence reads the cost lines, and counts the ones it could not read.
+	evidence costevent.Reader
+}
+
+// read takes in one line of the log.
+func (r *streamScanner) read(line []byte) {
+	r.scanned.events++
+	var read struct {
+		Type      execution.EventType `json:"type"`
+		Timestamp time.Time           `json:"timestamp"`
+	}
+	// A line that will not decode still happened, so it is counted; what it
+	// cannot do is say anything about when or what. Where it may have said
+	// what an invocation cost, the evidence reader counts it as missing rather
+	// than letting it pass unremarked.
+	if err := json.Unmarshal(line, &read); err != nil {
+		if r.priced {
+			r.evidence.Read(line)
+		}
+		return
+	}
+	if r.scanned.first.IsZero() {
+		r.scanned.first = read.Timestamp
+	}
+	if read.Type == execution.EventReviewCompleted {
+		r.scanned.reviewed = true
+	}
+	if !r.priced {
+		return
+	}
+	terminal, ok := r.evidence.Read(line)
+	if !ok {
+		return
+	}
+	if terminal.Type == execution.EventReviewStarted {
+		r.reviewing = true
+		return
+	}
+	// A second terminal to one invocation is more of that invocation's cost, by
+	// the ledger's rule and for the ledger's reason.
+	if terminal.DuplicateTerminal() {
+		cost := r.costs.Own(terminal.Session(r.session), terminal.Payload.TotalCostUSD)
+		if last := len(r.scanned.invocations) - 1; last >= 0 {
+			r.scanned.invocations[last].CostUSD += cost
+		}
+		return
+	}
+	if !terminal.Terminal() {
+		return
+	}
+	announced := r.reviewing
+	r.reviewing = false
+	r.session = terminal.Payload.SessionID
+	r.scanned.invocations = append(r.scanned.invocations, Invocation{
+		At:      terminal.Timestamp,
+		Role:    invocationRole(r.kind, terminal, announced),
+		CostUSD: r.costs.Own(r.session, terminal.Payload.TotalCostUSD),
+		Usage:   eventTokens(terminal),
+	})
+}
+
+// done is what the pass read.
+func (r *streamScanner) done() streamScan {
+	scanned := r.scanned
+	scanned.missing = r.evidence.Missing()
+	scanned.unreadable, scanned.problem = r.evidence.Unreadable(), r.evidence.FirstProblem()
+	return scanned
 }
 
 // invocationRole is whose invocation a terminal ended, for a log of any kind.
@@ -999,9 +1036,11 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 				report.reachingDay(LocalDay(header.Earliest))
 			}
 			if window.outside(header) {
+				report.incomplete(entry, header.missing())
 				continue
 			}
 			if invocations, err := s.keptCalls(entry); err == nil {
+				report.incomplete(entry, header.missing())
 				report.take(spendByDay(stream, invocations))
 				report.roll(query.Since, func() []SpendRow {
 					return spendByDay(stream, invocationsFrom(invocations, query.Since))
@@ -1016,15 +1055,10 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 			return SpendReport{}, err
 		}
 		// A stream whose cost evidence could not all be read is reported
-		// incomplete, and is read again by the next report rather than kept:
-		// what is kept holds the calls and not what they were missing.
-		if scanned.missing != "" {
-			report.IncompleteStreams = append(report.IncompleteStreams, entry.id)
-			if report.IncompleteReason == "" {
-				report.IncompleteReason = fmt.Sprintf("%s %s: %s", entry.kind, entry.id, scanned.missing)
-			}
-		}
-		if keepable(stream) && scanned.missing == "" {
+		// incomplete, and is kept with how much it is missing, so the next
+		// report names it the same way.
+		report.incomplete(entry, scanned.missing)
+		if keepable(stream) {
 			if header, err := s.keep(entry, stream, scanned); err == nil {
 				kept.Streams[keptStreamKey(entry.kind, entry.id)] = header
 				keptChanged = true
@@ -1058,6 +1092,18 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 	sort.Slice(report.Rows, byMoment(report.Rows))
 	sort.Slice(report.Rolling, byMoment(report.Rolling))
 	return report, nil
+}
+
+// incomplete names a stream whose cost evidence could not all be read, missing
+// saying what it is missing, and does nothing where missing is empty.
+func (r *SpendReport) incomplete(entry streamEntry, missing string) {
+	if missing == "" {
+		return
+	}
+	r.IncompleteStreams = append(r.IncompleteStreams, entry.id)
+	if r.IncompleteReason == "" {
+		r.IncompleteReason = fmt.Sprintf("%s %s: %s", entry.kind, entry.id, missing)
+	}
 }
 
 // roll keeps the rows a rolling window holds, where the query named a moment to

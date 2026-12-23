@@ -23,9 +23,10 @@ package runstate
 // this package the methods themselves are not sites: each one's own callers
 // are.
 //
-// The spend report is not one of them: it reads the logs of the streams still
-// going and of the ones finished since the last report, and what was kept for
-// the rest.
+// The spend report is not one of them: it reads the logs of the runs and
+// branch reviews still going and of the streams finished since the last
+// report, reads a conversation still going on from where the last report
+// stopped (streamspendprogress.go), and reads what was kept for the rest.
 //
 // A site is the file and the top-level function it is in, never a line, so an
 // edit elsewhere leaves the list alone. The list is checked both ways: a site
