@@ -8,6 +8,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 const (
@@ -177,7 +178,8 @@ func sameDecision(a, b runstate.RecordedStopDecision) bool {
 // A request answering a stop that the one check refuses records nothing, on
 // the run or on the item, and answers refused saying why: a stop the run's
 // record does not keep, a step the run has left, a request made outside any
-// conversation, and a conversation with no way to record the decision wired.
+// conversation, a conversation with no way to record the decision wired, and a
+// continue or a finish the stop does not accept.
 func TestARefusedCheckOfAStopThroughRunRecoverWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -190,6 +192,10 @@ func TestARefusedCheckOfAStopThroughRunRecoverWritesNothing(t *testing.T) {
 	movedStep := answeringHold("dm-2", state, h.observe(time.Minute))
 	movedStep.ExpectPhase = runstate.PhaseReviewing
 	unwired := h.recoverer(h.store)
+	continuing := answeringHold("dm-5", state, h.observe(time.Minute))
+	continuing.Action, continuing.Hold = runstate.RecoverContinue, nil
+	finishing := answeringHold("dm-6", state, h.observe(time.Minute))
+	finishing.Action, finishing.Hold = runstate.RecoverFinishMerge, nil
 
 	for _, refused := range []struct {
 		name    string
@@ -201,6 +207,8 @@ func TestARefusedCheckOfAStopThroughRunRecoverWritesNothing(t *testing.T) {
 		{"a step the run has left", h.deciding().RecoverFor(ctx, requester, movedStep), RefusedStateMoved, "the state moved"},
 		{"outside any conversation", h.deciding().Recover(ctx, domain.RoleDevelopmentManager, answeringHold("dm-3", state, h.observe(time.Minute))), RefusedNotAllowed, "conversation"},
 		{"nothing wired to record it", unwired.RecoverFor(ctx, requester, answeringHold("dm-4", state, h.observe(time.Minute))), RefusedUnreadable, "nothing is wired"},
+		{"a continue of a run that has ended", h.deciding().RecoverFor(ctx, requester, continuing), RefusedNotAllowed, "only a run still in flight is continued"},
+		{"a finish of a change that was not approved", h.deciding().RecoverFor(ctx, requester, finishing), RefusedNotAllowed, "no merge to finish"},
 	} {
 		if refused.answer.Outcome != Refused || refused.answer.Refusal != refused.refusal || !strings.Contains(refused.answer.Says, refused.says) {
 			t.Errorf("%s: %+v, want refused as %q saying %q", refused.name, refused.answer, refused.refusal, refused.says)
@@ -220,27 +228,170 @@ func TestARefusedCheckOfAStopThroughRunRecoverWritesNothing(t *testing.T) {
 	}
 }
 
-// Finishing a merge has no decision word, so it is recorded as before, on the
-// run's continuation; where it names a stop on the list it is held to the one
-// check of that stop rather than to the request's own looser comparison, so a
-// stop time the record does not keep exactly is refused.
-func TestFinishingAMergeNamingAStopIsHeldToTheCheckOfThatStop(t *testing.T) {
+// approvedStoppedRun is a run whose approved change the environment stopped
+// short of its promotion, which is a stop on the development manager's list
+// that finishing the merge answers. The same run is made in each store given.
+func approvedStoppedRun(t *testing.T, stores ...*runstate.Store) runstate.State {
+	t.Helper()
+	runID, err := runstate.NewRunID()
+	if err != nil {
+		t.Fatalf("NewRunID() error = %v", err)
+	}
+	started := now.Add(-3 * time.Hour)
+	running := runstate.State{
+		SchemaVersion: runstate.StateSchemaVersion, RunID: runID, ProductID: product, RepositoryID: "yoyodyne",
+		WorkItemID: "yoyodyne-06m", Backend: domain.BackendClaudeCode, Status: runstate.StatusRunning, Phase: runstate.PhaseIntegrating,
+		StartedAt: started, UpdatedAt: started,
+		WorktreePath: "/state/worktrees/yoyodyne-06m", Branch: "yoyodyne/yoyodyne-06m/1a2b3c4d", BaseCommit: strings.Repeat("a", 40), TargetBranch: "main",
+		ProviderSessionID: "7a04a848-4264-45f1-a310-0792bdcac02d",
+		ReviewDecision:    runstate.ReviewApprove, ReviewSessionID: "0b6f2c1e-5d4a-4e8b-9c3f-2a1d7e6b5c4f",
+	}
+	stoppedAt := now.Add(-time.Hour)
+	stopped := running
+	stopped.Status, stopped.StopClass, stopped.UpdatedAt, stopped.CompletedAt = runstate.StatusFailed, runstate.StopIntegration, stoppedAt, &stoppedAt
+	stopped.Failure = "integrate approved change: primary checkout is not ready for integration"
+	stopped.Blocker = "Yoyodyne stopped this item: integration"
+	stopped.IntegrationStop = &runstate.IntegrationStop{Cause: runstate.CauseDirtyPrimary, Detail: stopped.Failure, Phase: runstate.PhaseIntegrating, RecordedAt: stoppedAt}
+	var read runstate.State
+	for _, store := range stores {
+		if err := store.Create(running); err != nil {
+			t.Fatalf("Create() error = %v", err)
+		}
+		if err := store.Save(stopped); err != nil {
+			t.Fatalf("Save() of the stop error = %v", err)
+		}
+		read, err = store.Load(runID)
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if len(read.Stops) != 1 {
+			t.Fatalf("the stopped run keeps %d stops, want one", len(read.Stops))
+		}
+	}
+	return read
+}
+
+// openOnHerList reports whether the docket shows the run's stop at stoppedAt as
+// still waiting for a decision.
+func (h *harness) openOnHerList(runID string, stoppedAt time.Time) (listed, open bool) {
+	h.t.Helper()
+	docket, err := runstate.NewDocketStore(h.root, product)
+	if err != nil {
+		h.t.Fatalf("NewDocketStore() error = %v", err)
+	}
+	entries, err := docket.WithClock(func() time.Time { return now }).List()
+	if err != nil {
+		h.t.Fatalf("List() error = %v", err)
+	}
+	for _, entry := range entries {
+		if entry.RunID != runID || entry.Stop == nil || !entry.Stop.StoppedAt.Equal(stoppedAt) {
+			continue
+		}
+		return true, entry.Closed == nil || !entry.Closed.Holds(now)
+	}
+	return false, false
+}
+
+// Finishing a merge that names a stop on the list is the development manager's
+// decision on that stop, recorded under the name finish-merge by the one
+// recording function, exactly as that function records it for any other way of
+// deciding, and it takes the stop off her list as soon as it is recorded. A
+// finish naming a stop the record does not keep exactly is refused and writes
+// nothing. When the harness then resumes the merge, its closure is recorded
+// after her decision, and a merge that fails again is a new stop her decision
+// does not settle.
+func TestAFinishNamingAStopIsHerDecisionAndTakesItOffHerList(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	h := newHarness(t)
-	state := stoppedRun(t, h.store)
+	recovered, direct := newHarness(t), newHarness(t)
+	state := approvedStoppedRun(t, recovered.store, direct.store)
 	stop, _ := state.LatestStop()
-	finish := Request{ID: "dm-finish", Run: state.RunID, Observation: h.observe(time.Minute), ExpectStatus: state.Status, ExpectPhase: state.Phase,
-		Stop: &Stop{Attempt: stop.Attempt, At: stop.StoppedAt.Add(500 * time.Millisecond)}, Action: runstate.RecoverFinishMerge, Reason: "the forge answers again"}
-	if result := h.deciding().RecoverFor(ctx, requester, finish); result.Outcome != Refused || result.Refusal != RefusedStateMoved {
+	if listed, open := recovered.openOnHerList(state.RunID, stop.StoppedAt); !listed || !open {
+		t.Fatalf("before any decision the stop is listed %t, open %t; want an open entry", listed, open)
+	}
+	before := recovered.read(state.RunID)
+
+	finish := Request{ID: "dm-finish", Run: state.RunID, Observation: recovered.observe(time.Minute), ExpectStatus: state.Status, ExpectPhase: state.Phase,
+		Stop: &Stop{Attempt: stop.Attempt, At: stop.StoppedAt.Add(500 * time.Millisecond)}, Action: runstate.RecoverFinishMerge, Reason: "the checkout is clean again"}
+	if result := recovered.deciding().RecoverFor(ctx, requester, finish); result.Outcome != Refused || result.Refusal != RefusedStateMoved {
 		t.Fatalf("a finish naming a stop the record does not keep = %+v, want refused as state moved", result)
 	}
-	finish.ID, finish.Stop.At = "dm-finish-2", stop.StoppedAt
-	result := h.deciding().RecoverFor(ctx, requester, finish)
-	if result.Outcome != Applied {
-		t.Fatalf("a finish naming the run's stop = %+v, want applied", result)
+	if after := recovered.read(state.RunID); after.Revision != before.Revision || len(after.StopDecisions) != 0 || after.RecoveryContinuation != nil {
+		t.Fatalf("the refused finish wrote to the run: revision %d then %d, %d decisions, continuation %+v",
+			before.Revision, after.Revision, len(after.StopDecisions), after.RecoveryContinuation)
 	}
-	if after := h.read(state.RunID); len(after.StopDecisions) != 0 || after.RecoveryContinuation == nil || after.RecoveryContinuation.Action != runstate.RecoverFinishMerge {
-		t.Fatalf("after the finish: %d decisions and continuation %+v, want no decision and the continuation", len(after.StopDecisions), after.RecoveryContinuation)
+
+	finish.ID, finish.Stop.At = "dm-finish-2", stop.StoppedAt
+	result := recovered.deciding().RecoverFor(ctx, requester, finish)
+	if result.Outcome != Applied || !strings.Contains(result.Says, `"finish-merge" decision`) {
+		t.Fatalf("a finish naming the run's stop = %+v, want applied and saying her decision is recorded", result)
+	}
+	decided := recovered.read(state.RunID)
+	if len(decided.StopDecisions) != 1 || !decided.RecoveryContinuationOutstanding(runstate.RecoverFinishMerge) {
+		t.Fatalf("after the finish: %d decisions and continuation %+v, want her decision and the outstanding finish", len(decided.StopDecisions), decided.RecoveryContinuation)
+	}
+	hers := decided.StopDecisions[0]
+	if hers.Decision != runstate.StopDecisionFinishMerge || hers.Harness || hers.DecidedBy != string(domain.RoleDevelopmentManager) ||
+		hers.Conversation != recoveryConversation || hers.Turn != recoveryTurn {
+		t.Fatalf("recorded %+v, want the development manager's finish-merge from her conversation", hers)
+	}
+	if listed, open := recovered.openOnHerList(state.RunID, stop.StoppedAt); !listed || open {
+		t.Fatalf("after her finish the stop is listed %t, open %t; want it listed as decided", listed, open)
+	}
+
+	// The same decision, made through the one recording function the triage
+	// action uses, writes the same record.
+	binding, _ := runstate.BindingOf(state)
+	if _, err := (triageRecording{runs: direct.store}).RecordDecision(ctx, state.WorkItemID, runstate.TriageDecision{
+		Decision: runstate.StopDecisionFinishMerge, RunID: state.RunID, Reason: finish.Reason,
+		DecidedBy: domain.RoleDevelopmentManager.Title(), Conversation: recoveryConversation, Turn: recoveryTurn,
+		Answer: &runstate.StopAnswer{Binding: binding, Decider: runstate.StopDecider{Role: domain.RoleDevelopmentManager}},
+	}); err != nil {
+		t.Fatalf("RecordDecision() of the same finish error = %v", err)
+	}
+	other := direct.read(state.RunID).StopDecisions
+	if len(other) != 1 {
+		t.Fatalf("the same finish recorded directly keeps %d decisions, want one", len(other))
+	}
+	fromRecovery, fromDirect := hers, other[0]
+	fromRecovery.ID, fromDirect.ID = "", ""
+	if !sameDecision(fromRecovery, fromDirect) {
+		t.Fatalf("run.recover recorded %+v, the recording function directly %+v; want the same record", fromRecovery, fromDirect)
+	}
+
+	// The harness resuming the merge records its own closure after hers.
+	if _, took, err := recovered.store.RecordHarnessClosure(ctx, runstate.HarnessStopClosure{
+		RunID: state.RunID, Attempt: stop.Attempt, StoppedAt: stop.StoppedAt, Decision: triage.ResumedDecision,
+		Reason: "the harness resumed the integration she asked to be finished", DecidedBy: "the harness", At: now.Add(time.Minute),
+	}); err != nil || !took {
+		t.Fatalf("RecordHarnessClosure() took %t, error %v; want the closure recorded after her decision", took, err)
+	}
+	closed := recovered.read(state.RunID)
+	if len(closed.StopDecisions) != 2 || closed.StopDecisions[0].Decision != runstate.StopDecisionFinishMerge || !closed.StopDecisions[1].Harness {
+		t.Fatalf("decisions after the harness's closure = %+v, want hers then the harness's", closed.StopDecisions)
+	}
+
+	// The merge fails again: a new stop, which neither decision settles.
+	again := closed
+	again.Status, again.CompletedAt, again.UpdatedAt = runstate.StatusRunning, nil, now.Add(2*time.Minute)
+	if err := recovered.store.ReserveLive(ctx, again, 4); err != nil {
+		t.Fatalf("ReserveLive() of the resumed run error = %v", err)
+	}
+	again = recovered.read(state.RunID)
+	failedAt := now.Add(3 * time.Minute)
+	again.Status, again.CompletedAt, again.UpdatedAt = runstate.StatusFailed, &failedAt, failedAt
+	if err := recovered.store.Save(again); err != nil {
+		t.Fatalf("Save() of the second stop error = %v", err)
+	}
+	restopped := recovered.read(state.RunID)
+	latest, _ := restopped.LatestStop()
+	if len(restopped.Stops) != 2 || !latest.StoppedAt.Equal(failedAt) {
+		t.Fatalf("stops after the merge failed again = %+v, want a second stop at %s", restopped.Stops, failedAt)
+	}
+	if _, decided := restopped.StopDecisionOf(latest); decided {
+		t.Fatalf("the new stop reads as decided; her finish answered the earlier stop only")
+	}
+	if listed, open := recovered.openOnHerList(state.RunID, failedAt); !listed || !open {
+		t.Fatalf("the new stop is listed %t, open %t; want an open entry of its own", listed, open)
 	}
 }

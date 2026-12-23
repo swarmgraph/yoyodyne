@@ -18,6 +18,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // StopBinding names the stop a decision answers and how the run stood when the
@@ -127,17 +128,52 @@ func CheckStopDecider(decider StopDecider) error {
 	return nil
 }
 
+// The two run.recover actions that answer a stop, recorded under these names
+// (docs/designs/stopped-runs-decisions.md, section 3, point 3). They are not
+// words of TriageDecisionVocabulary: the triage decision neither offers nor
+// accepts them, and only run.recover carries them.
+const (
+	StopDecisionContinue    = "continue"
+	StopDecisionFinishMerge = triage.FinishMergeRequest
+)
+
+// recoveryStopDecisions are the run.recover actions recorded as decisions on a
+// stop.
+var recoveryStopDecisions = []string{StopDecisionContinue, StopDecisionFinishMerge}
+
+// StopDecisionVocabulary is the one closed list of what a role's decision
+// recorded about a run may be: the twelve words of TriageDecisionVocabulary and
+// the two run.recover actions that answer a stop. The recording function
+// refuses anything else, and the list of what an entry accepts answers from it.
+func StopDecisionVocabulary() []string {
+	return append(TriageDecisionVocabulary(), recoveryStopDecisions...)
+}
+
+// isStopDecisionWord reports a word on StopDecisionVocabulary.
+func isStopDecisionWord(decision string) bool {
+	return slices.Contains(StopDecisionVocabulary(), strings.TrimSpace(decision))
+}
+
+// IsRecoveryStopDecision reports a run.recover action recorded as a decision on
+// a stop, which the triage decision does not carry.
+func IsRecoveryStopDecision(decision string) bool {
+	return slices.Contains(recoveryStopDecisions, strings.TrimSpace(decision))
+}
+
 // stopDecisions are the decisions that answer a stop, in the order the list
-// offers them. A stop, a proceed, and a start answer no stop and are not here.
+// offers them, every one of them on StopDecisionVocabulary. A stop, a proceed,
+// and a start answer no stop and are not here.
 var stopDecisions = []string{
 	TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 	TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 	TriageDecisionRetireRaise, TriageDecisionRetireKeptChange, TriageDecisionCauseCleared,
+	StopDecisionContinue, StopDecisionFinishMerge,
 }
 
 // AnswersStop reports a decision that answers a stop, and so is bound to one.
 func AnswersStop(decision string) bool {
-	return slices.Contains(stopDecisions, strings.TrimSpace(decision))
+	word := strings.TrimSpace(decision)
+	return isStopDecisionWord(word) && slices.Contains(stopDecisions, word)
 }
 
 // DecisionsAccepted is the one answer to which decisions the entry for this
@@ -182,6 +218,14 @@ func DecisionsAccepted(state State) (accepted []string, refused map[string]strin
 			why, _ = state.RearmRefusal()
 		case TriageDecisionCauseCleared:
 			why = CauseClearedRefusal(state)
+		case StopDecisionContinue:
+			// Only a run still in flight is continued (run.recover's continue); a
+			// stop of a run that has ended is repaired or re-run.
+			if state.Status.Terminal() {
+				why = fmt.Sprintf("run %s has ended %s, and only a run still in flight is continued; a repair or a re-run answers a run that has ended", state.RunID, state.Status)
+			}
+		case StopDecisionFinishMerge:
+			why = finishMergeRefusal(state)
 		}
 		if why != "" {
 			refused[decision] = why
@@ -190,6 +234,23 @@ func DecisionsAccepted(state State) (accepted []string, refused map[string]strin
 		accepted = append(accepted, decision)
 	}
 	return accepted, refused
+}
+
+// finishMergeRefusal says why a finish of the merge does not answer this run's
+// stop, or nothing where it does: a run that has ended with its change approved
+// and stopped short of its promotion, or whose merge the forge accepted and
+// then dropped (section 3, point 3 of the decisions design). Whether its branch,
+// checkout and item still allow it is asked when the harness carries it out.
+func finishMergeRefusal(state State) string {
+	switch {
+	case !state.Status.Terminal():
+		return fmt.Sprintf("run %s is %s at its %s step rather than ended, and only the merge of a run that has ended is finished", state.RunID, state.Status, state.Phase)
+	case state.MergeDropped():
+		return ""
+	case state.IntegrationStop != nil && state.ReplayConflict == nil && state.ApprovedAwaitingIntegration():
+		return ""
+	}
+	return fmt.Sprintf("run %s's change is neither approved and stopped short of its promotion nor one whose merge the forge accepted and then dropped, so there is no merge to finish", state.RunID)
 }
 
 // NotAcceptedError refuses a decision the entry for this stop does not accept,

@@ -83,15 +83,17 @@ type Requester struct {
 }
 
 // stopDecisionWords is the decision each action is recorded as when it answers
-// a stop on the list. An unresolved hold is a wait that keeps the stop listed
-// (section 1 of the decisions design), so it is recorded as a wait naming no
-// work item, which lapses and puts the stop to her again. A dependency wait is
-// taken only by a run still in flight, which has no stop on the list. Continue
-// and finish the merge have no decision word, and the design adds none, so
-// finishing a merge is held to the check of the stop it names and recorded as
-// before, on the run's continuation.
+// a stop, one of runstate.StopDecisionVocabulary. An unresolved hold is a wait
+// that keeps the stop listed (section 1 of the decisions design), so it is
+// recorded as a wait naming no work item, which lapses and puts the stop to her
+// again. Continue and finishing the merge are recorded under their own names,
+// continue and finish-merge, which the triage decision does not carry (section
+// 3, point 3). A dependency wait answers no stop: it is taken only by a run
+// still in flight, and is held to the request's own expectations.
 var stopDecisionWords = map[runstate.RecoveryAction]string{
-	runstate.RecoverHold: runstate.TriageDecisionWait,
+	runstate.RecoverHold:        runstate.TriageDecisionWait,
+	runstate.RecoverContinue:    runstate.StopDecisionContinue,
+	runstate.RecoverFinishMerge: runstate.StopDecisionFinishMerge,
 }
 
 func (r Recoverer) now() time.Time {
@@ -210,25 +212,42 @@ func (r Recoverer) RecoverFor(ctx context.Context, requester Requester, request 
 		result.NextOwner = effect.owner
 		return refuse(effect.refusal, effect.says, effect.next)
 	}
-	if word, decides := stopDecisionWords[request.Action]; listed && decides {
-		recorded, refusal := r.recordStopDecision(ctx, state, request, requester, word)
-		if refusal != nil {
-			return refuse(refusal.why, refusal.says, refusal.next)
+	result = r.write(result, state, next, request, by, digest, effect)
+	// The decision on the stop is recorded once the request's own entry reads
+	// back, so a decision is never kept for a continue or a finish the harness
+	// has no request to carry out. One that cannot be recorded then leaves the
+	// stop on her list beside a request the harness still carries out, which
+	// says so.
+	if word, decides := stopDecisionWords[request.Action]; listed && decides && result.Outcome == Applied {
+		if refusal := r.recordStopDecision(ctx, state, request, requester, word); refusal != nil {
+			result.Says += "; " + refusal.says + ", so the stop stays on her list of stopped runs until the harness's own closure or a later decision settles it"
+		} else {
+			result.Says += fmt.Sprintf("; her %q decision on the stop of attempt %d is kept on run %s's own record, as the same decision through the triage action is, and takes that stop off her list", word, request.Stop.Attempt, state.RunID)
 		}
-		// The decision moved the stored record on by a narrow update, so the copy
-		// the request's own entry is saved from takes it in first.
-		next = runstate.WithStopDecisionsFrom(next, state, recorded)
-		effect.decided = fmt.Sprintf("her %q decision on the stop of attempt %d is kept on run %s's own record, as the same decision through the triage action is", word, request.Stop.Attempt, state.RunID)
 	}
-	return r.write(result, state, next, request, by, digest, effect)
+	return result
 }
 
-// answersListedStop reports a request that names a stop of a run that has
-// ended with stops on its record, which is a stop on the development manager's
-// list. A stop of a run still in flight, such as a redeploy putting it down, is
-// no stop on the list and is held to the request's own expectations.
+// answersListedStop reports a request that answers a stop the run's record
+// keeps: one naming a stop of a run that has ended with stops on its record,
+// which is a stop on the development manager's list, or one naming exactly a
+// stop recorded on a run still in flight. Any other stop of a run in flight,
+// such as a redeploy putting it down, is held to the request's own
+// expectations.
 func answersListedStop(state runstate.State, request Request) bool {
-	return request.Stop != nil && state.Status.Terminal() && len(state.Stops) > 0
+	if request.Stop == nil || len(state.Stops) == 0 {
+		return false
+	}
+	if state.Status.Terminal() {
+		return true
+	}
+	named := binding(request)
+	for _, stop := range state.Stops {
+		if stop.Attempt == named.Attempt && stop.StoppedAt.Equal(named.StoppedAt) {
+			return true
+		}
+	}
+	return false
 }
 
 // stopRefusal is a request answering a stop that the one check refused.
@@ -245,16 +264,20 @@ func binding(request Request) runstate.StopBinding {
 	return runstate.StopBinding{Attempt: request.Stop.Attempt, StoppedAt: request.Stop.At.UTC(), Status: request.ExpectStatus, Step: request.ExpectPhase}
 }
 
-// checkStop holds a request answering a stop on the list to the one check on
-// decisions about a stop before anything is written: who decides, that the
-// stop is the run's latest and the run is at the status and step named, and,
-// for an action recorded as a decision, that the entry accepts it. An action
-// with no decision word is held to the first two, which are the parts of that
-// check that do not turn on the word.
+// checkStop holds a request answering a stop to the one check on decisions
+// about a stop before anything is written: who decides, that the stop is the
+// run's latest and the run is at the status and step named, and that the entry
+// accepts the decision the action is recorded as. An action recorded as no
+// decision, a dependency wait, is held to the first two.
 func (r Recoverer) checkStop(state runstate.State, request Request, requester Requester) *stopRefusal {
 	if word, decides := stopDecisionWords[request.Action]; decides {
 		if r.StopDecisions == nil {
 			return &stopRefusal{why: RefusedUnreadable, says: fmt.Sprintf("nothing is wired to this conversation to record a decision on run %s's stop; nothing was changed", state.RunID)}
+		}
+		// Asked here rather than when the decision is recorded, after the
+		// request's own entry is written, so a refusal writes nothing.
+		if strings.TrimSpace(requester.Conversation) == "" {
+			return &stopRefusal{why: RefusedNotAllowed, says: fmt.Sprintf("a decision on run %s's stop names the conversation it was made in, and this request was made outside any conversation; nothing was changed", state.RunID)}
 		}
 		_, err := r.StopDecisions.CheckStopDecision(runstate.StopDecisionRequest{WorkItemID: state.WorkItemID, RunID: state.RunID, Decision: word,
 			Binding: ptr(binding(request)), Decider: runstate.StopDecider{Role: requester.Role}})
@@ -284,9 +307,8 @@ func stopRefusalOf(err error) *stopRefusal {
 }
 
 // recordStopDecision records the request as the development manager's decision
-// on the stop it names, through the triage action's own way of recording one,
-// and returns the run's record as stored afterwards.
-func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State, request Request, requester Requester, word string) (runstate.State, *stopRefusal) {
+// on the stop it names, through the triage action's own way of recording one.
+func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State, request Request, requester Requester, word string) *stopRefusal {
 	// Her same decision already standing on the stop, from an earlier request
 	// whose own entry was not written or from another hold, is left as it is:
 	// recording it again would say nothing new, and the triage record refuses it.
@@ -294,7 +316,7 @@ func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State,
 		standing, decided := state.StopDecisionOf(stop)
 		lapsed := !standing.RevisitAfter.IsZero() && !r.now().Before(standing.RevisitAfter)
 		if decided && !standing.Harness && standing.Decision == word && !lapsed {
-			return state, nil
+			return nil
 		}
 	}
 	_, err := r.StopDecisions.RecordDecision(ctx, state.WorkItemID, runstate.TriageDecision{
@@ -308,17 +330,10 @@ func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State,
 	})
 	if err != nil {
 		refusal := stopRefusalOf(err)
-		refusal.says = fmt.Sprintf("the decision on run %s's stop was not recorded: %s; nothing was changed", state.RunID, refusal.says)
-		return runstate.State{}, refusal
+		refusal.says = fmt.Sprintf("the %q decision on run %s's stop was not recorded: %s", word, state.RunID, refusal.says)
+		return refusal
 	}
-	recorded, err := r.Runs.Load(state.RunID)
-	if err != nil {
-		// The decision is recorded and the request's own entry is not yet: saving
-		// it from a copy behind the decision is refused as stale, which the write
-		// below reports as not written, naming the decision.
-		return state, nil
-	}
-	return recorded, nil
+	return nil
 }
 
 func ptr[T any](value T) *T { return &value }
@@ -439,9 +454,6 @@ type effect struct {
 	next    string
 	// applied is the account of what the write did.
 	applied string
-	// decided is the account of the decision on a stop the request was recorded
-	// as, before the write, where it answers one.
-	decided string
 }
 
 func (r Recoverer) effect(ctx context.Context, state runstate.State, request Request) (runstate.State, effect) {
@@ -596,12 +608,6 @@ func (r Recoverer) write(result Result, state, next runstate.State, request Requ
 		result.Says = fmt.Sprintf("request %s was not written to run %s, which reads back as it was: %v", request.ID, state.RunID, saveErr)
 		result.NextOwner = ownership.MoverDevelopmentManager
 		result.Next = "nothing changed; ask again with a new request identifier once whatever refused the write is cleared"
-		if done.decided != "" {
-			// The decision was written before the request's entry, so it stands
-			// whatever became of the entry, and recording it again changes nothing.
-			result.Says += "; " + done.decided
-			result.Next = "the decision stands; ask again with a new request identifier once whatever refused the write is cleared, and the decision is not recorded twice"
-		}
 		return result
 	}
 	// The change reads back, so it is applied. Marking the entry so is the
@@ -621,9 +627,6 @@ func (r Recoverer) write(result Result, state, next runstate.State, request Requ
 
 	result.Outcome = Applied
 	result.Says = done.applied
-	if done.decided != "" {
-		result.Says += "; " + done.decided
-	}
 	if saveErr != nil {
 		result.Says += fmt.Sprintf("; the store reported an error as it wrote (%v), and the change reads back", saveErr)
 	}

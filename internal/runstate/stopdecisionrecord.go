@@ -75,8 +75,8 @@ type RecordedStopDecision struct {
 	// Stop is the stop the decision answers and how the run stood when the
 	// development manager read the entry.
 	Stop StopBinding `json:"stop"`
-	// Decision is the word from TriageDecisionVocabulary, one that answers a
-	// stop (AnswersStop).
+	// Decision is a word from StopDecisionVocabulary, one that answers a stop
+	// (AnswersStop): a triage word, or run.recover's continue or finish-merge.
 	Decision string `json:"decision"`
 	Reason   string `json:"reason"`
 	// DecidedBy is who recorded it: the development manager's role, for every
@@ -237,7 +237,7 @@ func (d RecordedStopDecision) harnessClosureProblems() []error {
 		problems = append(problems, errors.New("a closure by the harness names what it did"))
 	case len(decision) > triage.MaxDecisionBytes:
 		problems = append(problems, fmt.Errorf("the closure's word is %d bytes, limit is %d", len(decision), triage.MaxDecisionBytes))
-	case decision != TriageDecisionStop && slices.Contains(TriageDecisionVocabulary(), decision):
+	case decision != TriageDecisionStop && isStopDecisionWord(decision):
 		problems = append(problems, fmt.Errorf("%q is a role's decision, and the harness records its own closures only", decision))
 	}
 	if d.Attempts != 0 || strings.TrimSpace(d.WaitsOn) != "" || !d.RevisitAfter.IsZero() {
@@ -421,7 +421,7 @@ func (s *DocketStore) closeOnRunRecord(entry triage.Entry, closure triage.Closur
 // before decisions moved onto run records (RecordStopDecision).
 func isRoleWord(decision string) bool {
 	word := strings.TrimSpace(decision)
-	return word != TriageDecisionStop && slices.Contains(TriageDecisionVocabulary(), word)
+	return word != TriageDecisionStop && isStopDecisionWord(word)
 }
 
 // stopOfBinding is the stop on the record a binding names.
@@ -551,6 +551,12 @@ func (u StopDecisionRecorded) apply(state *State) (bool, error) {
 		decided := u.Decision.closure()
 		replaces := RoleDecisionReplaces(decided, held) ||
 			(u.StandingCarriedOut && !standing.Harness && !sameRoleDecision(decided, held))
+		// A wait naming no work does not replace a continue or a finish still to
+		// be carried out, as it does not replace a repair or a re-run (section 3,
+		// point 5 of the decisions design).
+		if decided.Decision == TriageDecisionWait && !decided.WaitsOnWork() && !standing.Harness && state.recoveryStillOwed(standing.Decision) {
+			replaces = false
+		}
 		if held.Holds(u.Decision.DecidedAt) && !replaces {
 			return false, nil
 		}
@@ -561,6 +567,18 @@ func (u StopDecisionRecorded) apply(state *State) (bool, error) {
 	decisions := make([]RecordedStopDecision, 0, len(state.StopDecisions)+1)
 	state.StopDecisions = append(append(decisions, state.StopDecisions...), u.Decision)
 	return true, nil
+}
+
+// recoveryStillOwed reports a continue or a finish-merge whose request the
+// run's record still carries for the harness to carry out.
+func (s State) recoveryStillOwed(decision string) bool {
+	switch strings.TrimSpace(decision) {
+	case StopDecisionContinue:
+		return s.RecoveryContinuationOutstanding(RecoverContinue)
+	case StopDecisionFinishMerge:
+		return s.RecoveryContinuationOutstanding(RecoverFinishMerge)
+	}
+	return false
 }
 
 // HarnessStopClosure is one closure the harness records itself on the stop of
@@ -653,7 +671,10 @@ func (u HarnessClosureRecorded) apply(state *State) (bool, error) {
 			return false, nil
 		}
 		held := standing.closure()
-		if held.Holds(decision.DecidedAt) && !decision.closure().Supersedes(held) {
+		// The harness taking on a continue or a finish she decided is recorded
+		// after her decision, not in place of it (section 3, point 7).
+		takesHersOn := !standing.Harness && IsRecoveryStopDecision(standing.Decision) && decision.closure().TakesTheWorkOn()
+		if held.Holds(decision.DecidedAt) && !decision.closure().Supersedes(held) && !takesHersOn {
 			return false, nil
 		}
 	}

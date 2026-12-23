@@ -355,7 +355,15 @@ A decision that answers a stop of a run (`repair`, `rerun`, `rescope`,
 `rearm`, `wait`, `escalate`, `retire-raise`, `retire-kept-change` or
 `cause-cleared`) is checked before anything is recorded or spent
 ([the decisions design](../../designs/stopped-runs-decisions.md), sections 2,
-4 and 5). The entry for a stop of a run whose record keeps one ends on a line
+4 and 5). So is a `run.recover` request that names the stop: a hold is
+recorded as her `wait`, and continuing and finishing the merge as her
+`continue` and `finish-merge`, on the run's own record by the same recording.
+The triage action neither offers nor accepts those two, and the entry's line
+below does not list them. A finish is accepted only for a change that is
+approved and stopped short of its promotion, or whose merge the forge accepted
+and then dropped, and takes the stop off her list as soon as it is recorded;
+when the harness then resumes the merge it records its own closure after hers,
+and a merge that fails again is a new stop with an entry of its own. The entry for a stop of a run whose record keeps one ends on a line
 saying which decisions that stop accepts and what each names:
 
 ```text

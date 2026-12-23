@@ -289,7 +289,7 @@ func RoleDecisionReplaces(decided, standing triage.Closure) bool {
 	if decided.Supersedes(standing) {
 		return true
 	}
-	if validTriageDecision(strings.TrimSpace(standing.Decision)) != nil {
+	if !isStopDecisionWord(standing.Decision) {
 		return false
 	}
 	if strings.TrimSpace(decided.Decision) == TriageDecisionWait && !decided.WaitsOnWork() {
@@ -575,6 +575,9 @@ func (s *DocketStore) bindAnswer(entry *triage.Entry, state State, reruns *rerun
 		// such entry open.
 		accepted = slices.DeleteFunc(accepted, func(decision string) bool { return decision == TriageDecisionRearm })
 	}
+	// The entry offers what the triage decision takes. Continue and finish-merge
+	// are run.recover's, which asks the same check of a request naming the stop.
+	accepted = slices.DeleteFunc(accepted, IsRecoveryStopDecision)
 	entry.Binding = &triage.Binding{Attempt: binding.Attempt, StoppedAt: binding.StoppedAt, Status: string(binding.Status), Step: string(binding.Step)}
 	entry.Accepts = accepted
 }
