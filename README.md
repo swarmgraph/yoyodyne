@@ -196,6 +196,11 @@ There is no Windows binary.
 Run `yoyo` from inside your own project: it finds its configuration by searching
 upwards from the current directory.
 
+**Several factories on one Mac.** To run several products on one Mac as a
+set, each with its own factory and one director watching all of them, follow
+[setting up the director](docs/guides/setting-up-the-director.md). It goes
+from a Mac with nothing installed to every factory on one dashboard page.
+
 ## Getting started
 
 Three steps, in this order:
