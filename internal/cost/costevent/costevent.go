@@ -100,10 +100,40 @@ type Payload struct {
 	// arrived after the invocation's first, which carries a cost of its own.
 	Anomaly string `json:"anomaly"`
 	// ModelUsage is the provider's own usage split by the model that served
-	// it, recorded verbatim on a Claude Code terminal; only its keys are read.
+	// it, recorded on a Claude Code terminal; only the models' names are read.
 	// A provider that names no model leaves it absent, and which model served
 	// the invocation is then unknown.
-	ModelUsage map[string]json.RawMessage `json:"model_usage"`
+	ModelUsage ModelUsage `json:"model_usage"`
+}
+
+// ModelUsage is the names of the models a terminal's model_usage reports. It
+// reads both shapes that field has been written in: an object keyed by model,
+// the provider's own shape, and a list of objects each naming its "model",
+// which is what the Claude Code adapter writes (backend.ModelUsage). A field in
+// neither shape names no model rather than failing the event: which model
+// served an invocation is beside the point of what it cost, and a terminal that
+// would not decode loses its cost with it.
+type ModelUsage []string
+
+// UnmarshalJSON reads model_usage in either shape.
+func (m *ModelUsage) UnmarshalJSON(data []byte) error {
+	*m = nil
+	var keyed map[string]json.RawMessage
+	if json.Unmarshal(data, &keyed) == nil {
+		for model := range keyed {
+			*m = append(*m, model)
+		}
+		return nil
+	}
+	var listed []struct {
+		Model string `json:"model"`
+	}
+	if json.Unmarshal(data, &listed) == nil {
+		for _, usage := range listed {
+			*m = append(*m, usage.Model)
+		}
+	}
+	return nil
 }
 
 // ReportedModels are the models the provider said served this invocation, in
@@ -111,8 +141,10 @@ type Payload struct {
 // the model the harness asked for, which can differ.
 func (e Event) ReportedModels() []string {
 	models := make([]string, 0, len(e.Payload.ModelUsage))
-	for model := range e.Payload.ModelUsage {
-		if model = strings.TrimSpace(model); model != "" {
+	seen := make(map[string]bool, len(e.Payload.ModelUsage))
+	for _, model := range e.Payload.ModelUsage {
+		if model = strings.TrimSpace(model); model != "" && !seen[model] {
+			seen[model] = true
 			models = append(models, model)
 		}
 	}

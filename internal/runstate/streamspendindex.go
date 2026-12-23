@@ -54,8 +54,11 @@ const (
 	// of cost evidence that could not be read is kept too, with their count:
 	// a build that keeps only complete streams reads such an entry as
 	// complete, so it is given a header of another version and reads every
-	// log, and this build reads a version 1 header the same way.
-	streamSpendIndexVersion = 2
+	// log, and this build reads a version 1 header the same way. It is 3 from
+	// when a terminal writing model_usage as a list is read rather than counted
+	// as unreadable (costevent.ModelUsage): a stream kept before then holds none
+	// of those calls, so every log is read again once and kept with them.
+	streamSpendIndexVersion = 3
 	streamSpendDirectory    = "spend-index"
 	streamSpendHeaderName   = "streams.json"
 	// maxEncodedStreamSpendBytes bounds what reading the header or one stream's

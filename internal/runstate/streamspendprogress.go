@@ -45,7 +45,10 @@ import (
 )
 
 const (
-	streamProgressVersion   = 1
+	// streamProgressVersion is 2 from when a terminal writing model_usage as a
+	// list is read rather than counted as unreadable: a pass kept before then
+	// holds none of those calls, so it is not taken up (streamSpendIndexVersion).
+	streamProgressVersion   = 2
 	streamProgressDirectory = "progress"
 	// streamProgressCheckBytes is how much of the log, at its start and just
 	// before where a pass stopped, is checked before the pass is taken up.
