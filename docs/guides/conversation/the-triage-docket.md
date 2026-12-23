@@ -202,7 +202,15 @@ died before it took its item — as the run ends or when the docket is built,
 nor for a stuck publication or a merge disagreement of a run that has a
 record, when the docket is built or when a reconcile sweep writes the
 disagreement on the run; the lines written for them before that are kept and
-still read. A stop the harness declines to continue itself, after a stall or at
+never changed, but a stop the run's record keeps is listed from the record:
+its line gives only the time it was written, which an old decision is joined
+by, and the item's figures as they were read then, and where the line and the
+record say different things about why the run stopped, the entry says what the
+record says. A decision about that stop in the old log of decisions settles it
+only where the run's record carries no decision or closure of its own for the
+stop. A line still finds a stop written before the mark existed, and a line
+about something that is no stop on the record, or about a run with no record,
+is listed as it was written. A stop the harness declines to continue itself, after a stall or at
 its checks, is not closed and written again: it stays open on her list from the
 run's record, which now says the harness will not continue it. A second stop of
 a run whose first is still undecided, such as a round the environment refused,
