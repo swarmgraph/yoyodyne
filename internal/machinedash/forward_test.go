@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -216,11 +217,9 @@ func TestARequestIsForwardedWholeWithTheSecretTheHostAndTheAcceptedPersonsName(t
 			t.Errorf("the factory's readiness request as %s = %d, want it never passed on", path, answer.Code)
 		}
 	}
-	// An address written so that it reads as a reading only once decoded, or
-	// that climbs out of a shell's folder, needs the token like any reading,
-	// and never reaches the factory without it.
-	for _, path := range []string{"/factories/shop/%61pi/standing", "/factories/shop/%2Fapi/standing", "/factories/shop/assets/../api/standing",
-		"/factories/shop/%61ssets/dashboard.css", "/factories/shop/%61pi/ready", "/factories/shop/whatever"} {
+	// An address that reads as a reading only once decoded needs the token
+	// like any reading, and never reaches the factory without it.
+	for _, path := range []string{"/factories/shop/%61pi/standing", "/factories/shop/%61pi/ready", "/factories/shop/whatever"} {
 		if answer := send(server, http.MethodGet, path, "", nil); answer.Code != http.StatusUnauthorized {
 			t.Errorf("%s without a token = %d, want it refused", path, answer.Code)
 		}
@@ -426,4 +425,76 @@ func TestReachingAsksTheFactoryThroughTheDirectorsOneWay(t *testing.T) {
 	if covered, err := reaching.Covers(context.Background(), "shop"); err != nil || !covered {
 		t.Errorf("Covers(shop) = %v, %v", covered, err)
 	}
+}
+
+// The address a factory routes on is the decoded one, so that is the one
+// judged and the one forwarded, encoded again the standard way; an address
+// that could read differently once decoded or cleaned is refused as a bad
+// request with nothing forwarded, with a token or without one.
+func TestTheDecodedAddressIsJudgedAndForwardedAndAmbiguousOnesAreRefused(t *testing.T) {
+	shop := newFactoryDashboard(t, "s", nil)
+	server := forwardingServer(t, &stubFactories{answers: map[string][]stubAnswer{"shop": {serving(shop, "s")}}})
+	person := map[string]string{"Authorization": "Bearer " + personToken}
+
+	// (a) An encoded spelling reaches the factory as the reading it names.
+	if answer := send(server, http.MethodGet, "/factories/shop/%61pi/standing?since=week", "", person); answer.Code != http.StatusTeapot {
+		t.Fatalf("an encoded reading with a token = %d %s", answer.Code, answer.Body)
+	}
+	if got := shop.requests(); len(got) != 1 || got[0].path != "/api/standing" || got[0].query != "since=week" {
+		t.Fatalf("the factory received %+v, want /api/standing", got)
+	}
+
+	// (b) Each form that could read differently once decoded or cleaned.
+	for _, path := range []string{
+		"/factories/shop/%2Fapi/standing", "/factories/shop/api%2fstanding",
+		"/factories/shop/%5Capi/standing", "/factories/shop/api%5cstanding",
+		"/factories/shop/./api/standing", "/factories/shop/api/./standing",
+		"/factories/shop/assets/../api/standing", "/factories/shop/..",
+		"/factories/shop//api/standing", "/factories/shop/api//standing",
+		"/factories/shop/api/%00standing",
+	} {
+		for name, headers := range map[string]map[string]string{"with a token": person, "without one": nil} {
+			answer := send(server, http.MethodGet, path, "", headers)
+			if answer.Code != http.StatusBadRequest || !strings.Contains(answer.Body.String(), "nothing was sent on") {
+				t.Errorf("%s %s = %d %s, want it refused as a bad request", path, name, answer.Code, answer.Body)
+			}
+		}
+	}
+	if got := shop.requests(); len(got) != 1 {
+		t.Errorf("the factory received %d requests, want none of the refused ones: %+v", len(got), got)
+	}
+
+	// (c) Every encoded spelling of each reading the factory guards is that
+	// reading: refused without a token, and forwarded as it with one.
+	for _, reading := range []string{"/api/standing", "/api/summary", "/api/throughput", "/api/spend", "/api/backlog", "/api/delivery",
+		"/api/accomplishment", "/api/documents", "/api/documents/brief", "/api/session", "/api/items/yoyodyne-1", "/api/program-managers/pm"} {
+		for _, spelling := range spellings(reading) {
+			if answer := send(server, http.MethodGet, "/factories/shop"+spelling, "", nil); answer.Code != http.StatusUnauthorized {
+				t.Errorf("%s without a token = %d, want it refused as the reading %s", spelling, answer.Code, reading)
+			}
+			before := len(shop.requests())
+			send(server, http.MethodGet, "/factories/shop"+spelling, "", person)
+			got := shop.requests()
+			if len(got) != before+1 || got[len(got)-1].path != reading {
+				t.Errorf("%s with a token reached the factory as %+v, want %s", spelling, got[len(got)-1], reading)
+			}
+		}
+	}
+}
+
+// spellings is an address as written, with each of its letters encoded in
+// turn, upper and lower case, and with all of them encoded.
+func spellings(address string) []string {
+	out := []string{address}
+	all := ""
+	for index, r := range address {
+		if r == '/' {
+			all += "/"
+			continue
+		}
+		upper, lower := fmt.Sprintf("%%%02X", r), fmt.Sprintf("%%%02x", r)
+		all += upper
+		out = append(out, address[:index]+upper+address[index+1:], address[:index]+lower+address[index+1:])
+	}
+	return append(out, all)
 }

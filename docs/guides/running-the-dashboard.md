@@ -566,6 +566,15 @@ folder too high, so the one dashboard sends a request for `/factories/<name>`
 on to `/factories/<name>/`. Each page works out the address it sits under in
 `internal/dashboard/assets/page-address.js`.
 
+The one dashboard judges each address under `/factories/<name>/` as the
+factory will read it, decoded, and sends on that decoded address written again
+in the standard way, so `/factories/<name>/%61pi/standing` is the reading
+`/api/standing` and needs the token like any reading. Without the token it
+sends on only a page or a file under `assets/`. An address that could name
+another page once decoded or cleaned is refused as a bad request and nothing is
+sent on: one carrying an encoded slash or backslash (`%2F`, `%5C`), a `.` or
+`..` part, or two slashes together.
+
 Shown under `/factories/<name>/`, every page also draws a bar at its top
 (`internal/dashboard/assets/machine-bar.js`): the one dashboard's menu of
 factories, each with its state, with this page marked in words, and the build
