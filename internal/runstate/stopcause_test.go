@@ -421,3 +421,37 @@ func TestAStopCauseRecordForAnotherInstanceIsRefused(t *testing.T) {
 		t.Error("List() read another instance's record as this one's")
 	}
 }
+
+// The AI provider's window is thirty minutes on the clock from the series' first
+// wait. A process that comes back part way through takes up what is left, and a
+// drop long after the last wait ended begins a series of its own.
+func TestTheProvidersWindowIsThirtyMinutesFromTheFirstWait(t *testing.T) {
+	t.Parallel()
+	first := stopCauseNow
+	retries := []Retry{
+		{Boundary: RetryProviderInvocation, Attempt: 1, DelaySeconds: 1, At: first},
+		{Boundary: RetryMerge, Attempt: 1, DelaySeconds: 1, At: first.Add(time.Minute)},
+		{Boundary: RetryProviderInvocation, Attempt: 2, DelaySeconds: 1, At: first.Add(10 * time.Minute)},
+	}
+	if attempts, left := ProviderSeries(nil, first); attempts != 0 || left != recovery.ProviderWindow {
+		t.Errorf("no waits: ProviderSeries() = %d, %s; want 0 and the whole window", attempts, left)
+	}
+	if attempts, left := ProviderSeries(retries, first.Add(29*time.Minute)); attempts != 2 || left != time.Minute {
+		t.Errorf("at 29 minutes: ProviderSeries() = %d, %s; want 2 waits and one minute left", attempts, left)
+	}
+	if _, left := ProviderSeries(retries, first.Add(31*time.Minute)); left > 0 {
+		t.Errorf("at 31 minutes: %s left; want the window spent", left)
+	}
+	later := first.Add(10*time.Minute + time.Second + recovery.ProviderWindow + time.Second)
+	if attempts, left := ProviderSeries(retries, later); attempts != 0 || left != recovery.ProviderWindow {
+		t.Errorf("a drop past a whole window after the last wait: ProviderSeries() = %d, %s; want a new series", attempts, left)
+	}
+	retries = append(retries, Retry{Boundary: RetryProviderInvocation, Attempt: 1, DelaySeconds: 1, At: later})
+	if attempts, left := ProviderSeries(retries, later.Add(5*time.Minute)); attempts != 1 || left != 25*time.Minute {
+		t.Errorf("the new series: ProviderSeries() = %d, %s; want 1 wait and 25 minutes left", attempts, left)
+	}
+	// The forge, the remote and the tracker keep their two hours.
+	if recovery.Window != 2*time.Hour || recovery.ProviderWindow != 30*time.Minute {
+		t.Errorf("windows = %s and %s; want two hours for the others and thirty minutes for the provider", recovery.Window, recovery.ProviderWindow)
+	}
+}

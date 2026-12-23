@@ -253,6 +253,15 @@ func lastRecoveryWindowSpent(retries []Retry) (string, bool) {
 		return "", false
 	}
 	boundary := retries[len(retries)-1].Boundary
+	if boundary == RetryProviderInvocation {
+		// The provider's window is measured on the clock from the first wait
+		// (ProviderSeries), so the waits alone cannot replay it: the drop that
+		// found it spent came after the last wait, at a time the waits do not
+		// record. The run names a spent window there only when it found one
+		// (blockOnSpentRelaunchBudget in internal/orchestrator), so the class it
+		// recorded is the answer.
+		return boundary, true
+	}
 	attempts, waited := 0, time.Duration(0)
 	for _, retry := range retries {
 		if retry.Boundary == boundary {
@@ -261,6 +270,39 @@ func lastRecoveryWindowSpent(retries []Retry) (string, bool) {
 		}
 	}
 	return boundary, waited+recovery.Interval(attempts+1) > recovery.Window
+}
+
+// ProviderSeries is the run's current series of waits at the AI provider, as a
+// drop met at now would continue it: how many waits the series has taken, which
+// places the next wait on the recovery series, and how much of the provider's
+// thirty-minute window is left, counted on the clock from the series' first
+// wait. Left at zero or less means the window is spent and the drop is not asked
+// again. It is read off the recorded waits, so a process that dies part way
+// through a wait comes back to the window it had spent rather than to a whole
+// one.
+//
+// A series is one outage. A drop met more than a whole window after the
+// series' last wait ended begins a new series, with no waits and the whole
+// window: by then the provider had been answering, or the run had not been
+// asking, for longer than the window lasts, so the earlier outage says nothing
+// about this one. A drop sooner than that is read as the same outage, which can
+// only end a run sooner, never later.
+func ProviderSeries(retries []Retry, now time.Time) (attempts int, left time.Duration) {
+	var start, lastEnded time.Time
+	for _, retry := range retries {
+		if retry.Boundary != RetryProviderInvocation {
+			continue
+		}
+		if attempts == 0 || retry.At.Sub(lastEnded) > recovery.ProviderWindow {
+			start, attempts = retry.At, 0
+		}
+		attempts++
+		lastEnded = retry.At.Add(retry.Delay())
+	}
+	if attempts == 0 || now.Sub(lastEnded) > recovery.ProviderWindow {
+		return 0, recovery.ProviderWindow
+	}
+	return attempts, start.Add(recovery.ProviderWindow).Sub(now)
 }
 
 // StopCauseKey is one cause: the three facts two stops must agree on to be

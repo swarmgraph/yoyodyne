@@ -420,7 +420,8 @@ work item naming the provider's own last message. A death that is plainly a
 dropped connection does not: it is
 [waited out and asked again](waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) past the
 budget, on the same backoff every other transport failure gets, and only a run
-that spends that whole window stops. The budget is the right bound for weather
+that spends the provider's thirty-minute window, counted on the clock from the
+first wait, stops. The budget is the right bound for weather
 nobody has classified; a reset connection is not that, and stopping on one is
 what cost four runs their finished work.
 
