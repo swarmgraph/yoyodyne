@@ -8,28 +8,28 @@ covers:
     - internal/runstate/keptreading.go
     - internal/runstate/keptlogs.go
     - internal/readmodel/keptstanding.go
-checked_at: 22b160091736df8381ce5e0c3e0dcd3a4541ad52
+checked_at: 6d0c22c57ea738b489a3ea70e2b55dae3a91aa73
 built: partly built
 parent: dashboard
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T09:58:37.668671Z
-    reason: 'The developer''s and the reviewer''s reports on the status speed piece (yoyodyne-wy1zt) found that every yoyo status call decodes all 17,651 run records, about 13 of its 32 processor seconds. Adds rules 6 to 9: a reading over a period chooses records through the run index by when they ended, and a reading over all history reads a saved copy of ended records on disk, both giving the same answer. Rules 1 to 5 are unchanged; marked partly built because rules 6 to 9 are not built yet.'
+    at: 2026-12-23T13:09:54.945449Z
+    reason: 'The developer on the status speed piece (yoyodyne-wy1zt) asked which fields of closed tracker items a smaller summary of the saved tracker reading may leave out. Adds rules 10 and 11: the summary leaves out no field and saves only decoding, holding each item''s long text undecoded and decoding it only for the items a reader asks for. Rules 1 to 9 are unchanged; still partly built, because rules 6 to 11 are not on main yet.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-23T09:58:37.668671Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6736, for document-6736.1 under the automatic approval policy
+    at: 2026-12-23T13:09:54.945449Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6757, for document-6757.1 under the automatic approval policy
 ---
 # What the dashboard keeps of run records and logs is limited by the runs still in progress, not by age or size
 
 Part of: overview > dashboard
 
-Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009.
+Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009. Rules 10 and 11, on the saved tracker reading in such a command, were added later the same day from the developer's second report on that piece, read from main at commit 6d0c22c5.
 
 ## What was found
 
@@ -38,6 +38,8 @@ The fix keeps, between the dashboard's builds of the status picture, every run r
 The ruling that limits saved readings of conversation logs ([kept-log-readings-are-bounded](kept-log-readings-are-bounded.md)) covers only conversation logs, so it says nothing about these.
 
 On December 23, 2026 the status speed piece found a second cost these rules did not reach. `yoyo status` is a command that runs once and ends, so nothing it decodes is kept for its next call, and every call reads and decodes every run record the product has kept: 17,651 records, 125 MB, about 13 of the 32 processor seconds each call uses on this factory (through `Store.Recorded` in the run history, the weekly cost figures at `internal/cli/status.go` and the pricing listings). The director reads every factory's status once a minute, so this is most of what status costs and what keeps it near its ten seconds.
+
+The same piece then found that each call also decodes the whole saved tracker reading, about 93 MB and 1.9 processor seconds, the largest single cost left once the run records are read under rules 6 to 9. The status picture reads the long text of closed items today: the bug citations in `internal/readmodel/delivery.go` search a bug's title, description and notes; the epic joining check takes `TextDigest` in `internal/epicprogress/epicprogress.go` of a piece's title, description and acceptance criteria; the epic code gives the text of the piece a member was split from; and goal attribution reads item text. So leaving long text of closed items out of what status reads would change its answer.
 
 ## Decision
 
@@ -58,6 +60,11 @@ The follow-up also covers every other process that keeps these readings for its 
 8. Rule 4 holds for both: a command answering through the index or the copy gives the same answer as one that decodes every record. The copy only saves decoding; every answer is still about the records, and a run still in progress is always decoded from its own file.
 9. The copy is a saved reading and nothing else. Nothing waits on it and nothing is owed through it, so it adds no waiting record and [the waiting records invariant](invariants/new-waiting-records-need-a-ruling.md) asks nothing of it; deleting it costs one slow call. History is never removed to make it smaller.
 
+### The saved tracker reading in a command that runs once
+
+10. A smaller summary of the saved tracker reading leaves out no field of any item, open or closed. It saves decoding, not content. Each item's short fields (its id, status, kind, priority, labels, dependencies and dates) are decoded on every call. Its long text (description, design, acceptance criteria and notes) is held undecoded, either in place or in a second file beside the summary, and is decoded only when a reader asks for that item's text. A reader that asks gets exactly the text the full reading holds.
+11. Each reader that needs long text asks for it by item, for the items it needs and no others: the bug citations only for bugs filed within the 48 hours after a merge the picture reports, the joining check only for the pieces it judges, and the text of the piece a member was split from only for that piece. Where the change finds a reader that needs every item's text on every call, it says so in its change and in a note on its work item, and the time that costs is in the timed run. The summary is made from the saved tracker reading and rebuilt when that reading's file changes, written whole under its own lock, and a summary that is missing, cut short, or in a format this build does not read is rebuilt and never trusted. It is a saved reading under rule 9, and rule 4 holds for it: status through the summary gives the same answer as status decoding the whole tracker reading.
+
 ## How rule 2 was built
 
 Rule 2 first said an ended run is kept as only its price and the fields the picture's lists read. The follow-up (yoyodyne-evor6) keeps instead the whole record less three long text fields (`shownOf` in `internal/runstate/keptreading.go`). That reading was accepted on December 14, 2026. The three fields are most of an ended record's bytes, so what is kept still grows with the runs in progress rather than with every run the product has had. Keeping every other field means no field the picture reads can be left out by mistake, which is what rule 4 needs. Choosing only the fields the lists read would save little more and would have to be kept in step with every change to the picture.
@@ -71,6 +78,8 @@ Rule 2 first said an ended run is kept as only its price and the fields the pict
 - **Having `yoyo status` ask the running dashboard for its kept reading.** Status would then depend on another process being up, and a status that cannot answer while the dashboard is down is the wrong way round: status is how the operator and the director learn that something is down.
 - **Widening the run index to carry every field status reads.** The index is the small file every scheduler pass and reservation reads; putting prices and landed changes in it would make every one of those reads larger to save one command's work, and the index would have to change with every change to the status picture.
 - **Showing only recent history in `yoyo status`.** It would change the answer, which rule 4 refuses.
+- **A list of fields closed tracker items may drop from the summary.** The readers named under "What was found" read closed items' text today, so any such list changes the answer, and it would have to be kept in step with every change to the picture, for the reason rule 2's first wording was set aside.
+- **Leaving out closed items older than some age.** It changes the answer, which rule 4 refuses, and a bug citation, or the piece a member was split from, can be an item of any age.
 
 ## How it is checked
 
@@ -82,3 +91,5 @@ Rule 2 first said an ended run is kept as only its price and the fields the pict
 - With many ended runs, a second `yoyo status --json` decodes only the runs in progress and the records whose files changed, and gives the same answer as one that decodes every record.
 - The weekly figures, read through the index, equal the same figures read from every record, including for a run the index gives no end for.
 - A saved copy that is missing, cut short or in another format is rebuilt, and the answer is the same as with no copy.
+- With many closed items carrying long text, `yoyo status --json` through the tracker summary gives the same answer as one decoding the whole tracker reading, including a bug citation in a closed bug's notes and a member split from a closed piece, and decodes long text only for the items its readers asked for.
+- A tracker summary that is missing, cut short, in another format, or older than the tracker reading is rebuilt, and the answer is the same as with no summary.
