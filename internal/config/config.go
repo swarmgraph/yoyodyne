@@ -632,6 +632,12 @@ type Execution struct {
 	// (docs/designs/unmet-goal-review.md, section 1). Zero reads as
 	// DefaultGoalReviewIdleAfter; at least MinGoalReviewIdleAfter.
 	GoalReviewIdleAfter Duration `yaml:"goal_review_idle_after,omitempty" json:"goal_review_idle_after,omitempty"`
+	// HarnessRecoveryPerHour is the most continues the harness makes on its own
+	// in any hour across the product while the development manager is
+	// unavailable (docs/designs/forward-progress.md, point 4, "The bounds").
+	// Zero reads as DefaultHarnessRecoveryPerHour; from 1 to
+	// MaxHarnessRecoveryPerHour.
+	HarnessRecoveryPerHour int `yaml:"harness_recovery_per_hour,omitempty" json:"harness_recovery_per_hour,omitempty"`
 	// RedeployDrainLimit bounds how long a watch session that has found a build
 	// deployed over it waits out the runs it hosts before it restarts anyway.
 	// Past it the hosted runs are stopped and preserved — worktree, branch,
@@ -1557,6 +1563,7 @@ func (c Config) Validate() error {
 	problems = append(problems, ciCheckProblems(c)...)
 	problems = append(problems, mainForgeCheckProblems(c)...)
 	problems = append(problems, goalReviewIdleProblems(c)...)
+	problems = append(problems, harnessRecoveryProblems(c)...)
 	problems = append(problems, batchPullRequestProblems(c.Execution)...)
 	problems = append(problems, developerModelProblems(c.Execution)...)
 	problems = append(problems, cheaperFirstProblems(c)...)
