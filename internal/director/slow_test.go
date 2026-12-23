@@ -259,8 +259,8 @@ func TestTheWatchGoesOnWithoutASlowFactoryAndNeverAlertsOnItForBeingSlow(t *test
 	if got := pass(); len(got) != 1 || !strings.HasPrefix(got[0], "calc is Stopped") {
 		t.Fatalf("with slow still being read the watch told %q, want calc's stop", got)
 	}
-	if !strings.Contains(log.String(), "slow is still being read, since 2026-12-21 06:01 PST; its last reading, at 2026-12-21 06:00 PST, was Working") {
-		t.Fatalf("the log says %q, want slow still being read with its last reading", log.String())
+	if strings.Contains(log.String(), "slow") {
+		t.Fatalf("the log says %q, want nothing shown about slow while its read runs", log.String())
 	}
 	for range 3 {
 		if got := pass(); len(got) != 0 {

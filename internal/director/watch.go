@@ -20,9 +20,10 @@ const LogFile = "watch.log"
 // PassWait is how long one reading waits for the factories' reads before it
 // goes on without those still running. A read still running is not cut short:
 // it goes on, up to ReadLimit, and the reading after it finishes takes its
-// answer. Meanwhile the factory is shown as still being read, so one slow
-// factory neither holds back what the watch tells about the others nor is
-// alerted on for being slow.
+// answer. Meanwhile the factory keeps the state it was last judged in for
+// alerting, so one slow factory neither holds back what the watch tells about
+// the others nor is alerted on for being slow; it is judged Not readable only
+// once its read runs past ReadLimit (docs/designs/director.md, section 12).
 const PassWait = 30 * time.Second
 
 // Watch is the director's watch: plain code that reads every factory and
@@ -38,9 +39,9 @@ type Watch struct {
 	// Wait is PassWait where left zero.
 	Wait time.Duration
 
-	// reads is what this watch is reading: each factory's read still running,
-	// and its last finished reading. It is kept in this process only, never
-	// written anywhere, and gone when the watch stops.
+	// reads is each factory's read still running. It is held in this process
+	// only, so that no factory has two reads at once, and is never written
+	// anywhere or shown.
 	reads *watchReads
 }
 
@@ -50,13 +51,11 @@ type watchReads struct {
 	slots   chan struct{}
 	mu      sync.Mutex
 	running map[string]*watchRead
-	last    map[string]Factory
 	group   sync.WaitGroup
 }
 
 // watchRead is one factory's read, which may run across several readings.
 type watchRead struct {
-	since   time.Time
 	done    chan struct{}
 	factory Factory
 }
@@ -81,13 +80,16 @@ func (w *Watch) Pass(ctx context.Context) error {
 		return err
 	}
 	covered, _ := Cover(listing, config)
-	factories := w.read(ctx, covered)
-	for _, factory := range factories {
-		if factory.State == StillReading {
-			w.logf("%s is still being read, since %s; %s", factory.ID, stamp(factory.ReadingSince, w.zone()), lastReading(factory, w.zone()))
+	factories, stillRunning := w.read(ctx, covered)
+	next, messages := before.Plan(factories, w.Reader.now(), w.zone())
+	// A factory whose read is still running is in no reading this minute, so
+	// its entry is carried forward as it was: it keeps the state it was last
+	// judged in, and nothing is told about it.
+	for _, id := range stillRunning {
+		if entry, ok := before.Factories[id]; ok {
+			next.Factories[id] = entry
 		}
 	}
-	next, messages := before.Plan(factories, w.Reader.now(), w.zone())
 	for _, message := range messages {
 		told, problems := w.Tell(ctx, config, message.Line)
 		for _, problem := range problems {
@@ -104,17 +106,16 @@ func (w *Watch) Pass(ctx context.Context) error {
 }
 
 // read starts a read for every covered factory not already being read, waits
-// up to Wait for them all, and answers each factory's finished reading, or for
-// one still running, the factory as still being read with its last reading.
-// At most AtOnce factories are read at once, across readings.
-func (w *Watch) read(ctx context.Context, projects []Project) []Factory {
+// up to Wait for them all, and answers each finished reading, in the order
+// given, and the ids of the factories whose read is still running. At most
+// AtOnce factories are read at once, across readings.
+func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []string) {
 	if w.reads == nil {
 		readCtx, cancel := context.WithCancel(ctx)
 		w.reads = &watchReads{
 			ctx: readCtx, cancel: cancel,
 			slots:   make(chan struct{}, w.Reader.atOnce()),
 			running: map[string]*watchRead{},
-			last:    map[string]Factory{},
 		}
 	}
 	reads := w.reads
@@ -123,7 +124,7 @@ func (w *Watch) read(ctx context.Context, projects []Project) []Factory {
 	for index, project := range projects {
 		read := reads.running[project.ID]
 		if read == nil {
-			read = &watchRead{since: w.Reader.now(), done: make(chan struct{})}
+			read = &watchRead{done: make(chan struct{})}
 			reads.running[project.ID] = read
 			reads.group.Add(1)
 			go func() {
@@ -157,7 +158,8 @@ func (w *Watch) read(ctx context.Context, projects []Project) []Factory {
 			expired = true
 		}
 	}
-	factories := make([]Factory, len(projects))
+	var factories []Factory
+	var stillRunning []string
 	reads.mu.Lock()
 	defer reads.mu.Unlock()
 	for index, read := range pending {
@@ -165,23 +167,12 @@ func (w *Watch) read(ctx context.Context, projects []Project) []Factory {
 		select {
 		case <-read.done:
 			delete(reads.running, id)
-			reads.last[id] = read.factory
-			factories[index] = read.factory
-			continue
+			factories = append(factories, read.factory)
 		default:
+			stillRunning = append(stillRunning, id)
 		}
-		still := Factory{
-			ID: id, State: StillReading, StateSays: StillReading.Words(),
-			Why:          fmt.Sprintf("its status command is still running; it is allowed %s before the factory is shown as not readable", w.Reader.limit()),
-			ReadAt:       w.Reader.now(),
-			ReadingSince: read.since,
-		}
-		if last, ok := reads.last[id]; ok {
-			still.LastState, still.LastReadAt = last.State, last.ReadAt
-		}
-		factories[index] = still
 	}
-	return factories
+	return factories, stillRunning
 }
 
 // Stop ends every read still running and waits for each to finish, so a watch
@@ -192,14 +183,6 @@ func (w *Watch) Stop() {
 	}
 	w.reads.cancel()
 	w.reads.group.Wait()
-}
-
-// lastReading says what a factory still being read was last read as.
-func lastReading(factory Factory, zone *time.Location) string {
-	if factory.LastReadAt.IsZero() {
-		return "the watch has no earlier reading of it"
-	}
-	return fmt.Sprintf("its last reading, at %s, was %s", stamp(factory.LastReadAt, zone), factory.LastState.Words())
 }
 
 func (w *Watch) wait() time.Duration {

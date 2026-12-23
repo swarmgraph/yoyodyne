@@ -167,7 +167,7 @@ func (r Reader) Waiting(ctx context.Context, load func(home string) (Config, err
 // with.
 func (f Factory) Waiting() FactoryWaiting {
 	listed := FactoryWaiting{ID: f.ID, Directory: f.Directory, ReadAt: f.ReadAt, Entries: []Waiting{}}
-	if f.State == NotReadable || f.State == EarlierHome || f.State == StillReading {
+	if f.State == NotReadable || f.State == EarlierHome {
 		listed.Unread, listed.EarlierHome = f.Why, f.State == EarlierHome
 		return listed
 	}

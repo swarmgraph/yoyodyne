@@ -53,11 +53,12 @@ not Not readable, with `yoyo home migrate`.
 `yoyo director start` starts the watch, kept running by the launch agent
 `com.yoyodyne.director` on macOS; one runs per machine, and a second start is
 refused naming its process. `yoyo director stop` stops it. Each minute it
-reads every factory, waiting 30 seconds for their answers. A factory whose
-read is still running after that is still being read: its read goes on, up to
-its five minutes, the watch's log says so with its last reading and when it
-was taken, and you are told nothing about it until it answers or its five
-minutes run out. The watch tells you in one line, such as
+reads every factory, waiting 30 seconds for their answers, and goes on
+without a factory whose read is still running. That read goes on, up to its
+five minutes, and no second read of the factory starts while it runs. The
+factory keeps the state it was last judged in, so you are told nothing about
+it until it answers, and it is Not readable only once its five minutes run
+out. The watch tells you in one line, such as
 `calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
 when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
 again when it is Working or Idle, and every four hours at most while it stays

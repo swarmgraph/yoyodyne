@@ -40,8 +40,8 @@ const ConfigFile = "config.yaml"
 // ReadLimit is how long one factory's status command may take before the
 // factory is shown as not readable. It is a few minutes because a healthy
 // factory with a long history can spend well over a minute of processor time
-// answering `yoyo status --json`, and a slow answer is not a fault; a factory
-// is shown as still being read until the limit runs out (StillEvery).
+// answering `yoyo status --json`, and a slow answer is not a fault
+// (docs/designs/director.md, section 12).
 const ReadLimit = 5 * time.Minute
 
 // TreeReadLimit is how long one factory's `yoyo document tree` may take
@@ -84,11 +84,6 @@ const (
 	Working State = "working"
 	// Idle is a factory whose Running and Working lines both say nothing.
 	Idle State = "idle"
-	// StillReading is a factory whose status command is still running and has
-	// not yet run past ReadLimit. It is judged neither healthy nor not
-	// readable; only the watch, which goes on without a slow read, shows it,
-	// with the factory's last reading where it has one (watch.go).
-	StillReading State = "still_being_read"
 )
 
 // Words is the state as the director prints it.
@@ -108,8 +103,6 @@ func (s State) Words() string {
 		return "Working"
 	case Idle:
 		return "Idle"
-	case StillReading:
-		return "Still being read"
 	}
 	return string(s)
 }
@@ -271,12 +264,6 @@ type Factory struct {
 	Directory string `json:"directory,omitempty"`
 	// Status is the factory's whole `yoyo status --json` answer.
 	Status json.RawMessage `json:"status,omitempty"`
-	// LastState and LastReadAt are, for a factory still being read, the state
-	// of its last finished reading and when that reading was taken, where the
-	// watch has one; ReadingSince is when the read still running began.
-	LastState    State     `json:"last_state,omitempty"`
-	LastReadAt   time.Time `json:"last_read_at,omitzero"`
-	ReadingSince time.Time `json:"reading_since,omitzero"`
 }
 
 // Where a factory's binary was named.

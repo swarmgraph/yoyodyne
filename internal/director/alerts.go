@@ -121,14 +121,6 @@ func (a Alerts) Plan(factories []Factory, now time.Time, zone *time.Location) (A
 	var grown []Message
 	for _, factory := range factories {
 		entry := a.Factories[factory.ID]
-		if factory.State == StillReading {
-			// A read still running within its limit is no reading at all: it
-			// neither starts nor continues a run of readings in a state, tells
-			// nothing, and keeps the last count of decisions, so a slow factory
-			// is never alerted on for being slow.
-			next.Factories[factory.ID] = entry
-			continue
-		}
 		if entry.Seen == factory.State {
 			entry.SeenReadings++
 		} else {
