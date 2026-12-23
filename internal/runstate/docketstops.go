@@ -11,8 +11,8 @@ package runstate
 // the two together through the functions here, and writes nothing to either.
 //
 // The runs it reads are the ones its lines name, the ones the run index names
-// as keeping a stop listed from the record (RunStop.Listed,
-// runIndexEntry.ListedStops), and the ones it names for a publication the
+// as keeping a stop listed from the record that is not settled for good
+// (RunStop.Listed, runIndexEntry.ListedStops, settledforgood.go), and the ones it names for a publication the
 // record may list (runIndexEntry.Publication), so a stop or a publication that
 // has no line is still found (docs/designs/stopped-runs-design.md, how the
 // list finds a stopped run, and finding escalations, start failures and

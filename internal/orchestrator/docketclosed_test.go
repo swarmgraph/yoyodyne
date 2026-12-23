@@ -69,8 +69,11 @@ func TestAnEntryIsClosedWithItsItem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if rebuilt.Added != 0 || len(rebuilt.Entries) != 1 || rebuilt.Entries[0].WorkItemID != other.WorkItemID || rebuilt.Closed != 1 {
-		t.Fatalf("rebuild = %#v, want only the open item's entry listed and the closed one counted", rebuilt)
+	// Finding the item closed settled the run's stop for good, so the run left
+	// the run index and its decided stop is no longer read or counted in Closed
+	// (docs/designs/stopped-runs-decisions.md, section 6, point 4).
+	if rebuilt.Added != 0 || len(rebuilt.Entries) != 1 || rebuilt.Entries[0].WorkItemID != other.WorkItemID || rebuilt.Closed != 0 {
+		t.Fatalf("rebuild = %#v, want only the open item's entry listed and the settled one left out", rebuilt)
 	}
 	// Closing it again is nothing to do: the entry is already off the docket.
 	if again, err := docketer.SettleClosedItem(docketedItem, reason); err != nil || again != 0 {
