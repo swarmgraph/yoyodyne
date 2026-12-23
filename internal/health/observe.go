@@ -38,6 +38,7 @@ const (
 	SourceEmptySlots  = "why a developer slot stands empty"
 	SourceMergeQueues = "the merge queues' records"
 	SourceBuildMoves  = "the watch log's moves onto new builds today"
+	SourceUnended     = "decisions recorded and not carried out"
 )
 
 // launchesRoles is the parts that launch a provider's command: the scheduler,
@@ -159,6 +160,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 	}
 	o.readRuns(r)
 	o.readKeptCheckouts(r)
+	o.readUnendedDecisions(r)
 	standing := o.standing(ctx)
 	o.readHeld(r, standing)
 	r.source(SourceSlots, standing.SlotHoldersProblem)
@@ -374,6 +376,44 @@ func (o Observer) readKeptCheckouts(r *reading) {
 			Needs: "nothing is owed; the checkout stays until its files are saved or discarded by hand",
 		})
 	}
+}
+
+// readUnendedDecisions reports each repair or re-run the development manager
+// decided that ended none of the three ways step 4 of the stopped runs design
+// allows: carried out and checked, refused with a reason, or unknown with a
+// wait on the run. Such a decision was skipped with nothing saying so, which is
+// a defect, so it is a condition for her to act on. Where the run store cannot
+// be asked, nothing is said and no source is marked unread: the capability is
+// optional, as the kept checkouts are.
+func (o Observer) readUnendedDecisions(r *reading) {
+	asking, ok := o.Sources.Runs.(readmodel.UnendedDecisions)
+	if !ok {
+		return
+	}
+	unended, err := asking.UnendedDecisions(r.now)
+	r.source(SourceUnended, readProblem("the decisions recorded and not carried out could not all be read", err))
+	for _, decision := range unended {
+		if !r.keeps(decision.RunID) {
+			continue
+		}
+		r.add(Anomaly{
+			Classification: ClassUnendedDecision,
+			Identity:       Identity{Run: decision.RunID, Condition: "decision-never-ended:" + decision.DecidedAt.UTC().Format(time.RFC3339Nano)},
+			WorkItem:       decision.WorkItemID, Title: decision.WorkItemTitle,
+			Says:  decision.Says(r.now),
+			Owner: ownership.MoverDevelopmentManager,
+			Needs: "the harness skipped this decision without carrying it out, refusing it or leaving a wait, which is a defect to report; run.inspect shows the run, and recording the decision again has the next pass carry it out or say why it cannot",
+		})
+	}
+}
+
+// readProblem is what a source says of a read that failed, and nothing where it
+// did not.
+func readProblem(what string, err error) string {
+	if err == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s: %v", what, err)
 }
 
 // readHeld lists every item the harness holds after a stopped run: those the
@@ -956,7 +996,7 @@ func history(all []Anomaly, passes []runstate.Sweep, now time.Time) {
 // classOrder is the order conditions are listed in: what needs a decision on a
 // run first, then the factory around the runs, then the waits.
 var classOrder = map[Classification]int{
-	ClassSlotReleased: 0, ClassWorkerless: 1, ClassWorkerUncertain: 2, ClassHeldStoppage: 3, ClassMergeQueueHandback: 3, ClassUndeliveredMaintenance: 4,
+	ClassSlotReleased: 0, ClassWorkerless: 1, ClassWorkerUncertain: 2, ClassHeldStoppage: 3, ClassMergeQueueHandback: 3, ClassUnendedDecision: 3, ClassUndeliveredMaintenance: 4,
 	ClassMissingCommand: 5, ClassMissingConfig: 6, ClassServiceDown: 7, ClassOldBuild: 8, ClassExtraCopy: 9,
 	ClassFactoryProblem: 10, ClassDependencyWait: 11, ClassWait: 12, ClassMergeQueueWait: 13, ClassKeptCheckout: 14,
 }

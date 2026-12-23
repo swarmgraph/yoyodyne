@@ -152,7 +152,8 @@ the item's record before this are still read, and a decision of hers in the log
 made after the harness's closure is read as the later word, as it was when both
 were kept beside the entry. So the docket in that conversation is the stoppages
 nobody has decided about, and a settled one is neither listed there nor
-delivered again.
+delivered again. A repair or a re-run she decided is the exception until it ends,
+as below.
 
 **An entry closes with its item.** Every entry is about a work item, and a
 closed item asks nobody anything, so when the item is closed or retired the
@@ -253,7 +254,11 @@ left in place: any other decision recorded again the same, and a wait naming
 nothing recorded over a repair or a re-run still to be carried out, which stays
 standing because it is what she is waiting for; she is told so as she records
 the wait. A closure the harness made itself is not replaced by a
-later decision. **A repair or
+later decision. **A repair or a re-run she decided stays listed while it is
+being carried out**: after every entry nobody has decided, with a line saying the
+decision is being carried out by the harness and asks nothing of her. It leaves
+the list once it has been carried out and checked, and comes back as a question,
+as the next sentence says, if it is refused. **A repair or
 a re-run the harness tried to carry out and could not comes back the same way**:
 the entry is listed again carrying the decision she made and the check that
 stopped it — which check, what it said, and what would clear it — so a decision

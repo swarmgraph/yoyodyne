@@ -1895,6 +1895,18 @@ func docketWaitEnded(waitedOn string, closedAt time.Time) string {
 	return fmt.Sprintf("The wait above is over: %s closed %s, so this stoppage needs your decision again.", waitedOn, when)
 }
 
+// docketBeingCarriedOut says that the decision recorded above is being carried
+// out: the harness has neither carried it out and checked it nor refused it, so
+// it asks nothing of the development manager, and the entry stays listed until
+// one of those is recorded (triage.Entry.BeingCarriedOut).
+func docketBeingCarriedOut(entry triage.Entry) string {
+	decided := "the decision above"
+	if entry.Closed != nil {
+		decided = fmt.Sprintf("Your %s, decided at %s,", strings.TrimSpace(entry.Closed.Decision), entry.Closed.ClosedAt.UTC().Format(time.RFC3339))
+	}
+	return fmt.Sprintf("Being carried out: %s is being carried out by the harness and has not yet been carried out and checked or refused. Nothing is asked of you; this entry stays listed until it ends one of those ways.", decided)
+}
+
 // DocketWindow is one rendered slice and the entries it did and did not carry.
 // A scheduled pass keeps the listed identities only after the turn is answered.
 type DocketWindow struct {
@@ -1999,6 +2011,9 @@ func TriageDocketWindow(request ProductRequest, delivered, pending []triage.Wind
 		section := standing.Entry.Render()
 		if waitedOn := standing.WaitEnded; waitedOn != "" {
 			section += "      " + docketWaitEnded(waitedOn, closedItems[waitedOn]) + "\n"
+		}
+		if standing.CarryingOut {
+			section += "      " + docketBeingCarriedOut(standing.Entry) + "\n"
 		}
 		if standing.Since.Before(standing.Entry.RecordedAt) {
 			section += fmt.Sprintf("      This run has waited since %s, when it was first docketed.\n",

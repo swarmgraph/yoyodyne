@@ -1748,6 +1748,14 @@ type Entry struct {
 	// log, and for the sharpest version of the same reason: the attempt is made
 	// after the decision, which is made after the entry.
 	CarryOut *CarryOut `json:"carry_out,omitempty"`
+	// CarryingOut marks a repair or re-run the development manager decided about
+	// this entry's stop that the harness has not yet carried out and checked, and
+	// has not refused: the decision is being carried out. It is joined where the
+	// docket is read, as the carry-out above is, and the rule that sets it is the
+	// docket build's (orchestrator's beingCarriedOut). Such an entry stays on her
+	// list, after everything she has to decide, until its decision ends
+	// (BeingCarriedOut).
+	CarryingOut bool `json:"carrying_out,omitempty"`
 	// Earlier is every other open docketing of the same stopped run, oldest first,
 	// each whole: its blocker or failure, findings, failing check, branch and
 	// worktree, session, integration stop, publication, counters, decision, and

@@ -57,7 +57,7 @@ All eleven rules are enforced in code with a refusal.
 ## What it connects to
 
 - The pipeline, which says whether a run can be continued, whether its integration can be finished, and whether it may wait.
-- The work session, whose next pull continues a run and finishes an approved change's merge, and whose carry-out of recorded decisions repairs and reruns through this tool (`internal/orchestrator/carryoutrecovery.go`).
+- The work session, whose next pull continues a run and finishes an approved change's merge, and whose carry-out of recorded decisions repairs and reruns through this tool (`internal/orchestrator/carryoutrecovery.go`). A carry-out this tool leaves alone because the run's worker is live or may be is waited on for two tries in a row and recorded as refused on the third (`MaxWorkerPresentTries`).
 - The tracker, read as the harness acts, for what the run's item still waits on.
 - Health observations, which every request names, and run inspection, whose expected states are named in each answer as the way to check the effect.
 - The ownership registry, which says who may own a hold.
