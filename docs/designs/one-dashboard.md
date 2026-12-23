@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T03:01:25.09279Z
-    reason: Report 781378ac from the developer of piece 4 (yoyodyne-fj54z) asked which header carries the person's name and what Host forwarding sends. Section 3 now names X-Yoyodyne-Person, says forwarding strips any browser copy, and says Host is sent as 127.0.0.1:<port> so the factory's own address check holds.
+    at: 2026-12-23T04:15:44.216109Z
+    reason: 'Report db05b28c on the director''s one dashboard work (fj54z): under serve: machine no shared token is published, but the supervisor''s readiness check (internal/cli/dashboardchild.go confirm) needs one, so such a factory could never be confirmed started. Rules that readiness uses the one dashboard secret under machine, with the rejected alternatives, and places it in build piece 4.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-23T03:01:25.09279Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6652, for document-6652.1 under the automatic approval policy
+    at: 2026-12-23T04:15:44.216109Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6670, for document-6670.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -95,6 +95,10 @@ A factory's dashboard setting gains one choice, `services.dashboard.serve: own |
 - `own` is today's dashboard, on its own port, and stays the default until the one dashboard has been checked on this machine.
 - `machine` serves only the one dashboard: no port a browser can reach, no shared token printed or published for the factory.
 - `both` serves the two at once, for the change from one to the other.
+
+**How the supervisor knows a factory's dashboard has started.** Today the supervisor confirms a dashboard is ready by reading its published shared token and asking `/api/ready` with it. Under `machine` there is no such token, so the supervisor confirms readiness instead with the secret the factory keeps for the one dashboard (section 2), sent to `/api/ready` on the loopback port the factory listens on for the one dashboard. A request with that secret and no person's name has exactly the rights of the shared token (section 3): it reads and acts on nothing, so the check gains no power it lacked. Under `own` and `both` the supervisor keeps using the shared token as now. A secret that cannot be kept safely is reported the way an unsafe token is today, as the file owner's to settle, and is not retried. This is built in build piece 4, with a test that a factory set to `machine` is confirmed ready and publishes no shared token.
+
+Two other ways were rejected. Publishing the shared token anyway under `machine` would keep on disk a credential nothing uses, which is what this setting exists to remove. Letting `/api/ready` answer without any token would add the one page that answers anyone on the machine.
 
 The last build piece makes `machine` the default for a factory in a machine home whose director runs the one dashboard, and `yoyo doctor` says which a factory uses. The factory's own address is then retired: nothing of the factory is lost, because the same code serves the same pages through the one dashboard. A factory may still choose `own`, for example while its build is older than the one dashboard's change.
 
