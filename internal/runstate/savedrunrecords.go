@@ -271,7 +271,12 @@ prices:
 
 // recordShape is a digest of the run record's Go type: every field's name,
 // type and tag, through every type it holds.
-var recordShape = sync.OnceValue(func() string {
+var recordShape = sync.OnceValue(func() string { return typeShape(reflect.TypeFor[State]()) })
+
+// typeShape is a digest of a Go type: every field's name, type and tag,
+// through every type it holds, so a copy written for one shape of a type is
+// never read as another.
+func typeShape(of reflect.Type) string {
 	var shape strings.Builder
 	seen := map[reflect.Type]bool{}
 	var describe func(reflect.Type)
@@ -296,7 +301,7 @@ var recordShape = sync.OnceValue(func() string {
 			}
 		}
 	}
-	describe(reflect.TypeFor[State]())
+	describe(of)
 	sum := sha256.Sum256([]byte(shape.String()))
 	return hex.EncodeToString(sum[:])
-})
+}

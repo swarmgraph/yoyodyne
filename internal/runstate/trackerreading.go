@@ -184,16 +184,32 @@ func (s *TrackerReadingStore) read() (TrackerReading, error) {
 		return TrackerReading{}, err
 	}
 	defer file.Close()
-	encoded, err := io.ReadAll(io.LimitReader(file, maxTrackerReadingBytes+1))
+	// The document is only ever replaced whole, by a rename, so the stamp of
+	// the file opened is the stamp of what is read from it
+	// (savedtrackerreading.go).
+	info, err := file.Stat()
 	if err != nil {
-		return TrackerReading{}, fmt.Errorf("read the shared tracker reading: %w", err)
+		return TrackerReading{}, fmt.Errorf("inspect the shared tracker reading: %w", err)
 	}
-	if len(encoded) > maxTrackerReadingBytes {
-		return TrackerReading{}, fmt.Errorf("the shared tracker reading is over %d bytes", maxTrackerReadingBytes)
+	stamp := FileStamp{info: info}
+	if kept, ok := s.keptReading(stamp); ok {
+		return kept, nil
 	}
-	var reading TrackerReading
-	if err := json.Unmarshal(encoded, &reading); err != nil {
-		return TrackerReading{}, fmt.Errorf("decode the shared tracker reading: %w", err)
+	reading, fromCopy := s.readCopy(stamp)
+	if fromCopy {
+		trackerReadingCopiesRead.Add(1)
+	} else {
+		encoded, err := io.ReadAll(io.LimitReader(file, maxTrackerReadingBytes+1))
+		if err != nil {
+			return TrackerReading{}, fmt.Errorf("read the shared tracker reading: %w", err)
+		}
+		if len(encoded) > maxTrackerReadingBytes {
+			return TrackerReading{}, fmt.Errorf("the shared tracker reading is over %d bytes", maxTrackerReadingBytes)
+		}
+		trackerReadingDecodes.Add(1)
+		if err := json.Unmarshal(encoded, &reading); err != nil {
+			return TrackerReading{}, fmt.Errorf("decode the shared tracker reading: %w", err)
+		}
 	}
 	if reading.SchemaVersion != TrackerReadingSchemaVersion && reading.SchemaVersion != 1 {
 		return TrackerReading{}, fmt.Errorf("shared tracker reading schema version %d is not supported", reading.SchemaVersion)
@@ -205,6 +221,7 @@ func (s *TrackerReadingStore) read() (TrackerReading, error) {
 		return TrackerReading{}, err
 	}
 	reading.SchemaVersion = TrackerReadingSchemaVersion
+	s.keepReading(stamp, reading)
 	return reading, nil
 }
 
@@ -296,7 +313,8 @@ func expandTrackerReading(reading *TrackerReading) error {
 }
 
 func (s *TrackerReadingStore) write(reading TrackerReading) error {
-	encoded, err := json.Marshal(compactTrackerReading(reading))
+	compact := compactTrackerReading(reading)
+	encoded, err := json.Marshal(compact)
 	if err != nil {
 		return fmt.Errorf("encode the shared tracker reading: %w", err)
 	}
@@ -320,8 +338,24 @@ func (s *TrackerReadingStore) write(reading TrackerReading) error {
 	if err := temporary.Close(); err != nil {
 		return fmt.Errorf("close temporary shared tracker reading: %w", err)
 	}
+	// The copy is stamped with the new document's file before the document is
+	// put in place, so no reader ever finds the copy stamped for a document it
+	// was not made from; a rename keeps the file's stamp. A copy that cannot be
+	// made costs readers the longer decode, never the document.
+	// What this process keeps of the new document is what the copy gives back,
+	// so it is handed exactly what another process taking the copy would be.
+	var kept *keptTrackerReading
+	if info, err := os.Stat(temporaryPath); err == nil {
+		if back, err := s.writeCopy(FileStamp{info: info}, compact, encoded); err == nil && expandTrackerReading(&back) == nil {
+			back.SchemaVersion = TrackerReadingSchemaVersion
+			kept = &keptTrackerReading{stamp: FileStamp{info: info}, reading: back}
+		}
+	}
 	if err := os.Rename(temporaryPath, s.Path()); err != nil {
 		return fmt.Errorf("replace shared tracker reading: %w", err)
+	}
+	if kept != nil {
+		s.keepReading(kept.stamp, kept.reading)
 	}
 	return nil
 }

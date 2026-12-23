@@ -178,7 +178,13 @@ questions put to you, and what each log held of those is kept too, under
 reads only what each log gained since; `yoyo start` makes these as well. The
 shared reading of the tracker every status reading is handed,
 `tracker-reading.json`, keeps each item's notes once and the ready items as
-identifiers of the items in its listing of every item. Each `yoyo status` also
+identifiers of the items in its listing of every item. Whoever writes it also
+writes `tracker-reading.copy` beside it: the same reading in a form that takes
+about a tenth of the processor time to read, stamped with the file it was made
+from and kept only once it has been read back and found to give exactly the
+same reading. A reader takes the copy where its stamp is the reading's, and
+otherwise reads the reading itself, and within one process a reading that has
+not changed is read only once. Each `yoyo status` also
 takes every run that has ended from one saved copy beside the run index,
 `runs/.ended-run-records.json`, holding each ended run's record without its
 long text, its price where a named epic's cost read it, and a stamp of each
@@ -186,9 +192,10 @@ file it was read from; only a run still going, or one whose file changed since,
 is read from its own record, and the copy is written again when that happens.
 A copy written by another build is not used, and `yoyo start` writes a fresh
 one as the new build starts. On this repository's own factory, with about five
-thousand runs, it takes the processor time of one status from about 30 seconds
-to about 18, and the time it takes from about 9 seconds to about 7. All three
-can be deleted at any time, at the cost of one longer reading.
+thousand runs, the two together take the processor time of one status from
+about 30 seconds to about 21, and the time it takes from about 10 seconds to
+about 8, with the machine as busy as it usually is. All of these files can be
+deleted at any time, at the cost of one longer reading.
 
 At `/api/accomplishment` it serves what the spend of the current week and the
 three before it accomplished — each role's passes by what they led to, each
