@@ -38,7 +38,9 @@ runs.
 `dist/`, and `make dist-verify VERSION=<tag>` does that and then unpacks the
 archive for the platform it is running on and asserts the binary reports
 `<tag>`. That target is the whole of what a release consists of: the release
-workflow runs it for a pushed tag and publishes what it produced, and CI runs
+workflow runs it for a pushed tag and publishes what it produced, once the
+targets `make check` names have each passed in a job of their own, side by
+side, on the tagged commit, and CI runs
 the same target on every change [but one made only of governed
 documents](running-the-checks.md#what-github-skips-for-a-documents-only-change), with a placeholder version, so a tag push
 reruns a path that is already exercised rather than executing it for the first

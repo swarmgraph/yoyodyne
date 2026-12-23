@@ -612,6 +612,18 @@ var expresses = map[string]expression{
 		question: "no role holds it; giving the promotion lease back for a wait on GitHub and taking it again before the merge step is asked again is the harness's own, under the same lease",
 		asks:     []capability.Capability{capability.PromotionLease},
 	},
+	"run.lease-held-wait-bound": {
+		question: "no role holds it; giving the promotion lease back for a wait that would pass fifteen minutes holding it, and taking it again before the step is asked again, is the harness's own, under the same lease",
+		asks:     []capability.Capability{capability.PromotionLease},
+	},
+	"reconcile.finish-merge-under-lease": {
+		question: "no role holds either half; finishing a merge the forge made, catching the local target up among it, is done by the harness's sweep only while it holds the promotion lease",
+		asks:     []capability.Capability{capability.PromotionLease, capability.TargetBranchMutate},
+	},
+	"reconcile.lease-held-wait-bound": {
+		question: "no role holds it; the sweep gives the promotion lease back for a wait that would pass fifteen minutes holding it, as a run does, under the same lease",
+		asks:     []capability.Capability{capability.PromotionLease},
+	},
 	"landing.lease": {
 		question: "no role holds it; the harness takes it in the landing's own process",
 		gap:      "no capability names it: it serializes the landing checks the harness runs after a run is over, and it moves no branch and grants no authority, so there is nothing a role could be asked whether it holds",

@@ -364,6 +364,10 @@ type Reconciler struct {
 	// write it makes can be made twice without harm, so nothing is lost by
 	// leaving the retry to the next check.
 	RetryAtNextCheck bool
+	// promotion is the target branch's promotion lease while this sweep finishes
+	// a merge under it, and nil otherwise (finishingUnderLease, leasewait.go). It
+	// is set only on the copy of the Reconciler that finishes that one merge.
+	promotion *sweepPromotion
 }
 
 // DefaultVanishedGrace is how long a run the harness stopped on time is left
@@ -1191,6 +1195,16 @@ func (r Reconciler) settleQueuedMerge(ctx context.Context, state runstate.State)
 		state.MergeDrop = &runstate.MergeDrop{At: r.clock().Now(), Reason: state.PublishFailure, QueuedChecks: queued}
 		return r.settleDroppedMergeWith(ctx, state, renderQueuedChecksAccount(published.Number, queued))
 	}
+	// Finishing the merge — confirming it on the target branch, bringing the
+	// local target up to date, settling the item and deleting the consumed branch
+	// — is done under the target's promotion lease, as the merge was, with its
+	// waits holding the lease bounded (leasewait.go). The merge the forge made is
+	// found here and never asked for again.
+	r, release, err := r.finishingUnderLease(ctx, state.Integration.TargetBranch)
+	if err != nil {
+		return reconciliationOf(state, ActionUnsettled), err
+	}
+	defer release()
 	detail := fmt.Sprintf("the forge merged pull request %d into %s", published.Number, state.Integration.TargetBranch)
 	var catchup *gitworktree.Catchup
 	var comparison configComparison

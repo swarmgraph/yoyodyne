@@ -39,7 +39,7 @@ It does three things:
 
 - Drafts one release's notes from the tracker's export rather than from the commit log. Commits in the range are read only to find which work items were touched; an item reaches the notes only where the tracker says it is closed. Each item takes a fixed shape: its title and identifier, the goal it serves, who asked for it where that was a role rather than a person, and its description. Items are placed under key functionality, enhancements and bug fixes by their type, as a starting point the Lead Product Manager edits.
 - Cuts a release: refuses unless the notes are present, the release readiness reading passes and is recorded in the notes on the default branch, the getting-started walkthrough passes, `make check` passes, and the archives build and name the tag. Only then does it tag the commit those checks ran on. A person's cut prints the one push command and stops; the harness's own cut, started with `YOYODYNE_RELEASE_CUT=automatic`, runs the same checks, writes no tag, prints the commit they ran on, and leaves the tag, its push and the record of both to the harness.
-- Publishes: a tag push starts the release workflow, which checks that it is building the tagged commit, builds and verifies the archives, composes the page body from the version's notes with the install text under them, and creates the release page.
+- Publishes: a tag push starts the release workflow, which runs the targets `make check` names (`fmtcheck`, `test`, `race` and `vet`) as jobs side by side, and only once all of them pass checks that it is building the tagged commit, builds and verifies the archives, composes the page body from the version's notes with the install text under them, and creates the release page.
 
 ## Rules that must hold
 
@@ -75,7 +75,7 @@ The same part also has code this description does not yet list as covered, becau
 
 ## How to test it
 
-Run `scripts/release-notes-test.sh` and `scripts/cut-release-test.sh`; `make check` runs both. A change to the tag format needs a test that a `git describe` version is still refused. A change to the page body needs a test that the forge's changelog is not added and that an over-long body is refused.
+Run `scripts/release-notes-test.sh` and `scripts/cut-release-test.sh`; `make check` runs both. `internal/cli`'s release test fails if the workflow's publishing job stops waiting on a job running each target `make check` names, and its job limits test holds the workflow's `test` and `race` jobs to the same limits as CI's. A change to the tag format needs a test that a `git describe` version is still refused. A change to the page body needs a test that the forge's changelog is not added and that an over-long body is refused.
 
 ## Known traps
 
