@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: db4fe37b0504399967fa17b87f6abdd18dc1bcd0
+checked_at: 909a8c2fdd12acb39b9649a06862b40adb72c724
 built: proposed
 parent: stopped-runs-design
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T04:08:13.345235Z
-    reason: 'Rules how the recovery tool''s finish-merge and continue, which have no decision word, are recorded through the one recording function (reviewer''s report be8ec545 on yoyodyne-ifd.428.99.4.1.5): the recorded action is one of a closed list of fourteen, the twelve words plus those two, recorded as the development manager''s decision. Also records the development manager''s settlement that the item note need not match.'
+    at: 2026-12-23T10:25:26.866124Z
+    reason: Rules what settles an entry for good for the run index (reviewer's report 2c8c52db on the publication-decisions piece, yoyodyne-ifd.428.99.4.3). The harness carries decisions out and closes entries by reading the docket's listing, which reads only the runs the index names, so a run leaves an index field only once nothing is left for anyone to do about that field's entries.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-23T04:08:13.345235Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6663, for document-6663.1 under the automatic approval policy
+    at: 2026-12-23T10:25:26.866124Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6740, for document-6740.1 under the automatic approval policy
 ---
 # Stopped-run decisions
 
@@ -95,9 +95,17 @@ Only the development manager records a decision that answers an entry. The recor
 
 This is point 6 of how the list finds a stopped run, and point 4 of finding publications, in [the list design](stopped-runs-list.md#how-the-list-finds-a-stopped-run).
 
-1. **Narrowed.** The run index's field for marked stops is set only where the record keeps a marked stop that no decision on the record settles for good. Its fields for an unfinished publication and for a document run handed over are narrowed the same way. A wait does not settle for good, because it lapses or ends when its work lands, so a run whose latest decision is a wait stays named. One function in `internal/runstate` decides, as each field is decided today. Because a later stop or a new decision can set a narrowed field again, the narrowed fields are treated like `InFlight`: wider before the record is written, exact after.
-2. **Format.** The index format moves on by one, and its comment says why. The rebuild works out every field from every record.
-3. **A decided publication on a retired run** is never listed again (report-3db76160ea0ed446ad8dbf84bbc1da73). Its decision names the publication's own date, so it is joined to the entry by that date and not by a key that a later reading dates differently.
+1. **Narrowed.** The run index's field for marked stops is set only where the record keeps a marked stop that is not settled for good. Its fields for an unfinished publication and for a document run handed over are narrowed the same way, each by its own entries, so a run can leave one field and stay in another. One function in `internal/runstate` decides, as each field is decided today. Because a later stop or a new decision can set a narrowed field again, the narrowed fields are treated like `InFlight`: wider before the record is written, exact after.
+2. **What settles an entry for good.** An entry is settled for good only when nothing is left for anyone to do about it, the harness included. Leaving the development manager's undecided list (section 3, point 4) is a different thing: an entry she has decided is shown as decided, and its run stays named until what she decided has ended. The harness carries decisions out, and closes entries, by reading the docket's listing (`Docket.List`, in `internal/orchestrator/carryout.go`, `carryrearm.go` and the `docket*.go` steps), and that listing reads only the runs the index names. So exactly these settle an entry for good:
+   - a closure by the harness that ends the entry: confirming a merge, a finish she decided included; the merge queue landing the change (`settleQueueLandedPublications`); finding the item closed; or settling a stop left by a stall the harness continued;
+   - a decision by the development manager whose ending the record carries: carried out and checked, or refused with a reason, as slice 4b (yoyodyne-ifd.428.99.5.4) records it.
+
+   These do not: a decision still to be carried out, such as a repair, re-run, continue, finish, rearm, cause-cleared, rescope or retirement whose ending is not yet recorded; a wait, because it lapses or ends when its work lands; an escalation, because it waits on the role it names; and a closure by which the harness takes the work on rather than ending it, such as continuing a run or ending a wait because the work it waited on landed, because the harness's later steps for that run still find it through the listing. Until slice 4b records endings, only the closures in the first list settle an entry for good, and the narrowing is built with those alone.
+3. **The test that decides it.** Every harness step that reads the docket's listing finds exactly the same work to do with the narrowing as without it. The orchestrator tests that broke when every harness closure was counted are part of that test, and they pass unchanged; none is rewritten to fit the narrowing.
+4. **Format.** The index format moves on by one, and its comment says why. The rebuild works out every field from every record.
+5. **A decided publication on a retired run** is never listed again (report-3db76160ea0ed446ad8dbf84bbc1da73). Its decision names the publication's own date, so it is joined to the entry by that date and not by a key that a later reading dates differently.
+
+Rejected (December 23, 2026, from the developer's finding on yoyodyne-ifd.428.99.4.3): counting every decision and every harness closure as settling for good, because a decision not yet carried out, and a run the harness has taken on, would leave the listing their carrying out reads; and keeping a second list for the harness's steps, because two lists of the same runs disagree, which is what this design exists to end.
 
 ## 7. The last small step
 
