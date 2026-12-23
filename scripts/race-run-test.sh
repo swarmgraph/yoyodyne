@@ -100,6 +100,40 @@ runs() {
 	printf '%s\n' "$1" | grep -cE "^=== RUN   $2\$" || true
 }
 
+# has_line says whether output holds a line that is exactly the one given.
+# grep is handed the output as a here-string rather than through a pipe:
+# under pipefail, `printf "$output" | grep -q` fails when grep finds its line
+# and exits while printf is still writing, because printf then dies of a
+# broken pipe. The line looked for here is the first line of the output, so
+# that happened whenever printf had not written the rest before grep finished.
+has_line() {
+	grep -qxF -- "$2" <<<"$1"
+}
+
+# has_text says whether output holds the text given anywhere, read the same way.
+has_text() {
+	grep -qF -- "$2" <<<"$1"
+}
+
+cases=$((cases + 1))
+name="a line found at the top of long output is found however long the rest is"
+long=$(printf 'the line\n'; i=0; while [ "$i" -lt 4000 ]; do
+	printf 'filler line %s, long enough that the output will not fit in one pipe buffer\n' "$i"
+	i=$((i + 1))
+done)
+if (printf '%s\n' "$long" | grep -qxF 'the line'); then
+	piped=passed
+else
+	piped=failed
+fi
+if [ "$piped" != failed ]; then
+	fail "$name: the pipe into grep -q did not fail, so this case no longer shows why has_line exists" "a broken pipe under pipefail is what failed the check this case guards"
+elif ! has_line "$long" 'the line' || ! has_text "$long" 'filler line 3999' || has_line "$long" 'the lin'; then
+	fail "$name: has_line or has_text read the output wrongly" "${long:0:200}"
+else
+	echo "ok   $name"
+fi
+
 cases=$((cases + 1))
 name="three parts run every test, subtest, and example exactly once"
 if output=$(cd "$repo" && sh scripts/race-run.sh "$wrapper" 5m 3 ./... 2>&1); then
@@ -130,8 +164,8 @@ fi
 cases=$((cases + 1))
 name="one part is the single run it replaces"
 if output=$(cd "$repo" && sh scripts/race-run.sh "$wrapper" 5m 1 ./... 2>&1) &&
-	printf '%s\n' "$output" | grep -qxF "$wrapper test -race -timeout 5m ./..." &&
-	! printf '%s\n' "$output" | grep -q 'runs in'; then
+	has_line "$output" "$wrapper test -race -timeout 5m ./..." &&
+	! has_text "$output" 'runs in'; then
 	echo "ok   $name"
 else
 	fail "$name: want one go test over ./..." "$output"
@@ -140,7 +174,7 @@ fi
 cases=$((cases + 1))
 name="packages without internal/orchestrator run as they are named"
 if output=$(cd "$repo" && sh scripts/race-run.sh "$wrapper" 5m 3 ./other 2>&1) &&
-	printf '%s\n' "$output" | grep -qxF "$wrapper test -race -timeout 5m ./other" &&
+	has_line "$output" "$wrapper test -race -timeout 5m ./other" &&
 	[ "$(runs "$output" TestOther)" = 1 ] && [ "$(runs "$output" TestAlpha)" = 0 ]; then
 	echo "ok   $name"
 else
