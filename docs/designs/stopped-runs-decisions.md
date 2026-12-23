@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: 909a8c2fdd12acb39b9649a06862b40adb72c724
+checked_at: bae659021b0147e45a99351cce1063c629b2a284
 built: proposed
 parent: stopped-runs-design
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T10:25:26.866124Z
-    reason: Rules what settles an entry for good for the run index (reviewer's report 2c8c52db on the publication-decisions piece, yoyodyne-ifd.428.99.4.3). The harness carries decisions out and closes entries by reading the docket's listing, which reads only the runs the index names, so a run leaves an index field only once nothing is left for anyone to do about that field's entries.
+    at: 2026-12-23T11:23:32.436411Z
+    reason: Rules that a wait recorded again renews the wait (developer's report 73c56dbe on slice 4b of stopped-run recovery, yoyodyne-ifd.428.99.5.4). Point 5 said the same decision recorded again says nothing new; for a wait that would let the wait run out and put a stop she had just decided back in front of the development manager as undecided.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-23T10:25:26.866124Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6740, for document-6740.1 under the automatic approval policy
+    at: 2026-12-23T11:23:32.436411Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6746, for document-6746.1 under the automatic approval policy
 ---
 # Stopped-run decisions
 
@@ -64,7 +64,15 @@ Every decision that answers an entry names that entry and how the run stood when
 2. **On the run record.** The decision is appended to a list of decisions on the run record, through a narrow update under the run's write lock (`Store.Update`). That is the store's existing way of changing one part of a record without overwriting a save by the run's own worker. Each recorded decision carries an identifier made when it is recorded, the entry it answers, the status and step it was bound to, the action, the way it came (the triage decision or `run.recover`), the reason, who decided, the conversation and turn, when, and the attempts granted for a repair. A recorded decision is never changed or removed.
 3. **The action.** The action is one of a closed list of fourteen, held in one place in `internal/runstate`: the twelve words of `TriageDecisionVocabulary`, and the two `run.recover` actions that answer a stop, `continue` and `finish-merge`. The two are recorded under those names and are not added to `TriageDecisionVocabulary`, so the triage decision still offers and accepts exactly the twelve words, and `run.recover` still offers its own actions. The recording function refuses any other action. The function that says which decisions an entry accepts (section 4) answers from the same list, so a finish is offered only where the recording function would accept it: an entry whose change is approved, or whose merge the forge accepted and then dropped.
 4. **What a finish settles.** A `finish-merge` recorded for a stop is the development manager's decision, recorded as hers, and settles that stop for good under section 6: the stop leaves her list as soon as it is recorded, not when the merge is carried out. Carrying the merge out is the harness's, as today. Where carrying it out fails, that failure is a new stop on the run, with its own entry, and the decision recorded for the earlier stop never settles it. `continue` is recorded and settles its stop the same way.
-5. **Which decision stands.** The latest decision recorded for an entry is the one shown and acted on. The replacement rules stay those of `RoleDecisionReplaces`: the same decision recorded again says nothing new, and a wait naming no work does not replace a repair, rerun, continue or finish still to be carried out. A decision recorded for one stop never settles a later stop.
+5. **Which decision stands.** The latest decision recorded for an entry is the one shown and acted on. The replacement rules stay those of `RoleDecisionReplaces`, with one exception, for a wait:
+   - The same decision recorded again says nothing new and changes nothing. So does a decision recorded again under its own identifier, as after a crash (section 4, point 2).
+   - The exception: the development manager recording the same wait again, over a wait of hers that still holds, is her deciding to keep holding the stop. It is recorded as a new decision. The entry's time on her list moves to it, and the wait's lapse is counted from it. It spends no attempts and no reruns.
+   - A wait naming no work does not replace a repair, rerun, continue or finish still to be carried out.
+   - A decision recorded for one stop never settles a later stop.
+
+   The tests: the same wait recorded twice leaves two decisions on the record, the entry dated from the second, and its lapse counted from the second; the same repair recorded twice leaves one decision and takes nothing more from the budget.
+
+   Rejected (December 23, 2026, from the developer's report on slice 4b, yoyodyne-ifd.428.99.5.4): treating a wait recorded again as nothing new, because the first wait would lapse and the stop would come back to her as undecided right after she had decided it again.
 6. **The two old records.** From this slice on, a decision that answers an entry of a run with a run record is not written to `docket-closed.jsonl`, and not to the item's triage record's list of decisions about its runs. Decisions written there earlier are still read for runs whose record carries none, so nothing settled comes back. The kinds of entry [the list design](stopped-runs-list.md#retiring-the-two-logs) keeps in the logs keep their decisions there too. The closure `RecordDecidedStop` writes for a stop she asked for moves onto the stopped run's record, as that design says. The run's continuation still carries what the harness needs to carry a finish or a continue out; it is no longer where the decision is recorded.
 7. **The harness's own closures.** Where the harness settles or takes on an entry of a run with a run record (by confirming a merge, continuing a run, finding the item closed, or ending a wait because the work it waited on landed), it records that on the same list, as the harness, by the same function. A closure by the harness still stands against a later decision by a role, as `Close` makes it today. Confirming a merge she decided to finish is such a closure, recorded after her decision and not in place of it.
 8. **The item's note.** The run record is the one record of a decision. A decision through `run.recover` need not write the item note the triage action writes, and a test comparing the two ways compares the run records only.
