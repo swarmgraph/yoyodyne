@@ -10,21 +10,21 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: e28fab1453142d1b735a33d4d9d75d4085ad519b
+checked_at: 0212cfaed389888df23d8a56e79733b2ebc0f55e
 parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T13:31:42.196867Z
-    reason: 'yoyodyne-t837: rule 2 now lists every reason on the ownership design''s closed list, install included, and says there are eight. Written from main 9e4be41c, where internal/ownership still holds seven and a provider program that cannot be found is still named under credential, so the part says install is designed and not yet built rather than describing it as code. Rule 2''s sentence on adding a reason, the opening and the test section now follow the design: a reason is added by revising the design''s closed list, checked against the invariant''s wording, which is amended first only where it does not already cover the act. A known trap says what changes once install is built.'
+    at: 2026-12-23T05:56:33.577326Z
+    reason: 'The waiting-document fix (yoyodyne-ifd.436.28) landed on main at 89018663: a document waiting on its kind''s approval setting now names the setting and no work item, and is not a missing capability. This part still said every such entry is counted as a capability the harness lacks, which the design (revision 25) and the code no longer say. The fifth thing the part does and the known traps now say which hands are missing capabilities and which are made by the setting, and that the head wording stays until the heading fix (yoyodyne-rcn0b) lands. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-12T10:41:08.538868Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5870, for document-5870.1 under the automatic approval policy
+    at: 2026-12-23T05:56:33.577326Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6697, for document-6697.1 under the automatic approval policy
 ---
 # Ownership: who moves each waiting thing next, and when that is the operator
 
@@ -42,7 +42,7 @@ It does five things:
 - Holds the closed list of reasons the operator may be named for, each with the words a person reads, and the same list as the role contracts teach it.
 - Holds the order roles escalate in: a developer or reviewer to the development manager, the development manager to the Lead Product Manager on intent or the architect on design, and every other role to the Lead Product Manager. The operator is on no step of it.
 - Checks a request to the operator before it is recorded and again while it waits: a protected file it names must exist and be beyond every grant, the `intake` section of the project's configuration counting as such a file, a hold it names must still stand, a credential it names must be a secret or an account only a person holds rather than read access a role lacks, and no step may ask him to restart part of the product.
-- Records, beside a role's answer, where a decision is the role's but the harness cannot yet carry it out, so a person has to type the command. Such an entry stays the role's and is counted as a capability the harness lacks, never as his decision.
+- Records, beside a role's answer, where a decision is the role's but a person has to type the command: either the harness cannot yet carry it out, or the project's approval setting for a kind of document asks for a person. Such an entry stays the role's and is never his decision. One the harness cannot carry out is counted as a capability the harness lacks and names the item that ends it. One the approval setting makes names the setting and no item, because only changing the setting ends it.
 
 Two things the part keeps beside the folder follow from the same rule. The record of proposed changes to documents is one log per product that outlives the run that raised each proposal, and the owning role decides a proposal from its own conversation, under its own authority, writing the same record the operator's command writes. What needs the operator's hand, and how the queue of proposed changes stands, are each worked out once from the durable records for every surface to read.
 
@@ -70,7 +70,7 @@ Two things the part keeps beside the folder follow from the same rule. The recor
 
 ## Where its code is
 
-- The ownership folder: the kinds of waiting entry, the table of rules and the function every surface calls, the closed list of reasons and the words for each, who moves an entry and how each is named in a sentence, the order of escalation, the checks on a request's step and on a credential, the capabilities the harness lacks, and the causes of a stall, an empty developer slot, a stale build, a failing pass and a document kept waiting.
+- The ownership folder: the kinds of waiting entry, the table of rules and the function every surface calls, the closed list of reasons and the words for each, who moves an entry and how each is named in a sentence, the order of escalation, the checks on a request's step and on a credential, the capabilities the harness lacks and the one wait the approval setting makes, and the causes of a stall, an empty developer slot, a stale build, a failing pass and a document kept waiting.
 - In the run state folder, the log of proposed changes, the decisions on them, and the landings of revisions that name an approved one as carried, which is the only thing that takes an approved change off the list of those not yet written.
 - In the conversations folder, the owning role's decision on a proposed change.
 - In the folder that assembles what status and the dashboard show, what needs the operator's hand and how the queue of proposed changes stands.
@@ -82,7 +82,8 @@ Run the project's Go tests for the folders named above. A change to a rule needs
 ## Known traps
 
 - **A reason says why only he can act, not that he can.** Recording a request with a reason from the list is not enough; its step is checked when it is recorded and again after three days of waiting, and a hold it names is checked on every reading.
-- **A role's decision needing his hand is not his decision.** It is listed under its own head and counted as a missing capability. Naming the operator as its owner would tell him a decision is his when it is not.
+- **A role's decision needing his hand is not his decision.** It is listed under its own head. Naming the operator as its owner would tell him a decision is his when it is not.
+- **Not every hand is a missing capability.** A document waiting because its kind's approval setting asks for a person names the setting, names no work item, and is not shown to the Lead Product Manager as a defect, because no change to the harness would end it. Until the heading fix (yoyodyne-rcn0b) lands, the head still prints "each the harness's missing capability" over every entry under it, this one included.
 - **Who acts next is not who owns.** An answer's `ActsNext` is the operator where the owner's decision needs his hand, and the owner otherwise. It is for saying what work is held on, such as an epic member whose written design waits only on his approval, which no pass of the deciding role can move; the answer's owner stays the role. Use the owner for whose decision it is, and `ActsNext` only for what is held waiting.
 - **Asking whether, never naming.** Code outside this folder that needs to know whether an entry is the operator's asks the answer. Writing the operator in by hand fails the module-wide test, which is the point of it.
 - **Some rules read words.** Whether a leftover pull request is the development manager's or needs a person with rights on the repository is read from fixed phrases the clean-up code writes. Those phrases are defined here and used there; change them in one place only.
