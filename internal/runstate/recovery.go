@@ -21,6 +21,7 @@ package runstate
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,6 +117,11 @@ type RecoveryRequest struct {
 	// Result is what the carried act came to, in a sentence a person reads,
 	// written after the act.
 	Result string `json:"result,omitempty"`
+	// Harness marks a request the harness made on its own while the
+	// development manager was unavailable (harnessact.go). By is still her
+	// role, because the stop it answers is on her list, and the act is listed
+	// to her at the start of her next completed pass.
+	Harness *HarnessActing `json:"harness,omitempty"`
 }
 
 func (r RecoveryRequest) Validate() error {
@@ -137,6 +143,14 @@ func (r RecoveryRequest) Validate() error {
 	}
 	if r.RequestedAt.IsZero() {
 		problems = append(problems, errors.New("requested_at is required"))
+	}
+	if r.Harness != nil {
+		if r.Harness.Since.IsZero() {
+			problems = append(problems, errors.New("a request the harness made on its own records when the development manager became unavailable"))
+		}
+		if !slices.Contains(HarnessActions, r.Action) {
+			problems = append(problems, fmt.Errorf("the harness takes no %q on its own", r.Action))
+		}
 	}
 	switch r.Outcome {
 	case RecoveryPending:

@@ -99,6 +99,14 @@ type Requester struct {
 	Role         domain.AgentRole
 	Conversation string
 	Turn         int
+	// Harness names the harness as the one acting, on its own, while the
+	// development manager is unavailable since the time it carries
+	// (docs/designs/forward-progress.md, point 4). Such a request may only
+	// continue an ended run whose stop is outside the work, finish a merge,
+	// or record a hold owned by her that keeps the stop on her list
+	// (runstate.HarnessActions); it records no decision on the stop, and every
+	// other action is refused.
+	Harness *runstate.HarnessActing
 }
 
 // stopDecisionWords is the decision each action is recorded as when it answers
@@ -166,7 +174,13 @@ func (r Recoverer) RecoverFor(ctx context.Context, requester Requester, request 
 	if err := request.Validate(); err != nil {
 		return refuse(RefusedNotAllowed, "the request is not one this tool takes: "+err.Error(), "correct the request and send it with a new request identifier")
 	}
-	if by != domain.RoleDevelopmentManager {
+	harness := requester.Harness != nil
+	if harness {
+		if says := harnessRefusal(requester, request); says != "" {
+			return refuse(RefusedNoGrant, says, "")
+		}
+		by = harnessRole
+	} else if by != domain.RoleDevelopmentManager {
 		return refuse(RefusedNoGrant, fmt.Sprintf("run.recover is the development manager's, and %s holds no grant for it", by), "")
 	}
 	if why, built := notBuilt[request.Action]; built {
@@ -222,7 +236,14 @@ func (r Recoverer) RecoverFor(ctx context.Context, requester Requester, request 
 	// decisions about a stop, which compares the stop, status and step itself, and
 	// to nothing beside it (rule 30 of the stopped-runs part).
 	listed := answersListedStop(state, request)
-	if listed {
+	if listed && harness {
+		// The harness decides nothing about the stop, so it is held only to the
+		// stop, status and step the request names.
+		if refusal := stopRefusalOf(state.CheckStopBinding(binding(request))); refusal != nil {
+			result.Differs = refusal.differs
+			return refuse(refusal.why, refusal.says, refusal.next)
+		}
+	} else if listed {
 		if refusal := r.checkStop(state, request, requester); refusal != nil {
 			result.Differs = refusal.differs
 			return refuse(refusal.why, refusal.says, refusal.next)
@@ -238,7 +259,7 @@ func (r Recoverer) RecoverFor(ctx context.Context, requester Requester, request 
 		return refuse(refusal.why, refusal.says, "observe again with health.observe and decide from the new observation")
 	}
 
-	next, effect := r.effect(ctx, state, request, listed)
+	next, effect := r.effect(ctx, state, request, listed, harness)
 	if effect.refusal != "" {
 		result.NextOwner = effect.owner
 		return refuse(effect.refusal, effect.says, effect.next)
@@ -263,7 +284,13 @@ func (r Recoverer) RecoverFor(ctx context.Context, requester Requester, request 
 		}
 		state, next = reread, reread
 	}
-	result = r.write(result, state, next, request, by, digest, effect)
+	result = r.write(result, state, next, request, by, digest, effect, requester.Harness)
+	if harness {
+		// Nothing of the harness's is a decision on the stop: a continue or a
+		// finished merge takes the stop off her list when the harness takes the
+		// run on, and a hold keeps it there.
+		return result
+	}
 	if decidedFirst[request.Action] && result.Outcome != Applied {
 		result.Says += fmt.Sprintf("; her %q decision on the stop was recorded before this, and the work session carries it out from the stop's record", stopDecisionWords[request.Action])
 		return result
@@ -526,7 +553,7 @@ type effect struct {
 	applied string
 }
 
-func (r Recoverer) effect(ctx context.Context, state runstate.State, request Request, listed bool) (runstate.State, effect) {
+func (r Recoverer) effect(ctx context.Context, state runstate.State, request Request, listed, harness bool) (runstate.State, effect) {
 	next := state
 	now := r.now()
 	notAllowed := func(says, next string) (runstate.State, effect) {
@@ -543,6 +570,9 @@ func (r Recoverer) effect(ctx context.Context, state runstate.State, request Req
 		}
 		return next, effect{applied: fmt.Sprintf("the %s of run %s is recorded; the work session's next carry-out of recorded decisions carries it out through run.recover, recorded on the run before and after, and checks it", request.Action, state.RunID)}
 	case runstate.RecoverContinue:
+		if harness && state.Status.Terminal() {
+			return r.harnessContinue(ctx, state, request, listed)
+		}
 		if !state.Status.InFlight() {
 			return notAllowed(fmt.Sprintf("run %s has ended %s, and only a run still in flight is continued", state.RunID, state.Status),
 				"a stopped run is repaired, rerun or given back from the list of stopped runs")
@@ -662,9 +692,13 @@ func nonEmpty(phase string) string {
 
 // write records the request with its effect in one write, reads it back, and
 // marks it applied.
-func (r Recoverer) write(result Result, state, next runstate.State, request Request, by domain.AgentRole, digest string, done effect) Result {
+func (r Recoverer) write(result Result, state, next runstate.State, request Request, by domain.AgentRole, digest string, done effect, harness *runstate.HarnessActing) Result {
 	now := r.now()
 	entry := runstate.RecoveryRequest{ID: request.ID, Digest: digest, Action: request.Action, Observation: request.Observation, By: by, Reason: request.Reason, RequestedAt: now}
+	if harness != nil {
+		acting := *harness
+		entry.Harness = &acting
+	}
 	requests := append([]runstate.RecoveryRequest(nil), next.RecoveryRequests...)
 	if len(requests) >= runstate.MaxRecoveryRequests {
 		requests = requests[len(requests)-runstate.MaxRecoveryRequests+1:]

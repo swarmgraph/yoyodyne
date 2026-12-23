@@ -2842,6 +2842,9 @@ func (s *State) recordedTexts() []recordedText {
 	for index := range s.RecoveryRequests {
 		unstated("recovery_requests[].reason", at("recovery_requests", index, "reason"), &s.RecoveryRequests[index].Reason, MaxRecordedTextBytes)
 		unstated("recovery_requests[].result", at("recovery_requests", index, "result"), &s.RecoveryRequests[index].Result, MaxRecordedTextBytes)
+		if s.RecoveryRequests[index].Harness != nil {
+			unstated("recovery_requests[].harness.verified", at("recovery_requests", index, "harness.verified"), &s.RecoveryRequests[index].Harness.Verified, MaxRecordedTextBytes)
+		}
 	}
 	if s.RecoveryHold != nil {
 		unstated("recovery_hold.next_action", "recovery_hold.next_action", &s.RecoveryHold.NextAction, MaxRecordedTextBytes)

@@ -57,6 +57,11 @@ var roleApplicableKeys = []string{
 	// (docs/designs/unmet-goal-review.md, section 1), held to its least value
 	// on load (goalreviewidle.go).
 	"execution.goal_review_idle_after",
+	// How many continues the harness makes on its own in an hour while the
+	// development manager is unavailable: a numeric limit she sets under
+	// section 6 of portable agent configuration, held to its range on load
+	// (harnessrecovery.go). It bounds the harness and grants nothing.
+	"execution.harness_recovery_per_hour",
 	// How long an agent's turns and calls may take changes how work is done and
 	// never what the agent may do; every value is held to its range on load.
 	"agents.*.time_limits",
