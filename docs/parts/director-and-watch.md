@@ -9,22 +9,22 @@ covers:
     - internal/cli/director.go
     - internal/cli/directorwatch.go
     - internal/cli/director_test.go
-checked_at: a9e0851c13356426a2f71b6f38de4bc9b12b7ff3
+checked_at: d8e69d197b4c2f1a81d1cf5f570da6c940df2298
 built: built
 parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T02:46:50.716294Z
-    reason: 'Reviewer''s report on the document-tree view (yoyodyne-00q5b): that change adds yoyo director documents, which runs each factory''s yoyo document tree through reach.go, and updates every other section of this part but not the rules, which are the architect''s. Rule 1 gains the tree command and reach.go; rule 2 gains what an unreadable tree shows. Held until that change closes.'
+    at: 2026-12-23T06:34:49.99146Z
+    reason: 'Reviewer''s report 1197bd6a on the slow status read fix (yoyodyne-3iqbz): rule 2 still says 30 seconds. It now says five minutes for status and document tree reads, as section 12 of the director design rules, and that a slow read within that limit shows no new state. Held until the fix closes so the rule and the code land together; no other rule changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-23T02:46:50.716294Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6644, for document-6644.1 under the automatic approval policy
+    at: 2026-12-23T06:34:49.99146Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6691, for document-6691.1 under the automatic approval policy
 ---
 Part of: overview
 
@@ -44,7 +44,7 @@ The director's own files sit in `director/` at the top of the machine home: `con
 ## Rules that must hold
 
 1. The director acts on a factory only through that factory's own commands. It lists factories with `yoyo project list --json`, reads each one's state with `yoyo status --json`, and reads each one's document tree with `yoyo document tree` (with `--json` where its own output is JSON). Every command it runs in a factory is run through the one way of reaching a factory in `internal/director/reach.go`, from the binary the factory's launch agent names, with the configuration that agent names. No code here opens a factory's state directory, its tracker store, its tracker server or its documents.
-2. A factory is never shown as healthy, or as having nothing waiting, on a reading that did not say so. A status command that fails, runs past 30 seconds, answers something that cannot be read, or answers with no standing shows the factory as not readable, with the error. A launch agent naming a binary that is not there, or no configuration, is not readable too; the factory is never read some other way instead. A document tree that cannot be read within its 60-second limit, or that answers something that cannot be read, is shown with the reason and the other factories still show; a factory bound to no repository says it has no documents to show. Neither is ever shown as an empty tree.
+2. A factory is never shown as healthy, or as having nothing waiting, on a reading that did not say so. A status command that fails, runs past five minutes, answers something that cannot be read, or answers with no standing shows the factory as not readable, with the error. A read that is slow but still within its five minutes is not, for that alone, a reason to show the factory as not readable, and no other state is shown for it: a command a person runs says on standard error which factories are still being read, and the watch keeps a slow factory in the state it was last judged in until its read ends or passes five minutes, as [section 12 of the director design](../designs/director.md) rules. A launch agent naming a binary that is not there, or no configuration, is not readable too; the factory is never read some other way instead. A document tree that cannot be read within its five-minute limit, or that answers something that cannot be read, is shown with the reason and the other factories still show; a factory bound to no repository says it has no documents to show. Neither is ever shown as an empty tree.
 3. A factory kept in the earlier home, whose repository nothing names, is shown as that and not as a fault, with `yoyo home migrate` as what moves it. The watch tells the operator about it once and never again.
 4. The watch alerts on a state only once a factory has been in it for two readings in a row, so a factory moving onto a new build is not reported as stopped. The one exception: when one factory is reported paused because its provider is not logged in, cannot be reached, or is out of usage, every other factory paused the same way on that reading is named in the same message, even on its first reading.
 5. A factory still in a state the operator was told about is reminded at most every four hours. A factory that recovers is told once.
