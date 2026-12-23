@@ -9,22 +9,25 @@ covers:
     - internal/cli/director.go
     - internal/cli/directorwatch.go
     - internal/cli/director_test.go
-checked_at: 22b160091736df8381ce5e0c3e0dcd3a4541ad52
+    - internal/cli/partask.go
+    - internal/cli/partask_test.go
+    - internal/cli/directorchanges.go
+checked_at: f3b000b9bb5a76e8dc4b3167edc919a29093e90b
 built: built
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T09:39:54.323111Z
-    reason: 'Reviewer''s report d40f6bd9 on the director update piece (yoyodyne-w98y3): rule 1 listed only the commands for listing projects, status and the document tree, but the director now also runs yoyo update --json in each factory. Rule 1 adds it; rules 2 to 11 are unchanged. Held until that piece closes so the rule and the code land together.'
+    at: 2026-12-23T13:50:04.821753Z
+    reason: 'Reviewer''s report 358d1525 on director piece 7 (yoyodyne-v0zm3): rule 1 listed only the commands for listing projects, status, the document tree and update, but the director now also runs yoyo part ask, yoyo reports --json, yoyo item show --json and yoyo item live --json in each factory. Rule 1 names them, rule 9 says the one thing the director writes in a factory is a request through yoyo part ask, and the covers list adds internal/cli/partask.go, its test and internal/cli/directorchanges.go. Rules 2 to 8, 10 and 11 are unchanged. Held until that piece closes so the rule and the code land together.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-23T09:39:54.323111Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6728, for document-6728.1 under the automatic approval policy
+    at: 2026-12-23T13:50:04.821753Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6760, for document-6760.1 under the automatic approval policy
 ---
 Part of: overview
 
@@ -46,7 +49,7 @@ The director's own files sit in `director/` at the top of the machine home: `con
 
 ## Rules that must hold
 
-1. The director acts on a factory only through that factory's own commands. It lists factories with `yoyo project list --json`, reads each one's state with `yoyo status --json`, reads each one's document tree with `yoyo document tree` (with `--json` where its own output is JSON), and asks each to take up its newest build with `yoyo update --json`, after which the factory moves itself and the director only reports how far that move has got. Every command it runs in a factory is run through the one way of reaching a factory in `internal/director/reach.go`, from the binary the factory's launch agent names, with the configuration that agent names. No code here opens a factory's state directory, its tracker store, its tracker server or its documents.
+1. The director acts on a factory only through that factory's own commands. It lists factories with `yoyo project list --json`, reads each one's state with `yoyo status --json`, reads each one's document tree with `yoyo document tree` (with `--json` where its own output is JSON), and asks each to take up its newest build with `yoyo update --json`, after which the factory moves itself and the director only reports how far that move has got. For a change that spans products it files a request for a factory's part with `yoyo part ask`, reads what that factory's Lead Product Manager made of it with `yoyo reports --json`, reads the admitted item with `yoyo item show --json`, and reads whether an item is live with `yoyo item live --json`. Every command it runs in a factory is run through the one way of reaching a factory in `internal/director/reach.go`, from the binary the factory's launch agent names, with the configuration that agent names. No code here opens a factory's state directory, its tracker store, its tracker server or its documents.
 2. A factory is never shown as healthy, or as having nothing waiting, on a reading that did not say so. A status command that fails, runs past five minutes, answers something that cannot be read, or answers with no standing shows the factory as not readable, with the error. A read that is slow but still within its five minutes is not, for that alone, a reason to show the factory as not readable, and no other state is shown for it: a command a person runs says on standard error which factories are still being read, and the watch keeps a slow factory in the state it was last judged in until its read ends or passes five minutes, as [section 12 of the director design](../designs/director.md) rules. A launch agent naming a binary that is not there, or no configuration, is not readable too; the factory is never read some other way instead. A document tree that cannot be read within its five-minute limit, or that answers something that cannot be read, is shown with the reason and the other factories still show; a factory bound to no repository says it has no documents to show. Neither is ever shown as an empty tree.
 3. A factory kept in the earlier home, whose repository nothing names, is shown as that and not as a fault, with `yoyo home migrate` as what moves it. The watch tells the operator about it once and never again.
 4. The watch alerts on a state only once a factory has been in it for two readings in a row, so a factory moving onto a new build is not reported as stopped. The one exception: when one factory is reported paused because its provider is not logged in, cannot be reached, or is out of usage, every other factory paused the same way on that reading is named in the same message, even on its first reading.
@@ -54,7 +57,7 @@ The director's own files sit in `director/` at the top of the machine home: `con
 6. A message the watch could not deliver anywhere is not recorded as told, so the next reading tries again. A reading that could not read a factory's list of decisions keeps the last count it did read, so a good reading after it is not reported as growth.
 7. `alerts.json` records only what the operator has already been told. Nothing waits on it and nothing is owed through it; losing it costs at most one repeated message, because every factory is read again before anything is told. The watch, holding the one lease on the machine, is its only writer, and writes it whole so an interrupted write leaves the earlier copy.
 8. Nothing in this part asks an AI provider anything, so the operator is still told when every factory's provider login has lapsed.
-9. The director takes no decision for a factory. It shows the factory's own words and the factory's own command for each entry, and changes no document and copies nothing between factories.
+9. The director takes no decision for a factory. It shows the factory's own words and the factory's own command for each entry, and changes no document and copies nothing between factories. The only thing it writes in a factory is a request filed through that factory's own `yoyo part ask`, a report for its Lead Product Manager, who admits an item for the part or declines it. A request names another factory's item only by that factory's name and the item's identifier, and never carries that item's progress.
 10. The Slack webhook address is the operator's credential. It is kept only in `config.yaml`, never shown, never written to the log, and no error the director reports quotes it.
 11. A second `yoyo director start` while the watch is running is refused, naming the running watch's process, and starts nothing.
 
