@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T03:23:41.155771Z
-    reason: 'Decides the proposed change from the slow status read fix (yoyodyne-3iqbz), amendment d474b354, in part: status and document tree reads get five minutes, the commands say on standard error that they are still waiting, and the watch does not hold its round of readings for a slow factory; the watch-only state Still being read is declined, because section 2 already rejects keeping or showing the watch''s readings. Also rules the time limit piece 6 (yoyodyne-580lp) needs for yoyo item live run from a pick, and records that piece 10 (yoyodyne-00q5b) already moved the reaching code, so piece 6 only calls it. This section''s limits replace those in sections 2 and 13, which are brought into line in later revisions.'
+    at: 2026-12-23T04:11:31.918879Z
+    reason: 'Section 12 has landed and sets five minutes for a status read. This brings section 2 into line: the 30 seconds becomes five minutes, with a pointer to section 12 for each caller''s limit and for what happens while a read is slow, and the claim that reading afresh costs a few seconds is corrected to the one to two minutes measured under the slow status read fix (yoyodyne-3iqbz). Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-23T03:23:41.155771Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6657, for document-6657.1 under the automatic approval policy
+    at: 2026-12-23T04:11:31.918879Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6666, for document-6666.1 under the automatic approval policy
 ---
 # The director
 
@@ -80,7 +80,7 @@ The supervisor's own record was rejected as the source. It holds a process id an
 
 One limit is accepted and stated: a supervisor someone started by hand from a different binary than its launch agent names is read with the launch agent's binary. Its status still comes from the factory's own command, only possibly built from a different revision than the running supervisor.
 
-Each read has a time limit of 30 seconds. A read that fails, times out or returns something the watch cannot parse makes that factory's entry say so in plain words, with the error, and never makes the factory read as healthy. The watch never opens a factory's state directory, tracker store or tracker server itself. That is the operator's decision that the director acts only through each factory's commands, and it is also what keeps the read model invariant: every number the director shows is one the factory's own read model produced, as [the read model invariant](../decisions/invariants/surfaces-project-one-read-model.md) requires. The director adds only facts about the machine, such as which factories it could not read and which binary it read each with.
+Each read has a time limit of five minutes, the limit section 12 sets for a status read, where every caller's limit and the reason for it are given. Section 12 also says what a person sees while a read is slow and what the watch does with a slow read. A read that fails, times out or returns something the watch cannot parse makes that factory's entry say so in plain words, with the error, and never makes the factory read as healthy. The watch never opens a factory's state directory, tracker store or tracker server itself. That is the operator's decision that the director acts only through each factory's commands, and it is also what keeps the read model invariant: every number the director shows is one the factory's own read model produced, as [the read model invariant](../decisions/invariants/surfaces-project-one-read-model.md) requires. The director adds only facts about the machine, such as which factories it could not read and which binary it read each with.
 
 A factory is in exactly one of these states, judged in this order:
 
@@ -94,7 +94,7 @@ A factory is in exactly one of these states, judged in this order:
 
 **The command reads every factory itself, each time it runs.** It reads them the same way the watch does, at most four at once under the same time limit, and it never depends on the watch. The watch keeps no copy of its readings. What it keeps is `alerts.json` (section 3), the last state it told the operator about for each factory, and the command never shows that as a factory's status. Above the blocks, the command says whether the watch is running: where it is, which process holds the watch's lease, by its process id and when it started; where it is not, a line saying the watch is not running and that every factory was read just now. `--json` carries the same as fields.
 
-Showing what the watch last read was rejected. A stored copy of each factory's standing is a second record that can disagree with the factory's own commands, and it can be up to a minute old; reading afresh costs at most a few seconds for a handful of factories. A later piece that needs the watch's readings kept, for example to show how a factory's state changed over a day, has to be ruled in this design first, naming the file in `director/`, what it holds and how long it is kept, before it is built.
+Showing what the watch last read was rejected. A stored copy of each factory's standing is a second record that can disagree with the factory's own commands, and it can be up to a minute old. Reading afresh costs what each factory's own status command costs, which was measured at one to two minutes for a healthy factory (yoyodyne-3iqbz), with four factories read at once; the command says which factories are still being read while it waits, as section 12 describes. A later piece that needs the watch's readings kept, for example to show how a factory's state changed over a day, has to be ruled in this design first, naming the file in `director/`, what it holds and how long it is kept, before it is built.
 
 ## 3. Telling the operator when a factory stops
 
