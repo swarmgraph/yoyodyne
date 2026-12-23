@@ -39,7 +39,7 @@ The development manager is given one more thing: the **triage docket**, the work
 that has stopped moving. It reaches that conversation the way the backlog
 reaches the Lead Product Manager's — carried in the context rather than by you
 noticing something went quiet. What she is shown is a window onto it, described
-below: the live entries, one per stopped run, every stoppage nobody has decided
+below: the live entries, one per stop of a run, every stoppage nobody has decided
 before any she has, oldest first with anything critical ahead, and a count of
 what did not fit.
 
@@ -97,11 +97,12 @@ where the run can be replayed; the line names the re-run where it cannot.
 
 A run whose change the harness's merge queue landed is never docketed for its
 own pull request, which is not how its change reached the target. Its request
-can already be docketed, for sitting past `triage.stuck_merge_age` while the
-change waited its turn in the queue. That entry is then closed by the harness at
-the next build of the docket, once the landing is on the run's record, naming
-the commit and the queue entry. A wait the development manager recorded on it
-gives way, so it does not come back when the wait runs out.
+can already be listed, for sitting past `triage.stuck_merge_age` while the
+change waited its turn in the queue; it is listed from the run's record, so it
+leaves the list once the landing is on that record. A line an earlier build
+wrote for such a request is closed by the harness at the next build of the
+docket, naming the commit and the queue entry. A wait the development manager
+recorded on it gives way, so it does not come back when the wait runs out.
 
 Each entry carries the evidence rather than a summary of it: the blocker in the
 words it was recorded in — or, for a death that recorded none, the failure the
@@ -117,6 +118,10 @@ a decision turns on it: a repair carries it on, and a re-run discards it along
 with whatever it left uncommitted — which is most of what there is to decide
 about a run [a stall stopped](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work), where the
 entry says outright that the session is resumable and what continuing it costs.
+An entry for a re-run that was to start from a kept change and started from the
+target branch without it says so under "Started without its kept change", in
+the words the item's note was given: which run's change it was, why it was not
+brought in, and what branch the run started from.
 
 An entry states that something stopped; it decides nothing, and nothing decides
 it for the development manager. Docketing is keyed to what stopped, so a run
@@ -133,9 +138,21 @@ decisions that settle a stoppage spend no budget, so nothing the harness reads c
 somebody had settled from one nobody had looked at. The decision is recorded
 beside the entry rather than over it: the entry stays on the log, which is what
 stops the same stoppage being docketed a second time from the same records, and
-what a reader is shown is the join of the two. So the docket in that
-conversation is the stoppages nobody has decided about, and a settled one is
-neither listed there nor delivered again.
+what a reader is shown is the join of the two. Where the harness itself
+closes a stop of a run that has a run record, such as settling it, taking the
+work on, or closing it with its item, the closure is kept on that run's record
+rather than beside the entry in the log, and is read from there. Her own
+decision about the stop of such a run is kept on that run's record too, beside
+the stop it answers, and nothing of it is written to the docket's log or to the
+item's list of decisions; what it spends, and what it gives back by replacing an
+earlier decision, is still written to the item's triage record in the same act.
+Her decision settles every entry of the run that was open when she made it, its
+unfinished publication included. Closures and decisions written to the log or
+the item's record before this are still read, and a decision of hers in the log
+made after the harness's closure is read as the later word, as it was when both
+were kept beside the entry. So the docket in that conversation is the stoppages
+nobody has decided about, and a settled one is neither listed there nor
+delivered again.
 
 **An entry closes with its item.** Every entry is about a work item, and a
 closed item asks nobody anything, so when the item is closed or retired the
@@ -161,7 +178,53 @@ compares the two: work that stopped after the decision about it goes back on the
 docket with the blocker it stopped on this time — and is delivered into her
 conversation by the watching pass as the first stoppage was, since the record of
 that delivery is about the stoppage it delivered and not the run — and work
-nothing has happened to since stays settled. **A decision to `wait` is the one that lapses rather than
+nothing has happened to since stays settled. Each stop of a run is its own
+entry, worked out from the run's own record of its stops: a run that stopped,
+was taken up again and stopped again is two entries, and a decision or wait is
+joined to the stop it was made about, so a wait on the first stop leaves the
+second listed. This holds for a run that died before it took its item and for
+an escalation as for a stopped run: each is worked out from the run's record,
+and a stop that was escalated, or a death before the item was taken, is listed
+as that even where the only line on the docket naming the run was written for
+another kind. An escalation about an earlier stop stays its own entry beside a
+later stop of the same run rather than being folded beneath it. A stop a line
+on the docket and the run's record both hold is listed once. A stop the
+development manager has to decide is marked on the run's record as it is
+written, an escalation, a run that died before it took its item, a run she
+stopped herself and a re-run she decided that ended with no blocker always
+among them, and the index of run records names every run keeping such a stop,
+so it is listed even where no line on the docket names it; a stop written before
+that mark existed is listed only through its line. Nothing writes a line on the
+docket for a stop of a run that has a record — a stopped or cancelled run, a
+re-run she decided that ended with no blocker, an escalation, or a run that
+died before it took its item — as the run ends or when the docket is built,
+nor for a stuck publication or a merge disagreement of a run that has a
+record, when the docket is built or when a reconcile sweep writes the
+disagreement on the run; the lines written for them before that are kept and
+still read. A stop the harness declines to continue itself, after a stall or at
+its checks, is not closed and written again: it stays open on her list from the
+run's record, which now says the harness will not continue it. A second stop of
+a run whose first is still undecided, such as a round the environment refused,
+is its own entry, and says what the record says of it, the refusal included. A
+run that landed with environments still to be checked still gets its line. A set-aside merge queue run still gets its
+line. An attempt that never became a run has no record, so
+its line is still written. A stop she asked for carries
+her request on the run's record, so its entry says who asked and why, and only
+her decision is written beside it, closing that entry; where the list does not
+show the stop, nothing is written at all. The index also names every
+run whose record says its publication is unfinished or carries a merge
+disagreement, and every document run handed to her or whose pull request is
+still open, and stops naming either once the record says the publication is
+finished or handed back, so a stuck publication, a disagreement or a stopped
+document run is listed with no line too: one stuck only on its age once that
+age has passed. The docket's build writes no line for a document run; one
+written before that is kept and still read. Each says when it stopped, in your local time with the zone, and
+how long it has waited since. A run whose record cannot be read is still listed
+from the docket's own line, saying its record could not be read and why; one
+the index names for a marked stop, an unfinished publication or a document run
+with no line is listed once, saying only that its record could not be read.
+Listing the docket writes nothing, to the docket or to any run's record.
+**A decision to `wait` is the one that lapses rather than
 settling anything**: it says nothing is to be done yet — the forge still has the
 merge, or the stopped run is waiting on something that moves without her — so
 the entry comes back once it has been sitting there for another
@@ -177,7 +240,13 @@ work on itself — resumed its integration, continued it at its checks or after 
 stall, or confirmed its merge — or a later run of the item has held or landed
 its approved change: the harness's own closure replaces the wait, so
 a merge finished on her request does not return to her when the wait would have
-run out. **A repair or
+run out. **A later decision of hers about the same stoppage replaces the one
+standing**, so the entry shows the decision the harness acts on: a second wait
+replaces the first, whatever the first waited on. Two things are left in place:
+the same decision recorded again, and a wait naming nothing recorded over a repair
+or a re-run still to be carried out, which stays standing because it is what she
+is waiting for; she is told so as she records the wait. A closure the harness made itself is not replaced by a
+later decision. **A repair or
 a re-run the harness tried to carry out and could not comes back the same way**:
 the entry is listed again carrying the decision she made and the check that
 stopped it — which check, what it said, and what would clear it — so a decision

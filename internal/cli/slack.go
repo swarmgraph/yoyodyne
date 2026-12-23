@@ -483,7 +483,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		Interventions:       interventions,
 		// The triage docket, so the channel names an unanswered product decision
 		// about a run in flight exactly as the terminal does.
-		Docket: slackDocket(stateRoot, resolved.Config.Product.ID),
+		Docket: slackDocket(stateRoot, resolved.Config.Product.ID, resolved.Config.Triage.StuckMergeAge.Duration()),
 		Gates:  runs,
 		// The recurring passes, for what an owning role recommended on the
 		// proposed changes put to it: the lines say the batch the operator has
@@ -516,6 +516,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		Agents:                     agentEndpoints(resolved.Config),
 		UnknownResetPause:          resolved.Config.Execution.UsageLimitUnknownResetPause.Duration(),
 		FactoryStallAfter:          resolved.Config.Execution.FactoryStallAfter.Duration(),
+		ParkedStallAfter:           resolved.Config.Execution.GoalReviewIdleAfterInForce(),
 		CouldNotRunBeforeStatus:    resolved.Config.Execution.CouldNotRunBeforeStatus,
 		GateChecks:                 resolved.Config.GateCheckCommands(),
 		Capacity:                   resolved.Config.Execution.MaxConcurrentDevelopers,
@@ -570,8 +571,25 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		runner:     execution.OSProcessRunner{},
 		timeout:    chatTrackerTimeout,
 	}}
+	// The questions about intake messages a query reserved for the operator,
+	// put to each operator in a direct message and answered in its thread. A
+	// project that declares no query has none, and parts that cannot be built
+	// are said and passed over: the questions are still on `yoyo intake list`.
+	var intakeQuestions slack.IntakeQuestions
+	if resolved.Config.Intake.Declared() {
+		parts, err := buildComponents(configPath)
+		if err == nil {
+			intakeQuestions, err = slackIntakeQuestions(parts)
+		}
+		if err != nil {
+			intakeQuestions = nil
+			fmt.Fprintf(stdout, "questions about intake messages are not put to you on Slack, because the intake record could not be opened; `yoyo intake list` names them: %v\n", err)
+		}
+	}
 	sink, err := slack.New(slack.Options{
 		Channel: settings.Channel,
+		// Questions about intake messages reserved for the operator.
+		IntakeQuestions: intakeQuestions,
 		// What the project configured is the picture beside each name and nothing
 		// else about who is speaking; a speaker it named none for keeps the one
 		// the harness ships. Which product is talking goes after every speaker's
@@ -1231,12 +1249,12 @@ func slackLandingHolds(stateRoot string, productID domain.ProductID) readmodel.L
 	return store
 }
 
-func slackDocket(stateRoot string, productID domain.ProductID) readmodel.Docket {
+func slackDocket(stateRoot string, productID domain.ProductID, stuckMergeAge time.Duration) readmodel.Docket {
 	store, err := runstate.NewDocketStore(stateRoot, productID)
 	if err != nil {
 		return nil
 	}
-	return store
+	return store.WithStuckMergeAge(stuckMergeAge)
 }
 
 // slackTurnLimit is how long a turn taken from the channel may take: the Lead

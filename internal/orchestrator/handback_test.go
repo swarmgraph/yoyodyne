@@ -57,7 +57,7 @@ func TestARepairHandbackCarriesThePreservedChange(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 
 	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, docket)
 
@@ -129,7 +129,7 @@ func TestAResumedRepairRefusesAWorktreeThatLostThePreservedChange(t *testing.T) 
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 
 	// The failure this item was filed for, in the state it leaves on disk: the
 	// worktree is registered, its HEAD is exactly where the harness left it, and
@@ -181,7 +181,7 @@ func TestAResumedReviewRefusesAWorktreeThatLostThePreservedChange(t *testing.T) 
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	emptyPreservedWorktree(t, stopped.WorktreePath)
 	reEnterAt(t, store, tracker, stopped.RunID, runstate.PhaseReviewing)
 
@@ -208,7 +208,7 @@ func TestAFreshRunIsRefusedWhereARepairIsOwed(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	// Somebody puts the item back, which is what lets a fresh run past every
 	// other gate and says nothing about whether starting over is right.
 	tracker.Item.Status = "open"
@@ -254,7 +254,7 @@ func TestAClaimedReRunStartsFreshWhereARepairIsOwed(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	tracker.Item.Status = "open"
 
 	if _, err := store.Reruns().Claim(context.Background(), runstate.Rerun{
@@ -343,7 +343,7 @@ func reEnterAt(t *testing.T, store *runstate.Store, tracker recordingTracker, ru
 // started from: a developer that wrote the ten-file change, a reviewer that kept
 // asking for repair until the budget was spent, and a run that ended on a
 // durable blocker with its branch and worktree preserved.
-func stopWithPreservedChange(t *testing.T, repository, worktreeRoot string, store *runstate.Store, tracker recordingTracker, docket *memoryDocket) Outcome {
+func stopWithPreservedChange(t *testing.T, repository, worktreeRoot string, store *runstate.Store, tracker recordingTracker, docket *storeDocket) Outcome {
 	t.Helper()
 	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
 		return writeHandbackChange(request.WorkingDirectory)
@@ -391,7 +391,7 @@ func presentHandbackFiles(directory string) []string {
 // repairContinuerOver wires the triage action over the same durable records the
 // pipeline it continues acts on, so what the handback reads and what the resumed
 // run enforces are one product's state rather than two.
-func repairContinuerOver(t *testing.T, continuing Pipeline, store *runstate.Store, docket *memoryDocket, tracker WorkTracker) RepairContinuer {
+func repairContinuerOver(t *testing.T, continuing Pipeline, store *runstate.Store, docket *storeDocket, tracker WorkTracker) RepairContinuer {
 	t.Helper()
 	worktrees, ok := continuing.Worktrees.(*gitworktree.Manager)
 	if !ok {

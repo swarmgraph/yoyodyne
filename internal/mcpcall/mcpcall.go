@@ -116,6 +116,9 @@ type Options struct {
 	// server in RepositoryVariable; empty hands it none. It comes from the
 	// harness, never from what a caller asks.
 	Repository string
+	// Progress, where it is set, is told which step the batch has reached and
+	// how to read the end of a command server's error output.
+	Progress *Progress
 }
 
 // RepositoryVariable is the environment variable a command server is started
@@ -202,6 +205,7 @@ func open(ctx context.Context, server Server, options Options) (*Session, error)
 	}
 	credential := ""
 	if declared.Credential != config.MCPCredentialNone {
+		options.Progress.reach(StepCredential)
 		value, err := options.Stores.Read(ctx, server.Name, declared)
 		if err != nil {
 			// The stores' errors name the server and the store and never the
@@ -216,13 +220,18 @@ func open(ctx context.Context, server Server, options Options) (*Session, error)
 	session := &Session{server: server, credential: credential}
 	var err error
 	if hasCommand {
+		options.Progress.reach(StepStart)
 		session.transport, err = startCommand(ctx, server, options.Stores, options.Repository, credential)
+		if t, ok := session.transport.(*commandTransport); ok {
+			options.Progress.hear(func() string { return session.removeCredential(t.tail.String()) })
+		}
 	} else {
 		session.transport, err = openURL(ctx, server, options, credential)
 	}
 	if err != nil {
 		return nil, session.scrub(err)
 	}
+	options.Progress.reach(StepOpening)
 	if err := session.initialize(ctx, options.ClientVersion); err != nil {
 		_ = session.close()
 		return nil, err
@@ -280,7 +289,11 @@ func (s *Session) ListTools(ctx context.Context) ([]Tool, error) {
 		if page == maxToolPages {
 			return nil, fmt.Errorf("%w: mcp server %q listed more than %d pages of tools", ErrFailed, s.server.Name, maxToolPages)
 		}
-		var params map[string]any
+		// The first page is asked for with no params member at all. A nil map
+		// held in an interface is not a nil interface, so it would be sent as
+		// "params": null, which servers built on the TypeScript SDK 1.0 refuse
+		// to read and never answer.
+		var params any
 		if cursor != "" {
 			params = map[string]any{"cursor": cursor}
 		}
@@ -375,6 +388,14 @@ func (s *Session) close() error {
 	return s.scrub(s.transport.close())
 }
 
+// removeCredential is text with the session's credential taken out.
+func (s *Session) removeCredential(text string) string {
+	if s.credential == "" {
+		return text
+	}
+	return strings.ReplaceAll(text, s.credential, "[credential removed]")
+}
+
 // scrub is an error with the credential taken out of its text. The error it
 // returns wraps only the sentinel the original carried, so nothing that
 // unwraps it can reach the original text either.
@@ -382,10 +403,7 @@ func (s *Session) scrub(err error) error {
 	if err == nil {
 		return nil
 	}
-	text := err.Error()
-	if s.credential != "" {
-		text = strings.ReplaceAll(text, s.credential, "[credential removed]")
-	}
+	text := s.removeCredential(err.Error())
 	var kinds []error
 	for _, sentinel := range []error{ErrRefused, ErrCredential, ErrClosed, ErrUnreachable, errAnswered, ErrFailed, context.DeadlineExceeded, context.Canceled} {
 		if errors.Is(err, sentinel) {

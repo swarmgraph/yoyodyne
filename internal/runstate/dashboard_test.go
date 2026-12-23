@@ -189,9 +189,9 @@ func TestTheTokenIsPublishedForItsOwnerAloneAndWithdrawnByWhoeverWroteIt(t *test
 	if err != nil {
 		t.Fatalf("PublishToken() error = %v", err)
 	}
-	directory, err := os.Lstat(store.Directory())
+	directory, err := os.Lstat(store.SecretsDirectory())
 	if err != nil || directory.Mode().Perm() != 0o700 {
-		t.Errorf("dashboard directory = %v, %v, want mode 0700", directory.Mode(), err)
+		t.Errorf("the dashboard's folder under the services folder = %v, %v, want mode 0700", directory.Mode(), err)
 	}
 	file, err := os.Lstat(store.TokenPath())
 	if err != nil || file.Mode().Perm() != 0o600 {
@@ -261,10 +261,10 @@ func TestAnUnsafeTokenPathIsRefusedAndLeftAsItIs(t *testing.T) {
 	})
 	t.Run("a directory readable beyond its owner", func(t *testing.T) {
 		store := newDashboardStore(t)
-		if err := os.MkdirAll(store.Directory(), 0o700); err != nil {
+		if err := os.MkdirAll(store.SecretsDirectory(), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Chmod(store.Directory(), 0o755); err != nil {
+		if err := os.Chmod(store.SecretsDirectory(), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.PublishToken("token"); err == nil || !strings.Contains(err.Error(), "readable beyond its owner") {
@@ -274,10 +274,10 @@ func TestAnUnsafeTokenPathIsRefusedAndLeftAsItIs(t *testing.T) {
 	t.Run("a link at the directory", func(t *testing.T) {
 		store := newDashboardStore(t)
 		elsewhere := t.TempDir()
-		if err := os.MkdirAll(filepath.Dir(store.Directory()), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(store.SecretsDirectory()), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(elsewhere, store.Directory()); err != nil {
+		if err := os.Symlink(elsewhere, store.SecretsDirectory()); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.PublishToken("token"); err == nil || !strings.Contains(err.Error(), "symbolic link") {

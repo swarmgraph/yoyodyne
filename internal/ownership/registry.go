@@ -196,6 +196,10 @@ type Record struct {
 	// first pass after the harness woke it about the document has ended with
 	// the document still waiting.
 	WriterPassEnded bool
+
+	// QuestionsToPerson is an intake question whose query reserves its
+	// questions for the operator (questions: person).
+	QuestionsToPerson bool
 	// KeptByOperator is such a document the operator answered to keep until
 	// epic mode ends.
 	KeptByOperator bool
@@ -262,6 +266,7 @@ var registry = map[Kind]Rule{
 	KindEmptySlot:                emptySlotRule,
 	KindStaleBuild:               staleBuildRule,
 	KindHeldDocument:             heldDocumentRule,
+	KindIntakeQuestion:           intakeQuestionRule,
 }
 
 // HasRule reports whether the registry keeps a rule for a kind.

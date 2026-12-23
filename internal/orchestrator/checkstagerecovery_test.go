@@ -144,7 +144,10 @@ func TestDocketRefreshesAutomaticCheckRecoveryFromTheRun(t *testing.T) {
 	s.WorktreeRemoved, s.BranchRemoved = true, true
 	s.WorktreeSweptAt, s.BranchSweptAt = &s.UpdatedAt, &s.UpdatedAt
 	h := newUndecidedHarness(t, s)
-	h.docket.entries[0].HarnessContinuesChecks = false
+	// The line as an earlier build wrote it, before the harness continued checks.
+	written := lineAsAnEarlierBuildWroteIt(s)
+	written.HarnessContinuesChecks = false
+	h.docket.RecordLine(written)
 	d := docketerOver([]runstate.State{s}, h.docket)
 	d.Remains = &orchestratortest.RecoveryCheckout{Branch: true}
 	built, err := d.Build()
@@ -153,8 +156,8 @@ func TestDocketRefreshesAutomaticCheckRecoveryFromTheRun(t *testing.T) {
 	}
 	// The projection changes what the role reads, leaving the historical entry
 	// as it was written and applying a later refusal from the same run.
-	if h.docket.entries[0].HarnessContinuesChecks {
-		t.Fatal("refresh rewrote the docket log")
+	if lines, err := h.docket.Lines(); err != nil || len(lines) != 1 || lines[0].HarnessContinuesChecks {
+		t.Fatalf("refresh rewrote the docket log: %#v, %v", lines, err)
 	}
 	s.CheckStageContinuationRefused = "the recorded branch changed"
 	d.Runs = recordedRuns{states: []runstate.State{s}}

@@ -14,7 +14,9 @@ import (
 // run's entry for good; the re-run then stopped when a check ran past its time
 // limit, before the record said which limit stopped it, with no blocker. No other
 // rule dockets such a run, and the hold reads the item as hers to decide, so the
-// re-run's own stoppage has to come out on her docket as undecided.
+// re-run's own stoppage has to come out on her docket as undecided. It is
+// listed from the re-run's record, which names the run it answers, and no line
+// is written for it.
 func TestAReRunThatEndedUndocketedComesOutUndecidedOnTheDocket(t *testing.T) {
 	t.Parallel()
 
@@ -23,7 +25,7 @@ func TestAReRunThatEndedUndocketedComesOutUndecidedOnTheDocket(t *testing.T) {
 	if _, _, err := first.Carry(context.Background(), theOneOutstanding(t, first)); err != nil {
 		t.Fatalf("Carry() error = %v", err)
 	}
-	harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRerun, docketedNow)
+	harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRerun, docketedNow)
 	claims, err := harness.reruns.Claimed(docketedItem)
 	if err != nil || len(claims) != 1 || claims[0].RunID == "" {
 		t.Fatalf("Claimed() = %#v, %v; want the one re-run claimed with its run", claims, err)
@@ -46,6 +48,10 @@ func TestAReRunThatEndedUndocketedComesOutUndecidedOnTheDocket(t *testing.T) {
 	later.ReviewSummary = ""
 	later.CheckStage = &runstate.CheckStage{Command: "make race", StartedAt: docketedNow.Add(2 * time.Hour), BoundSeconds: 3600, ConfiguredSeconds: 3600}
 	later.Failure = "verification timed out: make race ran for 31m9s and was stopped at its 30m0s execution.check_timeout budget"
+	// The harness writes the stopped run a re-run answers on the re-run's record
+	// as it starts it, which is what lists the re-run's stop from that record.
+	later.Selection = &runstate.Selection{By: runstate.SelectedByDevelopmentManager, Reason: "her re-run", At: later.StartedAt,
+		RerunOf: docketedRunID}
 	if later.StoppedUnfinishedAtChecks() {
 		t.Fatalf("the fixture's re-run reads as one a check-stage rule dockets, want the shape none does")
 	}
@@ -81,7 +87,7 @@ func TestAReRunThatEndedUndocketedComesOutUndecidedOnTheDocket(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Build() error = %v", err)
 	}
-	if again.Added != 0 {
-		t.Fatalf("second build added %d entries, want none", again.Added)
+	if build.Added != 0 || again.Added != 0 {
+		t.Fatalf("builds added %d and %d lines, want none", build.Added, again.Added)
 	}
 }

@@ -86,6 +86,11 @@ type Selection struct {
 	// run was started from (StartDecisionKey). It is set by that selection only,
 	// so a reader of the run can find the decision behind it.
 	StartDecision string `json:"start_decision,omitempty"`
+	// RerunOf is the stopped run this run answers, where it is a re-run the
+	// harness started from the development manager's decision about that run. It
+	// is written with the rest of the new record, so whether the run is a decided
+	// re-run is read from its own record (State.EndedRerunWithNoBlocker).
+	RerunOf string `json:"rerun_of,omitempty"`
 }
 
 // EnvironmentsRecheck is the earlier run whose change landed with environments
@@ -180,6 +185,48 @@ type Lift struct {
 	FallBackToTarget bool `json:"fall_back_to_target,omitempty"`
 }
 
+// LiftSkip is why a run whose selection named a kept change to start from
+// started from the target branch alone, recorded on the run as
+// State.LiftSkipped. A re-run the development manager decided is taken ahead of
+// fresh work because it carries a kept change forward (keptChange in the
+// orchestrator), so one that started without it says so on its record, on its
+// item, and on its docket entry rather than passing for work on that change.
+type LiftSkip string
+
+const (
+	// LiftSkipBranchGone is a kept change whose branch the repository no longer
+	// has, on a lift allowed to fall back to the target (Lift.FallBackToTarget):
+	// the change was dropped.
+	LiftSkipBranchGone LiftSkip = "branch-gone"
+	// LiftSkipAlreadyOnTarget is a kept change whose branch carries nothing the
+	// target branch does not already have: nothing was dropped, and nothing was
+	// left to bring in.
+	LiftSkipAlreadyOnTarget LiftSkip = "already-on-target"
+)
+
+// Valid reports one of the recorded reasons.
+func (s LiftSkip) Valid() bool {
+	return s == LiftSkipBranchGone || s == LiftSkipAlreadyOnTarget
+}
+
+// Describe says in a sentence what a run that started without its kept change
+// did instead, naming the run whose change it was, the branch, why it was not
+// brought in, and the branch it started from. It is the one wording the item's
+// note and the development manager's docket entry both carry.
+func (s LiftSkip) Describe(lift Lift, target string) string {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		target = "the target branch"
+	}
+	switch s {
+	case LiftSkipBranchGone:
+		return fmt.Sprintf("This run was to start from the change run %s kept on branch %s, and that change was dropped: the branch is no longer in the repository, so there was nothing to bring in. The run starts from %s as a fresh start, not as work on the kept change.", lift.RunID, lift.Branch, target)
+	case LiftSkipAlreadyOnTarget:
+		return fmt.Sprintf("This run was to start from the change run %s kept on branch %s, and nothing of it was brought in: %s already has everything on that branch, so nothing was dropped. The run starts from %s.", lift.RunID, lift.Branch, target, target)
+	}
+	return ""
+}
+
 // MaxLiftConflicts bounds how many conflicting files a run records its lift
 // left, and maxLiftConflictPathBytes how long each name may be. A lift past the
 // count records the first of them; the rest are in the worktree for the
@@ -240,6 +287,9 @@ func (s Selection) Validate() error {
 			problems = append(problems, err)
 		}
 	}
+	if s.RerunOf != "" && !ValidRunID(s.RerunOf) {
+		problems = append(problems, fmt.Errorf("selection rerun_of %q is not a run identifier", s.RerunOf))
+	}
 	if s.StartDecision != "" {
 		if _, keyed := StartDecisionItem(s.StartDecision); !keyed || len(s.StartDecision) > MaxTriageDecisionSupersededBytes {
 			problems = append(problems, fmt.Errorf("selection start decision %q is not a start decision's key", s.StartDecision))
@@ -269,7 +319,7 @@ func (s Selection) Stamped(at time.Time) (Selection, bool) {
 	if !s.Stated() {
 		return Selection{}, false
 	}
-	stamped := Selection{By: strings.TrimSpace(s.By), Reason: boundReason(strings.TrimSpace(s.Reason)), At: s.At, Lift: s.Lift, UpdatePullRequest: s.UpdatePullRequest, Environments: s.Environments}
+	stamped := Selection{By: strings.TrimSpace(s.By), Reason: boundReason(strings.TrimSpace(s.Reason)), At: s.At, Lift: s.Lift, UpdatePullRequest: s.UpdatePullRequest, Environments: s.Environments, RerunOf: s.RerunOf}
 	if stamped.At.IsZero() {
 		stamped.At = at.UTC()
 	}

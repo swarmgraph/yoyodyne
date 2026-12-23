@@ -29,6 +29,13 @@ type StopRecord struct {
 	// outside the work for it, and charged nothing; one recorded before may say
 	// it was charged, and Charged says which.
 	Unrecognised bool `json:"unrecognised,omitempty"`
+	// Waited is how long the stop had waited when the docket was listed, which
+	// the listing works out each time it is read and nothing writes down.
+	Waited time.Duration `json:"-"`
+	// Superseded says a later stop of the same run replaces this one, which the
+	// listing works out from the run's record each time it is read; no decision
+	// answers a replaced stop.
+	Superseded bool `json:"-"`
 }
 
 // Validate rejects a stop that cannot describe a recorded one.
@@ -53,7 +60,13 @@ func (s StopRecord) Validate() error {
 // whether it was charged, and whether the change is kept.
 func (s StopRecord) Describe() string {
 	var said strings.Builder
-	fmt.Fprintf(&said, "attempt %d stopped at %s", s.Attempt, s.StoppedAt.UTC().Format(time.RFC3339))
+	// The operator reads this, so the moment is in his local time with the zone
+	// named, and how long it has waited is said beside it where the listing
+	// worked it out.
+	fmt.Fprintf(&said, "attempt %d stopped at %s", s.Attempt, s.StoppedAt.Local().Format("Jan 2, 2006 15:04 MST"))
+	if s.Waited > 0 {
+		fmt.Fprintf(&said, " and has waited %s since", WaitedSays(s.Waited))
+	}
 	if s.Step != "" {
 		fmt.Fprintf(&said, " at the %s step", s.Step)
 	}
@@ -82,4 +95,55 @@ func (e Entry) renderStop() string {
 		return ""
 	}
 	return indented("Stop", e.Stop.Describe())
+}
+
+// Binding is the stop a decision on an entry answers and how the run stood when
+// the list was read, in the shape the triage action carries it as "stop". The
+// status and step are the run state's wire names, converted at the owning type
+// (runstate.StopBinding).
+type Binding struct {
+	Attempt   int       `json:"attempt"`
+	StoppedAt time.Time `json:"stopped_at"`
+	Status    string    `json:"status"`
+	Step      string    `json:"step"`
+}
+
+// JSON is the binding exactly as a decision copies it.
+func (b Binding) JSON() string {
+	return fmt.Sprintf(`{"attempt":%d,"stopped_at":%q,"status":%q,"step":%q}`,
+		b.Attempt, b.StoppedAt.UTC().Format(time.RFC3339Nano), b.Status, b.Step)
+}
+
+// renderAnswer says which decisions the entry accepts and what each one names,
+// so what the list offers is what recording one accepts.
+func (e Entry) renderAnswer() string {
+	if e.Binding == nil {
+		if e.Stop != nil && e.Stop.Superseded {
+			return "      A later stop of this run replaces this one, so no decision answers it; decide the later stop.\n"
+		}
+		return ""
+	}
+	return fmt.Sprintf("      Decisions this stop accepts: %s; each one names it as \"stop\": %s\n",
+		strings.Join(e.Accepts, ", "), e.Binding.JSON())
+}
+
+// WaitedSays is a wait in the words a person reads: days and hours, hours and
+// minutes, or minutes.
+func WaitedSays(waited time.Duration) string {
+	plural := func(count int, unit string) string {
+		if count == 1 {
+			return fmt.Sprintf("1 %s", unit)
+		}
+		return fmt.Sprintf("%d %ss", count, unit)
+	}
+	minutes := int(waited / time.Minute)
+	hours, days := minutes/60, minutes/(60*24)
+	switch {
+	case days > 0:
+		return plural(days, "day") + " " + plural(hours%24, "hour")
+	case hours > 0:
+		return plural(hours, "hour") + " " + plural(minutes%60, "minute")
+	default:
+		return plural(minutes, "minute")
+	}
 }

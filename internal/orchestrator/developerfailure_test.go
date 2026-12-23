@@ -112,7 +112,7 @@ func TestADeveloperRunThatFailsBeforeItsFirstCheckRecordsWhatEndedIt(t *testing.
 				return test.result, nil
 			}, DeveloperRecordsNoExecution: true}
 			pipeline, store := newPipeline(t, repository, tracker, provider, []string{"exit 0"})
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
 
 			outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
@@ -127,10 +127,10 @@ func TestADeveloperRunThatFailsBeforeItsFirstCheckRecordsWhatEndedIt(t *testing.
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
-			if len(docket.entries) != 1 {
-				t.Fatalf("the stoppage reached nobody: %#v", docket.entries)
+			if len(docket.Entries()) != 1 {
+				t.Fatalf("the stoppage reached nobody: %#v", docket.Entries())
 			}
-			entry := docket.entries[0]
+			entry := docket.Entries()[0]
 			for label, text := range map[string]string{
 				"run record":     state.Failure,
 				"item notes":     tracker.Notes,

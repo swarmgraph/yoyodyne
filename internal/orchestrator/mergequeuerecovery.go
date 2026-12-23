@@ -1488,6 +1488,13 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	if !state.Status.Terminal() || state.Status == runstate.StatusSucceeded {
 		state.Status = runstate.StatusFailed
 		state.CompletedAt = &now
+	} else if stopsAfresh(state) {
+		// A run that had already ended failed or cancelled keeps the status it
+		// recorded. Where the stop it ended on is not on the development
+		// manager's list, the blocker is recorded as a fresh stop, dated now, so
+		// the store marks it (stopsAfresh; docs/designs/stopped-runs-list.md, how
+		// the list finds a stopped run, point 7).
+		state.CompletedAt = &now
 	}
 	if strings.TrimSpace(state.Failure) == "" {
 		state.Failure = runstate.RecordFailure("the merge queue handed the change back: " + handback.Reason)
@@ -1626,8 +1633,7 @@ func (h MergeQueueRunHandback) Report(ctx context.Context, entry runstate.MergeQ
 // so asking twice writes each once.
 func (h MergeQueueRunHandback) reportSetAside(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) error {
 	marker := mergeQueueHandbackMarker(entry, handback)
-	said := fmt.Sprintf("The merge queue for %s set aside entry %d (%s): %s set it aside because %s. Nothing was written to run %s, which keeps its approved commit %s and its approval; the development manager's \"readmit\" answer naming this entry puts the same change back in the queue.",
-		entry.TargetBranch, entry.Order, entry.EntryID, handback.SetAsideBy, handback.SetAside, entry.RunID, handback.ApprovedHead)
+	said := runstate.SetAsideSays(entry, handback)
 	if h.Docket != nil {
 		if h.Store == nil {
 			return errors.New("putting the run of an entry that was set aside on the development manager's list needs the run store")
@@ -1636,7 +1642,7 @@ func (h MergeQueueRunHandback) reportSetAside(ctx context.Context, entry runstat
 		if err != nil {
 			return fmt.Errorf("read run %s: %w", entry.RunID, err)
 		}
-		if _, err := h.Docket.RecordSetAsideRun(state, said); err != nil {
+		if _, err := h.Docket.RecordSetAsideRun(state, entry, handback); err != nil {
 			return fmt.Errorf("put run %s on the development manager's list: %w", entry.RunID, err)
 		}
 	}

@@ -65,7 +65,7 @@ func TestReconcileFinishesADroppedMergeSomebodyMadeByHand(t *testing.T) {
 	fixture := testharness.NewQueuedFixture(t)
 	outcome := fixture.Run(t)
 	fixture.Forge.DropQueuedMerge()
-	docket := &testharness.MemoryDocket{}
+	docket := testharness.NewStoreDocket(t)
 	docketer := testharness.DocketerOverStore(docket, fixture.Store, config.Config{
 		Execution: config.Execution{IntegrationRetriesBeforeReconciliation: 1},
 		Triage:    testharness.DocketedTriage,
@@ -125,8 +125,11 @@ func TestReconcileFinishesADroppedMergeSomebodyMadeByHand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build() after the settlement error = %v", err)
 	}
-	if len(rebuilt.Entries) != 0 || rebuilt.Closed != 2 {
-		t.Errorf("docket after the settlement = %#v, want both entries closed", rebuilt)
+	// The stoppage's line is closed as settled. The publication was listed from
+	// the run's record with no line, so it leaves the list once the record says
+	// the publication finished.
+	if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
+		t.Errorf("docket after the settlement = %#v, want the stoppage closed and the publication off the list", rebuilt)
 	}
 	if local, remote := testharness.PublishedCommit(t, fixture.Repository, "main"), testharness.PublishedCommit(t, fixture.Remote, "main"); local != remote {
 		t.Errorf("local main = %q, want it caught up to the remote's %q", local, remote)

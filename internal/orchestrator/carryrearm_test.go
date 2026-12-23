@@ -163,9 +163,10 @@ func TestARearmOfAPublicationItsRunNeverPromotedIsRefusedAloudAtTheNextPull(t *t
 	if err := harness.runs.Save(unpromoted); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	harness.docket.waitOn(harness.publication(), docketedNow, docketedNow.Add(time.Hour))
+	harness.docket.WaitOn(harness.publication(), docketedNow, docketedNow.Add(time.Hour))
 	harness.decide(t)
-	harness.docket.close(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
+	// Her re-arm is recorded after the wait it replaces.
+	harness.docket.Settle(harness.publication(), runstate.TriageDecisionRearm, docketedNow.Add(time.Second))
 	watch := harness.carryOut(nil)
 	watch.Clock = laterClock{after: time.Minute}
 
@@ -219,7 +220,7 @@ func TestARefusedRearmIsHeldAsTheDevelopmentManagersMoveWithTheRefusalSaid(t *te
 		t.Fatalf("Save() error = %v", err)
 	}
 	harness.decide(t)
-	harness.docket.close(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
+	harness.docket.Settle(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
 
 	// Before any pull, the decision is the harness's to carry out, and every
 	// reading says so.
@@ -278,7 +279,7 @@ func TestARefusedRearmReachesTheDocketAndLeavesItOnceTheMergeIsMade(t *testing.T
 	harness := newRearmHarness(t)
 	harness.forge.Status = "DIRTY"
 	harness.decide(t)
-	harness.docket.close(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
+	harness.docket.Settle(harness.publication(), runstate.TriageDecisionRearm, docketedNow)
 	watch := harness.carryOut(nil)
 	watch.Clock = laterClock{after: time.Minute}
 

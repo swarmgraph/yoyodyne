@@ -164,12 +164,11 @@ services:
     hide_summary: true
 
 execution:
-  # Two developer slots at the operator's direction of 2026-11-28 ("Let's
-  # reduce the dev slots to 2 now"), down from the four he set on 2026-11-27.
-  # Slot 2 stays kept for epic mode, as it was when he last set two on
-  # 2026-11-26 ("let's reduce this down to 2 developer seats. One of them
-  # should be epic mode").
-  max_concurrent_developers: 2  # slot 1 no preference; slot 2 epic-mode (dedicated)
+  # Three developer slots at the operator's direction of 2026-12-22 ("Could we
+  # have more developers running and get it faster?", then choosing three over
+  # staying at two), up from the two he set on 2026-11-28. Slot 2 stays kept for
+  # epic mode, as he asked on 2026-11-26 ("One of them should be epic mode").
+  max_concurrent_developers: 3  # slots 1 and 3 no preference; slot 2 epic-mode (dedicated)
   # docs/guides/configuration/scheduling.md, "A developer slot that prefers a
   # label", explains
   # what a preference does and does not change: it selects what a slot pulls
@@ -186,6 +185,8 @@ execution:
     # written still goes first.
     - prefer: [epic-mode]
       dedicated: true
+    # Slot 3 prefers nothing, like slot 1.
+    - {}
   # The whole race check on main (main_checks below) runs once a day, not every
   # four hours, at the operator's direction of 2026-11-24 ("Yes, please do all of
   # those", to stretching it to once a day): GitHub's CI already runs build,
@@ -614,6 +615,27 @@ mcp:
       tools:
         slack_get_channel_history: read
         slack_get_thread_replies: read
+
+# The first real intake query (yoyodyne-ifd.435.57), the operator's own setup of
+# 2026-12-21: one quiet channel (quiet-test) the bot is in, read every hour, with
+# the operator as the only listed sender. The Slack server's history tool takes
+# a channel and a count, so the harness keeps the time window itself.
+# docs/guides/setting-up-message-intake.md explains every setting.
+intake:
+  queries:
+    slack-bugs:
+      tool: slack.slack_get_channel_history
+      arguments: {channel_id: C0CURF18Y2V}
+      count_argument: limit
+      count: 20
+      time_format: unix_seconds
+      every: 1h
+      items: messages
+      fields: {id: ts, sender: user, text: text, sent_at: ts}
+      senders: [U0BR9M2EKKP] # the operator, as bound under operators
+      reader: {provider: claude-code, model: claude-haiku-5-5}
+      rules: docs/product/intake-rules.md
+      questions: lead-product-manager
 
 # Every agent is stated in full: nothing about them is inherited. A model
 # selector that names a family, such as "opus", floats to that family's current

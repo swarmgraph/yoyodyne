@@ -116,12 +116,33 @@ with a note naming that run, because what became of the item is that run's to
 say, and it is docketed on its own if it stops. An attempt whose item has not
 been dispatched since stays; like every entry, it also closes when its item does,
 and the same refusal met again later is docketed again. Where she wants to decide
-one before then, `wait` and `escalate` may name the item and no run — waiting is
-the usual answer to a refusal the next dispatch will clear, such as a dirty
-primary checkout, which is no reason on your closed list, and escalating is
-held to the ladder exactly as below. Either lands on the item as a note or a blocker and closes the item's
-open attempts; neither spends anything, and no other decision may leave out the
-run.
+one before then, `wait`, `escalate` and `cause-cleared` may name the item and no
+run — waiting is the usual answer to a refusal the next dispatch will clear but
+has not yet, such as a dirty primary checkout, which is no reason on your closed
+list, and escalating is held to the ladder exactly as below. Each lands on the
+item as a note or a blocker and closes the item's open attempts; none spends
+anything, and no other decision may leave out the run.
+
+**A start failure whose cause has cleared.** A run that died before it took its
+item, and an attempt that never became a run, kept no change and hold nothing:
+the item was never taken. Where she judges the cause has gone, she records
+`cause-cleared`, naming the run, or naming the item and no run for an attempt,
+with her reason saying what the cause was and why she judges it cleared; the
+harness does not check that judgement. It settles the entry for good: unlike a
+wait it does not come back after a while, and the harness does not look at it
+again. It uses up none of the item's limits, starts nothing and releases
+nothing, and it is not written to the item's record of what triage spent and
+decided. Its whole record is the decision on the list and a note on the item,
+"Triaged: its start failure's cause has cleared; the item waits for its ordinary
+turn", and the item is then picked up in its ordinary turn in the pull. It is
+refused on every other kind of entry, naming the two kinds it answers, and on a
+run whose record says it kept a change or that still holds the item's claim or a
+developer slot, naming what it holds; she then takes the decision that deals
+with that. An attempt is refused too where the item has no open attempt on the
+list, as an item the target branch is not ready for has none. If the cause had
+not cleared after all, the next start failure comes back to her: a later run
+that dies before taking the item is a new entry, and the same attempt failing
+the same way again is listed again, because it is recorded after the decision.
 
 **A wait can name the work it depends on.** Some stoppages can only wait on
 admitted work that is days away — a fix that has to merge first, or a recovery
@@ -265,7 +286,12 @@ to it uncommitted before the developer is invoked, and the run records the
 commit it started from. So a change that was finished and stopped only on
 something outside the work, such as a refused push, is carried forward rather
 than written again. Where the branch is gone, the fresh run starts from the
-target branch. Where the kept change conflicts with the target, it is merged in
+target branch, and says so: it writes a note on the item naming the run whose
+change was dropped, that its branch is no longer in the repository, and that
+the run starts from the target branch as a fresh start, and if the fresh run
+stops, its docket entry says the same. Where the target branch already has
+everything the kept branch carries, the note says that instead, and that nothing
+was dropped. Where the kept change conflicts with the target, it is merged in
 anyway with its conflict markers left in the files that conflict, the run
 records those files, and the developer is told to resolve them and not to
 commit; a change Git cannot merge at all ends the run before the developer
@@ -310,9 +336,91 @@ carried out as they are recorded rather than by a pass, and neither spends
 anything. The budget is spent when the decision is
 recorded whether or not the harness acts on it, which is the same direction
 every counter here fails in: an attempt nobody took rather than one nobody
-counted. What triage changed is that stopped work is decided by the role that
+counted. The one exception is a re-run that a later decision about the same
+stopped run replaces before the harness started it: its re-run is given back to
+the item, and the same re-run decided again spends nothing more. The harness
+checks, as it takes the re-run, that the decision it is carrying out is still
+the one standing about that run, decided at the same time, and no decision can
+be recorded about the item while it checks. So a re-run replaced at the moment
+it would have started starts nothing: the refusal is written against the
+replaced decision as `decision-superseded`, and the item is not given a re-run
+it was not allowed. A decision recorded once the re-run has been taken finds it
+started, and its re-run stays spent. What triage changed is that stopped work is decided by the role that
 owns it, the decision is durable on the item, and it reaches you only when the
 development manager judged it had to.
+
+## Naming the stop a decision answers
+
+A decision that answers a stop of a run (`repair`, `rerun`, `rescope`,
+`rearm`, `wait`, `escalate`, `retire-raise`, `retire-kept-change` or
+`cause-cleared`) is checked before anything is recorded or spent
+([the decisions design](../../designs/stopped-runs-decisions.md), sections 2,
+4 and 5). The entry for a stop of a run whose record keeps one ends on a line
+saying which decisions that stop accepts and what each names:
+
+```text
+      Decisions this stop accepts: repair, rerun, rescope, wait, escalate; each one names it as "stop": {"attempt":1,"stopped_at":"2026-12-21T18:04:11Z","status":"failed","step":"developing"}
+```
+
+Her decision copies that `"stop"` into the action, and is refused, with nothing
+recorded or spent, where:
+
+- it names no stop, on a run whose record keeps one; the refusal quotes the
+  `"stop"` to copy;
+- the stop it names is not on the run's record;
+- the state moved: the run stopped again since, so a later stop replaces the
+  one named, or its status or step is no longer the one named. An entry about a
+  replaced stop says so and offers nothing;
+- the stop does not accept the decision. What the entry offers and what
+  recording refuses come from one function, so an offered decision is never
+  refused for its kind. A `rerun` is refused on a stop that has already been
+  re-run, naming the fresh run to record it on instead. A `repair` of an
+  approved change the forge did not merge, with nothing handed back to its
+  developer, is that change brought up to date onto its target, so it is
+  offered only where the run's record holds what that needs: an open pull
+  request, the change not already promoted onto a local target, its worktree
+  and branch, a standing approval, a developer session, a chance left to take
+  the merge up again, and no failing forge checks kept without a failing check
+  to hand back.
+  Where one of those is missing the entry does not offer it, and recording it
+  is refused naming which. A `rearm` is offered only on the entry for an
+  unfinished publication, and only where the run's record shows the merge to
+  repeat: a pull request that is not merged, a promotion recorded with the pull
+  request carrying the promoted commit, a merge method where a merge was asked
+  for, and no failure of the change's own forge checks. A
+  `retire-kept-change` is refused while the item is still open, because the
+  harness clears a kept change only once its item is closed, so an entry for a
+  stop of an open item does not offer it; on a closed item it is the one
+  decision not refused for the item being closed;
+- anyone but the development manager records it: a program manager, the
+  architect, the Lead Product Manager, or a person acting on a role's behalf.
+
+**The same act on the same failure.** A `repair` or a `rerun` that has already
+been carried out twice on the same failure of the item, counting every run of
+it, is not offered on the entry and is refused if recorded, with nothing
+recorded or spent. Two stops are the same failure when their stop reason, step,
+failing check, tests or provider error, and item all match. The refusal names
+the two earlier stops by run and stop time, in local time, and says whether each
+act was hers or the harness's own; she then takes another kind of decision. A
+continue through `run.recover` is held to the same rule. Only acts carried out
+count: a re-run claim given back, a repair the pipeline has not yet accepted, a
+continue whose write could not be read back, and a decision refused before it
+was carried out do not. Each act counts against the run's latest stop recorded
+at or before it (`internal/runstate/sameact.go`).
+
+A `repair` may state its `"attempts"`; left out, it grants
+`triage.repair_grant_attempts`. A grant and the attempts it buys are counted in
+one unit, the attempt, and one of more attempts than the item has left is
+refused naming what is left, rather than cut down to it. Re-runs are counted
+apart, in the item's own re-run budget, and one stop is re-run at most once.
+
+**A run that stopped before any check ran, with its change kept**, such as one
+stopped because the machine's Xcode license was not accepted, accepts a
+repair. Its attempt hands the developer the kept change in the same branch and
+worktree, told the step it stopped at and the reason its record gives, and the
+run goes on to its checks from there. It spends one attempt. A stall, where the
+run's process vanished, is still continued at the attempt it stopped in and
+spends none.
 
 ## Starting an item that has never had a run
 

@@ -16,6 +16,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // The two stalls of 2026-09-27 and 09-28, with the half hour turned into a
@@ -45,6 +46,24 @@ func TestAWatchRestartStillContinuesAFirstSilentSessionInAGrantedRepair(t *testi
 func TestAFirstSilentReviewDuringRepairContinuesAtTheReview(t *testing.T) {
 	t.Parallel()
 	exerciseFirstStall(t, true, false, true)
+}
+
+// openEntryOf is the open entry the docket's build lists for a run, which is
+// what the development manager reads: the listing's entry with the item's
+// triage record and what the repository holds joined onto it.
+func openEntryOf(t *testing.T, docketer *Docketer, runID string) triage.Entry {
+	t.Helper()
+	built, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	for _, entry := range built.Entries {
+		if entry.RunID == runID {
+			return entry
+		}
+	}
+	t.Fatalf("build = %#v, want an open entry for run %s", built.Entries, runID)
+	return triage.Entry{}
 }
 
 func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
@@ -141,16 +160,17 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	}
 	settle := func() runstate.State {
 		t.Helper()
-		stopped, err := store.Load(paused.RunID)
-		if err != nil {
-			t.Fatalf("Load() error = %v", err)
-		}
+		// Every part of the harness reads the one real clock here, as in a running
+		// harness, and the sweep's grace is a nanosecond so it settles the stalled
+		// run at once. A sweep clock moved past the grace would date the stop after
+		// the docket's line about it and the run's later writes, and a line dated
+		// before the stop it is about reads as a stop from before stops were kept.
 		reconciler := Reconciler{
-			Tracker:   tracker,
-			Worktrees: newObserver(t, repository, worktreeRoot),
-			Store:     store,
-			Docket:    docketer,
-			Clock:     &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)},
+			Tracker:       tracker,
+			Worktrees:     newObserver(t, repository, worktreeRoot),
+			Store:         store,
+			Docket:        docketer,
+			VanishedGrace: time.Nanosecond,
 		}
 		results, err := reconciler.Reconcile(context.Background())
 		if err != nil {
@@ -175,8 +195,11 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	if err != nil || len(entries) != 1 || !entries[0].HarnessContinuesStall {
 		t.Fatalf("docket = %#v, %v; want the stall docketed as one the harness continues", entries, err)
 	}
+	// What she reads is the build, which joins the item's triage record onto the
+	// entry the listing works out from the run's record.
+	firstRendered := openEntryOf(t, docketer, paused.RunID).Render()
 	for _, want := range []string{"produced no output for longer than the harness allows", "the harness continues it itself", "Next mover: the harness", "continuation 1 of 1"} {
-		if rendered := entries[0].Render(); !strings.Contains(rendered, want) {
+		if rendered := firstRendered; !strings.Contains(rendered, want) {
 			t.Fatalf("docket entry does not say %q:\n%s", want, rendered)
 		}
 	}
@@ -203,7 +226,7 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	}
 	intake := newIntakeHoldStore(t)
 	continuer := StallContinuer{
-		Docket: docket, Redocket: docketer, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
+		Docket: docket, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
 		Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 		Checkout: worktrees,
 		Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
@@ -336,15 +359,30 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	if !second.SettledSilentStreamStall() || second.HarnessContinuesStall() || second.HarnessStallContinuations() != 1 || second.RepairAttempts != first.RepairAttempts {
 		t.Fatalf("second settled run = %#v, want a stall whose one harness continuation is spent, with no attempt charged", second)
 	}
+	// Each stop is its own entry: the first stall stays listed, closed as the
+	// harness's continuation, and the second is listed open.
 	entries, err = docket.List()
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("second docket = %#v, %v", entries, err)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("second docket = %#v, %v; want the two stalls", entries, err)
 	}
-	latest := entries[0]
+	var latest triage.Entry
+	open := 0
+	for _, entry := range entries {
+		switch {
+		case entry.Closed == nil:
+			latest = entry
+			open++
+		case entry.Closed.Decision != continuedStallDocketDecision:
+			t.Fatalf("second docket closes the first stall with %q, want it closed as continued by the harness", entry.Closed.Decision)
+		}
+	}
+	if open != 1 {
+		t.Fatalf("second docket = %#v; want the second stall the one open entry", entries)
+	}
 	if latest.HarnessContinuesStall {
 		t.Fatalf("second entry = %#v, want it the development manager's", latest)
 	}
-	rendered := latest.Render()
+	rendered := openEntryOf(t, docketer, paused.RunID).Render()
 	wants := []string{"its continuation is spent", "development manager's decision", "Next mover: you"}
 	if !repairing {
 		wants = append(wants, "yoyo triage repair "+paused.RunID)

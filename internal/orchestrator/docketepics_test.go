@@ -145,7 +145,7 @@ func unpublishedChangeOf(t *testing.T, kind string, epics listingEpics, hosts bo
 	} else {
 		forge.Reading.Failing = []publish.FailedCheck{{Name: "go test", Paths: []string{"internal/elsewhere/elsewhere_test.go"}}}
 	}
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	at := outcome.PullRequest.QueuedAt.Add(13 * time.Hour)
 	check := func(t *testing.T, answer func(*orchestratortest.CheckedForge)) runstate.State {
 		t.Helper()
@@ -167,13 +167,14 @@ func unpublishedChangeOf(t *testing.T, kind string, epics listingEpics, hosts bo
 
 // listed is whether the run's publication is on the list the docket builds at
 // the time given.
-func listed(t *testing.T, docket *memoryDocket, state runstate.State, epics *listingEpics, at time.Time) bool {
+func listed(t *testing.T, docket *storeDocket, state runstate.State, epics *listingEpics, at time.Time) bool {
 	t.Helper()
 	docketer := docketerOver([]runstate.State{state}, docket)
 	if epics != nil {
 		docketer.WouldStart, docketer.NotStarted = epics.would, epics.readRefusals
 	}
 	docketer.Clock = docketClockAt{at: at}
+	docket.At(func() time.Time { return at })
 	build, err := docketer.Build()
 	if err != nil || len(build.NotDocketed) != 0 {
 		t.Fatalf("Build() = %+v, %v", build, err)
@@ -181,9 +182,13 @@ func listed(t *testing.T, docket *memoryDocket, state runstate.State, epics *lis
 	if build.Closed != 0 {
 		t.Fatalf("Build() counts %d entries as settled, want none", build.Closed)
 	}
+	// The publication may be the run's live entry or folded beneath its
+	// stoppage: listed from the run's record, it is dated when the run ended.
 	for _, entry := range build.Entries {
-		if entry.Class == triage.ClassPublication && entry.RunID == state.RunID {
-			return true
+		for _, about := range append([]triage.Entry{entry}, entry.Earlier...) {
+			if about.Class == triage.ClassPublication && about.RunID == state.RunID {
+				return true
+			}
 		}
 	}
 	return false
@@ -224,9 +229,12 @@ func TestAChangeIsLeftOffOnlyWhileItsUpdateIsDueAndRefused(t *testing.T) {
 					t.Fatalf("refused starts = %+v, want the update refused naming run %s", epics.refusals(t).Items, change.state.RunID)
 				}
 				before := epics.refusals(t)
-				docket := &memoryDocket{}
-				if listed(t, docket, change.state, &epics, change.at) || len(docket.entries) != 0 {
+				docket := newStoreDocket(t)
+				if listed(t, docket, change.state, &epics, change.at) {
 					t.Fatal("listed while its update is due and refused")
+				}
+				if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
+					t.Fatalf("building the list wrote %#v, error %v; want nothing written", lines, err)
 				}
 				if !reflect.DeepEqual(epics.refusals(t), before) {
 					t.Fatalf("building the list changed the refused starts to %+v", epics.refusals(t))
@@ -235,7 +243,7 @@ func TestAChangeIsLeftOffOnlyWhileItsUpdateIsDueAndRefused(t *testing.T) {
 				if refusedFor(t, epics, change) {
 					t.Fatalf("the refused update was kept: %+v", epics.refusals(t).Items)
 				}
-				if !listed(t, &memoryDocket{}, state, &epics, change.at) {
+				if !listed(t, newStoreDocket(t), state, &epics, change.at) {
 					t.Fatal("not listed")
 				}
 			})
@@ -273,25 +281,25 @@ func TestWhatShowsAnUpdateDue(t *testing.T) {
 			} {
 				epics := newListingEpics(t)
 				keep(epics, t)
-				if !listed(t, &memoryDocket{}, change.state, &epics, change.at) {
+				if !listed(t, newStoreDocket(t), change.state, &epics, change.at) {
 					t.Errorf("%s: not listed", why)
 				}
 			}
 			for how, allow := range map[string]func(listingEpics, *testing.T){"added": listingEpics.add, "epic mode off": listingEpics.turnOff} {
 				epics := newListingEpics(t)
 				refused(maystart.Run(change.path, item).OfRun(run), change.at)(epics, t)
-				if listed(t, &memoryDocket{}, change.state, &epics, change.at) {
+				if listed(t, newStoreDocket(t), change.state, &epics, change.at) {
 					t.Fatalf("%s: listed before, while its update is due and refused", how)
 				}
 				allow(epics, t)
-				if !listed(t, &memoryDocket{}, change.state, &epics, change.at) {
+				if !listed(t, newStoreDocket(t), change.state, &epics, change.at) {
 					t.Errorf("%s: not listed once it may be brought up to date", how)
 				}
 			}
 			epics := newListingEpics(t)
 			refused(maystart.Run(change.path, item).OfRun(run), change.at)(epics, t)
 			epics.corrupt(t, "epic-scope.json")
-			if !listed(t, &memoryDocket{}, change.state, &epics, change.at) {
+			if !listed(t, newStoreDocket(t), change.state, &epics, change.at) {
 				t.Error("not listed where the decision could not be made")
 			}
 		})
@@ -308,37 +316,40 @@ func TestAChangeListedBeforeOrStuckForAnotherReason(t *testing.T) {
 			t.Parallel()
 			epics := newListingEpics(t)
 			change := unpublishedChangeOf(t, kind, epics, true)
-			docket := &memoryDocket{}
+			docket := newStoreDocket(t)
 			if !listed(t, docket, change.state, nil, change.at) {
 				t.Fatal("not listed with no epic named")
 			}
 			docketer := Docketer{WouldStart: epics.would, NotStarted: epics.readRefusals}
 			runs := map[string]runstate.State{change.state.RunID: change.state}
-			if kept := docketer.withoutRefusedUpdates([]triage.Entry{docket.entries[0]}, runs, change.at); len(kept) != 0 {
+			if kept := docketer.withoutRefusedUpdates([]triage.Entry{docket.Entries()[0]}, runs, change.at); len(kept) != 0 {
 				t.Fatal("an entry listed before its update was refused stays")
 			}
-			entry := docket.entries[0]
+			entry := docket.Entries()[0]
 			entry.Closed = &triage.Closure{Decision: runstate.TriageDecisionRerun, ClosedAt: baseTime}
 			entry.CarryOut = &triage.CarryOut{RefusedAt: baseTime.Add(time.Minute)}
 			if kept := docketer.withoutRefusedUpdates([]triage.Entry{entry}, runs, change.at); len(kept) != 1 {
 				t.Fatal("an entry back because its decision could not be carried out was left out")
 			}
 			epics.add(t)
-			if kept := docketer.withoutRefusedUpdates([]triage.Entry{docket.entries[0]}, runs, change.at); len(kept) != 1 {
+			if kept := docketer.withoutRefusedUpdates([]triage.Entry{docket.Entries()[0]}, runs, change.at); len(kept) != 1 {
 				t.Fatal("an entry listed before epic mode does not come back once its item is added")
 			}
 			stuck := newListingEpics(t)
 			stuck.askingAt(change.at)(maystart.Run(change.path, change.state.WorkItemID).OfRun(change.state.RunID))
 			for why, alter := range map[string]func(*runstate.State){
-				"closed":                                 func(s *runstate.State) { s.PullRequest.State = "CLOSED" },
-				"its merge failed":                       func(s *runstate.State) { s.PublishFailure = "the merge was refused" },
-				"the harness cannot bring it up to date": func(s *runstate.State) { s.WorktreeRemoved = true },
+				"closed":           func(s *runstate.State) { s.PullRequest.State = "CLOSED" },
+				"its merge failed": func(s *runstate.State) { s.PublishFailure = "the merge was refused" },
+				"the harness cannot bring it up to date": func(s *runstate.State) {
+					swept := change.at
+					s.WorktreeRemoved, s.WorktreeSweptAt = true, &swept
+				},
 			} {
 				state := change.state
 				published := *state.PullRequest
 				state.PullRequest = &published
 				alter(&state)
-				if !listed(t, &memoryDocket{}, state, &stuck, change.at) {
+				if !listed(t, newStoreDocket(t), state, &stuck, change.at) {
 					t.Errorf("%s: not listed", why)
 				}
 			}

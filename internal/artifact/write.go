@@ -782,6 +782,12 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		if err := requireParent(set, write.Kind, id, write.Parent); err != nil {
 			return err
 		}
+		// What the body states is the answer it is whenever it is asked, so a
+		// body its kind refuses is refused here rather than once it is confirmed
+		// (bodycheck.go).
+		if err := checkBody(write.Kind, write.Body); err != nil {
+			return fmt.Errorf("artifact %q: %w", id, err)
+		}
 		return checkParent(set, Artifact{ID: id, Parent: write.Parent})
 	}
 	if !exists {
@@ -818,12 +824,23 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 	}
 	// A section the document does not have, or has twice, is another answer
 	// that will not change, so it is refused before anybody is asked.
+	body := write.Body
 	if section := strings.TrimSpace(write.Section); section != "" {
-		_, body, err := s.loadOne(id)
+		_, current, err := s.loadOne(id)
 		if err != nil {
 			return err
 		}
-		if _, err := ReplaceSection(body, section, write.Body); err != nil {
+		spliced, err := ReplaceSection(current, section, write.Body)
+		if err != nil {
+			return fmt.Errorf("artifact %q: %w", id, err)
+		}
+		body = spliced
+	}
+	// The body the revision would leave is held to its kind here for the
+	// reason a creation's is (bodycheck.go). A revision carrying no body keeps
+	// the document's, which this does not judge again.
+	if strings.TrimSpace(write.Body) != "" {
+		if err := checkBody(found.Kind, body); err != nil {
 			return fmt.Errorf("artifact %q: %w", id, err)
 		}
 	}

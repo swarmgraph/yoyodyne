@@ -67,7 +67,7 @@ type startedRun struct {
 // rerunHarness is the durable state a re-run acts on, held together so a test
 // can drive one decision without rebuilding four stores.
 type rerunHarness struct {
-	docket *memoryDocket
+	docket *storeDocket
 	runs   *runstate.Store
 	intake *runstate.IntakeHoldStore
 	reruns *runstate.RerunStore
@@ -212,7 +212,7 @@ func newDocketedHarness(t *testing.T, state runstate.State) *rerunHarness {
 	if err != nil {
 		t.Fatalf("runstate.NewOperatorHoldStore() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t).Over(runs)
 	if _, err := docketerOver(nil, docket).RecordStoppedRun(state); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -1025,7 +1025,7 @@ func TestARerunOfARunNothingDocketedStartsAndOneWithNoRecordIsRefused(t *testing
 	t.Parallel()
 
 	harness := newRerunHarness(t, stoppedState())
-	harness.docket.entries = nil
+	harness.docket.ClearLines()
 	if _, err := harness.rerunner().Rerun(context.Background(), rerunRequest()); err != nil {
 		t.Fatalf("Rerun() error = %v, want the recorded run re-run", err)
 	}
@@ -1037,7 +1037,7 @@ func TestARerunOfARunNothingDocketedStartsAndOneWithNoRecordIsRefused(t *testing
 	}
 
 	unrecorded := newRerunHarness(t, stoppedState())
-	unrecorded.docket.entries = nil
+	unrecorded.docket.ClearLines()
 	_, err := unrecorded.rerunner().Rerun(context.Background(), RerunRequest{Run: "run-44444444444444444444444444444444"})
 	if err == nil || !strings.Contains(err.Error(), "triage docket") {
 		t.Fatalf("Rerun() error = %v, want a refusal naming the docket", err)
@@ -1744,7 +1744,7 @@ func newPipelinedRerun(t *testing.T, beforeStart func()) *pipelinedRerun {
 	if err := store.Create(stopped); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t).Over(store)
 	if _, err := docketerOver(nil, docket).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -1876,7 +1876,7 @@ func TestARerunNobodyDecidedIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runstate.NewIntakeHoldStore() error = %v", err)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t).Over(runs)
 	if _, err := docketerOver(nil, docket).RecordStoppedRun(stoppedState()); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -1992,8 +1992,8 @@ func TestARerunCarriesOutTheDecisionAboutARunThatDiedHoldingItsChange(t *testing
 	harness := newRerunHarness(t, died)
 	// The stoppage is on the docket at all, which is what the three incidents
 	// lacked and what the verb below looks the run up in.
-	if len(harness.docket.entries) != 1 || harness.docket.entries[0].Failure != died.Failure {
-		t.Fatalf("the death did not reach the docket: %#v", harness.docket.entries)
+	if len(harness.docket.Entries()) != 1 || harness.docket.Entries()[0].Failure != died.Failure {
+		t.Fatalf("the death did not reach the docket: %#v", harness.docket.Entries())
 	}
 
 	result, err := harness.rerunner().Rerun(context.Background(), rerunRequest())

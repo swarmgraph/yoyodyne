@@ -678,6 +678,11 @@ type Pipeline struct {
 	// optional: nil where the project declares no MCP server, and the review then
 	// shows nothing about MCP.
 	MCPRecords MCPCallRecords
+	// IntakeMessages is this machine's intake record, read for the text of the
+	// message an item was started from, which that item's developer and
+	// reviewer are given (intakemessage.go). It is optional: nil where the
+	// project declares no intake query.
+	IntakeMessages IntakeMessages
 }
 
 // AccountChooser picks the provider account the next run is served by. It is an
@@ -1933,7 +1938,7 @@ func (a *activeRun) claim(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("assemble claimed work item context: %w", err)
 	}
-	a.context = bundle.Text
+	a.context = bundle.Text + a.pipeline.intakeMessageEvidence(item)
 	a.state.ContextTruncation = recordedContextTruncation(bundle)
 	a.state.ItemAtStart = itemAtStart(item)
 	return nil
@@ -2483,7 +2488,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		pipeline:   p,
 		state:      state,
 		item:       item,
-		context:    bundle.Text,
+		context:    bundle.Text + p.intakeMessageEvidence(item),
 		claimed:    true,
 		publishing: publishing,
 		invariants: invariants,
@@ -2800,8 +2805,26 @@ func resumedDeveloperPrompt(state runstate.State, persona, invariants, bundle, s
 	case state.ForgeFeedback != nil:
 		return forgeFeedbackRepairPrompt(invariants, scratchDirectory, checks, limits, *state.ForgeFeedback, headPushedAt(state), state.RepairAttempts, limit), nil
 	default:
-		return developerPrompt(persona, invariants, liftSection(state)+bundle, scratchDirectory, checks, limits), nil
+		return developerPrompt(persona, invariants, keptChangeSection(state)+liftSection(state)+bundle, scratchDirectory, checks, limits), nil
 	}
+}
+
+// keptChangeSection tells the developer of a repair decided on a run that
+// stopped before any check or review judged its change what stopped it, and
+// that the change it wrote is still in its worktree, so it carries that change
+// on rather than writing it again. It is empty unless the run's latest
+// continuation is such a repair (runstate.RepairContinuation.KeptChange).
+func keptChangeSection(state runstate.State) string {
+	if len(state.RepairContinuations) == 0 {
+		return ""
+	}
+	kept := strings.TrimSpace(state.RepairContinuations[len(state.RepairContinuations)-1].KeptChange)
+	if kept == "" {
+		return ""
+	}
+	return "# Why this run is going again\n\n" +
+		"The development manager decided a repair of this run: " + kept + ".\n\n" +
+		"The change written before the stop is still in this worktree. Carry it on from where it stands rather than writing it again, deal with what stopped it where that is in the change, and finish the work; the harness then runs the checks and the review on it. Do not commit: the harness makes every commit in this worktree.\n\n"
 }
 
 // handedBackRepair reports a run carrying a failure that was actually returned
@@ -9295,7 +9318,7 @@ func (a *activeRun) complete(ctx context.Context) (Outcome, error) {
 				return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("close integrated work item: %w", err)), runstate.StatusFailed)
 			}
 			a.outcome.WorkItemClosed = true
-			p.closeDocketWithItem(a.state, "closed by run "+a.state.RunID+", whose change landed")
+			a.state = p.closeDocketWithItem(a.state, "closed by run "+a.state.RunID+", whose change landed")
 		}
 	}
 	// The item is priced when the run that spent it ends, whether or not the
@@ -9353,11 +9376,25 @@ func (a *activeRun) awaitsPersonMerge() bool {
 // A closure that could not be written does not fail a run whose work is
 // integrated and whose item is closed. The reconcile sweep closes every entry
 // whose item the tracker holds as closed, so the next sweep closes this one.
-func (p Pipeline) closeDocketWithItem(state runstate.State, reason string) {
+//
+// A closure of one of this run's own earlier stops is written onto this run's
+// record (runstate's DocketStore.Close), which moves the record on while this
+// run holds it, so it returns the run's copy with those decisions taken in
+// (runstate.WithStopDecisionsFrom), and the run's next save is not refused as
+// stale.
+func (p Pipeline) closeDocketWithItem(state runstate.State, reason string) runstate.State {
 	if p.Docket == nil {
-		return
+		return state
 	}
+	before, err := p.Store.Load(state.RunID)
 	_, _ = p.Docket.SettleClosedItem(state.WorkItemID, reason)
+	if err != nil {
+		return state
+	}
+	if after, err := p.Store.Load(state.RunID); err == nil {
+		return runstate.WithStopDecisionsFrom(state, before, after)
+	}
+	return state
 }
 
 // cleanUp removes what this run created, once its work is somewhere else, and
@@ -9508,6 +9545,9 @@ func (a *activeRun) stop(ctx context.Context, cause error) (Outcome, error) {
 	// behind reads the same to reconciliation whichever way the stop arrived.
 	var stoppedByOperator operatorStop
 	if errors.As(cause, &stoppedByOperator) {
+		// A stop she decided is written onto the record that ends the run, so the
+		// stop the store records carries her request (runstate.RunStop.Requested).
+		a.state.DecidedStop = a.pipeline.Docket.askedStop(a.state, stoppedByOperator.request)
 		outcome, err := a.fail(cause, runstate.StatusCancelled)
 		// A stop the development manager decided leaves a stoppage she has already
 		// settled, so it is docketed with her decision closing it: it reads as
@@ -9607,17 +9647,11 @@ func (a *activeRun) escalate(ctx context.Context) (Outcome, error) {
 	a.outcome.WorktreePath = a.state.WorktreePath
 	a.outcome.BaseCommit = a.state.BaseCommit
 	a.outcome.ProviderSessionID = a.state.ProviderSessionID
-	// Docketed after the terminal write, exactly as a stoppage is, so the entry a
-	// development manager reads describes a run whose record already says how it
-	// ended. A write that failed fails the run: an escalation nobody was told is
-	// the silence the whole verb exists to end, and a failed run at least says so
-	// where somebody is looking — and dockets itself as a preserved death, since
-	// the worktree and the branch are still standing.
-	if p.Docket != nil {
-		if _, err := p.Docket.RecordEscalation(a.state); err != nil {
-			return a.fail(fmt.Errorf("docket the escalation this run raised: %w", err), runstate.StatusFailed)
-		}
-	}
+	// The terminal write above is what puts the escalation on the development
+	// manager's list: the store marks the stop it records, and the list is worked
+	// out from the record, so no docket line is written for it
+	// (docs/designs/stopped-runs-list.md). A save that failed fails the run, so an
+	// escalation nobody was told says so as a failed run.
 	return a.outcome, nil
 }
 
@@ -9995,15 +10029,11 @@ func (a *activeRun) fail(cause error, status runstate.Status) (Outcome, error) {
 		if _, err := a.pipeline.Docket.RecordStoppedRun(a.state); err != nil {
 			cause = errors.Join(cause, fmt.Errorf("docket the stopped run: %w", err))
 		}
-		// And the one failure that leaves nothing at all behind. A run that died
-		// before it claimed its item has no blocker and no branch, so every other
-		// rule that decides a failure is worth somebody's attention reads it as
-		// nothing having happened — which is how twenty-nine dispatches of one item
-		// died in twenty hours with no surface saying so.
-		if _, err := a.pipeline.Docket.RecordUnstartedRun(a.state); err != nil {
-			cause = errors.Join(cause, fmt.Errorf("docket the run that died before it started: %w", err))
-		}
 	}
+	// A run that died before it claimed its item is put on the list by the
+	// terminal write alone: the store marks its stop and the list is worked out
+	// from the record, so no docket line is written for it
+	// (docs/designs/stopped-runs-list.md).
 	// A failed attempt spent real money, so it is priced exactly as a successful
 	// one is. An item priced only by the run that finished it would be recorded
 	// at less than it cost, which is the whole reason the price is per item.
@@ -10156,7 +10186,10 @@ type ChangeLifter interface {
 // no change to start from, so the run starts from the target as any run does.
 // A lift that may fall back to the target (runstate.Lift.FallBackToTarget) does
 // the same where its branch has gone, and the record shows it by naming no
-// lifted commit.
+// lifted commit. Either start from the target records why on the run
+// (runstate.State.LiftSkipped) and says so in a note on the item
+// (recordLiftSkipped), so a re-run taken ahead of fresh work for its kept change
+// never starts without it unsaid.
 //
 // A change that conflicts with the target is lifted with its conflicts left in
 // the worktree, and the files are recorded (runstate.State.LiftConflicts) so the
@@ -10177,9 +10210,11 @@ func (a *activeRun) liftPreserved(ctx context.Context) error {
 	}
 	lifted, err := lifter.LiftChange(ctx, a.worktree, lift.Branch)
 	if errors.Is(err, gitworktree.ErrNothingToLift) {
+		a.recordLiftSkipped(ctx, lift, runstate.LiftSkipAlreadyOnTarget)
 		return nil
 	}
 	if lift.FallBackToTarget && errors.Is(err, gitworktree.ErrLiftBranchGone) {
+		a.recordLiftSkipped(ctx, lift, runstate.LiftSkipBranchGone)
 		return nil
 	}
 	if err != nil {
@@ -10198,6 +10233,30 @@ func (a *activeRun) liftPreserved(ctx context.Context) error {
 		a.state.ConflictSpending = &runstate.ConflictSpending{Unclear: true}
 	}
 	return nil
+}
+
+// recordLiftSkipped records why this run starts from the target branch without
+// the kept change its selection named, and says so on the item. The reason is
+// saved with the running state the caller saves next, which is what the
+// development manager's docket entry reads it from (liftSkippedOf). The note is
+// written here, once, because this is the one place a run starts: a decided
+// re-run is taken ahead of fresh work as work on a kept change, and one that
+// starts without it would otherwise pass for that work. A note that cannot be
+// written costs the run nothing; the reason is still on its record.
+func (a *activeRun) recordLiftSkipped(ctx context.Context, lift runstate.Lift, skip runstate.LiftSkip) {
+	a.state.LiftSkipped = skip
+	if a.pipeline.Tracker == nil || strings.TrimSpace(a.state.WorkItemID) == "" {
+		return
+	}
+	recordCtx, cancel := trackerCallContext(ctx)
+	defer cancel()
+	_, _ = a.pipeline.Tracker.RecordOutcome(recordCtx, a.state.WorkItemID, renderLiftSkippedNotes(a.state, lift, skip))
+}
+
+// renderLiftSkippedNotes is the item's note for a run that started without the
+// kept change its selection named.
+func renderLiftSkippedNotes(state runstate.State, lift runstate.Lift, skip runstate.LiftSkip) string {
+	return skip.Describe(lift, state.TargetBranch) + "\nRun: " + state.RunID
 }
 
 // liftSection tells a developer what its worktree was given to start from,
@@ -10934,7 +10993,7 @@ func (a *activeRun) reviewedContext(ctx context.Context, baseCommit string) (str
 	if err != nil {
 		return "", fmt.Errorf("assemble reviewed work item context at %s: %w", baseCommit, err)
 	}
-	return bundle.Text + a.dependencyEvidence(ctx), nil
+	return bundle.Text + p.intakeMessageEvidence(a.item) + a.dependencyEvidence(ctx), nil
 }
 
 // refusedReviewForServerOverload reports a review the provider's own servers

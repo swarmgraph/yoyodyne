@@ -65,7 +65,7 @@ func newUnarmedHarness(t *testing.T) (*rearmHarness, *checksStub, DocketBuild) {
 	if !state.PublicationUnarmed() {
 		t.Fatalf("the fixture is not a publication nothing asked the forge to merge: %+v", state)
 	}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	build, err := docketerOverStore(docket, runs, rearmConfig()).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -246,7 +246,7 @@ func TestTheWatchHandsAnUnaskedPublicationBackForAFreshRun(t *testing.T) {
 	if stuckPublication(handedBack, docketedNow.Add(30*24*time.Hour), docketedTriage.StuckMergeAge.Duration()) {
 		t.Fatal("the handed-back publication would be docketed again on its age")
 	}
-	rebuilt, err := docketerOverStore(&memoryDocket{}, armed.runs, rearmConfig()).Build()
+	rebuilt, err := docketerOverStore(newStoreDocket(t), armed.runs, rearmConfig()).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -274,7 +274,7 @@ func TestAClosedUnaskedPublicationIsOfferedOnlyTheRerun(t *testing.T) {
 	if !stuckPublication(closed, docketedNow, docketedTriage.StuckMergeAge.Duration()) {
 		t.Fatal("a closed request nothing asked the forge to merge is not docketed")
 	}
-	if message := publicationMessage(closed); !strings.Contains(message, "closed it unmerged") || strings.Contains(message, "re-arm") {
+	if message := runstate.PublicationEntry(closed, docketedNow).Publication.Message; !strings.Contains(message, "closed it unmerged") || strings.Contains(message, "re-arm") {
 		t.Fatalf("docket message = %q, want the re-run alone offered", message)
 	}
 	if err := stoppageIsOver(closed, triage.Found{}); err != nil {

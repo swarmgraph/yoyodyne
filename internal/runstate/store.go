@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -884,6 +885,8 @@ func (s *Store) Create(state State) error {
 	// A record created already stopped writes its stop, and nothing a caller
 	// brings is taken for one (runstop.go).
 	state = state.withStopRecorded(stopHistory{})
+	// Nor is anything a caller brings taken for a decision on a stop.
+	state.StopDecisions = nil
 	if err := os.MkdirAll(s.root, 0o700); err != nil {
 		return fmt.Errorf("create run state directory: %w", err)
 	}
@@ -965,6 +968,8 @@ func (s *Store) save(state State, reserved bool) error {
 	// The stops are the store's to write too (runstop.go): the stored ones are
 	// kept, and a record that stops the run afresh adds one.
 	state = state.withStopRecorded(head.stops)
+	// So are the decisions on its stops, which only a narrow update adds to.
+	state.StopDecisions = slices.Clone(head.stopDecisions)
 	if err := s.writeState(state); err != nil {
 		return err
 	}

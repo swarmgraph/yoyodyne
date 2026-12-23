@@ -99,7 +99,7 @@ func TestAQueuedChangeThatMayNotStartIsNotBroughtUpToDate(t *testing.T) {
 				} else {
 					forge.Reading.Failing = []publish.FailedCheck{{Name: "go test", Paths: []string{"internal/elsewhere/elsewhere_test.go"}}}
 				}
-				fixture.docket = &memoryDocket{}
+				fixture.docket = newStoreDocket(t)
 				reconciler := fixture.sweep(t, forge, true)
 				reconciler.Drops = forge
 				reconciler.StuckMergeAge = stuckLimit
@@ -142,7 +142,7 @@ func TestAQueuedChangeThatMayNotStartIsNotBroughtUpToDate(t *testing.T) {
 					if len(forge.Withdrawn) != 0 || forge.HoldsQueuedMerge() == dropped || len(forge.MergeRequests()) != 1 {
 						t.Fatalf("after %s: withdrawn %v, queued %t; want the pull request as it was", pass.waited, forge.Withdrawn, forge.HoldsQueuedMerge())
 					}
-					if now := fixture.tracker.Record(); now.Notes != item.Notes || now.Blocked || now.Closed || len(fixture.docket.entries) != 0 {
+					if now := fixture.tracker.Record(); now.Notes != item.Notes || now.Blocked || now.Closed || len(fixture.docket.Entries()) != 0 {
 						t.Fatalf("after %s: the item was written to or handed on: %#v", pass.waited, now)
 					}
 					refusal.kept(maystart.UpdateQueued)

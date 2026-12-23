@@ -745,7 +745,7 @@ type queuedFixture struct {
 	landings LandingReporter
 	// docket is the triage docket the sweep dockets and settles publications on,
 	// where a test reads it; a fixture that sets none sweeps without one.
-	docket *memoryDocket
+	docket *storeDocket
 }
 
 func newQueuedFixture(t *testing.T) queuedFixture {

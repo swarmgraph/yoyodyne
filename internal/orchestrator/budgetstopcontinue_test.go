@@ -65,9 +65,14 @@ func TestARunWhoseReviewRanOutOfBudgetIsContinuedLikeASilentSession(t *testing.T
 	if parked.Phase != runstate.PhaseReviewing {
 		t.Fatalf("stopped at phase %s, want the review", parked.Phase)
 	}
+	// Every part of the harness reads the one real clock here, as in a running
+	// harness, and the sweep's grace is a nanosecond so it settles the stalled
+	// run at once. A sweep clock moved past the grace would date the stop after
+	// the docket's line about it and the run's later writes, and a line dated
+	// before the stop it is about reads as a stop from before stops were kept.
 	reconciler := Reconciler{
 		Tracker: tracker, Worktrees: newObserver(t, repository, worktreeRoot), Store: store, Docket: docketer,
-		Clock: &pausingClock{now: parked.UpdatedAt.Add(DefaultVanishedGrace)},
+		VanishedGrace: time.Nanosecond,
 	}
 	if results, err := reconciler.Reconcile(context.Background()); err != nil || len(results) != 1 || results[0].Action != ActionBlocked {
 		t.Fatalf("Reconcile() = %#v, %v; want the stopped run settled after the grace", results, err)
@@ -92,7 +97,7 @@ func TestARunWhoseReviewRanOutOfBudgetIsContinuedLikeASilentSession(t *testing.T
 	if err != nil || len(entries) != 1 || !entries[0].HarnessContinuesStall {
 		t.Fatalf("docket = %#v, %v; want the stop docketed as one the harness continues", entries, err)
 	}
-	if rendered := entries[0].Render(); !strings.Contains(rendered, "total budget ran out") || !strings.Contains(rendered, "Next mover: the harness") {
+	if rendered := openEntryOf(t, docketer, settled.RunID).Render(); !strings.Contains(rendered, "total budget ran out") || !strings.Contains(rendered, "Next mover: the harness") {
 		t.Fatalf("docket entry does not name the budget and the harness:\n%s", rendered)
 	}
 	countersBefore, err := store.Triage().Counters(tracker.Item.ID)
@@ -106,7 +111,7 @@ func TestARunWhoseReviewRanOutOfBudgetIsContinuedLikeASilentSession(t *testing.T
 	}
 	intake := newIntakeHoldStore(t)
 	continuer := StallContinuer{
-		Docket: docket, Redocket: docketer, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
+		Docket: docket, Runs: store, Intake: intake, Items: tracker, Worktrees: worktrees,
 		Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 		Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
 			return pipeline.Continue(ctx, workItemID, runID)

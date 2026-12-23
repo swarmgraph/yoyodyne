@@ -195,7 +195,13 @@
         "kept": true,
         "reason": "integration-policy",
         "step": "complete",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "integration-policy",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "complete"
+        }
       }
     ],
     "updated_at": "\u003ctime\u003e",

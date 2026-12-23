@@ -56,10 +56,20 @@ decision spends the item's re-run budget in the same write and authorizes exactl
 one re-run, so what has already been claimed is read back against what was
 decided. A stoppage nothing was decided about is refused, and so is one decided
 otherwise; an item whose decisions have all been carried out is refused too. A
-second stoppage needs a second decision — the counter is a total nothing clears,
-so neither it nor a decision about the first stoppage says anything about this
-one — which past the once-per-item cap is an escalation rather than a larger
-budget. It is refused, finally, unless the work item itself is one
+second stoppage needs a second decision — the counter is a total across the
+item's stoppages, so neither it nor a decision about the first stoppage says
+anything about this one — which past the once-per-item cap is an escalation
+rather than a larger budget. The one thing that lowers the counter is a re-run
+replaced before the harness started it: a later decision about the same stopped
+run gives that re-run back to the item, and a re-run decided again about the same
+run stands on what the first one spent rather than spending a second. Either
+way the new decision names the re-run it replaced, and with team mode on the
+return is recorded for the whole team. Whether the harness started it is read
+from the item's re-run claims: a claim taken since the decision and not given
+back means it started, and its re-run stays spent. The same replacement clears
+what the harness last found trying to carry the replaced decision out, such as a
+refusal for full developer slots, so status, the health check and the docket no
+longer show the item waiting on it. It is refused, finally, unless the work item itself is one
 a run may start on — open or blocked, with nothing it depends on outstanding.
 Blocked is deliberately among them: stopping the run blocked the item, and a
 status written when work stops and never rewritten when what stopped it clears is
@@ -204,10 +214,17 @@ that is gone. The fourth is `branch_swept_at`, written by the same sweep when it
 deletes a branch whose work the target provably carries; it earns the branch
 alone, and it is recorded because `Preserved()` asks `branch_removed` and nothing
 else — a deletion nothing wrote down leaves the run advertising a branch that is
-not there. A
-retirement the harness could not write onto that run is reported rather than
-swallowed: the artifacts are gone and its record still says otherwise, which is
-a thing to go and correct.
+not there. If the
+harness cannot write a retirement onto that run, the re-run reports it: the
+branch and worktree are gone, and the run's record still says they are there.
+You do not have to fix the record yourself. Every `yoyo reconcile` pass reads
+the re-run's own record, looks in the repository, and writes onto the stopped
+run whatever really is gone, naming the fresh run as the re-run would have. A
+write that still fails is printed as retired but not recorded, and is counted
+with the pass's other cleanups that keep failing. After three passes failing the
+same way it goes to the development manager, who decides it with
+`retry-cleanup` or `stop-cleanup`
+([deciding stopped work](../conversation/deciding-stopped-work.md)).
 
 The pull request the stopped run published is the third artifact, and it is
 retired at the same moment: once the fresh run has integrated, that request
@@ -278,8 +295,9 @@ the branch and recovery decision available for the development manager.
 
 **What it may hand the run is the grant the development manager already
 recorded**, and it spends nothing of its own. Deciding `repair` is what takes the
-item's grant — `repair_grant_attempts` rounds, truncated there to what the round
-cap had room for — so this reads that record for how many attempts it is worth
+item's grant — the attempts the decision states, or `repair_grant_attempts`
+where it states none, refused there where that is more than the item has left —
+so this reads that record for how many attempts it is worth
 and hands the run exactly that. Like a re-run, it takes the run and nothing else:
 the decision it carries out and the reasoning the run and the item record come
 from the durable triage record of the item that run was made for, and the
@@ -482,4 +500,7 @@ moves a cap and asks for nothing either — what it makes recordable is the
 decision it was for, and that decision is carried out as above. The budget is
 spent when the decision is recorded, which is the same order every counter here
 is written in — an attempt nobody took rather than one nobody counted — so a
-decision nobody acts on has still cost the item its budget.
+decision nobody acts on has still cost the item its budget. The one exception is
+a re-run that a later decision about the same stopped run replaces before the
+harness started it: its re-run is given back, and the same re-run decided again
+spends nothing more.

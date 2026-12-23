@@ -209,7 +209,13 @@
         "kept": false,
         "reason": "recording",
         "step": "complete",
-        "stopped_at": "\u003ctime\u003e"
+        "stopped_at": "\u003ctime\u003e",
+        "what_failed": {
+          "cause": "recording",
+          "item": "yoyodyne-task",
+          "kind": "none",
+          "step": "complete"
+        }
       }
     ],
     "target_branch": "main",

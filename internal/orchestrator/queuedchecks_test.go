@@ -194,7 +194,7 @@ func TestAQueuedHeadFailingACheckOnItsOwnChangeIsHandedBack(t *testing.T) {
 		Failing:  []publish.FailedCheck{{Name: "lint", Paths: []string{"feature.txt"}}},
 		BehindBy: 4,
 	}
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 
 	results, err := reconciler.Reconcile(context.Background())
@@ -245,7 +245,7 @@ func TestAQueuedHeadLevelWithItsTargetFailingAnUnrelatedCheckIsHandedBackOnTheFi
 		Failing: []publish.FailedCheck{{Name: "build", Paths: []string{"internal/backend/codex/codex_test.go"}}},
 		Passing: 2,
 	}
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 
 	results, err := reconciler.Reconcile(context.Background())
@@ -297,7 +297,7 @@ func TestAQueuedHeadWhoseJobTheForgeEndedIsRunAgainBeforeItIsHandedBack(t *testi
 	t.Parallel()
 
 	fixture, forge, _ := queuedOnProtectedTarget(t)
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	reconciler := fixture.sweep(t, forge, true)
 
 	for sweep := 1; sweep <= runstate.MaxCheckReruns; sweep++ {
@@ -366,7 +366,7 @@ func TestAFailedStepAnnotatedOnlyOnDotGithubIsNotRunAgain(t *testing.T) {
 		Failing: []publish.FailedCheck{{Name: "build", Paths: []string{".github"}, ID: 606, Conclusion: "failure"}},
 		Passing: 1,
 	}
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	results, err := fixture.sweep(t, forge, true).Reconcile(context.Background())
 	if err != nil {
 		t.Fatalf("Reconcile() error = %v", err)
@@ -415,7 +415,7 @@ func TestAJobTheForgeWillNotRunAgainIsHandedBackSayingSo(t *testing.T) {
 	fixture, forge, _ := queuedOnProtectedTarget(t)
 	forge.Reading = jobFailure(4215)
 	forge.RefuseRerun = errors.New("HTTP 403: Resource not accessible by integration")
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	results, err := fixture.sweep(t, forge, true).Reconcile(context.Background())
 	if err != nil {
 		t.Fatalf("Reconcile() error = %v", err)
@@ -453,20 +453,22 @@ func TestAStuckQueuedMergeIsDocketedWithItsChecks(t *testing.T) {
 		t.Fatalf("withdrawn = %v; a merge nothing will update is not withdrawn", forge.Withdrawn)
 	}
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOverStore(docket, fixture.store, docketConfig())
-	docketer.Clock = fixedClock{at: time.Now().Add(3 * time.Hour)}
+	later := time.Now().Add(3 * time.Hour)
+	docketer.Clock = fixedClock{at: later}
+	docket.At(func() time.Time { return later })
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	var entry triage.Entry
-	for _, docketed := range docket.entries {
+	for _, docketed := range docket.Entries() {
 		if docketed.Class == triage.ClassPublication {
 			entry = docketed
 		}
 	}
 	if entry.Publication == nil || !entry.Publication.MergeQueued {
-		t.Fatalf("docket = %#v, want the stuck queued merge docketed", docket.entries)
+		t.Fatalf("docket = %#v, want the stuck queued merge docketed", docket.Entries())
 	}
 	rendered := entry.Render()
 	for _, want := range []string{"the forge has its merge queued", "Checks: checks failing: go test (on internal/elsewhere/elsewhere_test.go, which this change does not touch)", "31 commit(s) behind main"} {

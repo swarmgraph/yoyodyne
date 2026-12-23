@@ -40,10 +40,11 @@ func TestAutomaticStallContinuationKeepsUncommittedWorkBeyondTheTailWhileDelayed
 			unfinished := filepath.Join(s.WorktreePath, "half-done.txt")
 			const content = "the developer got this far before its stream went silent\n"
 			writeSweepFile(t, unfinished, content)
-			docket := &memoryDocket{}
-			if _, err := docketerOver(nil, docket).RecordStoppedRun(s); err != nil {
-				t.Fatal(err)
-			}
+			// The fixture writes the stall's blocker after the save that recorded
+			// its stop, so the stall is put on the docket by the line an earlier
+			// build wrote for it.
+			docket := newStoreDocket(t).Over(store)
+			docket.RecordLine(lineAsAnEarlierBuildWroteIt(s))
 			tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: s.WorkItemID, Title: "Interrupted developer", Status: "blocked"}}
 			intake := newIntakeHoldStore(t)
 			starts := 0

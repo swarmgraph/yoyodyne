@@ -100,6 +100,30 @@ func (g WaitGroup) counted() string {
 // holds, before what stopped it.
 const stalledGroupSays = "are ready and nothing is choosing work: "
 
+// restartGroupSays opens the line of the items that wait while the watch
+// session restarts onto a new build, in place of stalledGroupSays: an ordinary
+// restart is a restart, not work nobody is choosing.
+const restartGroupSays = "are ready and held while the watch session restarts onto a new build: "
+
+// stallGroupSays is how the stall's group opens for the stall given.
+func stallGroupSays(stall Stall) string {
+	if stall.Reason == ReasonRedeploying {
+		return restartGroupSays
+	}
+	return stalledGroupSays
+}
+
+// withoutStallGroupSays is what the stall's group waits on with its opening
+// taken off, whichever opening it has.
+func withoutStallGroupSays(waitsOn string) string {
+	for _, opening := range []string{stalledGroupSays, restartGroupSays} {
+		if trimmed, found := strings.CutPrefix(waitsOn, opening); found {
+			return trimmed
+		}
+	}
+	return waitsOn
+}
+
 // agree makes a plural phrase's verb agree with a count of one: "wait on" is
 // "waits on", and "are" is "is".
 func agree(number int, phrase string) string {
@@ -209,7 +233,7 @@ func (w *waitGroups) shape(entry backlog.Entry, kind backlog.HoldKind) WaitGroup
 			ownership.KindHumanGate, ownership.Record{})
 	case backlog.HeldByStall:
 		return ownedGroup(WaitGroup{Kind: kind,
-			WaitsOn: stalledGroupSays + w.stall.Says,
+			WaitsOn: stallGroupSays(w.stall) + w.stall.Says,
 			Next:    stallNext(w.stall)},
 			ownership.KindStall, stallRecord(w.stall, w.held))
 	case backlog.HeldWaitingOn:

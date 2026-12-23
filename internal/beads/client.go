@@ -101,6 +101,10 @@ type WorkItem struct {
 	// and it is a different question from the executor: this one says the work is
 	// not to be started now, not that no run could start it.
 	Parking domain.WorkItemParking
+	// ParkedAt is when the harness wrote the parking the item carries, and the
+	// zero time where it is not parked or was parked before the moment was
+	// written beside the reason.
+	ParkedAt time.Time
 	// Placement is the Lead Product Manager's record that this item goes first
 	// among work of its own priority, and nil where she made none. It is read
 	// through PlacedFirst, which says whether it still orders the item.
@@ -177,6 +181,12 @@ const executorKey = "yoyodyne_executor"
 // item — rather than needing the tracker to forget a key.
 const parkedKey = "yoyodyne_parked"
 
+// parkedAtKey is when the parking under parkedKey was written, in RFC 3339 UTC.
+// It is written in the same invocation as every parking and every release, and
+// emptied with a release, so it always dates the parking the item carries. What
+// reads it says how long work has been held, which the reason alone cannot.
+const parkedAtKey = "yoyodyne_parked_at"
+
 // LandingKey is where the tracker records the revision the harness closed a
 // conversation-carried item on. It is metadata for the reason the parking is:
 // the sweep that closes reads it, and a reopen appends a note without touching
@@ -199,6 +209,13 @@ const (
 	originReportKey     = "yoyodyne_origin_report"
 	originReportedByKey = "yoyodyne_origin_reported_by"
 	originDirectiveKey  = "yoyodyne_origin_directive"
+	// The intake keys say an item was started from a message under an intake
+	// rule (domain.WorkItemOrigin.FromMessage). The message key is what a
+	// restarted harness searches for before it creates an item for a message a
+	// second time (ListFromIntakeMessage).
+	originIntakeRuleKey    = "yoyodyne_origin_intake_rule"
+	originIntakeCommitKey  = "yoyodyne_origin_intake_commit"
+	originIntakeMessageKey = "yoyodyne_origin_intake_message"
 )
 
 // originEntries is the metadata an origin is written as. A key whose value is
@@ -213,6 +230,10 @@ func originEntries(origin domain.WorkItemOrigin) map[string]string {
 		originReportKey:     strings.TrimSpace(origin.Report),
 		originReportedByKey: string(origin.ReportedBy),
 		originDirectiveKey:  strings.TrimSpace(origin.Directive),
+
+		originIntakeRuleKey:    strings.TrimSpace(origin.IntakeRule),
+		originIntakeCommitKey:  strings.TrimSpace(origin.IntakeRulesCommit),
+		originIntakeMessageKey: strings.TrimSpace(origin.IntakeMessage),
 	}
 	for key, value := range entries {
 		if value == "" {
@@ -232,18 +253,30 @@ func originIn(metadata map[string]json.RawMessage) domain.WorkItemOrigin {
 		Report:     metadataString(metadata, originReportKey),
 		ReportedBy: domain.AgentRole(metadataString(metadata, originReportedByKey)),
 		Directive:  metadataString(metadata, originDirectiveKey),
+
+		IntakeRule:        metadataString(metadata, originIntakeRuleKey),
+		IntakeRulesCommit: metadataString(metadata, originIntakeCommitKey),
+		IntakeMessage:     metadataString(metadata, originIntakeMessageKey),
 	}
 }
 
 // witnessValue is what the witness holds for one goal: the statement itself
-// where it fits, and a bare "1" where it does not. The bound is the one a goals
-// document is already held to, so anything a goal can actually be stated in is
-// carried whole; something longer is witnessed without its words rather than
-// stored truncated, because a statement cut in half is not the goal and would
-// be put back as if it were.
+// where it fits, the goal's identity alone where the statement is longer but
+// opens with one, and a bare "1" otherwise. The bound is the one a goal named
+// by its words is held to. A longer goal named by its identity is witnessed by
+// that identity, which is all an attribution needs to resolve and so all a
+// restoration has to put back; anything else longer is witnessed without its
+// words rather than stored truncated, because a statement cut in half is not
+// the goal and would be put back as if it were.
 func witnessValue(statement string) string {
 	trimmed := strings.TrimSpace(statement)
-	if trimmed == "" || len(trimmed) > goal.MaxStatementBytes {
+	if trimmed == "" {
+		return "1"
+	}
+	if len(trimmed) > goal.MaxStatementBytes {
+		if identity, _ := goal.SplitIdentity(trimmed); identity != "" {
+			return "[" + identity + "]"
+		}
 		return "1"
 	}
 	return trimmed
@@ -533,6 +566,8 @@ type Client struct {
 	Binary  string
 	Dir     string
 	Timeout time.Duration
+	// Now is the clock a parking is dated by (parkedAtKey); nil is time.Now.
+	Now func() time.Time
 	// readBack is how a claim confirms the clear of a stale blocked status. The
 	// zero value is the default bound; it is set only by this package's tests,
 	// which drive a clear that lands late and one that never lands without
@@ -866,6 +901,39 @@ func (c Client) ListUnfinished(ctx context.Context) ([]WorkItem, error) {
 	return items, err
 }
 
+// ListFromIntakeMessage reports every item, closed included, whose origin names
+// the intake message with this number. It is the search a restarted harness
+// makes before it creates an item for a message whose start it had decided and
+// not recorded as made (docs/designs/scheduled-message-intake.md, section 2):
+// one bd listing narrowed by the origin's metadata key, read as List reads
+// every status otherwise. TestIntakeMessageListingConformance pins the filter
+// against bd itself.
+func (c Client) ListFromIntakeMessage(ctx context.Context, number string) ([]WorkItem, error) {
+	number = strings.TrimSpace(number)
+	if !intakeNumberPattern.MatchString(number) {
+		return nil, fmt.Errorf("invalid intake message number %q", number)
+	}
+	items, err := c.listPatiently(ctx, []string{everyStatus, "--metadata-field=" + originIntakeMessageKey + "=" + number})
+	c.recordListing(ctx, err)
+	if err != nil {
+		return nil, err
+	}
+	// The listing is narrowed by bd; what it answers is read again here, so an
+	// older bd that ignored the filter could never make one message's search
+	// find every item.
+	var found []WorkItem
+	for _, item := range items {
+		if item.Origin.IntakeMessage == number {
+			found = append(found, item)
+		}
+	}
+	return found, nil
+}
+
+// intakeNumberPattern is an intake message's number: lower-case hex digits
+// (intake.MessageNumber), so it is safe on a bd command line.
+var intakeNumberPattern = regexp.MustCompile(`^[0-9a-f]{1,64}$`)
+
 // ListClosedSince reports the closed items bd last changed after since, which
 // is every item closed after it and every closed item edited after it. It is
 // read as List reads a status otherwise. bd compares the time it is given with
@@ -1085,6 +1153,7 @@ func (c Client) Create(ctx context.Context, item NewWorkItem) (WorkItem, error) 
 	}
 	if parking := item.Parking.Reason(); parking != "" {
 		entries[parkedKey] = parking
+		entries[parkedAtKey] = c.parkedAt(item.Parking)
 	}
 	if item.Origin.Known() {
 		for key, value := range originEntries(item.Origin.Trimmed()) {
@@ -1205,7 +1274,7 @@ func (c Client) Update(ctx context.Context, id string, change WorkItemChange) (W
 	// releasing are one write with one shape. What matters afterwards is what the
 	// item reads as, and both an absent key and an empty one read as unparked.
 	if change.Parking != nil {
-		args = append(args, "--set-metadata="+parkedKey+"="+change.Parking.Reason())
+		args = append(args, "--set-metadata="+parkedKey+"="+change.Parking.Reason(), "--set-metadata="+parkedAtKey+"="+c.parkedAt(*change.Parking))
 	}
 	if change.Placement != nil {
 		value, err := change.Placement.encode()
@@ -2222,7 +2291,7 @@ func (c Client) Reopen(ctx context.Context, id, reason string, parking domain.Wo
 	}
 	item, err := c.writeItem(ctx, id, func(item WorkItem) bool {
 		return statusAndNoteLanded(statusOpen, reason)(item) && item.Parking.Reason() == parking.Reason()
-	}, "update", id, "--status=open", "--append-notes="+reason, "--set-metadata="+parkedKey+"="+parking.Reason(), "--json")
+	}, "update", id, "--status=open", "--append-notes="+reason, "--set-metadata="+parkedKey+"="+parking.Reason(), "--set-metadata="+parkedAtKey+"="+c.parkedAt(parking), "--json")
 	if err != nil {
 		return WorkItem{}, err
 	}
@@ -2701,6 +2770,9 @@ func convertWorkItemIn(raw rawWorkItem, writerZone *time.Location) (WorkItem, er
 	}
 	item.Executor = executorIn(raw.Metadata)
 	item.Parking = parkingIn(raw.Metadata)
+	if item.Parking.Parked() {
+		item.ParkedAt, _ = time.Parse(time.RFC3339, metadataString(raw.Metadata, parkedAtKey))
+	}
 	item.Placement = placementIn(raw.Metadata)
 	item.PassFirst = passFirstIn(raw.Metadata)
 	item.Landing = metadataString(raw.Metadata, LandingKey)
@@ -2717,6 +2789,19 @@ func convertWorkItemIn(raw rawWorkItem, writerZone *time.Location) (WorkItem, er
 
 // metadataString reads one string-valued metadata key, trimmed, and nothing
 // for a key that is absent or is not a string.
+// parkedAt is the value parkedAtKey takes with a parking: now, for a parking,
+// and nothing, for a release.
+func (c Client) parkedAt(parking domain.WorkItemParking) string {
+	if !parking.Parked() {
+		return ""
+	}
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	return now().UTC().Format(time.RFC3339)
+}
+
 func metadataString(metadata map[string]json.RawMessage, key string) string {
 	raw, present := metadata[key]
 	if !present {

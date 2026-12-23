@@ -78,6 +78,24 @@ func (s Standing) RenderBanner() string {
 // the harness stands underneath it. Saying it twice in one message is repetition
 // rather than emphasis, and every other caller wants Render.
 func (s Standing) RenderLines() string {
+	return s.RenderLinesWithQuestions(nil)
+}
+
+// RenderLinesWithQuestions is RenderLines with questions about intake messages
+// that a query reserved for the operator (questions: person) counted on the
+// needs-a-human line and listed under "Yours to decide", after his other
+// entries. It is for `yoyo status` at his own terminal where Slack is not in
+// use, which is the second of the two ways section 7 of the scheduled message
+// intake design lets a question's source link and the AI reader's line reach
+// him; the first is the direct message (internal/slack/intakequestion.go).
+//
+// Each question is one entry the caller has already rendered, in the shape
+// renderWaiting gives an entry. The standing never holds them, so nothing that
+// reads a standing — a channel message, a role's briefing, the dashboard —
+// can carry them, and they are printed exactly as given: they never pass
+// through Cite, which would put a work item's state inside a link a sender
+// chose. With no question this is RenderLines, character for character.
+func (s Standing) RenderLinesWithQuestions(questions []string) string {
 	var rendered strings.Builder
 	rendered.WriteString(s.renderRunning())
 	rendered.WriteString(s.renderLeftProcesses())
@@ -89,8 +107,13 @@ func (s Standing) RenderLines() string {
 	rendered.WriteString(s.renderTeamBranchUpdates())
 	rendered.WriteString(s.renderWorking())
 	rendered.WriteString(s.renderNotStartable())
-	rendered.WriteString(s.renderNeedsHuman())
-	return s.Titles.Cite(rendered.String())
+	head, rest := s.needsHumanParts(len(questions))
+	rendered.WriteString(head)
+	if len(questions) == 0 {
+		rendered.WriteString(rest)
+		return s.Titles.Cite(rendered.String())
+	}
+	return s.Titles.Cite(rendered.String()) + indent(strings.Join(questions, "")) + s.Titles.Cite(rest)
 }
 
 // RenderBrief is the same four lines with the queues counted and not listed, and
@@ -736,8 +759,18 @@ func (s Standing) renderDocumentWaits() string {
 // under their role's head, so each is printed once and none under the first
 // (ownership.Answer.NeedsHand).
 func (s Standing) renderNeedsHuman() string {
-	if s.NeedsHumanProblem != "" && len(s.NeedsHuman) == 0 {
-		return unreadable("Needs a human", s.NeedsHumanProblem)
+	head, rest := s.needsHumanParts(0)
+	return head + rest
+}
+
+// needsHumanParts is the needs-a-human line split where the operator's
+// questions about intake messages go (RenderLinesWithQuestions): head is the
+// line's head and his entries under "Yours to decide", and rest is everything
+// after them. questions is how many such questions the caller lists between
+// the two; they are counted as his, on the line and under his head.
+func (s Standing) needsHumanParts(questions int) (string, string) {
+	if s.NeedsHumanProblem != "" && len(s.NeedsHuman) == 0 && questions == 0 {
+		return unreadable("Needs a human", s.NeedsHumanProblem), ""
 	}
 	byMover := map[Mover][]Attention{}
 	order := Movers()
@@ -769,22 +802,23 @@ func (s Standing) renderNeedsHuman() string {
 		}
 		byMover[waiting.Mover] = append(byMover[waiting.Mover], waiting)
 	}
-	var rendered strings.Builder
+	var head, rendered strings.Builder
+	yours := len(operator) + questions
 	switch {
-	case len(operator) == 0 && len(hand) == 0:
-		rendered.WriteString("Needs a human: nothing\n")
+	case yours == 0 && len(hand) == 0:
+		head.WriteString("Needs a human: nothing\n")
 	case len(hand) == 0:
-		fmt.Fprintf(&rendered, "Needs a human (%d):\n", len(operator))
+		fmt.Fprintf(&head, "Needs a human (%d):\n", yours)
 	default:
-		fmt.Fprintf(&rendered, "Needs a human (%d, and %s, counted as the harness's missing capability):\n",
-			len(operator), handCounted(len(hand)))
+		fmt.Fprintf(&head, "Needs a human (%d, and %s, counted as the harness's missing capability):\n",
+			yours, handCounted(len(hand)))
 	}
-	if len(operator) > 0 || len(hand) > 0 {
-		if len(operator) == 0 {
-			rendered.WriteString("  " + YoursToDecide + ": nothing\n")
+	if yours > 0 || len(hand) > 0 {
+		if yours == 0 {
+			head.WriteString("  " + YoursToDecide + ": nothing\n")
 		} else {
-			fmt.Fprintf(&rendered, "  %s (%d):\n", YoursToDecide, len(operator))
-			rendered.WriteString(indent(renderWaiting(operator)))
+			fmt.Fprintf(&head, "  %s (%d):\n", YoursToDecide, yours)
+			head.WriteString(indent(renderWaiting(operator)))
 		}
 		if len(hand) > 0 {
 			fmt.Fprintf(&rendered, "  %s (%d), each the harness's missing capability rather than yours to decide:\n", NeedsYourHand, len(hand))
@@ -816,7 +850,7 @@ func (s Standing) renderNeedsHuman() string {
 			fmt.Fprintf(&rendered, "  %s — %s\n", waiting.CitedWhat(), BlockedNoStepSays)
 		}
 	}
-	return rendered.String()
+	return head.String(), rendered.String()
 }
 
 // The two heads under the needs-a-human line, worded once here so the

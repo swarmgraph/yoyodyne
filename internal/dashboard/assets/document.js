@@ -2,7 +2,9 @@
 // the Design Documents page's tree links to: hold the token, read
 // /api/documents/<id> with it, and show the document's header and its text
 // with the commit they were read at, in one of two views
-// (docs/designs/documents-pass-what-is-shown.md, Formatted and Raw).
+// (docs/designs/documents-pass-what-is-shown.md, Formatted and Raw). Under
+// its heading, above both views, a line links to the document's parent, or
+// says in words why there is no parent to link to.
 //
 // Formatted is the text as headings, lists, tables, code and links, and is
 // what the page opens on; Raw is the text exactly as written. The switch
@@ -29,6 +31,10 @@
 (function () {
   "use strict";
 
+  // The address this page and its readings sit under (page-address.js).
+  // A document's page is documents/<id>, one folder below it.
+  var root = pageAddress.root(window.location && window.location.pathname, 1);
+
   var storageKey = "yoyo-dashboard-token";
 
   var page = document.getElementById("page");
@@ -38,7 +44,7 @@
   var switchToken = document.getElementById("switch-token");
 
   // The id is the last part of this page's own address.
-  var id = decodeURIComponent(window.location.pathname.replace(/^\/documents\//, ""));
+  var id = decodeURIComponent(window.location.pathname.slice(window.location.pathname.lastIndexOf("/") + 1));
 
   function text(element, words) {
     document.getElementById(element).textContent = words;
@@ -94,7 +100,7 @@
   function read(current) {
     switchToken.removeAttribute("hidden");
     show("loading");
-    fetch("/api/documents/" + encodeURIComponent(id), {
+    fetch(root + "api/documents/" + encodeURIComponent(id), {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
     })
@@ -136,12 +142,35 @@
     text("document-heading", reading.title + " (" + reading.kind + ")");
     text("document-where", reading.path + ", as the target branch holds it at commit " +
       String(reading.commit).slice(0, 12) + ", the commit the Design Documents page was read at.");
-    text("document-header", reading.header || "This file has no header the harness can read, so all of it is shown below.");
+    drawParent(reading.parent || {});
+    text("document-header", reading.header ||"This file has no header the harness can read, so all of it is shown below.");
     text("document-text", reading.text);
     formatted = format(reading);
     show("ready");
     setView(wanted(), false);
     toHeading();
+  }
+
+  // drawParent fills the line under the document's heading, above both views:
+  // a link to the parent's page in this same tab where the parent is in the
+  // tree, and otherwise the plain words the reading gives for why there is
+  // none (readmodel.DocumentParent).
+  function drawParent(parent) {
+    var line = document.getElementById("document-parent");
+    while (line.firstChild) {
+      line.removeChild(line.firstChild);
+    }
+    if (parent.address) {
+      line.appendChild(document.createTextNode("Part of: "));
+      var a = document.createElement("a");
+      a.setAttribute("href", pageAddress.under(root, parent.address));
+      a.textContent = parent.title || parent.id;
+      line.appendChild(a);
+      line.setAttribute("data-parent", "linked");
+      return;
+    }
+    line.textContent = parent.says || "The dashboard's reading does not say what this document's parent is.";
+    line.setAttribute("data-parent", "none");
   }
 
   // The two views.
@@ -386,7 +415,7 @@
     if (!address) {
       return null;
     }
-    return { href: address + fragment, outside: false };
+    return { href: pageAddress.under(root, address) + fragment, outside: false };
   }
 
   // link is the element a link token opens: an a where it leads somewhere the

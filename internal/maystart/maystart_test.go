@@ -124,7 +124,7 @@ func TestEveryRule(t *testing.T) {
 	unknown := answers{CouldNotTell, CouldNotTell}
 	cases := []driven{
 		{"unmet goal review", GoalReview(), false, out},
-		{"message reading", MessageReading(), false, out},
+		{"message reading", MessageReading(), false, answers{May, May}},
 		{"document check after a landing", DocumentCheckAfterLanding(), false, out},
 		{"document check by another path", Start{path: MessagesForWork, what: documentCheck}, false, unknown},
 		{"document check of a document answering a member", DocumentCheckOf(epicScope, []string{member}, nil), false, in},
@@ -238,6 +238,33 @@ func TestAnItemTheOperatorAddsMayThenStart(t *testing.T) {
 	must(t, record, err)
 	if got := Decide(root, product, start); !got.MayStart() {
 		t.Fatalf("after it is added: %+v", got)
+	}
+}
+
+// With epic mode on, a configured query is read with an epic open or none, and
+// the item a message admits is in no epic, so rule 5 refuses its run naming the
+// open epics, until the operator adds it (docs/designs/epic-mode-design.md,
+// section 2, rule 10).
+func TestAnItemAMessageAdmitsWaitsOutsideTheEpics(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	on(t, root)
+	if got := Decide(root, product, MessageReading()); !got.MayStart() {
+		t.Fatalf("reading a configured query with an epic open: %+v", got)
+	}
+	admitted := "yoyodyne-intake1"
+	got := Decide(root, product, Run(ReadyWork, admitted))
+	if got.Answer != MayNot || !got.Outside || len(got.Open) != 1 || got.Open[0] != openEpicID || !strings.Contains(got.Why, admitted) {
+		t.Fatalf("a run of the admitted item: %+v, want it refused as outside, naming %s", got, openEpicID)
+	}
+	record, err := operatorAt(t, root).Add(openEpicID, admitted, at)
+	must(t, record, err)
+	if got := Decide(root, product, Run(ReadyWork, admitted)); !got.MayStart() {
+		t.Fatalf("once added: %+v", got)
+	}
+	end(t, root, openEpicID)
+	if got := Decide(root, product, MessageReading()); !got.MayStart() {
+		t.Fatalf("reading a configured query with no epic open: %+v", got)
 	}
 }
 

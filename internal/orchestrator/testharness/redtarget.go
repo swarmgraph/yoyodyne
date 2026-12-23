@@ -39,7 +39,7 @@ func RedTargetSweep(t *testing.T, filer *orchestratortest.RecordingFiler) (Queue
 	}
 	forge := &orchestratortest.CheckedForge{Forge: fixture.Forge}
 	forge.Reading = RedTargetReading()
-	fixture.Docket = &MemoryDocket{}
+	fixture.Docket = NewStoreDocket(t)
 	reconciler := fixture.Sweep(t, forge, true)
 	logs := &orchestratortest.JobLogs{Tail: "--- FAIL: TestAdoption (0.01s)\n    adoption_test.go:12: bd is not installed"}
 	reconciler.Filer = filer

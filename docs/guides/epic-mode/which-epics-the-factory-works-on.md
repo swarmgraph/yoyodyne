@@ -146,7 +146,8 @@ the Lead Product Manager, the development manager or the architect starts only
 while a named epic is open, and then only because something waits on that role:
 a step `yoyo status` names as owed by it in an open epic, a report waiting on it
 that names an item of an open epic (one waiting on a program manager that does
-goes to the Lead Product Manager), a critical report waiting on it, an
+goes to the Lead Product Manager), a critical report waiting on it, a question about an intake message
+waiting on the Lead Product Manager, for her, an
 architect's design or ruling that landed naming build pieces, for the Lead Product
 Manager, feedback left after an epic was delivered, for the Lead Product
 Manager, while another epic is still being worked, an item of an open epic the
@@ -184,7 +185,12 @@ Sending back is refused, with nothing changed, where the work never moved up,
 where nothing of an open epic about the item waits on anyone, or where no enabled
 recurring task wakes that role, because work sent there would wait on nobody.
 Parking or releasing the item changes none of this: the count is kept on the
-epic's work in `epic-wakes.json`, not on the item. Some of the steps
+epic's work in `epic-wakes.json`, not on the item. Where the open epics' work is
+held only by parked items and developer slots have had nothing to start for
+`execution.goal_review_idle_after`, the factory has stalled on them, and that
+stall wakes the Lead Product Manager as an event of its own, once for each
+stretch of idleness and set of parked items, naming each item with its parking
+reason and when it was parked ([reading where things stand](../reading-where-things-stand.md)). Some of the steps
 status names come from records of their own rather than from the members' runs:
 a member with neither a description nor acceptance criteria wakes the Lead
 Product Manager; a follow-up about a member that has fallen due wakes the role
@@ -219,8 +225,14 @@ product's state directory) keeps for each the events it was sent, how many turns
 it took and how large what its sessions started from was, so the saving can be
 measured. Turning epic mode off brings the passes by the clock and the
 architect's needs-design passes back. A pass
-already begun takes all its turns. The review of unmet goals and the reading of outside
-messages do not start at all. The quick check of the documents a landing
+already begun takes all its turns. The review of unmet goals does not start at all.
+Each query in the intake section of your configuration is still read on its own
+schedule, whether or not an epic is open, because you wrote it there; the intake
+hold, the intake brake and the daily limits apply as always, and a record of the
+named epics that cannot be read stops the reading, saying why. An item a message
+admits is in no epic, so it starts nothing until you add it with `yoyo epic add`
+or turn epic mode off, and it is listed with the other work outside the open
+epics. What the reading costs is intake's own and is charged to no epic. The quick check of the documents a landing
 touched, and the scheduled document pass, start only for a document inside an
 open epic, one that answers an open epic or a member of one or covers code such
 a member touches; every other document stays listed as behind the code
@@ -249,6 +261,17 @@ or that a restart interrupted, asks first, so such a run waits the same way, and
 so does one put back to be brought up to date with its target branch. A watching
 `yoyo work` session, or whatever was carrying the run, goes on with the same run
 once its item is added or joins, or epic mode is turned off, when a developer slot is free.
+
+Such a waiting run holds back no member of an open epic over the files they
+would both change. The scheduler starts the member anyway, and the member's
+recorded reason for being chosen names the waiting run and the file they share.
+The member usually lands first, and the waiting run, once it may go on, finds
+its target branch moved when it comes to land: its change is brought up to date
+with the member's, checked again and reviewed again before it lands, as any
+change is whose target moved. `yoyo status` says, on the line for the waiting
+run, each unfinished member it shares files with, the epic it is in, which
+files, and the command that adds the waiting item to that epic, so you can
+choose to let it go on sooner.
 
 - A run that resolves a conflict with the team's branch waits the same way. The
   update asks about it at each check, and no further round is spent. If either
@@ -330,13 +353,21 @@ The conversation that wrote the document is told which answer you gave the next
 time the harness looks at the named epics, once; one mid-turn then is told at
 the next look.
 
-For a product that has named one, `yoyo status` says the mode under its four
-lines, and `yoyo status --json` carries the same under `standing.epics`. With
-epic mode on it also says:
+`yoyo status` says the mode under its four lines, and `yoyo status --json`
+carries the same under `standing.epics`, with the sentence itself in
+`mode_says`. A product that never named an epic is in goal mode and says `Mode:
+goal mode; epic mode is off, so the factory works the whole backlog in priority
+order`, as one that turned epic mode off does. The dashboard's main page says
+the same sentence in its header, from the same reading. With epic mode on
+status also says:
 
 - how many ways of starting work do not ask yet, where there are any;
-- each open epic, with how many of its recorded items are done, running, ready
-  and waiting, and [where it stands](#where-a-named-epic-stands);
+- each open epic, with how many of its recorded items there are, how many are
+  open, and how many are done, running, ready and waiting, such as `5 members,
+  2 open: 3 done, 1 running, 1 ready, 0 waiting`, and
+  [where it stands](#where-a-named-epic-stands). The dashboard's header names
+  each open epic with the same counts, linking to the same lines of where it
+  stands;
 - each epic you ended and have not named again, with whether it was delivered first;
 - how many unfinished items outside the open epics were admitted from a report filed
   during one of them. Each such report names the epic, and the items start nothing;

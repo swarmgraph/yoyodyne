@@ -342,7 +342,7 @@ var trackerActionArguments = map[string][]string{
 	actionRepair:         {"state", "depends_on", "goal"},
 	actionClose:          {"delivered_by"},
 	actionRetire:         {},
-	actionTriage:         {"run", "decision", "budget", "superseded_by", "waits_on", "to", "operator_reason", "credential", "hand", "pull_request", "feedback"},
+	actionTriage:         {"run", "decision", "stop", "attempts", "budget", "superseded_by", "waits_on", "to", "operator_reason", "credential", "hand", "pull_request", "feedback"},
 	actionInFlight:       {"decision", "superseded_by"},
 	actionHandle:         {"report", "requests", "needs", "person_only", "operator_reason", "credential", "missing_capability", "hand"},
 	actionBrake:          {"decision"},
@@ -357,6 +357,8 @@ var trackerActionArguments = map[string][]string{
 	actionAgree:          {"document", "revision", "item_changed"},
 	actionOperatorRaised: {"decision", "turn", "words"},
 	actionSendBack:       {},
+	actionIntakeTest:     {"message", "question"},
+	actionIntakeAnswer:   {"message", "decision", "rule"},
 }
 
 // trackerCapabilities is which authority each operation belongs to. It is the
@@ -437,6 +439,11 @@ var trackerCapabilities = map[string]capability.Capability{
 	// admitting and retiring work are, and it is the Lead Product Manager's alone,
 	// so it has no lane-scoped name.
 	actionGrant: capability.BacklogAdmit,
+	// Testing and answering a question about an intake message is judging
+	// whether it falls under the intake rules, which say what work may enter
+	// the backlog: admission, held by the Lead Product Manager, who owns them.
+	actionIntakeTest:   capability.BacklogAdmit,
+	actionIntakeAnswer: capability.BacklogAdmit,
 	// The agreement note is the one write the architect has on an item, and it
 	// is a capability of its own so holding it grants no other tracker write.
 	actionAgree: capability.WorkItemAgreementNote,
@@ -489,7 +496,7 @@ var trackerActionNames = []string{
 	actionReprioritize, actionPark, actionUnpark, actionPlace, actionUnplace, actionPutFirst, actionDropFirst, actionLink, actionUnlink, actionRepair,
 	actionClose, actionRetire, actionInFlight, actionTriage, actionHandle, actionBrake, actionKeepVersion, actionWithdraw,
 	actionDirective, actionAmendment, actionQueue, actionHeldDocument, actionTeamConflict, actionGrant, actionAgree, actionOperatorRaised,
-	actionSendBack,
+	actionSendBack, actionIntakeTest, actionIntakeAnswer,
 }
 
 // providerPathClause is what every role that writes an item's text is told
@@ -636,6 +643,13 @@ type TrackerAction struct {
 	// Proposal names the undecided proposal a withdrawal takes back, exactly as
 	// it was listed, and is taken by a withdrawal and by nothing else.
 	Proposal string `json:"proposal,omitempty"`
+	// IntakeMessage, IntakeQuestion and IntakeRule are taken by intake.test and
+	// intake.answer and by nothing else: the intake message's number, the
+	// question a test asks, to be answered yes or no, and the rule an answer starts
+	// (intakequestion.go).
+	IntakeMessage  string `json:"message,omitempty"`
+	IntakeQuestion string `json:"question,omitempty"`
+	IntakeRule     string `json:"rule,omitempty"`
 	// Entry names the merge queue entry a "queue" action releases, exactly as
 	// the status shows it (mqe-...), and is taken by that action and by nothing
 	// else.
@@ -783,6 +797,17 @@ type TrackerAction struct {
 	// taken by that decision and by nothing else.
 	PullRequest int    `json:"pull_request,omitempty"`
 	Feedback    string `json:"feedback,omitempty"`
+	// Stop names the stop a triage decision answers and how the run stood when
+	// the entry was read, copied from the entry: the stop's attempt and time, and
+	// the run's status and step. A decision on a run whose record keeps a stop is
+	// refused without it, and refused saying the state moved where the run has
+	// stopped again or its status or step changed since
+	// (runstate.Store.CheckStopDecision).
+	Stop *runstate.StopBinding `json:"stop,omitempty"`
+	// Attempts is how many attempts a repair grants, on a "repair" and nothing
+	// else. Left out, the grant is the size the project configures. A grant
+	// larger than the item has left is refused, naming what is left.
+	Attempts int `json:"attempts,omitempty"`
 	// Reason is why this is being done. It is required on everything that
 	// changes something: the operator reads the queue afterwards and is owed the
 	// reasoning, not only the edit.
@@ -1309,6 +1334,12 @@ func (a TrackerAction) validateSubject() error {
 			return errors.New("amendment does not take an id; it names the proposed change it decides in \"amendment\", and a proposed change is not a work item")
 		}
 		return nil
+	case a.Action == actionIntakeTest || a.Action == actionIntakeAnswer:
+		// A message is not a work item: it names the message by its number.
+		if id != "" {
+			return fmt.Errorf("%s does not take an id; it names the intake message in \"message\", and a message is not a work item", a.Action)
+		}
+		return nil
 	case a.Action == actionHeldDocument:
 		if id != "" {
 			return errors.New("held_document does not take an id; it names the held document it decides in \"document\", and a document is not a work item")
@@ -1346,7 +1377,8 @@ func (a TrackerAction) actsOnExistingItem() bool {
 		return false
 	}
 	switch a.Action {
-	case actionCreate, actionSurvey, actionHandle, actionBrake, actionWithdraw, actionDirective, actionAmendment, actionHeldDocument:
+	case actionCreate, actionSurvey, actionHandle, actionBrake, actionWithdraw, actionDirective, actionAmendment, actionHeldDocument,
+		actionIntakeTest, actionIntakeAnswer:
 		return false
 	default:
 		return true
@@ -1526,6 +1558,8 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.grantProblems()...)
 	case actionInFlight:
 		problems = append(problems, a.inFlightProblems()...)
+	case actionIntakeTest, actionIntakeAnswer:
+		problems = append(problems, a.intakeProblems()...)
 	case actionHandle:
 		switch reported := strings.TrimSpace(a.Report); {
 		case reported == "":
@@ -1813,6 +1847,12 @@ func (a TrackerAction) arguments() []string {
 	if strings.TrimSpace(a.WaitsOn) != "" {
 		carried = append(carried, "waits_on")
 	}
+	if a.Stop != nil {
+		carried = append(carried, "stop")
+	}
+	if a.Attempts != 0 {
+		carried = append(carried, "attempts")
+	}
 	if a.PullRequest != 0 {
 		carried = append(carried, "pull_request")
 	}
@@ -1848,6 +1888,15 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(string(a.Hand)) != "" {
 		carried = append(carried, "hand")
+	}
+	if strings.TrimSpace(a.IntakeMessage) != "" {
+		carried = append(carried, "message")
+	}
+	if strings.TrimSpace(a.IntakeQuestion) != "" {
+		carried = append(carried, "question")
+	}
+	if strings.TrimSpace(a.IntakeRule) != "" {
+		carried = append(carried, "rule")
 	}
 	return carried
 }
@@ -2085,7 +2134,12 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 		outcome.Failure = refusal
 		return
 	}
-	if outcome.Action.readsTargetFirst() && !outcome.Action.tiesClosed() {
+	// Clearing a kept change is the one triage decision that is meaningful only
+	// on a closed item, which is when the harness carries it out, so it is not
+	// refused for the item being closed (runstate.Store.CheckStopDecision
+	// refuses it on an open one).
+	clearsKeptChange := outcome.Action.Action == actionTriage && strings.TrimSpace(outcome.Action.Decision) == decisionRetireKeptChange
+	if outcome.Action.readsTargetFirst() && !outcome.Action.tiesClosed() && !clearsKeptChange {
 		if refusal := refuseWhenClosed(outcome.Action.Action, strings.TrimSpace(outcome.Action.ID), outcome.TargetStatus); refusal != "" {
 			outcome.Failure = refusal
 			return
@@ -2481,6 +2535,9 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		// the words the survey uses, because the label is what a seat watches for
 		// and the operator reads this line rather than the item.
 		labelled := labelsLabel(created.Labels)
+		// Words on a conflict-surface line that the scheduler does not read are
+		// named to the role that wrote them; see ignoredSurfaceClause.
+		gating += ignoredSurfaceClause(authored.Title, authored.Description)
 		if priority != nil {
 			outcome.applied("%s at priority %d: %s%s%s%s%s%s",
 				creation.applied(created.ID), *priority, singleLine(created.Title, maxSurveyTitleBytes), labelled, parked, from, answering, gating)
@@ -2543,7 +2600,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.fail(err)
 			return
 		}
-		outcome.applied("updated %s: %s", id, strings.Join(action.arguments(), ", "))
+		outcome.applied("updated %s: %s%s", id, strings.Join(action.arguments(), ", "), ignoredSurfaceClause(change.Title, change.Description))
 	case actionLabel:
 		// The label and the reason are written together, for the reason a parking's
 		// are: the label is what a filter reads and the note is what somebody
@@ -2726,6 +2783,8 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		s.carryOutTriage(ctx, outcome)
 	case actionInFlight:
 		s.carryOutInFlightDecision(ctx, outcome)
+	case actionIntakeTest, actionIntakeAnswer:
+		s.carryOutIntakeQuestion(ctx, outcome)
 	case actionHandle:
 		s.recordReportHandling(ctx, outcome)
 	case actionBrake:

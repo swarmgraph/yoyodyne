@@ -246,8 +246,9 @@ repair that would run the check again on that candidate is refused as
 candidate, or parking it. A new candidate starts the bounds again. A check that
 exits with a failure is never run again by any of this. So is one whose
 worktree somebody has been in, or whose change is gone: the refusal is written
-onto the run (`check_stage_continuation_refused`), the item is told, and the
-stoppage is docketed again for her, and the harness does not ask again.
+onto the run (`check_stage_continuation_refused`), the item is told, the
+stoppage stays open on her list, listed from the run's record, now as hers to
+decide, and the harness does not ask again.
 
 **While the checks run, the bound is what `yoyo status` shows.** A run in its
 checks says where the stage stands in place of the bare phase — how much of the

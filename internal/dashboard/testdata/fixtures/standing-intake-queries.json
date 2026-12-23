@@ -1,0 +1,55 @@
+{
+  "observed_at": "2026-09-19T14:05:09Z",
+  "capacity_blocked": {
+    "runs": [],
+    "conversations": []
+  },
+  "running": [],
+  "working": [],
+  "not_startable": [],
+  "admitted": 0,
+  "awaiting_decision": 0,
+  "awaiting_carry_out": 0,
+  "needs_human": [],
+  "reports": {
+    "collected": 0,
+    "unhandled": 0
+  },
+  "startable": 0,
+  "admitted_items": [],
+  "startable_items": [],
+  "intake_queries": {
+    "queries": [
+      {
+        "query": "ideas",
+        "messages": 0,
+        "says": "not switched on yet; 0 message(s) recorded"
+      },
+      {
+        "query": "slack-bugs",
+        "read_up_to": "2026-09-19T13:50:00Z",
+        "messages": 12,
+        "ignored": 2,
+        "started": 4,
+        "ended_ignored": 5,
+        "could_not_start": 1,
+        "waiting": 2,
+        "unread": 1,
+        "skipped_minutes": 3,
+        "questions_for_operator": 1,
+        "says": "read up to 2026-09-19 06:50 PDT; 12 message(s) recorded; ended: 4 started work, 5 ignored, 1 could not start; 2 of them ignored because the sender is not listed; 2 waiting (1 to be read, 1 with a question open); 3 minute(s) skipped as too large to read; 1 question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself; `yoyo intake list` names them and `yoyo intake answer` answers one"
+      }
+    ]
+  },
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ],
+  "report_groups": []
+}

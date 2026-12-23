@@ -43,6 +43,9 @@ type Rules struct {
 	Branch string `json:"branch"`
 	Commit string `json:"commit"`
 	Parsed
+	// Goals is the recorded goals each rule's goal was checked against, which
+	// is also what an item started under a rule names its goal from.
+	Goals goal.Set `json:"-"`
 }
 
 // Read reads the rules document as the target branch holds it now, and never
@@ -86,5 +89,6 @@ func Read(ctx context.Context, repository Repository, request Request) (Rules, e
 		return rules, nil
 	}
 	rules.Parsed = Parse(file.Content, request.Goals)
+	rules.Goals = request.Goals
 	return rules, nil
 }

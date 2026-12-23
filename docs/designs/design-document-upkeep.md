@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: ede6a2ab81869028d3b0b30ff20bf3c3c946373c
+checked_at: 3fd588adcb87dbdfd4367edf3bff65615918151c
 built: partly built
 parent: documents
 status: active
-revision: 18
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-17T06:52:44.359276Z
-    reason: 'Reviewer''s note on yoyodyne-iv8p: section 5 said each writing turn is handed the document whole. After that change, a document over 64 KiB is handed the part found untrue and one section of it is revised per turn; one that cannot be revised so is left for the architect. Read from the change at commit b589a925, which is not yet on main (bd834da9), and matches the corrected guide keeping-documents-true.md. Only this section changes.'
+    at: 2026-12-23T01:27:26.213884Z
+    reason: 'Report 582c8249 (for the item on how epic-scope questions are sent, yoyodyne-dx0i5): the question to the operator about a document epic mode keeps waiting names no work item, so Slack posts nothing for it and the direct message marked for it in internal/slack/feed.go never goes out. It waits on him while he is never told. This rules where it appears: posted in a thread of its own and sent directly once, for every report marked to go to him directly, with his answer said in the same thread.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 20
     by: harness
-    at: 2026-12-17T06:52:44.359276Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6311, for document-6311.1 under the automatic approval policy
+    at: 2026-12-23T01:27:26.213884Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6641, for document-6641.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -175,10 +175,10 @@ The run is the architect's: what it writes is recorded under the architect, and 
 
 **The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost, and so does the command that writes one document. The run checks the budget before each document and stops when what is left would not cover the larger of that document's last upkeep cost or one dollar. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
 
-**The weekly header landing.** Once a week, the first scheduled run of the week makes one landing that moves `checked_at` in every document whose record says still true at a later commit. It is one document landing for the whole week.
+**The weekly header landing.** Once a week, the first scheduled run of the week makes one landing that brings document headers up to date: it moves `checked_at` in every document whose record says still true at a later commit, writes a `built` value into a header that has none where an upkeep turn found the value, and rewrites a "Part of" line that no longer matches the chain of parents. It is one document landing for the whole week.
 
-- **The harness's own write, not a role's.** It changes only that one header field in each file. It starts from no conversation, needs no confirmation, adds no entry to any document's revision log, and is recorded in the harness's record of document checks with each file and the commit it moved to.
-- **Still reviewed.** It goes through the route for landing documents and runs the document checks. Its reviewer is told that only `checked_at` may change, and refuses the landing if anything else did.
+- **The harness's own write, not a role's.** In each file it makes only those three edits, and each only where the landing names it for that file. It starts from no conversation and needs no confirmation. It is not a revision of any document: it does not raise `revision`, and it adds no entry to any document's revision log or approvals, so what the documents rule says each revision write raises is untouched by it. It is recorded in the harness's record of document checks with each file and the commit it moved to.
+- **Still reviewed.** It goes through the route for landing documents and runs the document checks. Before any check runs, the harness refuses a change that does anything to a file beyond those edits, and its reviewer is told that only those three edits may change and refuses the landing if anything else did.
 - **Handed back.** Every header stays as it was. The record of document checks still says what was checked when, so nothing is lost, and the next week's landing tries again.
 
 **Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing. For large documents: raising the 64 KiB a turn is handed, because the limit is what keeps a turn on the standard model within its window, and the largest designs would outgrow any fixed figure; and revising every untrue part in one turn, because a document has one waiting revision at a time, and one section per landing keeps each revision small enough to review against the part the check named.
@@ -230,6 +230,7 @@ Documents confirmed before epic mode began, or before this was built, that are n
 - **Shown.** Status carries a line, Documents kept waiting for the epics, listing up to ten, each with its title, the role that wrote it, the day it was confirmed, and who has to act next; past ten it gives the count. Who has to act next is the role that wrote it, such as the architect, until that role's first pass after the wake below ends, and after that it reads waiting on you. Once the operator has answered keep it, the line reads kept until epic mode ends, by your answer, and names nobody to act. The Design Documents page shows the same list as its own group above needs update, every state a word. To do so the page reads the harness's record of waiting documents and its record of the operator's answers (below) beside the headers and main's history; it still changes nothing and spends nothing.
 - **Its writer woken once.** The first time the harness finds a document kept waiting, it wakes the role that wrote it, naming the document by identifier and title and listing the members as the refusal does. The wake is recorded on the document's waiting record, so a restart never repeats it. The role then ties it, withdraws it, or leaves it.
 - **Put to the operator once.** If the writer's first pass after the wake ends with the document still waiting, the operator is asked one question, put the way the epic mode design puts its question about an item that did not join: the title, who wrote it and when, that it serves none of the open epics, and whether to let it land now or keep it until epic mode ends. Epic mode is a hold he placed, so lifting it for one document is his; nothing else about the document is put to him.
+- **Where the question appears.** The question waits on him and holds a document back, so it is never left in the durable record alone. In Slack it is posted to the channel as a message of its own, in a thread of its own for that document, because it names no work item, and it is sent to the operators directly once, as the other questions epic mode puts to him are. The same holds for every report the harness marks to be sent to the operators directly: being so marked means it is posted in the channel whether or not it names a work item, and the direct message goes with that post. A report that names no work item is never kept to the record for that reason alone. When he answers, the answer is said in the same thread. Rejected: leaving the question to status alone, which he reads only when he chooses to look; and putting it in the Lead Product Manager's thread, which would have her pass on a decision that is his.
 
 Because writes outside the epics are now refused, this list only ever holds documents written before, and it empties as they land or are withdrawn.
 

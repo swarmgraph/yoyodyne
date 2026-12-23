@@ -22,11 +22,16 @@ package intake
 // the next run carries on from where it stopped, so a busy hour or days of
 // catching up move forward with nobody changing anything.
 //
+// A query whose source can return only its newest messages names a count in
+// place of the window's two arguments, and the harness keeps the window itself
+// (newest.go).
+//
 // The arguments the harness fills with a window's start and end are times
-// written in RFC 3339, in UTC, to the second.
+// written in the query's time_format: RFC 3339 in UTC to the second by
+// default, or whole seconds since 1970 (windowTime).
 //
 // No provider is called here at all: what is written down waits for the
-// message reader, which is a later piece of the design. A message from a
+// message reader (reader.go). A message from a
 // sender the query does not list is ignored here, before any reader could see
 // it, and its text is written nowhere.
 
@@ -111,8 +116,13 @@ type Result struct {
 	Calls            int
 	// Messages is how many messages this run recorded for the first time.
 	Messages int
-	// Skipped is the minutes this run skipped as too large to read.
+	// Skipped is the minutes this run skipped as too large to read, and, for a
+	// source that returns only its newest messages, the windows it skipped
+	// because the newest message alone was too large.
 	Skipped []Window
+	// Missed is the stretches whose messages may have been missed because the
+	// source returned only its newest messages.
+	Missed []Window
 	// Reason says, in words, why it failed or what it found.
 	Reason string
 }
@@ -228,6 +238,10 @@ func (q *queryRun) do(ctx context.Context, now time.Time) {
 		q.fail(FailureCall, err.Error())
 		return
 	}
+	if q.query.Newest() {
+		q.readNewest(ctx, caller, now)
+		return
+	}
 	readUpTo := q.standing.ReadUpTo
 	size := q.standing.NextWindow
 	if size <= 0 {
@@ -297,12 +311,22 @@ func (q *queryRun) do(ctx context.Context, now time.Time) {
 // call asks for one window. A call that failed was already tried once more by
 // the call path where a read could be; ok is false when the run has failed.
 func (q *queryRun) call(ctx context.Context, caller mcpcall.Caller, window Window) (mcpcall.Answer, bool) {
-	arguments := make(map[string]any, len(q.query.Arguments)+2)
+	return q.callFilled(ctx, caller, map[string]any{
+		q.query.SinceArgument: windowTime(window.From, q.query.Format()),
+		q.query.UntilArgument: windowTime(window.Until, q.query.Format()),
+	})
+}
+
+// callFilled makes one call with the query's literal arguments and the ones
+// the harness fills in.
+func (q *queryRun) callFilled(ctx context.Context, caller mcpcall.Caller, filled map[string]any) (mcpcall.Answer, bool) {
+	arguments := make(map[string]any, len(q.query.Arguments)+len(filled))
 	for argument, value := range q.query.Arguments {
 		arguments[argument] = value
 	}
-	arguments[q.query.SinceArgument] = window.From.UTC().Format(time.RFC3339)
-	arguments[q.query.UntilArgument] = window.Until.UTC().Format(time.RFC3339)
+	for argument, value := range filled {
+		arguments[argument] = value
+	}
 	encoded, err := json.Marshal(arguments)
 	if err != nil {
 		q.fail(FailureCall, "the query's arguments could not be written as JSON: "+err.Error())

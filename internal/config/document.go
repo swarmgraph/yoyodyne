@@ -46,6 +46,8 @@ type configDocument struct {
 	Intake *intakeDocument `yaml:"intake"`
 	// Documents is merged key by key, as product is.
 	Documents *documentsDocument `yaml:"documents"`
+	// Release replaces an inherited section entirely (release.go).
+	Release *releaseDocument `yaml:"release"`
 	// ReviewThreads replaces an inherited section entirely, for the same reason:
 	// a thread assembled half from one layer and half from another is one nobody
 	// declared.

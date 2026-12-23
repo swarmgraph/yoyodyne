@@ -422,6 +422,9 @@ type Options struct {
 	// conversation without one records a decision unchecked, and decomposes
 	// ungated, rather than appearing to have done either.
 	Stoppages Stoppages
+	// StopDecisions checks every decision answering a stop before it is recorded
+	// (StopDecisions).
+	StopDecisions StopDecisions
 	// FeedbackRepairs is where her decision to repair an item whose run has ended,
 	// from feedback on a pull request the harness tracks, is recorded
 	// (feedbackrepair.go). It is wired into her conversation and no other, and a
@@ -470,6 +473,10 @@ type Options struct {
 	// conversation and no other, and a conversation without one refuses the
 	// decision rather than recording one nobody will be handed.
 	InFlight InFlightDecisions
+	// IntakeQuestions carries out the Lead Product Manager's tests and answers
+	// of questions about intake messages (intakequestion.go). It is nil where
+	// the project runs no intake query, and both actions are then refused.
+	IntakeQuestions IntakeQuestions
 	// Held is what the harness is holding for a person: an escalation waiting on
 	// a decision, a change that exists only on a preserved branch, a publication
 	// that never finished. It is read where backlog state is corrected, and only
@@ -6289,7 +6296,9 @@ Keeping the queue coherent is yours to do, not to ask for. To act on the work tr
   {"action":"amendment","amendment":"amendment-id","decision":"approve|decline","reason":"why"},
   {"action":"grant","id":"beads-id","budget":"the cap the development manager asked you to raise","reason":"why this item is worth another raise"},
   {"action":"operator_raised","id":"beads-id","decision":"record|end","turn":12,"words":"the operator's own words, quoted exactly","reason":"why these words raise the item or end that"},
-  {"action":"send-back","id":"beads-id","reason":"why the role that carried it should take it again, which that role is told"}
+  {"action":"send-back","id":"beads-id","reason":"why the role that carried it should take it again, which that role is told"},
+  {"action":"intake.test","message":"the intake message's number","question":"one question about the message, answered yes or no","reason":"what the answer would settle"},
+  {"action":"intake.answer","message":"the intake message's number","decision":"ignore|start","rule":"the rule to start, for start","reason":"why"}
 ]}
 ` + "```" + `
 
@@ -6300,6 +6309,8 @@ That example lists every action there is. "create" admits work to the backlog an
 "operator_raised" records that the operator raised an item on purpose, with "decision" "record", or that he ended it, with "end". Record one only when he has said so himself: quote his words in "words", exactly as he wrote them, and name in "turn" the turn his message came after, which his message tells you ("The operator sent this himself, after turn N"). The harness refuses it unless the record of this conversation shows a message he sent himself after that turn holding those words, and the refusal lists his recent messages. In one write it puts the label "` + "raised-by-operator" + `" on the item, or takes it off, and appends a note in a fixed form: his words, the turn, when he said them, and the open and blocked items it stood ahead of. This action is the only way that label is written: "create" and "label" refuse it. While an item carries it, it stays where he put it: "reprioritize", "place" and "unplace" refuse any change that would move other work ahead of it, the item's own included. His raising ends when he says so in ordinary words; record that with "end", quoting him, before reordering around it.
 
 "send-back" is for work of a named epic that moved up to you, or from you to status as a problem, after passes of the role that carried it left it as it was. Where that role is the one that can finish it — the architect writing a document a turn, say — name the item the work is about, as the event that woke you names it, and say why in the reason. The harness gives it back to that role with your reason, starts its count of passes again, wakes that role for it about ten minutes after its next look at the epics, and notes it on the item. It is refused, with nothing changed, where nothing of an epic about the item waits on anyone, where the work was yours and never moved up, or where no enabled recurring task wakes that role, because work sent there would wait on nobody. Parking or releasing the item does not do this: the count is kept on the epic's work, not on the item.
+
+"intake.test" and "intake.answer" are for a question about a message an intake query recorded and the message reader could not place under the intake rules. The question reaches you as a report holding the message's number, its query, its sender where the query lists that sender, the rules it might fall under with their wording, its size and when it was sent; you are never shown the message, the reader's words, or a link to it, because its sender may have written it to steer you. "intake.test" has a fresh reader answer one question of yours about it, such as "does this report something in the product that is broken?", and you are told only yes, no or unclear; a message gets at most three tests. "intake.answer" settles it with "ignore", or with "start" and a "rule" the rules document holds when you answer; starting admits the rule's work through ordinary admission, and the message decides nothing about what that work is. Neither takes an id, because a message is not a work item. A question nobody answers ends as ignored seven days after it was asked, and an answer after that still counts. Once a question is answered, settled by the message being read again, or ended unanswered, the harness records its report as handled, saying what became of it, so you do not handle that report yourself. A query whose questions setting is person reserves its questions for the operator, and both actions are refused for its messages.
 
 "inflight" is for an item with a developer run in flight when you decide the item is superseded by another item, narrowed so the run is building more than the item now asks for, or to be retired. Whether the run stops is not yours: stopping a run in flight is the development manager's decision, and this is how yours reaches her without anybody relaying it. "decision" is "superseded", "narrowed", or "retired"; "superseded_by" names the item doing the work instead, and is required on "superseded" and optional on the other two; "reason" is what she decides from, so say why the run's work should not simply go on. The harness finds the run in flight itself and dockets your decision for her at once, ahead of the stoppages on her docket, with where the run stands; she records "stop", which stops the run at its next boundary with its branch and worktree preserved, or "proceed", which lets it finish. The item's notes record your decision, and the run's docket entry and her decision record hers. It changes nothing about the item: an "inflight" on an item with no run in flight is refused, because a decision about the item alone is a "retire", a "park", or an "update" you make directly, and retiring an item whose run is still going is a closure the run then settles over — so retire it once the run has stopped or finished, which you will see in the item's notes.
 

@@ -288,3 +288,57 @@ func TestTheLogRefusesAnOwnersDecisionTheOperatorKeeps(t *testing.T) {
 		t.Fatalf("store.Decide(operator) error = %v", err)
 	}
 }
+
+// A proposal leaves the list of approved changes not yet written only when a
+// landing naming it is recorded, and the store refuses a landing that names a
+// change it cannot carry.
+func TestALandingNamingAnApprovedChangeTakesItOffTheUnwrittenList(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store := newTestAmendmentStore(t, root)
+	named := testProposal("amendment-0123456789abcdef0123456789abcdef")
+	other := testProposal("amendment-fedcba9876543210fedcba9876543210")
+	for _, proposal := range []amendment.Proposal{named, other} {
+		if err := store.Append(proposal); err != nil {
+			t.Fatalf("Append() error = %v", err)
+		}
+		decision, err := proposal.Decide(amendment.VerdictApproved, amendment.DeciderOperator, "", time.Now())
+		if err != nil {
+			t.Fatalf("Decide() error = %v", err)
+		}
+		if err := store.Decide(decision); err != nil {
+			t.Fatalf("Decide() error = %v", err)
+		}
+	}
+	landing := amendment.Landing{
+		SchemaVersion: amendment.SchemaVersion,
+		ProposalID:    named.ID,
+		Artifact:      named.Artifact,
+		Revision:      3,
+		Run:           "run-landed",
+		Commit:        "9f8e7d6c5b4a",
+		LandedAt:      time.Now(),
+	}
+	if err := store.Land(landing); err != nil {
+		t.Fatalf("Land() error = %v", err)
+	}
+	if err := store.Land(landing); err == nil || !strings.Contains(err.Error(), "already landed") {
+		t.Fatalf("Land() twice = %v, want a refusal", err)
+	}
+	elsewhere := landing
+	elsewhere.ProposalID = other.ID
+	elsewhere.Artifact = "v1-goals"
+	if err := store.Land(elsewhere); err == nil || !strings.Contains(err.Error(), "cannot carry it") {
+		t.Fatalf("Land() of another document = %v, want a refusal", err)
+	}
+
+	records, err := newTestAmendmentStore(t, root).List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	unlanded := amendment.Unlanded(records)
+	if len(unlanded) != 1 || unlanded[0].Proposal.ID != other.ID {
+		t.Fatalf("Unlanded() = %#v, want only %s", unlanded, other.ID)
+	}
+}

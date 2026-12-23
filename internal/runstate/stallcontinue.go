@@ -162,3 +162,39 @@ func (s State) ReadoptedSays() string {
 	}
 	return fmt.Sprintf("%s, before it went on to the %s phase it stalled in", readopted, s.Phase)
 }
+
+// StopLeftByStallContinuation is the stop a run's record kept, under the
+// reason of an earlier stall, only because the harness's continuation of that
+// stall did not clear the stop reason, together with that continuation.
+//
+// Builds before continuedAfterStall cleared the reason left it on the run
+// going again, so a run that then finished approved or landed was read by the
+// store as stopped once more, at the moment it finished, with the stall's
+// reason (withStopRecorded). That stop is the run's latest, it carries the
+// same reason as the stop the continuation answered, the continuation falls
+// between the two, and the run as it now stands succeeded with no blocker and
+// with its change approved or landed, still naming that reason. A run whose
+// latest stop is anything else, a second stall included, is a genuine stop and
+// reports nothing.
+func (s State) StopLeftByStallContinuation() (RunStop, RepairContinuation, bool) {
+	count := len(s.Stops)
+	if count < 2 || s.CompletedAt == nil || s.Status != StatusSucceeded || strings.TrimSpace(s.Blocker) != "" {
+		return RunStop{}, RepairContinuation{}, false
+	}
+	if s.Integration == nil && s.ReviewDecision != ReviewApprove {
+		return RunStop{}, RepairContinuation{}, false
+	}
+	latest, answered := s.Stops[count-1], s.Stops[count-2]
+	if !latest.StoppedAt.Equal(*s.CompletedAt) || latest.Reason != answered.Reason || s.StopClass != latest.Reason {
+		return RunStop{}, RepairContinuation{}, false
+	}
+	for _, continuation := range s.RepairContinuations {
+		if !continuation.ByHarness || !continuation.Stall {
+			continue
+		}
+		if !continuation.ContinuedAt.Before(answered.StoppedAt) && continuation.ContinuedAt.Before(latest.StoppedAt) {
+			return latest, continuation, true
+		}
+	}
+	return RunStop{}, RepairContinuation{}, false
+}

@@ -153,19 +153,10 @@ func stuckMergeCause(removal publish.QueueRemoval, unread string, number int, ta
 }
 
 // dropReplayRefusal says why a repair cannot bring a run's change up to date
-// onto its target, and nothing where it can: its approved change landed through
-// an open pull request whose branch, worktree, approval and developer session
-// the run still has, with a resumption left to spend (unreplayable).
+// onto its target, and nothing where it can (runstate.State.DropReplayRefusal,
+// which the list's offer of a repair reads too).
 func dropReplayRefusal(state runstate.State) string {
-	switch {
-	case state.Integration == nil:
-		return "its record carries no approved change awaiting the merge"
-	case state.PullRequest == nil:
-		return "its record names no pull request"
-	case state.PullRequest.Closed():
-		return fmt.Sprintf("pull request %d is closed", state.PullRequest.Number)
-	}
-	return unreplayable(state)
+	return state.DropReplayRefusal()
 }
 
 // replaysDroppedMerge reports a repair decided on a run whose approved change
@@ -180,7 +171,7 @@ func replaysDroppedMerge(prior runstate.State, found triage.Found) bool {
 	// A merge withdrawn over a check failing on the change itself is the
 	// change's failure, not a race: replaying it would queue the same red change
 	// again. Its own refusal names the supported alternative (oldForgeRepairAlternative).
-	if oldForgeRepairAlternative(prior) != nil || (prior.PullRequest != nil && prior.PullRequest.Checks != nil && prior.PullRequest.Checks.ChangeFails()) {
+	if oldForgeRepairAlternative(prior) != nil || prior.ForgeChecksFailTheChange() {
 		return false
 	}
 	if found.Unknown || !found.BranchThere || !found.WorktreeThere {

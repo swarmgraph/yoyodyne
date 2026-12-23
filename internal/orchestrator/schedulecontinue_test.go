@@ -376,13 +376,3 @@ func TestAPullDoesNotContinueAPausedRunSomebodyStopped(t *testing.T) {
 		t.Fatalf("the stopped run's change is not where it was left: %v", err)
 	}
 }
-
-// A paused run the pass could not read for continuing is said on the pass,
-// not only in its JSON.
-func TestAContinuationProblemIsSaidOnThePass(t *testing.T) {
-	t.Parallel()
-	rendered := Schedule{ContinuationProblem: "read what yoyodyne-task waits on: the tracker did not answer"}.Render()
-	if !strings.Contains(rendered, "was not continued: read what yoyodyne-task waits on") {
-		t.Fatalf("the pass reads:\n%s\nwant the continuation problem said", rendered)
-	}
-}

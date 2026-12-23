@@ -13,17 +13,19 @@ package orchestrator
 // landed since by another run. Nothing closed those, so the forge's list of open
 // publications filled with copies nobody would ever merge.
 //
-// So the docket takes in both. A document run that is still its conversation's
-// latest word on the document is taken in too once it has stood stopped for the
-// configured stuck-merge age, because a conversation that has not offered it
-// again by then is not going to: that is the same age past which an unmerged
-// publication is somebody's to decide. Each is entered as a stopped run naming
-// the document and its pull request, and the two decisions that answer it are
-// retrying it and retiring it (documentdecision.go).
+// So the development manager's list takes in both. A document run that is still
+// its conversation's latest word on the document is taken in too once it has
+// stood stopped for the configured stuck-merge age, because a conversation that
+// has not offered it again by then is not going to: that is the same age past
+// which an unmerged publication is somebody's to decide. Each is listed from its
+// run record as a stopped run naming the document and its pull request
+// (runstate's DocumentMayBeListed and unlinedDocuments), and no docket line is
+// written for one; a line written before that is still read. What the other
+// copies of the document say is joined on here (joinDocuments), and the two
+// decisions that answer it are retrying it and retiring it (documentdecision.go).
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -100,30 +102,10 @@ func documentCopiesOf(recorded []runstate.State) documentCopies {
 	return copies
 }
 
-// docketable reports a document run that is the development manager's to
-// decide: see the top of this file.
-func (c documentCopies) docketable(state runstate.State, now time.Time, stuckMergeAge time.Duration) bool {
-	if !state.DocumentDecidable() {
-		return false
-	}
-	if documentHandedOver(state) {
-		return true
-	}
-	if !openDocumentPublication(state) {
-		return false
-	}
-	if !c.latest[state.RunID] || c.landedSince(state) != nil {
-		return true
-	}
-	return stuckMergeAge > 0 && now.Sub(stoppedAt(state)) >= stuckMergeAge
-}
-
 // openDocumentPublication reports a document run whose pull request is still
-// open as far as its record says.
+// open as far as its record says (runstate.OpenDocumentPublication).
 func openDocumentPublication(state runstate.State) bool {
-	published := state.PullRequest
-	return published != nil && published.Number > 0 && !published.Merged && stillOpen(*published) &&
-		published.Superseded == "" && published.HandedBack == nil
+	return runstate.OpenDocumentPublication(state)
 }
 
 // landedSince is the latest run that landed the same document after this one
@@ -184,20 +166,6 @@ func (c documentCopies) document(state runstate.State) *triage.Document {
 		}
 	}
 	return document
-}
-
-// documentEntry is the stopped-run entry of a document run the development
-// manager decides about.
-func (d Docketer) documentEntry(state runstate.State, now time.Time, copies documentCopies) (triage.Entry, error) {
-	entry, err := d.stoppedRunEntryCarrying(state, now, d.look(state), "")
-	if err != nil {
-		return triage.Entry{}, err
-	}
-	entry.Document = copies.document(state)
-	if err := entry.Validate(); err != nil {
-		return triage.Entry{}, fmt.Errorf("docket the stopped document run %s: %w", state.RunID, err)
-	}
-	return entry, nil
 }
 
 // joinDocuments puts what the recorded runs now say about each document onto

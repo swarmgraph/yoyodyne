@@ -855,13 +855,92 @@ func TestAGoalTooLongToNameOnAWorkItemIsReportedRatherThanOffered(t *testing.T) 
 	root := newRepository(t)
 	write(t, root, "docs/product/goals/v1-goals.md", goalsDocument(strings.Repeat("a", MaxStatementBytes+1)))
 	set := Collect(root, setOf(recorded("v1-goals", artifact.KindGoals, artifact.StatusActive, "docs/product/goals/v1-goals.md")))
-	// Collecting it would offer an attribution that is refused every time it is
-	// used, which reads as the harness disagreeing with itself.
+	// A goal with no identity is named by its words, and words this long do not
+	// fit where a goal is named. Collecting it would offer an attribution that is
+	// refused every time it is used, which reads as the harness disagreeing with
+	// itself.
 	if len(set.Goals) != 0 || len(set.Problems) != 1 {
 		t.Fatalf("set = %#v", set)
 	}
-	if !strings.Contains(set.Problems[0].Reason, "limit is") {
+	if reason := set.Problems[0].Reason; !strings.Contains(reason, "limit is") || !strings.Contains(reason, "carries no identity") {
 		t.Fatalf("problem = %v", set.Problems[0])
+	}
+}
+
+// directorGoal is a goal over MaxStatementBytes that carries an identity, the
+// shape the director goals document states its one goal in.
+var directorGoal = "One person can run several separate factories on one machine through one director. " +
+	strings.Repeat("It shows the state of all of them in one place and tells the operator when one stops. ", 5)
+
+func TestAGoalWithAnIdentityIsReadWhateverTheLengthOfItsWords(t *testing.T) {
+	t.Parallel()
+
+	if len(directorGoal) <= MaxStatementBytes {
+		t.Fatalf("the goal is %d bytes, and has to be over %d to test anything", len(directorGoal), MaxStatementBytes)
+	}
+	set := setWithGoals(t, "[director] "+directorGoal)
+	if len(set.Goals) != 1 || set.Goals[0].Identity != "director" || set.Goals[0].Statement != strings.TrimSpace(directorGoal) {
+		t.Fatalf("goals = %#v", set.Goals)
+	}
+	// Work names it by its identity, alone or with the words beside it, which is
+	// what the harness writes onto the item and reads back.
+	for _, named := range []string{"[director]", "[director] " + directorGoal} {
+		if attribution := set.Attribute(named); !attribution.Resolved() || attribution.Goal.Identity != "director" {
+			t.Fatalf("Attribute(%.40q) = %#v", named, attribution)
+		}
+	}
+	note := set.NoteFor("[director]")
+	named, found := NamedIn("Admitted.\n\n" + note)
+	if !found || !set.Attribute(named).Resolved() {
+		t.Fatalf("the note %q written for the goal does not resolve when read back", note)
+	}
+}
+
+func TestAGoalsDocumentStatingAGoalWorkCannotNameIsRefusedWhenItIsWritten(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("Words nobody can name a goal by. ", 15)
+	if err := CheckDocument(goalsDocument("[director] " + directorGoal)); err != nil {
+		t.Fatalf("CheckDocument() refused a long goal that carries an identity: %v", err)
+	}
+	err := CheckDocument(goalsDocument("[short] A short goal.", long))
+	if err == nil || !strings.Contains(err.Error(), "carries no identity") || !strings.Contains(err.Error(), "Words nobody can name") {
+		t.Fatalf("CheckDocument() = %v, want the unnameable goal named and why", err)
+	}
+
+	// The refusal is the store's, on every way a goals document is written:
+	// creating one and amending one.
+	root := newRepository(t)
+	write(t, root, "docs/product/brief.md", frontmatter("brief", "brief", "Product brief", nil)+"\n# Brief\n")
+	store := artifact.Store{RepositoryRoot: root, Homes: []string{goalsHome}, KindHomes: map[artifact.Kind]string{artifact.KindGoals: goalsHome}}
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	draft := artifact.Draft{ID: "director-goals", Kind: artifact.KindGoals, Title: "Director goals", Supports: []string{"brief"}, Directory: "docs/product", Reason: "records the goal"}
+	draft.Body = goalsDocument(long)
+	if _, err := store.Create(domain.RoleProductManager, draft, now); err == nil || !strings.Contains(err.Error(), "carries no identity") {
+		t.Fatalf("Create() = %v, want the unnameable goal refused", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "product", "director-goals.md")); !os.IsNotExist(err) {
+		t.Fatalf("the refused document was written anyway: %v", err)
+	}
+	draft.Body = goalsDocument("[director] " + directorGoal)
+	if _, err := store.Create(domain.RoleProductManager, draft, now); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	body := goalsDocument("[director] "+directorGoal, long)
+	if _, err := store.Amend(domain.RoleProductManager, "director-goals", artifact.Amendment{Body: &body, Reason: "adds a goal"}, now); err == nil || !strings.Contains(err.Error(), "carries no identity") {
+		t.Fatalf("Amend() = %v, want the unnameable goal refused", err)
+	}
+	revision := artifact.Write{Action: artifact.WriteRevise, ID: "director-goals", Body: body, Reason: "adds a goal"}
+	if err := store.CheckWrite(domain.RoleProductManager, revision); err == nil || !strings.Contains(err.Error(), "carries no identity") {
+		t.Fatalf("CheckWrite() = %v, want the unnameable goal refused before anybody is asked", err)
+	}
+
+	artifacts, err := store.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if set := Collect(root, artifacts); !set.Attribute("[director]").Resolved() {
+		t.Fatalf("the goal the stored document states does not resolve by its identity: %#v", set)
 	}
 }
 

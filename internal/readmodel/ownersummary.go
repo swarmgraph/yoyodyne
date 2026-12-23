@@ -603,7 +603,7 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 	var mine, theirs, noStep []Attention
 	for _, waiting := range standing.NeedsHuman {
 		switch {
-		case waiting.Kind == AttentionHeldWork && groupsRead:
+		case waiting.Kind == AttentionHeldWork && groupsRead && waiting.parkedStall() == nil:
 			continue
 		case waiting.NamesYouWithoutStep():
 			// It offers him nothing he can do, so it is a fault in the

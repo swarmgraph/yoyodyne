@@ -18,13 +18,17 @@
         <span id="read-ago"></span>
         <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
+      <div id="factory-mode" class="factory-mode" hidden>
+        <p id="factory-mode-says" class="factory-mode-says"></p>
+        <ul id="factory-epics" class="factory-epics" aria-label="The open epics" hidden></ul>
+      </div>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>
-        <a class="page-link" href="/backlog">The backlog over time</a>
+        <a class="page-link" href="backlog">The backlog over time</a>
         ·
-        <a class="page-link" href="/delivery">How the work ships</a>
+        <a class="page-link" href="delivery">How the work ships</a>
         ·
-        <a class="page-link" href="/documents">Design Documents</a>
+        <a class="page-link" href="documents">Design Documents</a>
         <span id="documents-due"></span>
       </p>
       <p class="switch-token">
@@ -590,8 +594,10 @@
             </div>
           </div>
         </section>
+        <div id="epic-progress" class="epic-progress" aria-label="Where each open epic stands" hidden></div>
       </div>
     </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>

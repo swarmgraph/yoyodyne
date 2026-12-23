@@ -64,7 +64,7 @@ func TestARerunRecordedAfterARepairClosedTheEntryIsAttemptedAtTheNextPull(t *tes
 		triageDecided(runstate.TriageDecisionRepair, docketedRunID), 1, docketedNow, laterCaps); err != nil {
 		t.Fatalf("GrantRepair() error = %v", err)
 	}
-	harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
+	harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
 	if _, err := harness.runs.Triage().RecordRerun(context.Background(), docketedItem,
 		triageDecided(runstate.TriageDecisionRerun, docketedRunID), docketedNow.Add(time.Hour), laterCaps); err != nil {
 		t.Fatalf("RecordRerun() error = %v", err)

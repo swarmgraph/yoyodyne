@@ -84,10 +84,7 @@ func TestAnEscalatedRunRecordsThePullRequestItLeftOnTheForge(t *testing.T) {
 	forge := &orchestratortest.Forge{Remote: remote}
 	provider := orchestratortest.RoleBackend(writeFeature, escalateVerdict)
 	pipeline, store := newPublishingPipeline(t, repository, tracker, provider, forge, []string{"exit 0"})
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	docket := docketOverRuns(t, store)
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Record().Item.ID)
@@ -117,7 +114,7 @@ func TestAnEscalatedRunRecordsThePullRequestItLeftOnTheForge(t *testing.T) {
 	}
 	// The entry is what the development manager reads before deciding, and the
 	// request is an artifact of the run exactly as its branch is.
-	entry := onlyDocketed(t, docket)
+	entry := onlyDocketed(t, pipeline.Docket, docket)
 	if entry.Class != triage.ClassEscalation {
 		t.Fatalf("entry class = %q, want the reviewer's escalation", entry.Class)
 	}
@@ -399,7 +396,7 @@ func TestAPromotionWithoutARequestIsDocketedAndCountedBeforeReconcileRuns(t *tes
 	t.Parallel()
 
 	fixture := newQueuedFixture(t)
-	fixture.docket = &memoryDocket{}
+	fixture.docket = newStoreDocket(t)
 	outcome := fixture.run(t)
 	lost := loseThePublication(t, fixture)
 
@@ -413,8 +410,9 @@ func TestAPromotionWithoutARequestIsDocketedAndCountedBeforeReconcileRuns(t *tes
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if build.Added != 1 {
-		t.Fatalf("docket build = %#v, want the requestless publication docketed", build)
+	// It is listed from the run's record, with no line written for it.
+	if build.Added != 0 || len(publicationLines(t, fixture.docket)) != 0 {
+		t.Fatalf("docket build = %#v, want the requestless publication listed with no line written", build)
 	}
 	entries, _ := fixture.docket.List()
 	if len(entries) != 1 || entries[0].Class != triage.ClassPublication || entries[0].Key != triage.Key(triage.ClassPublication, pipelineRunID) {
@@ -443,19 +441,17 @@ func TestAPromotionWithoutARequestIsDocketedAndCountedBeforeReconcileRuns(t *tes
 	if again, err := docketerOverStore(fixture.docket, fixture.store, docketConfig()).Build(); err != nil || again.Added != 0 {
 		t.Fatalf("docket build after recovery = %#v, %v; want nothing added beside the entry the run already has", again, err)
 	}
-	// The forge merges, the settlement finishes the publication, and the entry
-	// closes with it: nothing about the publication is outstanding any more.
+	// The forge merges and the settlement finishes the publication on the run's
+	// record, which takes the entry off the list: it was listed from that record,
+	// and nothing about the publication is outstanding any more.
 	fixture.forge.PerformQueuedMerge(t)
 	results := fixture.reconcile(t)
 	if len(results) != 1 || results[0].Action != ActionCompleted || results[0].DocketProblem != "" {
-		t.Fatalf("reconciliation = %#v, want the armed merge settled and its entry closed", results)
+		t.Fatalf("reconciliation = %#v, want the armed merge settled", results)
 	}
 	entries, _ = fixture.docket.List()
-	if len(entries) != 1 || entries[0].Closed == nil {
-		t.Fatalf("docket after settlement = %#v, want the run's publication entry closed", entries)
-	}
-	if !strings.Contains(entries[0].Closed.Reason, "confirmed on main") {
-		t.Errorf("closure = %#v, want the confirmed merge named", entries[0].Closed)
+	if len(entries) != 0 || len(publicationLines(t, fixture.docket)) != 0 {
+		t.Fatalf("docket after settlement = %#v, want the run's publication off the list and no line written", entries)
 	}
 }
 
@@ -633,13 +629,13 @@ func TestAReconciledMergeTheForgeRefusesIsDocketedForTriage(t *testing.T) {
 		t.Fatalf("publish failure = %q, merge drop = %#v; want the refusal recorded as a dropped merge", recovered.PublishFailure, recovered.MergeDrop)
 	}
 	// On the docket, keyed to the run and the request, carrying the refusal.
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	build, err := docketerOverStore(docket, fixture.store, docketConfig()).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if build.Added != 1 {
-		t.Fatalf("docket build = %#v, want the one publication docketed", build)
+	if build.Added != 0 || len(publicationLines(t, docket)) != 0 {
+		t.Fatalf("docket build = %#v, want the one publication listed with no line written", build)
 	}
 	entries, _ := docket.List()
 	if len(entries) != 1 || entries[0].Class != triage.ClassPublication || entries[0].Key != triage.PublicationKey(pipelineRunID, outcome.PullRequest.Number) {

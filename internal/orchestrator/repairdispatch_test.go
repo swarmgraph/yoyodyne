@@ -32,7 +32,7 @@ func TestARepairDispatchCreatesNoWorktree(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 
 	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, docket)
 	if _, err := store.Triage().GrantRepair(context.Background(), tracker.Item.ID, triageDecided(runstate.TriageDecisionRepair, stopped.RunID), 2, docketedNow, handbackCaps); err != nil {
@@ -73,7 +73,7 @@ func TestARepairDispatchRefusesWhereTheRunItNamesIsNotInFlight(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	// Somebody puts the item back, which is what lets a fresh run past every
 	// other gate. The run itself is still stopped: nothing re-entered it.
 	tracker.Item.Status = "open"
@@ -119,7 +119,7 @@ func TestARepairDispatchRefusesADifferentRunInFlight(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	// The run that is actually going, made live exactly as a re-entry leaves one.
 	reEnterAt(t, store, tracker, stopped.RunID, runstate.PhaseDeveloping)
 
@@ -164,7 +164,7 @@ func TestARepairDispatchRefusesARunThatIsNotAResumableRepair(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	// The run is live again, but at a phase no repair loop is re-entered at: this
 	// is a run in the middle of being integrated rather than one owed an attempt.
 	live, err := store.Load(stopped.RunID)
@@ -208,7 +208,7 @@ func TestARepairDispatchContinuesUnderAPolicyThatHoldsIntegration(t *testing.T) 
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
 	reEnterAt(t, store, tracker, stopped.RunID, runstate.PhaseDeveloping)
 
 	var handedTo backend.RunRequest

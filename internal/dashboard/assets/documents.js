@@ -29,6 +29,9 @@
 (function () {
   "use strict";
 
+  // The address this page and its readings sit under (page-address.js).
+  var root = pageAddress.root(window.location && window.location.pathname, 0);
+
   var storageKey = "yoyo-dashboard-token";
   var every = 60000;
   var soon = 10000;
@@ -137,7 +140,7 @@
 
   function read(current) {
     var mine = generation;
-    fetch("/api/documents", {
+    fetch(root + "api/documents", {
       headers: { Accept: "application/json", Authorization: "Bearer " + current },
       cache: "no-store"
     })
@@ -369,9 +372,9 @@
       roots.push(unplaced);
     }
     var any = false;
-    roots.forEach(function (root) {
-      if (root.kept) {
-        tree.appendChild(node(root, 0));
+    roots.forEach(function (top) {
+      if (top.kept) {
+        tree.appendChild(node(top, 0));
         any = true;
       }
     });
@@ -453,7 +456,7 @@
     // listens for a click on it, so Cmd, Ctrl or the middle button are the
     // browser's to handle.
     var name = make("a", "document-name", each.title || each.id);
-    name.setAttribute("href", each.address);
+    name.setAttribute("href", pageAddress.under(root, each.address));
     name.setAttribute("target", "_blank");
     name.setAttribute("rel", "noopener");
     title.appendChild(name);

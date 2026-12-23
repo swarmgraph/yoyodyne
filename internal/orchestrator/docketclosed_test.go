@@ -21,29 +21,18 @@ import (
 func TestAnEntryIsClosedWithItsItem(t *testing.T) {
 	t.Parallel()
 
-	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewDocketStore() error = %v", err)
-	}
+	store := newStoreDocket(t)
 	other := stoppedState()
 	other.RunID = "run-" + strings.Repeat("f", 32)
 	other.WorkItemID = "yoyodyne-other"
 	recorded := &recordedDecisions{}
-	docketer := Docketer{
-		Docket:    store,
-		Runs:      recordedRuns{states: []runstate.State{stoppedState(), other}},
-		Decisions: recorded,
-		Reruns:    recorded,
-		Caps:      docketedCaps,
-		Triage:    docketedTriage,
-		Clock:     docketClock{},
-	}
+	docketer := docketerDeciding([]runstate.State{stoppedState(), other}, store, recorded, recorded)
 	built, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	if built.Added != 2 || len(built.Entries) != 2 {
-		t.Fatalf("build = %#v, want both stoppages docketed", built)
+	if built.Added != 0 || len(built.Entries) != 2 {
+		t.Fatalf("build = %#v, want both stoppages listed from their records", built)
 	}
 
 	const reason = "closed by run run-x, whose change landed"
@@ -118,19 +107,23 @@ func TestAnEntryIsClosedWithItsItem(t *testing.T) {
 func TestALapsedWaitIsClosedWithItsItem(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{stoppedState()}, docket)
+	// Docketed before the wait was recorded, as the run stopped an hour before
+	// now, so the wait is about this stoppage.
+	docketer.Clock = docketClockAt{at: docketedNow.Add(-time.Hour)}
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	key := docket.entries[0].Key
-	docket.waitOn(key, docketedNow.Add(-2*time.Hour), docketedNow.Add(-time.Hour))
+	docketer.Clock = docketClock{}
+	key := docket.Entries()[0].Key
+	docket.WaitOn(key, docketedNow.Add(-time.Hour), docketedNow.Add(-time.Minute))
 
 	closed, err := docketer.SettleClosedItem(docketedItem, "retired without being done")
 	if err != nil || closed != 1 {
 		t.Fatalf("SettleClosedItem() = %d, %v, want the lapsed entry closed", closed, err)
 	}
-	if got := docket.closed[key]; got.Decision != closedItemDecision || got.Reason != "retired without being done" {
+	if got, _ := docket.Decision(key); got.Decision != closedItemDecision || got.Reason != "retired without being done" {
 		t.Fatalf("closure = %#v", got)
 	}
 }
@@ -146,14 +139,18 @@ func TestALandingClosesTheEntryItsItemHadStanding(t *testing.T) {
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict)
 	pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
-	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
-	// The stoppage an earlier run of this item left, still on the docket.
-	if created, err := pipeline.Docket.RecordStoppedRun(stoppedState()); err != nil || !created {
-		t.Fatalf("RecordStoppedRun() = %t, %v", created, err)
+	// The stoppage an earlier run of this item left, still on the docket as a
+	// line written before stops were listed from run records: no record here
+	// carries it, so the line is what lists it.
+	earlier := runstate.StoppedRunEntry(stoppedState(), docketedNow, "")
+	earlier.Counters = triage.Counters{RepairAttempts: stoppedState().RepairAttempts}
+	if created, err := docket.RecordOnce(earlier); err != nil || !created {
+		t.Fatalf("RecordOnce() = %t, %v", created, err)
 	}
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
@@ -186,16 +183,18 @@ func TestALandingClosesTheEntryItsItemHadStanding(t *testing.T) {
 func TestAnUnfinishedPublicationIsNotClosedWithItsItem(t *testing.T) {
 	t.Parallel()
 
-	docket := &memoryDocket{}
+	docket := newStoreDocket(t)
 	docketer := docketerOver([]runstate.State{stoppedState()}, docket)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
-	stopped := docket.entries[0]
+	stopped := docket.Entries()[0]
 	publication := stopped
 	publication.Class = triage.ClassPublication
 	publication.Key = triage.PublicationKey(stopped.RunID, 7)
-	docket.entries = append(docket.entries, publication)
+	publication.Publication = &triage.Publication{Number: 7, State: "OPEN", ApprovedAt: docketedNow.Add(-3 * time.Hour)}
+	publication.Blocker = ""
+	docket.RecordLine(publication)
 
 	for _, closer := range []func() (int, error){
 		func() (int, error) {
@@ -209,10 +208,10 @@ func TestAnUnfinishedPublicationIsNotClosedWithItsItem(t *testing.T) {
 			t.Fatalf("closing with the item: %v", err)
 		}
 	}
-	if got, closed := docket.closed[stopped.Key]; !closed || got.Decision != closedItemDecision {
+	if got, closed := docket.Decision(stopped.Key); !closed || got.Decision != closedItemDecision {
 		t.Fatalf("stopped-run closure = %#v, want it closed with its item", got)
 	}
-	if got, closed := docket.closed[publication.Key]; closed {
+	if got, closed := docket.Decision(publication.Key); closed {
 		t.Fatalf("publication closure = %#v, want the unfinished publication left standing", got)
 	}
 }

@@ -177,6 +177,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/readiness"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
@@ -863,6 +864,13 @@ type Pull struct {
 	// have is pulled at the first pull after the code lands.
 	Tree   ScheduleTree
 	Triage ScheduleTriage
+	// Protected is the set of paths a developer run's change may not touch,
+	// built from the configuration this pull read and the exports its worktrees
+	// hold out: the set the protected-path check in front of a run's checks
+	// refuses. A file an item names inside it is not a file its run will change,
+	// so the check of overlapping files leaves it out (writableSurfaces). The
+	// zero value protects only the role definitions, which no grant reaches.
+	Protected protectedpath.Set
 	// Recurring fires what the configuration schedules on a cadence. Optional;
 	// see ScheduleRecurring.
 	Recurring ScheduleRecurring
@@ -4281,15 +4289,26 @@ pulling:
 		// the development manager once the row reaches its bound
 		// (boundContinuation). Should it go on after all, the promotion lease
 		// and the replay keep the two changes apart, as they always do.
-		flight := newInFlight()
+		flight := newInFlight(pull.Protected)
+		//
+		// A run epic mode holds, because its item is in none of the epics the
+		// operator named, keeps no epic member from starting over the files they
+		// share (takeOutsideEpics).
+		takeRun := func(id string, run runstate.State) {
+			if pausedForEpic(run) && pull.MayStart.refuseContinuing(run) != nil {
+				flight.takeOutsideEpics(read.items[id], run.RunID)
+				return
+			}
+			flight.take(read.items[id], run.RunID)
+		}
 		for id, run := range occupied {
 			if _, unrecorded := run.CurrentUnrecordedContinuations(); unrecorded {
 				continue
 			}
-			flight.take(read.items[id], run.RunID)
+			takeRun(id, run)
 		}
 		for id, run := range waitingRuns {
-			flight.take(read.items[id], run.RunID)
+			takeRun(id, run)
 		}
 		// Which developer slots are free, in the order this pull fills them: the
 		// slots that prefer a label first, so labelled work is pulled into the slot
@@ -4368,7 +4387,7 @@ pulling:
 
 			// Only an item that was actually held back carries the first half of
 			// this; the second is whatever this pull passed over ahead of it.
-			ordering := sequencing{after: sequencedEarlier[entry.ID], ahead: append([]string(nil), sequenced...)}
+			ordering := sequencing{after: sequencedEarlier[entry.ID], ahead: append([]string(nil), sequenced...), pastHeld: flight.pastHeld(read.items[entry.ID])}
 			delete(sequencedEarlier, entry.ID)
 
 			index := len(schedule.Started)

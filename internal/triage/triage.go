@@ -420,6 +420,18 @@ type RequestedStop struct {
 	SupersededBy string `json:"superseded_by,omitempty"`
 }
 
+// QueueSetAside is the merge queue entry a set-aside entry is about: the
+// queue it waited in, its place and identifier there, who set it aside, and
+// when. The entry identifier is what tells one set-aside of a run from
+// another, since a change readmitted and set aside again is a new queue entry.
+type QueueSetAside struct {
+	TargetBranch string    `json:"target_branch"`
+	Order        uint64    `json:"order"`
+	EntryID      string    `json:"entry_id"`
+	By           string    `json:"by"`
+	At           time.Time `json:"at"`
+}
+
 // Says is the stop in one sentence: who asked, when, and why.
 func (s RequestedStop) Says() string {
 	said := fmt.Sprintf("%s asked this run to stop at %s", strings.TrimSpace(s.By), s.At.UTC().Format(time.RFC3339))
@@ -1644,6 +1656,14 @@ type Entry struct {
 	// entry about a run that recorded no stop, which is every stop before stops
 	// were kept.
 	Stop *StopRecord `json:"stop,omitempty"`
+	// Binding is what a decision on this entry names as the stop it answers and
+	// how the run stood, worked out each time the list is read from the run's
+	// record, and Accepts the decisions that stop accepts, from the same
+	// function that refuses the others when one is recorded
+	// (runstate.DecisionsAccepted). Both are absent where the run kept no stop,
+	// and on an entry about a stop a later one has replaced, which accepts none.
+	Binding *Binding `json:"binding,omitempty"`
+	Accepts []string `json:"accepts,omitempty"`
 	// Environmental is the environment having refused this stoppage's last round,
 	// when it did. It is written into the entry rather than joined where the docket
 	// is read, unlike the re-run and the overrides beside it, because it is not a
@@ -1667,6 +1687,14 @@ type Entry struct {
 	// integration stop it is written into the entry, because the request is made
 	// before the run stops and so before the entry exists.
 	StopRequested *RequestedStop `json:"stop_requested,omitempty"`
+	// SetAside marks the entry for a merge queue run the development manager
+	// set aside, and names the queue entry she set aside. Such a run did not
+	// stop: its record still says it succeeded with its change approved, so the
+	// entry is its line, keyed on the run like a stopped run's, and listed as
+	// an entry of its own, never as one of the run's stops
+	// (docs/designs/stopped-runs-design.md, section 5). Lines written before
+	// the mark carry none.
+	SetAside *QueueSetAside `json:"set_aside,omitempty"`
 	// Cancelled is how a run that ended cancelled while it held its work item
 	// ended, and who or what cancelled it. It is empty on every other entry.
 	Cancelled string `json:"cancelled,omitempty"`
@@ -1686,6 +1714,11 @@ type Entry struct {
 	// decision about it are made after the entry. It is what puts a claim the
 	// harness could not give back by itself in front of the development manager.
 	SpentClaim *SpentClaim `json:"spent_claim,omitempty"`
+	// LiftSkipped says, in a sentence, that this entry's run was selected to
+	// start from a kept change and started from the target branch without it,
+	// and why. It is joined from the run's record where the docket is read, as
+	// the claim above is, and is empty on every other entry.
+	LiftSkipped string `json:"lift_skipped,omitempty"`
 	// Overrides are the operator's own recorded decisions to cross this item's
 	// caps. Every cap in Counters is already the configured one as these leave it,
 	// so they are not arithmetic a reader has to do — they are the account of why a
@@ -1731,6 +1764,12 @@ type Entry struct {
 	// an item nothing has been decided about — the one reading that turns an
 	// unreadable record into a second decision nobody meant to make.
 	CountersProblem string `json:"counters_problem,omitempty"`
+	// RunUnreadable is why the run this entry is about could not be read when the
+	// docket was listed. The entry is listed all the same, from its line on the
+	// docket, because a stop dropped for an unreadable record is one nobody can
+	// decide; this says the record's own account of it was not read. The listing
+	// works it out each time and nothing writes it.
+	RunUnreadable string `json:"run_unreadable,omitempty"`
 }
 
 // Fold makes the open docket one live entry per stopped run. Entries of one run
@@ -1749,9 +1788,28 @@ type Entry struct {
 // settled its last stoppage is docketed afresh, and the settled one is not open
 // to fold beneath it.
 func Fold(entries []Entry) []Entry {
+	// Two stops of one run are two entries, never one folded beneath the other
+	// (docs/designs/stopped-runs-design.md, step 2): each run's latest stop is the
+	// one the rest of its entries fold beneath, and an entry about an earlier stop
+	// of the same run, of whatever kind, stands on its own. Only an entry listed
+	// from the run's record carries its stop.
+	latestStop := make(map[string]time.Time, len(entries))
+	for _, entry := range entries {
+		if run := strings.TrimSpace(entry.RunID); run != "" && entry.Stop != nil &&
+			entry.Stop.StoppedAt.After(latestStop[run]) {
+			latestStop[run] = entry.Stop.StoppedAt
+		}
+	}
+	runOf := func(entry Entry) string {
+		run := strings.TrimSpace(entry.RunID)
+		if run != "" && entry.Stop != nil && !entry.Stop.StoppedAt.Equal(latestStop[run]) {
+			return ""
+		}
+		return run
+	}
 	latest := make(map[string]int, len(entries))
 	for index, entry := range entries {
-		run := strings.TrimSpace(entry.RunID)
+		run := runOf(entry)
 		if run == "" {
 			continue
 		}
@@ -1762,7 +1820,7 @@ func Fold(entries []Entry) []Entry {
 	}
 	earlier := make(map[string][]Entry, len(latest))
 	for index, entry := range entries {
-		run := strings.TrimSpace(entry.RunID)
+		run := runOf(entry)
 		if run == "" || latest[run] == index {
 			continue
 		}
@@ -1773,7 +1831,7 @@ func Fold(entries []Entry) []Entry {
 	}
 	folded := make([]Entry, 0, len(latest))
 	for index, entry := range entries {
-		run := strings.TrimSpace(entry.RunID)
+		run := runOf(entry)
 		if run != "" && latest[run] != index {
 			continue
 		}
@@ -2089,6 +2147,20 @@ func (e Entry) Validate() error {
 			problems = append(problems, fmt.Errorf("stop_requested: only a stopped run was asked to stop, and this entry is a %s", e.Class))
 		}
 	}
+	if e.SetAside != nil {
+		if strings.TrimSpace(e.SetAside.EntryID) == "" || strings.TrimSpace(e.SetAside.By) == "" || e.SetAside.At.IsZero() {
+			problems = append(problems, errors.New("set_aside: the queue entry, who set it aside, and when are required"))
+		}
+		if len(e.SetAside.By) > MaxMessageBytes || len(e.SetAside.TargetBranch) > MaxMessageBytes || len(e.SetAside.EntryID) > MaxKeyBytes {
+			problems = append(problems, fmt.Errorf("set_aside: a field is over its limit of %d bytes", MaxMessageBytes))
+		}
+		if e.Class != ClassStoppedRun {
+			problems = append(problems, fmt.Errorf("set_aside: only a merge queue run is set aside, which is listed beside its stops, and this entry is a %s", e.Class))
+		}
+		if e.Stop != nil {
+			problems = append(problems, errors.New("set_aside: a set-aside is not a stop of its run, so it carries none"))
+		}
+	}
 	// Each class is held to the evidence that makes it the thing it claims to
 	// be. An entry that cannot say what stopped is an entry nobody can act on,
 	// which is worse than no entry: it looks like coverage.
@@ -2325,6 +2397,9 @@ func (e Entry) Render() string {
 	if e.StopUnrecorded != "" {
 		rendered.WriteString(indented("No reason for this stop was recorded; read the run's record before deciding it", e.StopUnrecorded))
 	}
+	if e.RunUnreadable != "" {
+		rendered.WriteString(indented("The run's record could not be read; this is listed from the docket's own line", e.RunUnreadable))
+	}
 	rendered.WriteString(e.renderStopRequested())
 	rendered.WriteString(e.renderStop())
 	if e.CheckStageStop != "" {
@@ -2372,6 +2447,7 @@ func (e Entry) Render() string {
 	// is about a run in flight rather than a stoppage.
 	if e.Class != ClassProductDecision {
 		rendered.WriteString(e.renderNextMover())
+		rendered.WriteString(e.renderAnswer())
 	}
 	// A document publication has no work item, so it has no triage budget to
 	// report: the two decisions that answer it spend none.
@@ -2381,6 +2457,9 @@ func (e Entry) Render() string {
 		return rendered.String()
 	}
 	rendered.WriteString(e.renderSpentClaim())
+	if skipped := strings.TrimSpace(e.LiftSkipped); skipped != "" {
+		rendered.WriteString(indented("Started without its kept change", skipped))
+	}
 	fmt.Fprintf(&rendered, "      Triage counters: %d of %s review round(s) used%s; %d repair attempt(s) spent in this run; a grant would hand it %d\n",
 		e.Counters.ReviewRounds, capFigure(e.Counters.ReviewRoundsCap), roundsNote(e.Counters),
 		e.Counters.RepairAttempts, e.Counters.RepairGrantAttempts)
@@ -2592,6 +2671,16 @@ func (e Entry) renderIntegrationStop() string {
 		if waiting := strings.TrimSpace(stopped.Waiting); waiting != "" {
 			fmt.Fprintf(&rendered, "      The harness's resumption is %s.\n", waiting)
 		}
+	case e.integrationResumable() && e.finishMergeSetAside() != nil:
+		// The resume this stop would otherwise name is what the set-aside request
+		// was, so naming it here would send the reader to the verb the harness
+		// already declined; the next mover below says why.
+		stoppedBy := fmt.Sprintf("the environment stopped it at the %s phase — %s (%s)", stopped.Phase, stopped.Cause, title)
+		if stopped.Cause == CauseMergeQueueReleased {
+			stoppedBy = "the merge queue let it go without landing it, for something that says nothing about the change"
+		}
+		fmt.Fprintf(&rendered, "      Run %s's change is approved and %s, but your request to finish its merge was set aside because it no longer applies, so the run is not to be resumed; the next mover below says why. Nothing here is a verdict on the change, and this item's counters stay where the review left them.\n",
+			e.RunID, stoppedBy)
 	case e.integrationResumable():
 		fmt.Fprintf(&rendered, "      %s. Nothing here is a verdict on the change, and this item's counters stay where the review left them.\n",
 			ResumeIntegrationSays(e.RunID, stopped.Phase, stopped.Cause, title))
@@ -2684,6 +2773,14 @@ func (e Entry) renderNextMover() string {
 func (e Entry) nextMover() string {
 	gone := ""
 	if e.IntegrationStop != nil {
+		// A request to finish this run's merge that the harness set aside answers
+		// the stop: the resume named below is the request it declined, because
+		// another item carries the work or the item closed. So the line says that,
+		// with the harness's reason, rather than send the reader to resume it.
+		if setAside := e.finishMergeSetAside(); setAside != nil && e.integrationResumable() && !e.IntegrationStop.HarnessResumes {
+			return fmt.Sprintf("      Next mover: nobody — your request to finish this run's merge was set aside because it no longer applies, so the run is not to be resumed and nothing here needs a decision or a command: %s\n",
+				strings.TrimSuffix(strings.TrimSpace(setAside.Refusal), ".")+".")
+		}
 		if e.integrationResumable() && e.IntegrationStop.Cause == CauseMergeQueueReleased {
 			if e.IntegrationStop.HarnessResumes {
 				return "      Next mover: the harness — this change is approved and the merge queue let it go for something that says nothing about the change, so " + HarnessResumesWhen(CauseMergeQueueReleased) + "; nothing here needs a decision or a command.\n"
@@ -2779,6 +2876,18 @@ func (e Entry) nextMover() string {
 // of its run's change.
 func (e Entry) integrationResumable() bool {
 	return IntegrationResumable(e.Artifacts.Found, e.Artifacts.BranchRemoved)
+}
+
+// finishMergeSetAside is this entry's finding that the development manager's
+// request to finish its run's merge was set aside because it no longer
+// applies, and nil where there is none. A finding about another run's decision
+// is not one about this run's merge.
+func (e Entry) finishMergeSetAside() *CarryOut {
+	found := e.CarryOut
+	if !found.NoLongerApplies() || found.Decision != FinishMergeRequest || (found.RunID != "" && found.RunID != e.RunID) {
+		return nil
+	}
+	return found
 }
 
 // changeHeld is Found.Holds over what this entry last found of its run's

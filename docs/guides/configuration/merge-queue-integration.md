@@ -159,7 +159,12 @@ harness's own merge or by a person's, the candidate's pull request is returned
 to draft, any merging when ready a person turned on is turned off, and the
 entry is built again on the target as it stands, earning its checks and review
 again. No repair attempt is spent, and the pass and the candidate's record name
-the commit the target moved to. Where the local target cannot follow GitHub's,
+the commit the target moved to. GitHub answering that it "can't disable
+auto-merge for this pull request", which is what it says when none was turned
+on, counts as nothing to turn off. Where GitHub will not turn merging when ready
+off for any other reason, the candidate is left as it is, the pass says so in
+GitHub's words and ends waiting rather than stopped, and the next pass asks
+again, so nobody has to run `yoyo queue retry` for it. Where the local target cannot follow GitHub's,
 because somebody's work in the checkout is in the way, the candidate is left as
 it is and the pass says so. A candidate whose own pull request a person merged
 is that candidate landing, and is recorded as below. GitHub can still merge
@@ -484,8 +489,10 @@ Her third answer, `set-aside`, is for an entry that cannot be handed back
 whatever the cause, such as a run whose own record refuses what a hand-back
 writes. It writes only the queue's record of the entry and never the run's: the
 run keeps its approved commit, its checks and its approval as they stand, and
-comes to her docket as a stopped run naming that commit, and the work item gets
-a note saying who set the entry aside and why. It is refused for an entry that
+comes to her docket as an entry of its own naming that commit, kept under the
+run's name as a stopped run's entry is. An earlier stop of the same run stays a
+separate entry beside it, and a decision on either stays with the one it was
+made on. The work item gets a note saying who set the entry aside and why. It is refused for an entry that
 is not the head, one the queue does not have, and one whose approved commit the
 target already holds, which is recorded as landed instead. `yoyo status` and the
 dashboard show the entry as set aside, with who set it aside and why.

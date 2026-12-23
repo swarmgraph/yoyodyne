@@ -18,9 +18,9 @@ changed:
     reason: 'Split out of docs/guides/configuration/runs.md, the second part of bringing that guide under 60 KB (yoyodyne-nsx2.1). The text is moved, with an opening paragraph added, its headings raised one level, and its links repointed; nothing else in it changes.'
 ---
 <!--
-internal/orchestrator/scheduleslots_test.go reads the example under A developer
-slot that prefers a label, so renaming that heading or moving its first YAML
-block breaks the test.
+internal/orchestrator/scheduletests/scheduleslots_test.go reads the example
+under A developer slot that prefers a label, so renaming that heading or moving
+its first YAML block breaks the test.
 -->
 # Scheduling ready work: how many runs start at once, slots that prefer a label, and when a setting takes effect
 
@@ -102,7 +102,8 @@ thirteen in the same order, and a test fails when the two lists differ:
 3. **A race with work in flight** withholds an item that shares an epic
    decomposition or files with a run in flight, and releases it at the first
    pull after that run ends. Files alone never hold a priority-0 item behind a
-   run over less urgent work.
+   run over less urgent work, nor an epic member behind a run waiting because
+   its item is in none of the epics you named.
 4. **A conversation executor** withholds an item whose `executor` names a
    persona conversation from every developer run; nothing clears it, and what
    moves the item is somebody opening the conversation it names.
@@ -169,10 +170,20 @@ run over less urgent work for sharing files with it: it is started, and the
 less urgent change is the one likely to replay. It still waits behind a run
 over the epic it was broken out of. An item says which files it will change
 by naming them after `conflict-surface:` on a line of its own, in its title,
-description, design guidance, or acceptance criteria; an item that declares
+description, design guidance, or acceptance criteria. Only an entry that can
+be a path counts there — one with a slash, one starting with a full stop, or one
+ending in an extension — so ordinary words on the line are left out, a top-level
+file or folder is written with a slash (`./Makefile`, `docs/`), and a line with
+no such entry counts as no line at all. The role that admits or updates the item
+is told which words were left out. An item that declares
 nothing has those same fields read for the files it plainly names, and that
 inference takes only a path with a separator and an extension on the end, because
-a surface invented out of prose would hold unrelated work back. An item the tree
+a surface invented out of prose would hold unrelated work back. Either way, a
+path no developer run may write is left out — a design, a decision record, the
+product's documents, the harness's configuration folder, a role definition, or
+the tracker's export — unless the item grants it on a `protected-path grant:`
+line, so two items that both name the design they answer to are not held
+behind each other for it. An item the tree
 is not ready for — one that pinpoints a `file:line` or a package-qualified
 symbol the repository no longer has, or that says in its own authored words that
 something must land before it starts — is named with the unmet prerequisite and

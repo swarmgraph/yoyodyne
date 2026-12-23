@@ -1,4 +1,88 @@
 {
+  "mode-epic": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "mode-goal": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "mode-changed": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "mode-turned-on": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "outside-epics-reports": {
     "page": "ready",
     "sections": {
@@ -178,6 +262,48 @@
       "throughput": "empty",
       "managers": "empty",
       "mcp": "error"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "intake-queries": {
+    "page": "ready",
+    "sections": {
+      "yours": "empty",
+      "summary": "ready",
+      "live": "empty",
+      "pipeline": "empty",
+      "waiting": "empty",
+      "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty",
+      "intake": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "intake-queries-unreadable": {
+    "page": "ready",
+    "sections": {
+      "yours": "empty",
+      "summary": "ready",
+      "live": "empty",
+      "pipeline": "empty",
+      "waiting": "empty",
+      "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty",
+      "intake": "error"
     },
     "popups": {
       "grouping": "closed",

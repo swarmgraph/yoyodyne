@@ -262,7 +262,8 @@ thirteen in the same order, and a test fails when the two lists differ:
 3. **A race with work in flight** withholds an item that shares an epic
    decomposition or files with a run in flight, and releases it at the first
    pull after that run ends. Files alone never hold a priority-0 item behind a
-   run over less urgent work.
+   run over less urgent work, nor an epic member behind a run waiting because
+   its item is in none of the epics you named.
 4. **A conversation executor** withholds an item whose `executor` names a
    persona conversation from every developer run; nothing clears it, and what
    moves the item is somebody opening the conversation it names.
@@ -354,7 +355,13 @@ the next pull. The
 look and gives such a run's claim back once branch and checkout are both gone, so
 where nothing is decided the pull and the audit both let the item go; where a
 re-run is decided the hold is the harness's carry-out, which takes a claim of its
-own, and neither names a resume.
+own, and neither names a resume. Where the development manager asked for the
+merge to be finished and the harness set that request aside, because the item
+closed since or another item carries its work, the hold and the docket both say
+the request was set aside and give the harness's reason, and neither names
+`yoyo triage resume`, which is the request it declined. The item stays held in
+the second wait, so nothing pulls it fresh beside the item that carries its
+work, and nothing about it is the development manager's to decide.
 Reporting both as a single class is what made thirty-three already-decided items
 read as a decision backlog for days. And an item **the tree is not ready
 for** — one that pinpoints code the repository no longer has, or that says in its
@@ -395,12 +402,17 @@ filing implies.
 An item says which
 files those are by naming them after `conflict-surface:` on a line of its own, in
 its title, description, design guidance, or acceptance criteria — the fields
-somebody authored, not the notes the harness appends each run's record to — and an
-item that declares nothing has those same fields read for the files it plainly
+somebody authored, not the notes the harness appends each run's record to. Only
+an entry that can be a path counts on that line, so two items whose lines share
+only ordinary words such as "the" are not held behind each other, and a line with
+no path counts as no line; the role that wrote it is told which words were left
+out. An item that declares nothing has those same fields read for the files it plainly
 names. That inference is deliberately narrow, taking a path with a separator and
 an extension on the end and nothing else: a surface invented out of prose holds
 unrelated work back, and unrelated work running at once is what the concurrency is
-for. Nothing here enforces anything — the promotion lease still serializes
+for. A path no developer run may write, such as a design, is left out of both
+unless the item grants it, because neither run will change it: every piece of
+one design names that design. Nothing here enforces anything — the promotion lease still serializes
 integration, and a change whose target moved is still replayed onto where it went
 — and what it buys is the difference between one wait and a replayed, re-checked,
 freshly reviewed run, or a stopped one where the replay will not apply. An item is
@@ -413,7 +425,12 @@ store's listing of incomplete runs and the running line of `yoyo status` are
 built on, so a run the guard holds an item behind is a run that line lists — or,
 for a run paused on work its item waits on, the paused line beneath it: such a
 run still holds its epic and its files, because its change is still in its
-worktree, and it holds no developer slot. A run
+worktree, and it holds no developer slot. A run waiting because its item is in
+none of the epics you named is the exception for files: nothing carries it on
+until you add the item or turn epic mode off, so it holds no epic member back
+over a file they share, and is brought up to date with the member's change when
+it lands
+([which epics the factory works on](../epic-mode/which-epics-the-factory-works-on.md)). A run
 whose status is succeeded, failed, cancelled, or timed out is a record of its
 item and holds neither a developer slot nor the epic, whatever branch or pull
 request it left behind and whatever a person has yet to decide about it. And the slot a

@@ -227,7 +227,7 @@ func AttentionKinds() []Kind {
 // stoppage, the follow-up, the empty developer slot, the stale build, and the
 // document epic mode keeps waiting.
 func Kinds() []Kind {
-	return append(AttentionKinds(), KindStoppage, KindFollowUp, KindEmptySlot, KindStaleBuild, KindHeldDocument)
+	return append(AttentionKinds(), KindStoppage, KindFollowUp, KindEmptySlot, KindStaleBuild, KindHeldDocument, KindIntakeQuestion)
 }
 
 // Valid reports whether a token is one of the attention line's kinds.
