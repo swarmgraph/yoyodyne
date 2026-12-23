@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: f0b01e2f16a4ad9d4f7375cd9ccf7915cfe7867d
+checked_at: f46c50d8d928b36dcd5c80aa8e0c4322e3b716be
 built: partly built
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T18:49:21.287412Z
-    reason: The operator asked on December 23, 2026 for each open epic to be a card on the dashboard (yoyodyne-ihw7y). This adds an Open epics section straight after Waiting on you and moves the later sections down one. It says what a card shows, in what order, what is folded away, and when cards may sit side by side under the rule that lists read down the page. Until the build lands, the section says the cards are not built and what the page shows instead. The rest of the section is unchanged apart from the section numbers in the rule that gives each figure one home.
+    at: 2026-12-23T22:52:17.793221Z
+    reason: 'Amendment 06b646e9, approved December 23: once the epic cards (yoyodyne-ihw7y) land, the sentence saying they are not built yet, and the header lines and foot-of-page block it describes as the stopgap, no longer describe the page. This drops that one paragraph; the rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-23T18:49:21.287412Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6809, for document-6809.1 under the automatic approval policy
+    at: 2026-12-23T22:52:17.793221Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6835, for document-6835.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -116,8 +116,6 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 16. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
 The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
-
-The epic cards in section 2 are not built yet; yoyodyne-ihw7y builds them. Until it lands, the page shows each open epic as a line in the header that links to a block at the foot of the page, which prints the lines `yoyo status` prints under that epic.
 
 Further pages sit beside the main page: the backlog page, the delivery page, the Design Documents page that [design document upkeep](design-document-upkeep.md) describes, a page for each document, and, once it is built, the work queue page. Each is linked from the header and links back. They are separate pages so the main page stays one screen of what is happening now.
 
