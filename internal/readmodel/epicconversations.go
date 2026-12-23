@@ -40,9 +40,41 @@ type scannedLog struct {
 	err    error
 }
 
+// scanningEpicLogsEarly is the sources with the conversations' logs scanned
+// for the epic lines from now, beside the rest of the reading, while epic mode
+// is on: the lines read every log, and waiting to start until the reading
+// reached them put the whole scan on the reading's time. With epic mode off
+// the lines read no log, so none is scanned.
+func (s Sources) scanningEpicLogsEarly() Sources {
+	records, ok := s.Epics.(epicRecords)
+	if !ok || s.epicLogs != nil {
+		return s
+	}
+	if named, err := records.Named(); err != nil || !named.On() {
+		return s
+	}
+	if logs, ok := oneScanOfEachLog(s.Conversations).(*epicConversations); ok {
+		s.epicLogs = logs
+		go logs.first.Do(logs.scanAll)
+	}
+	return s
+}
+
+// epicConversationsOf is the conversations the epic lines read: the scan the
+// reading began, where it began one.
+func epicConversationsOf(sources Sources) Conversations {
+	if sources.epicLogs != nil {
+		return sources.epicLogs
+	}
+	return oneScanOfEachLog(sources.Conversations)
+}
+
 // oneScanOfEachLog is conversations reading each log once for the epic lines,
 // where it can read logs at all.
 func oneScanOfEachLog(conversations Conversations) Conversations {
+	if already, scanning := conversations.(*epicConversations); scanning {
+		return already
+	}
 	events, can := conversations.(ConcernEvents)
 	if !can {
 		return conversations

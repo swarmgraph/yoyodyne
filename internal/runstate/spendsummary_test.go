@@ -3,6 +3,7 @@ package runstate
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
@@ -317,5 +318,26 @@ func TestAReadingQueuedBehindABuildOfTheSummaryUsesWhatItWrote(t *testing.T) {
 	after, err := os.Stat(store.summaryPath())
 	if err != nil || !os.SameFile(written, after) {
 		t.Fatalf("the queued reading built and wrote the summary again (%v)", err)
+	}
+}
+
+// A reader waits for another process's build of a summary only so long, so a
+// holder that hung without dying cannot hold every reader behind it.
+func TestABuildLockHeldTooLongIsNotWaitedFor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "summary.json")
+	unlock, err := lockBuilding(path, "a summary")
+	if err != nil {
+		t.Fatalf("lockBuilding() error = %v", err)
+	}
+	defer unlock()
+	saved := buildLockWait
+	buildLockWait = 50 * time.Millisecond
+	defer func() { buildLockWait = saved }()
+	started := time.Now()
+	if _, err := lockBuilding(path, "a summary"); err == nil {
+		t.Fatal("a second lockBuilding() took the lock another holder still holds")
+	}
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Fatalf("the second reader waited %s for a lock held too long", waited)
 	}
 }

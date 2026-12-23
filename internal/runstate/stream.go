@@ -36,6 +36,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/cost/costevent"
@@ -1037,6 +1038,9 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 		if current, err = s.currentFor(entry, current); err != nil {
 			return SpendReport{}, err
 		}
+	}
+	ahead := s.describeAhead(found, kept, runs, current)
+	for index, entry := range found {
 		header, known := kept.Streams[keptStreamKey(entry.kind, entry.id)]
 		known = known && header.unchanged(entry)
 		if status, done := s.finished(entry, current, runs, header, known); done && known {
@@ -1059,7 +1063,13 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 		}
 		// One pass over each log: what the row says about the stream and every
 		// terminal it holds come out of the same read.
-		stream, scanned, err := s.describe(entry, current, true)
+		var stream Stream
+		var scanned streamScan
+		if read := ahead[index]; read != nil {
+			stream, scanned, err = read.stream, read.scanned, read.err
+		} else {
+			stream, scanned, err = s.describe(entry, current, true)
+		}
 		if err != nil {
 			return SpendReport{}, err
 		}
@@ -1101,6 +1111,58 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 	sort.Slice(report.Rows, byMoment(report.Rows))
 	sort.Slice(report.Rolling, byMoment(report.Rolling))
 	return report, nil
+}
+
+// describedStream is one stream's log read ahead of the report (describeAhead).
+type describedStream struct {
+	stream  Stream
+	scanned streamScan
+	err     error
+}
+
+// streamReadsAtOnce is how many stream logs a report reads at once.
+const streamReadsAtOnce = 4
+
+// describeAhead reads, streamReadsAtOnce at a time, the log of every stream
+// the report cannot take from what is kept: a stream not finished, or one with
+// nothing kept for it. Where nothing is kept at all, as on the first report
+// after a new build changed how it is kept, that is every log the product
+// has, and reading them one after another was most of that report's time.
+// What the report does with each is still decided in turn, in the streams'
+// order, so it answers as reading them in turn would; a stream left out here
+// is read when the report reaches it.
+func (s *StreamStore) describeAhead(found []streamEntry, kept keptStreams, runs runIndex, current map[string]ConversationIdentity) []*describedStream {
+	ahead := make([]*describedStream, len(found))
+	var wanted []int
+	for index, entry := range found {
+		header, known := kept.Streams[keptStreamKey(entry.kind, entry.id)]
+		known = known && header.unchanged(entry)
+		if _, done := s.finished(entry, current, runs, header, known); !done || !known {
+			wanted = append(wanted, index)
+		}
+	}
+	if len(wanted) < 2 {
+		return ahead
+	}
+	next := make(chan int)
+	var reading sync.WaitGroup
+	for range min(streamReadsAtOnce, len(wanted)) {
+		reading.Add(1)
+		go func() {
+			defer reading.Done()
+			for index := range next {
+				var read describedStream
+				read.stream, read.scanned, read.err = s.describe(found[index], current, true)
+				ahead[index] = &read
+			}
+		}()
+	}
+	for _, index := range wanted {
+		next <- index
+	}
+	close(next)
+	reading.Wait()
+	return ahead
 }
 
 // incomplete names a stream whose cost evidence could not all be read, missing

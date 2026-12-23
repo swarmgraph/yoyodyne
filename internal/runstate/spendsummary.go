@@ -270,12 +270,21 @@ func lockBuilding(path, label string) (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the lock of %s: %w", label, err)
 	}
-	if err := lockStateFile(context.Background(), lock); err != nil {
+	// A holder that has hung without dying would otherwise hold every reader
+	// behind it, so the wait is bounded: a reader that waited this long builds
+	// what it needs itself, as it would with no lock at all.
+	waiting, stop := context.WithTimeout(context.Background(), buildLockWait)
+	defer stop()
+	if err := lockStateFile(waiting, lock); err != nil {
 		lock.Close()
 		return nil, fmt.Errorf("lock %s: %w", label, err)
 	}
 	return func() { _ = releaseStateFile(lock) }, nil
 }
+
+// buildLockWait is the longest a reader waits for another process building a
+// kept summary, well past the time a build takes on a large product.
+var buildLockWait = 2 * time.Minute
 
 // spendTail is a last line with no newline yet: the spend it records, or why
 // it could not be read.
