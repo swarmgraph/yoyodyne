@@ -1224,10 +1224,12 @@ type Standing struct {
 	// stops, so it stays in progress and assigned to whoever claimed it, and
 	// deferred too. The other is admitted work the queue gives another reason
 	// for first, such as a parking, the needs-design label, or a conversation
-	// carrying it; that reason is in Refused.ListedFor. Neither is counted in
-	// the not-startable line's head. It is carried for the surface that lists
-	// every held item (internal/health), and is nil where the queue could not
-	// be read.
+	// carrying it; that reason is in Refused.ListedFor. Neither is listed
+	// under the not-startable line as held, but both are counted in its head's
+	// held counts (AwaitingDecision and the rest) and so on the attention
+	// line's held-work entries. It is carried for the surface that lists every
+	// held item (internal/health), and is nil where the queue could not be
+	// read.
 	AlsoHeld []Refused `json:"also_held,omitempty"`
 	// ClaimedNoRun is every item the tracker holds as claimed that no run in
 	// flight carries, with what the record says of its last run
@@ -1271,13 +1273,16 @@ type Standing struct {
 	// list is legible: two refusals out of three admitted items and two out of
 	// forty are different states of the same machine.
 	Admitted int `json:"admitted"`
-	// AwaitingDecision and AwaitingCarryOut are how much of the admitted work is
-	// held, split by whose move it is: a stoppage the development manager has
-	// still to decide about, and a decision she recorded that the harness has
-	// still to act on. They are counted separately and said in the head of the
-	// not-startable line, because the head is the whole of what an hourly message
-	// carries and one figure covering both is what sent an operator's attention to
-	// the wrong role for days.
+	// AwaitingDecision and AwaitingCarryOut are how much work is held after a
+	// stopped run, split by whose move it is: a stoppage the development manager
+	// has still to decide about, and a decision she recorded that the harness has
+	// still to act on. They count every held item, the ones NotStartable lists as
+	// held and every one in AlsoHeld, each once, so they agree with the health
+	// check's list of held items whatever each item's tracker status. They are
+	// counted separately and said in the head of the not-startable line, because
+	// the head is the whole of what an hourly message carries and one figure
+	// covering both is what sent an operator's attention to the wrong role for
+	// days. AwaitingWork and AwaitingNamedEpics count over the same items.
 	AwaitingDecision int `json:"awaiting_decision"`
 	AwaitingCarryOut int `json:"awaiting_carry_out"`
 	// AwaitingWork is the held stoppages the development manager decided to wait
@@ -2649,10 +2654,16 @@ func readSwitches(sources Sources) switches {
 // anybody, so it is returned as no stall at all rather than as attention nobody
 // asked for.
 //
-// The held counts it returns are counted over the same entries, in-flight work
-// left out with the rest of it: they are said in the head of the line the
-// refusals are listed under, so a count covering an item the line does not name
-// is a head that contradicts what is printed beneath it.
+// The held counts it returns are counted over every item held after a stopped
+// run, in-flight work left out: the entries the refusals list as held, and the
+// held items they do not (Standing.AlsoHeld), each once. Counting only the
+// first left a held item the tracker marks in progress or deferred, or one
+// also parked or labelled needs-design, out of the head and the attention
+// line while the health check listed it.
+//
+// The groups come out in a fixed order (waitGroups.list), and the items in
+// each in the queue's order, so the same records give the same answer on
+// every reading.
 func readNotStartable(ctx context.Context, sources Sources, held switches, running []RunningRun, now time.Time) ([]Refused, heldWork, backlog.Queue, Stall, string) {
 	if sources.Tracker == nil {
 		return nil, heldWork{}, backlog.Queue{}, Stall{}, "nothing was wired to read the admitted work"
@@ -2784,6 +2795,7 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 	waits.slotWait = slotWait
 	alsoHeld, alsoProblem := readAlsoHeld(ctx, sources, holds, refused, inFlight)
 	waits.alsoHeld = alsoHeld
+	waits.countAlsoHeld(holds, alsoHeld)
 	problem = joinProblems(problem, alsoProblem)
 	if len(held.problems) > 0 {
 		problem = joinProblems(problem, strings.Join(held.problems, "; "))
@@ -3202,6 +3214,38 @@ func readAlsoHeld(ctx context.Context, sources Sources, holds backlog.Holds, ref
 	}
 	oldestHoldFirst(also)
 	return also, ""
+}
+
+// countAlsoHeld counts the held items the queue does not list as held
+// (Standing.AlsoHeld) into the held counts, by the same waits an admitted held
+// entry is counted in (heldWork.count), so the head of the not-startable line
+// and the waiting-on-a-person list count every held item the health check
+// lists, each once. Which wait an item is in is read from its hold: a
+// recorded decision is the harness's to carry out — including one waiting for
+// its item to be unparked, which the harness carries out once it is released —
+// unless it waits on the epics the operator named; an undecided stoppage the
+// development manager decided to wait on unfinished work for is counted as
+// waiting on that work; anything else awaits her decision.
+func (h *heldWork) countAlsoHeld(holds backlog.Holds, also []Refused) {
+	for _, item := range also {
+		hold, held := holds.Holding(item.WorkItemID)
+		if !held {
+			continue
+		}
+		waitsOn := strings.TrimSpace(hold.WaitsOn)
+		switch {
+		case hold.Decided && hold.WaitsOnNamedEpics:
+			h.awaitingNamedEpics++
+		case hold.Decided:
+			h.awaitingCarryOut++
+		case waitsOn != "" && h.unfinished[waitsOn]:
+			h.awaitingWork++
+			h.onWork = append(h.onWork, resolved(Attention{Kind: AttentionHeldWork, ID: item.WorkItemID, WorkItemID: item.WorkItemID,
+				HeldWork: &HeldWork{Awaiting: HeldAwaitingWork, Count: 1, WaitsOn: waitsOn}}))
+		default:
+			h.awaitingDecision++
+		}
+	}
 }
 
 // readReports is how the collected pile stands. A pile that could not be read

@@ -1997,10 +1997,10 @@ func TestTheHeldWorkLineCountsUnattemptedDecisionsBesideRefusedOnes(t *testing.T
 	}
 }
 
-// A parked item that is also held reads as parked, because releasing the hold
-// would not make it pullable. Counting it as held would put it on a total
-// nothing under the line accounts for.
-func TestAParkedItemThatIsAlsoHeldIsNotCountedAsHeld(t *testing.T) {
+// A parked item that is also held is listed as parked, because releasing the
+// hold would not make it pullable, and it is still counted once in the held
+// counts, because the health check lists it as held and the head must agree.
+func TestAParkedItemThatIsAlsoHeldIsListedAsParkedAndCountedAsHeldOnce(t *testing.T) {
 	t.Parallel()
 
 	sources := quietSources()
@@ -2016,11 +2016,14 @@ func TestAParkedItemThatIsAlsoHeldIsNotCountedAsHeld(t *testing.T) {
 	sources.Decisions = recordedDecisions{}
 
 	standing := ReadStanding(context.Background(), sources)
-	if standing.AwaitingDecision != 0 || standing.AwaitingCarryOut != 0 {
-		t.Fatalf("a parked item was counted as held: %d / %d", standing.AwaitingDecision, standing.AwaitingCarryOut)
+	if standing.AwaitingDecision != 1 || standing.AwaitingCarryOut != 0 {
+		t.Fatalf("held counts %d / %d, want the parked held item counted once as awaiting a decision", standing.AwaitingDecision, standing.AwaitingCarryOut)
 	}
-	if rendered := standing.Render(); !strings.Contains(rendered, "Not startable (1 of 1 admitted item):\n") {
-		t.Fatalf("rendered:\n%s\nwant the head to say nothing about held work", rendered)
+	if len(standing.NotStartable) != 1 || standing.NotStartable[0].Kind != backlog.HeldParked {
+		t.Fatalf("not startable %+v, want the item listed once, as parked", standing.NotStartable)
+	}
+	if rendered := standing.Render(); !strings.Contains(rendered, "Not startable (1 of 1 admitted item; 1 awaits the development manager's decision):\n") {
+		t.Fatalf("rendered:\n%s\nwant the head to count the held item once", rendered)
 	}
 }
 
