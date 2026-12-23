@@ -79,10 +79,16 @@ type Stoppage struct {
 	Since  time.Time
 	Folded int
 	// Decided marks a stoppage every entry of which carries a decision still
-	// standing: it is on the docket only because the harness was stopped carrying
-	// that decision out. What it asks of the development manager is the gate, not
-	// a decision, so it waits behind every stoppage that still needs one.
+	// standing: it is on the docket because the harness was stopped carrying
+	// that decision out, or because the decision is still being carried out
+	// (CarryingOut). What it asks of the development manager is the gate, or
+	// nothing at all, not a decision, so it waits behind every stoppage that
+	// still needs one.
 	Decided bool
+	// CarryingOut marks a decided stoppage every entry of which carries a repair
+	// or re-run being carried out (Entry.BeingCarriedOut): nothing has stopped
+	// it, and it leaves the list once it is carried out and checked.
+	CarryingOut bool
 	// Waiting marks a stoppage every entry of which carries a decision to wait
 	// that has not run out. It asks nothing of anybody until it does, so it is
 	// listed after every other stoppage, and once the wait runs out it is a
@@ -115,7 +121,9 @@ type LiveDocket struct {
 	// Settled counts entries a decision still standing has settled. The docket's
 	// own build already leaves these out; they are counted here as well so a
 	// caller handing the window the whole log is shown the same thing. A wait is
-	// not among them: a waited stoppage is listed, last (Stoppage.Waiting).
+	// not among them: a waited stoppage is listed, last (Stoppage.Waiting). Nor
+	// is a decision being carried out, which is listed among the decided
+	// stoppages (Stoppage.CarryingOut).
 	Settled int
 	// Folded counts entries this read folded beneath another about the same run;
 	// a docket the build already folded has none left to fold.
@@ -150,7 +158,7 @@ func Live(entries []Entry, closed func(workItemID string) bool, now time.Time) L
 	decided := func(entry Entry) bool { return entry.decisionStands(now) && ended(entry) == "" }
 	open := make([]Entry, 0, len(entries))
 	for _, entry := range entries {
-		if !entry.Undecided(now) && !entry.WaitStands(now) {
+		if !entry.Undecided(now) && !entry.WaitStands(now) && !entry.BeingCarriedOut(now) {
 			docket.Settled++
 			continue
 		}
@@ -167,12 +175,13 @@ func Live(entries []Entry, closed func(workItemID string) bool, now time.Time) L
 	docket.Folded = len(open) - len(folded)
 	for _, entry := range folded {
 		stoppage := Stoppage{Entry: entry, Since: entry.RecordedAt, Folded: len(entry.Earlier),
-			Decided: decided(entry), Waiting: waiting(entry), WaitEnded: ended(entry)}
+			Decided: decided(entry), Waiting: waiting(entry), WaitEnded: ended(entry), CarryingOut: entry.BeingCarriedOut(now)}
 		for _, earlier := range entry.Earlier {
 			if earlier.RecordedAt.Before(stoppage.Since) {
 				stoppage.Since = earlier.RecordedAt
 			}
 			stoppage.Decided = stoppage.Decided && decided(earlier)
+			stoppage.CarryingOut = stoppage.CarryingOut && earlier.BeingCarriedOut(now)
 			stoppage.Waiting = stoppage.Waiting && waiting(earlier)
 			if stoppage.WaitEnded == "" {
 				stoppage.WaitEnded = ended(earlier)
@@ -181,6 +190,7 @@ func Live(entries []Entry, closed func(workItemID string) bool, now time.Time) L
 		// A wait is a decision that nothing is to be carried out yet, so a waited
 		// stoppage is never one waiting on the harness.
 		stoppage.Decided = stoppage.Decided && !stoppage.Waiting
+		stoppage.CarryingOut = stoppage.CarryingOut && stoppage.Decided
 		docket.Stoppages = append(docket.Stoppages, stoppage)
 	}
 	sort.SliceStable(docket.Stoppages, func(i, j int) bool {
@@ -237,6 +247,18 @@ func (e Entry) decisionStands(at time.Time) bool {
 func (e Entry) WaitStands(at time.Time) bool {
 	return e.Closed != nil && (!e.Closed.RevisitAfter.IsZero() || e.Closed.WaitsOnWork()) &&
 		e.Closed.Holds(at) && !e.CarryOutStopped()
+}
+
+// BeingCarriedOut reports an entry whose decision still holds at a moment and is
+// being carried out: the docket build found a repair or re-run the harness has
+// neither carried out and checked nor refused (Entry.CarryingOut), and no
+// attempt since the decision has been stopped. It asks nothing of the
+// development manager, and is listed after everything she has to decide so
+// that a decision recorded and not yet carried out is never off her list
+// (docs/designs/stopped-runs-list.md: an entry leaves the list only once its
+// decision is carried out and checked).
+func (e Entry) BeingCarriedOut(at time.Time) bool {
+	return e.CarryingOut && e.Closed != nil && e.Closed.Holds(at) && !e.CarryOutStopped()
 }
 
 // CarryOutStopped reports a settled entry whose decision the harness has tried to

@@ -109,6 +109,15 @@ type KeptCheckouts interface {
 	KeptCheckouts() ([]runstate.State, error)
 }
 
+// UnendedDecisions lists the repairs and re-runs the development manager
+// decided that ended none of the three ways a decision the harness carries out
+// ends (runstate.Store.UnendedDecisions). It is an optional capability of Runs,
+// satisfied by *runstate.Store: a reading over runs that cannot answer it names
+// none.
+type UnendedDecisions interface {
+	UnendedDecisions(now time.Time) ([]runstate.UnendedDecision, error)
+}
+
 // LeftRunning lists the runs, ended or not, the harness last found a process
 // still running for. It is an optional capability of Runs, satisfied by
 // *runstate.Store: a reading over runs that cannot answer it names none.

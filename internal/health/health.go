@@ -226,6 +226,10 @@ const (
 	ClassRecoveryUnknown Classification = "recovery outcome not established"
 	// An item held after a stopped run, for a decision or its carrying out.
 	ClassHeldStoppage Classification = "held after its run stopped"
+	// A repair or re-run the development manager decided that the harness has
+	// neither carried out, refused nor left a wait for, well after it was
+	// decided (runstate.Store.UnendedDecisions): skipped with nothing saying so.
+	ClassUnendedDecision Classification = "decision recorded and never carried out or refused"
 	// An item held because its run's approved change is waiting its turn in a
 	// merge queue: nobody owes a decision on it, and the harness moves next.
 	ClassMergeQueueWait Classification = "approved change waiting its turn in the merge queue"
