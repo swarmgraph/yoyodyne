@@ -2,11 +2,9 @@ package runstate
 
 // A decision about a stopped document publication is bound to that
 // publication's date and settles every entry of it on the development
-// manager's list, and a run settled for good drops out of the run index's field
-// the listing reads (docs/designs/stopped-runs-decisions.md, section 6).
+// manager's list (docs/designs/stopped-runs-decisions.md, section 6, point 3).
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -121,8 +119,8 @@ func TestARetiredStuckPublicationIsNeverListedAgain(t *testing.T) {
 					t.Fatalf("at %s listed = %+v, want the escalation the record makes listed and settled", now, listed)
 				}
 			}
-			if entry, _ := indexEntryOf(t, d.runs, state.RunID); entry.ListedStops || entry.DocumentListed {
-				t.Fatalf("index entry = %+v, want a retired publication named for nothing the list reads", entry)
+			if entry, _ := indexEntryOf(t, d.runs, state.RunID); entry.DocumentListed {
+				t.Fatalf("index entry = %+v, want a retired publication not named as a document run the list shows", entry)
 			}
 		})
 	}
@@ -157,90 +155,5 @@ func TestADocumentDecisionSettlesItsPublicationAndNoLaterOne(t *testing.T) {
 	}
 	if (State{DocumentDecision: state.DocumentDecision}).DocumentDecisionSettles(stopped) {
 		t.Fatal("a run that publishes no document is settled by no document decision")
-	}
-}
-
-// A run whose only marked stop is settled for good leaves the run index's field
-// and is not read by the listing; a run whose latest decision is a wait stays
-// named, and so does one whose decision is still the harness's to carry out.
-func TestARunSettledForGoodLeavesTheIndexAndAWaitKeepsItNamed(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	stoppedRun := func(t *testing.T) (*listedRun, RunStop) {
-		t.Helper()
-		run := newListedRun(t)
-		run.stop(t, run.state.StartedAt.Add(time.Hour), StopChecks)
-		stop, stopped := run.state.LatestStop()
-		if !stopped || !stop.Listed {
-			t.Fatalf("stops = %+v, want one marked stop", run.state.Stops)
-		}
-		if entry, _ := indexEntryOf(t, run.runs, run.state.RunID); !entry.ListedStops {
-			t.Fatalf("index entry = %+v, want the stopped run named", entry)
-		}
-		return run, stop
-	}
-	decide := func(t *testing.T, run *listedRun, decision string, waitsOn string, at time.Time) {
-		t.Helper()
-		binding, found := BindingOf(run.state)
-		if !found {
-			t.Fatalf("run %s keeps no stop to decide", run.state.RunID)
-		}
-		if _, recorded, err := run.runs.RecordStopDecision(ctx, StopDecisionRecord{
-			StopDecisionRequest: StopDecisionRequest{WorkItemID: run.state.WorkItemID, RunID: run.state.RunID, Decision: decision,
-				Binding: &binding, Decider: developmentManager},
-			Reason: "decided from the list", Conversation: "chat-0123456789abcdef", Turn: 4, At: at, WaitsOn: waitsOn,
-		}); err != nil || !recorded {
-			t.Fatalf("RecordStopDecision(%s) = %v, %v; want it recorded", decision, recorded, err)
-		}
-		run.state = reload(t, run.runs, run.state.RunID)
-	}
-	named := func(t *testing.T, run *listedRun) bool {
-		t.Helper()
-		entry, _ := indexEntryOf(t, run.runs, run.state.RunID)
-		return entry.ListedStops
-	}
-
-	settled, stop := stoppedRun(t)
-	if _, recorded, err := settled.runs.RecordHarnessClosure(ctx, HarnessStopClosure{
-		RunID: settled.state.RunID, Attempt: stop.Attempt, StoppedAt: stop.StoppedAt,
-		Decision: triage.SettledDecision, Reason: "the harness confirmed the change landed", DecidedBy: "the harness", At: stop.StoppedAt.Add(time.Hour),
-	}); err != nil || !recorded {
-		t.Fatalf("RecordHarnessClosure() = %v, %v; want the closure recorded", recorded, err)
-	}
-	if named(t, settled) {
-		t.Fatal("a run whose only marked stop the harness settled is still named by the index")
-	}
-	if listed := settled.list(t, stop.StoppedAt.Add(2*time.Hour)); len(listed) != 0 {
-		t.Fatalf("listed = %+v, want a run settled for good not read by the listing", listed)
-	}
-	// Rebuilt from the record, the field is worked out the same way.
-	if err := settled.runs.RebuildRunIndex(); err != nil {
-		t.Fatal(err)
-	}
-	if named(t, settled) {
-		t.Fatal("a rebuilt index names a run settled for good")
-	}
-
-	waiting, stop := stoppedRun(t)
-	decide(t, waiting, TriageDecisionWait, "yoyodyne-ifd.900", stop.StoppedAt.Add(time.Hour))
-	if !named(t, waiting) {
-		t.Fatal("a run whose latest decision is a wait left the index")
-	}
-	if listed := stopsOf(waiting.list(t, stop.StoppedAt.Add(2*time.Hour)), waiting.state.RunID); len(listed) != 1 {
-		t.Fatalf("listed = %+v, want the waited-on stop still listed", listed)
-	}
-
-	// A decision the harness has still to carry out keeps the run named, since
-	// the harness finds it on the list.
-	escalated, stop := stoppedRun(t)
-	decide(t, escalated, TriageDecisionEscalate, "", stop.StoppedAt.Add(time.Hour))
-	if !named(t, escalated) {
-		t.Fatal("a run whose decision on its latest stop is still to be acted on left the index")
-	}
-
-	// The field narrows after the write and is wider before it, as InFlight is.
-	wide, narrow := runIndexEntry{ListedStops: true}, runIndexEntry{}
-	if !wide.covers(narrow) || narrow.covers(wide) || !narrow.widened(wide).ListedStops {
-		t.Fatal("the narrowed field must be kept wider during a write and exact after")
 	}
 }

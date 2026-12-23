@@ -289,9 +289,7 @@ type DocketBuild struct {
 	// read from the list instead (NewlyListed).
 	Added int `json:"added"`
 	// Closed is how many of the docket's entries have been decided and are
-	// therefore not among Entries; the waits in Waiting are counted in it. A
-	// run whose stops are settled for good is not read by the listing at all
-	// (runstate's runIndexEntry.ListedStops), so its entries are not counted. It is reported rather than dropped because a docket
+	// therefore not among Entries; the waits in Waiting are counted in it. It is reported rather than dropped because a docket
 	// that silently shows a subset is one a reader takes for the whole: the number
 	// says the rest were settled rather than never noticed.
 	Closed int `json:"closed"`

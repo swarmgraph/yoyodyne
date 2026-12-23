@@ -317,19 +317,13 @@ func exerciseFirstStall(t *testing.T, repairing, restarted, reviewing bool) {
 	if !strings.Contains(tracker.Notes, "Continued after a stall") {
 		t.Fatalf("item notes do not record the continuation:\n%s", tracker.Notes)
 	}
-	// The harness's continuation settles the stall for good: it is recorded on
-	// the run's record, and the run leaves what the listing reads until it stops
-	// again.
+	entries, err = docket.List()
+	if err != nil || len(entries) != 1 || entries[0].Closed == nil || entries[0].Closed.Decision != continuedStallDocketDecision {
+		t.Fatalf("docket = %#v, %v; want the entry closed as continued by the harness", entries, err)
+	}
 	resumed, err := store.Load(paused.RunID)
 	if err != nil {
 		t.Fatal(err)
-	}
-	stalled := resumed.Stops[len(resumed.Stops)-1]
-	if decided, found := resumed.StopDecisionOf(stalled); !found || !decided.Harness || decided.Decision != continuedStallDocketDecision {
-		t.Fatalf("decision on the stall = %#v (found %t), want the harness's continuation on the run's record", decided, found)
-	}
-	if entries, err = docket.List(); err != nil || len(entries) != 0 {
-		t.Fatalf("docket = %#v, %v; want nothing listed for a stall the harness settled for good", entries, err)
 	}
 	if resumed.RepairAttempts != first.RepairAttempts || resumed.ReviewRounds != first.ReviewRounds || resumed.IntegrationRetries != first.IntegrationRetries || resumed.GrantedRepairAttempts() != first.GrantedRepairAttempts() || !reflect.DeepEqual(resumed.ReviewFindingDetails, first.ReviewFindingDetails) {
 		t.Fatalf("continuation changed the counters or repair input: before %#v, after %#v", first, resumed)

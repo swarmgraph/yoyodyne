@@ -192,16 +192,9 @@ on the docket and the run's record both hold is listed once. A stop the
 development manager has to decide is marked on the run's record as it is
 written, an escalation, a run that died before it took its item, a run she
 stopped herself and a re-run she decided that ended with no blocker always
-among them, and the index of run records names every run keeping such a stop
-that no decision on the run's record settles for good, so it is listed even
-where no line on the docket names it; a stop written before that mark existed
-is listed only through its line. A stop is settled for good once the harness
-has settled or taken it up itself, once the run has stopped again after her
-decision about it, or, for a document run, once she has retried or retired
-it; a run settled for good leaves the index and the list. A wait never settles
-for good, and nor does her decision about the run's latest stop until the
-harness has acted on it, because the harness finds what it has to carry out on
-the list. Nothing writes a line on the
+among them, and the index of run records names every run keeping such a stop,
+so it is listed even where no line on the docket names it; a stop written before
+that mark existed is listed only through its line. Nothing writes a line on the
 docket for a stop of a run that has a record — a stopped or cancelled run, a
 re-run she decided that ended with no blocker, an escalation, or a run that
 died before it took its item — as the run ends or when the docket is built,
