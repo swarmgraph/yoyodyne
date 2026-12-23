@@ -40,6 +40,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/fenced"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -445,6 +446,10 @@ type Observation struct {
 	// BuildMoves is how long each move onto a new build since midnight held
 	// new work back, and the day's total, where the watch log was read.
 	BuildMoves *BuildMoves `json:"build_moves_today,omitempty"`
+	// Roles is every management role, each saying whether it is unavailable,
+	// since when in the operator's local time and for which reason. It is absent
+	// where the reading was given no role to decide.
+	Roles []readmodel.RoleAvailability `json:"management_roles,omitempty"`
 }
 
 // BuildMoves is the day's moves onto a new build, each with the time its

@@ -674,6 +674,7 @@ func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *read
 		fmt.Fprint(stdout, standing.RenderUsageWindows())
 		fmt.Fprint(stdout, standing.RenderOwnerInterventions())
 		fmt.Fprint(stdout, standing.RenderRaisedItems())
+		fmt.Fprint(stdout, standing.RenderRoleAvailability())
 		fmt.Fprint(stdout, standing.RenderProgramManagers())
 		fmt.Fprint(stdout, standing.RenderConversationPasses())
 		fmt.Fprint(stdout, standing.RenderMergeQueues())
@@ -970,6 +971,7 @@ func standingSources(configPath string) readmodel.Sources {
 	// refusal log below for the one thing the two say together: whether the
 	// provider is holding every role at once.
 	sources.Agents = agentEndpoints(cfg)
+	sources.ManagementRoles = managementRoles(cfg)
 	sources.UnknownResetPause = cfg.Execution.UsageLimitUnknownResetPause.Duration()
 	sources.FactoryStallAfter = cfg.Execution.FactoryStallAfter.Duration()
 	sources.ParkedStallAfter = cfg.Execution.GoalReviewIdleAfterInForce()
@@ -1346,6 +1348,39 @@ func programManagerInstances(cfg config.Config) []readmodel.ProgramManagerInstan
 	}
 	sort.Slice(instances, func(first, second int) bool { return instances[first].Agent < instances[second].Agent })
 	return instances
+}
+
+// managementRoles is each management role whose availability status reads:
+// the Lead Product Manager, the development manager and the architect, each
+// with its configured agent and the interval of the first task in name order
+// that wakes it, enabled or not, since a turned-off task still owes the events
+// a named epic sends it; and each program manager instance, on its own
+// schedule. A role no agent is configured for is left out.
+func managementRoles(cfg config.Config) []readmodel.ManagedRole {
+	var roles []readmodel.ManagedRole
+	for _, role := range []domain.AgentRole{domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect} {
+		agent := agentNameForRole(cfg, role)
+		if agent == "" {
+			continue
+		}
+		managed := readmodel.ManagedRole{Role: role, Agent: agent}
+		found := false
+		for _, name := range cfg.RecurringTaskNames() {
+			task := cfg.RecurringTasks[name]
+			if task.Role != role || (found && !task.Enabled) {
+				continue
+			}
+			managed.Every, found = task.Every.Duration(), true
+			if task.Enabled {
+				break
+			}
+		}
+		roles = append(roles, managed)
+	}
+	for _, instance := range programManagerInstances(cfg) {
+		roles = append(roles, readmodel.ManagedRole{Role: domain.RoleProgramManager, Agent: instance.Agent, Every: instance.Every})
+	}
+	return roles
 }
 
 // pullConversations is the product's conversation records, for a watching pull

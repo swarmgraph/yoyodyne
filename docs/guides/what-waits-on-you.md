@@ -29,7 +29,7 @@ changed:
 
 Part of: overview > status-and-factory-health
 
-This guide is for an operator reading the fourth of the four lines `yoyo status` and the dashboard print, Needs a human, to see what is waiting on them and on whom everything else is waiting. It answers what the line lists under *Yours to decide* and under *A role's decision that needs your hand*, what each head under it for a role, the harness, the forge, or the provider carries, what a document waiting for approval and a run that still owes a step say there, what each kind of entry is called on the dashboard, and what each decision put to you prints under it so you can decide it from the line alone. The first three lines and the summary above them are in [reading where things stand](reading-where-things-stand.md), and the rule for who owns each kind of entry is [below](#who-owns-each-kind-of-entry), followed by [what is printed above and under the four lines](#what-is-printed-above-and-under-the-four-lines): the provider banners, the pull requests waiting for a person to merge, each account's provider usage, the operator's interventions, the items you raised on purpose, and the program managers' lines. What `--json` carries for each entry under `standing.needs_human`, the capacity and problems lists, and the Blocked list printed under the four lines, with the reports not yet handled after it, are in [the Blocked list and the problems list](blocked-list-and-problems.md).
+This guide is for an operator reading the fourth of the four lines `yoyo status` and the dashboard print, Needs a human, to see what is waiting on them and on whom everything else is waiting. It answers what the line lists under *Yours to decide* and under *A role's decision that needs your hand*, what each head under it for a role, the harness, the forge, or the provider carries, what a document waiting for approval and a run that still owes a step say there, what each kind of entry is called on the dashboard, and what each decision put to you prints under it so you can decide it from the line alone. The first three lines and the summary above them are in [reading where things stand](reading-where-things-stand.md), and the rule for who owns each kind of entry is [below](#who-owns-each-kind-of-entry), followed by [what is printed above and under the four lines](#what-is-printed-above-and-under-the-four-lines): the provider banners, the pull requests waiting for a person to merge, each account's provider usage, the operator's interventions, the items you raised on purpose, the management roles that are unavailable, and the program managers' lines. What `--json` carries for each entry under `standing.needs_human`, the capacity and problems lists, and the Blocked list printed under the four lines, with the reports not yet handled after it, are in [the Blocked list and the problems list](blocked-list-and-problems.md).
 
 ## The fourth line: Needs a human
 
@@ -527,6 +527,35 @@ daily review of unmet goals lists the same items, with the same words, apart
 from the goals it goes through. It waits on nobody, is printed only where an
 item carries the label or the work items could not be read, and `--json`
 carries it as `standing.raised_items`.
+
+**Under those, one line per management role that is unavailable**: the
+development manager, the Lead Product Manager, the architect, or a program
+manager instance, each saying since when, in this machine's local time with
+the zone named, and why, in the words of the
+[forward progress design](../designs/forward-progress.md#when-the-development-manager-counts-as-unavailable).
+A role is unavailable while its pass is overdue, while every provider endpoint
+its conversation may use is refused (a usage limit, a refusal the provider
+named no reset for, or a lapsed login), or while its last three passes each
+ended without completing, and it is available again as soon as one of its
+passes completes. While epic mode is on, the Lead Product Manager's, the
+development manager's and the architect's pass is overdue only on an event of a
+named epic owed to them that has waited twice their interval, and at least an
+hour, since their last completed pass; a role owed no event is not overdue
+however long ago its last pass was. The program manager stays on its schedule.
+It is worked out from the harness's own records and asks no provider anything,
+so it still answers while every provider refuses. Nothing is printed while
+every role is available and every record was read:
+
+```text
+Management roles unavailable (1):
+  the development manager has been unavailable since 2026-12-23 09:02 PST: its last 3 passes each ended without completing, the first at 2026-12-23 06:00 PST
+```
+
+`--json` carries every role, available or not, as `standing.role_availability`,
+each with `unavailable`, `since`, `reason` (`pass-overdue`,
+`no-usable-endpoint` or `passes-not-completing`) and every reason that holds
+under `because`; `health.observe` carries the same answers under
+`management_roles`. It is shown only; nothing yet acts on it.
 
 **Under those, one line per [program manager](../designs/program-manager.md)
 instance**, where any is configured or any has a restart request open:

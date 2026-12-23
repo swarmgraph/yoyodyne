@@ -1526,15 +1526,27 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     var instances = standing.program_managers || [];
-    if (instances.length === 0 && standing.program_managers_problem) {
+    // Each management role that is unavailable, in the sentence the model
+    // derives for it, which names since when and why; roles that are
+    // available are not listed.
+    var unavailable = (standing.role_availability || []).filter(function (role) {
+      return role.unavailable;
+    });
+    var away = document.getElementById("managers-unavailable");
+    clear(away);
+    unavailable.forEach(function (role) {
+      away.appendChild(el("li", null, role.says));
+    });
+    foldShownList("managers-unavailable", "Management roles unavailable (" + unavailable.length + ")");
+    if (instances.length === 0 && unavailable.length === 0 && standing.program_managers_problem) {
       section("managers", "error", standing.program_managers_problem, whatToDoAboutTheStanding());
       return;
     }
-    if (instances.length === 0) {
+    if (instances.length === 0 && unavailable.length === 0 && !standing.role_availability_problem) {
       section("managers", "empty", "No instance of the program manager role is configured, and none has a restart request open.");
       return;
     }
-    listProblems("managers-problems", [standing.program_managers_problem]);
+    listProblems("managers-problems", [standing.program_managers_problem, standing.role_availability_problem]);
     var list = document.getElementById("managers-list");
     clear(list);
     instances.forEach(function (instance) {

@@ -12,7 +12,8 @@
 // A record is the tests' when it names something only they could: a path under
 // the private temporary directory the guard gives the package's tests, which
 // every t.TempDir and every process they start lies under, or the test
-// process's own pid. Anything else that changed meanwhile is the running
+// process's own pid, except in the saved copy of ended runs' records, where a
+// past run's pid can equal it by chance. Anything else that changed meanwhile is the running
 // product's own work and is left alone, and the guard removes nothing from the
 // live home: what it finds is reported, and the test binary fails.
 package hometest
@@ -31,6 +32,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // GuardLiveHomes runs a package's tests under a private temporary directory
@@ -123,7 +125,7 @@ func productDirectories(homes []string) []string {
 }
 
 // marker is one way a record says a test wrote it.
-type marker func(content []byte) bool
+type marker func(path string, content []byte) bool
 
 func markers(private string, pid int) []marker {
 	paths := [][]byte{[]byte(private)}
@@ -132,10 +134,19 @@ func markers(private string, pid int) []marker {
 	}
 	ownPID := regexp.MustCompile(`"pid":\s*` + strconv.Itoa(pid) + `\b`)
 	return []marker{
-		func(content []byte) bool {
+		func(_ string, content []byte) bool {
 			return slices.ContainsFunc(paths, func(path []byte) bool { return bytes.Contains(content, path) })
 		},
-		ownPID.Match,
+		func(path string, content []byte) bool {
+			// The saved copy of ended runs' records holds the process numbers
+			// of many past runs, so one of them can be this test binary's by
+			// chance. A run record a test wrote is caught in its own file, so
+			// the copy is searched for the private directory alone.
+			if filepath.Base(path) == runstate.SavedRunRecordsName {
+				return false
+			}
+			return ownPID.Match(content)
+		},
 	}
 }
 
@@ -151,7 +162,7 @@ func leaks(homes []string, before files, marks []marker) []string {
 		if err != nil {
 			continue
 		}
-		if slices.ContainsFunc(marks, func(m marker) bool { return m(content) }) {
+		if slices.ContainsFunc(marks, func(m marker) bool { return m(path, content) }) {
 			leaked = append(leaked, path)
 		}
 	}

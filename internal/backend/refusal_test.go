@@ -70,6 +70,10 @@ var providerInvocations = map[string]string{
 	"internal/cli/doccheck.go": "the quick check of a document after a landing: documentAsker.Ask records the " +
 		"refusal naming the check, which has neither a run to park nor a conversation, and the check is kept as " +
 		"could not tell, leaving the document behind the code until a later landing is checked",
+	"internal/cli/directorchat.go": "a turn of the AI director over every factory: directorSpeak says the exhausted " +
+		"limit and its reset in the turn's error, which director.AI.Turn records on that turn's line of " +
+		"director/turns.jsonl, shown by `yoyo director status`; the director is no product and keeps no " +
+		"product's usage limit record, and the watch tells the operator when the factories pause on the same provider",
 	"internal/cli/sidestream.go": "a side conversation taking a turn: sideVoice.noteSideUsageLimit records the " +
 		"refusal naming the side thread it stopped and the main conversation that thread is held beside, " +
 		"because a side turn has no run to park and the conversation it is beside is not its own to fail — " +

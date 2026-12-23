@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // A record a test leaves in a live product's state fails the run, in either
@@ -61,6 +63,58 @@ func TestTheGuardFailsOnlyOnRecordsTheTestsLeft(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(earlier, "config-readers", "supervisor-1-x.json")); err != nil {
 		t.Errorf("the guard removed something from the live home: %v", err)
+	}
+}
+
+// The saved copy of ended runs' records carries many past runs' process
+// numbers, so the running product rewriting it with one equal to the test
+// binary's is not a leak; a run record a test wrote with its pid still is, and
+// so is a copy naming the tests' private directory.
+func TestTheGuardIgnoresAPastRunsPIDInTheEndedRunRecords(t *testing.T) {
+	live := t.TempDir()
+	runs := filepath.Join(live, "projects", "yoyodyne", "state", "runs")
+	if err := os.MkdirAll(runs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	copyPath := filepath.Join(runs, runstate.SavedRunRecordsName)
+	if err := os.WriteFile(copyPath, []byte(`{"version": 1, "records": []}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", t.TempDir())
+	pid := strconv.Itoa(os.Getpid())
+
+	var stderr strings.Builder
+	code := Guard([]string{live}, func() int {
+		// The product saves the copy again, and a past run in it happens to
+		// have had this test binary's process number.
+		content := `{"version": 1, "records": [{"record": {"run_id": "run-old", "pid": ` + pid + `}}]}`
+		if err := os.WriteFile(copyPath, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return 0
+	}, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("Guard() = %d, said %q, want 0 and nothing said for a past run's pid in the saved copy", code, stderr.String())
+	}
+
+	stderr.Reset()
+	code = Guard([]string{live}, func() int {
+		if err := os.WriteFile(filepath.Join(runs, "run-x.json"), []byte(`{"pid": `+pid+`}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		content := `{"records": [{"record": {"worktree": "` + filepath.Join(os.TempDir(), "TestY", "001") + `"}}]}`
+		if err := os.WriteFile(copyPath, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return 0
+	}, &stderr)
+	if code != 1 {
+		t.Fatalf("Guard() = %d, want 1 for a run record naming the test's pid; said %s", code, stderr.String())
+	}
+	for _, want := range []string{"run-x.json", runstate.SavedRunRecordsName} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("the guard did not name %s:\n%s", want, stderr.String())
+		}
 	}
 }
 

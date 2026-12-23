@@ -28,8 +28,8 @@ const PassWait = 30 * time.Second
 
 // Watch is the director's watch: plain code that reads every factory and
 // tells the operator when one stops or starts again, and when the decisions
-// a factory lists as waiting on him grow. Nothing in it asks a provider
-// anything.
+// a factory lists as waiting on him grow. Nothing in a reading asks a provider
+// anything; the AI director's turns it wakes (Wake) run beside the readings.
 type Watch struct {
 	Reader Reader
 	Load   func(home string) (Config, error)
@@ -38,6 +38,10 @@ type Watch struct {
 	Log    io.Writer
 	// Wait is PassWait where left zero.
 	Wait time.Duration
+	// Wake, where set, notices after each reading what the AI director is
+	// woken for, and starts its turns (aiwake.go). Nothing in a reading waits
+	// on it.
+	Wake *Waker
 	// waitsWhole is nil except in a test, which uses it to have a reading wait
 	// for a factory's read to finish however long it takes, so what the test
 	// checks does not depend on how busy the machine is.
@@ -106,7 +110,13 @@ func (w *Watch) Pass(ctx context.Context) error {
 		}
 		w.logf("told: %s", message.Line)
 	}
-	return SaveAlerts(listing.Home, next)
+	if err := SaveAlerts(listing.Home, next); err != nil {
+		return err
+	}
+	if w.Wake != nil {
+		w.Wake.Notice(ctx, w.Reader, listing.Home, next)
+	}
+	return nil
 }
 
 // read starts a read for every covered factory not already being read, waits
@@ -189,6 +199,9 @@ func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []stri
 // Stop ends every read still running and waits for each to finish, so a watch
 // that stops or moves onto a new build leaves no factory command behind it.
 func (w *Watch) Stop() {
+	if w.Wake != nil {
+		w.Wake.Stop()
+	}
 	if w.reads == nil {
 		return
 	}

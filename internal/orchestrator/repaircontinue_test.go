@@ -1762,27 +1762,32 @@ func TestARepairOfAnotherRunIsNotCarriedOutOnThisOne(t *testing.T) {
 	}
 }
 
-// A run whose own record names a different item from the docket entry would be
-// continued as that entry's work, which is a repair silently retargeted. It is
-// refused naming both, before anything is spent or written.
+// A run whose own record names a different item from an earlier line about its
+// stop is never repaired as the line's item's work, which would be a repair
+// silently retargeted. The stop is listed from the record, so its entry names
+// the item the record names, even where the line names another
+// (docs/designs/stopped-runs-decisions.md, section 7, point 1); the repair is
+// then read against that item's triage record, which holds no decision, and is
+// refused before anything is spent or written. A record that changes item
+// between the listing and the repair is still refused naming both, in
+// Continue itself.
 func TestARepairOfARunMadeForAnotherItemIsRefusedNamingIt(t *testing.T) {
 	t.Parallel()
 
+	const otherItem = "yoyodyne-ifd.68.20"
 	harness := newContinueHarness(t, continuableState())
 	stored, err := harness.runs.Load(docketedRunID)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	// The entry names the item from a line an earlier build wrote, since an
-	// entry listed from the record names whatever the record names.
 	harness.docket.RecordLine(lineAsAnEarlierBuildWroteIt(stored))
-	stored.WorkItemID = "yoyodyne-ifd.68.20"
+	stored.WorkItemID = otherItem
 	if err := harness.runs.Save(stored); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
 	_, err = harness.continuer().Continue(context.Background(), continueRequest())
-	if err == nil || !strings.Contains(err.Error(), `made for "yoyodyne-ifd.68.20" while its docket entry names `+docketedItem) {
-		t.Fatalf("Continue() error = %v, want a refusal naming both items", err)
+	if err == nil || !strings.Contains(err.Error(), "on "+otherItem+"'s triage record") || strings.Contains(err.Error(), docketedItem+"'s triage record") {
+		t.Fatalf("Continue() error = %v, want a refusal read against the item the run's record names", err)
 	}
 	if len(harness.started) != 0 || harness.tracker.Claimed || harness.tracker.Notes != "" {
 		t.Fatalf("started = %#v, claimed = %t, notes = %q, want nothing continued or written", harness.started, harness.tracker.Claimed, harness.tracker.Notes)

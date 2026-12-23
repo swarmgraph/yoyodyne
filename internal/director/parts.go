@@ -262,6 +262,9 @@ type PartState struct {
 	Item    string `json:"item,omitempty"`
 	// State says in words where the part stands, as its factory said.
 	State string `json:"state"`
+	// Answer is the admitted item's `yoyo item live` answer, where its
+	// factory gave one that could be read.
+	Answer string `json:"answer,omitempty"`
 }
 
 // Follow reads each part's state from its factory and records on the change
@@ -297,7 +300,8 @@ func (r Reader) Follow(ctx context.Context, change *Change) ([]PartState, bool) 
 			state.State = "declined: " + part.Declined
 		case part.Admitted != "":
 			state.Item = part.Admitted
-			state.State = r.itemState(ctx, *part)
+			live := r.AskLive(ctx, part.Factory, part.Admitted)
+			state.State, state.Answer = live.Why, live.Answer
 			if r.followMarker(ctx, change, part) {
 				changed = true
 			}
@@ -337,13 +341,6 @@ func (r Reader) followMarker(ctx context.Context, change *Change, part *Part) bo
 	part.MarkerReport = id
 	change.Record(r.now(), fmt.Sprintf("%s's item %s is not held behind the parts that come first; asked for the marker in report %s", part.Factory, part.Admitted, id))
 	return true
-}
-
-// itemState is the admitted item's state, as its factory's own `yoyo item
-// live` says it.
-func (r Reader) itemState(ctx context.Context, part Part) string {
-	live := r.AskLive(ctx, part.Factory, part.Admitted)
-	return live.Why
 }
 
 // ChangesReport is everything `yoyo director changes` shows.

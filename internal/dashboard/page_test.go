@@ -1181,6 +1181,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>`,
 			`<p id="yours-empty" class="empty">Nothing waits on you.</p>`,
 			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 6 items</button>`,
+			// A management role that is unavailable is listed in the managers
+			// section in the read model's sentence; one that is available is not.
+			"the development manager has been unavailable since 2026-09-19 05:02 PDT: its last 3 passes each ended without completing",
 		},
 		"held": {
 			`<p id="banner" class="banner" role="status">Every role is paused`, "Slowed (4): work running slower or limited, including work held until the AI provider has capacity", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
