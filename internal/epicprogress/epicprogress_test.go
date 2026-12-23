@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 )
@@ -585,5 +586,20 @@ func TestKeepingOutAnItemThatNeverJoinedLeavesAnEarlierCheckStanding(t *testing.
 	kept := epicscope.Epic{WorkItemID: "yoyodyne-ep", Removed: []epicscope.Removal{{WorkItemID: "yoyodyne-found", RemovedAt: at.Add(time.Hour), Words: "leave it out", KeptOut: true}}}
 	if (Entry{}).Superseded(kept, check) {
 		t.Error("keeping out an item that never joined made an earlier check out of date")
+	}
+}
+
+type heldForDigest beads.LongText
+
+func (h heldForDigest) LongText() beads.LongText { return beads.LongText(h) }
+
+// The digest a joining judgment is kept under is the same for an item whose
+// text a saved tracker reading holds undecoded as for the item read whole.
+func TestTextDigestReadsHeldText(t *testing.T) {
+	t.Parallel()
+	whole := beads.WorkItem{ID: "yoyodyne-1", Title: "piece", Description: "what it asks", AcceptanceCriteria: "done when"}
+	held := beads.WorkItem{ID: "yoyodyne-1", Title: "piece", Held: heldForDigest{Description: "what it asks", AcceptanceCriteria: "done when"}}
+	if TextDigest(held) != TextDigest(whole) {
+		t.Fatal("TextDigest of a held item differs from the whole item's")
 	}
 }

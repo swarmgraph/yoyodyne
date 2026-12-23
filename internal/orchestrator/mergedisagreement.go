@@ -303,8 +303,15 @@ func (r Reconciler) recordUnconfirmedMerge(state runstate.State, published runst
 
 // mergeDisagreement builds the record of one read.
 func (r Reconciler) mergeDisagreement(state runstate.State, reading gitworktree.TargetReading, forgeState, detail string) *runstate.MergeDisagreement {
+	return newMergeDisagreement(state, reading, forgeState, detail, r.clock().Now())
+}
+
+// newMergeDisagreement builds the record of one read of the target branch made
+// at the time given. The sweep and a re-run of a run recorded as merged
+// (rerunmerge.go) both write it, so the two readings are recorded alike.
+func newMergeDisagreement(state runstate.State, reading gitworktree.TargetReading, forgeState, detail string, at time.Time) *runstate.MergeDisagreement {
 	disagreement := &runstate.MergeDisagreement{
-		FoundAt:      r.clock().Now(),
+		FoundAt:      at,
 		TargetBranch: state.Integration.TargetBranch,
 		Commit:       state.Integration.TargetCommit,
 		TargetTip:    reading.Tip,

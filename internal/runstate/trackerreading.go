@@ -176,8 +176,37 @@ func (s *TrackerReadingStore) Share(ctx context.Context, fresh time.Duration, re
 	return reading, nil
 }
 
+// KeepSummary makes the summary of the kept reading where none stands for it,
+// under the document's lock, so that the first status readings on a new build
+// take the summary rather than each decoding the document. The supervisor
+// calls it as a new build starts (readmodel.KeepSummaries). No document is no
+// failure: there is nothing to summarize.
+func (s *TrackerReadingStore) KeepSummary(ctx context.Context) error {
+	release, err := s.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	info, err := os.Stat(s.Path())
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect the shared tracker reading: %w", err)
+	}
+	if _, ok := s.readCopy(FileStamp{info: info}); ok {
+		return nil
+	}
+	// What this process holds of the document is passed over, so that reading
+	// it decodes the document and makes the summary.
+	s.forgetReading()
+	_, err = s.read()
+	return err
+}
+
 // read is the kept reading. No document, or one this build cannot read, is
-// answered as an error, which Share reads as no reading kept.
+// answered as an error, which Share reads as no reading kept. It is called
+// only under the document's lock, which is what lets it write the summary.
 func (s *TrackerReadingStore) read() (TrackerReading, error) {
 	file, err := os.Open(s.Path())
 	if err != nil {
@@ -210,6 +239,13 @@ func (s *TrackerReadingStore) read() (TrackerReading, error) {
 		if err := json.Unmarshal(encoded, &reading); err != nil {
 			return TrackerReading{}, fmt.Errorf("decode the shared tracker reading: %w", err)
 		}
+		// No summary could stand for this document, so this reader, which holds
+		// the document's lock, makes one, and the readers after it take that.
+		if reading.SchemaVersion == TrackerReadingSchemaVersion && reading.ProductID == s.productID {
+			if back, err := s.writeCopy(stamp, reading, encoded); err == nil {
+				reading = back
+			}
+		}
 	}
 	if reading.SchemaVersion != TrackerReadingSchemaVersion && reading.SchemaVersion != 1 {
 		return TrackerReading{}, fmt.Errorf("shared tracker reading schema version %d is not supported", reading.SchemaVersion)
@@ -237,20 +273,30 @@ func (s *TrackerReadingStore) read() (TrackerReading, error) {
 // where FramedNotes is set, since Notes is beads.PlainNotes of it, and Ready
 // kept as identifiers where every ready item is the item of that identifier in
 // Every. It shares nothing reading's callers change.
+//
+// Every item's long text is put back in its fields first, where a summary held
+// it (savedtrackerreading.go), so what is written is the whole of every item
+// whatever the reading was taken from.
 func compactTrackerReading(reading TrackerReading) TrackerReading {
-	compact := func(items []beads.WorkItem) []beads.WorkItem {
+	whole := func(items []beads.WorkItem) []beads.WorkItem {
 		if items == nil {
 			return nil
 		}
-		kept := make([]beads.WorkItem, len(items))
+		filled := make([]beads.WorkItem, len(items))
 		for at, item := range items {
-			if item.FramedNotes != "" {
-				item.Notes = ""
-			}
-			kept[at] = item
+			filled[at] = withText(item)
 		}
-		return kept
+		return filled
 	}
+	compact := func(items []beads.WorkItem) []beads.WorkItem {
+		for at := range items {
+			if items[at].FramedNotes != "" {
+				items[at].Notes = ""
+			}
+		}
+		return items
+	}
+	reading.Every, reading.Ready, reading.Closed = whole(reading.Every), whole(reading.Ready), whole(reading.Closed)
 	if ids, ok := readyAsIdentifiers(reading.Ready, reading.Every); ok {
 		reading.Ready, reading.ReadyIDs = nil, ids
 	}

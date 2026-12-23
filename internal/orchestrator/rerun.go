@@ -173,8 +173,14 @@ type RerunRuns interface {
 	Load(runID string) (runstate.State, error)
 	StopDecisions
 	Incomplete() ([]runstate.State, error)
+	// Runs is every run of one item, read to count the fresh runs one re-run
+	// decision started that never took the item (lostClaimsSince).
+	Runs(workItemID string) ([]runstate.State, error)
 	AdoptRun(ctx context.Context, runID string) (runstate.State, *runstate.Lease, error)
 	Save(state runstate.State) error
+	// Update is the run store's narrow change to one run, which is how a re-run
+	// writes a merge disagreement onto the stopped run (recordDisagreement).
+	Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error)
 }
 
 // StopDecisions is the one reading of which decision stands for a run's stop
@@ -340,6 +346,11 @@ type Rerunner struct {
 	StateRoot string
 	// Remains asks the repository what the stopped run still holds.
 	Remains readmodel.Remains
+	// Target reads the remote target branch, to find whether a run recorded as
+	// merged, or one that failed while merging, already landed its change
+	// (rerunmerge.go). A re-run of such a run is refused, spending nothing,
+	// where it is not wired; every other re-run never reads it.
+	Target MergeDisagreementReader
 	// Publications closes the pull request the stopped run left open, at the same
 	// moment and for the same reason: the fresh run has integrated, so that
 	// request carries work that has landed by another vehicle and will never
@@ -414,8 +425,12 @@ type RerunResult struct {
 	// SupersededClaim is the note the item was given when the claim the stopped
 	// run left on it was released so the fresh run could start, and empty where
 	// the item was not left claimed.
-	SupersededClaim string  `json:"superseded_claim,omitempty"`
-	Outcome         Outcome `json:"outcome"`
+	SupersededClaim string `json:"superseded_claim,omitempty"`
+	// MergeNotLanded is what the target branch showed for a stopped run recorded
+	// as merged, or that failed while merging, whose change was not there, which
+	// is why the re-run went ahead. Empty for every other run.
+	MergeNotLanded string  `json:"merge_not_landed,omitempty"`
+	Outcome        Outcome `json:"outcome"`
 	// Preserved is what the stopped run left behind and what became of it.
 	Preserved runstate.PreservedArtifacts `json:"preserved"`
 	// Publication is the pull request the stopped run left open and what became
@@ -509,6 +524,13 @@ func (r Rerunner) Rerun(ctx context.Context, request RerunRequest) (RerunResult,
 	}
 	result.Reason = rerunReason(entry, decided, taken, decision)
 	result.Reason = withAheadOf(result.Reason, request.AheadOf)
+	// A change already on its target branch is finished rather than stopped, so
+	// it is asked before anything is claimed (rerunmerge.go).
+	notLanded, err := r.mergeNotLanded(ctx, prior)
+	if err != nil {
+		return result, err
+	}
+	result.MergeNotLanded = notLanded
 	// The item is read before the claim, for the reason the hold below is: a fresh
 	// run starts on the item itself, so an item the pipeline would refuse must not
 	// spend the stoppage's one re-run on finding that out.
@@ -649,7 +671,7 @@ func (r Rerunner) Rerun(ctx context.Context, request RerunRequest) (RerunResult,
 	// item, so it cut no worktree and invoked no agent. The claim bought nothing,
 	// so it goes back and the stoppage keeps its re-run, exactly as above.
 	if failed, never := r.neverHeldTheItem(outcome); never {
-		return r.withdrawLostClaim(ctx, entry, failed, outcome, result), runErr
+		return r.withdrawLostClaim(ctx, entry, failed, outcome, decision, result, runErr)
 	}
 	result.Outcome = outcome
 	// A publication nothing ever asked the forge to merge is handed back by this
@@ -1426,11 +1448,11 @@ func (r Rerunner) giveBackPastTheReservation(ctx context.Context, entry triage.E
 	return result
 }
 
-// neverHeldTheItem reports the fresh run having been reserved and then failed
-// without ever taking its work item, and returns its record. It is asked of the
-// run's own record rather than of the error, because the record is what says
-// which side of the claim the run died on (runstate.State.DiedBeforeClaiming):
-// no claim time, no worktree, a failure recorded. That reading is ambiguous
+// neverHeldTheItem reports the fresh run having been reserved and then ended,
+// failed, cancelled or out of time, without ever taking its work item, and
+// returns its record. It is asked of the run's own record rather than of the
+// error, because the record is what says which side of the claim the run ended
+// on (runstate.State.EndedBeforeClaiming): no claim time, no worktree. That reading is ambiguous
 // only on records written before the claim time existed, and this record was
 // written by the run this carry-out has just started.
 //
@@ -1438,11 +1460,11 @@ func (r Rerunner) giveBackPastTheReservation(ctx context.Context, entry triage.E
 // settled like any other: a claim given back on a guess is one decision
 // starting two runs.
 func (r Rerunner) neverHeldTheItem(outcome Outcome) (runstate.State, bool) {
-	if outcome.RunID == "" || outcome.Status != runstate.StatusFailed {
+	if outcome.RunID == "" || !outcome.Status.Terminal() || outcome.Status == runstate.StatusSucceeded {
 		return runstate.State{}, false
 	}
 	fresh, err := r.Runs.Load(outcome.RunID)
-	if err != nil || fresh.WorkItemID != outcome.WorkItemID || !fresh.DiedBeforeClaiming() {
+	if err != nil || fresh.WorkItemID != outcome.WorkItemID || !fresh.EndedBeforeClaiming() {
 		return runstate.State{}, false
 	}
 	return fresh, true
@@ -1453,21 +1475,45 @@ func (r Rerunner) neverHeldTheItem(outcome Outcome) (runstate.State, bool) {
 // already says it never claimed the item and why it failed; the note is what
 // tells a reader of the item that the stoppage's re-run was not spent on it, so
 // the decision still stands and the next carry-out of it starts a fresh run.
-func (r Rerunner) withdrawLostClaim(ctx context.Context, entry triage.Entry, fresh runstate.State, outcome Outcome, result RerunResult) RerunResult {
+//
+// One decision has its claim given back this way at most MaxLostRerunClaims
+// times. The give-back that reaches the bound is still made, because that run
+// bought nothing either, but the decision is then refused for good
+// (claim-lost-repeatedly): a tracker that keeps refusing the claim would
+// otherwise start a short run at every pull.
+func (r Rerunner) withdrawLostClaim(ctx context.Context, entry triage.Entry, fresh runstate.State, outcome Outcome, decision runstate.TriageDecision, result RerunResult, runErr error) (RerunResult, error) {
 	result.Outcome = outcome
 	result.NeverHeldItem = true
 	met := fmt.Sprintf("the fresh run %s of %s ended before it took the work item", outcome.RunID, entry.WorkItemID)
 	result = r.giveBackPastTheReservation(ctx, entry, outcome, met, result)
 	if !result.ClaimGivenBack {
-		return result
+		return result, runErr
+	}
+	why := strings.TrimSpace(fresh.Failure)
+	if why == "" {
+		why = "it was " + string(fresh.Status)
+	}
+	lost := r.lostClaimsSince(entry, decision.DecidedAt)
+	next := "The decision still stands, and the next carry-out of it starts a fresh run."
+	if lost >= MaxLostRerunClaims {
+		next = fmt.Sprintf("That is %d fresh runs of this decision that never took the item, which is as many as one decision is given back for, so the harness stops carrying it out: the development manager decides again once whatever refuses the claim has been looked at.", lost)
 	}
 	note := fmt.Sprintf(
-		"The harness gave back the development manager's re-run of the stoppage of run %s: the fresh run %s started for it ended before it took this item (%s), so it never held the item and the re-run was not spent on it. The decision still stands, and the next carry-out of it starts a fresh run.",
-		entry.RunID, outcome.RunID, oneline.Fold(fresh.Failure, maxLostClaimFailureBytes))
+		"The harness gave back the development manager's re-run of the stoppage of run %s: the fresh run %s started for it ended before it took this item (%s), so it never held the item and the re-run was not spent on it. %s",
+		entry.RunID, outcome.RunID, oneline.Fold(why, maxLostClaimFailureBytes), next)
 	if _, err := r.Items.RecordOutcome(ctx, entry.WorkItemID, note); err != nil {
 		result.note(fmt.Sprintf("the re-run of the stoppage of run %s was given back, and %s could not be given a note saying so: %v", entry.RunID, entry.WorkItemID, err))
 	}
-	return result
+	if lost < MaxLostRerunClaims {
+		return result, runErr
+	}
+	result.Started = false
+	refusal := fmt.Errorf("%d fresh runs started for the re-run %s about the stoppage of run %s ended before they took %s, the last of them %s; each claim was given back, so the re-run is not spent, and the harness carries this decision out no further",
+		lost, decision.Cite(), entry.RunID, entry.WorkItemID, outcome.RunID)
+	if runErr != nil {
+		refusal = fmt.Errorf("%w (the last run ended: %v)", refusal, runErr)
+	}
+	return result, permanentCarryOut(triage.CarryOutClaimLostRepeatedly, refusal)
 }
 
 // maxLostClaimFailureBytes bounds what the item's note quotes of the failure
@@ -1975,6 +2021,9 @@ func (result RerunResult) Render() string {
 	fmt.Fprintf(&rendered, "chosen because %s\n", result.Reason)
 	if result.SupersededClaim != "" {
 		fmt.Fprintf(&rendered, "the claim run %s left on %s was released first; the item's notes say why\n", result.PriorRunID, result.WorkItemID)
+	}
+	if result.MergeNotLanded != "" {
+		fmt.Fprintln(&rendered, result.MergeNotLanded)
 	}
 	if result.Outcome.RunID != "" {
 		fmt.Fprintf(&rendered, "fresh run: %s\n", result.Outcome.RunID)

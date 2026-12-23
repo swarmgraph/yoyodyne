@@ -711,6 +711,29 @@ func (u RerunRetirementRecorded) apply(state *State) (bool, error) {
 	return true, nil
 }
 
+// MergeDisagreementFound writes onto a run recorded as merged that a read of
+// its target branch did not find its change, as a re-run decided about it
+// reads the branch before it starts (orchestrator's rerunmerge.go). It changes
+// nothing on a run that already carries a disagreement or is no longer
+// recorded as merged.
+type MergeDisagreementFound struct {
+	Disagreement MergeDisagreement
+	At           time.Time
+}
+
+func (u MergeDisagreementFound) apply(state *State) (bool, error) {
+	if state.MergeDisagreement != nil || !state.RecordedAsMerged() {
+		return false, nil
+	}
+	if err := u.Disagreement.Validate(); err != nil {
+		return false, err
+	}
+	found := u.Disagreement
+	state.MergeDisagreement = &found
+	state.UpdatedAt = u.At
+	return true, nil
+}
+
 func nonEmptyPhase(phase Phase) string {
 	if phase == "" {
 		return "at no recorded step"

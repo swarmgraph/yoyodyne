@@ -965,6 +965,8 @@ func judgeDeliveryFailure(entry *deliveredWork, read deliveryRead, now time.Time
 		if !item.CreatedAt.After(merged) || item.CreatedAt.After(merged.Add(defectWindow)) {
 			continue
 		}
+		// Only a bug filed in the window has its text decoded (beads.WithText).
+		item = item.WithText()
 		if citesChange(item.Title+"\n"+item.Description+"\n"+item.Notes, entry.change, entry.promoting) {
 			entry.failures = append(entry.failures, fmt.Sprintf("the bug %s, filed within 48 hours, cites it", item.ID))
 		}

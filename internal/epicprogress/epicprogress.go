@@ -289,6 +289,7 @@ type EarlierJudgment struct {
 // title, description and acceptance criteria. Its notes, priority and labels are
 // not part of it.
 func TextDigest(item beads.WorkItem) string {
+	item = item.WithText()
 	sum := sha256.New()
 	for _, part := range []string{item.Title, item.Description, item.AcceptanceCriteria} {
 		fmt.Fprintf(sum, "%d:%s\n", len(part), part)

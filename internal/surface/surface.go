@@ -66,6 +66,7 @@ var filePath = regexp.MustCompile(`^[^/]+(?:/[^/]+)+\.[A-Za-z0-9]{1,6}$`)
 // Of is the surfaces one work item touches: what it declares, or what its
 // authored prose unmistakably names where it declares nothing.
 func Of(item beads.WorkItem) []string {
+	item = item.WithText()
 	authored := []string{item.Title, item.Description, item.Design, item.AcceptanceCriteria}
 	if declared := Declared(authored...); len(declared) > 0 {
 		return declared

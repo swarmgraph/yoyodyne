@@ -127,6 +127,7 @@ type Text struct {
 
 // TextOf is an item's text as it reads now.
 func TextOf(item beads.WorkItem) Text {
+	item = item.WithText()
 	return Text{Title: item.Title, Description: item.Description, AcceptanceCriteria: item.AcceptanceCriteria}
 }
 

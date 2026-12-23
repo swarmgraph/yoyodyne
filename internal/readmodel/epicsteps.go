@@ -107,6 +107,7 @@ func (s *epicStandings) recordedSteps(epic epicscope.Epic, entry epicprogress.En
 	open := slices.DeleteFunc(slices.Clone(members), func(id string) bool { return s.done(id) || epic.TakenOut(id) })
 	for _, id := range open {
 		item, known := s.items[id]
+		item = item.WithText()
 		if known && strings.TrimSpace(item.Description) == "" && strings.TrimSpace(item.AcceptanceCriteria) == "" {
 			waits = append(waits, EpicWait{WorkItemID: id, Owner: MoverProductManager, step: "no-description",
 				Says: s.name(id, "") + " has no description or acceptance criteria to build from: give it one, or have it replaced"})
@@ -184,6 +185,7 @@ func (s *epicStandings) needsDocument(id, document string) bool {
 	if slices.Contains(item.Labels, domain.NeedsDesignLabel) {
 		return true
 	}
+	item = item.WithText()
 	text := strings.Join([]string{item.Description, item.Design, item.AcceptanceCriteria, item.Notes}, "\n")
 	return namesFile(text, document+".md")
 }

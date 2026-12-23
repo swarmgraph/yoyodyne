@@ -847,6 +847,10 @@ func rerunnerFrom(parts components) orchestrator.Rerunner {
 		// every other removal here is held to.
 		Preserved: parts.worktrees,
 		Remains:   parts.worktrees,
+		// The same read of the remote target branch the merge disagreement sweep
+		// makes, so a re-run of a run recorded as merged and the sweep agree on
+		// whether its change landed.
+		Target: parts.worktrees,
 		// The pull request it published is retired through the same forge client
 		// the sweep uses, so a publication closed at the moment of triage and one
 		// closed by a later `yoyo reconcile` are closed the same way and say the

@@ -71,7 +71,7 @@ func Raised(items []beads.WorkItem) []RaisedItem {
 	read := make([]RaisedItem, 0, len(raised))
 	for _, item := range raised {
 		entry := RaisedItem{ID: item.ID, Title: item.Title, Status: item.Status, Priority: item.Priority}
-		entry.Raising, entry.NoteRead = domain.LatestOperatorRaising(item.Notes)
+		entry.Raising, entry.NoteRead = domain.LatestOperatorRaising(item.WithText().Notes)
 		for _, other := range admitted {
 			if other.ID == item.ID || !Before(item, other) {
 				continue

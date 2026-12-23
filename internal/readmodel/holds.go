@@ -361,10 +361,13 @@ func (reading decidedStanding) carriedOutBy(run, latest runstate.State) decidedS
 // there is nothing a fresh pull would start beside. Holding the item for a
 // decision that will never be carried out would hold it for good, because
 // nothing the development manager records clears a refusal of a decision about
-// a run that has already ended (yoyodyne-ifd.428.87). The carry-out writes the
+// a run that has already ended (yoyodyne-ifd.428.87). A refusal whose cause
+// keeps the hold (triage.CarryOutCause.KeepsRerunHold) is not such a release:
+// a change already on the target branch, or a claim the tracker keeps refusing,
+// goes on holding the item for her next decision. The carry-out writes the
 // refusal and the release onto the item when it records the refusal.
 func (reading decidedStanding) releasesRerun(found triage.Found) bool {
-	return reading.rerun && reading.refused != nil && reading.refused.Cause != "" && !found.Holds()
+	return reading.rerun && reading.refused != nil && reading.refused.Cause != "" && !reading.refused.Cause.KeepsRerunHold() && !found.Holds()
 }
 
 // standingDecisions reads each item's triage record once, however many of its

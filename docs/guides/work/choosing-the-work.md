@@ -123,7 +123,12 @@ cut no worktree and asked no agent anything. The stoppage's re-run is given back
 rather than spent on a run that never held the item: the run's record says it
 died before claiming, the item's notes say the re-run was given back and the
 decision still stands, and the next carry-out of the same decision starts a
-fresh run.
+fresh run. A fresh run cancelled or out of time before it took the item is given
+back the same way. One decision is given back like this for at most three fresh
+runs: the third is given back too, and then the harness stops carrying the
+decision out and the item stays held for the development manager's next
+decision ([`claim-lost-repeatedly`](../run-stops/causes-and-refusals.md#decisions-the-harness-refuses-to-carry-out)),
+so a claim the tracker keeps refusing does not start a short run at every pull.
 
 ## What holds an item whose run stopped
 

@@ -1618,7 +1618,7 @@ func (c CarryOut) rerun(ctx context.Context, task CarryOutTask, carried CarriedO
 		}
 		gate, clears := carryOutGate(runErr)
 		carried.Cause = carryOutCause(runErr)
-		carried.ReleasedHold = carried.Cause != "" && carried.Cause != triage.CarryOutItemClosed && result.Preserved.Disposition == runstate.PreservedGone
+		carried.ReleasedHold = carried.Cause != "" && carried.Cause != triage.CarryOutItemClosed && !carried.Cause.KeepsRerunHold() && result.Preserved.Disposition == runstate.PreservedGone
 		return c.stopped(ctx, task, carried, gate, false, refusalText(runErr), clears), Outcome{}, nil
 	}
 	carried.Carried = true
@@ -1941,6 +1941,12 @@ func carryOutGate(err error) (gate, clears string) {
 	case errors.Is(err, ErrWorktreeNotAsLeft), errors.Is(err, ErrPreservedChangeMissing):
 		return runstate.TriageGatePreservedWork,
 			"somebody saying what became of the worktree the stopped run preserved; what is in it is what a continued developer would be handed back, so this is a person's to look at"
+	case carryOutCause(err) == triage.CarryOutMergeLanded:
+		return runstate.TriageGatePreservedWork,
+			"the development manager escalating the item to the Lead Product Manager, naming the commit the target branch carries, so that the item is closed on that landing: finishing the merge of a run whose change is already promoted is not built yet (yoyodyne-ifd.428.99.8), and until it is the item stays held for her. The refused re-run spent nothing"
+	case carryOutCause(err) == triage.CarryOutClaimLostRepeatedly:
+		return runstate.TriageGateHarness,
+			"somebody finding out why the fresh runs could not take the item, usually a tracker refusing the write that marks it taken, and the development manager then recording a new decision; every claim was given back, so the re-run is not spent"
 	case carryOutCause(err) == triage.CarryOutMergeDropped:
 		return runstate.TriageGatePreservedWork,
 			"the development manager recording a re-run, which builds the change again on the current target branch, or a re-arm of the same merge where the forge's reason has passed; the refused repair spent nothing"
@@ -2148,7 +2154,7 @@ func (c CarryOut) stopped(ctx context.Context, task CarryOutTask, carried Carrie
 	case carried.ReleasedHold:
 		clears += fmt.Sprintf("; this condition will not clear on its own, so no later pull retries this decision. Run %s left no branch or worktree, so a fresh run of %s would start from the target branch exactly as this re-run would have: the hold this decision placed on the item is released, and the next pull may start it like any other ready item",
 			task.RunID, task.WorkItemID)
-	case carried.Cause.ClearsSayDecision():
+	case carried.Cause.ClearsSayDecision(), carried.Cause.KeepsRerunHold():
 		clears += "; this condition will not clear on its own, so no later pull retries this decision"
 	case carried.Cause != "":
 		clears += "; this condition will not clear on its own, so no later pull retries this decision. The development manager records a re-run or an escalation instead; a missing decision must be recorded again, with an override where the budget requires it"
