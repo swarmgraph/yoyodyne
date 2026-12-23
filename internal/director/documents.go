@@ -49,8 +49,9 @@ type DocumentsReport struct {
 
 // Documents lists the projects, leaves out those the configuration names, and
 // reads every other one's document tree through its own `yoyo document tree`,
-// at most AtOnce at a time, each within TreeReadLimit. With asJSON each factory is asked for its tree's
-// JSON form, and otherwise for the text it prints.
+// at most AtOnce at a time, each within TreeReadLimit, telling Still about any
+// still being read. With asJSON each factory is asked for its tree's JSON
+// form, and otherwise for the text it prints.
 func (r Reader) Documents(ctx context.Context, load func(home string) (Config, error), asJSON bool) (DocumentsReport, error) {
 	listing, err := r.Projects(ctx)
 	if err != nil {
@@ -62,7 +63,7 @@ func (r Reader) Documents(ctx context.Context, load func(home string) (Config, e
 	}
 	covered, leftOut := Cover(listing, config)
 	report := DocumentsReport{Home: listing.Home, LeftOut: leftOut, Factories: make([]DocumentTree, len(covered))}
-	r.each(len(covered), func(index int) {
+	r.each(ids(covered), func(index int) {
 		report.Factories[index] = r.DocumentTree(ctx, covered[index], asJSON)
 	})
 	return report, nil

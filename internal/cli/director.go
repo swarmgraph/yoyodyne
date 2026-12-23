@@ -70,6 +70,7 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
+	reader.Still = stillBeingRead(stderr, "status", director.ReadLimit)
 	report, err := reader.Status(ctx, director.LoadConfig)
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
@@ -117,6 +118,7 @@ func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Write
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
+	reader.Still = stillBeingRead(stderr, "status", director.ReadLimit)
 	report, err := reader.Waiting(ctx, director.LoadConfig)
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
@@ -148,6 +150,7 @@ func directorDocuments(ctx context.Context, args []string, stdout, stderr io.Wri
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
+	reader.Still = stillBeingRead(stderr, "document tree", director.TreeReadLimit)
 	report, err := reader.Documents(ctx, director.LoadConfig, *jsonOutput)
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
@@ -157,6 +160,21 @@ func directorDocuments(ctx context.Context, args []string, stdout, stderr io.Wri
 	}
 	fmt.Fprint(stdout, report.Render(time.Local))
 	return 0
+}
+
+// stillBeingRead says on standard error, while a command waits on a slow
+// factory, which factories are still being read and for how long, so the
+// command does not go quiet for minutes. Standard error keeps the report on
+// standard output, the JSON one included, as it was.
+func stillBeingRead(stderr io.Writer, command string, limit time.Duration) func([]director.Slow) {
+	return func(still []director.Slow) {
+		names := make([]string, 0, len(still))
+		for _, slow := range still {
+			names = append(names, fmt.Sprintf("%s (for %s)", slow.ID, time.Since(slow.Since).Round(time.Second)))
+		}
+		fmt.Fprintf(stderr, "Still being read: %s. Each factory's %s command may take %s before it is shown as not readable; the others are read meanwhile.\n",
+			strings.Join(names, ", "), command, limit)
+	}
 }
 
 func printDirectorUsage(writer io.Writer) {
@@ -206,8 +224,11 @@ Each factory's commands are run with the binary and configuration its launch
 agent names, or with this binary where it has none, at most four factories at
 once. A factory is shown as Not readable, or its tree as not readable, where
 its launch agent names a binary that is not there or no configuration, or
-where its command fails, gives no answer in time (30 seconds for a status
-read, 60 for a document tree), or answers with something that cannot be read.
+where its command fails, gives no answer within five minutes, or answers with
+something that cannot be read. While a factory is slow to answer, each command
+says on standard error every 30 seconds that it is still being read, and reads
+the others meanwhile; the watch goes on without it, telling nothing about it
+until it answers or its five minutes run out.
 A factory bound to no repository has no documents to show, and says so. A factory still kept in the earlier home is
 read from the repository its worktrees belong to; where nothing names one it
 is shown as Kept in the earlier home, with `+"`yoyo home migrate`"+` to move it,

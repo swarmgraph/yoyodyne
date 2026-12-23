@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -86,19 +88,60 @@ func (r Reader) Command(ctx context.Context, reached Reached, limit time.Duratio
 	return r.Run(ctx, reached.Binary, full, reached.Directory, limit)
 }
 
-// each runs read for every index below n, at most AtOnce at a time, and
-// returns once every one has finished.
-func (r Reader) each(n int, read func(index int)) {
+// each runs read for the factory at every index of ids, at most AtOnce at a
+// time, and returns once every one has finished. Where Still is set, it is
+// told every StillAfter which factories have been read for at least that long
+// and are not finished, so a slow factory is said to be still being read while
+// the others are read meanwhile, and is never cut short before its limit.
+func (r Reader) each(ids []string, read func(index int)) {
 	slots := make(chan struct{}, r.atOnce())
 	var wait sync.WaitGroup
-	for index := range n {
+	var mu sync.Mutex
+	running := map[int]time.Time{}
+	finished := make(chan struct{})
+	if r.Still != nil {
+		ticker := time.NewTicker(r.stillAfter())
+		go func() {
+			defer ticker.Stop()
+			for {
+				select {
+				case <-finished:
+					return
+				case <-ticker.C:
+				}
+				// The machine's clock rather than Now: this measures how long a
+				// read has really run, which a test's fixed Now cannot.
+				now := time.Now()
+				var still []Slow
+				mu.Lock()
+				for index, since := range running {
+					if now.Sub(since) >= r.stillAfter() {
+						still = append(still, Slow{ID: ids[index], Since: since})
+					}
+				}
+				mu.Unlock()
+				if len(still) > 0 {
+					slices.SortFunc(still, func(a, b Slow) int { return strings.Compare(a.ID, b.ID) })
+					r.Still(still)
+				}
+			}
+		}()
+	}
+	for index := range ids {
 		wait.Add(1)
 		slots <- struct{}{}
 		go func() {
 			defer wait.Done()
 			defer func() { <-slots }()
+			mu.Lock()
+			running[index] = time.Now()
+			mu.Unlock()
 			read(index)
+			mu.Lock()
+			delete(running, index)
+			mu.Unlock()
 		}()
 	}
 	wait.Wait()
+	close(finished)
 }
