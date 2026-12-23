@@ -841,10 +841,7 @@ Where one machine runs several factories, `yoyo director status` shows the state
 
 ## Every decision waiting on you: `yoyo director waiting`
 
-`yoyo director waiting` lists, factory by factory, every entry its own status
-puts under `standing.needs_human`: what it is, why it is yours in the
-factory's own words, or which role it waits on, and the command that takes it
-in that factory. A factory whose list could not be read says so. The director
-takes no decision itself. When the decisions a factory lists as yours grow,
-the watch tells you once, such as
-`calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.
+`yoyo director waiting` lists, factory by factory, the decisions waiting on
+you, and counts each factory's other entries in one line; `--all` lists those
+too. It is described in full in
+[reading every factory on this machine](reading-every-factory.md#every-decision-waiting-on-you-yoyo-director-waiting).

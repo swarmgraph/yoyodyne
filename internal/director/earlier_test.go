@@ -91,7 +91,7 @@ func TestAFactoryKeptInTheEarlierHomeIsReadInItsTrueState(t *testing.T) {
 	if !waiting.EarlierHome || waiting.Unread != WhyEarlierHome {
 		t.Fatalf("idle's list = %+v, want unread because it is kept in the earlier home", waiting)
 	}
-	listed := WaitingReport{Factories: []FactoryWaiting{waiting}}.Render(time.UTC)
+	listed := WaitingReport{Factories: []FactoryWaiting{waiting}}.Render(time.UTC, false)
 	if !strings.Contains(listed, "idle: its list could not be read\n  because it is still kept") || strings.Contains(listed, "error:") {
 		t.Fatalf("idle's list is not shown as kept in the earlier home:\n%s", listed)
 	}

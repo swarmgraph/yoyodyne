@@ -98,14 +98,16 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	return 0
 }
 
-// directorWaiting lists every decision each factory's own status says waits
-// on a person. It takes none of them, and the director has no command that
+// directorWaiting lists the decisions each factory's own status says wait on
+// the operator, counting its other entries in one line and listing them too
+// under --all; --json carries every entry, each marked. It takes none of them, and the director has no command that
 // would: each is taken in its own factory (docs/designs/director.md,
 // section 4).
 func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("director waiting", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
+	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON, with every entry, each marked as yours or not")
+	all := flags.Bool("all", false, "list the entries that are not yours as well")
 	positional, err := parseArguments(flags, args)
 	if err != nil {
 		return 2
@@ -126,7 +128,7 @@ func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Write
 	if *jsonOutput {
 		return writeJSON(stdout, stderr, report)
 	}
-	fmt.Fprint(stdout, report.Render(time.Local))
+	fmt.Fprint(stdout, report.Render(time.Local, *all))
 	return 0
 }
 
@@ -180,7 +182,7 @@ func stillBeingRead(stderr io.Writer, command string, limit time.Duration) func(
 func printDirectorUsage(writer io.Writer) {
 	fmt.Fprintln(writer, strings.TrimSpace(`
 Usage: yoyo director status [--json]
-       yoyo director waiting [--json]
+       yoyo director waiting [--all] [--json]
        yoyo director documents [--json]
        yoyo director start [--foreground]
        yoyo director stop
@@ -193,11 +195,13 @@ The director shows every factory on this machine in one place: every project
                     in one state: Not readable, Stopped, Paused, Stuck, Working,
                     or Idle, with its four status lines in brief
 
-  waiting           list, factory by factory, every entry its own status puts
-                    on its needs-a-human line: what it is, why it is yours in
-                    the factory's own words or which role it waits on, and the
-                    command that takes it in that factory. The director takes
-                    no decision itself; each is taken in its own factory
+  waiting           list, factory by factory, the entries its own status puts
+                    on its needs-a-human line that wait on you: what each is,
+                    why it is yours in the factory's own words, and the
+                    command that takes it in that factory. Each factory's
+                    other entries, which wait on a role, are counted in one
+                    line. The director takes no decision itself; each is
+                    taken in its own factory
 
   documents         show every factory's document tree, as its own
                     `+"`yoyo document tree`"+` prints it; a factory whose tree
@@ -215,6 +219,13 @@ The director shows every factory on this machine in one place: every project
 status options:
   --json            emit machine-readable JSON, with each factory's whole
                     status answer under it
+
+waiting options:
+  --all             list the entries that are not yours as well, each with
+                    which role it waits on
+  --json            emit machine-readable JSON with every entry, yours and
+                    not, each marked by "yours", and each factory's counts
+                    under "yours" and "others"
 
 documents options:
   --json            emit machine-readable JSON, with each factory's whole
