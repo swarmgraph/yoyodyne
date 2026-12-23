@@ -718,6 +718,23 @@ docket, the refusal still stands and says so: dispatching an item the tree canno
 serve in order to avoid losing a line of the record would spend a run to save a
 sentence.
 
+## Work held behind an item in another factory
+
+An item that may not start before an item in another factory on this machine is
+live says so on a line of its own description, never its notes:
+`waits-on-factory: shop:shop-12`, the other factory's project id, a colon, and
+the item there. The pass asks that factory with its own `yoyo item live --json`,
+run with the binary its launch agent names, and starts the item only once the
+answer is live. The question is asked beside the pull rather than inside it, at
+most once a minute for each item, and given 30 seconds: until an answer comes
+back the item waits, and every other item is chosen as before. Anything but
+live holds it, and so do a factory that cannot be read, one that does not
+answer in time ("shop did not say within 30 seconds whether shop-12 is live"),
+and a name with `@` and a machine name, which no build reaches yet. The reason
+is shown with the other reasons a pass gives for ready work it did not start,
+as waiting on an item in another factory, and it never names the other
+factory's paths.
+
 ## A step only a person can take
 
 **A step only a person can take holds the work until a person records taking

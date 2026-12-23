@@ -864,6 +864,12 @@ type Pull struct {
 	// have is pulled at the first pull after the code lands.
 	Tree   ScheduleTree
 	Triage ScheduleTriage
+	// OtherFactories asks the factory an item's waits-on-factory marker names
+	// whether its item there is live, and holds the item until it says so; see
+	// otherfactory.go. It is kept across pulls by the session, so each check runs
+	// at most once a minute. Nil asks nothing, and an item carrying the marker is
+	// then held, because only an answer of live releases it.
+	OtherFactories *OtherFactoryChecks
 	// Protected is the set of paths a developer run's change may not touch,
 	// built from the configuration this pull read and the exports its worktrees
 	// hold out: the set the protected-path check in front of a run's checks

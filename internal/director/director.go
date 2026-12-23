@@ -232,6 +232,9 @@ type Reader struct {
 	// StillAfter is StillEvery where left zero.
 	Still      func(still []Slow)
 	StillAfter time.Duration
+	// LiveLimit is how long AskLive gives another factory to answer, and is
+	// ItemLiveLimit where left zero.
+	LiveLimit time.Duration
 }
 
 // Slow is one factory whose read is still running, and since when.

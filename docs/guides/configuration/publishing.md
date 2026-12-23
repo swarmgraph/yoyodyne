@@ -601,6 +601,11 @@ new deployment, or a person's record, is seen once the kept answer is five
 minutes old. A change to `release` is judged afresh at once. The kept answer is
 only a cache; deleting it costs one more run of the check.
 
+Another factory on this machine reads the same answer to hold its own work: an
+item whose description has a line `waits-on-factory: <factory>:<item>` is not
+started until the factory named answers live for that item
+([work held behind an item in another factory](../work/choosing-the-work.md#work-held-behind-an-item-in-another-factory)).
+
 This adds the `release` configuration key. A part of the product still running
 a build from before it refuses a file that carries it; `yoyo config validate`
 and `yoyo doctor` name any such part.

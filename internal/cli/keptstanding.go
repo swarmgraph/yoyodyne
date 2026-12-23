@@ -9,7 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
@@ -57,9 +59,37 @@ type keptStanding struct {
 	builtEnds  uint64
 	builtKey   string
 	configPath string
+
+	// factories is the session's checks of items held behind an item in
+	// another factory, built once and kept for every pull it opens.
+	factoriesOnce sync.Once
+	factories     *orchestrator.OtherFactoryChecks
 }
 
 func newKeptStanding() *keptStanding { return &keptStanding{} }
+
+// otherFactoryChecks is the session's checks of items held behind an item in
+// another factory. A pull opened with no kept picture gets checks of its own,
+// which have answered nothing yet, so an item with the marker stays held.
+func (k *keptStanding) otherFactoryChecks() *orchestrator.OtherFactoryChecks {
+	if k == nil {
+		return newOtherFactoryChecks()
+	}
+	k.factoriesOnce.Do(func() { k.factories = newOtherFactoryChecks() })
+	return k.factories
+}
+
+// newOtherFactoryChecks asks another factory through the director's one way of
+// reaching a factory, with the binary its launch agent names.
+func newOtherFactoryChecks() *orchestrator.OtherFactoryChecks {
+	return orchestrator.NewOtherFactoryChecks(func(ctx context.Context, factory, item string) director.Live {
+		reader, err := newDirectorReader()
+		if err != nil {
+			return director.Live{Why: factory + " cannot be asked whether " + item + " is live: " + err.Error()}
+		}
+		return reader.AskLive(ctx, factory, item)
+	}, nil, 0)
+}
 
 // pulled marks a new pull, which is what "built at this pull" is counted by.
 func (k *keptStanding) pulled() {

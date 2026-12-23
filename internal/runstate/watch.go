@@ -174,6 +174,12 @@ const (
 	PassedOverPausedByDirective   PassedOverClass = "paused by a directive"
 	PassedOverSequencedBehindWork PassedOverClass = "sequenced behind work in flight"
 	PassedOverPrerequisiteUnmet   PassedOverClass = "the tree does not meet what it asks for"
+	// PassedOverWaitingOnAnotherFactory is an item whose description carries the
+	// waits-on-factory marker, while the factory it names has not answered that
+	// its item is live: it said otherwise, could not be read, was too slow to
+	// answer, or is named on another machine (docs/designs/director.md, section
+	// 8). Only that factory saying live releases it.
+	PassedOverWaitingOnAnotherFactory PassedOverClass = "waiting on an item in another factory"
 	// PassedOverLeftForAnotherSlot is an item the only free developer slots
 	// passed over for their preferred label: each of them pulled work carrying
 	// the label it prefers ahead of this item, and no slot with no preference was
@@ -217,6 +223,7 @@ func PassedOverClasses() []PassedOverClass {
 		PassedOverPausedByDirective,
 		PassedOverSequencedBehindWork,
 		PassedOverPrerequisiteUnmet,
+		PassedOverWaitingOnAnotherFactory,
 		PassedOverLeftForAnotherSlot,
 		PassedOverWaitingOnUsageWindow,
 	}
