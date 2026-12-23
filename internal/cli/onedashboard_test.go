@@ -11,6 +11,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
+	"github.com/mason-bryant/yoyodyne/internal/machinedash"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -96,6 +97,66 @@ func TestDirectorStartInstallsTheOneDashboardWithTheWatchAndStopRemovesIt(t *tes
 	}
 	if _, found, _ := dashboard.Installed(); found || fake.loaded[launchd.DirectorDashboardLabel] || fake.loaded[launchd.DirectorLabel] {
 		t.Fatalf("after stop: one dashboard installed %t, loaded %v", found, fake.loaded)
+	}
+}
+
+// A second `yoyo director start` while the one dashboard runs, after a person
+// was bound under dashboard.people, restarts that dashboard rather than
+// leaving the process that read the earlier list, says so, and says whose own
+// token it now accepts, never the token.
+func TestDirectorStartRestartsARunningOneDashboardAndSaysWhomItAccepts(t *testing.T) {
+	home := t.TempDir()
+	fake, _, dashboard := withFakeLaunchAgents(t)
+	withDirectorReader(t, listingOnly(home))
+	previousKeychain := directorKeychain
+	directorKeychain = func() machinedash.SecretReader { return nil }
+	t.Cleanup(func() { directorKeychain = previousKeychain })
+
+	stdout, stderr, code := runCLI(t, "director", "start")
+	if code != 0 || !strings.Contains(stdout, "started the one dashboard") || !strings.Contains(stdout, "nobody is bound to a token of their own") {
+		t.Fatalf("first director start = %d, %q, %q", code, stdout, stderr)
+	}
+
+	if err := os.MkdirAll(filepath.Join(home, director.DirectoryName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, director.DirectoryName, director.ConfigFile), []byte("dashboard:\n  people:\n    mason-bryant:\n      token: file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := machinedash.PublishToken(home, strings.Repeat("s", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer receipt.Withdraw()
+	token := strings.Repeat("p", 64)
+	if err := os.WriteFile(machinedash.PersonFile(home, "mason-bryant"), []byte(token+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fake.commands = nil
+
+	stdout, stderr, code = runCLI(t, "director", "start")
+	if code != 0 || !strings.Contains(stdout, "restarted the one dashboard on the same build through its launch agent com.yoyodyne.director.dashboard") ||
+		!strings.Contains(stdout, "the one dashboard accepts mason-bryant's own token") || strings.Contains(stdout+stderr, token) {
+		t.Fatalf("second director start = %d, %q, %q", code, stdout, stderr)
+	}
+	restarted := false
+	for _, command := range fake.commands {
+		if command == "launchctl kickstart -k gui/501/"+launchd.DirectorDashboardLabel {
+			restarted = true
+		}
+	}
+	if !restarted || !fake.loaded[launchd.DirectorDashboardLabel] || !dashboard.RunsFor(home) {
+		t.Fatalf("the running one dashboard was not restarted:\n%s", strings.Join(fake.commands, "\n"))
+	}
+
+	// A person whose token is not stored is named with the reason, so the
+	// refusal they meet on the page is explained where start was typed.
+	if err := os.Remove(machinedash.PersonFile(home, "mason-bryant")); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, code = runCLI(t, "director", "start")
+	if code != 0 || !strings.Contains(stderr, "mason-bryant is not bound to a token of their own") || strings.Contains(stdout, "accepts mason-bryant") {
+		t.Fatalf("director start with the token missing = %d, %q, %q", code, stdout, stderr)
 	}
 }
 
