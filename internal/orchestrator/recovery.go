@@ -166,8 +166,15 @@ func waitOnTracker[T any](ctx context.Context, a *activeRun, spent error, ask fu
 		return zero, errors.Join(spent, err)
 	}
 	for {
-		if err := a.pipeline.sleep(ctx, recovery.MaxInterval); err != nil {
+		// Each of these waits is longer than a promotion may wait holding its
+		// lease in all, so one taken during a promotion gives the lease back
+		// (leasewait.go).
+		slept, leaseErr := a.sleepWithinLeaseBound(ctx, recovery.MaxInterval)
+		if slept != nil {
 			return zero, spent
+		}
+		if leaseErr != nil {
+			return zero, errors.Join(spent, leaseErr)
 		}
 		// After its checks passed, a stop found here keeps the change (honorStop).
 		if err := a.honorStop(); err != nil {
@@ -517,25 +524,39 @@ func (a *activeRun) recoverFrom(ctx context.Context, boundary string, cause erro
 	if a.state.RetryWaited(boundary)+delay > recovery.Window {
 		return false, nil
 	}
-	if err := a.recordRetry(boundary, attempt, delay, cause); err != nil {
+	// A wait that would take this promotion's waits under its lease past their
+	// bound gives the lease back for the wait, and says so on the retry it
+	// records (leasewait.go).
+	if err := a.recordWait(boundary, attempt, delay, cause, a.holdsLeaseOverBound(delay)); err != nil {
 		return false, err
 	}
-	if err := a.pipeline.sleep(ctx, delay); err != nil {
+	slept, leaseErr := a.sleepWithinLeaseBound(ctx, delay)
+	if slept != nil {
 		// The run is over — cancelled, or out of time — so the boundary is left as
 		// it failed rather than asked again under a context that has already ended.
 		return false, nil
+	}
+	if leaseErr != nil {
+		return false, leaseErr
 	}
 	return true, nil
 }
 
 // recordRetry appends one waited-out failure to the run's record.
 func (a *activeRun) recordRetry(boundary string, attempt int, delay time.Duration, cause error) error {
+	return a.recordWait(boundary, attempt, delay, cause, false)
+}
+
+// recordWait is recordRetry saying whether the wait gives the promotion lease
+// back.
+func (a *activeRun) recordWait(boundary string, attempt int, delay time.Duration, cause error, leaseGivenBack bool) error {
 	retry := runstate.Retry{
-		Boundary:     boundary,
-		Attempt:      attempt,
-		DelaySeconds: int64(delay / time.Second),
-		At:           a.pipeline.clock().Now(),
-		Failure:      boundedFailureDetail(cause.Error()),
+		Boundary:       boundary,
+		Attempt:        attempt,
+		DelaySeconds:   int64(delay / time.Second),
+		At:             a.pipeline.clock().Now(),
+		Failure:        boundedFailureDetail(cause.Error()),
+		LeaseGivenBack: leaseGivenBack,
 	}
 	if a.narrowRetries {
 		// The run's copy is in step with the stored record, and others may record
@@ -612,15 +633,23 @@ func (r Reconciler) recovering(ctx context.Context, state *runstate.State, bound
 			DelaySeconds: int64(delay / time.Second),
 			At:           at,
 			Failure:      boundedFailureDetail(err.Error()),
+			// A sweep finishing a merge under the promotion lease gives it back for a
+			// wait that would take its waits holding it past their bound
+			// (leasewait.go).
+			LeaseGivenBack: r.leaseOverBound(delay),
 		})
 		state.UpdatedAt = at
 		if saveErr := r.Store.Save(*state); saveErr != nil {
 			return errors.Join(err, fmt.Errorf("record the wait before asking again after %s failed: %w", boundary, saveErr))
 		}
-		if sleepErr := r.sleep(ctx, delay); sleepErr != nil {
+		sleepErr, leaseErr := r.sleepWithinLeaseBound(ctx, delay)
+		if sleepErr != nil {
 			// The sweep is over — cancelled, or out of time — so the boundary is left
 			// as it failed rather than asked again under a context that has ended.
 			return err
+		}
+		if leaseErr != nil {
+			return errors.Join(err, leaseErr)
 		}
 	}
 }

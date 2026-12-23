@@ -3176,6 +3176,10 @@ type activeRun struct {
 	// holds it, and nil otherwise. A wait for GitHub part-way through a
 	// promotion gives it back and takes it again (forgewait.go).
 	promotionLease *runstate.Lease
+	// leaseWaited is how long this promotion has waited while holding
+	// promotionLease, across every boundary; it never passes leaseHeldWaitBound
+	// (leasewait.go). It is counted from when integrate takes the lease.
+	leaseWaited time.Duration
 	// scratch is the directory this run's developer is told to write its scratch
 	// files to, cut for this run alone and outside the worktree. It is derived
 	// from the worktree rather than recorded with the run, because it is a fact
@@ -8681,6 +8685,7 @@ func (a *activeRun) integrate(ctx context.Context) error {
 	// in this promotion can give it back and take it again (forgewait.go); what
 	// is released at the end is whichever lease the run then holds.
 	a.promotionLease = lease
+	a.leaseWaited = 0
 	defer func() {
 		_ = a.promotionLease.Release()
 		a.promotionLease = nil

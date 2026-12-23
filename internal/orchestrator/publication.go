@@ -877,6 +877,17 @@ func (r Reconciler) finishPublication(ctx context.Context, answers forgeAnswers,
 	settlement.Outstanding = state.PublishFailure
 	settlement.MergeCommit = published.MergeCommit
 
+	// What is left of the merge — confirming it on the target branch, bringing
+	// the local target up to date, settling the item and deleting the consumed
+	// branch — is finished under the target's promotion lease, with its waits
+	// holding the lease bounded (leasewait.go).
+	r, release, err := r.finishingUnderLease(ctx, state.Integration.TargetBranch)
+	if err != nil {
+		settlement.Failure = err.Error()
+		return settlement
+	}
+	defer release()
+
 	// A publication with a recorded merge commit was confirmed by whatever
 	// recorded it, so what it still owes is the consumed branch, and the branch
 	// alone decides it.
