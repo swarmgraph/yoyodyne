@@ -313,7 +313,9 @@ func tagNotice(tag runstate.UnpublishedReleaseTag, answer ownership.Answer) stri
 	case answer.Owner.IsOperator():
 		return string(answer.Reason) + ": " + answer.Remedy + ". " + said
 	case answer.Owner == ownership.MoverHarness:
-		return said + " Nothing is asked of anybody yet: " + answer.Remedy + "."
+		// The harness's remedies open with "nothing: ", which the lead-in
+		// already says.
+		return said + " Nothing is asked of anybody yet: " + strings.TrimPrefix(answer.Remedy, "nothing: ") + "."
 	}
 	return said + " The Lead Product Manager has to " + answer.Remedy + "."
 }
@@ -349,10 +351,29 @@ func summarizeTags(reading *runstate.ReleaseTagReading) string {
 		parts = append(parts, "every release tag newer than the newest published release is published or still inside its time")
 	}
 	for _, tag := range reading.Unpublished {
-		parts = append(parts, fmt.Sprintf("%s has no published release (%s)", tag.Tag, tag.Cause))
+		parts = append(parts, fmt.Sprintf("%s has no published release: %s", tag.Tag, plainCause(tag.Cause)))
 	}
 	for _, tag := range reading.Unanswered {
 		parts = append(parts, fmt.Sprintf("GitHub did not answer about %s, so nothing is decided about it on this pass: %s", tag.Tag, tag.Why))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// plainCause is a cause in words, for the step's detail.
+func plainCause(cause ownership.UnpublishedTagCause) string {
+	switch cause {
+	case ownership.UnpublishedTagRerunDue:
+		return "its release workflow is to be run again by the harness"
+	case ownership.UnpublishedTagRerunGoing:
+		return "its release workflow is running again"
+	case ownership.UnpublishedTagFailed:
+		return "its release workflow failed, so the Lead Product Manager decides on a replacement version"
+	case ownership.UnpublishedTagRerunFailed:
+		return "its release workflow was run again and still did not publish it, so the Lead Product Manager decides on a replacement version"
+	case ownership.UnpublishedTagNoRun:
+		return "GitHub holds no run of its release workflow, so the Lead Product Manager decides on a replacement version"
+	case ownership.UnpublishedTagRerunRefused:
+		return "GitHub refused to run its release workflow again because the harness's token may not run workflows"
+	}
+	return "for a reason this harness does not name"
 }

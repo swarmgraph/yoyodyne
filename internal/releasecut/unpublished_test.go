@@ -90,6 +90,11 @@ func tagCutter(forge *fakeForge, reports *listedReports, now time.Time) *Cutter 
 func tagPass(t *testing.T, c *Cutter) *runstate.ReleaseTagReading {
 	t.Helper()
 	step := c.Pass(context.Background())
+	for _, cause := range ownership.UnpublishedTagCauses() {
+		if strings.Contains(step.Detail, "("+string(cause)+")") || strings.Contains(step.Detail, ": "+string(cause)) {
+			t.Errorf("detail %q carries the stored cause %q rather than words", step.Detail, cause)
+		}
+	}
 	if err := step.Validate(); err != nil {
 		t.Fatalf("step does not validate: %v", err)
 	}
@@ -127,6 +132,9 @@ func TestACancelledReleaseRunIsRunAgainOnceThenHandedToTheLeadProductManager(t *
 	filed := reports.all()
 	if len(filed) != 1 || filed[0].Severity != report.SeverityWarning || filed[0].For != "" || !strings.Contains(filed[0].Message, "v0.8.0") {
 		t.Fatalf("filed %+v, want one warning addressed to no role while the harness owns it", filed)
+	}
+	if strings.Contains(filed[0].Message, "nothing: ") || !strings.Contains(filed[0].Message, "Nothing is asked of anybody yet: the release workflow is running again") {
+		t.Errorf("message %q, want the lead-in said once", filed[0].Message)
 	}
 
 	// The same reading again files nothing more.
