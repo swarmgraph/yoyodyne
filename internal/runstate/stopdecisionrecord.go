@@ -40,6 +40,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -766,9 +767,119 @@ func (s StandingStopDecision) TriageDecision() TriageDecision {
 // no stop on its record is asked about with a zero stop, which the run's own
 // record answers with nothing.
 func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (StandingStopDecision, bool, error) {
+	return s.StopDecisionReading().StandingStopDecision(run, stop, at)
+}
+
+// StopDecisionReading is the one reading of decisions (Store.StandingStopDecision)
+// for a caller that asks it about many runs at one moment, such as one sweep of
+// the carry-out. It takes the docket's decision log and the re-run records the
+// first time a stop needs either and keeps what it took, and each item's triage
+// record the first time it is asked about the item, so a sweep over every
+// stopped run asks for each of them once rather than once a run, and answers
+// every run from the same records. The log and the records are read from disk
+// only where they changed since this process last read them (closureLogCache,
+// rerunCache), so later sweeps of a pass read nothing nobody wrote. Asked about
+// one run, it reads exactly what Store.StandingStopDecision reads.
+//
+// It writes nothing, and what it keeps is what the records held when it first
+// read them. A caller that writes one of them, or wants what another process
+// wrote since, builds a new reading: a reading is for one pass over the records,
+// never for keeping.
+type StopDecisionReading struct {
+	store *Store
+
+	mu           sync.Mutex
+	logRead      bool
+	logClosures  map[string][]triage.Closure
+	logErr       error
+	rerunsRead   bool
+	reruns       []Rerun
+	rerunsErr    error
+	countersRead map[string]countersRead
+}
+
+type countersRead struct {
+	counters TriageCounters
+	err      error
+}
+
+// StopDecisionReading starts one reading of decisions over this store.
+func (s *Store) StopDecisionReading() *StopDecisionReading {
+	return &StopDecisionReading{store: s, countersRead: make(map[string]countersRead)}
+}
+
+// decisionLog is the docket's decision log this store's runs are decided in.
+func (s *Store) decisionLog() *DocketStore {
+	return &DocketStore{root: filepath.Dir(s.root), productID: s.productID, runs: s, now: time.Now}
+}
+
+// readsLogOf reports whether this reading's decision log is docket's own.
+func (r *StopDecisionReading) readsLogOf(docket *DocketStore) bool {
+	log := r.store.decisionLog()
+	return docket != nil && docket.ClosurePath() == log.ClosurePath() && docket.productID == log.productID
+}
+
+// closures is the docket's decision log, read the first time it is asked for.
+func (r *StopDecisionReading) closures() (map[string][]triage.Closure, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.logRead {
+		r.logClosures, r.logErr = r.store.decisionLog().Closures()
+		r.logRead = true
+	}
+	return r.logClosures, r.logErr
+}
+
+// Claimed is RerunStore.Claimed answered from the re-run records as this
+// reading first read them.
+func (r *StopDecisionReading) Claimed(workItemID string) ([]Rerun, error) {
+	id := strings.TrimSpace(workItemID)
+	if id == "" {
+		return nil, errors.New("a work item is required to read the re-runs taken of its stoppages")
+	}
+	r.mu.Lock()
+	if !r.rerunsRead {
+		r.reruns, r.rerunsErr = r.store.Reruns().List()
+		r.rerunsRead = true
+	}
+	recorded, err := r.reruns, r.rerunsErr
+	r.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return claimedOf(recorded, id), nil
+}
+
+// ReadsRerunsAt reports whether this reading's re-run records are the ones
+// kept in root (RerunStore.Root), so a caller holding that store may ask the
+// reading in its place.
+func (r *StopDecisionReading) ReadsRerunsAt(root string) bool {
+	return root != "" && filepath.Clean(root) == filepath.Clean(r.store.Reruns().Root())
+}
+
+// Counters is TriageStore.Counters for this store's items, each item's record
+// read the first time it is asked for.
+func (r *StopDecisionReading) Counters(workItemID string) (TriageCounters, error) {
+	id := strings.TrimSpace(workItemID)
+	r.mu.Lock()
+	known, seen := r.countersRead[id]
+	r.mu.Unlock()
+	if seen {
+		return known.counters, known.err
+	}
+	counters, err := r.store.Triage().Counters(id)
+	r.mu.Lock()
+	r.countersRead[id] = countersRead{counters: counters, err: err}
+	r.mu.Unlock()
+	return counters, err
+}
+
+// StandingStopDecision is Store.StandingStopDecision answered from this
+// reading's records.
+func (r *StopDecisionReading) StandingStopDecision(run State, stop RunStop, at time.Time) (StandingStopDecision, bool, error) {
 	var counters TriageCounters
 	if strings.TrimSpace(run.WorkItemID) != "" {
-		read, err := s.Triage().Counters(run.WorkItemID)
+		read, err := r.Counters(run.WorkItemID)
 		if err != nil {
 			return StandingStopDecision{}, false, fmt.Errorf("read the triage record of %s beside run %s's stop: %w", run.WorkItemID, run.RunID, err)
 		}
@@ -777,17 +888,17 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 	from, until := stopWindow(run, stop)
 	if decision, found := run.StopDecisionOf(stop); found {
 		if decision.Harness {
-			logged, fromLog, err := s.loggedDecisionFor(run, from, until)
+			logged, fromLog, err := r.loggedDecisionFor(run, from, until)
 			if err != nil {
 				return StandingStopDecision{}, false, err
 			}
 			if later, found := laterRoleDecision(run, stop, counters, decision, logged, fromLog, at); found {
-				return s.claimed(run, later), true, nil
+				return r.claimed(run, later), true, nil
 			}
 		}
-		return s.claimed(run, standingOf(run, counters, decision, StopDecisionOnRunRecord, decision.closure(), at)), true, nil
+		return r.claimed(run, standingOf(run, counters, decision, StopDecisionOnRunRecord, decision.closure(), at)), true, nil
 	}
-	logged, fromLog, err := s.loggedDecisionFor(run, from, until)
+	logged, fromLog, err := r.loggedDecisionFor(run, from, until)
 	if err != nil {
 		return StandingStopDecision{}, false, err
 	}
@@ -795,7 +906,7 @@ func (s *Store) StandingStopDecision(run State, stop RunStop, at time.Time) (Sta
 	if !found {
 		return StandingStopDecision{}, false, nil
 	}
-	return s.claimed(run, standing), true, nil
+	return r.claimed(run, standing), true, nil
 }
 
 // StandingStopDecisionIn is StandingStopDecision for a caller holding the
@@ -886,8 +997,8 @@ func standingInOlderRecords(run State, stop RunStop, counters TriageCounters, lo
 
 // claimed is a standing decision with a re-run the item's claims show started
 // since it was decided read as no longer to carry out (notRerunSince).
-func (s *Store) claimed(run State, standing StandingStopDecision) StandingStopDecision {
-	standing.ToCarryOut = standing.ToCarryOut && s.notRerunSince(run, standing.Decision)
+func (r *StopDecisionReading) claimed(run State, standing StandingStopDecision) StandingStopDecision {
+	standing.ToCarryOut = standing.ToCarryOut && r.notRerunSince(run, standing.Decision)
 	return standing
 }
 
@@ -1116,9 +1227,8 @@ func stopKeys(runID string) []string {
 // loggedDecisionFor is the latest decision the docket's decision log keeps
 // about this run's stop, under any key a stop of a run is listed under. A log
 // that does not exist yet holds none.
-func (s *Store) loggedDecisionFor(run State, from, until time.Time) (triage.Closure, bool, error) {
-	log := &DocketStore{root: filepath.Dir(s.root), productID: s.productID, runs: s, now: time.Now}
-	closures, err := log.Closures()
+func (r *StopDecisionReading) loggedDecisionFor(run State, from, until time.Time) (triage.Closure, bool, error) {
+	closures, err := r.closures()
 	if err != nil {
 		return triage.Closure{}, false, fmt.Errorf("read the docket's decisions beside run %s's stop: %w", run.RunID, err)
 	}
@@ -1188,11 +1298,11 @@ func standingOf(run State, counters TriageCounters, decision RecordedStopDecisio
 // is true of every other decision: a claim on the run taken since the decision,
 // and not given back, is the re-run carried out. A claim list that cannot be
 // read is read as no claim, which keeps the decision rather than losing it.
-func (s *Store) notRerunSince(run State, decision RecordedStopDecision) bool {
+func (r *StopDecisionReading) notRerunSince(run State, decision RecordedStopDecision) bool {
 	if decision.Decision != TriageDecisionRerun || strings.TrimSpace(run.WorkItemID) == "" {
 		return true
 	}
-	claims, err := s.Reruns().Claimed(run.WorkItemID)
+	claims, err := r.Claimed(run.WorkItemID)
 	if err != nil {
 		return true
 	}
