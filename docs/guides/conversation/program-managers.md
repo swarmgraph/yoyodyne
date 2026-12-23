@@ -193,6 +193,12 @@ known — with since when and who moves it. Its identity is the reason's kind, s
 reason recurs across passes and a different one is a new condition.
 [The running line](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines) says the same.
 
+Every observation also carries, under `management_roles`, whether each
+management role is unavailable, since when and why, exactly as `yoyo status`
+[says it under the four lines](../what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines),
+and names that reading among its sources. An unavailable role is not one of the
+conditions counted above.
+
 A run carrying an unresolved recovery hold is reported as its own condition,
 owned by the role the hold names and needing the hold's next action. So is a
 run carrying a `run.recover` request whose write was not read back, owned by

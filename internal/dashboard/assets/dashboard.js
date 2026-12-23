@@ -1543,7 +1543,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     if (instances.length === 0 && unavailable.length === 0 && !standing.role_availability_problem) {
-      section("managers", "empty", "No management role is unavailable, no instance of the program manager role is configured, and none has a restart request open.");
+      section("managers", "empty", "No instance of the program manager role is configured, and none has a restart request open.");
       return;
     }
     listProblems("managers-problems", [standing.program_managers_problem, standing.role_availability_problem]);

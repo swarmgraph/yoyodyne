@@ -853,13 +853,24 @@
           <div class="panel-head">
             <h2 id="managers-heading">Program managers</h2>
             <p class="panel-note">
-              each instance with its lane and its status, as
+              each management role that is unavailable, since when and why, and each program manager instance with its lane and its status, as
               <code>yoyo status</code>
-              lists them under the four lines; each opens its current lane report
+              lists them under the four lines; each instance opens its current lane report
             </p>
           </div>
           <div class="section-ready">
             <ul id="managers-problems" class="degraded" hidden></ul>
+            <div id="managers-unavailable-block" class="folded-list">
+              <h3 id="managers-unavailable-head" class="list-head">
+                <button class="fold" type="button" data-fold="managers-unavailable" aria-expanded="true">Management roles unavailable (1)</button>
+              </h3>
+              <ul id="managers-unavailable" class="usage-limits">
+                <li>the development manager has been unavailable since 2026-09-19 05:02 PDT: its last 3 passes each ended without completing, the first at 2026-09-19 03:00 PDT</li>
+              </ul>
+              <p id="managers-unavailable-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="managers-unavailable">Show all 1</button>
+              </p>
+            </div>
             <div id="managers-list-block" class="folded-list">
               <h3 id="managers-list-head" class="list-head">
                 <button class="fold" type="button" data-fold="managers-list" aria-expanded="true">Instances (3)</button>

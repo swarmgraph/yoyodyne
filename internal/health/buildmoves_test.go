@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -72,5 +73,41 @@ func TestTheHealthCheckSaysWhenTheWatchLogCannotBeRead(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(observation.Failures, "\n"), "disk gone") {
 		t.Fatalf("failures = %v, want the watch log's failure said", observation.Failures)
+	}
+}
+
+// The health check carries whether each management role is unavailable as the
+// shared reading decided it, says it read that, and masks what each answer
+// says.
+func TestTheHealthCheckSaysWhetherEachManagementRoleIsUnavailable(t *testing.T) {
+	t.Parallel()
+	observer, _ := whole(t)
+	observer.RedactValues = []string{"hunter2"}
+	since := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	roles := []readmodel.RoleAvailability{
+		{Role: domain.RoleDevelopmentManager, Unavailable: true, Since: since, Reason: readmodel.UnavailablePassesFailing,
+			Because: []readmodel.UnavailableBecause{{Reason: readmodel.UnavailablePassesFailing, Since: since, Says: "its last 3 passes failed: hunter2"}},
+			Says:    "the development manager has been unavailable since then: hunter2"},
+		{Role: domain.RoleArchitect, Says: "the architect is available"},
+	}
+	standing := observer.Standing(context.Background())
+	standing.RoleAvailability = roles
+	observer = withStanding(observer, standing)
+	observation := observer.Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, nil)
+	if len(observation.Roles) != 2 || !observation.Roles[0].Unavailable || observation.Roles[0].Reason != readmodel.UnavailablePassesFailing || observation.Roles[1].Unavailable {
+		t.Fatalf("roles = %+v", observation.Roles)
+	}
+	if strings.Contains(observation.Roles[0].Says, "hunter2") || strings.Contains(observation.Roles[0].Because[0].Says, "hunter2") {
+		t.Fatalf("roles were not masked: %+v", observation.Roles[0])
+	}
+	if !strings.Contains(roles[0].Says, "hunter2") {
+		t.Fatal("masking the observation rewrote the standing it was read from")
+	}
+	found := false
+	for _, source := range observation.Sources {
+		found = found || (source.Name == SourceRoles && source.Complete)
+	}
+	if !found || !observation.Complete {
+		t.Fatalf("sources = %+v, want the roles read whole", observation.Sources)
 	}
 }
