@@ -246,12 +246,12 @@ rather than inferred from the silence.
 
 ## What keeps an item out of a pass
 
-Thirteen things keep an item out of a pass, and the pass accounts for them at two
-different grains. The first ten are named against the item, because nothing
+Fourteen things keep an item out of a pass, and the pass accounts for them at two
+different grains. The first eleven are named against the item, because nothing
 else would report that this particular item was passed over; the last three are
 facts about the pass rather than about any one item. The
 [scheduling guide](../configuration/scheduling.md#scheduling-ready-work) lists the same
-thirteen in the same order, and a test fails when the two lists differ:
+fourteen in the same order, and a test fails when the two lists differ:
 
 <!-- selection-rules: the same names, in the same order, as docs/guides/configuration/scheduling.md; internal/doclink/selectionrules_test.go holds them together -->
 1. **An unresolved directive** withholds the item until a person resolves the
@@ -280,22 +280,27 @@ thirteen in the same order, and a test fails when the two lists differ:
 8. **A step only a person can take** withholds an item that declares a
    `human-gate:` nobody has recorded taking, and only a person's
    `yoyo gate record <name> --for <item>` releases it; closing an item never does.
-9. **A prerequisite the tree does not meet** withholds an item that pinpoints
+9. **An item in another factory that is not live** withholds an item whose
+   description has a `waits-on-factory: <factory>:<item>` line until that
+   factory answers `yoyo item live` with live; a factory that cannot be read,
+   is too slow to answer, or is named on another machine keeps it held, and
+   only the live answer releases it.
+10. **A prerequisite the tree does not meet** withholds an item that pinpoints
    code the repository no longer has, or says in its own words that something
    must land first; a pinpoint releases it when the code lands, and a sentence
    when the item is amended or the dependency recorded.
-10. **A label another slot prefers** withholds an item every free developer slot
+11. **A label another slot prefers** withholds an item every free developer slot
     walked past for its preferred label, and the next slot with no preference to
     come free — or the preferring slot, once its label's work is exhausted —
     releases it. A priority-0 item carrying none of a slot's labels is walked
     past like any other while that slot has its own labelled work ready,
     whether or not the slot is marked dedicated, with no exception after a wait.
-11. **The tracker not calling it ready** withholds an item with unfinished
+12. **The tracker not calling it ready** withholds an item with unfinished
     dependencies or a status that is not open, and the tracker's own readiness
     releases it.
-12. **A run already in flight for it** withholds the item while that run lasts,
+13. **A run already in flight for it** withholds the item while that run lasts,
     and the run ending releases it.
-13. **No free developer slot** withholds everything once the slots are taken,
+14. **No free developer slot** withholds everything once the slots are taken,
     and any run ending releases one.
 <!-- /selection-rules -->
 
@@ -831,7 +836,7 @@ surface, and the executor performing, with it.
 
 ## Why each item was chosen
 
-A fourteenth thing deliberately keeps nothing out: an item whose goal was amended
+A fifteenth thing deliberately keeps nothing out: an item whose goal was amended
 after it was admitted is pulled exactly as it would have been, because
 [staleness reports rather than decides](../documents/goals-and-staleness.md#what-a-change-upstream-leaves-stale),
 and what changed goes into the run's recorded reason instead.
