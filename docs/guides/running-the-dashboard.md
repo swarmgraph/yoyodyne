@@ -568,7 +568,11 @@ Serving it, the dashboard listens on a second port on `127.0.0.1` that the
 operating system chooses and no browser is told. That port answers only a
 request carrying, as `Authorization: Bearer <secret>`, the secret the dashboard
 made as it started, and only with the Host `127.0.0.1:<port>` or
-`localhost:<port>`; anything else is refused before anything is read. Behind
+`localhost:<port>` and no Origin header; anything else is refused before
+anything is read. No page is ever served from that port's own address, so an
+Origin there could only be a page elsewhere scripting at it: the one dashboard
+checks the browser's Origin against its own address and leaves it off what it
+forwards. Behind
 the secret it serves the same pages and readings at the same paths as the
 dashboard's own port, since the one dashboard takes `/factories/<name>` off the
 front of an address before passing it on. The secret is published in the

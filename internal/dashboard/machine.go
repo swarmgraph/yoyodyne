@@ -24,11 +24,11 @@ package dashboard
 // through the one dashboard (ActingFrom), so whatever carries it out records
 // that on the factory's own records.
 //
-// The Host header is held to the port's own loopback address. The Origin
-// header is not checked here: a browser never reaches this port, the one
-// dashboard checks the Origin of the browser's request against its own address
-// before it passes the request on, and the request arrives with that Origin
-// still on it.
+// The Host header is held to the port's own loopback address, and a request
+// carrying an Origin header is refused, as the readiness port refuses one: no
+// page is ever served from this port's address, so an Origin here is a page
+// elsewhere scripting at it. The one dashboard checks the browser's Origin
+// against its own address and leaves it off what it forwards.
 
 import (
 	"context"
@@ -163,6 +163,10 @@ func (s *Server) serveMachine(writer http.ResponseWriter, request *http.Request)
 	setResponseHeaders(writer)
 	if !s.machineHosts[strings.ToLower(request.Host)] {
 		refuse(writer, request, http.StatusForbidden, "this dashboard answers only to the address it was started on")
+		return
+	}
+	if request.Header.Get("Origin") != "" {
+		refuse(writer, request, http.StatusForbidden, "the port for the one dashboard answers no page; the one dashboard checks the browser's origin and leaves it off what it forwards")
 		return
 	}
 	if !s.machinePresented(request) {

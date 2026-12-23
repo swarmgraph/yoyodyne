@@ -124,6 +124,15 @@ func TestThePortForTheOneDashboardAnswersOnlyItsSecret(t *testing.T) {
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("foreign Host: %d", recorder.Code)
 	}
+	// An Origin header is refused even with the secret, whatever it names: no
+	// page is served from this port's address, and the one dashboard leaves the
+	// browser's Origin off what it forwards.
+	for _, origin := range []string{"http://127.0.0.1:" + machinePort, "http://evil.example"} {
+		code, body := machineRequest(t, server, http.MethodGet, "/api/standing", "", both(bearer(secret), func(request *http.Request) { request.Header.Set("Origin", origin) }))
+		if code != http.StatusForbidden || strings.Contains(body, "title") {
+			t.Fatalf("Origin %s: %d %s, want a refusal carrying nothing of the reading", origin, code, body)
+		}
+	}
 	if code, body := machineRequest(t, server, http.MethodGet, "/", "", bearer(secret)); code != http.StatusOK || !strings.Contains(body, "shop") {
 		t.Fatalf("the main page with the secret: %d %s", code, body)
 	}
