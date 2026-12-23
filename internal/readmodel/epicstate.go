@@ -69,9 +69,6 @@ type EpicWait struct {
 	// step is what is owed, where two records can ask for the same one: a question
 	// and a hold of the same step are one wait.
 	step string
-	// link marks a wait that is only a blocking link to other work, which is
-	// what the parked hold reads through (epicparked.go).
-	link bool
 }
 
 // CheckDue reports an epic whose check of the whole epic the harness owes: one
@@ -124,9 +121,6 @@ type EpicStanding struct {
 	// it landed (epicdocuments.go), naming that commit, so a member whose change
 	// no run of it landed itself is seen to be done and why.
 	Landed []EpicLandedCommit `json:"landed_by_commit,omitempty"`
-	// ParkedHold is the parked items that alone hold every unfinished member,
-	// where they do (epicparked.go).
-	ParkedHold *EpicParkedHold `json:"parked_hold,omitempty"`
 }
 
 // EpicBudgetHold is the ready members an epic's budget refuses to start, and
@@ -614,7 +608,7 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		}
 	}
 	allDone, handed, underway, refused, onMember := true, false, false, false, false
-	var heads, unfinished []string
+	var heads []string
 	for _, id := range s.view.Items(epic) {
 		member, err := s.member(epic, entry, id, standing.Budget != "", map[string]bool{})
 		if err != nil {
@@ -638,7 +632,6 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		}
 		onMember = onMember || member.onMember && !member.done
 		if !member.done {
-			unfinished = append(unfinished, id)
 			member.waits = append(member.waits, s.otherHolds(id)...)
 		}
 		for _, wait := range questions {
@@ -718,9 +711,6 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 	}
 	if standing.State != EpicOutOfBudget {
 		standing.Budget = ""
-	}
-	if !underway && !refused {
-		standing.ParkedHold = s.parkedHold(epic.WorkItemID, unfinished, standing.Waits)
 	}
 	return standing
 }
@@ -1239,7 +1229,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 			// step it waits on is named with the pieces asked about (piecesAsked).
 			return epicMember{}, nil
 		case stalled && (group.Mover.IsOperator() || EpicWait{Owner: group.Mover}.outside()):
-			return waits(group.Mover, "is ready, and nothing starts: %s", withoutStallGroupSays(group.WaitsOn))
+			return waits(group.Mover, "is ready, and nothing starts: %s", strings.TrimPrefix(group.WaitsOn, stalledGroupSays))
 		}
 		return epicMember{underway: true}, nil
 	}
@@ -1782,7 +1772,7 @@ func (s *epicStandings) waitsOnItems(epic epicscope.Epic, id string) epicMember 
 			member.onMember = true
 		}
 		if on != epic.WorkItemID && !slices.Contains(inside, on) && !s.done(on) {
-			member.waits = append(member.waits, EpicWait{Owner: MoverNobody, link: true, Says: fmt.Sprintf("%s waits for %s, which is not in this epic.", s.name(id, ""), s.name(on, ""))})
+			member.waits = append(member.waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf("%s waits for %s, which is not in this epic.", s.name(id, ""), s.name(on, ""))})
 		}
 	}
 	seen := map[string]bool{}
@@ -1829,7 +1819,7 @@ func (s *epicStandings) carriedByConversation(epic epicscope.Epic, id string, ca
 			named = append(named, s.name(piece, ""))
 			member.onMember = member.onMember || slices.Contains(inside, piece)
 		}
-		member.waits = append(member.waits, EpicWait{Owner: MoverNobody, link: true, Says: fmt.Sprintf(
+		member.waits = append(member.waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf(
 			"%s waits for the pieces broken out of it that are not finished: %s. No role has a step on it until they are.", s.name(id, ""), strings.Join(named, ", "))})
 	}
 	member.waits = append(member.waits, s.waitsOnUnfinished(id, "and no role has a step on it until that is finished", open...)...)
@@ -1870,7 +1860,7 @@ func (s *epicStandings) waitsOnUnfinished(id, then string, already ...string) []
 			if above != id {
 				through = ", through " + s.name(above, "") + ", which it was broken out of,"
 			}
-			waits = append(waits, EpicWait{Owner: MoverNobody, link: true, Says: fmt.Sprintf("%s waits%s for %s, which is %s, %s.",
+			waits = append(waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf("%s waits%s for %s, which is %s, %s.",
 				s.name(id, ""), through, s.name(on, ""), beads.StatusWords(s.statusOf(above, on)), then)})
 		}
 	}

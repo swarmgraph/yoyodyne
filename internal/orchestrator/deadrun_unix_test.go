@@ -118,7 +118,7 @@ func TestTheSweepHonoursAStopOnAPausedRunWhoseProcessWasKilled(t *testing.T) {
 		t.Fatalf("the holder never took the run's lease: %v", err)
 	}
 
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -251,7 +251,7 @@ func TestTheSweepLeavesADependencyPausedRunToThePull(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -312,7 +312,7 @@ func parkRunOnADependency(t *testing.T) parkedRun {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}

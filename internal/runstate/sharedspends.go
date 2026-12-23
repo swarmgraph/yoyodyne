@@ -32,19 +32,16 @@ type SharedSpend struct {
 	// finer than by item: the publication a merge re-arm repeats, and the
 	// developer attempt a review round judged.
 	Key string
-	// Return says the record gives back what was spent rather than spending,
-	// since a record is never removed: a review round the run was charged and the
-	// environment refused, or the re-run allowance of a re-run decision replaced
-	// before anything started it. It is not a spend, so the claim need not be
-	// held to make it, and nothing refuses it.
+	// Return says the record gives back a review round the run was charged and
+	// the environment refused, since a record is never removed. It is not a
+	// spend, so the claim need not be held to make it, and nothing refuses it.
 	Return bool
 }
 
 // SharedSpendCounts is what an item has spent across every factory.
 type SharedSpendCounts struct {
 	RepairGrants int
-	// Reruns is the re-runs counted less the re-run allowances given back.
-	Reruns int
+	Reruns       int
 	// ReviewRounds is the rounds counted less the rounds given back.
 	ReviewRounds int
 	// Rearms is the merge re-arms spent, by the publication each repeated.

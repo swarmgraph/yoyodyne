@@ -519,7 +519,7 @@ func TestTheSweepOverAHarnessKilledInALaunchStartsNothingAndSpendsNothing(t *tes
 
 	tracker := routedTracker()
 	tracker.Item.Status, tracker.Claimed = "in_progress", true
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}

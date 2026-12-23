@@ -133,24 +133,11 @@ func (p PersonMerge) RepairsOwed() []TeamFeedbackRepair { return repairsOwed(p.R
 
 func (p PersonMerge) RepairsTaken() []TeamFeedbackRepair { return repairsTaken(p.Repairs) }
 
-// RepairHoldsRequest reports a decision a pass took to carry out, whether its new
-// run is still being started, is running, or has stopped. That run starts from
-// the change this run kept on its branch and replaces the request's head once it
-// is approved, so from the moment the decision is taken the request and the
-// branch are the repair's: the run that waited on the request before is left
-// alone, its feedback is not read, and it is never put back to bring the request
-// up to date, which would push to the branch under the repair's kept work. The
-// hold ends with this wait, when the repair's run replaces the head
-// (PersonMergeSuperseded), or when the decision is given back before any run
-// existed (TeamFeedbackRepairWithdrawn).
-func (p PersonMerge) RepairHoldsRequest() bool {
-	for _, repair := range p.Repairs {
-		if repair.Started() || repair.TakenAt != nil {
-			return true
-		}
-	}
-	return false
-}
+// RepairInFlight reports a decision a pass took to carry out whose new run has
+// not been recorded as started. While one is, the new run answers the request's
+// feedback and replaces its head, so the run that waited on it before is left
+// alone: its feedback is not read and it is not brought up to date.
+func (p PersonMerge) RepairInFlight() bool { return len(repairsTaken(p.Repairs)) > 0 }
 
 func repairAnswering(repairs []TeamFeedbackRepair, number int, feedbackID string) (TeamFeedbackRepair, bool) {
 	for _, repair := range repairs {

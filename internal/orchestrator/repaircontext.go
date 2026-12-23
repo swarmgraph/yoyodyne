@@ -14,7 +14,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -69,8 +68,7 @@ func (a *activeRun) decisionSection() string {
 func repairDecisionSection(state runstate.State, counters runstate.TriageCounters, unread error) string {
 	var section strings.Builder
 	section.WriteString("\n\n# The development manager's decision\n\n")
-	standing, found := runstate.StandingAboutRunIn(state, counters, time.Now())
-	decision := standing.TriageDecision()
+	decision, found := counters.DecisionOf(state.RunID)
 	continued := decidedContinuation(state)
 	switch {
 	case unread == nil && found && decision.Decision == runstate.TriageDecisionRepair:

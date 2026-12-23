@@ -79,9 +79,7 @@ type Hold struct {
 	// next mover on the stoppage that holds this item: a decision already
 	// recorded and not yet carried out, or an approved change the environment
 	// stopped short of its promotion, which nobody has to decide anything about
-	// and the harness resumes, or such a change whose request to finish its
-	// merge the harness set aside, which leaves nothing for anybody to decide or
-	// do. It is false where nobody has decided anything, and
+	// and the harness resumes. It is false where nobody has decided anything, and
 	// false where what was decided could not be read — the reason says which,
 	// because a record nobody could open is not a decision nobody made.
 	Decided bool

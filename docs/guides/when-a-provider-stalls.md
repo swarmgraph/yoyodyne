@@ -196,9 +196,8 @@ in that checkout; recreating committed files from a branch cannot recover it.
 It is held to what her repair of a stall is held to: the
 worktree has to be as the harness left it, and a stall at the checks, review,
 or a repair already underway must still hold the change. One that fails either is written onto the run
-(`stall_continuation_refused`), the item is told, and the stoppage stays open on
-her list, listed from the run's record, now as hers to decide. **The harness
-does this at most once for one run.** A run that
+(`stall_continuation_refused`), the item is told, and the stoppage is docketed
+again for her. **The harness does this at most once for one run.** A run that
 stalls again after the harness carried it on is settled and docketed as before,
 and its entry says the harness's continuation is spent and what happens next is
 her decision. A provider the harness stopped because it was still working when

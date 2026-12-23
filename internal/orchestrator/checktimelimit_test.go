@@ -131,7 +131,7 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict)
 	clock := &steppingClock{now: time.Now().UTC().Add(time.Hour)}
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	// Each build is a process starting again: nothing is carried between them
 	// but the store, the repository, and the docket.
 	build := func(stage time.Duration) Pipeline {
@@ -144,7 +144,7 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 	}
 	continueChecks := func(pipeline Pipeline, runID string) error {
 		continuer := CheckStageContinuer{
-			Docket: docket, Runs: store, Intake: newIntakeHoldStore(t), Items: tracker, Worktrees: pipeline.Worktrees.(*gitworktree.Manager),
+			Docket: docket, Redocket: pipeline.Docket, Runs: store, Intake: newIntakeHoldStore(t), Items: tracker, Worktrees: pipeline.Worktrees.(*gitworktree.Manager),
 			Capacity: pipeline.Config.Execution.MaxConcurrentDevelopers,
 			Start: func(ctx context.Context, workItemID, runID string) (Outcome, error) {
 				// The rerun is on the record before the checks run again.
@@ -172,10 +172,10 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 	runID := outcome.RunID
 	// The stop is docketed as the run ends, for the harness to continue, naming
 	// the check and the limit that stopped it.
-	if len(docket.Entries()) == 0 {
+	if len(docket.entries) == 0 {
 		t.Fatal("nothing docketed for a check stopped at its own limit")
 	}
-	if stopped := docket.Entries()[len(docket.Entries())-1]; !stopped.HarnessContinuesChecks || stopped.RunID != runID ||
+	if stopped := docket.entries[len(docket.entries)-1]; !stopped.HarnessContinuesChecks || stopped.RunID != runID ||
 		!strings.Contains(stopped.Render(), "make race reached its own execution.check_timeout limit of 30m") {
 		t.Fatalf("docket entry = %#v, want the harness's continuation of make race at its 30m execution.check_timeout limit", stopped)
 	}
@@ -243,7 +243,7 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 	if branch := gitLine(t, repository, "rev-parse", "--verify", spent.Branch); branch == "" {
 		t.Fatalf("branch %s is gone, want it kept", spent.Branch)
 	}
-	latest := docket.Entries()[len(docket.Entries())-1]
+	latest := docket.entries[len(docket.entries)-1]
 	if latest.HarnessContinuesChecks || !strings.Contains(latest.Render(), "development manager's decision") {
 		t.Fatalf("docket entry = %#v, want the stoppage the development manager's", latest)
 	}

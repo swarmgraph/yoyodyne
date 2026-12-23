@@ -384,7 +384,10 @@ func integrationResumerFrom(parts components) orchestrator.IntegrationResumer {
 // because it spends none.
 func checkStageContinuerFrom(parts components) orchestrator.CheckStageContinuer {
 	return orchestrator.CheckStageContinuer{
-		Docket:    parts.docket,
+		Docket: parts.docket,
+		// A continuation the worktree refuses is handed back to the development
+		// manager on the same docket every other stoppage reaches her on.
+		Redocket:  docketerFrom(parts),
 		Runs:      parts.store,
 		Intake:    parts.intake,
 		MayStart:  parts.mayStart(),
@@ -412,6 +415,7 @@ func checkStageContinuerFrom(parts components) orchestrator.CheckStageContinuer 
 func stallContinuerFrom(parts components) orchestrator.StallContinuer {
 	return orchestrator.StallContinuer{
 		Docket:    parts.docket,
+		Redocket:  docketerFrom(parts),
 		Runs:      parts.store,
 		Intake:    parts.intake,
 		MayStart:  parts.mayStart(),

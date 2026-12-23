@@ -353,15 +353,6 @@ func (c TriageCounters) CarryOutOf(runID string) (TriageCarryOut, bool) {
 // nobody to do anything (NoLongerApplies).
 func (c TriageCounters) RefusedCarryOut(runID string) (TriageCarryOut, bool) {
 	decision, decided := c.DecisionOf(runID)
-	return c.RefusedCarryOutAbout(runID, decision, decided)
-}
-
-// RefusedCarryOutAbout is RefusedCarryOut judged against the decision given as
-// the one standing about the run, and decided saying whether one stands. A
-// reader outside this package passes the decision the one reading of
-// decisions found (RefusedCarryOutIn), so a refusal of a decision since
-// replaced on the run's own record is not read as standing.
-func (c TriageCounters) RefusedCarryOutAbout(runID string, decision TriageDecision, decided bool) (TriageCarryOut, bool) {
 	finding, found := c.CarryOutOf(runID)
 	if found && finding.Cause == triage.CarryOutNoLongerApplies {
 		return TriageCarryOut{}, false
@@ -399,13 +390,6 @@ func (c TriageCounters) NoLongerApplies(runID string) (TriageCarryOut, bool) {
 // waiting on a gate shut for everything at once, which is not a refusal of the
 // decision and says so.
 func (c TriageCounters) CarryOutFindings() (refused, unattempted int) {
-	return c.CarryOutFindingsAbout(c.DecisionOf)
-}
-
-// CarryOutFindingsAbout is CarryOutFindings with the decision standing about
-// each finding's run asked of standing, which a reader outside this package
-// answers through the one reading of decisions (CarryOutFindingsIn).
-func (c TriageCounters) CarryOutFindingsAbout(standing func(runID string) (TriageDecision, bool)) (refused, unattempted int) {
 	for _, finding := range c.CarryOuts {
 		// A decision waiting for its item to be unparked, or to be let start by the
 		// named epics, is neither refused nor passed over: the pass looked and
@@ -413,7 +397,7 @@ func (c TriageCounters) CarryOutFindingsAbout(standing func(runID string) (Triag
 		if finding.Cause == triage.CarryOutNoLongerApplies || finding.WaitsOnParking() || finding.WaitsOnNamedEpics() {
 			continue
 		}
-		decision, found := standing(finding.RunID)
+		decision, found := c.DecisionOf(finding.RunID)
 		if !found && finding.Cause == triage.CarryOutDecisionMissing && !finding.Waiting && !finding.Unattempted {
 			refused++
 			continue

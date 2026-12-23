@@ -381,18 +381,7 @@ decline` record your decision under the owner's authority, and each pass's
 batch of what you decide is [a finding that needs your
 hand](steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes): sent to you once and named by
 [`yoyo status`](what-waits-on-you.md#the-fourth-line-needs-a-human) while it waits on you —
-derived from these records, and dropping any proposal decided since.
-
-**The same pass is put the approved changes it has not yet written.** An
-approval writes nothing, so every approved change to one of the role's
-documents stays owed until a landed revision of that document names it as
-carried; a revision of the same document that does not name it, whenever it
-lands, leaves it owed. Each firing lists them under `Approved changes not yet
-written into your documents`, oldest approval first, at most ten, counting the
-rest. `yoyo amendment list` shows the same list after the undecided proposals,
-and `--json` carries it under `unlanded`, each entry with its proposal and its
-approval; `yoyo amendment show <id>` says whether an approved change is written
-and, where it is, the revision, run and commit that carry it. [Working the amendment queue on a
+derived from these records, and dropping any proposal decided since. [Working the amendment queue on a
 cadence](configuration/recurring-tasks.md#working-the-amendment-queue-on-a-cadence) says how
 the pass is configured.
 

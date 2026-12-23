@@ -123,7 +123,7 @@ func policyFor(request backend.RunRequest) backend.ToolPolicy {
 // what does not match. Nothing it does reaches the invocation.
 func (w Watch) ObserveToolUse(attribution spend.Attribution, request backend.RunRequest, result backend.RunResult) {
 	if err := w.observe(attribution, request, result); err != nil {
-		w.problem(fmt.Errorf("ERROR: report unexpected tool use by the %s on invocation %s: %w", speakerWords(request), request.RunID, err))
+		w.problem(fmt.Errorf("ERROR: report unexpected tool use by the %s on invocation %s: %w", roleWords(request.Role), request.RunID, err))
 	}
 }
 
@@ -170,7 +170,7 @@ func (w Watch) observe(attribution spend.Attribution, request backend.RunRequest
 			severity: report.SeverityCritical,
 			message: fmt.Sprintf("%s The %s made %d more calls %s does not permit than are reported one by one, on %s. "+
 				"The invocation's event log names every one of them.",
-				ErrorLabel, speakerWords(request), len(fresh)-maxCallReports, policyWords(result, request), invocation),
+				ErrorLabel, roleWords(request.Role), len(fresh)-maxCallReports, policyWords(result, request), invocation),
 		})
 	} else {
 		entries = fresh
@@ -194,7 +194,7 @@ func (w Watch) ObserveBlockCalls(attribution spend.Attribution, request backend.
 		return
 	}
 	if err := w.observeBlockCalls(attribution, request, result, outcomes); err != nil {
-		w.problem(fmt.Errorf("ERROR: report a block sent as a tool call by the %s on invocation %s: %w", speakerWords(request), request.RunID, err))
+		w.problem(fmt.Errorf("ERROR: report a block sent as a tool call by the %s on invocation %s: %w", roleWords(request.Role), request.RunID, err))
 	}
 }
 
@@ -257,24 +257,24 @@ func blockCallMessage(request backend.RunRequest, outcome backend.BlockCallOutco
 	var consequence string
 	switch {
 	case outcome.HandedBack && outcome.Resent:
-		consequence = fmt.Sprintf("The harness applied nothing from the call, handed its content back to the %s in the same turn, and the %s then sent the %s block as text, so nothing was lost.", speakerWords(request), speakerWords(request), block)
+		consequence = fmt.Sprintf("The harness applied nothing from the call, handed its content back to the %s in the same turn, and the %s then sent the %s block as text, so nothing was lost.", roleWords(request.Role), roleWords(request.Role), block)
 	case outcome.Resent:
 		consequence = fmt.Sprintf("The harness applied nothing from the call and did not hand it back, because the same reply also carried the %s block as text, so nothing was lost.", block)
 	case outcome.HandedBack:
-		consequence = fmt.Sprintf("The harness applied nothing from the call and handed its content back to the %s in the same turn, but the %s did not send a %s block afterwards, so what the call carried was not acted on; its event log holds the reply.", speakerWords(request), speakerWords(request), block)
+		consequence = fmt.Sprintf("The harness applied nothing from the call and handed its content back to the %s in the same turn, but the %s did not send a %s block afterwards, so what the call carried was not acted on; its event log holds the reply.", roleWords(request.Role), roleWords(request.Role), block)
 	default:
 		why := strings.TrimSpace(outcome.Why)
 		if why == "" {
 			why = "no further turn could be taken"
 		}
-		consequence = fmt.Sprintf("The harness applied nothing from the call and could not hand it back to the %s, because %s, so what the call carried was not acted on.", speakerWords(request), strings.TrimSuffix(why, "."))
+		consequence = fmt.Sprintf("The harness applied nothing from the call and could not hand it back to the %s, because %s, so what the call carried was not acted on.", roleWords(request.Role), strings.TrimSuffix(why, "."))
 	}
 	label := ErrorLabel
 	if outcome.Resent {
 		label = ResentLabel
 	}
 	return fmt.Sprintf("%s The %s called a tool named %q on %s%s, but %s is a block the %s writes as text in its reply, not a tool. %s",
-		label, speakerWords(request), call.Tool, invocation, identity, block, speakerWords(request), consequence)
+		label, roleWords(request.Role), call.Tool, invocation, identity, block, roleWords(request.Role), consequence)
 }
 
 // file files each entry as the harness's own report, keyed by the call or the
@@ -336,7 +336,7 @@ func callMessage(request backend.RunRequest, result backend.RunResult, call back
 		consequence = "Every role is launched with no MCP server or connector, so this means one reached the session; the invocation carried on and its outcome is unchanged, and somebody has to find how the server got there."
 	}
 	return fmt.Sprintf("%s The %s %s %s (%s) on %s%s, though it was launched with %s. %s",
-		ErrorLabel, speakerWords(request), outcomeWords(call.Outcome), tool, kindWords(call.Kind), invocation, identity, policyWords(result, request), consequence)
+		ErrorLabel, roleWords(request.Role), outcomeWords(call.Outcome), tool, kindWords(call.Kind), invocation, identity, policyWords(result, request), consequence)
 }
 
 // gapMessage is the two sentences an invocation's unobserved tool use is
@@ -344,7 +344,7 @@ func callMessage(request backend.RunRequest, result backend.RunResult, call back
 func gapMessage(request backend.RunRequest, gaps []string, invocation string) string {
 	return fmt.Sprintf("%s For the %s on %s: %s. "+
 		"This does not mean no tools were used; it means the harness could not see whether they were, so unexpected tool use there would not be reported.",
-		GapLabel, speakerWords(request), invocation, strings.Join(gaps, "; "))
+		GapLabel, roleWords(request.Role), invocation, strings.Join(gaps, "; "))
 }
 
 // describe names the invocation the way a person finds it again: which
@@ -377,8 +377,6 @@ func describe(attribution spend.Attribution, request backend.RunRequest, result 
 		parts = append(parts, "exchange "+attribution.ExchangeID)
 	case attribution.DocumentCheckID != "":
 		parts = append(parts, "document check "+attribution.DocumentCheckID)
-	case attribution.IntakeReadingID != "":
-		parts = append(parts, "message reading "+attribution.IntakeReadingID)
 	}
 	if within := strings.TrimSpace(attribution.Within); within != "" {
 		parts = append(parts, within)
@@ -399,7 +397,7 @@ func describe(attribution spend.Attribution, request backend.RunRequest, result 
 // owner is the record the report is filed against: the run, conversation, side
 // thread, exchange, branch review, or document check the invocation belongs to.
 func owner(attribution spend.Attribution, request backend.RunRequest) string {
-	for _, id := range []string{attribution.RunID, attribution.ConversationID, attribution.SideStreamID, attribution.ExchangeID, attribution.BranchReviewID, attribution.DocumentCheckID, attribution.IntakeReadingID} {
+	for _, id := range []string{attribution.RunID, attribution.ConversationID, attribution.SideStreamID, attribution.ExchangeID, attribution.BranchReviewID, attribution.DocumentCheckID} {
 		if id != "" {
 			return id
 		}
@@ -479,15 +477,6 @@ func policyWords(result backend.RunResult, request backend.RunRequest) string {
 		policy = policyFor(request)
 	}
 	return policy.Describe()
-}
-
-// speakerWords is who made an invocation, in words: its role, or the message
-// reader, which is no role.
-func speakerWords(request backend.RunRequest) string {
-	if request.MessageReader {
-		return "message reader"
-	}
-	return roleWords(request.Role)
 }
 
 func roleWords(role domain.AgentRole) string {

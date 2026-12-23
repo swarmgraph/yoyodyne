@@ -173,20 +173,18 @@ func TestPersonMergeKeepsRepairsDecidedFromFeedback(t *testing.T) {
 	if _, err := (TeamFeedbackRepairDecided{Repair: other}).apply(&state); err == nil {
 		t.Fatal("a decision about another item was recorded on this run's wait")
 	}
-	if state.PersonMerge.RepairHoldsRequest() || len(state.PersonMerge.RepairsOwed()) != 1 {
-		t.Fatalf("wait = %#v, want one decision owed and none holding the request", state.PersonMerge)
+	if state.PersonMerge.RepairInFlight() || len(state.PersonMerge.RepairsOwed()) != 1 {
+		t.Fatalf("wait = %#v, want one decision owed and none in flight", state.PersonMerge)
 	}
 	if _, err := (TeamFeedbackRepairTaken{PullRequest: 7, FeedbackID: "comment-41", At: at}).apply(&state); err != nil {
 		t.Fatalf("taken = %v", err)
 	}
-	if !state.PersonMerge.RepairHoldsRequest() || state.WaitingOnAPersonsMerge() {
-		t.Fatalf("wait = %#v, want the repair holding the request and the run's feedback left to it", state.PersonMerge)
+	if !state.PersonMerge.RepairInFlight() || state.WaitingOnAPersonsMerge() {
+		t.Fatalf("wait = %#v, want a repair in flight and the run's feedback left to it", state.PersonMerge)
 	}
 	started := TeamFeedbackRepairStarted{PullRequest: 7, FeedbackID: "comment-41", RunID: "run-" + strings.Repeat("c", 32), At: at}
-	// A started repair holds the request whether its run is running or has
-	// stopped, until its run replaces the request's head.
-	if changed, err := started.apply(&state); err != nil || !changed || !state.PersonMerge.RepairHoldsRequest() || state.WaitingOnAPersonsMerge() {
-		t.Fatalf("started = %v, %v; want the repair recorded and still holding the request", changed, err)
+	if changed, err := started.apply(&state); err != nil || !changed || state.PersonMerge.RepairInFlight() {
+		t.Fatalf("started = %v, %v; want the repair recorded and no longer in flight", changed, err)
 	}
 	if changed, err := started.apply(&state); err != nil || changed {
 		t.Fatalf("started again = %v, %v; want a no-op", changed, err)

@@ -671,9 +671,23 @@ func (r Reconciler) replayDroppedLanding(ctx context.Context, state *runstate.St
 }
 
 // unreplayable says why a queued run cannot be put back at its promotion, and
-// nothing for one that can (runstate.State.Unreplayable).
+// nothing for one that can.
 func unreplayable(state runstate.State) string {
-	return state.Unreplayable()
+	switch {
+	case !state.Integration.ThroughPullRequest:
+		return "its change was promoted onto the local target already, so there is no unlanded head to bring up to date"
+	case state.WorktreePath == "" || state.WorktreeRemoved:
+		return "its worktree is gone"
+	case state.Branch == "" || state.BranchRemoved:
+		return "its branch is gone"
+	case state.ReviewDecision != runstate.ReviewApprove || strings.TrimSpace(state.ReviewSessionID) == "":
+		return "its record carries no standing approval"
+	case strings.TrimSpace(state.ProviderSessionID) == "":
+		return "its record names no developer session"
+	case state.ResumptionsLeft() == 0:
+		return fmt.Sprintf("its promotion has been resumed %d times, which is the record's bound", runstate.MaxIntegrationResumptions)
+	}
+	return ""
 }
 
 // boundedReason keeps a resumption's reason inside the record's bound.

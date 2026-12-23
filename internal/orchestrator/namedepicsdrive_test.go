@@ -97,15 +97,7 @@ func TestEveryPathOnTheClosedListStartsNothingOutsideTheNamedEpics(t *testing.T)
 					asked = append(asked, start.Path())
 					return epics.ask(start)
 				})
-				switch {
-				case entry.Path == maystart.MessagesForWork:
-					// A configured query is read while epic mode is on whether or
-					// not an epic is open (rule 10); what it admits is refused as
-					// any item outside the epics is.
-					if started == 0 {
-						t.Error("the configured query was not read with epic mode on")
-					}
-				case started != 0:
+				if started != 0 {
 					t.Errorf("%d started outside the named epics", started)
 				}
 				if !slices.Contains(asked, entry.Path) {
@@ -339,7 +331,7 @@ func driveQueuedUpdate(t *testing.T, decide StartDecision) int {
 	fixture, forge, outcome := queuedOnProtectedTarget(t)
 	driftRemoteTarget(t, fixture.remote, "main")
 	forge.Reading = publish.CheckReading{Files: []string{"feature.txt"}, Passing: 3, BehindBy: 1, Failing: []publish.FailedCheck{{Name: "go test", Paths: []string{"internal/elsewhere/elsewhere_test.go"}}}}
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	reconciler := fixture.sweep(t, forge, true)
 	reconciler.StuckMergeAge, reconciler.MayStart, reconciler.HostsRuns = stuckLimit, decide, true
 	reconciler.Clock = sweepClock{now: outcome.PullRequest.QueuedAt.Add(time.Minute)}

@@ -6,25 +6,24 @@ package orchestrator
 // run stops with its change still there — on a durable blocker the harness
 // recorded, or by dying before anything could record one — and an approved
 // change is published to a forge that then never merges it. The first is an
-// event the harness is present for: the store marks the stop for the list as it
-// records it on the run (runstate.State.StopGoesOnTheList), and the list works
-// the entry out from the run's record, so no line is written for it. The
+// event the harness is present for, so it is docketed where it happens. The
 // second is the absence of an event, which nothing can be present for, so it is
-// worked out from the run's record each time the list is read (runstate's
-// recordedPublication), and no line is written for it either; so is a merge
-// whose run record and target branch disagree (mergedisagreement.go).
+// found by a scan: the reconciling sweep, and the build that runs when the
+// development manager opens a conversation.
 //
 // The two shapes of the first are one class here because they are one fact to
 // whoever reads them: the work is still there and nothing is going to pick it up.
 // What separates them is only whether the harness got as far as saying so, and
 // stoppedRun below says why that must not decide who hears about it.
 //
-// The configured stuck-merge age is weighed as the list is read, so a
-// publication is on the list from the moment it has waited that long, whatever
-// has or has not scanned since.
+// The scan is deliberately not a scheduled process, because there is none to
+// hang it on. What that costs is stated rather than hidden: the configured
+// stuck-merge age is a floor and not a promise. A publication becomes
+// docketable at that age and is docketed the next time something scans, which
+// on a quiet system is the next sweep or the next conversation.
 //
-// A line this file still writes is one idempotent write keyed to the event, so
-// a run that dockets itself and a sweep that settles the same run afterwards
+// Both paths converge on one idempotent write keyed to the event, so a run that
+// dockets its own stoppage and a sweep that settles the same run afterwards
 // produce one entry between them rather than two accounts of one stoppage.
 //
 // A third thing stops work before it moves at all, and it is docketed here for
@@ -38,19 +37,15 @@ package orchestrator
 // A fourth stops before that: a dispatch that died before it could take its item.
 // It is the one failure that leaves nothing at all — no blocker on the item, no
 // worktree, no branch — so every rule above reads it as nothing having happened,
-// and until it was put on the list it reached no surface anybody looks at.
+// and until RecordUnstartedRun existed it reached no surface anybody looks at.
 // That is how one item was dispatched twenty-nine times in twenty hours, dying at
 // the claim each time, with the harness's next-mover line saying only that
-// nothing was recorded for anybody to decide. A run that has a record is listed
-// from that record (runstate's DocketStore.List), so no line is written for it
-// here; RecordUnstartedAttempt writes the line for an attempt that never became
-// a run, which has no record to list it from.
+// nothing was recorded for anybody to decide.
 //
 // A fifth is not a thing that stopped but somebody saying it should. A developer
 // or a reviewer that finds the work item unmeetable as written escalates in the
-// round it reached, and the run's terminal write marks that stop for the list
-// (runstate.State.StopGoesOnTheList), which lists it from the run's record with
-// no line written. It is listed rather than only recorded because what it needs
+// round it reached, and RecordEscalation dockets that judgement the moment the
+// run ends on it. It is docketed rather than only recorded because what it needs
 // is the same thing the other three need — the development manager deciding — and
 // because the alternative it replaces is the expensive one: a role with no cheap
 // way to say "this cannot work" spends repair rounds against a wall, or spends
@@ -284,10 +279,7 @@ type DocketBuild struct {
 	// A run docketed again since the wait is a question again, and is in Entries
 	// instead.
 	Waiting []triage.Entry `json:"waiting,omitempty"`
-	// Added is how many lines this build wrote to the docket's log. A stop of a
-	// run that has a run record gets none, so what a sweep put on the list is
-	// read from the list instead (NewlyListed).
-	Added int `json:"added"`
+	Added   int            `json:"added"`
 	// Closed is how many of the docket's entries have been decided and are
 	// therefore not among Entries; the waits in Waiting are counted in it. It is reported rather than dropped because a docket
 	// that silently shows a subset is one a reader takes for the whole: the number
@@ -298,6 +290,10 @@ type DocketBuild struct {
 	// comes to: they are still open, and a decision about the entry above them
 	// settles them with it.
 	Folded int `json:"folded,omitempty"`
+	// Unrecorded names each run this build put on the docket whose record
+	// carries no reason it stopped, so the sweep that built it can say so; the
+	// entry itself says so to the development manager (triage.Entry.StopUnrecorded).
+	Unrecorded []string `json:"unrecorded,omitempty"`
 	// NotDocketed is each run whose record could not supply an entry, or whose
 	// entry could not be written, with why. It is kept apart from the build's
 	// error because it is about one run rather than the docket: the runs beside
@@ -305,46 +301,6 @@ type DocketBuild struct {
 	// than failing over it. Incomplete is the same problems as one error, for a
 	// reader that says the docket is partial.
 	NotDocketed []NotDocketed `json:"not_docketed,omitempty"`
-}
-
-// NewlyListed is what the development manager's list gained between two
-// readings of it: how many of the open entries in built, the ones folded
-// beneath another included, the listing read before did not show, and the
-// runs among them whose record carries no reason they stopped, each named once
-// (triage.Entry.StopUnrecorded). It is how a sweep says what it put in front of
-// her, read from the list rather than from the lines it wrote, since a stop of
-// a run that has a run record is listed from that record and given no line
-// (docs/designs/stopped-runs-list.md, retiring the two logs).
-//
-// An entry is the same entry in both readings where its key and the moment it
-// was recorded are the same: a stop listed from its record is dated by the stop.
-func NewlyListed(before []triage.Entry, built DocketBuild) (int, []string) {
-	type identity struct {
-		key string
-		at  time.Time
-	}
-	listed := make(map[identity]bool, len(before))
-	for _, entry := range before {
-		listed[identity{entry.Key, entry.RecordedAt.UTC()}] = true
-	}
-	added := 0
-	var unrecorded []string
-	count := func(entry triage.Entry) {
-		if listed[identity{entry.Key, entry.RecordedAt.UTC()}] {
-			return
-		}
-		added++
-		if entry.StopUnrecorded != "" && !slices.Contains(unrecorded, entry.RunID) {
-			unrecorded = append(unrecorded, entry.RunID)
-		}
-	}
-	for _, entry := range built.Entries {
-		count(entry)
-		for _, earlier := range entry.Earlier {
-			count(earlier)
-		}
-	}
-	return added, unrecorded
 }
 
 // NotDocketed is one run a docket build could not put on the docket, and why.
@@ -405,42 +361,34 @@ func (d Docketer) Build() (DocketBuild, error) {
 	// What is already docketed is read once rather than once per candidate. The
 	// store refuses a repeated key anyway; this is what stops a build over a long
 	// history from re-reading the whole docket for every run in it.
-	//
-	// Whether a stop still needs its line is asked of the lines alone, as the
-	// store's own RecordOnce asks it: a later stop the listing works out from a
-	// run record is still given its line, so it stays on the docket if that
-	// record later cannot be read or is removed.
-	docketed, err := docketLinesOf(d.Docket)
+	docketed, err := d.Docket.List()
 	if err != nil {
 		return DocketBuild{}, fmt.Errorf("read the triage docket: %w", err)
 	}
 	already := docketStanding(docketed)
-	// An entry the listing works out from its run's record before any line is
-	// written for it can be decided from the listing alone: a publication, a
-	// stop she decided herself, whose closure is written with no line, and any
-	// other stop listed from its record. Its decision is what stands under its
-	// key, so the line this build would write, dated now, is not then read as a
-	// stoppage newer than that decision. A listing that cannot be read here is
-	// reported where the build reads it below.
-	if listed, err := d.Docket.List(); err == nil {
-		alreadyDecidedFromRecords(already, listed)
-	}
 	now := d.now()
 	copies := documentCopiesOf(recorded)
 	added := 0
 	var problems []error
 	var missed []NotDocketed
-	// A stop of a run that has a run record is listed from that record and given
-	// no line (docs/designs/stopped-runs-list.md, retiring the two logs): a
-	// stopped run, a cancelled one and a re-run that ended with no blocker among
-	// them, and a document run handed over or whose publication is still open.
-	// What this scan still writes lines for is entriesFor's.
+	var unrecorded []string
+	rerunEnded := d.endedReruns(recorded, already)
+	cancelled := d.cancelledHolding(recorded, already)
 	for _, state := range recorded {
 		// A run whose record supplies some entries and refuses another has the
 		// ones it supplied docketed: entriesFor returns both.
-		entries, err := d.entriesFor(state, now, already)
+		entries, err := d.entriesFor(state, now, already, copies)
 		if err != nil {
 			missed = append(missed, NotDocketed{RunID: state.RunID, Problem: err.Error()})
+		}
+		if rerunEnded(state) || cancelled(state) {
+			entry, err := d.stoppedRunEntryCarrying(state, now, d.look(state), runstate.RecordFailure(state.Failure))
+			entry.StopRequested = d.requestedStop(state)
+			if err != nil {
+				missed = append(missed, NotDocketed{RunID: state.RunID, Problem: err.Error()})
+			} else {
+				entries = append(entries, entry)
+			}
 		}
 		for _, entry := range entries {
 			created, err := d.Docket.RecordOnce(entry)
@@ -450,6 +398,9 @@ func (d Docketer) Build() (DocketBuild, error) {
 			}
 			if created {
 				added++
+				if entry.StopUnrecorded != "" {
+					unrecorded = append(unrecorded, state.RunID)
+				}
 			}
 		}
 	}
@@ -483,12 +434,6 @@ func (d Docketer) Build() (DocketBuild, error) {
 	if _, err := d.settleCancelledLeavingNothing(recorded, now); err != nil {
 		problems = append(problems, err)
 	}
-	// And so is the stop a run's record kept only because an older build left
-	// the stall's reason on a run the harness continued: see
-	// docketcontinuedstall.go.
-	if _, err := d.settleStopsLeftByStallContinuation(recorded, now); err != nil {
-		problems = append(problems, err)
-	}
 	// And an item held for what its text said is read again as it now reads, so
 	// the development manager is never listed a hold whose words the item no
 	// longer carries.
@@ -498,7 +443,7 @@ func (d Docketer) Build() (DocketBuild, error) {
 	entries, err := d.Docket.List()
 	if err != nil {
 		problems = append(problems, fmt.Errorf("read the triage docket: %w", err))
-		return DocketBuild{Added: added, NotDocketed: missed}, errors.Join(problems...)
+		return DocketBuild{Added: added, Unrecorded: unrecorded, NotDocketed: missed}, errors.Join(problems...)
 	}
 	// A decided entry leaves the docket here rather than in each reader of it. The
 	// entry stays on the log, which is what stops the same stoppage being docketed
@@ -530,7 +475,88 @@ func (d Docketer) Build() (DocketBuild, error) {
 	// decides between stopping it and letting it finish from.
 	joinProductDecisions(live, byID, now)
 	return DocketBuild{Entries: live, Waiting: waitingDocket(waiting, live), Added: added, Closed: closed + unlisted, Folded: len(open) - len(live),
-		NotDocketed: missed}, errors.Join(problems...)
+		Unrecorded: unrecorded, NotDocketed: missed}, errors.Join(problems...)
+}
+
+// endedReruns answers, for one recorded run, whether it is a re-run the harness
+// carried out of the development manager's decision that has since ended without
+// any stoppage rule docketing it, and is still its item's latest run.
+//
+// Her decision closed the entry of the run she decided about, and that closure
+// never lapses; the hold then reads the decision as carried out by this run
+// (readmodel's carriedOutBy) and names her as the one to decide what follows. A
+// re-run that ended failed or timed out with no blocker — a check that ran past
+// its limit before the record said which limit stopped it, say — is docketed by
+// no other rule, so without this entry the item stays held for her with nothing
+// on her docket asking her (yoyodyne-0t9). It is asked of the history at every
+// build, unlike a death, because it is narrow by construction: one run per re-run
+// claim, and only while that run is the latest its item has.
+//
+// A claim list that cannot be read dockets nothing for its item, which is the
+// state before this rule existed; the next build asks again.
+func (d Docketer) endedReruns(recorded []runstate.State, already standingDocket) func(runstate.State) bool {
+	latest := latestRunOf(recorded)
+	claimed := make(map[string]map[string]bool)
+	return func(state runstate.State) bool {
+		if state.HarnessAuthored() || state.WorkItemID == "" || latest[state.WorkItemID] != state.RunID ||
+			strings.TrimSpace(state.Blocker) != "" || state.Integration != nil ||
+			(state.Status != runstate.StatusFailed && state.Status != runstate.StatusTimedOut) {
+			return false
+		}
+		if _, docketed := already[triage.Key(triage.ClassStoppedRun, state.RunID)]; docketed {
+			return false
+		}
+		runs, read := claimed[state.WorkItemID]
+		if !read {
+			runs = make(map[string]bool)
+			if claims, err := d.Reruns.Claimed(state.WorkItemID); err == nil {
+				for _, claim := range claims {
+					runs[claim.RunID] = true
+				}
+			}
+			claimed[state.WorkItemID] = runs
+		}
+		return runs[state.RunID]
+	}
+}
+
+// latestRunOf is each item's latest run, by run id.
+func latestRunOf(recorded []runstate.State) map[string]string {
+	latest := make(map[string]string)
+	ordered := append([]runstate.State(nil), recorded...)
+	runstate.NewestFirst(ordered)
+	for _, state := range ordered {
+		if _, seen := latest[state.WorkItemID]; !seen && state.WorkItemID != "" {
+			latest[state.WorkItemID] = state.RunID
+		}
+	}
+	return latest
+}
+
+// cancelledHolding answers, for one recorded run, whether it ended cancelled
+// holding its item and is still that item's latest run, which is when the hold
+// names it as hers (readmodel's heldReasons). It is asked of the history at
+// every build because not every ending has a docketer at hand: the claim audit
+// cancels a run whose process is gone and dockets nothing itself.
+//
+// A run whose decided re-run the harness has still to make, or one she decided
+// to stop, is not asked about again here.
+func (d Docketer) cancelledHolding(recorded []runstate.State, already standingDocket) func(runstate.State) bool {
+	latest := latestRunOf(recorded)
+	return func(state runstate.State) bool {
+		if latest[state.WorkItemID] != state.RunID || state.Status != runstate.StatusCancelled ||
+			!already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) ||
+			!state.CancelledHoldingItem(d.look(state).Holds()) || d.carryOutAwaited(state) {
+			return false
+		}
+		counters, err := d.Decisions.Counters(state.WorkItemID)
+		if err != nil {
+			return true
+		}
+		decision, decided := counters.DecisionOf(state.RunID)
+		return !decided || decision.DecidedAt.Before(stoppedAt(state)) ||
+			decision.Decision != runstate.TriageDecisionStop
+	}
 }
 
 // lookAgain puts what the repository holds now onto every open entry whose run
@@ -546,44 +572,12 @@ func (d Docketer) lookAgain(entries []triage.Entry, recorded []runstate.State) {
 	}
 	for index := range entries {
 		d.lookAt(&entries[index], byID)
-		d.joinRequestedStop(&entries[index], byID)
 		// What was folded beneath the entry is decided from too, so it is looked at
 		// again as well.
 		for earlier := range entries[index].Earlier {
 			d.lookAt(&entries[index].Earlier[earlier], byID)
-			d.joinRequestedStop(&entries[index].Earlier[earlier], byID)
 		}
 	}
-}
-
-// joinRequestedStop puts the stop asked of a run onto the stopped-run entry
-// of the stop it ended on, where the entry carries none: an entry the listing
-// worked out from the run's record, whose stop was written before stops carried
-// the request, or for a stop nobody decided (runstate's requestedStopOf). It is
-// read from the store of stop requests, as a line's entry was written with it:
-// a stop that landed for a cancelled run, and one the run never reached for a
-// run that ended some other way (requestedStop).
-func (d Docketer) joinRequestedStop(entry *triage.Entry, byID map[string]runstate.State) {
-	if entry.Class != triage.ClassStoppedRun || entry.StopRequested != nil || entry.SetAside != nil {
-		return
-	}
-	state, known := byID[entry.RunID]
-	if !known || !aboutCurrentStop(*entry, state) {
-		return
-	}
-	entry.StopRequested = d.requestedStop(state)
-}
-
-// aboutCurrentStop reports an entry about the stop the run is stopped on now.
-// An entry that carries no stop, or a run whose record keeps none, as one
-// written before stops were kept, is read as about the run's ending where the
-// run has ended.
-func aboutCurrentStop(entry triage.Entry, state runstate.State) bool {
-	if entry.Stop == nil || len(state.Stops) == 0 {
-		return state.Status.Terminal()
-	}
-	stop, stopped := state.CurrentStop()
-	return stopped && stop.StoppedAt.Equal(entry.Stop.StoppedAt)
 }
 
 func (d Docketer) lookAt(entry *triage.Entry, byID map[string]runstate.State) {
@@ -599,35 +593,6 @@ func (d Docketer) lookAt(entry *triage.Entry, byID map[string]runstate.State) {
 	if entry.Class == triage.ClassStoppedRun {
 		entry.HarnessContinuesChecks = state.HarnessContinuesCheckStage()
 		entry.CheckStageStop = singleLine(state.CheckStageStopSays(), triage.MaxMessageBytes)
-		d.joinWhatTheRecordCannotSay(entry, state, found)
-	}
-}
-
-// joinWhatTheRecordCannotSay puts on a stopped-run entry of the stop the run is
-// stopped on now what a line written as the run stopped carried and the run's
-// record alone cannot say, because it rests on what the repository holds of
-// the change or on the store of stop requests (joinedStoppedRunEntry): whether
-// the session it stopped in can be carried on and at which step, and, for a run
-// cancelled holding its item, the account of that cancellation. A field the
-// entry already carries is left as it is, so an entry from a line keeps what
-// its line said (docs/designs/stopped-runs-list.md, three more kinds the docket
-// build still writes lines for, point 4).
-func (d Docketer) joinWhatTheRecordCannotSay(entry *triage.Entry, state runstate.State, found triage.Found) {
-	if entry.SetAside != nil || entry.Document != nil || !aboutCurrentStop(*entry, state) {
-		return
-	}
-	if !entry.SessionResumable {
-		entry.SessionResumable = continuableStall(state) && !found.Unknown && found.BranchThere && found.WorktreeThere
-	}
-	if entry.ResumesAt == "" {
-		entry.ResumesAt = resumesAtOf(state)
-	}
-	if strings.TrimSpace(entry.Cancelled) == "" && state.CancelledHoldingItem(found.Holds()) {
-		requestedBy := ""
-		if requested := d.requestedStop(state); requested != nil {
-			requestedBy = requested.By
-		}
-		entry.Cancelled = oneline.Fold(state.CancelledSays(requestedBy), triage.MaxMessageBytes)
 	}
 }
 
@@ -750,52 +715,12 @@ func openDocket(entries []triage.Entry, now time.Time) ([]triage.Entry, int) {
 // that settled that entry, or to nothing where nobody has decided about it.
 type standingDocket map[string]*triage.Closure
 
-// docketLinesOf is the docket as its lines alone stand, one entry per key, where
-// the docket can say so (runstate.DocketStore.Lines), and its listing otherwise:
-// a docket that keeps nothing but lines lists exactly that.
-func docketLinesOf(docket Docket) ([]triage.Entry, error) {
-	if lined, ok := docket.(interface {
-		Lines() ([]triage.Entry, error)
-	}); ok {
-		return lined.Lines()
-	}
-	return docket.List()
-}
-
 func docketStanding(entries []triage.Entry) standingDocket {
 	standing := make(standingDocket, len(entries))
-	latest := make(map[string]time.Time, len(entries))
 	for _, entry := range entries {
-		// A key can carry several entries: several stops of one run, or a stop
-		// and a merge queue set-aside of it, which stand apart. The latest is
-		// what the key stands at.
-		if at, seen := latest[entry.Key]; !seen || entry.RecordedAt.After(at) {
-			latest[entry.Key] = entry.RecordedAt
-			standing[entry.Key] = entry.Closed
-		}
+		standing[entry.Key] = entry.Closed
 	}
 	return standing
-}
-
-// alreadyDecidedFromRecords adds to what is already docketed each key no line
-// stands for whose latest entry the listing shows decided: an entry worked out
-// from its run's record alone and decided before its line was written
-// (runstate's DocketStore.List). The listing puts each key's entries newest
-// first, so the first one met is the one the key stands at.
-func alreadyDecidedFromRecords(already standingDocket, listed []triage.Entry) {
-	seen := make(map[string]bool, len(listed))
-	for _, entry := range listed {
-		if seen[entry.Key] {
-			continue
-		}
-		seen[entry.Key] = true
-		if entry.Closed == nil {
-			continue
-		}
-		if _, lined := already[entry.Key]; !lined {
-			already[entry.Key] = entry.Closed
-		}
-	}
 }
 
 // dockets reports a stoppage this build records under one key: one the docket
@@ -879,7 +804,6 @@ func (d Docketer) joinDecisions(entries []triage.Entry, docketedRuns map[string]
 		entry.Counters = d.counters(decisions.counters, run, entry.Counters.RepairAttempts, len(decisions.claimed), publication)
 		entry.Rerun = rerunOf(*entry, decisions.claimed)
 		entry.SpentClaim = spentClaimOf(*entry, decisions.claimed, runs)
-		entry.LiftSkipped = liftSkippedOf(run)
 		// Joined here and never written, exactly as the re-run above is: an override
 		// answers the escalation this entry produced, so it is always made after the
 		// entry exists.
@@ -891,7 +815,7 @@ func (d Docketer) joinDecisions(entries []triage.Entry, docketedRuns map[string]
 		// could only ever be absent — and an absent one reads as a decision the
 		// harness is about to act on, which is precisely what a refused carry-out
 		// is not.
-		entry.CarryOut = docketedCarryOut(*entry, decisions.counters, run)
+		entry.CarryOut = docketedCarryOut(*entry, decisions.counters)
 		// A request to finish the run's merge is on the run rather than on the
 		// item's record, so one set aside because it no longer applies is read from
 		// the run (recoveryapplicability.go), where nothing later stands about it.
@@ -903,7 +827,7 @@ func (d Docketer) joinDecisions(entries []triage.Entry, docketedRuns map[string]
 		// otherwise nothing she reads would carry it: yoyodyne-ifd.187's re-run of
 		// an undocketed run was refused thirty-nine times onto the item's record
 		// while every entry she was shown said nothing (yoyodyne-ifd.428.52).
-		if latest := undocketedCarryOut(*entry, decisions.counters, runsOfItem(runs, entry.WorkItemID), docketedRuns); latest != nil &&
+		if latest := undocketedCarryOut(*entry, decisions.counters, docketedRuns); latest != nil &&
 			!attached[entry.WorkItemID] && (entry.CarryOut == nil || entry.CarryOut.RefusedAt.Before(latest.RefusedAt)) {
 			entry.CarryOut = latest
 			attached[entry.WorkItemID] = latest.Cause != ""
@@ -921,26 +845,12 @@ func docketedRunsOf(entries []triage.Entry) map[string]bool {
 	return runs
 }
 
-// runsOfItem is the recorded runs of one item, in the order of their
-// identifiers, for asking which decision stands about each of them.
-func runsOfItem(runs map[string]runstate.State, workItemID string) []runstate.State {
-	var item []runstate.State
-	for _, run := range runs {
-		if run.WorkItemID == workItemID {
-			item = append(item, run)
-		}
-	}
-	slices.SortFunc(item, func(a, b runstate.State) int { return strings.Compare(a.RunID, b.RunID) })
-	return item
-}
-
 // decidedAtOf is when the decision a carry-out finding is about was recorded:
-// the decision standing about the run, read through the one reading of
-// decisions (runstate.StandingAboutRunIn), where there is one, and otherwise
-// the time the finding itself carries.
-func decidedAtOf(counters runstate.TriageCounters, run runstate.State, recorded runstate.TriageCarryOut) time.Time {
-	if decision, decided := runstate.StandingAboutRunIn(run, counters, time.Now()); decided {
-		return decision.Decision.DecidedAt
+// the decision on the item's record where there is one, and otherwise the time
+// the finding itself carries.
+func decidedAtOf(counters runstate.TriageCounters, runID string, recorded runstate.TriageCarryOut) time.Time {
+	if decision, decided := counters.DecisionOf(runID); decided {
+		return decision.DecidedAt
 	}
 	return recorded.DecidedAt
 }
@@ -952,13 +862,8 @@ func decidedAtOf(counters runstate.TriageCounters, run runstate.State, recorded 
 // finding about a decision she has since decided past is never shown as though
 // it stood, and it names its run so it is not read as a finding about the
 // entry's own.
-//
-// The latest decision is read through the one reading of decisions over the
-// item's runs given and every run its triage record names
-// (runstate.StandingAboutItemIn).
-func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, runs []runstate.State, docketedRuns map[string]bool) *triage.CarryOut {
-	standing, found := runstate.LatestStanding(runstate.StandingAboutItemIn(entry.WorkItemID, runs, counters, time.Now()))
-	latest := standing.TriageDecision()
+func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, docketedRuns map[string]bool) *triage.CarryOut {
+	latest, found := counters.LatestDecision()
 	if !found || docketedRuns[latest.RunID] {
 		return nil
 	}
@@ -977,7 +882,7 @@ func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, ru
 		Attempts:    recorded.Attempts,
 		RefusedAt:   recorded.RefusedAt,
 		Unattempted: recorded.Unattempted,
-		DecidedAt:   latest.DecidedAt,
+		DecidedAt:   decidedAtOf(counters, latest.RunID, recorded),
 	}
 }
 
@@ -991,17 +896,12 @@ func undocketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, ru
 // repaired run that died again is docketed afresh under the same run, and what
 // the harness was stopped doing about the last stoppage says nothing about this
 // one.
-//
-// run is the entry's run as recorded, or a run with no record of its own where
-// none is; the decision standing about it is read through the one reading of
-// decisions (runstate.StandingAboutRunIn).
-func docketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, run runstate.State) *triage.CarryOut {
+func docketedCarryOut(entry triage.Entry, counters runstate.TriageCounters) *triage.CarryOut {
 	recorded, found := counters.CarryOutOf(entry.RunID)
 	if !found || recorded.RefusedAt.Before(entry.RecordedAt) {
 		return nil
 	}
-	standing, decided := runstate.StandingAboutRunIn(run, counters, time.Now())
-	if decision := standing.TriageDecision(); decided && !recorded.AboutDecision(decision.Decision, decision.DecidedAt) {
+	if decision, decided := counters.DecisionOf(entry.RunID); decided && !recorded.AboutDecision(decision.Decision, decision.DecidedAt) {
 		return nil
 	}
 	return &triage.CarryOut{
@@ -1014,7 +914,7 @@ func docketedCarryOut(entry triage.Entry, counters runstate.TriageCounters, run 
 		Attempts:    recorded.Attempts,
 		RefusedAt:   recorded.RefusedAt,
 		Unattempted: recorded.Unattempted,
-		DecidedAt:   decidedAtOf(counters, run, recorded),
+		DecidedAt:   decidedAtOf(counters, entry.RunID, recorded),
 	}
 }
 
@@ -1093,17 +993,6 @@ func spentClaimOf(entry triage.Entry, claimed []runstate.Rerun, runs map[string]
 	return nil
 }
 
-// liftSkippedOf is what a docket entry says of a run that was selected to start
-// from a kept change and started from the target branch without it, in the
-// words the run's item was told (runstate.LiftSkip.Describe), and nothing for
-// every other run.
-func liftSkippedOf(run runstate.State) string {
-	if run.LiftSkipped == "" || run.Selection == nil || run.Selection.Lift == nil {
-		return ""
-	}
-	return run.LiftSkipped.Describe(*run.Selection.Lift, run.TargetBranch)
-}
-
 // runStartedSince reports a recorded run of the item started at or after a
 // moment.
 func runStartedSince(runs map[string]runstate.State, workItemID string, at time.Time) bool {
@@ -1115,76 +1004,100 @@ func runStartedSince(runs map[string]runstate.State, workItemID string, at time.
 	return false
 }
 
-// RecordStoppedRun writes the docket's line for a run that ended with its
-// change landed and environments its item names still to be checked, at the
-// moment it ended, and reports whether this call is what wrote it. It is called
-// wherever a run becomes terminal: by the pipeline as it ends one, and by the
-// sweep as it settles one.
+// RecordStoppedRun dockets one run that stopped with its change still there, at
+// the moment it ended. It reports whether this call is what created the entry, so
+// a caller can tell docketing a stoppage from finding it already docketed.
 //
-// Every other run it is called for gets no line. A stop of a run that has a run
-// record is listed from that record (runstate's DocketStore.List, through the
-// mark the store sets on the stop as it records it,
-// runstate.State.StopGoesOnTheList), so nothing here writes a line for a stopped
-// run, a cancelled one, or a re-run that ended with no blocker
-// (docs/designs/stopped-runs-list.md, retiring the two logs). A landed run is
-// not a stop: its record carries none, so its line is what lists it.
+// It is the wider of the two questions asked in this file. A run that ended on a
+// durable blocker is docketed here and re-derived by the scan; a run that died
+// before anything could record one is docketed here and nowhere else, for the
+// reason preservedDeath states. This is the only place both are asked, and it is
+// called wherever a run becomes terminal — by the pipeline as it fails one, and
+// by the sweep as it settles one — which is what makes "at the moment it ended"
+// true of either.
+//
+// A run that neither dockets anything and is not an error: that is every run that
+// ended for a reason nobody has to decide about, which is most of them.
 func (d Docketer) RecordStoppedRun(state runstate.State) (bool, error) {
+	if state.Document != nil && !documentHandedOver(state) {
+		return false, nil
+	}
+	// A run that brings a file in that stopped is reported to the development
+	// manager by the harness once, against its record (outsidefilelanding.go),
+	// rather than docketed as a stopped run nobody can continue.
+	if state.OutsideFile != nil {
+		return false, nil
+	}
 	if err := d.validate(); err != nil {
 		return false, err
 	}
-	if state.StopsDecidedElsewhere() || !landedLeavingEnvironments(state) {
+	// A run whose change landed with environments still to be checked is put on
+	// the list as well, so the development manager can decide a fresh run of its
+	// item (environmentsleft.go).
+	if landedLeavingEnvironments(state) {
+		entry, err := d.environmentsLeftEntry(state, d.now())
+		if err != nil {
+			return false, err
+		}
+		return d.Docket.RecordOnce(entry)
+	}
+	found := d.look(state)
+	if !stoppedRun(state) && !diedHolding(state, found) && !stageBoundHolding(state, found) && !state.CancelledHoldingItem(found.Holds()) {
 		return false, nil
 	}
-	// A run whose change landed with environments still to be checked is put on
-	// the list so the development manager can decide a fresh run of its item
-	// (environmentsleft.go).
-	entry, err := d.environmentsLeftEntry(state, d.now())
+	entry, err := d.stoppedRunEntry(state, d.now(), found)
 	if err != nil {
 		return false, err
 	}
 	return d.Docket.RecordOnce(entry)
 }
 
-// RecordDecidedStop closes the entry of a run the development manager decided
-// to stop in flight with her decision, once the run has stopped.
+// RecordDecidedStop dockets a run the development manager decided to stop in
+// flight, and closes the entry with her decision in the same call.
 //
-// Any other run that ends cancelled holding its item is listed as a question
+// Any other run that ends cancelled holding its item is docketed as a question
 // for her (runstate's CancelledHoldingItem). This one is a stoppage she has
-// already decided, and the change it leaves on its branch is still hers to
-// account for, so it stays on the list where she and anybody reading after her
-// find it, as a settled entry carrying who stopped it and why, rather than as a
-// question put back to the person who already answered it.
-//
-// The run's worker writes her request on the stop it records
-// (runstate.State.StopCarriesItsRequest), and the listing works the entry out
-// from that record; only the closure is written here, never a line
-// (docs/designs/stopped-runs-list.md, three more kinds the docket build still
-// writes lines for, point 3). The closure goes through the docket's Close, which
-// writes it onto the stopped run's own record, carrying the item her request
-// named as doing the work instead, and not to the decision log
-// (runstate's DocketStore.Close). Where the listing does not show the stop the
-// run ended on, such as a record whose final save did not land, there is no
-// entry to settle and nothing is written.
+// already decided, and the change it leaves on its branch is
+// still hers to account for, so it is put on the docket where she and anybody
+// reading after her find it — as a settled entry, carrying who stopped it and
+// why, rather than as a question put back to the person who already answered
+// it. The failure the run ended on is carried on the entry, because it is the
+// whole of what says why this run is not going on.
 func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopRequest) error {
 	if err := d.validate(); err != nil {
 		return err
 	}
-	key := triage.Key(triage.ClassStoppedRun, state.RunID)
-	listed, err := d.listsItsStop(state, key)
-	if err != nil || !listed {
+	// The entry and its closure carry one moment. A closure dated before the
+	// entry it settles reads as a decision about some earlier stoppage, and the
+	// decision itself was made before the run stopped, so its own time cannot be
+	// the closure's: when she decided is on the item's triage record and in the
+	// stop request, and this is when the docket took the decided stoppage in.
+	at := d.now()
+	found := d.look(state)
+	entry, err := d.stoppedRunEntryCarrying(state, at, found, runstate.RecordFailure(state.Failure))
+	if err != nil {
 		return err
 	}
-	// The closure is dated now rather than by her decision: a closure dated
-	// before the entry it settles reads as a decision about some earlier
-	// stoppage, and the decision itself was made before the run stopped. When
-	// she decided is on the item's triage record and in the stop request.
-	at := d.now()
+	// The stop that ended the run, with the item doing its work instead where she
+	// named one: that is what says the item is superseded and by what, which is
+	// why the pull holds it while this run's change is preserved.
+	entry.StopRequested = &triage.RequestedStop{
+		By:           singleLine(request.StoppedBy(), triage.MaxMessageBytes),
+		At:           request.RequestedAt.UTC(),
+		Reason:       singleLine(strings.TrimSpace(request.Reason), triage.MaxMessageBytes),
+		Decision:     strings.TrimSpace(request.Decision),
+		Landed:       true,
+		SupersededBy: d.supersededBy(state),
+	}
+	if _, err := d.Docket.RecordOnce(entry); err != nil {
+		return err
+	}
 	_, err = d.Docket.Close(triage.Closure{
 		SchemaVersion: triage.ClosureSchemaVersion,
-		Key:           key,
-		ProductID:     state.ProductID,
-		RunID:         state.RunID,
-		WorkItemID:    state.WorkItemID,
+		Key:           entry.Key,
+		ProductID:     entry.ProductID,
+		RunID:         entry.RunID,
+		WorkItemID:    entry.WorkItemID,
 		Decision:      strings.TrimSpace(request.Decision),
 		Reason:        singleLine(strings.TrimSpace(request.Reason), triage.MaxMessageBytes),
 		DecidedBy:     request.StoppedBy(),
@@ -1193,52 +1106,17 @@ func (d Docketer) RecordDecidedStop(state runstate.State, request runstate.StopR
 	return err
 }
 
-// listsItsStop reports the docket's listing showing the stop state ended on. A
-// listing that cannot be read is an error, so the caller says the closure was
-// not written rather than reporting nothing to settle.
-func (d Docketer) listsItsStop(state runstate.State, key string) (bool, error) {
-	if state.CompletedAt == nil {
-		return false, nil
-	}
-	listed, err := d.Docket.List()
-	if err != nil {
-		return false, fmt.Errorf("read the triage docket to settle the stop of run %s: %w", state.RunID, err)
-	}
-	return slices.ContainsFunc(listed, func(entry triage.Entry) bool {
-		return entry.Key == key && entry.Stop != nil && entry.Stop.StoppedAt.Equal(*state.CompletedAt)
-	}), nil
-}
-
-// askedStop is the development manager's request that state stop, as the run
-// carrying it out writes it on the record that ends it, with the item her
-// decision named as doing its work instead; nil for a stop she did not decide.
-// A docketer that is absent, or cannot read the item's triage record, names no
-// such item, and the request is still written.
-func (d *Docketer) askedStop(state runstate.State, request runstate.StopRequest) *runstate.AskedStop {
-	if strings.TrimSpace(request.Decision) == "" {
-		return nil
-	}
-	supersededBy := ""
-	if d != nil && d.Decisions != nil {
-		supersededBy = d.supersededBy(state)
-	}
-	asked := runstate.AskedStopOf(request, supersededBy)
-	return &asked
-}
-
 // RecordSetAsideRun dockets the run of a merge queue entry the development
 // manager set aside (orchestrator's setAsideStopped). Its record is read as it
 // stands and never written, so it still says the run succeeded with its change
-// approved, which is not a shape RecordStoppedRun dockets. The entry is built
-// beside the docket's listing (runstate.SetAsideRunEntry), marked as a
-// set-aside so it is listed as an entry of its own and never as one of the
-// run's stops; what is added here is what the repository holds of the change
-// and what the item's triage record has spent.
-func (d Docketer) RecordSetAsideRun(state runstate.State, queued runstate.MergeQueueEntry, handback runstate.MergeQueueHandback) (bool, error) {
+// approved, which is not a shape RecordStoppedRun dockets; the failure the
+// entry carries is the set-aside, naming who set it aside, why, and the
+// approved commit the run keeps.
+func (d Docketer) RecordSetAsideRun(state runstate.State, failure string) (bool, error) {
 	if err := d.validate(); err != nil {
 		return false, err
 	}
-	entry, err := d.joinedStoppedRunEntry(state, runstate.SetAsideRunEntry(state, d.now(), queued, handback), d.look(state))
+	entry, err := d.stoppedRunEntryCarrying(state, d.now(), d.look(state), singleLine(failure, triage.MaxMessageBytes))
 	if err != nil {
 		return false, err
 	}
@@ -1254,8 +1132,7 @@ func (d Docketer) supersededBy(state runstate.State) string {
 	if err != nil {
 		return ""
 	}
-	standing, decided := runstate.StandingAboutRunIn(state, counters, d.now())
-	decision := standing.TriageDecision()
+	decision, decided := counters.DecisionOf(state.RunID)
 	if !decided || decision.Decision != runstate.TriageDecisionStop {
 		return ""
 	}
@@ -1328,6 +1205,60 @@ func (d Docketer) SettlePublication(state runstate.State, reason string) (int, e
 		}
 	}
 	return closed, errors.Join(problems...)
+}
+
+// RecordUnstartedRun dockets one run that died before it claimed its work item,
+// at the moment it ended. It reports whether this call is what created the entry,
+// so a caller can tell docketing a death from finding it already docketed.
+//
+// It is separate from RecordStoppedRun because the two describe opposite
+// situations. A stopped run left a change on a branch and holds its item; this
+// one took nothing, cut nothing, and left the item exactly as it found it, so
+// what a development manager decides about it is about the dispatch. Deciding
+// them from one entry would mean an entry that says neither.
+//
+// A run that got as far as claiming dockets nothing here and is not an error,
+// which is nearly every run.
+func (d Docketer) RecordUnstartedRun(state runstate.State) (bool, error) {
+	if err := d.validate(); err != nil {
+		return false, err
+	}
+	if !unstartedRun(state) {
+		return false, nil
+	}
+	entry, err := d.unstartedRunEntry(state, d.now())
+	if err != nil {
+		return false, err
+	}
+	return d.Docket.RecordOnce(entry)
+}
+
+// RecordEscalation dockets one run that ended with a role saying the work item
+// cannot be met as it stands, at the moment it ended. It reports whether this
+// call is what created the entry, so a caller can tell docketing an escalation
+// from finding it already docketed.
+//
+// It is separate from RecordStoppedRun because the two are separate facts and
+// only one of them is a stoppage. A stopped run spent its budget failing and
+// carries a durable blocker; an escalated run ended in the review it was raised
+// in and charged the item no round for it, integrated nothing, carries no
+// blocker, and left its item parked. A single
+// entry that had to describe both would say neither.
+//
+// A run nobody escalated dockets nothing and is not an error, which is nearly
+// every run.
+func (d Docketer) RecordEscalation(state runstate.State) (bool, error) {
+	if err := d.validate(); err != nil {
+		return false, err
+	}
+	if !state.Escalated() {
+		return false, nil
+	}
+	entry, err := d.escalationEntry(state, d.now())
+	if err != nil {
+		return false, err
+	}
+	return d.Docket.RecordOnce(entry)
 }
 
 // RecordUnreadyItem dockets one item dispatch declined to start because the tree
@@ -1759,8 +1690,8 @@ type UnstartedAttempt struct {
 // docketed — which for a session meeting the same failure twice is the second
 // one.
 //
-// It is separate from a run that died before it claimed its item, which the
-// list works out from that run's record and writes no line for; this one
+// It is separate from RecordUnstartedRun because the two are made from opposite
+// evidence. That one is made from a run record whose run never claimed; this one
 // exists precisely because there is no record to make anything from, so it takes
 // what the dispatching process holds and is the only thing that can write it
 // down. An attempt that reached a reservation dockets nothing here and is not an
@@ -1859,25 +1790,43 @@ func (d Docketer) unreadyEntry(item beads.WorkItem, unmet []readiness.Unmet, now
 }
 
 // entriesFor is what one run record contributes to the docket, leaving out
-// what is already on it: its stoppage, or the environments a landed change left
-// unchecked.
+// what is already on it. A run can contribute more than one: a stoppage is about
+// the run, an escalation is about the item, and a stuck publication is about what
+// the forge did with its work.
 //
-// An escalation, a stuck publication and a merge disagreement contribute no
-// line: the list works each out from the record (runstate's DocketStore.List).
-// A line written for one before that is still read where no record keeps it.
+// The escalation is re-derived by this scan where a preserved death is not, and
+// the difference is what each is read from. An escalation is a word a role wrote
+// into the run's own record, so it stands on that record forever and re-deriving
+// it costs nothing: a run that carried one always did, and no record written
+// before the verb existed can carry it. So an escalation whose docket write
+// failed as the run ended is picked up by the next scan, exactly as a blocker is.
 //
-// A document run contributes nothing either: one handed to the development
-// manager, or whose pull request is still open, is listed from its record
-// (runstate's DocumentMayBeListed and unlinedDocuments; see documentdocket.go).
-func (d Docketer) entriesFor(state runstate.State, now time.Time, already standingDocket) ([]triage.Entry, error) {
-	if state.OutsideFile != nil || state.Document != nil {
+// A document run contributes only its stoppage, and only once it is the
+// development manager's to decide; see documentdocket.go.
+func (d Docketer) entriesFor(state runstate.State, now time.Time, already standingDocket, copies documentCopies) ([]triage.Entry, error) {
+	if state.OutsideFile != nil {
 		return nil, nil
+	}
+	if state.Document != nil {
+		if !copies.docketable(state, now, d.Triage.StuckMergeAge.Duration()) || !already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
+			return nil, nil
+		}
+		entry, err := d.documentEntry(state, now, copies)
+		if err != nil {
+			return nil, err
+		}
+		return []triage.Entry{entry}, nil
 	}
 	var entries []triage.Entry
 	var problems []error
-	// A stopped run gets no line, whatever stopped it: its stop is listed from its
-	// record (runstate's StopGoesOnTheList, recordedKinds), and a line written for
-	// one before that is still read where the record does not show it.
+	if stoppedRun(state) && already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
+		entry, err := d.stoppedRunEntry(state, now, d.look(state))
+		if err != nil {
+			problems = append(problems, err)
+		} else {
+			entries = append(entries, entry)
+		}
+	}
 	if landedLeavingEnvironments(state) && already.dockets(triage.Key(triage.ClassStoppedRun, state.RunID), stoppedAt(state)) {
 		entry, err := d.environmentsLeftEntry(state, now)
 		if err != nil {
@@ -1886,10 +1835,43 @@ func (d Docketer) entriesFor(state runstate.State, now time.Time, already standi
 			entries = append(entries, entry)
 		}
 	}
-	// A stuck publication and a merge disagreement get no line: the list works
-	// each out from the run's record (runstate's recordedPublication), and a line
-	// written for one before that is still read where the record no longer shows
-	// it.
+	// A settled escalation counts as docketed whatever was decided, as a
+	// publication does: the word stands on the run's record forever, so there is
+	// no later moment for a second escalation of the same run to be measured by.
+	if _, docketed := already[triage.Key(triage.ClassEscalation, state.RunID)]; state.Escalated() && !docketed {
+		entry, err := d.escalationEntry(state, now)
+		if err != nil {
+			problems = append(problems, err)
+		} else {
+			entries = append(entries, entry)
+		}
+	}
+	// A merge disagreement is listed under its own key, whatever else the
+	// publication was docketed for, and once that entry stands it is what the
+	// docket says of the publication: a stuck-publication entry beside it would
+	// list the same request twice. See mergedisagreement.go.
+	if state.MergeDisagreement != nil {
+		if _, docketed := already[triage.DisagreementKey(state.RunID, publicationNumber(state))]; !docketed {
+			entry, err := d.disagreementEntry(state, now)
+			if err != nil {
+				problems = append(problems, err)
+			} else {
+				entries = append(entries, entry)
+			}
+		}
+		return entries, errors.Join(problems...)
+	}
+	if publicationDocketed(state, already) {
+		return entries, errors.Join(problems...)
+	}
+	if stuckPublication(state, now, d.Triage.StuckMergeAge.Duration()) && !d.carryOutAwaited(state) && !d.updateRefused(state, now) {
+		entry, err := d.publicationEntry(state, now)
+		if err != nil {
+			problems = append(problems, err)
+		} else {
+			entries = append(entries, entry)
+		}
+	}
 	return entries, errors.Join(problems...)
 }
 
@@ -1914,8 +1896,7 @@ func (d Docketer) carryOutAwaited(state runstate.State) bool {
 	}
 	// A re-run waiting for its item to be unparked is her answer for the run as
 	// surely as one the harness owes now, so it keeps the publication off too.
-	standing, _ := runstate.StandingAboutRunIn(state, counters, d.now())
-	return triage.DecisionStands(standing.Rule)
+	return triage.DecisionStands(counters.StandingOf(state))
 }
 
 // withoutAwaitedPublications leaves out the open publication entries whose run
@@ -1969,7 +1950,7 @@ func (d Docketer) updateRefused(state runstate.State, now time.Time) bool {
 	var path maystart.Path
 	switch {
 	case state.WaitingForPersonMerge():
-		if state.PersonMerge.RepairHoldsRequest() || cannotUpdatePersonMerge(state) != "" {
+		if state.PersonMerge.RepairInFlight() || cannotUpdatePersonMerge(state) != "" {
 			return false
 		}
 		path = maystart.UpdateForPerson
@@ -2005,13 +1986,27 @@ func (d Docketer) withoutRefusedUpdates(entries []triage.Entry, runs map[string]
 	return kept
 }
 
-// documentHandedOver reports a document run that is the development manager's
-// to decide about: the last of its document's attempts, every one of which
-// stopped without judging the document. Every other document run is its owning
-// conversation's, which retries it or hands it back to its owner, so none of
-// them is docketed; see Pipeline.PublishDocument.
-func documentHandedOver(state runstate.State) bool {
-	return runstate.DocumentHandedOver(state)
+// publicationDocketed reports this run's publication already being on the
+// docket. Both keys it can carry are asked: an entry made before the pull
+// request joined the key names the run alone, the log is append-only and nothing
+// rewrites it, so a build that asked only the current key would docket every one
+// of those a second time.
+//
+// A settled entry counts as docketed here whatever was decided, and unlike a
+// stopped run it is never docketed again: a publication is the absence of an
+// event, so there is no later moment to compare a decision against — nothing
+// happens to a merge that is not happening. What puts a waited publication back
+// in front of somebody is the decision lapsing rather than a fresh entry.
+func publicationDocketed(state runstate.State, already standingDocket) bool {
+	if _, docketed := already[triage.Key(triage.ClassPublication, state.RunID)]; docketed {
+		return true
+	}
+	published := state.PullRequest
+	if published == nil {
+		return false
+	}
+	_, docketed := already[triage.PublicationKey(state.RunID, published.Number)]
+	return docketed
 }
 
 // stoppedRun reports a run that ended on a durable blocker. Both halves matter.
@@ -2020,38 +2015,226 @@ func documentHandedOver(state runstate.State) bool {
 // waiting out a provider, an operator, or a directive, is owed a continuation
 // and is not stopped work at all — every one of those pauses is recorded on a
 // run that is still running, which is exactly what this excludes.
+//
+// It is the whole of what the scan below re-derives, and deliberately not the
+// whole of what is docketed: preservedDeath is the other half, and is recorded
+// where the death happens rather than found by walking the history.
+// documentHandedOver reports a document run that is the development manager's
+// to decide about: the last of its document's attempts, every one of which
+// stopped without judging the document. Every other document run is its owning
+// conversation's, which retries it or hands it back to its owner, so none of
+// them is docketed; see Pipeline.PublishDocument.
+func documentHandedOver(state runstate.State) bool {
+	return state.Document != nil && state.DocumentRetry != nil && state.DocumentRetry.HandedOver
+}
+
 func stoppedRun(state runstate.State) bool {
 	return state.Blocker != "" && state.Status.Terminal()
 }
 
-// diedHolding reports a run that died holding its change, with nothing having
-// classified the death as a stoppage, answered from the repository, for the
-// docket and for the guards that carry out a decision about that stoppage.
+// preservedDeath reports a run that died holding its change, with nothing having
+// classified the death as a stoppage.
 //
-// A run that fails inside its own process records an outcome note rather than
-// a blocker, because the harness may yet resume it, and a blocked item is one
-// it would refuse to resume. Once the run is terminal nothing resumes it, and
-// the change is still on a branch for the development manager to decide about,
-// so its stop is listed from its record where the change is kept (runstate's
-// StopListedAsStoppedRun). The conditions the death itself carries are
-// runstate.DiedInItsOwnProcess, asked there because the hold the pull reads
-// asks the same question of the same record; what is added here is the look
-// at the repository.
+// The harness has two routes to a terminal record and they disagreed about these.
+// A run whose process was killed is settled by a sweep, which blocks the item
+// when the artifacts survive and dockets the stoppage off that blocker. A run
+// that fails inside its own process records an outcome note instead — no blocker,
+// and so no entry — because the harness may yet resume it, and a blocked item is
+// one it would refuse to resume. That is the right call for the record and the
+// wrong one for the docket: once the run is terminal nothing resumes it, and the
+// change is still sitting on a branch with no recorded way to decide about it.
+// `yoyo triage rerun` and `yoyo triage repair` both act on a docketed stoppage,
+// so a push the remote refused (yoyodyne-ifd.242, yoyodyne-ifd.267) or a backend
+// that broke mid-attempt (yoyodyne-ifd.209.6) left the development manager's
+// recorded decision unexecutable, and the exit each time was a person dispatching
+// the item by name — which starts a run and records no decision at all.
+//
+// Three conditions narrow it, and each excludes a run that is not this. A status
+// other than failed is a run something stopped rather than one that died: a
+// deadline hands nobody a decision, and a cancelled run is docketed by a rule of
+// its own (runstate's CancelledHoldingItem). A run that integrated its work is reconciliation's to finish, and an
+// unfinished publication of it is docketed as the publication it is. And a run
+// that left nothing behind is the harness having failed to carry it, which is a
+// failure to read rather than work to decide about.
+//
+// # Why only where the death happens
+//
+// This is asked as a run ends and never by the scan that walks the recorded
+// history, which is the one asymmetry here worth stating because it looks like an
+// oversight. A blocker is a durable classification that stands on a record
+// forever, so re-deriving it costs nothing: a run that carried one always did. A
+// death that preserved its change is not — it is a shape every terminal failed run
+// with a surviving branch has, including every record written before the harness
+// carried a blocker at all, which the run schema says is most of them. Re-deriving
+// it over the history would have docketed 48 of the 374 runs this repository had
+// recorded on 2026-09-04, nearly all of them long-closed work, in one build; the
+// development manager's context lists 25 entries newest first, so that one build
+// would have hidden every stoppage she actually had to decide about behind months
+// of settled ones. A docket read as complete when it is not is worse than one that
+// says what it could not show, and this is the version of that failure the docket
+// itself would have caused.
+//
+// What it costs is that a death whose docket write fails is not picked up later,
+// where a blocker would be. That is reported by the run that could not write it,
+// and is the same trade the scan makes everywhere else: the run's record still
+// says what happened, and nothing about the change is lost.
+//
+// The three conditions the death itself carries are runstate.DiedInItsOwnProcess,
+// asked there rather than restated here because the hold the pull reads asks the
+// same question of the same record; what is added here is the artifacts test.
+// diedHolding answers it from the repository, for both the docket and the
+// guards that carry out a decision about that stoppage.
 func diedHolding(state runstate.State, found triage.Found) bool {
 	return state.DiedInItsOwnProcess() && found.Holds()
 }
 
+// stageBoundHolding reports a run the check stage bound stopped with its change
+// still there. It is the one deliberate stop that is docketed: a deadline
+// otherwise hands nobody anything, but this one ends a run whose change is
+// finished and sitting on its branch, and until yoyodyne-ifd.429.25 the claim
+// audit gave its item back half an hour later to a fresh run that redid the
+// development. The entry is what the harness's own continuation of it is
+// fired from, and what the development manager decides from once those
+// continuations are spent.
+func stageBoundHolding(state runstate.State, found triage.Found) bool {
+	return state.StoppedUnfinishedAtChecks() && found.Holds()
+}
+
+// stageBoundFailure is where the bound stopped the stage, in the words the run
+// ended on, for a run the bound stopped and for no other.
+func stageBoundFailure(state runstate.State) string {
+	if !state.StoppedUnfinishedAtChecks() {
+		return ""
+	}
+	return runstate.RecordFailure(state.Failure)
+}
+
+// unstartedRun reports a run that died before it took its work item.
+//
+// This was the one way a run could fail and reach nobody. Every other stoppage is
+// docketed off something the failure left behind — a durable blocker on the item,
+// or a change preserved on a branch — and a dispatch that dies at the claim has
+// neither: the item is untouched, so nothing wrote a blocker on it, and no
+// worktree was cut, so preservedDeath's artifacts test is false. The run's own
+// record said what happened and no surface the development manager reads did.
+// yoyodyne-ifd.285 was dispatched twenty-nine times between 2026-09-06 18:43 and
+// 2026-09-07 14:44 that way, each run dying on the same three words.
+//
+// What narrows it is the record's own reading of the same fact, which is asked
+// rather than derived again here: the two rules that say the claim was never
+// made, the status that says the run died rather than being stopped, and the
+// failure without which an entry says nothing anybody can act on. See
+// runstate.State.DiedBeforeClaiming.
+//
+// # Why only where the death happens
+//
+// This is asked as a run ends and never by the scan that walks the recorded
+// history, for preservedDeath's reason and for a sharper one of its own. The
+// claim time is a field yoyodyne-ifd.338 added, so every run recorded before it
+// reads as unclaimed however far it actually got; a scan that re-derived this
+// would docket a decade of settled failures in one build and bury the entries the
+// development manager is there to decide about. What that costs is the same trade
+// preservedDeath makes: a death whose docket write fails is reported by the run
+// that could not write it, and nothing about the item is lost, because there was
+// never anything to lose.
+func unstartedRun(state runstate.State) bool {
+	return state.DiedBeforeClaiming()
+}
+
 // stuckPublication reports an approved publication that did not finish and is
-// not going to without somebody looking at it (runstate.PublicationStuck).
+// not going to without somebody looking at it. There are two kinds, and they
+// are one class because they need the same thing from the same reader.
+//
+// The first is a publication the harness already recorded as outstanding: a
+// merge the forge dropped because a requirement of the base branch went unmet,
+// which the harness never merges past, or one the forge performed that the
+// harness could not then confirm. Nothing about either changes with time, so
+// both are docketable the moment they are recorded.
+//
+// The second is a publication nothing has recorded anything about, which is
+// what a merge that is simply not happening looks like. Nothing happened to it,
+// so there is no event to hang a deadline on, and it is docketed on its age
+// instead — measured from when the run that made it ended, which is when it
+// became something waiting on the forge.
 func stuckPublication(state runstate.State, now time.Time, stuckMergeAge time.Duration) bool {
-	return runstate.PublicationStuck(state, now, stuckMergeAge)
+	if state.Retirement != nil {
+		return false
+	}
+	// A change the merge queue landed is on the target whatever became of the
+	// run's own request, which the queue closes or the forge reads as merged.
+	// Its integration is settled rather than through that request, so without
+	// this it reads as a promotion nobody asked to merge (docketqueuelanded.go).
+	if landedByMergeQueue(state) {
+		return false
+	}
+	published := state.PullRequest
+	if published == nil {
+		// A promotion whose record holds no request is docketed from the record's
+		// own account of that, before anything has asked the forge: it is the one
+		// publication the harness has no request to finish, and an entry that
+		// waited for the request would wait for exactly the sweep whose failure
+		// leaves this standing.
+		return state.PublicationUnrecorded()
+	}
+	// A run still in flight owns its own publication, and a parked one is owed
+	// the rest of its own step. Neither is work that has stopped.
+	if !state.Status.Terminal() {
+		return false
+	}
+	// A publication handed back for a fresh run has been decided and carried
+	// out: the change is the fresh run's, and docketing the request again on its
+	// age would put a question to the development manager she has answered.
+	if published.HandedBack != nil {
+		return false
+	}
+	// A publication the harness retired as superseded is finished with, for the
+	// opposite reason a merged one is: its work landed by another vehicle and
+	// the request itself is closed. Docketing it would send the development
+	// manager to a pull request the harness has already dealt with.
+	if strings.TrimSpace(published.Superseded) != "" {
+		return false
+	}
+	// Only an approved publication is stuck. A pull request from a run that was
+	// never approved is a branch nobody authorized merging, and the run's own
+	// blocker is what says so.
+	if state.ReviewDecision != runstate.ReviewApprove {
+		return false
+	}
+	// An outstanding publication the harness recorded is docketable whichever
+	// way the merge went, and there are two of those: a merge the forge dropped,
+	// and one it performed that the harness could not confirm. The second is the
+	// reason this is asked before the merged publication below is dismissed —
+	// the merge happened and the publication still did not finish.
+	if state.PublishFailure != "" {
+		return true
+	}
+	// Past that, a merged publication is finished work.
+	if published.Merged {
+		return false
+	}
+	// A request nothing ever asked the forge to merge is docketed at once, like
+	// the recorded ones above rather than on its age: nothing is waiting for the
+	// forge, so no amount of time changes it, and until yoyodyne-ifd.429.31 its
+	// only exit was a person merging it by hand. The development manager decides
+	// it — a re-arm the harness carries out, or a re-run.
+	if state.PublicationUnasked() {
+		return true
+	}
+	// A threshold of no time at all would docket every publication the instant
+	// it was made, which the configuration refuses; this refuses to act on one
+	// anyway, because a docket built from a configuration nobody validated must
+	// not be a docket of everything.
+	if stuckMergeAge <= 0 {
+		return false
+	}
+	return now.Sub(publicationApprovedAt(state)) >= stuckMergeAge
 }
 
 // publicationApprovedAt is when the publication became something waiting on the
-// forge (runstate.PublicationApprovedAt).
-func publicationApprovedAt(state runstate.State) time.Time {
-	return runstate.PublicationApprovedAt(state)
-}
+// forge. It is the moment the run ended rather than the moment the record was
+// last touched: a sweep that walks past a stuck publication and writes nothing
+// must not be able to reset its age, and one that does write must not either.
+func publicationApprovedAt(state runstate.State) time.Time { return stoppedAt(state) }
 
 // stoppedAt is when this run's work stopped moving, which is what a build
 // compares against a decision already made about it: a run that was repaired and
@@ -2066,6 +2249,15 @@ func stoppedAt(state runstate.State) time.Time {
 		return *state.CompletedAt
 	}
 	return state.UpdatedAt
+}
+
+func (d Docketer) stoppedRunEntry(state runstate.State, now time.Time, found triage.Found) (triage.Entry, error) {
+	entry, err := d.stoppedRunEntryCarrying(state, now, found, docketFailure(state, found))
+	if err != nil {
+		return triage.Entry{}, err
+	}
+	entry.StopRequested = d.requestedStop(state)
+	return entry, nil
 }
 
 // requestedStop is a stop asked of a run whose stoppage this entry records, and
@@ -2101,34 +2293,58 @@ func (d Docketer) requestedStop(state runstate.State) *triage.RequestedStop {
 	}
 }
 
-// stoppedRunEntryCarrying builds a stopped-run entry for the one line this file
-// still writes for a run, a run that landed with environments still to be
-// checked, with the failure the entry carries named by the caller.
+// stoppedRunEntryCarrying is stoppedRunEntry with the failure the entry carries
+// named by the caller. A stop somebody decided is the one stoppage whose reason
+// is its failure while it carries no blocker and did not die, which is not a
+// shape docketFailure reads, so the caller that dockets one says so itself.
 func (d Docketer) stoppedRunEntryCarrying(state runstate.State, now time.Time, found triage.Found, failure string) (triage.Entry, error) {
-	// What the run's record says is built beside the docket's listing
-	// (runstate.StoppedRunEntry); what is added here is what the repository holds
-	// of the change and what the item's triage record has spent.
-	return d.joinedStoppedRunEntry(state, runstate.StoppedRunEntry(state, now, failure), found)
-}
-
-// joinedStoppedRunEntry adds to a stopped run's entry, as runstate built it
-// from the run's record, what is read from outside that record: what the
-// repository holds of the change, the item's counters, whether the session can
-// be carried on, and the run's document, and validates the result.
-func (d Docketer) joinedStoppedRunEntry(state runstate.State, entry triage.Entry, found triage.Found) (triage.Entry, error) {
 	counters, err := d.recordedCounters(state, publicationRearms{})
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	entry.Artifacts.Found = &found
-	// Whether the session this run stopped in can simply be carried on is read
-	// from the same predicate the repair carry-out admits a stall by, so the
-	// entry cannot offer a continuation the verb then refuses.
-	entry.SessionResumable = continuableStall(state) && !found.Unknown && found.BranchThere && found.WorktreeThere
-	// And where it is carried on, from the predicate that decides the phase the
-	// carry-out puts the run back at, for the same reason.
-	entry.ResumesAt = resumesAtOf(state)
-	entry.Counters = counters
+	entry := triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           triage.Key(triage.ClassStoppedRun, state.RunID),
+		Class:         triage.ClassStoppedRun,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		WorkItemTitle: state.WorkItemTitle,
+		StopClass:     state.RecordedStopClass().Name(),
+		RecordedAt:    now.UTC(),
+		Blocker:       state.Blocker,
+		// The reason the run gave for dying is carried only where it is what makes
+		// this a stoppage. Every other entry has a blocker that says the same thing
+		// in the words the work item carries, and printing the failure beside it
+		// would be the same fact twice on every ordinary stoppage.
+		Failure:         failure,
+		Summary:         docketSummary(state),
+		Findings:        docketFindings(stopFindings(state), state),
+		Check:           docketCheck(state.CheckFailure),
+		Stop:            docketStop(state),
+		Artifacts:       docketArtifacts(state, found),
+		Environmental:   docketEnvironmental(state.Environmental),
+		IntegrationStop: docketIntegrationStop(state.IntegrationStop),
+		// Whether the session this run stopped in can simply be carried on is read
+		// from the same predicate the repair carry-out admits a stall by, so the
+		// entry cannot offer a continuation the verb then refuses.
+		SessionResumable: continuableStall(state) && !found.Unknown && found.BranchThere && found.WorktreeThere,
+		// And where it is carried on, from the predicate that decides the phase the
+		// carry-out puts the run back at, for the same reason.
+		ResumesAt: resumesAtOf(state),
+		// A stage the bound stopped says so in the run's own sentence, which the
+		// channel says too, and whether the harness is the one that continues it.
+		CheckStageStop:         singleLine(state.CheckStageStopSays(), triage.MaxMessageBytes),
+		CheckStageFailure:      stageBoundFailure(state),
+		HarnessContinuesChecks: state.HarnessContinuesCheckStage(),
+		// A silent-stream stall says so in the run's own sentence, whether it began
+		// in a session a re-adoption resumed, and whether the harness still
+		// continues it itself.
+		StallStop:             singleLine(state.StallStopSays(), triage.MaxMessageBytes),
+		HarnessContinuesStall: state.HarnessContinuesStall(),
+		ReplayConflict:        docketReplayConflict(state.ReplayConflict),
+		Counters:              counters,
+	}
 	// A document publication has no work item to carry a blocker, so the reason
 	// it stopped is carried on its document, which is joined here rather than by
 	// the caller: validated without it, the entry carries no reason and is
@@ -2176,6 +2392,123 @@ func resumesAtOf(state runstate.State) string {
 	return string(state.Phase)
 }
 
+// docketReplayConflict carries the run's record of its approved change
+// conflicting on replay onto the entry, in the docket's own shape. It is what
+// tells the development manager the stoppage is hers or a person's, and not
+// the resume verb's — which, on the one run where the blocker write failed, the
+// entry could otherwise only have said from the failure's prose.
+func docketReplayConflict(conflicted *runstate.ReplayConflict) *triage.ReplayConflict {
+	if conflicted == nil {
+		return nil
+	}
+	return &triage.ReplayConflict{
+		TargetBranch: conflicted.TargetBranch,
+		Detail:       singleLine(conflicted.Detail, triage.MaxMessageBytes),
+		Phase:        string(conflicted.Phase),
+		BeforeReview: conflicted.BeforeReview(),
+	}
+}
+
+// docketIntegrationStop carries the run's record of the environment stopping
+// its approved change onto the entry, in the docket's own shape. It is the whole
+// of what tells the development manager this stoppage asks her for nothing.
+func docketIntegrationStop(stopped *runstate.IntegrationStop) *triage.IntegrationStop {
+	if stopped == nil {
+		return nil
+	}
+	return &triage.IntegrationStop{
+		Cause:  string(stopped.Cause),
+		Detail: singleLine(stopped.Detail, triage.MaxMessageBytes),
+		Phase:  string(stopped.Phase),
+		Title:  stopped.Cause.Title(),
+		// Whether nobody has a step to take for it, and what the harness's own
+		// resumption last found, read from the record that resumption writes.
+		HarnessResumes: stopped.HarnessResumes(),
+		Waiting:        singleLine(stopped.WaitingSays(), triage.MaxMessageBytes),
+	}
+}
+
+// unstartedRunEntry is one dispatch that died before it took its item, as the
+// development manager reads it.
+//
+// It carries none of the change evidence a stopped run carries, and that is the
+// entry rather than an omission: nothing was claimed, cut, written, reviewed or
+// checked, so a findings list or an artifacts block on it would send somebody
+// after a change that was never made. What it carries is the failure — the whole
+// of what there is to decide from — and the counters, which say what the item can
+// still afford once somebody works out why the dispatch could not start.
+func (d Docketer) unstartedRunEntry(state runstate.State, now time.Time) (triage.Entry, error) {
+	counters, err := d.recordedCounters(state, publicationRearms{})
+	if err != nil {
+		return triage.Entry{}, err
+	}
+	entry := triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           triage.Key(triage.ClassUnstartedRun, state.RunID),
+		Class:         triage.ClassUnstartedRun,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		// The title is what makes the entry readable, and it is the one thing a run
+		// that never claimed still has: it is written onto the record when the run is
+		// reserved, off the item the dispatch was made for.
+		WorkItemTitle: state.WorkItemTitle,
+		StopClass:     state.RecordedStopClass().Name(),
+		RecordedAt:    now.UTC(),
+		// Bounded to what an entry may carry, for the reason a preserved death's
+		// failure is: an entry refused for its length is a failure the development
+		// manager never hears about, which is the silence this class exists to end.
+		Failure:  runstate.RecordFailure(state.Failure),
+		Counters: counters,
+	}
+	if err := entry.Validate(); err != nil {
+		return triage.Entry{}, fmt.Errorf("docket the death of run %s before it claimed %s: %w", state.RunID, state.WorkItemID, err)
+	}
+	return entry, nil
+}
+
+// escalationEntry is one role's judgement that the item cannot be met, as the
+// development manager reads it.
+//
+// It carries none of the change evidence the stopped-run entry carries, and that
+// is the entry rather than an omission: an escalated run integrated nothing,
+// failed no check, and touched no protected path, so a findings list or a check
+// block on it would be evidence about a change nobody is deciding about. What it
+// does carry is what was preserved — the worktree and the branch are still there,
+// and whatever the developer had written is in them — and the counters, which are
+// what says the item can still afford whatever she decides.
+func (d Docketer) escalationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
+	counters, err := d.recordedCounters(state, publicationRearms{})
+	if err != nil {
+		return triage.Entry{}, err
+	}
+	entry := triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           triage.Key(triage.ClassEscalation, state.RunID),
+		Class:         triage.ClassEscalation,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		WorkItemTitle: state.WorkItemTitle,
+		StopClass:     state.RecordedStopClass().Name(),
+		RecordedAt:    now.UTC(),
+		Escalation: &triage.Escalation{
+			RaisedBy: state.EscalatedBy(),
+			// Bounded to what an entry may carry, for the reason a preserved death's
+			// failure is: an entry refused for its length is one she never hears about,
+			// which is the silence the whole verb exists to end.
+			Reason: runstate.RecordEscalationReason(state.EscalationReason()),
+		},
+		Artifacts:     docketArtifacts(state, d.look(state)),
+		Environmental: docketEnvironmental(state.Environmental),
+		Counters:      counters,
+	}
+	if err := entry.Validate(); err != nil {
+		return triage.Entry{}, fmt.Errorf("docket the escalation raised by run %s: %w", state.RunID, err)
+	}
+	return entry, nil
+}
+
 func (d Docketer) publicationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
 	entry, err := d.unvalidatedPublicationEntry(state, now)
 	if err != nil {
@@ -2188,18 +2521,113 @@ func (d Docketer) publicationEntry(state runstate.State, now time.Time) (triage.
 }
 
 // unvalidatedPublicationEntry is publicationEntry before it is checked, for an
-// entry that adds to it first (disagreementEntry): the entry the run's record
-// gives (runstate.PublicationEntry), with what the item has spent and what the
-// repository holds of the run's change, which are read from outside the record.
+// entry that adds to it first (disagreementEntry).
 func (d Docketer) unvalidatedPublicationEntry(state runstate.State, now time.Time) (triage.Entry, error) {
 	counters, err := d.recordedCounters(state, rearmsOf(state))
 	if err != nil {
 		return triage.Entry{}, err
 	}
-	entry := runstate.PublicationEntry(state, now)
-	entry.Artifacts = lookedAt(state, d.look(state))
-	entry.Counters = counters
+	// The publication is keyed to the run and the pull request together, so what
+	// an entry is about is two durable facts a reader can check rather than
+	// something anybody has to infer from the state of the item. A record that
+	// holds no request is keyed to the run alone, which is the shape the re-arm
+	// and the docketed check both already read; the request the sweep recovers
+	// afterwards joins the same entry rather than opening a second.
+	var published runstate.PullRequest
+	key := triage.Key(triage.ClassPublication, state.RunID)
+	if state.PullRequest != nil {
+		published = *state.PullRequest
+		key = triage.PublicationKey(state.RunID, published.Number)
+	}
+	entry := triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           key,
+		Class:         triage.ClassPublication,
+		ProductID:     state.ProductID,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		WorkItemTitle: state.WorkItemTitle,
+		StopClass:     state.RecordedStopClass().Name(),
+		RecordedAt:    now.UTC(),
+		Summary:       docketSummary(state),
+		Findings:      docketFindings(state.ReviewFindingDetails, state),
+		Artifacts:     docketArtifacts(state, d.look(state)),
+		Publication: &triage.Publication{
+			Number: published.Number,
+			URL:    published.URL,
+			// The branch is the run's own where no request is recorded: it is
+			// what the forge is asked by, and the one handle the entry can name.
+			Branch:      nonEmpty(published.Branch, state.Branch),
+			HeadCommit:  published.HeadCommit,
+			State:       published.State,
+			Merged:      published.Merged,
+			MergeQueued: published.MergeQueued,
+			MergeMethod: published.MergeMethod,
+			MergeCommit: published.MergeCommit,
+			Message:     publicationMessage(state),
+			Checks:      publicationChecks(published, state),
+			WaitingOn:   publicationWaitingOn(published),
+			ApprovedAt:  publicationApprovedAt(state).UTC(),
+		},
+		Counters: counters,
+	}
 	return entry, nil
+}
+
+// publicationMessage is what the entry says went wrong with the publication:
+// the run's own account where it wrote one, and for a request nothing ever asked
+// the forge to merge — which carries no account, because nothing failed — the
+// two decisions that answer it, so the entry never reads as a publication with
+// nothing to say about it.
+func publicationMessage(state runstate.State) string {
+	if !state.PublicationUnasked() {
+		return state.PublishFailure
+	}
+	target := state.TargetBranch
+	if state.Integration != nil {
+		target = state.Integration.TargetBranch
+	}
+	if state.PullRequest.Closed() {
+		return oneline.Bound(closedUnaskedPublication(state.PullRequest.Number, target), triage.MaxBlockerBytes)
+	}
+	return oneline.Bound(unarmedPublication(state.PullRequest.Number, target), triage.MaxBlockerBytes)
+}
+
+// closedUnaskedPublication is the account of a request nothing ever asked the
+// forge to merge that the forge has since closed: there is nothing left to arm,
+// so the one decision that answers it is a re-run.
+func closedUnaskedPublication(number int, target string) string {
+	return fmt.Sprintf("nothing ever asked the forge to merge pull request %d into %s, and the forge has closed it unmerged, so there is nothing left to arm: a re-run hands the change back for a fresh run",
+		number, target)
+}
+
+// unarmedPublication is the account of a request nothing ever asked the forge
+// to merge, in the words the docket entry and the arming's refusals share.
+func unarmedPublication(number int, target string) string {
+	return fmt.Sprintf("nothing ever asked the forge to merge pull request %d into %s: a re-arm decision has the harness arm it as the run would have, under the same landing checks, and a re-run hands the change back for a fresh run",
+		number, target)
+}
+
+// publicationWaitingOn is the entry's account of a merge withdrawn for its
+// target's red check, in the sentence every surface says of it, or nothing.
+func publicationWaitingOn(published runstate.PullRequest) string {
+	if published.TargetRed == nil || published.MergeQueued || published.Merged {
+		return ""
+	}
+	return oneline.Bound(published.TargetRed.Describe(), triage.MaxBlockerBytes)
+}
+
+// publicationChecks is the entry's account of the request's checks, in the
+// sentence every surface says of them, or nothing where no sweep has read them.
+func publicationChecks(published runstate.PullRequest, state runstate.State) string {
+	if published.Checks == nil {
+		return ""
+	}
+	target := state.TargetBranch
+	if state.Integration != nil {
+		target = state.Integration.TargetBranch
+	}
+	return oneline.Bound(published.Checks.Describe(target), triage.MaxBlockerBytes)
 }
 
 // counters are what the item has already spent and been given, beside what it is
@@ -2278,17 +2706,8 @@ func (d Docketer) counters(ledger runstate.TriageCounters, run runstate.State, r
 		// record the status surfaces read it from, by the same rule: an item that
 		// read as the harness's on the docket and as the development manager's on
 		// the status head would be one piece of work with two next movers.
-		Standing: d.standingRule(run, ledger),
+		Standing: ledger.StandingOf(run),
 	}
-}
-
-// standingRule is the decision standing about the run's latest stop in the
-// shape the shared carry-out rule reads, through the one reading of decisions
-// (runstate.StandingAboutRunIn); a run no decision stands about carries what
-// the item's record says of it without one.
-func (d Docketer) standingRule(run runstate.State, ledger runstate.TriageCounters) triage.Standing {
-	standing, _ := runstate.StandingAboutRunIn(run, ledger, d.now())
-	return standing.Rule
 }
 
 // publicationRearms is the publication an entry is about, for the figures that
@@ -2400,6 +2819,176 @@ func (d Docketer) unreadyCounters(workItemID string) (triage.Counters, string) {
 	return d.counters(ledger, runstate.State{}, 0, 0, publicationRearms{}), ""
 }
 
+func docketFindings(findings []runstate.Finding, state runstate.State) []triage.Finding {
+	if len(findings) == 0 {
+		return nil
+	}
+	// The reviewer's words are copied rather than summarized: what makes a
+	// finding worth carrying to a development manager is the reviewer's own
+	// account of it, and a paraphrase is a second opinion nobody asked for. A
+	// merge queue's reviewer's finding may be longer than an entry carries; it
+	// is shortened between words and says where it is whole, rather than the
+	// entry being refused for its length.
+	docketed := make([]triage.Finding, 0, min(len(findings), triage.MaxFindings))
+	for _, finding := range findings[:min(len(findings), triage.MaxFindings)] {
+		message := finding.Message
+		if len(message) > triage.MaxMessageBytes {
+			message = oneline.Shorten(message, queueReviewReadAt(state.WorkItemID, state.RunID), triage.MaxMessageBytes)
+		}
+		docketed = append(docketed, triage.Finding{
+			Severity: finding.Severity,
+			Message:  message,
+			File:     finding.File,
+			Line:     finding.Line,
+		})
+	}
+	return docketed
+}
+
+// docketEnvironmental carries the run's account of a round the environment
+// refused onto the entry. It is written into the entry rather than joined where
+// the docket is read, unlike the decisions beside it, because it is settled as
+// the run ends: what a development manager needs from it is what the counters on
+// the entry already do or do not include, and that was decided before the entry
+// was made.
+func docketEnvironmental(refused *runstate.EnvironmentalRefusal) *triage.Environmental {
+	if refused == nil {
+		return nil
+	}
+	return &triage.Environmental{
+		Cause:         string(refused.Cause),
+		Detail:        refused.Detail,
+		Settled:       refused.Settled,
+		Refused:       refused.Refused,
+		RoundReturned: refused.RoundReturned,
+		GrantReturned: refused.GrantReturned,
+		Problem:       refused.Problem,
+		// The accounting sentence is carried rather than re-derived from the flags
+		// beside it, so the docket, the thread, and the run's own notes say the same
+		// words about what this round cost.
+		Account: refused.Describe(),
+	}
+}
+
+// docketFailure is the reason a preserved death gives for having died, bounded to
+// what an entry may carry. The run record is bounded to the same size at the
+// write that makes it, so this is a no-op over anything the harness records
+// today; it stays because the entry must not depend on that having happened, and
+// a stoppage refused at the docket is one the development manager never hears
+// about, which is the silence this whole path exists to end.
+func docketFailure(state runstate.State, found triage.Found) string {
+	if state.Blocker != "" || (!diedHolding(state, found) && !state.CancelledHoldingItem(found.Holds())) {
+		return ""
+	}
+	return runstate.RecordFailure(state.Failure)
+}
+
+// docketSummary is what the reviewer said about the change, bounded to what an
+// entry may carry. The run record is bounded to the same size at the write that
+// makes it, so this is a no-op over anything the harness records today; it stays
+// for the reason the failure's cut does — the entry must not depend on a bound
+// somebody else was supposed to have applied, and an entry refused for its
+// length is a stopped run the development manager never hears about.
+// stopFindings are the reviewer's findings the entry carries: the run's own,
+// or, where a check failed after a review and the run's own were cleared for
+// the repair, the ones the stop kept from that review (yoyodyne-ifd.429.68).
+//
+// A change the merge queue's reviewer sent back carries that review's findings
+// whole on its failed check, and those are the ones the stop is about: the
+// run's own findings are the review that approved it before it was queued.
+func stopFindings(state runstate.State) []runstate.Finding {
+	if queued := queueReviewOf(state); queued != nil {
+		return queued.Findings
+	}
+	if len(state.ReviewFindingDetails) > 0 {
+		return state.ReviewFindingDetails
+	}
+	if stop, ok := state.CurrentStop(); ok {
+		return stop.Evidence.Findings
+	}
+	return nil
+}
+
+// docketStop carries the stop the run recorded as it stopped onto the entry,
+// with the cause decided then. A run picked up again since its last stop, or
+// one that stopped before stops were kept, carries none.
+func docketStop(state runstate.State) *triage.StopRecord {
+	stop, ok := state.CurrentStop()
+	if !ok {
+		return nil
+	}
+	return &triage.StopRecord{
+		Attempt:      stop.Attempt,
+		StoppedAt:    stop.StoppedAt,
+		Step:         string(stop.Step),
+		Candidate:    stop.Candidate,
+		Kept:         stop.Kept,
+		Reason:       stop.Reason.Name(),
+		Cause:        stop.Cause.Name(),
+		CauseSays:    stop.Cause.Describe(),
+		Charged:      stop.Charged,
+		Unrecognised: stop.Unrecognised,
+	}
+}
+
+// queueReviewOf is the merge queue's review that sent the run's change back,
+// where its failed check records one.
+func queueReviewOf(state runstate.State) *runstate.ReviewBefore {
+	if failure := state.CheckFailure; failure != nil && failure.QueueReview != nil {
+		return failure.QueueReview
+	}
+	return nil
+}
+
+func docketSummary(state runstate.State) string {
+	if queued := queueReviewOf(state); queued != nil && strings.TrimSpace(queued.Summary) != "" {
+		return runstate.RecordReviewSummary(queued.Summary)
+	}
+	if len(state.ReviewFindingDetails) == 0 {
+		if stop, ok := state.CurrentStop(); ok && stop.Evidence.ReviewSummary != "" {
+			return runstate.RecordReviewSummary(stop.Evidence.ReviewSummary)
+		}
+	}
+	return runstate.RecordReviewSummary(state.ReviewSummary)
+}
+
+func docketCheck(failure *runstate.CheckFailure) *triage.Check {
+	if failure == nil {
+		return nil
+	}
+	return &triage.Check{Command: failure.Command, ExitCode: failure.ExitCode, Output: failure.Output, ForgeHeadCommit: failure.ForgeHeadCommit}
+}
+
+func docketArtifacts(state runstate.State, found triage.Found) triage.Artifacts {
+	artifacts := triage.Artifacts{
+		// What the repository held as the entry was written, which is what the
+		// entry says; the flags beside it are kept for what reads them as a record.
+		Found:           &found,
+		Branch:          state.Branch,
+		WorktreePath:    state.WorktreePath,
+		TargetBranch:    state.TargetBranch,
+		BaseCommit:      state.BaseCommit,
+		BranchRemoved:   state.BranchRemoved,
+		WorktreeRemoved: state.WorktreeRemoved,
+		// The session the developer was working in is an artifact of the run in
+		// the way the branch is: a repair continues it, and a re-run discards it
+		// along with whatever it had not committed. Which of those two to decide
+		// is what the entry is for.
+		DeveloperSession: state.ProviderSessionID,
+	}
+	// The request the run published through is an artifact of the run the way
+	// its branch is: a stopped or escalated run leaves it open on the forge, and
+	// the entry is where the development manager learns that without going to
+	// the forge for it.
+	if state.PullRequest != nil {
+		artifacts.PullRequest = state.PullRequest.Number
+		artifacts.PullRequestURL = state.PullRequest.URL
+		artifacts.PullRequestMerged = state.PullRequest.Merged
+		artifacts.PullRequestMergeQueued = state.PullRequest.MergeQueued
+	}
+	return artifacts
+}
+
 func (d Docketer) validate() error {
 	var problems []error
 	if d.Docket == nil {
@@ -2419,12 +3008,4 @@ func (d Docketer) now() time.Time {
 		return execution.RealClock{}.Now()
 	}
 	return d.Clock.Now()
-}
-
-// lookedAt is the artifacts a run recorded, with what the repository was found
-// to hold of them as the entry was written.
-func lookedAt(state runstate.State, found triage.Found) triage.Artifacts {
-	artifacts := runstate.DocketArtifacts(state)
-	artifacts.Found = &found
-	return artifacts
 }

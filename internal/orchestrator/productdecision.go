@@ -68,9 +68,21 @@ func (d ProductDecisionDocketer) RecordProductDecision(state runstate.State, dec
 	decision.Reason = strings.TrimSpace(decision.Reason)
 	decision.SupersededBy = strings.TrimSpace(decision.SupersededBy)
 	joinRunStanding(&decision, state, now)
-	// Nothing is looked for as the entry is written; the build looks for the
+	entry := triage.Entry{
+		SchemaVersion:   triage.SchemaVersion,
+		Key:             triage.ProductDecisionKey(state.RunID, decision.Decision),
+		Class:           triage.ClassProductDecision,
+		ProductID:       state.ProductID,
+		RunID:           state.RunID,
+		WorkItemID:      state.WorkItemID,
+		WorkItemTitle:   state.WorkItemTitle,
+		RecordedAt:      now.UTC(),
+		ProductDecision: &decision,
+		Artifacts:       docketArtifacts(state, triage.Found{}),
+	}
+	// Nothing was looked for as the entry was written; the build looks for the
 	// branch and the worktree every time it is read.
-	entry := runstate.ProductDecisionEntry(state, decision, now)
+	entry.Artifacts.Found = nil
 	if err := entry.Validate(); err != nil {
 		return false, fmt.Errorf("docket the product decision about run %s: %w", state.RunID, err)
 	}

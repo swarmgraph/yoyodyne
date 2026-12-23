@@ -733,10 +733,6 @@ func (r *resolution) apply(applied layer) error {
 		r.config.Documents.UpkeepWeeklyBudget = &budget
 		r.origins["documents.upkeep_weekly_budget"] = applied.origin
 	}
-	if release := document.Release; release != nil {
-		r.config.Release = Release{By: release.By, LiveCheck: append([]string(nil), release.LiveCheck...)}
-		r.origins["release"] = applied.origin
-	}
 	if document.ReviewThreads != nil {
 		r.config.ReviewThreads = copyReviewThreads(*document.ReviewThreads)
 		r.origins["review_threads"] = applied.origin

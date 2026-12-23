@@ -43,7 +43,7 @@ func TestAChangeOverTheReviewBoundTwiceIsStoppedBeforeAnyCheckOrReview(t *testin
 	// The check leaves a mark wherever it runs, so a check that ran cannot hide.
 	marker := filepath.Join(t.TempDir(), "checked")
 	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, provider, []string{"touch '" + marker + "'"})
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	pipeline.Docket = docketerOverStore(docket, store, pipeline.Config)
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
@@ -79,12 +79,12 @@ func TestAChangeOverTheReviewBoundTwiceIsStoppedBeforeAnyCheckOrReview(t *testin
 			state.Phase, state.RepairAttempts, state.ChecksPassed, state.ReviewDecision, state.ReviewBoundReturned)
 	}
 	// The sizes and the bound are on the run's record, the item, and the docket.
-	if len(docket.Entries()) != 1 {
-		t.Fatalf("docket = %+v, want one entry for the stopped run", docket.Entries())
+	if len(docket.entries) != 1 {
+		t.Fatalf("docket = %+v, want one entry for the stopped run", docket.entries)
 	}
 	for name, text := range map[string]string{
 		"run record blocker": state.Blocker, "run record failure": state.Failure,
-		"item": tracker.BlockReason, "docket entry": docket.Entries()[0].Blocker,
+		"item": tracker.BlockReason, "docket entry": docket.entries[0].Blocker,
 	} {
 		if !strings.Contains(text, size) || !strings.Contains(text, bound) {
 			t.Errorf("%s = %q, want it to carry %q and %q", name, text, size, bound)

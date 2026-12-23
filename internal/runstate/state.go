@@ -2508,10 +2508,6 @@ func (s *State) recordedTexts() []recordedText {
 		unstated("late_stop.requested_by", "late_stop.requested_by", &s.LateStop.RequestedBy, MaxStopRequestedByBytes)
 		unstated("late_stop.reason", "late_stop.reason", &s.LateStop.Reason, MaxStopReasonBytes)
 	}
-	if s.DecidedStop != nil {
-		unstated("decided_stop.by", "decided_stop.by", &s.DecidedStop.By, MaxStopRequestedByBytes)
-		unstated("decided_stop.reason", "decided_stop.reason", &s.DecidedStop.Reason, MaxStopReasonBytes)
-	}
 	if s.InstallWait != nil {
 		unstated("install_wait.name", "install_wait.name", &s.InstallWait.Name, MaxRecordedTextBytes)
 	}
@@ -2675,20 +2671,6 @@ func (s *State) recordedTexts() []recordedText {
 			unstated("stops[].evidence.findings[].message", at(path, findingIndex, "message"), &finding.Message, MaxRecordedTextBytes)
 			unstated("stops[].evidence.findings[].file", at(path, findingIndex, "file"), &finding.File, MaxRecordedTextBytes)
 		}
-		if requested := s.Stops[index].Requested; requested != nil {
-			unstated("stops[].requested.by", at("stops", index, "requested.by"), &requested.By, MaxStopRequestedByBytes)
-			unstated("stops[].requested.reason", at("stops", index, "requested.reason"), &requested.Reason, MaxStopReasonBytes)
-		}
-		if failed := s.Stops[index].WhatFailed; failed != nil {
-			nested("stops[].what_failed.check", at("stops", index, "what_failed.check"), &failed.Check, MaxStopEvidenceBytes)
-			nested("stops[].what_failed.provider", at("stops", index, "what_failed.provider"), &failed.Provider, MaxStopEvidenceBytes)
-			for testIndex := range failed.Tests {
-				test := &failed.Tests[testIndex]
-				path := at("stops", index, "what_failed.tests")
-				unstated("stops[].what_failed.tests[].name", at(path, testIndex, "name"), &test.Name, MaxRecordedTextBytes)
-				unstated("stops[].what_failed.tests[].file", at(path, testIndex, "file"), &test.File, MaxRecordedTextBytes)
-			}
-		}
 	}
 	s.untouchedRerunTexts(unstated)
 	if s.CheckFailure != nil {
@@ -2781,7 +2763,6 @@ func (s *State) recordedTexts() []recordedText {
 		nested("repair_continuations[].reason", at("repair_continuations", index, "reason"), &continuation.Reason, MaxSelectionReasonBytes)
 		nested("repair_continuations[].superseded_blocker", at("repair_continuations", index, "superseded_blocker"), &continuation.SupersededBlocker, MaxBlockerBytes)
 		nested("repair_continuations[].fresh_session", at("repair_continuations", index, "fresh_session"), &continuation.FreshSession, MaxSelectionReasonBytes)
-		nested("repair_continuations[].kept_change", at("repair_continuations", index, "kept_change"), &continuation.KeptChange, MaxSelectionReasonBytes)
 		if continuation.SupersededCheckFailure != nil {
 			nested("repair_continuations[].superseded_check_failure.output", at("repair_continuations", index, "superseded_check_failure.output"), &continuation.SupersededCheckFailure.Output, MaxCheckOutputBytes)
 			failingTestTexts(unstated, "repair_continuations[].superseded_check_failure.failing_tests", at("repair_continuations", index, "superseded_check_failure.failing_tests"), continuation.SupersededCheckFailure.FailingTests)
@@ -3728,13 +3709,6 @@ type RepairContinuation struct {
 	// it recorded none. Empty on every continuation that re-enters a session. It
 	// costs the grant exactly what a re-entered session does.
 	FreshSession string `json:"fresh_session,omitempty"`
-	// KeptChange is what the developer is told this repair answers, on a decided
-	// repair of a run that stopped while its developer was still working, before
-	// any check or review judged its change, with the change kept
-	// (State.KeptChangeUnjudged): the stop's step and reason, since nothing was
-	// handed back. Empty on every other continuation. It counts one attempt,
-	// as any repair does.
-	KeptChange string `json:"kept_change,omitempty"`
 }
 
 // Validate reports every contract violation in the recorded continuation at once.
@@ -3751,12 +3725,6 @@ func (c RepairContinuation) Validate() error {
 	}
 	if c.FreshSession != "" && (c.Stall || c.CheckStage || c.ByHarness) {
 		problems = append(problems, errors.New("a fresh developer session belongs to a decided repair handed back to a developer, not to a stall, a check-stage continuation, or a harness grant"))
-	}
-	if c.KeptChange != "" && (c.Stall || c.CheckStage || c.ByHarness) {
-		problems = append(problems, errors.New("a kept change handed back with its stop belongs to a decided repair, not to a stall, a check-stage continuation, or a harness grant"))
-	}
-	if len(c.KeptChange) > MaxSelectionReasonBytes {
-		problems = append(problems, fmt.Errorf("kept_change is %d bytes, which exceeds the %d byte bound", len(c.KeptChange), MaxSelectionReasonBytes))
 	}
 	if len(c.FreshSession) > MaxSelectionReasonBytes {
 		problems = append(problems, fmt.Errorf("fresh_session is %d bytes, which exceeds the %d byte bound", len(c.FreshSession), MaxSelectionReasonBytes))
@@ -4145,12 +4113,8 @@ type State struct {
 	// the lifted change conflicted with the target: the change was brought in
 	// anyway and the developer is told to resolve them. It is absent on a lift
 	// that applied cleanly and on every run that lifted nothing.
-	LiftConflicts []string `json:"lift_conflicts,omitempty"`
-	// LiftSkipped is why this run started from the target branch alone although
-	// its selection named a kept change to start from (LiftSkip). It is absent
-	// on a run that lifted its change and on every run selected to lift none.
-	LiftSkipped LiftSkip       `json:"lift_skipped,omitempty"`
-	Backend     domain.Backend `json:"backend"`
+	LiftConflicts []string       `json:"lift_conflicts,omitempty"`
+	Backend       domain.Backend `json:"backend"`
 	// AccountAlias is the provider account this run's agents ran under, named by
 	// the alias the configuration gives it. It is written when the run is reserved
 	// and never rewritten, because it is a fact about what was spent rather than
@@ -4718,11 +4682,6 @@ type State struct {
 	// its checks had passed, so the change was kept for its review rather than
 	// cancelled (stop.go). Absent on every run no stop reached late.
 	LateStop *LateStop `json:"late_stop,omitempty"`
-	// DecidedStop is the development manager's request that this run stop,
-	// written by the run's worker on the record that ends the run cancelled on it,
-	// so the store copies it onto the stop it records in the same write
-	// (RunStop.Requested). Absent on every run she did not stop.
-	DecidedStop *AskedStop `json:"decided_stop,omitempty"`
 	// StartingTarget is the target this run's worktree was cut from, whether the
 	// remote was fetched for it, and how old it was where that fetch failed.
 	// Absent is a run with no target branch, and every run recorded before the
@@ -5273,15 +5232,6 @@ type State struct {
 	// on every stop recorded before stops were kept.
 	Stops        []RunStop `json:"stops,omitempty"`
 	StopsDropped int       `json:"stops_dropped,omitempty"`
-	// StopDecisions is every decision recorded answering one of the run's stops,
-	// oldest first, each naming the stop it answers. It is written only by
-	// Store.RecordStopDecision, for a role's decision, and
-	// Store.RecordHarnessClosure, for the harness's own closures, each through a
-	// narrow update, and a whole save keeps
-	// it as stored whatever the caller's copy says, so a recorded decision is
-	// never changed or removed (stopdecisionrecord.go). Absent on a run nobody
-	// has decided about on its own record.
-	StopDecisions []RecordedStopDecision `json:"stop_decisions,omitempty"`
 	// Blocker is the durable blocker exactly as it was recorded on the work item
 	// when this run stopped on something no further attempt of the harness could
 	// resolve. The tracker holds the authoritative copy; this one is kept because
@@ -5570,17 +5520,6 @@ func (s State) Validate() error {
 			}
 		}
 	}
-	if s.LiftSkipped != "" {
-		if !s.LiftSkipped.Valid() {
-			problems = append(problems, fmt.Errorf("lift_skipped %q is not a recorded reason", s.LiftSkipped))
-		}
-		if s.Selection == nil || s.Selection.Lift == nil {
-			problems = append(problems, errors.New("lift_skipped requires the selection that asked for the lift"))
-		}
-		if s.LiftedCommit != "" {
-			problems = append(problems, errors.New("lift_skipped and lifted_commit cannot both be recorded"))
-		}
-	}
 	// All three are absent from every record written before they were carried, so
 	// what is checked is the shape of one that is there: a record naming an
 	// account, a configuration, or a build nothing could have produced says less
@@ -5678,20 +5617,9 @@ func (s State) Validate() error {
 	if s.StopsDropped < 0 {
 		problems = append(problems, errors.New("stops_dropped cannot be negative"))
 	}
-	if len(s.StopDecisions) > MaxStopDecisions {
-		problems = append(problems, fmt.Errorf("stop_decisions: %d recorded, more than %d", len(s.StopDecisions), MaxStopDecisions))
-	}
-	for index, decision := range s.StopDecisions {
-		if err := decision.Validate(); err != nil {
-			problems = append(problems, fmt.Errorf("stop decision %d: %w", index+1, err))
-		}
-	}
 	for index, stop := range s.Stops {
 		if !stop.Cause.Valid() {
 			problems = append(problems, UnknownValueError{Field: "stops.cause", Value: string(stop.Cause)})
-		}
-		if stop.WhatFailed != nil && !stop.WhatFailed.Kind.Valid() {
-			problems = append(problems, UnknownValueError{Field: "stops.what_failed.kind", Value: string(stop.WhatFailed.Kind)})
 		}
 		if err := stop.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("stop %d: %w", index+1, err))
@@ -5880,11 +5808,6 @@ func (s State) Validate() error {
 	if s.LateStop != nil {
 		if err := s.LateStop.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("late_stop: %w", err))
-		}
-	}
-	if s.DecidedStop != nil {
-		if err := s.DecidedStop.Validate(); err != nil {
-			problems = append(problems, fmt.Errorf("decided_stop: %w", err))
 		}
 	}
 	if s.StartingTarget != nil {

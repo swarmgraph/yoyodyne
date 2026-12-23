@@ -516,13 +516,6 @@ workflow the reason is sharper still — every instance of one definition reache
 the same state declaring it, so an act against the name would approve one run's step and
 every run made after it.
 
-In a factory whose [`release`](configuration/publishing.md#telling-that-a-landed-change-is-live-release)
-is `person`, or that names no `release` at all, a landed change counts as live
-only once you record it with the step name `live`, naming the item:
-`yoyo gate record live --for <item> --did "saw the new build serving"`. No item
-has to declare that step; `yoyo item live <item>` reads your record, and
-answers landed and not live until it is there.
-
 ## Counting your hand steps
 
 Every step you take by hand to keep the work moving is recorded as one event,

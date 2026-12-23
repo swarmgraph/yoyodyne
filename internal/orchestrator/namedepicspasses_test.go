@@ -20,7 +20,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
-	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -465,47 +464,24 @@ func TestARefusedGoalReviewChangesNothingAndStartsOnceEpicModeIsOff(t *testing.T
 	}
 }
 
-// A query in the project's intake configuration is read on its schedule while
-// epic mode is on, with an epic open or none, and not where the record of named
-// epics cannot be read (docs/designs/epic-mode-design.md, section 2, rule 10).
 func TestOutsideMessagesAreReadOnlyWhereTheyMayBe(t *testing.T) {
 	t.Parallel()
 	e := newPassEpics(t)
-	read := func() int {
-		t.Helper()
-		intake := &fakeIntake{due: []string{"bugs"}, started: map[string]int{}, release: make(chan struct{})}
-		close(intake.release)
-		runs := newIntakeRuns(context.Background())
-		defer runs.cancel()
-		runs.mayStart = e.ask
-		var schedule Schedule
-		Scheduler{}.startIntakeRuns(&schedule, intake, runs)
-		collectIntakeRuns(&schedule, runs, true)
-		if schedule.IntakeRuns != intake.started["bugs"] {
-			t.Fatalf("%d runs counted and %d read", schedule.IntakeRuns, intake.started["bugs"])
-		}
-		return schedule.IntakeRuns
+	intake := &fakeIntake{due: []string{"bugs"}, started: map[string]int{}, release: make(chan struct{})}
+	close(intake.release)
+	runs := newIntakeRuns(context.Background())
+	defer runs.cancel()
+	runs.mayStart = e.ask
+	var schedule Schedule
+	Scheduler{}.startIntakeRuns(&schedule, intake, runs)
+	if schedule.IntakeRuns != 0 || len(runs.inFlight) != 0 || len(intake.started) != 0 {
+		t.Fatalf("%d runs started, want none", schedule.IntakeRuns)
 	}
-	if got := read(); got != 1 {
-		t.Fatalf("with an epic open, %d queries read, want one", got)
-	}
-	e.end()
-	if got := read(); got != 1 {
-		t.Fatalf("with epic mode on and no epic open, %d queries read, want one", got)
-	}
-	record := filepath.Join(home.ProductDirectory(e.root, "yoyodyne"), "epic-scope.json")
-	if _, err := os.Stat(record); err != nil {
-		t.Fatalf("the record of named epics is not where this test looks: %v", err)
-	}
-	if err := os.WriteFile(record, []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	decision := e.would(maystart.MessageReading())
-	if decision.Answer != maystart.CouldNotTell || !strings.Contains(decision.Why, "could not be read") {
-		t.Fatalf("with the record unreadable: %+v, want could not tell, saying why", decision)
-	}
-	if got := read(); got != 0 {
-		t.Fatalf("with the record unreadable, %d queries read, want none", got)
+	e.off()
+	Scheduler{}.startIntakeRuns(&schedule, intake, runs)
+	collectIntakeRuns(&schedule, runs, true)
+	if schedule.IntakeRuns != 1 || intake.started["bugs"] != 1 {
+		t.Fatalf("%d runs started once allowed, want one", schedule.IntakeRuns)
 	}
 }
 

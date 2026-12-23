@@ -962,12 +962,6 @@ input:focus-visible {
   overflow-wrap: anywhere;
 }
 
-/* An intake query's row opens with the query's name, which may be one long
-   word, so the row breaks inside it rather than running off a narrow window. */
-.intake .held-reason {
-  overflow-wrap: anywhere;
-}
-
 .held-remedy {
   color: var(--ink-soft);
   font-size: 0.9rem;
@@ -1358,40 +1352,6 @@ input:focus-visible {
 .page-link:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
-}
-
-/* Which mode the factory is in, and in epic mode each open epic linking to its
-   progress at the foot of the page: plain information, never a warning. */
-.factory-mode {
-  flex-basis: 100%;
-  font-size: 0.95rem;
-  color: var(--ink-soft);
-}
-
-.factory-epics {
-  list-style: none;
-  margin: 0.25rem 0 0;
-  padding: 0;
-}
-
-.epic-progress {
-  margin-top: 2rem;
-  border-top: 1px solid var(--rule);
-  padding-top: 1rem;
-}
-
-.epic-progress-entry + .epic-progress-entry {
-  margin-top: 1rem;
-}
-
-.epic-members {
-  color: var(--ink-soft);
-  margin-top: 0.25rem;
-}
-
-.epic-lines {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
 }
 
 .header-links {

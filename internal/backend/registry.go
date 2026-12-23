@@ -136,11 +136,6 @@ type Descriptor struct {
 	// declared provider inherits its adapter's for the reason it inherits the
 	// effort levels: nothing a project writes decides it. See subagents.go.
 	Subagents SubagentSupport
-	// MessageReader says this provider's adapter can start the message reader:
-	// a session outside the six roles with no tools, no MCP servers, no resuming
-	// and no memory (messagereader.go). A declared provider inherits its
-	// adapter's answer, because nothing a project writes makes a launch possible.
-	MessageReader bool
 }
 
 // Runnable reports a provider something in this build can actually launch.
@@ -182,12 +177,11 @@ func BuiltInDescriptors() []Descriptor {
 				ToolControl:       true,
 				LocalAuth:         true,
 			},
-			Roles:         domain.Roles(),
-			Postures:      Postures,
-			BuiltIn:       true,
-			EffortLevels:  claudeCodeEffortLevels,
-			Subagents:     claudeCodeSubagents,
-			MessageReader: true,
+			Roles:        domain.Roles(),
+			Postures:     Postures,
+			BuiltIn:      true,
+			EffortLevels: claudeCodeEffortLevels,
+			Subagents:    claudeCodeSubagents,
 		},
 		{
 			ID:             domain.BackendCodex,
@@ -378,7 +372,6 @@ func DescriptorFor(id domain.Backend, plugin ProviderPlugin) (Descriptor, error)
 		EffortLevels:   append([]string(nil), adapter.EffortLevels...),
 		DefaultEffort:  adapter.DefaultEffort,
 		Subagents:      adapter.Subagents,
-		MessageReader:  adapter.MessageReader,
 	}, nil
 }
 

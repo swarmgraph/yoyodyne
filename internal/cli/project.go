@@ -759,10 +759,7 @@ func listProjects(args []string, stdout, stderr io.Writer) int {
 			Present       bool          `json:"present"`
 			Configuration string        `json:"configuration,omitempty"`
 			Earlier       bool          `json:"earlier_layout,omitempty"`
-			// EarlierRepository is the repository a worktree names for a
-			// project kept the earlier way, which has no binding to name it.
-			EarlierRepository string `json:"earlier_repository,omitempty"`
-			Problem           string `json:"problem,omitempty"`
+			Problem       string        `json:"problem,omitempty"`
 		}
 		out := make([]listed, 0, len(projects))
 		for _, project := range projects {
@@ -772,9 +769,6 @@ func listProjects(args []string, stdout, stderr io.Writer) int {
 				binding := project.Binding
 				entry.Binding = &binding
 				entry.Present = binding.Present()
-			}
-			if project.Earlier {
-				entry.EarlierRepository = home.EarlierRepository(root.Path, project.ID)
 			}
 			out = append(out, entry)
 		}
@@ -786,13 +780,7 @@ func listProjects(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	for _, project := range projects {
-		line := describeListedProject(project)
-		if project.Earlier {
-			if repository := home.EarlierRepository(root.Path, project.ID); repository != "" {
-				line += "; its worktrees belong to " + repository
-			}
-		}
-		fmt.Fprintln(stdout, line)
+		fmt.Fprintln(stdout, describeListedProject(project))
 	}
 	return 0
 }

@@ -102,28 +102,6 @@ func TestACleanupIsNotRecordedOnARunSomethingMovedOn(t *testing.T) {
 	}
 }
 
-// A re-run's retirement written late marks only what is gone, names the fresh
-// run, does nothing a second time, and never names a second retiring run.
-func TestARerunRetirementIsRecordedOnceAndOnlyForItsOwnRun(t *testing.T) {
-	t.Parallel()
-	fresh := "run-" + strings.Repeat("f", 32)
-	state := testState(t, StatusFailed)
-	state.WorktreePath, state.Branch = "/worktrees/stopped", "yoyodyne/stopped"
-	written, changed, err := ApplyUpdate(state, RerunRetirementRecorded{RetiredBy: fresh, WorktreeRemoved: true, At: updateAt})
-	if err != nil || !changed || !written.WorktreeRemoved || written.BranchRemoved || written.ArtifactsRetiredBy != fresh {
-		t.Fatalf("ApplyUpdate() = %+v, %t, %v; want the checkout alone recorded removed by %s", written, changed, err, fresh)
-	}
-	if _, changed, err := ApplyUpdate(written, RerunRetirementRecorded{RetiredBy: fresh, WorktreeRemoved: true, At: updateAt}); err != nil || changed {
-		t.Fatalf("a second identical update changed %t, %v; want nothing written", changed, err)
-	}
-	if _, _, err := ApplyUpdate(written, RerunRetirementRecorded{RetiredBy: "run-" + strings.Repeat("e", 32), BranchRemoved: true, At: updateAt}); err == nil {
-		t.Fatal("a second retiring run was recorded over the first")
-	}
-	if _, _, err := ApplyUpdate(state, RerunRetirementRecorded{RetiredBy: "somebody", BranchRemoved: true, At: updateAt}); err == nil {
-		t.Fatal("a retirement naming no run was recorded")
-	}
-}
-
 func TestAQueuedRunEndsOnlyWithItsAdmissionRecorded(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

@@ -174,8 +174,7 @@ func (s Start) Due(source, due string) Start {
 // GoalReview is the review of unmet goals.
 func GoalReview() Start { return Start{path: UnmetGoalReview, what: goalReview} }
 
-// MessageReading is reading outside messages for work: the queries in the
-// project's intake configuration, which are the only ones a reader runs.
+// MessageReading is reading outside messages for work.
 func MessageReading() Start { return Start{path: MessagesForWork, what: messageReading} }
 
 // UpdateFromTeam is bringing the target branch up to date with the team's branch.
@@ -377,13 +376,7 @@ func decide(view epicprogress.View, start Start) Decision {
 	case goalReview:
 		return mayNot("the review of unmet goals does not start while the factory works only on the epics the operator named")
 	case messageReading:
-		// Rule 10: a query in the project's intake configuration is the
-		// operator's own act authorizing its reading, which goes on whether or
-		// not an epic is open. What a message admits is in no epic, so rule 5
-		// still refuses every run of it until he adds it
-		// (docs/designs/epic-mode-design.md, section 2, "Reading a query the
-		// operator configured"). A record that cannot be read was refused above.
-		return Decision{Answer: May}
+		return mayNot("outside messages are not read for work while the factory works only on the epics the operator named")
 	case documentCheck:
 		return decideDocumentCheck(view, start.checked)
 	case teamBranchUpdate:

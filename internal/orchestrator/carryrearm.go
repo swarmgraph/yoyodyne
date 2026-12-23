@@ -188,8 +188,7 @@ func (c CarryOut) readRearms(ctx context.Context, entries []triage.Entry, inFlig
 				Harness:    true,
 			}
 		} else {
-			standing, found := runstate.StandingAboutRunIn(state, counters, c.now())
-			decision := standing.TriageDecision()
+			decision, found := counters.DecisionOf(state.RunID)
 			if !found || decision.Decision != runstate.TriageDecisionRearm {
 				continue
 			}

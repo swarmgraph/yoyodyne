@@ -17,7 +17,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
-	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
@@ -440,14 +439,16 @@ func TestGatherWindowsTheDocketAgainstTheTrackerAndRecordsWhereItStopped(t *test
 	t.Parallel()
 
 	gather := func(status string) (chat.Briefing, *runstate.DocketStore) {
-		runs := stoppedRunState(t)
-		store := docketBeside(t, runs)
+		store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+		if err != nil {
+			t.Fatalf("runstate.NewDocketStore() error = %v", err)
+		}
 		listing := fmt.Sprintf(`[{"id":"yoyodyne-task","title":"the stopped item","status":%q,"priority":2,"issue_type":"task"}]`, status)
 		ground := conversationGround{
 			runner:         &scriptedRunner{outputs: map[string]string{"bd": listing, "git": "a1a1a1a1a1a1\n"}},
 			repository:     t.TempDir(),
 			specifications: "docs/product",
-			docket:         docketerOverDocket(runs, store),
+			docket:         docketerOverDocket(stoppedRunState(t), store),
 			docketWindow:   store,
 			gitBinary:      "git",
 			timeout:        time.Second,
@@ -527,7 +528,10 @@ func TestGatherWindowsTheDocketAgainstTheRealTracker(t *testing.T) {
 		if err := runs.Create(stoppedRunOf(workItemID)); err != nil {
 			t.Fatalf("Create() error = %v", err)
 		}
-		docket := docketBeside(t, runs)
+		docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+		if err != nil {
+			t.Fatalf("runstate.NewDocketStore() error = %v", err)
+		}
 		ground := conversationGround{
 			runner:         execution.OSProcessRunner{},
 			repository:     repository,
@@ -565,7 +569,10 @@ func TestADecisionTakesTheStoppageOffTheDocketTheNextConversationGathers(t *test
 	t.Parallel()
 
 	runs := stoppedRunState(t)
-	store := docketBeside(t, runs)
+	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("runstate.NewDocketStore() error = %v", err)
+	}
 	docketer := docketerOverDocket(runs, store)
 	built, err := docketer.Build()
 	if err != nil || len(built.Entries) != 1 {
@@ -799,7 +806,7 @@ func TestTheDevelopmentManagerIsWiredTheProductsTriageBudget(t *testing.T) {
 	// Spending through it is what says it is wired to something usable: the
 	// right store, caps that permit the decision, and a grant of the configured
 	// size rather than of zero.
-	granted, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID), 0)
+	granted, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID))
 	if err != nil {
 		t.Fatalf("GrantRepair() through the wired budget error = %v", err)
 	}
@@ -841,12 +848,10 @@ func TestTheDevelopmentManagerIsWiredTheProductsTriageBudget(t *testing.T) {
 	}
 	// And the caps it enforces are the assembled ones, so the second of each is
 	// refused rather than counted.
-	if _, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID), 0); !errors.Is(err, runstate.ErrTriageCapReached) {
+	if _, err := budgets.GrantRepair(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRepair, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second grant through the wired budget error = %v, want a cap refusal", err)
 	}
-	// The second re-run is of another stopped run: the same re-run decided again
-	// about the first, which nothing has started, spends nothing more.
-	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, published.RunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
+	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second re-run through the wired budget error = %v, want a cap refusal", err)
 	}
 }
@@ -886,10 +891,8 @@ func TestTheDocketReportsWhatTheWiredBudgetSpent(t *testing.T) {
 		t.Fatalf("the entry does not show the decision as authorized:\n%s", entry.Render())
 	}
 	// The guard refuses a second against the same record the entry just showed,
-	// which is the whole of what makes what it showed worth reading. It is a
-	// re-run of another stoppage: the same re-run decided again about this one,
-	// which nothing has started, spends nothing more.
-	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, "run-00000000000000000000000000000002")); !errors.Is(err, runstate.ErrTriageCapReached) {
+	// which is the whole of what makes what it showed worth reading.
+	if _, err := budgets.RecordRerun(context.Background(), "yoyodyne-ifd.90", triageDecided(runstate.TriageDecisionRerun, decidedRunID)); !errors.Is(err, runstate.ErrTriageCapReached) {
 		t.Fatalf("a second re-run through the wired budget error = %v, want a cap refusal", err)
 	}
 }
@@ -933,7 +936,10 @@ func stoppedRunOf(workItemID string) runstate.State {
 
 func docketerOverRuns(t *testing.T, runs *runstate.Store) *orchestrator.Docketer {
 	t.Helper()
-	docket := docketBeside(t, runs)
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("runstate.NewDocketStore() error = %v", err)
+	}
 	return docketerOverDocket(runs, docket)
 }
 
@@ -1007,73 +1013,4 @@ func TestADecisionNamingNoRunClosesOnlyThatItemsAttempts(t *testing.T) {
 			t.Fatalf("entry %s of %s closed = %v, want %v", entry.Class, entry.WorkItemID, decided, want)
 		}
 	}
-}
-
-// A decision recorded in the development manager's conversation over one of hers
-// that still holds replaces it, so the docket shows the decision the harness
-// acts on: her November wait on one item replaces her October wait on another
-// (the agents-in-Slack-threads case, yoyodyne-ifd.68.25), and recording the same
-// decision again records nothing.
-func TestALaterDecisionInTheConversationReplacesOneThatStillHolds(t *testing.T) {
-	t.Parallel()
-
-	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
-	if err != nil {
-		t.Fatalf("runstate.NewDocketStore() error = %v", err)
-	}
-	const runID = "run-0123456789abcdef0123456789abcdef"
-	stopped := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
-	entry := triage.Entry{
-		SchemaVersion: triage.SchemaVersion, Key: triage.Key(triage.ClassStoppedRun, runID), Class: triage.ClassStoppedRun,
-		ProductID: "yoyodyne", RunID: runID, WorkItemID: "yoyodyne-ifd.68.25", RecordedAt: stopped,
-		Blocker: "Yoyodyne stopped this item: the repair budget was spent.",
-	}
-	if _, err := store.RecordOnce(entry); err != nil {
-		t.Fatalf("RecordOnce() error = %v", err)
-	}
-	waitOn := func(item string) chat.DocketClosure {
-		return chat.DocketClosure{
-			RunID:     runID,
-			Classes:   []triage.Class{triage.ClassStoppedRun, triage.ClassUnstartedRun, triage.ClassEscalation},
-			Decision:  "wait",
-			Reason:    "the change needs " + item + " first",
-			WaitsOn:   item,
-			DecidedBy: "the development manager in conversation chat-0123456789abcdef",
-		}
-	}
-	october := conversationDocketLog{store: store, clock: stoppedClock{at: stopped.Add(time.Hour)}, revisitAfter: 2 * time.Hour}
-	if closed, err := october.Close(context.Background(), waitOn("yoyodyne-ifd.68.31")); err != nil || closed != 1 {
-		t.Fatalf("first Close() = %d, error = %v, want the entry closed", closed, err)
-	}
-	november := conversationDocketLog{store: store, clock: stoppedClock{at: time.Date(2026, 11, 19, 22, 0, 0, 0, time.UTC)}, revisitAfter: 2 * time.Hour}
-	if closed, err := november.Close(context.Background(), waitOn("yoyodyne-ifd.68.32")); err != nil || closed != 1 {
-		t.Fatalf("second Close() = %d, error = %v, want the later wait to replace the first", closed, err)
-	}
-	if closed, err := november.Close(context.Background(), waitOn("yoyodyne-ifd.68.32")); err != nil || closed != 0 {
-		t.Fatalf("repeated Close() = %d, error = %v, want the same decision recorded once", closed, err)
-	}
-	entries, err := store.List()
-	if err != nil {
-		t.Fatalf("List() error = %v", err)
-	}
-	if len(entries) != 1 || entries[0].Closed == nil || entries[0].Closed.WaitsOn != "yoyodyne-ifd.68.32" {
-		t.Fatalf("List() = %#v, want the entry showing the later wait on yoyodyne-ifd.68.32", entries)
-	}
-}
-
-// docketBeside is the docket over the same state folder as runs, so what it
-// lists of a stop is worked out from the run records runs keeps: a stop of a
-// run that has a run record is given no line.
-func docketBeside(t *testing.T, runs *runstate.Store) *runstate.DocketStore {
-	t.Helper()
-	product := filepath.Dir(runs.Root())
-	root := product
-	for root != filepath.Dir(root) && home.ProductDirectory(root, "yoyodyne") != product {
-		root = filepath.Dir(root)
-	}
-	docket, err := runstate.NewDocketStore(root, "yoyodyne")
-	if err != nil {
-		t.Fatalf("runstate.NewDocketStore() error = %v", err)
-	}
-	return docket
 }

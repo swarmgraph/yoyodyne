@@ -3,8 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,8 +10,6 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
-	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 func boundByFile() config.Config {
@@ -125,58 +121,5 @@ func TestTheDashboardLeavesAnExistingOperatorTokenFileAsItIs(t *testing.T) {
 				t.Fatal("the existing file was replaced or its mode changed")
 			}
 		})
-	}
-}
-
-// A person's token an earlier build kept in the product's state directory,
-// which every session the harness starts can read, is moved into the services
-// folder, which none can, and is still the token that signs that person in: the
-// browser that holds it is asked for nothing new, and no copy is left behind.
-func TestAnOperatorTokenKeptWhereSessionsCouldReadItIsMovedAndStillAccepted(t *testing.T) {
-	t.Parallel()
-	stateRoot := t.TempDir()
-	stores := dashboard.TokenStores{Platform: "linux", StateRoot: stateRoot}
-	server, err := dashboard.New("yoyodyne", stubDashboardReader{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	held := strings.Repeat("ab", 32)
-	legacy := runstate.LegacyDashboardSecret(stateRoot, "yoyodyne", dashboard.PersonTokenFileName("mason"))
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte(held+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	lines, problems := dashboardPeople(context.Background(), server, boundByFile(), stores)
-	said := strings.Join(lines, "\n")
-	if len(problems) != 0 || strings.Contains(said, "the harness created it") || strings.Contains(said, held) {
-		t.Fatalf("problems %q, lines %q", problems, said)
-	}
-	file := dashboard.PersonTokenFile(stateRoot, "yoyodyne", "mason")
-	if !strings.HasPrefix(file, filepath.Join(stateRoot, execution.ServicesDirectoryName)+string(filepath.Separator)) {
-		t.Fatalf("the person's token file %s is not under the services folder", file)
-	}
-	if contents, err := os.ReadFile(file); err != nil || strings.TrimSpace(string(contents)) != held {
-		t.Fatalf("the moved token = %q, %v", contents, err)
-	}
-	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("the token is still where every session can read it: %v", err)
-	}
-	// The token the browser holds is still that person, at the dashboard.
-	if _, err := server.Listen(0); err != nil {
-		t.Skipf("this environment grants no listener: %v", err)
-	}
-	served := make(chan struct{})
-	ctx, stop := context.WithCancel(context.Background())
-	go func() { defer close(served); _ = server.Serve(ctx) }()
-	t.Cleanup(func() { stop(); <-served })
-	request := httptest.NewRequest(http.MethodGet, server.URL()+"api/session", nil)
-	request.Header.Set("Authorization", "Bearer "+held)
-	recorder := httptest.NewRecorder()
-	server.Handler().ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"name":"mason"`) {
-		t.Fatalf("the token the browser holds: %d %s, want it to sign in as mason", recorder.Code, recorder.Body.String())
 	}
 }

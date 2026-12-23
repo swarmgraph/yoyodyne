@@ -146,39 +146,6 @@ test("a document's name links to its own page, which shows that one document", a
   await expect(page.locator("#document-text")).toContainText("Every branch opens and closes with a caret.");
 });
 
-// The page for one document links to its parent near the top, above both
-// views, and the link opens the parent in this same page; the overview, which
-// has no parent, says so in words instead.
-test("the page for one document links to its parent, and the overview says it has none", async ({ page }) => {
-  await openSample(page, "documents", "/documents/documents-pass");
-  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-  const parent = page.locator("#document-parent");
-  await expect(parent).toHaveText("Part of: Dashboard");
-  await expect(parent).toHaveAttribute("data-parent", "linked");
-  const link = parent.getByRole("link", { name: "Dashboard", exact: true });
-  await expect(link).toHaveAttribute("href", "/documents/dashboard");
-  expect(await link.getAttribute("target")).toBeNull();
-  // It is there whichever view is showing.
-  await page.locator("#view-raw").click();
-  await expect(link).toBeVisible();
-
-  // Following it opens the part description in this same viewer, and it in
-  // turn links to the overview.
-  await link.click();
-  await page.waitForURL((url) => url.pathname === "/documents/dashboard");
-  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-  await expect(page.locator("#document-title")).toHaveText("Dashboard");
-  const overview = parent.getByRole("link", { name: "Yoyodyne", exact: true });
-  await expect(overview).toHaveAttribute("href", "/documents/overview");
-
-  await overview.click();
-  await page.waitForURL((url) => url.pathname === "/documents/overview");
-  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-  await expect(parent).toHaveText("This is the overview, the top of the document tree, so it has no parent.");
-  await expect(parent).toHaveAttribute("data-parent", "none");
-  await expect(parent.getByRole("link")).toHaveCount(0);
-});
-
 test("an id that names no document gets the answer for a path the dashboard does not serve", async ({ page }) => {
   await openSample(page, "documents", "/documents/nobody-wrote-this");
   await expect(page.locator("#page")).toHaveAttribute("data-state", "error");

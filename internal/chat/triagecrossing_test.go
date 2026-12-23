@@ -344,7 +344,7 @@ func TestTheContractStatesTheCrossingBoundTheStoreEnforces(t *testing.T) {
 	// the number agreeing with the guard buys nothing if the role never sees it.
 	prompt := SystemPrompt(domain.RoleDevelopmentManager, Admission{}, nil, hostilePersona)
 	for _, required := range []string{
-		`"decision":"repair|rerun|rescope|rearm|wait|escalate|stop|proceed|retire-raise|retire-kept-change|start|cause-cleared|repair-from-feedback|cross|give-back-claim|leave-claim-spent"`,
+		`"decision":"repair|rerun|rescope|rearm|wait|escalate|stop|proceed|retire-raise|retire-kept-change|start|repair-from-feedback|cross|give-back-claim|leave-claim-spent"`,
 		maxDelegatedCapCrossingsText + " times per item",
 		"a crossing without one is refused outright",
 		"escalate to the Lead Product Manager",

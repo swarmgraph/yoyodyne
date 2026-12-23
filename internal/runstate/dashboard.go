@@ -54,8 +54,8 @@ const (
 	dashboardInstancesFolder = "instances"
 	dashboardStartFile       = "supervised.json"
 	dashboardStartsFolder    = "starts"
-	// DashboardTokenFile is the generated token's file name in the dashboard's
-	// folder under the services folder.
+	// DashboardTokenFile is the generated token's file name in the dashboard
+	// directory.
 	DashboardTokenFile = "token"
 )
 
@@ -211,11 +211,9 @@ func (s *DashboardStore) Directory() string {
 }
 
 // TokenPath is the generated token's file, for a message to name. It is the
-// path and never the value. It is in the dashboard's folder under the
-// harness's services folder, beside the file-stored tokens (secretfile.go),
-// and never beside the dashboard's records, which every session can read.
+// path and never the value.
 func (s *DashboardStore) TokenPath() string {
-	return s.SecretPath(DashboardTokenFile)
+	return filepath.Join(s.Directory(), DashboardTokenFile)
 }
 
 func (s *DashboardStore) within() string {
@@ -620,8 +618,8 @@ type DashboardTokenReceipt struct {
 }
 
 // PublishToken writes the generated token into the token file: a new file
-// created exclusively in the dashboard's folder under the services folder,
-// flushed, renamed over `token`, and the folder flushed, so a reader sees the old token or the
+// created exclusively in the dashboard directory, flushed, renamed over
+// `token`, and the directory flushed, so a reader sees the old token or the
 // new one and never part of one. An existing file that is a link, is not a
 // regular file, is another user's, or is readable beyond its owner is refused
 // and left as it is.
@@ -629,7 +627,7 @@ func (s *DashboardStore) PublishToken(token string) (DashboardTokenReceipt, erro
 	if strings.TrimSpace(token) == "" || strings.ContainsAny(token, "\r\n") {
 		return DashboardTokenReceipt{}, errors.New("a dashboard token is one line, and this is not")
 	}
-	directory, err := s.openSecrets()
+	directory, err := s.open()
 	if err != nil {
 		return DashboardTokenReceipt{}, err
 	}
@@ -645,7 +643,7 @@ func (s *DashboardStore) PublishToken(token string) (DashboardTokenReceipt, erro
 		return DashboardTokenReceipt{}, fmt.Errorf("write the token file %s: %w", s.TokenPath(), err)
 	}
 	if err := directory.Sync(); err != nil {
-		return DashboardTokenReceipt{}, fmt.Errorf("flush the folder %s: %w", s.SecretsDirectory(), err)
+		return DashboardTokenReceipt{}, fmt.Errorf("flush the dashboard directory %s: %w", s.Directory(), err)
 	}
 	info, err := directory.Lstat(DashboardTokenFile)
 	if err != nil {
@@ -663,7 +661,7 @@ var ErrNoDashboardToken = errors.New("no dashboard token is published")
 
 // ReadToken reads the published token, under the same checks as the write.
 func (s *DashboardStore) ReadToken() (string, error) {
-	directory, err := s.existingSecrets()
+	directory, err := s.existing()
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("%w at %s", ErrNoDashboardToken, s.TokenPath())
 	}
@@ -698,7 +696,7 @@ func (s *DashboardStore) WithdrawToken(receipt DashboardTokenReceipt) error {
 	if receipt.info == nil {
 		return nil
 	}
-	directory, err := s.existingSecrets()
+	directory, err := s.existing()
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

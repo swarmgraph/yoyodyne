@@ -167,8 +167,10 @@ func TestReconcileSettlesAStoppedRunNothingContinued(t *testing.T) {
 	// 2026-09-20 were found in.
 	tracker.Item.Status = "in_progress"
 
-	docket := testharness.NewStoreDocket(t)
-	docketer := testharness.DocketerOverStore(docket, store, firstPipeline.Config)
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewDocketStore() error = %v", err)
+	}
 	// The grace has passed and nothing continued the run. The clock is the
 	// sweep's own rather than a shortened grace, so what is tested is the default
 	// the operator gets.
@@ -177,7 +179,7 @@ func TestReconcileSettlesAStoppedRunNothingContinued(t *testing.T) {
 		Tracker:   tracker,
 		Worktrees: testharness.NewObserver(t, repository, worktreeRoot),
 		Store:     store,
-		Docket:    docketer,
+		Docket:    testharness.DocketerOverStore(docket, store, firstPipeline.Config),
 		Clock:     later,
 	}
 	results, err := reconciler.Reconcile(context.Background())
@@ -264,14 +266,11 @@ func TestReconcileSettlesAStoppedRunNothingContinued(t *testing.T) {
 	}
 
 	// And the stoppage is on the docket, carrying the environmental account, so a
-	// repair-continue decided about it has something to carry out against. It is
-	// listed from the run's record, and what she reads is the build, which joins
-	// what the repository holds of the change.
-	built, err := docketer.Build()
+	// repair-continue decided about it has something to carry out against.
+	entries, err := docket.List()
 	if err != nil {
-		t.Fatalf("Build() error = %v", err)
+		t.Fatalf("List() error = %v", err)
 	}
-	entries := built.Entries
 	if len(entries) != 1 || entries[0].RunID != paused.RunID || entries[0].Class != triage.ClassStoppedRun || entries[0].Closed != nil {
 		t.Fatalf("docket = %#v, want the vanished run docketed as a stopped run nobody has decided about", entries)
 	}
@@ -363,18 +362,13 @@ func TestARepairContinueCarriesOutOnARunTheSweepSettledForAVanishedProcess(t *te
 	}
 	tracker.Item.Status = "in_progress"
 
-	docket := testharness.NewStoreDocket(t)
-	// The docket writes its line on the sweep's clock, as it does in the harness,
-	// where both read the one clock.
-	sweepClock := &testharness.PausingClock{Instant: stopped.UpdatedAt.Add(orchestrator.DefaultVanishedGrace)}
-	docketer := testharness.DocketerOverStore(docket, store, pipeline.Config)
-	docketer.Clock = sweepClock
+	docket := &testharness.MemoryDocket{}
 	reconciler := orchestrator.Reconciler{
 		Tracker:   tracker,
 		Worktrees: testharness.NewObserver(t, repository, worktreeRoot),
 		Store:     store,
-		Docket:    docketer,
-		Clock:     sweepClock,
+		Docket:    testharness.DocketerOverStore(docket, store, pipeline.Config),
+		Clock:     &testharness.PausingClock{Instant: stopped.UpdatedAt.Add(orchestrator.DefaultVanishedGrace)},
 	}
 	results, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -383,8 +377,8 @@ func TestARepairContinueCarriesOutOnARunTheSweepSettledForAVanishedProcess(t *te
 	if len(results) != 1 || results[0].Action != orchestrator.ActionBlocked {
 		t.Fatalf("reconciliation = %#v, want the vanished run settled as blocked", results)
 	}
-	if len(docket.Entries()) != 1 || docket.Entries()[0].Check == nil || docket.Entries()[0].Environmental == nil {
-		t.Fatalf("docket = %#v, want the stoppage docketed with the failing check and the vanished process on it", docket.Entries())
+	if len(docket.Entries) != 1 || docket.Entries[0].Check == nil || docket.Entries[0].Environmental == nil {
+		t.Fatalf("docket = %#v, want the stoppage docketed with the failing check and the vanished process on it", docket.Entries)
 	}
 
 	// The development manager decides repair-continue about the docketed

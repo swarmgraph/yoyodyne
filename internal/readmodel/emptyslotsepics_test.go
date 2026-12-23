@@ -391,8 +391,7 @@ func TestNoListCallsAnIdleSessionAStallWhileNothingInTheNamedEpicsIsReady(t *tes
 }
 
 // A member ready beside the idle session is a real stall, and every list that
-// can name one still names it, counting the ready member alone: the ready work
-// outside the epic is said as held by epic mode, whatever stops the choosing.
+// can name one still names it.
 func TestAnIdleSessionBesideAReadyMemberIsStillAStallOnEveryList(t *testing.T) {
 	t.Parallel()
 
@@ -403,7 +402,7 @@ func TestAnIdleSessionBesideAReadyMemberIsStillAStallOnEveryList(t *testing.T) {
 	said := stallSaid(standing)
 	for list, want := range map[string]string{
 		"not startable":        "[stalled]: the watch session watch-1 has found nothing it can start",
-		"not startable groups": "[stalled] 1 is ready and nothing is choosing work: the watch session watch-1 has found nothing it can start",
+		"not startable groups": "[stalled] 2 are ready and nothing is choosing work: the watch session watch-1 has found nothing it can start",
 		"needs a human":        "[stall] ",
 		"problems":             "[stalled stall] ",
 		"status":               "is a stall rather than a rest",
@@ -413,15 +412,8 @@ func TestAnIdleSessionBesideAReadyMemberIsStillAStallOnEveryList(t *testing.T) {
 		}
 	}
 	for _, refused := range standing.NotStartable {
-		switch refused.WorkItemID {
-		case stateOther:
-			if refused.Kind != backlog.HeldOutsideEpics || !strings.Contains(refused.Reason, outsideNamedEpics) {
-				t.Errorf("%s is %+v, want it held by epic mode beside the ready member", stateOther, refused)
-			}
-		case stateTwo:
-			if refused.Kind != backlog.HeldByStall {
-				t.Errorf("%s is %+v, want the ready member on the stall's line", stateTwo, refused)
-			}
+		if refused.Kind == backlog.HeldOutsideEpics {
+			t.Errorf("NotStartable = %+v, want nothing said as held by epic mode beside a ready member", standing.NotStartable)
 		}
 	}
 }

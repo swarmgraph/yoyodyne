@@ -83,11 +83,6 @@ const (
 	// covers: the quick check after a landing (internal/doccheck), which
 	// belongs to no run, conversation, or exchange either.
 	SpendPhaseDocumentUpkeep SpendPhase = "document-upkeep"
-	// SpendPhaseMessageReader is one reading of a message a scheduled intake
-	// query returned, by the message reader: a session the harness starts that
-	// is no role, so its line names no role
-	// (docs/designs/scheduled-message-intake.md, section 3).
-	SpendPhaseMessageReader SpendPhase = "message-reader"
 )
 
 // SpendPhases lists every phase there is, in the order a refusal names them.
@@ -99,7 +94,6 @@ func SpendPhases() []SpendPhase {
 		SpendPhaseConversation,
 		SpendPhaseExchange,
 		SpendPhaseDocumentUpkeep,
-		SpendPhaseMessageReader,
 	}
 }
 
@@ -231,9 +225,6 @@ type Spend struct {
 	// DocumentCheckID names one quick check of a document after a landing,
 	// which the record of document checks names too (internal/doccheck).
 	DocumentCheckID string `json:"document_check_id,omitempty"`
-	// IntakeReadingID names one reading of an intake message by the message
-	// reader, which the intake record names too (internal/intake).
-	IntakeReadingID string `json:"intake_reading_id,omitempty"`
 	// Conflict says whether a run's invocation was made for a hand-back of its
 	// change because it no longer merged, and ConflictHandback names the one it
 	// was (conflicthandback.go). Conflict is empty on a line written before this
@@ -418,13 +409,7 @@ func (s Spend) Validate() error {
 	if s.At.IsZero() {
 		problems = append(problems, errors.New("at is required"))
 	}
-	switch {
-	case s.Phase == SpendPhaseMessageReader:
-		// The message reader is a session the harness starts, not a role.
-		if s.Role != "" {
-			problems = append(problems, fmt.Errorf("the message reader is no role, so its line names none, not %q", s.Role))
-		}
-	case !s.Role.Valid():
+	if !s.Role.Valid() {
 		problems = append(problems, fmt.Errorf("role %q is not one of the harness's roles", s.Role))
 	}
 	if s.Agent != "" {
@@ -476,16 +461,13 @@ func (s Spend) Validate() error {
 // two is a spend that would be counted twice by whoever reads it by either.
 func (s Spend) subjectProblem() error {
 	named := 0
-	for _, id := range []string{s.RunID, s.ConversationID, s.SideStreamID, s.ExchangeID, s.BranchReviewID, s.DocumentCheckID, s.IntakeReadingID} {
+	for _, id := range []string{s.RunID, s.ConversationID, s.SideStreamID, s.ExchangeID, s.BranchReviewID, s.DocumentCheckID} {
 		if strings.TrimSpace(id) != "" {
 			named++
 		}
 	}
 	if named != 1 {
-		return errors.New("a spend names exactly one of run_id, conversation_id, side_stream_id, exchange_id, branch_review_id, document_check_id, and intake_reading_id")
-	}
-	if (strings.TrimSpace(s.IntakeReadingID) != "") != (s.Phase == SpendPhaseMessageReader) {
-		return errors.New("a reading of an intake message, and nothing else, is spent by the message reader")
+		return errors.New("a spend names exactly one of run_id, conversation_id, side_stream_id, exchange_id, branch_review_id, and document_check_id")
 	}
 	// A work item belongs to a run and to nothing else: an invocation with no run
 	// behind it served no assigned work, and saying it did would put money on an

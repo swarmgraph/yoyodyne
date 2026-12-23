@@ -15,22 +15,16 @@ covers:
     - internal/orchestrator/passedover.go
     - internal/orchestrator/repeatleave.go
     - internal/orchestrator/standingrulings.go
-checked_at: a43d56d5c2655444dce2d6fd10a0662e2bd50b49
+checked_at: 180fbebeceb73cb540126a27e59bc37e33f09f4a
 built: built
 parent: status-and-factory-health
 status: active
-revision: 2
+revision: 1
 changed:
-    action: amended
+    action: created
     by: architect
-    at: 2026-12-22T23:33:02.783692Z
-    reason: The guide to reading every factory on this machine has landed at docs/guides/reading-every-factory.md and carries this section word for word, so the section here becomes a pointer with a real link down to it. This frees about 2 KB of a guide that sits at its size limit, so the view of every factory's document tree (yoyodyne-00q5b) has room, and it gives this parent guide its line to its new child. The earlier revision was refused because it pointed to that guide before it existed on main; it exists now. The heading is kept. The section on director waiting is cut the same way in the next revision.
-approved:
-    policy: approvals.designs
-    revision: 2
-    by: harness
-    at: 2026-12-22T23:33:02.783692Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6640, for document-6640.1 under the automatic approval policy
+    at: 2026-12-13T18:00:00Z
+    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the section 'Where things stand, in five answers: the summary', and of 'Where the harness stands: the four lines' its opening, its example, the paragraph on how work items are named, and the whole Running line, are moved as they were, with only their relative links fixed for the new folder and this opening paragraph added."
 ---
 # Reading where things stand: the summary and the running line
 
@@ -349,15 +343,7 @@ has the rule.
   epics is said as held by epic mode, in the words this line uses. Your pause
   is already said on each of them as your hold, never as the harness's. Where
   a member nothing refuses is ready and the session chooses nothing, every one
-  of them still says it is a stall, counting that member alone.
-
-  Ready work outside every open epic is never counted on a stall's line, while
-  epic mode is on, whatever stopped the choosing: it never starts until you add
-  it or turn epic mode off, so it is said as held by epic mode, as one group of
-  nobody's, beside whatever stall the members meet. That needs only the record
-  of the epics you named and the members they hold, so a run going, or a part
-  of the reading that could not be read, such as one record, does not put that
-  work back on the stall's line.
+  of them still says it is a stall.
 
   A member waiting on a step of a role that was woken for it until its passes
   ran out, so that no pass starts for it again, waits on nobody who will move
@@ -368,21 +354,6 @@ has the rule.
   step is listed under its role on the needs line of `yoyo status` and among
   the stalled problems on the dashboard, as an `epic-step-not-taken` entry,
   with `yoyo epic send-back` named where the work moved up from another role.
-
-  Where every unfinished member of an open epic is parked, or waits through
-  blocking links only on parked items, and every other open epic is held the
-  same way or waits only on you, the epics' work moves only when the Lead
-  Product Manager releases one. Once developer slots have had nothing to start
-  for `execution.goal_review_idle_after` (30 minutes unless set), the factory
-  has stalled: the line says so in place of "not a problem", naming each
-  parked item by title and identifier with its parking reason, when it was
-  parked, how many members wait on it, and any item the reason names that has
-  closed since. The same stall is a `factory stalled on parked work` entry for
-  the Lead Product Manager on the needs line and among the stalled problems on
-  the dashboard, and her pass is woken for it. It clears at the first reading
-  after a developer run starts or the parked items are released. Parked work
-  that also waits on a step only a person can take is no stall; the line says
-  that step is the person's to take first.
 
   ```text
   Running (1 of 3 developer slots taken: 1 developing):
@@ -518,14 +489,7 @@ has the rule.
   limit once its process is gone, and is never reported over the session that
   replaced it, while a session still running past that limit is reported,
   named. With no session holding the lock the reason is no watch session
-  running, naming the last one and saying it never recorded stopping. Where the
-  lock cannot say which session holds it, or the session holding it has not
-  written its first line yet, as in the moment a session restarting onto a new
-  build hands the watch to the one replacing it, a session that never recorded
-  stopping and that a later session followed is still read as stopped: only one
-  session can hold the watch, so only the latest is spoken of. Then the reason
-  is the restart, and the ready work it holds is said as `held while the watch
-  session restarts onto a new build`, never as work nothing is choosing. The
+  running, naming the last one and saying it never recorded stopping. The
   session line above the runs reads the same way: it names the running
   session, `the session choosing work, watch-…, is idle as of …`, or says
   `no watch session is running; the last one, watch-…, stopped as of …` when
@@ -571,15 +535,12 @@ has the rule.
   the reason — the operator for his own hold or a target branch that diverged,
   the harness for a session that is not running, the development manager or the
   harness for a hold the brake placed and the Lead Product Manager once it is
-  escalated, nobody for a usage window; a session restarting onto a new build
-  is said as `held while the watch session restarts onto a new build`). While
-  epic mode is on, that group counts members of the named epics only: the work
-  outside the epics is counted last, as held by epic mode and nobody's, saying
-  `nothing outside the epics you named starts while epic mode is on`. Where,
-  besides, nothing in the epics you named may start, a watch session idle then
-  has nothing it may start, so the group is not said at all. A member its
-  epic's budget refuses is counted as held by the budget you set on it, naming
-  `yoyo epic budget`; the work outside the epics says `nothing in the epics
+  escalated, nobody for a usage window), except while epic mode is on and
+  nothing in the epics you named may start: a watch session idle then has
+  nothing it may start, so the ready work it passes over is counted near the
+  end and nobody's. A member its epic's budget refuses is counted as held by
+  the budget you set on it, naming `yoyo epic budget`; the work outside the
+  epics is counted last, as held by epic mode, saying `nothing in the epics
   you named is ready to start, and while epic mode is on nothing outside them
   starts`, or, where a ready member is held by a limit you set, `every member
   of the epics you named that is ready is held by a limit you set`; and the
@@ -825,25 +786,3 @@ items each count counts, by id and title, in the Lead Product Manager's order �
 the page's pop-up on a grouping lists what the figure counted rather than a
 list assembled from the other lines — and both are absent, like the refusals,
 where the queue could not be read.
-
-`standing_brief`, beside `standing`, is the four lines in brief, as a message
-nobody asked for carries them: each line's head and counts, without the
-entries under it. It is rendered by the build that answered, so a reader
-running another build — `yoyo director status`, which reads every factory on
-the machine — shows a factory's lines exactly as that factory prints them
-rather than rendering its fields with code of its own. It is absent where
-`standing` is.
-
-## Every factory on this machine: `yoyo director status`
-
-Where one machine runs several factories, `yoyo director status` shows the state of each one, and `yoyo director start` and `yoyo director stop` run the watch that tells you when one stops and when it is working again. They are described in full, with `yoyo director waiting`, which lists the decisions waiting on you across every factory, in [reading every factory on this machine](reading-every-factory.md).
-
-## Every decision waiting on you: `yoyo director waiting`
-
-`yoyo director waiting` lists, factory by factory, every entry its own status
-puts under `standing.needs_human`: what it is, why it is yours in the
-factory's own words, or which role it waits on, and the command that takes it
-in that factory. A factory whose list could not be read says so. The director
-takes no decision itself. When the decisions a factory lists as yours grow,
-the watch tells you once, such as
-`calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.

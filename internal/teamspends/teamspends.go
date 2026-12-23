@@ -46,25 +46,6 @@ const maxAttempts = 5
 // returnedBudget is the budget a record names when it gives back a review round.
 const returnedBudget = runstate.TriageReviewRoundBudget + " returned"
 
-// returnedRerunBudget is the budget a record names when it gives back the re-run
-// allowance of a re-run decision a later decision replaced before anything
-// started it (runstate's settleReplacedRerun). A build from before it was
-// written counts no such record, so on that build the item reads one re-run
-// higher than the team spent, which refuses sooner rather than later.
-const returnedRerunBudget = runstate.TriageRerunBudget + " returned"
-
-// recordedBudget is the budget a spend's record names: the budget itself, or
-// what giving one back is recorded as.
-func recordedBudget(spend runstate.SharedSpend) string {
-	if !spend.Return {
-		return spend.Budget
-	}
-	if spend.Budget == runstate.TriageRerunBudget {
-		return returnedRerunBudget
-	}
-	return returnedBudget
-}
-
 // Remote is the records repository (*gitworktree.RecordsRepository).
 type Remote interface {
 	Fetch(ctx context.Context) (string, error)
@@ -157,8 +138,11 @@ func slug(budget string) string {
 // path names one spend. A review round is named by the attempt it judged, so
 // the same round recorded twice is one file; every other spend is its own.
 func (s Spender) path(workItemID string, spend runstate.SharedSpend, at time.Time) (string, error) {
-	budget := recordedBudget(spend)
-	if budget == runstate.TriageReviewRoundBudget || budget == returnedBudget || budget == returnedRerunBudget {
+	budget := spend.Budget
+	if spend.Return {
+		budget = returnedBudget
+	}
+	if budget == runstate.TriageReviewRoundBudget || budget == returnedBudget {
 		sum := sha256.Sum256([]byte(budget + "\x00" + spend.Key))
 		return directory(workItemID) + slug(budget) + "-" + hex.EncodeToString(sum[:])[:24] + ".json", nil
 	}
@@ -207,7 +191,7 @@ func (s Spender) count(ctx context.Context, remote Remote, commit string, paths 
 	if err != nil {
 		return runstate.SharedSpendCounts{}, err
 	}
-	returned, returnedReruns := 0, 0
+	returned := 0
 	for _, path := range wanted {
 		var record Record
 		if err := json.Unmarshal(contents[path], &record); err != nil || record.SchemaVersion != SchemaVersion || record.WorkItem != workItemID {
@@ -225,8 +209,6 @@ func (s Spender) count(ctx context.Context, remote Remote, commit string, paths 
 			counts.ReviewRounds++
 		case returnedBudget:
 			returned++
-		case returnedRerunBudget:
-			returnedReruns++
 		case runstate.TriageMergeRearmBudget:
 			if strings.TrimSpace(record.Key) == "" {
 				continue
@@ -238,7 +220,6 @@ func (s Spender) count(ctx context.Context, remote Remote, commit string, paths 
 		}
 	}
 	counts.ReviewRounds = max(counts.ReviewRounds-returned, 0)
-	counts.Reruns = max(counts.Reruns-returnedReruns, 0)
 	return counts, nil
 }
 
@@ -299,7 +280,10 @@ func (s Spender) Spend(ctx context.Context, workItemID string, spend runstate.Sh
 			// A round recorded already is on the remote, which is all a spend waits for.
 			return nil
 		}
-		budget := recordedBudget(spend)
+		budget := spend.Budget
+		if spend.Return {
+			budget = returnedBudget
+		}
 		encoded, err := encode(Record{WorkItem: workItemID, Budget: budget, Run: spend.Run, Key: spend.Key, Factory: s.factory(ctx), At: at.UTC()})
 		if err != nil {
 			return err

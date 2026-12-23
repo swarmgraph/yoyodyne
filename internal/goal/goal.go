@@ -91,14 +91,12 @@
 package goal
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
@@ -109,17 +107,12 @@ import (
 // leave every attributed item reading as one that names no goal.
 const AttributionPrefix = "Goal served:"
 
-// MaxStatementBytes bounds a goal named by its words. A goal is a sentence
-// rather than a title, so it is generous; it is bounded at all because the
-// fields a goal is named in on a work item, a proposal or a concern are bounded.
-//
-// It binds only a goal that carries no identity. A goal with one is named by the
-// identity, which MaxIdentityBytes keeps short, so the length of its words
-// stops nobody naming it, and it is read whatever that length. A goal with no
-// identity can be named only by its words, so one longer than this is reported
-// rather than collected — collecting it would offer an attribution refused
-// every time it is used — and a goals document stating one is refused when it is
-// written (CheckDocument).
+// MaxStatementBytes bounds one goal statement. A goal is a sentence rather than
+// a title, so it is generous; it is bounded at all because whatever a goals
+// document states has to be nameable on a work item, and the field it is named
+// in is bounded. A statement longer than this is reported rather than collected,
+// because collecting a goal nothing can name would offer an attribution that is
+// refused every time it is used.
 const MaxStatementBytes = 400
 
 // maxGoalsPerDocument bounds how many goals are read from one document. A goals
@@ -644,11 +637,19 @@ func Collect(repositoryRoot string, artifacts artifact.Set) Set {
 			continue
 		}
 		for _, entry := range stated {
-			identity, statement := SplitIdentity(entry.statement)
-			if reason := unnameable(identity, entry.statement); reason != "" {
-				set.Problems = append(set.Problems, Problem{Path: recorded.Path, Reason: reason})
+			// The bound is applied to the entry as the document writes it, identifier
+			// and all, because that is what a work item has to be able to name: the
+			// identifier travels with the words onto the item, so a goal whose entry
+			// is too long to record is too long whichever part of it is at fault.
+			if len(entry.statement) > MaxStatementBytes {
+				set.Problems = append(set.Problems, Problem{
+					Path: recorded.Path,
+					Reason: fmt.Sprintf("a goal it states is %d bytes, limit is %d; work cannot name a goal that long, so it is not one work can be attributed to",
+						len(entry.statement), MaxStatementBytes),
+				})
 				continue
 			}
+			identity, statement := SplitIdentity(entry.statement)
 			set.Goals = append(set.Goals, Goal{
 				Identity:   identity,
 				Statement:  statement,
@@ -697,57 +698,6 @@ func Collect(repositoryRoot string, artifacts artifact.Set) Set {
 	set.LinkProblems = linkProblems(set.Goals, set.BriefGoals, brief, briefInForce, briefUnreadable)
 	set.IdentityProblems = identityProblems(set.Goals)
 	return set
-}
-
-// unnameable says why work could not name a goal a document states, and is
-// empty for one it can. Only a goal with no identity can be unnameable: it is
-// named by its words, and words over MaxStatementBytes do not fit where a goal
-// is named. A goal with an identity is named by that, whatever its words run to.
-func unnameable(identity, entry string) string {
-	if identity != "" || len(entry) <= MaxStatementBytes {
-		return ""
-	}
-	return fmt.Sprintf("a goal it states (%q) is %d bytes and carries no identity, limit is %d; work names a goal with no identity by its words and cannot name one that long, so it is not one work can be attributed to — give it an identity in square brackets at the start of its entry, or shorten it",
-		preview(entry), len(entry), MaxStatementBytes)
-}
-
-// preview is the opening of a goal's words, enough for a reader to find the
-// entry in the file without the message carrying the whole of it.
-func preview(statement string) string {
-	const limit = 80
-	if len(statement) <= limit {
-		return statement
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(statement[cut]) {
-		cut--
-	}
-	return statement[:cut] + "..."
-}
-
-// CheckDocument refuses a goals document body that states a goal work could
-// not name, saying which goal and why. It is run on every write of a goals
-// document (artifact.RegisterBodyCheck), so such a goal is refused when it is
-// written rather than found afterwards by `yoyo goals check`, when the operator
-// may already have approved the words. A body stating no goals at all is not
-// refused here: that is reported where the goals are read, as it always was.
-func CheckDocument(body string) error {
-	stated, _ := statements(body)
-	var problems []error
-	for _, entry := range stated {
-		identity, _ := SplitIdentity(entry.statement)
-		if reason := unnameable(identity, entry.statement); reason != "" {
-			problems = append(problems, errors.New(reason))
-		}
-	}
-	return errors.Join(problems...)
-}
-
-// The artifact store runs CheckDocument on every goals document it writes. It
-// is registered from here because this package owns how a goals document is
-// read, and the artifact package, which this one imports, cannot import it.
-func init() {
-	artifact.RegisterBodyCheck(artifact.KindGoals, CheckDocument)
 }
 
 // identityProblems reports every identifier more than one goal in force carries.

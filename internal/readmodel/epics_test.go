@@ -95,7 +95,7 @@ func TestStatusSaysTheModeTheEpicsAndEachProblem(t *testing.T) {
 	t.Parallel()
 	_, sources := epicFixture(t)
 	want := fmt.Sprintf(`Mode: epic mode; only work in the epics you named starts
-  Open epic: Epic mode (yoyodyne-ep) — 4 members, 3 open: 1 done, 1 running, 1 ready, 1 waiting
+  Open epic: Epic mode (yoyodyne-ep) — 4 members: 1 done, 1 running, 1 ready, 1 waiting
     Working
     Waiting on the Lead Product Manager: Keep the record (yoyodyne-ep.1) was closed without its change having landed: admit it again, have it replaced, or ask the operator to take it out (yoyo epic remove yoyodyne-ep yoyodyne-ep.1 --words <text>)
     Say the mode (yoyodyne-ep.4) waits for Read the file (yoyodyne-dep), which is not in this epic.
@@ -106,7 +106,7 @@ func TestStatusSaysTheModeTheEpicsAndEachProblem(t *testing.T) {
   Role passes not started: 2, since %[1]s
   Documents kept waiting for the epics: none
   The review of unmet goals: may not start; the review of unmet goals does not start while the factory works only on the epics the operator named
-  Reading outside messages for work: may start
+  Reading outside messages for work: may not start; outside messages are not read for work while the factory works only on the epics the operator named
   Rename the flag (yoyodyne-stop) has stopped before its next step because it is not in an epic you named. Its work is kept.
   Say the mode (yoyodyne-ep.4) waits for Read the file (yoyodyne-dep), which is not in an epic you named. To add it: yoyo epic add yoyodyne-ep yoyodyne-dep
   Not started: Tidy the log (yoyodyne-out), by the scheduler pulling ready work (refused since %[1]s, last at %[1]s: it is not in an open epic the operator named). To add it: yoyo epic add yoyodyne-ep yoyodyne-out
@@ -170,60 +170,7 @@ func TestEpicModeOffSaysOnlyTheMode(t *testing.T) {
 	if _, err := operatorOf(t, root).TurnOff(); err != nil {
 		t.Fatal(err)
 	}
-	if got := ReadStanding(context.Background(), sources).RenderEpics(); got != "Mode: goal mode; epic mode is off, so the factory works the whole backlog in priority order\n" {
-		t.Fatalf("RenderEpics() = %q", got)
-	}
-}
-
-// The mode, each open epic's counts and its progress reach the JSON in the
-// words status prints them in, so the dashboard shows what status says.
-func TestTheModeAndEachOpenEpicAreSaidInStatusWords(t *testing.T) {
-	t.Parallel()
-	root, sources := epicFixture(t)
-	standing := ReadStanding(context.Background(), sources)
-	says := standing.RenderEpics()
-	epics := standing.Epics
-	if epics.ModeSays != "epic mode; only work in the epics you named starts" || !strings.HasPrefix(says, "Mode: "+epics.ModeSays+"\n") {
-		t.Fatalf("ModeSays = %q, status says\n%s", epics.ModeSays, says)
-	}
-	if len(epics.Open) != 1 {
-		t.Fatalf("Open = %+v, want the one open epic", epics.Open)
-	}
-	open := epics.Open[0]
-	if open.OpenMembers != 3 || open.MembersSays != "4 members, 3 open: 1 done, 1 running, 1 ready, 1 waiting" ||
-		!strings.Contains(says, "  Open epic: Epic mode (yoyodyne-ep) — "+open.MembersSays+"\n") {
-		t.Fatalf("open epic = %+v, status says\n%s", open, says)
-	}
-	if len(open.Progress) == 0 || open.Progress[0] != "Working" {
-		t.Fatalf("Progress = %q", open.Progress)
-	}
-	for _, line := range open.Progress {
-		if !strings.Contains(says, "    "+line+"\n") {
-			t.Errorf("progress line %q is not a line status prints under the epic:\n%s", line, says)
-		}
-	}
-	// Once the epic ends, epic mode says no epic is open, in status's words.
-	if _, err := operatorOf(t, root).End("yoyodyne-ep", "", moment); err != nil {
-		t.Fatal(err)
-	}
-	standing = ReadStanding(context.Background(), sources)
-	if epics := standing.Epics; len(epics.Open) != 0 || epics.NoneOpenSays != "Every epic you named has ended." || !strings.Contains(standing.RenderEpics(), "  "+epics.NoneOpenSays+"\n") {
-		t.Fatalf("with every epic ended, Epics = %+v", epics)
-	}
-}
-
-// A product that never named an epic is in goal mode, and status says so as it
-// does for one that turned epic mode off.
-func TestAProductThatNeverNamedAnEpicSaysGoalMode(t *testing.T) {
-	t.Parallel()
-	sources := quietSources()
-	sources.Epics = NewEpicRecords(t.TempDir(), "yoyodyne")
-	standing := ReadStanding(context.Background(), sources)
-	want := "goal mode; epic mode is off, so the factory works the whole backlog in priority order"
-	if standing.Epics == nil || standing.Epics.ModeSays != want || len(standing.Epics.Open) != 0 {
-		t.Fatalf("Epics = %+v, want goal mode named and no epic", standing.Epics)
-	}
-	if got := standing.RenderEpics(); got != "Mode: "+want+"\n" {
+	if got := ReadStanding(context.Background(), sources).RenderEpics(); got != "Mode: goal mode; epic mode is off\n" {
 		t.Fatalf("RenderEpics() = %q", got)
 	}
 }
@@ -319,16 +266,15 @@ func TestStatusSaysEachRefusedDocumentOnce(t *testing.T) {
 	}
 }
 
-// Nothing is said of epics where nothing was wired to read them; a product with
-// no record of named epics says goal mode
-// (TestAProductThatNeverNamedAnEpicSaysGoalMode).
-func TestNothingIsSaidOfEpicsWhereNothingReadsThem(t *testing.T) {
+func TestNothingIsSaidOfEpicsWhereNoneWasNamed(t *testing.T) {
 	t.Parallel()
-	sources := quietSources()
-	sources.Epics = nil
-	standing := ReadStanding(context.Background(), sources)
-	if standing.Epics != nil || standing.RenderEpics() != "" {
-		t.Errorf("Epics = %+v, rendered %q", standing.Epics, standing.RenderEpics())
+	for name, records := range map[string]EpicRecords{"nothing wired": nil, "no file": NewEpicRecords(t.TempDir(), "yoyodyne")} {
+		sources := quietSources()
+		sources.Epics = records
+		standing := ReadStanding(context.Background(), sources)
+		if standing.Epics != nil || standing.RenderEpics() != "" {
+			t.Errorf("%s: Epics = %+v, rendered %q", name, standing.Epics, standing.RenderEpics())
+		}
 	}
 }
 

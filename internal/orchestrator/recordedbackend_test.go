@@ -57,7 +57,7 @@ func codexStoppedRun(t *testing.T) (repository, worktreeRoot string, store *runs
 // the repair continuer, continuing the run in the pipeline continuing builds.
 func carryOutRepair(t *testing.T, repository, worktreeRoot string, store *runstate.Store, tracker *orchestratortest.Tracker, stopped runstate.State, backends DeveloperBackends, continuing func() Pipeline) (RepairContinueResult, error) {
 	t.Helper()
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	if _, err := docketerOverStore(docket, store, continuing().Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}

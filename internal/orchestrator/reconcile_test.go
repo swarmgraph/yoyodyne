@@ -110,16 +110,13 @@ func TestARepairContinuesAFirstAttemptStallInItsOwnSession(t *testing.T) {
 	}
 	tracker.Item.Status = "in_progress"
 
-	docket := newStoreDocket(t)
-	// The docket writes its line on the sweep's clock, as it does in the harness,
-	// where both read the one clock.
-	sweepClock := &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)}
+	docket := &memoryDocket{}
 	reconciler := Reconciler{
 		Tracker:   tracker,
 		Worktrees: newObserver(t, repository, worktreeRoot),
 		Store:     store,
-		Docket:    docketerAt(docketerOverStore(docket, store, pipeline.Config), sweepClock),
-		Clock:     sweepClock,
+		Docket:    docketerOverStore(docket, store, pipeline.Config),
+		Clock:     &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)},
 	}
 	results, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -132,12 +129,10 @@ func TestARepairContinuesAFirstAttemptStallInItsOwnSession(t *testing.T) {
 	// The entry carries the fact the decision turns on: the session is there and
 	// can simply be carried on, and the continuation costs the item neither a
 	// round nor an attempt.
-	if len(docket.Entries()) != 1 {
-		t.Fatalf("docket = %#v, want the stalled run docketed once", docket.Entries())
+	if len(docket.entries) != 1 {
+		t.Fatalf("docket = %#v, want the stalled run docketed once", docket.entries)
 	}
-	// What she reads is the build, which joins whether the session can be
-	// carried on from what the repository holds.
-	entry := openEntryOf(t, docketerOverStore(docket, store, pipeline.Config), docket.Entries()[0].RunID)
+	entry := docket.entries[0]
 	if !entry.SessionResumable || entry.Artifacts.DeveloperSession != stopped.ProviderSessionID {
 		t.Fatalf("entry = %#v, want the preserved session named and reported resumable", entry)
 	}
@@ -269,16 +264,13 @@ func TestARepairContinuesAFirstAttemptStalledInItsReviewAtTheReview(t *testing.T
 	}
 	tracker.Item.Status = "in_progress"
 
-	docket := newStoreDocket(t)
-	// The docket writes its line on the sweep's clock, as it does in the harness,
-	// where both read the one clock.
-	sweepClock := &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)}
+	docket := &memoryDocket{}
 	reconciler := Reconciler{
 		Tracker:   tracker,
 		Worktrees: newObserver(t, repository, worktreeRoot),
 		Store:     store,
-		Docket:    docketerAt(docketerOverStore(docket, store, pipeline.Config), sweepClock),
-		Clock:     sweepClock,
+		Docket:    docketerOverStore(docket, store, pipeline.Config),
+		Clock:     &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)},
 	}
 	results, err := reconciler.Reconcile(context.Background())
 	if err != nil {
@@ -298,12 +290,10 @@ func TestARepairContinuesAFirstAttemptStalledInItsReviewAtTheReview(t *testing.T
 	// The entry says the repair continues the run at its review. A first stall
 	// is the harness's to continue itself (yoyodyne-a0s), so the harness is the
 	// next mover; a repair she records first is what is carried out instead.
-	if len(docket.Entries()) != 1 {
-		t.Fatalf("docket = %#v, want the stalled review docketed once", docket.Entries())
+	if len(docket.entries) != 1 {
+		t.Fatalf("docket = %#v, want the stalled review docketed once", docket.entries)
 	}
-	// What she reads is the build, which joins whether the session can be
-	// carried on from what the repository holds.
-	entry := openEntryOf(t, docketerOverStore(docket, store, pipeline.Config), docket.Entries()[0].RunID)
+	entry := docket.entries[0]
 	if !entry.SessionResumable || entry.ResumesAt != string(runstate.PhaseReviewing) {
 		t.Fatalf("entry = %#v, want the stall reported resumable at the review", entry)
 	}
@@ -433,16 +423,13 @@ func TestARepairContinuesAFirstAttemptStalledAtItsChecksAtTheChecks(t *testing.T
 	}
 	tracker.Item.Status = "in_progress"
 
-	docket := newStoreDocket(t)
-	// The docket writes its line on the sweep's clock, as it does in the harness,
-	// where both read the one clock.
-	sweepClock := &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)}
+	docket := &memoryDocket{}
 	reconciler := Reconciler{
 		Tracker:   tracker,
 		Worktrees: newObserver(t, repository, worktreeRoot),
 		Store:     store,
-		Docket:    docketerAt(docketerOverStore(docket, store, pipeline.Config), sweepClock),
-		Clock:     sweepClock,
+		Docket:    docketerOverStore(docket, store, pipeline.Config),
+		Clock:     &pausingClock{now: stopped.UpdatedAt.Add(DefaultVanishedGrace)},
 	}
 	if results, err := reconciler.Reconcile(context.Background()); err != nil || len(results) != 1 || results[0].Action != ActionBlocked {
 		t.Fatalf("Reconcile() = %#v, %v, want the stall settled", results, err)
@@ -455,12 +442,10 @@ func TestARepairContinuesAFirstAttemptStalledAtItsChecksAtTheChecks(t *testing.T
 	if err := store.Save(settled); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	if len(docket.Entries()) != 1 {
-		t.Fatalf("docket = %#v, want the stall docketed once", docket.Entries())
+	if len(docket.entries) != 1 {
+		t.Fatalf("docket = %#v, want the stall docketed once", docket.entries)
 	}
-	// What she reads is the build, which joins whether the session can be
-	// carried on from what the repository holds.
-	entry := openEntryOf(t, docketerOverStore(docket, store, pipeline.Config), docket.Entries()[0].RunID)
+	entry := docket.entries[0]
 	entry.ResumesAt = resumesAtOf(settled)
 	if !entry.SessionResumable || entry.ResumesAt != string(runstate.PhaseChecking) {
 		t.Fatalf("entry = %#v, want the stall reported resumable at the checks", entry)

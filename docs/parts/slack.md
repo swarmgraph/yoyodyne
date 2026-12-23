@@ -93,8 +93,6 @@ The channel is a view of the records, never the record itself. Everything it say
 
 **The operators directly.** Messages about the harness itself being degraded also go to the operators as direct messages. Messages that are theirs to act on name them in the channel, so the workspace notifies them. A reply in a direct message is the answer to a decision the sink asked for there.
 
-**The intake record.** Where a scheduled intake query reserves its questions for the operator (`questions: person`), each open question is sent once to every operator as a direct message, never to a channel, holding the query, the sender, the rules that might apply, the source's link and one line of the AI reader's words marked as not checked. The ask is remembered in the same map as the asks about a stopped line, and a reply of `ignore` or `start <rule>` in its thread is recorded through the intake package, as `yoyo intake answer` records it (`intakequestion.go`).
-
 **The doctor check.** The process writes down what it is running as (its process number, channel, workspace and start time), so `yoyo doctor` can see it. It removes that note when it stops.
 
 **The processor-time record.** While it runs, the process reads its own processor time once a minute and keeps the readings under the product's state, so `yoyo status` can say its share of one core over the last ten minutes. The scheduler and the dashboard do the same.
@@ -125,7 +123,7 @@ The rest of the folder is covered but not yet described here. Going by the file 
 - supervision and launch, including the platform-specific launch code;
 - the queue of waiting messages and the shared pacing;
 - catching up after a long outage, and the feed that reads the durable records;
-- decisions asked in direct messages, questions about intake messages asked there, messages addressed to the app, and strangers;
+- decisions asked in direct messages, messages addressed to the app, and strangers;
 - the process's saved state, its heartbeat and its presence;
 - the notices for stalls, provider outages, failing tasks, operator interventions and suggested improvements;
 - the cache of work item titles.

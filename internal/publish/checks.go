@@ -689,14 +689,10 @@ func (g GitHub) DisableAutoMerge(ctx context.Context, number int) error {
 }
 
 // nothingArmed recognizes the forge saying a request has no queued merge to
-// withdraw. GitHub's GraphQL answer to disablePullRequestAutoMerge on a
-// request with none set is "Can't disable auto-merge for this pull request",
-// with a straight or a curly apostrophe.
+// withdraw.
 func nothingArmed(reason string) bool {
-	normalized := strings.ReplaceAll(normalizeAutoMerge(reason), "’", "'")
+	normalized := normalizeAutoMerge(reason)
 	return strings.Contains(normalized, "auto merge is not enabled for") ||
 		strings.Contains(normalized, "auto merge is not enabled on") ||
-		strings.Contains(normalized, "does not have auto merge") ||
-		strings.Contains(normalized, "can't disable auto merge for this pull request") ||
-		strings.Contains(normalized, "cannot disable auto merge for this pull request")
+		strings.Contains(normalized, "does not have auto merge")
 }

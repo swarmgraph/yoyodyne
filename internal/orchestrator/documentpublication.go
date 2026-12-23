@@ -917,7 +917,10 @@ func (p Pipeline) handOverDocument(ctx context.Context, docket *Docketer, record
 
 // documentStopSays is a stopped document run's reason in one line, never empty.
 func documentStopSays(state runstate.State) string {
-	return runstate.DocumentStopSays(state)
+	if said := strings.TrimSpace(runstate.StopReason(state.RecordedStopClass(), state.Failure)); said != "" {
+		return oneline.Fold(said, 600)
+	}
+	return fmt.Sprintf("it ended %s at its %s step and recorded no reason", state.Status, nonEmpty(string(state.Phase), "unrecorded"))
 }
 
 // publishDocumentAttempt starts or continues the run that makes one attempt,

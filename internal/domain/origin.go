@@ -26,9 +26,7 @@ const (
 	// manager's pass over its lane.
 	AskerSweep WorkItemAsker = "sweep"
 	// AskerHarness is work the harness filed itself, under a standing order, such
-	// as the item a red landing files for its own repair, or the item a message
-	// starts under an intake rule, which is the Lead Product Manager's standing
-	// decision to admit that kind of work (FromMessage).
+	// as the item a red landing files for its own repair.
 	AskerHarness WorkItemAsker = "harness"
 )
 
@@ -68,22 +66,6 @@ type WorkItemOrigin struct {
 	// operator's behalf whoever asked for it in the moment: a report or a sweep
 	// that admits work answering one is acting for the operator.
 	Directive string
-	// IntakeRule, IntakeRulesCommit and IntakeMessage say an item was started
-	// from a message a scheduled intake query recorded
-	// (docs/designs/scheduled-message-intake.md, section 5): the rule it was
-	// admitted under, the commit of the rules document that rule was read at,
-	// and the intake record's short number for the message. The three are set
-	// together or not at all, and only on work the harness filed itself. The
-	// number is what leaves the intake record in place of the message: none of
-	// the message's text or its source's identifier is ever written here.
-	IntakeRule        string
-	IntakeRulesCommit string
-	IntakeMessage     string
-}
-
-// FromMessage reports an item started from a message under an intake rule.
-func (o WorkItemOrigin) FromMessage() bool {
-	return strings.TrimSpace(o.IntakeMessage) != ""
 }
 
 // Trimmed is the origin with the space around each value taken off, which is
@@ -95,10 +77,6 @@ func (o WorkItemOrigin) Trimmed() WorkItemOrigin {
 		Report:     strings.TrimSpace(o.Report),
 		ReportedBy: AgentRole(strings.TrimSpace(string(o.ReportedBy))),
 		Directive:  strings.TrimSpace(o.Directive),
-
-		IntakeRule:        strings.TrimSpace(o.IntakeRule),
-		IntakeRulesCommit: strings.TrimSpace(o.IntakeRulesCommit),
-		IntakeMessage:     strings.TrimSpace(o.IntakeMessage),
 	}
 }
 
@@ -162,13 +140,6 @@ func (o WorkItemOrigin) Validate() error {
 	case o.Asker != AskerReport && (report || o.ReportedBy != ""):
 		problems = append(problems, fmt.Errorf("an origin asked for by %s names no report", o.Asker))
 	}
-	rule, commit, message := strings.TrimSpace(o.IntakeRule) != "", strings.TrimSpace(o.IntakeRulesCommit) != "", strings.TrimSpace(o.IntakeMessage) != ""
-	switch {
-	case (rule || commit || message) && !(rule && commit && message):
-		problems = append(problems, errors.New("an origin from a message names the intake rule, the rules commit and the message's number together"))
-	case message && o.Asker != AskerHarness:
-		problems = append(problems, fmt.Errorf("an origin from a message is work the harness filed itself, not work asked for by %s", o.Asker))
-	}
 	return errors.Join(problems...)
 }
 
@@ -191,10 +162,6 @@ func (o WorkItemOrigin) Describe() string {
 	}
 	if o.AdmittedBy != "" && o.Asker != AskerSweep {
 		asked += ", admitted by the " + o.AdmittedBy.Title()
-	}
-	if o.FromMessage() {
-		asked += fmt.Sprintf(", from intake message %s under rule %s of the rules at commit %s",
-			strings.TrimSpace(o.IntakeMessage), strings.TrimSpace(o.IntakeRule), strings.TrimSpace(o.IntakeRulesCommit))
 	}
 	if directive := strings.TrimSpace(o.Directive); directive != "" {
 		if o.Asker == AskerOperator {

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -501,12 +500,6 @@ func TestAServerThatNeverAnswersIsEndedAtTheLimitAndTheCallerCarriesOn(t *testin
 	if answers[0].Outcome != OutcomeFailed || !strings.Contains(answers[0].Reason, "did not answer within 1.5s") {
 		t.Fatalf("hang = %+v, want failed for not answering in time", answers[0])
 	}
-	if !strings.Contains(answers[0].Reason, "during the call itself") || !strings.Contains(answers[0].Reason, "received the call to hang holding [credential removed]") {
-		t.Fatalf("hang = %q, want the step it stopped at and the end of the server's error output", answers[0].Reason)
-	}
-	if strings.Contains(answers[0].Reason, testCredential) {
-		t.Fatalf("hang = %q, which holds the server's credential", answers[0].Reason)
-	}
 	if answers[1].Outcome != OutcomeFailed || !strings.Contains(answers[1].Reason, "not made") {
 		t.Fatalf("the call after it = %+v, want it said not made", answers[1])
 	}
@@ -524,56 +517,6 @@ func TestAServerThatNeverAnswersIsEndedAtTheLimitAndTheCallerCarriesOn(t *testin
 	}
 	if after := f.do(t, caller, Request{Tool: "fake.echo"})[0]; after.Outcome != OutcomePerformed {
 		t.Fatalf("the caller could not carry on: %+v", after)
-	}
-}
-
-func TestABatchEndedWhileListingToolsSaysSoAndWhatTheServerLastWrote(t *testing.T) {
-	f := newPathFixture(t)
-	hanging := f.path.Config.MCP.Servers["fake"]
-	hanging.Command = fakeCommand(fakeHangListingMode)
-	f.path.Config.MCP.Servers["fake"] = hanging
-	caller := f.lead(t).Tightened(Limits{CallTimeout: 1500 * time.Millisecond})
-	answer := f.do(t, caller, Request{Tool: "fake.echo"})[0]
-	if answer.Outcome != OutcomeFailed || !strings.Contains(answer.Reason, "not made") {
-		t.Fatalf("echo = %+v, want it said not made", answer)
-	}
-	for _, want := range []string{"did not answer within 1.5s while it was listing its tools", "the end of what it wrote to its error output: Received ListToolsRequest"} {
-		if !strings.Contains(answer.Reason, want) {
-			t.Fatalf("echo = %q, want it to say %q", answer.Reason, want)
-		}
-	}
-	if records := f.records(t); !strings.Contains(records[len(records)-1].Reason, "while it was listing its tools") {
-		t.Fatalf("record = %+v, want the step it stopped at", records[len(records)-1])
-	}
-}
-
-func TestTimeoutWordsNameEveryStepAndKeepTheEndOfTheErrorOutput(t *testing.T) {
-	for step, want := range map[Step]string{
-		StepCredential: "while its credential was being read",
-		StepStart:      "while its process was being started",
-		StepOpening:    "during the opening exchange",
-		StepListing:    "while it was listing its tools",
-		StepCall:       "during the call itself",
-	} {
-		progress := &Progress{}
-		progress.reach(step)
-		if got := timeoutWords("slack", time.Minute, "batch", progress, func(s string) string { return s }); !strings.Contains(got, "within 1m0s "+want+", so the batch was ended") {
-			t.Errorf("%s: %q", step, got)
-		}
-	}
-	progress := &Progress{}
-	progress.reach(StepOpening)
-	progress.hear(func() string { return strings.Repeat("é", 400) + "\nlast line" })
-	got := timeoutWords("slack", time.Minute, "batch", progress, func(s string) string { return s })
-	if !strings.HasSuffix(got, "é last line") || !utf8.ValidString(got) {
-		t.Fatalf("the error output is not its end, cut on a rune: %q", got)
-	}
-	if _, output, _ := strings.Cut(got, "error output: "); len(output) > errorOutputShown {
-		t.Fatalf("the error output kept is %d bytes, more than %d", len(output), errorOutputShown)
-	}
-	progress.hear(func() string { return "  \n" })
-	if got := timeoutWords("slack", time.Minute, "batch", progress, func(s string) string { return s }); !strings.HasSuffix(got, "; it wrote nothing to its error output") {
-		t.Fatalf("an empty error output = %q", got)
 	}
 }
 

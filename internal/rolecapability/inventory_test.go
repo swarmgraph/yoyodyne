@@ -749,11 +749,6 @@ var expresses = map[string]expression{
 		asks:     []capability.Capability{capability.WorkTriage},
 		gap:      "whom an escalation may name — a rung above the development manager, or the operator for a closed-list reason — is the escalation ladder's rule rather than a capability",
 	},
-	"runstate.stop-decider": {
-		question: "does the role hold the capability triage belongs to?",
-		asks:     []capability.Capability{capability.WorkTriage},
-		gap:      "a person acting on a role's behalf is refused whatever the role holds, which is a rule about who records rather than a capability",
-	},
 	"triage.escalation-target": {
 		question: "none: a durable decision naming a target off the ladder is malformed whoever recorded it",
 		gap:      "the record's validation holds the target to the ladder for every writer alike, so there is no role to ask about",

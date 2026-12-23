@@ -63,7 +63,7 @@ func TestEverySurfaceReportsTheBranchARunsFlagsSayIsRemoved(t *testing.T) {
 
 	// The docket entry, as it is written at the death and as the development
 	// manager's context reads it.
-	docket := newStoreDocket(t).Over(fixture.store)
+	docket := &memoryDocket{}
 	docketer := Docketer{
 		Docket:    docket,
 		Runs:      fixture.store,
@@ -74,10 +74,9 @@ func TestEverySurfaceReportsTheBranchARunsFlagsSayIsRemoved(t *testing.T) {
 		Remains:   fixture.worktrees,
 		Clock:     fixedClock{at: fixture.now},
 	}
-	// The death is listed from the run's record, and no line is written for it.
 	created, err := docketer.RecordStoppedRun(state)
-	if err != nil || created {
-		t.Fatalf("RecordStoppedRun() = %t, %v, want no line written", created, err)
+	if err != nil || !created {
+		t.Fatalf("RecordStoppedRun() = %t, %v, want the death that held its change docketed", created, err)
 	}
 	built, err := docketer.Build()
 	if err != nil {
@@ -86,7 +85,7 @@ func TestEverySurfaceReportsTheBranchARunsFlagsSayIsRemoved(t *testing.T) {
 	if len(built.Entries) != 1 {
 		t.Fatalf("docket = %#v, want the one stoppage", built.Entries)
 	}
-	for _, entry := range []string{built.Entries[0].Render()} {
+	for _, entry := range append([]string{docket.entries[0].Render()}, built.Entries[0].Render()) {
 		if !strings.Contains(entry, "Branch ("+branchThere) || !strings.Contains(entry, state.Branch) {
 			t.Fatalf("docket entry does not report the branch as checked and there:\n%s", entry)
 		}
@@ -331,40 +330,31 @@ func (f flaggedFixture) flaggedRun(t *testing.T, workItemID string, index int, s
 
 	ended := f.now.Add(-2 * time.Hour)
 	state := runstate.State{
-		SchemaVersion:     runstate.StateSchemaVersion,
-		RunID:             runID,
-		ProductID:         "yoyodyne",
-		RepositoryID:      "repository",
-		WorkItemID:        workItemID,
-		Backend:           domain.BackendClaudeCode,
-		Status:            status,
-		Phase:             runstate.PhaseIntegrating,
-		StartedAt:         ended.Add(-time.Hour),
-		UpdatedAt:         ended,
-		CompletedAt:       &ended,
-		WorkItemClaimedAt: &ended,
-		WorktreePath:      worktree.Path,
-		Branch:            worktree.Branch,
-		BaseCommit:        worktree.BaseCommit,
-		TargetBranch:      worktree.TargetBranch,
-		Failure:           "read what " + workItemID + " waits on: bd show failed with status timed_out and exit code -1",
+		SchemaVersion:      runstate.StateSchemaVersion,
+		RunID:              runID,
+		ProductID:          "yoyodyne",
+		RepositoryID:       "repository",
+		WorkItemID:         workItemID,
+		Backend:            domain.BackendClaudeCode,
+		Status:             status,
+		Phase:              runstate.PhaseIntegrating,
+		StartedAt:          ended.Add(-time.Hour),
+		UpdatedAt:          ended,
+		CompletedAt:        &ended,
+		WorkItemClaimedAt:  &ended,
+		WorktreePath:       worktree.Path,
+		Branch:             worktree.Branch,
+		BaseCommit:         worktree.BaseCommit,
+		TargetBranch:       worktree.TargetBranch,
+		Failure:            "read what " + workItemID + " waits on: bd show failed with status timed_out and exit code -1",
+		WorktreeRemoved:    true,
+		BranchRemoved:      true,
+		ArtifactsRetiredBy: "run-" + strings.Repeat("f", 32),
 	}
-	// The stop is recorded first, with the change kept, and the flags saying it
-	// was removed are written afterwards, as the retirement by a later run
-	// writes them: the stop keeps its own reading, which is what lists it.
 	if err := f.store.Create(state); err != nil {
 		t.Fatalf("Create() run error = %v", err)
 	}
-	stored, err := f.store.Load(runID)
-	if err != nil {
-		t.Fatalf("Load() run error = %v", err)
-	}
-	stored.WorktreeRemoved, stored.BranchRemoved = true, true
-	stored.ArtifactsRetiredBy = "run-" + strings.Repeat("f", 32)
-	if err := f.store.Save(stored); err != nil {
-		t.Fatalf("Save() run error = %v", err)
-	}
-	return reloadRun(t, f.store, runID)
+	return state
 }
 
 // The same repository check reaches the guards and the cost listing. The flags

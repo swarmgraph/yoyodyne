@@ -40,7 +40,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
-	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/readiness"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -1055,14 +1054,6 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 			return pipeline.Run(ctx, workItemID)
 		},
 	}
-	// The paths a run's change may not touch, as the check in front of its
-	// checks reads them, so a design or other path no run writes is never
-	// counted as a file two runs would both change.
-	var heldExports []string
-	if parts.worktrees != nil {
-		heldExports = parts.worktrees.CurrentExports()
-	}
-	pull.Protected = protectedpath.Protect(parts.config, heldExports...)
 	// With execution.upstream_branch set, an item that depends on work waiting
 	// for the team's merge on the branch this pull lands on is offered
 	// (orchestrator.Pull.TeamMerges).

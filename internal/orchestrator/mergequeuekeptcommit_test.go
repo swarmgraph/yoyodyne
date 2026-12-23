@@ -332,7 +332,7 @@ func TestAReleasedChangeIsContinuedAdmittedAgainAndLandsFromItsKeptCommit(t *tes
 	}
 	key := first.MergeQueue.Key()
 
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	promoter := r.driver().Promoter
 	docketer := docketerOverStore(docket, r.runs, r.pipeline.Config)
 	promoter.Repair = MergeQueueRunHandback{Store: r.runs, Tracker: r.tracker, Docket: docketer}
@@ -348,7 +348,7 @@ func TestAReleasedChangeIsContinuedAdmittedAgainAndLandsFromItsKeptCommit(t *tes
 	}
 	// What every reader of the stop is told is about the queue, and never that
 	// a service did not answer or that the environment stopped the change.
-	entry := docket.Entries()[0].Render()
+	entry := docket.entries[0].Render()
 	for _, said := range []string{entry, stopped.IntegrationStop.ResumeSays(stopped.RunID), stopped.IntegrationStop.Describe()} {
 		if !strings.Contains(said, "merge queue") || strings.Contains(said, "answer") || strings.Contains(said, "environment") {
 			t.Errorf("said %q, want the merge queue named as what let the change go", said)

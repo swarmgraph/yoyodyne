@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -41,23 +40,9 @@ const closureReasonCutNote = "\n[cut; the work item's own notes carry the whole 
 // docket without rewriting the record of the stoppage — which is a record every
 // scan re-derives, so an edited one would either be undone by the next build or
 // have to be defended against it.
-//
-// It is also the one place the docket is listed (List), and so the one place an
-// entry a reader is shown is built: a stop of a run that has a run record is
-// worked out from that record, and every other entry is read from its line.
 type DocketStore struct {
 	root      string
 	productID domain.ProductID
-	// runs is the product's run records, which List works stops out from.
-	runs *Store
-	// now is the listing's clock, for how long each stop has waited.
-	now func() time.Time
-	// stuckMergeAge is how long a publication may wait on the forge before the
-	// listing works it out from its run's record as stuck (triage.stuck_merge_age).
-	// Zero is a store opened without the configuration, which works out only the
-	// publications stuck whatever their age, and those an earlier build already
-	// lined (recordedPublication).
-	stuckMergeAge time.Duration
 }
 
 func NewDocketStore(root string, productID domain.ProductID) (*DocketStore, error) {
@@ -67,33 +52,10 @@ func NewDocketStore(root string, productID domain.ProductID) (*DocketStore, erro
 	if err := domain.ValidateIdentifier("product id", string(productID)); err != nil {
 		return nil, err
 	}
-	runs, err := NewStore(root, productID)
-	if err != nil {
-		return nil, err
-	}
 	return &DocketStore{
 		root:      home.ProductDirectory(root, string(productID)),
 		productID: productID,
-		runs:      runs,
-		now:       time.Now,
 	}, nil
-}
-
-// WithClock is the store listing against another clock, for a test that says
-// how long a stop has waited.
-func (s *DocketStore) WithClock(now func() time.Time) *DocketStore {
-	copied := *s
-	copied.now = now
-	return &copied
-}
-
-// WithStuckMergeAge is the store listing a publication waiting on the forge as
-// stuck once it has waited the configured age (triage.stuck_merge_age). No
-// docket line is written for one: this age is what puts it on the list.
-func (s *DocketStore) WithStuckMergeAge(age time.Duration) *DocketStore {
-	copied := *s
-	copied.stuckMergeAge = age
-	return &copied
 }
 
 func (s *DocketStore) Root() string { return s.root }
@@ -184,22 +146,13 @@ func (s *DocketStore) RecordOnce(entry triage.Entry) (bool, error) {
 	if err := s.validate(entry); err != nil {
 		return false, err
 	}
-	// Whether this line is already written is a question about the lines, so it
-	// is asked of them alone: a stop the listing works out from a run record is
-	// still given its line, until writing those lines ends.
-	listed, err := s.listedLines()
+	listed, err := s.List()
 	if err != nil {
 		return false, err
 	}
 	for _, existing := range listed {
-		if lineIdentity(existing) != lineIdentity(entry) {
+		if existing.Key != entry.Key {
 			continue
-		}
-		// A merge queue set-aside is one event, the queue entry she set aside, so
-		// a second line for it is the same set-aside written twice, decided or
-		// not.
-		if entry.SetAside != nil {
-			return false, nil
 		}
 		// An entry nobody has decided about is this stoppage already docketed.
 		if existing.Closed == nil {
@@ -239,82 +192,7 @@ func (s *DocketStore) RecordOnce(entry triage.Entry) (bool, error) {
 // key was mistyped — which is a settled entry still on the docket and a closure
 // nothing ever joins. So is a decision made before the stoppage it claims to
 // settle was docketed: nothing would ever join that either.
-//
-// A closure of an entry about a stop of a run that has a run record, which is
-// every entry the listing works out from a run record for one of its stops, is
-// recorded on that run record (Store.RecordHarnessClosure) and not in the
-// decision log: the listing reads it back from there (closedOnRunRecord), and
-// so does the one reading of which decision stands for the stop
-// (StandingStopDecision). Every other entry's closure, and every closure
-// written before this, is in the log, and is still read there
-// (docs/designs/stopped-runs-decisions.md, section 3, points 4 and 5).
 func (s *DocketStore) Close(closure triage.Closure) (bool, error) {
-	return s.recordClosure(closure, triage.Closure.Supersedes, true)
-}
-
-// Decide records a decision a role made about one docketed stoppage, in the
-// conversation it was made in, and reports whether this call recorded it. It is
-// Close for a role's decision rather than the harness's own closure, and differs
-// in one thing: the latest decision a role records about a stop is the one the
-// docket shows and the harness acts on (docs/designs/stopped-runs-design.md,
-// step 2), so it replaces a role's decision already standing over the entry
-// rather than being dropped beside it (RoleDecisionReplaces says when). A wait
-// recorded over an earlier wait is the case this is for: the earlier one, and
-// whatever it named to wait on, is what the docket would otherwise go on
-// showing.
-//
-// A closure the harness made stands against it, as it does against Close: the
-// harness settling or taking on a stoppage is not a decision a later one
-// answers, and replacing it would put a settled stoppage back on the docket
-// once the new decision lapsed.
-func (s *DocketStore) Decide(closure triage.Closure) (bool, error) {
-	return s.recordClosure(closure, RoleDecisionReplaces, false)
-}
-
-// RoleDecisionReplaces reports a role's decision taking the place of the
-// decision standing over the same stoppage. Only a role's own decision is
-// replaced, never a closure the harness made, and three cases leave the standing
-// one where it is:
-//
-//   - the same decision recorded again, with the same reason, the same work
-//     waited on, by the same conversation, which says nothing new;
-//   - a wait naming no work, recorded over a repair or a re-run, which the
-//     item's own record keeps standing in the same case
-//     (TriageDecision.KeepsStanding): it is what is being waited for, and the
-//     docket showing the wait would say the harness is not about to act when it
-//     is;
-//   - a closure the harness may supersede anyway (Closure.Supersedes), which is
-//     answered as Close answers it.
-func RoleDecisionReplaces(decided, standing triage.Closure) bool {
-	if decided.Supersedes(standing) {
-		return true
-	}
-	if validTriageDecision(strings.TrimSpace(standing.Decision)) != nil {
-		return false
-	}
-	if strings.TrimSpace(decided.Decision) == TriageDecisionWait && !decided.WaitsOnWork() {
-		switch strings.TrimSpace(standing.Decision) {
-		case TriageDecisionRepair, TriageDecisionRerun:
-			return false
-		}
-	}
-	return !sameRoleDecision(decided, standing)
-}
-
-// sameRoleDecision reports two closures saying the same thing: the same word,
-// reason, work waited on, and the same one deciding.
-func sameRoleDecision(a, b triage.Closure) bool {
-	return strings.TrimSpace(a.Decision) == strings.TrimSpace(b.Decision) &&
-		strings.TrimSpace(a.Reason) == strings.TrimSpace(b.Reason) &&
-		strings.TrimSpace(a.WaitsOn) == strings.TrimSpace(b.WaitsOn) &&
-		strings.TrimSpace(a.DecidedBy) == strings.TrimSpace(b.DecidedBy)
-}
-
-// recordClosure is Close and Decide: it records one closure against the entry
-// its key names, unless a decision still holding over that entry is one the new
-// closure does not replace. byHarness is Close, whose closure of a stop of a run
-// that has a run record goes onto that record (closeOnRunRecord).
-func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decided, standing triage.Closure) bool, byHarness bool) (bool, error) {
 	// The reasoning is a role's own prose and nothing bounds what a role writes,
 	// so it is cut to what a record may carry rather than refused. A settled
 	// stoppage left on the docket because the decision behind it was wordy is the
@@ -328,42 +206,20 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 	if err != nil {
 		return false, err
 	}
-	// One key can stand for several stops of one run, each its own entry. The
-	// decision is about the latest of them listed by the moment it was made, which
-	// is the one the listing joins it to; one made before any of them is about some
-	// earlier stoppage.
-	var target, earliest *triage.Entry
-	for index := range listed {
-		entry := &listed[index]
+	for _, entry := range listed {
 		if entry.Key != closure.Key {
 			continue
 		}
-		if earliest == nil || entry.RecordedAt.Before(earliest.RecordedAt) {
-			earliest = entry
-		}
-		if !closure.ClosedAt.Before(entry.RecordedAt) && (target == nil || entry.RecordedAt.After(target.RecordedAt)) {
-			target = entry
-		}
-	}
-	if target == nil && earliest != nil {
-		return false, fmt.Errorf("the stoppage keyed %s was docketed at %s, after this decision was made at %s, so the decision is about some earlier stoppage",
-			closure.Key, earliest.RecordedAt.UTC().Format(time.RFC3339), closure.ClosedAt.UTC().Format(time.RFC3339))
-	}
-	for _, entry := range []*triage.Entry{target} {
-		if entry == nil {
-			continue
+		if closure.ClosedAt.Before(entry.RecordedAt) {
+			return false, fmt.Errorf("the stoppage keyed %s was docketed at %s, after this decision was made at %s, so the decision is about some earlier stoppage",
+				closure.Key, entry.RecordedAt.UTC().Format(time.RFC3339), closure.ClosedAt.UTC().Format(time.RFC3339))
 		}
 		// A decision still holding over this entry has already settled it. One that
 		// has lapsed has not, and what is being recorded is the next decision. A wait
 		// on named work is the one holding decision a later closure may end: the
 		// harness ends it when that work, or the entry's own item, is closed.
-		if entry.Closed != nil && entry.Closed.Holds(closure.ClosedAt) && !replaces(closure, *entry.Closed) {
+		if entry.Closed != nil && entry.Closed.Holds(closure.ClosedAt) && !closure.Supersedes(*entry.Closed) {
 			return false, nil
-		}
-		if byHarness {
-			if took, onRecord, err := s.closeOnRunRecord(*entry, closure); onRecord || err != nil {
-				return took, err
-			}
 		}
 		encoded, err := encodeDocketClosure(closure)
 		if err != nil {
@@ -377,54 +233,26 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 	return false, fmt.Errorf("no docket entry keyed %s is recorded, so there is no stoppage to close", closure.Key)
 }
 
-// List is the one function that lists the docket: every entry anybody reads
-// about stopped work comes from here, built here, and no caller builds one
-// (docs/designs/stopped-runs-design.md, step 2). It writes nothing, to the logs
-// or to a run record.
+// List returns what the docket stands at: one entry per key, in the order those
+// entries were recorded, each carrying the decision recorded about it where
+// there is one.
 //
-// A stop of a run that has a run record is worked out from that record, one
-// entry per stop and kind, named by its run and the moment it stopped. The kinds
-// are a stopped run, a run that died before it took its item, and an
-// escalation. Which stops of a run are listed starts from the docket's lines:
-// the earliest stop a line was written for, and every stop the run has made
-// since. A stop that has a line is listed once for each kind, and a kind the
-// record shows for it with no line is listed from the record alone
-// (runStopEntries). Earlier stops nobody docketed stay off the list, as they
-// always have.
+// One per key, because a key names one event. Two entries under one key are
+// either the same stoppage written twice by processes that raced — and the first
+// of them is the one that describes when it was noticed — or the same run or
+// publication having stopped again after a decision settled the last one, and
+// then the later stoppage is what the key stands at. What tells those apart is
+// the decision between them: an entry recorded after it is a stoppage that
+// decision was not about.
 //
-// A document run handed to the development manager, or whose pull request its
-// conversation is not going to land, is worked out from its record where no
-// line was written for it, for a run the run index names for it
-// (runIndexEntry.DocumentListed, unlinedDocuments).
+// The join happens here rather than in each reader because there is more than
+// one — the docket the development manager reads, the sweep that delivers a
+// stoppage to her, and the two verbs that carry a decision out — and a reader
+// that asked only the entry log would show a settled stoppage as though nobody
+// had looked at it.
 //
-// A run's unfinished publication, stuck or recorded as merged while its target
-// branch was not found to carry it, is worked out from the run's record in the
-// same way, one entry for the publication (recordedPublication): with the
-// account of its line where one was written, and from the record alone where
-// none was, for a run the docket's lines name or the run index names for its
-// publication (runIndexEntry.Publication).
-//
-// Every other entry is read from its line: a stop of a run the store holds no
-// record for, or whose record no longer keeps it, a publication whose run's
-// record no longer shows it unfinished, an item dispatch declined as not ready,
-// an attempt that never became a run, the Lead Product Manager's decision about
-// a run in progress, a merge queue run set aside. Lines under one
-// key with no decision between them are one event written twice, and the first
-// is listed; a line written after the decision that settled the last one is a
-// new event (listedLines).
-//
-// Decisions and waits are read from the decision log and joined by key and
-// time: each entry carries the latest one made since it was listed and before
-// the next entry under the same key.
-//
-// The order is the lines' order, with each run's stops at the place of its
-// first line and newest first, so a reader looking for what a key stands at
-// finds its latest stop first, as it found the one entry a key had before.
-//
-// A run whose record cannot be read keeps the entries its lines give it, marked
-// unreadable (Entry.RunUnreadable), rather than being dropped. A docket that
-// does not exist yet is a product where nothing has stopped, which is not a
-// failure to read.
+// A docket that does not exist yet is a product where nothing has stopped,
+// which is not a failure to read.
 func (s *DocketStore) List() ([]triage.Entry, error) {
 	recorded, err := s.records()
 	if err != nil {
@@ -434,345 +262,36 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	runs, unreadable, unreadableListed, err := s.stoppedRuns(recorded)
-	if err != nil {
-		return nil, err
-	}
-	now := s.clock()
-	// The lines for a stop of a run (a stopped run, a run that died before it took
-	// its item, an escalation) whose record keeps the stop they are about are
-	// listed from that record; every other line is listed as itself.
-	stopLine := make([]bool, len(recorded))
-	byRun := make(map[string][]triage.Entry)
-	var lines []triage.Entry
-	var lineAt []int
+	// Which record each key stands at. A decision between two stoppages of one key
+	// is what separates them: the later one is a stoppage that decision was not
+	// about, and it is what the key stands at from then on. Two with no decision
+	// between them are one stoppage written twice by processes that raced, and the
+	// first of those is the one that says when it was noticed.
+	standing := make(map[string]int, len(recorded))
 	for index, entry := range recorded {
-		if state, known := runs[entry.RunID]; known && isDocketStopKind(entry.Class) && stopOfLine(state, entry) >= 0 {
-			stopLine[index] = true
-			byRun[entry.RunID] = append(byRun[entry.RunID], entry)
+		held, found := standing[entry.Key]
+		if !found {
+			standing[entry.Key] = index
 			continue
 		}
-		lines = append(lines, entry)
-		lineAt = append(lineAt, index)
-	}
-	standing := make(map[int]triage.Entry, len(lines))
-	for _, at := range standingIndexes(lines, decisions) {
-		standing[lineAt[at]] = lines[at]
-	}
-	// The publication entry each run's record makes (a stuck publication, or a
-	// merge whose record and target branch disagree) is listed from that record:
-	// for the line written for it where there is one, and on its own, at the
-	// place of the run's first line, where there is none.
-	publicationLine := make(map[string]bool)
-	for _, entry := range recorded {
-		if entry.Class == triage.ClassPublication && !disagreementLine(entry) {
-			publicationLine[entry.RunID] = true
+		if decidedBetween(decisions[entry.Key], recorded[held].RecordedAt, entry.RecordedAt) {
+			standing[entry.Key] = index
 		}
 	}
-	publications := make(map[string]triage.Entry)
-	for run, state := range runs {
-		if publication, made := recordedPublication(state, now, s.stuckMergeAge, publicationLine[run]); made {
-			publications[run] = publication
-		}
-	}
-	publicationLined := make(map[string]bool, len(publications))
-	for _, entry := range recorded {
-		if publication, made := publications[entry.RunID]; made && publicationCovers(entry, publication) {
-			publicationLined[entry.RunID] = true
-		}
-	}
-	var listed []triage.Entry
-	placed := make(map[string]bool, len(byRun))
-	publicationPlaced := make(map[string]bool, len(publications))
+	listed := make([]triage.Entry, 0, len(standing))
 	for index, entry := range recorded {
-		switch {
-		case stopLine[index]:
-			if !placed[entry.RunID] {
-				placed[entry.RunID] = true
-				listed = append(listed, runStopEntries(runs[entry.RunID], byRun[entry.RunID], now)...)
-			}
-		default:
-			if line, kept := standing[index]; kept {
-				if publication, made := publications[line.RunID]; made && publicationCovers(line, publication) {
-					line = publicationFromRecord(publication, line)
-				}
-				listed = append(listed, line)
-			}
-		}
-		if publication, made := publications[entry.RunID]; made && !publicationLined[entry.RunID] && !publicationPlaced[entry.RunID] {
-			publicationPlaced[entry.RunID] = true
-			listed = append(listed, publication)
-		}
-	}
-	// A run the run index names for a stop listed from its record, and no line
-	// placed, is listed after the lines, from its record alone; one whose record
-	// will not read and that no line for a stop names is listed as unreadable
-	// rather than dropped.
-	listed = append(listed, unlinedStopEntries(runs, placed, now)...)
-	// A publication the record makes that no line placed, of a run the run
-	// index names for it, is listed after them, from its record alone.
-	listed = append(listed, unlinedPublications(publications, publicationLined, publicationPlaced)...)
-	// A document run the run index names as one the list may show, that no line
-	// for a stopped run names, is listed after them, from its record alone.
-	listed = append(listed, s.unlinedDocuments(runs, recorded, placed, now)...)
-	listed = append(listed, unreadableStopEntries(s.productID, unreadableListed, recorded)...)
-	listed = joinedByKey(listed, decisions)
-	for index := range listed {
-		run := strings.TrimSpace(listed[index].RunID)
-		if run == "" {
+		if standing[entry.Key] != index {
 			continue
 		}
-		if says, unread := unreadable[run]; unread {
-			listed[index].RunUnreadable = says
-		}
-		if state, known := runs[run]; known {
-			closedOnRunRecord(&listed[index], state, s.productID)
-			s.bindAnswer(&listed[index], state)
-		}
-	}
-	if len(listed) == 0 {
-		return nil, nil
-	}
-	return listed, nil
-}
-
-// bindAnswer puts on an entry the stop a decision on it names and the
-// decisions that stop accepts, read from the run's record by the same function
-// that refuses the others when one is recorded (Store.CheckStopDecision). An
-// entry about a stop a later one replaced is marked so, and offers nothing.
-// A document run is decided through its own two decisions and is left alone.
-func (s *DocketStore) bindAnswer(entry *triage.Entry, state State) {
-	if entry.Document != nil || entry.Class == triage.ClassProductDecision {
-		return
-	}
-	binding, stopped := BindingOf(state)
-	if !stopped {
-		return
-	}
-	if entry.Stop != nil && (entry.Stop.Attempt != binding.Attempt || !entry.Stop.StoppedAt.Equal(binding.StoppedAt)) {
-		entry.Stop.Superseded = true
-		return
-	}
-	var accepted []string
-	var refused map[string]string
-	if s.runs != nil {
-		accepted, refused = s.runs.DecisionsAccepted(state)
-	} else {
-		accepted, refused = DecisionsAccepted(state)
-	}
-	// Every entry but a publication is settled by the harness once its item
-	// closes (orchestrator closesWithItem), so one still listed is about an open
-	// item, on which clearing the kept change is refused when it is recorded.
-	if entry.Class != triage.ClassPublication {
-		accepted, _ = withoutKeptChangeClearing(state, accepted, refused)
-		// A re-arm answers the publication's own entry and no other: carrying
-		// one out looks for that entry on the list (orchestrator
-		// Rearmer.docketed), and recording one is refused on a run with no
-		// such entry open.
-		accepted = slices.DeleteFunc(accepted, func(decision string) bool { return decision == TriageDecisionRearm })
-	}
-	entry.Binding = &triage.Binding{Attempt: binding.Attempt, StoppedAt: binding.StoppedAt, Status: string(binding.Status), Step: string(binding.Step)}
-	entry.Accepts = accepted
-}
-
-// joinedByKey puts each entry's decision on it and orders the entries of one
-// key together, newest first, at the place the key was first listed.
-//
-// A key carries one entry for each stop of its run, so a decision is joined to
-// the entry it was made about: the latest decision made since that entry was
-// listed and before the next entry under the same key was. That is the entry a
-// decision is recorded against (recordClosure), and it is why a wait on a run's
-// first stop leaves its second listed.
-func joinedByKey(listed []triage.Entry, decisions map[string][]triage.Closure) []triage.Entry {
-	groups := make(map[string][]triage.Entry, len(listed))
-	var keys []string
-	for _, entry := range listed {
-		if _, seen := groups[entry.Key]; !seen {
-			keys = append(keys, entry.Key)
-		}
-		groups[entry.Key] = append(groups[entry.Key], entry)
-	}
-	joined := make([]triage.Entry, 0, len(listed))
-	for _, key := range keys {
-		group := groups[key]
-		slices.SortStableFunc(group, func(a, b triage.Entry) int { return a.RecordedAt.Compare(b.RecordedAt) })
-		for index := range group {
-			var until time.Time
-			if index+1 < len(group) {
-				until = group[index+1].RecordedAt
-			}
-			group[index].Closed = nil
-			if settled, decided := decisionWithin(decisions[key], group[index].RecordedAt, until); decided {
-				group[index].Closed = &settled
-			}
-		}
-		slices.Reverse(group)
-		joined = append(joined, group...)
-	}
-	return joined
-}
-
-// decisionWithin is the latest decision made at or after one moment and, where
-// until is set, before it.
-func decisionWithin(decisions []triage.Closure, from, until time.Time) (triage.Closure, bool) {
-	var latest triage.Closure
-	found := false
-	for _, decision := range decisions {
-		if decision.ClosedAt.Before(from) || (!until.IsZero() && !decision.ClosedAt.Before(until)) {
-			continue
-		}
-		if !found || decision.ClosedAt.After(latest.ClosedAt) {
-			latest = decision
-			found = true
-		}
-	}
-	return latest, found
-}
-
-// Lines is the docket as its lines alone stand, one entry per key, each joined
-// to its decision. It is not a listing of the docket, which is List's: it is
-// what a writer asks whether a stop already has its line, so a stop the listing
-// works out from a run record is still given one while lines are written.
-func (s *DocketStore) Lines() ([]triage.Entry, error) { return s.listedLines() }
-
-// listedLines is the docket as its lines alone stand, one entry per key, each
-// joined to its decision: what RecordOnce asks whether a line is already
-// written against.
-func (s *DocketStore) listedLines() ([]triage.Entry, error) {
-	recorded, err := s.records()
-	if err != nil {
-		return nil, err
-	}
-	decisions, err := s.Closures()
-	if err != nil {
-		return nil, err
-	}
-	listed := make([]triage.Entry, 0, len(recorded))
-	for _, at := range standingIndexes(recorded, decisions) {
-		entry := recorded[at]
 		if settled, decided := decisionOver(decisions[entry.Key], entry.RecordedAt); decided {
 			entry.Closed = &settled
 		}
 		listed = append(listed, entry)
 	}
+	if len(listed) == 0 {
+		return nil, nil
+	}
 	return listed, nil
-}
-
-// standingIndexes is which of the lines given stand, one per key, in the order
-// they were written.
-//
-// One per key, because a key read from lines alone names one event. Two lines
-// under one key are either the same stoppage written twice by processes that
-// raced — and the first of them is the one that describes when it was noticed —
-// or the same run or publication having stopped again after a decision settled
-// the last one, and then the later stoppage is what the key stands at. What
-// tells those apart is the decision between them: a line written after it is a
-// stoppage that decision was not about.
-//
-// A line marked as a merge queue set-aside stands apart from the stops written
-// under its run's key (lineIdentity), so neither is ever taken for the other
-// written twice.
-func standingIndexes(recorded []triage.Entry, decisions map[string][]triage.Closure) []int {
-	standing := make(map[string]int, len(recorded))
-	for index, entry := range recorded {
-		identity := lineIdentity(entry)
-		held, found := standing[identity]
-		if !found {
-			standing[identity] = index
-			continue
-		}
-		if decidedBetween(decisions[entry.Key], recorded[held].RecordedAt, entry.RecordedAt) {
-			standing[identity] = index
-		}
-	}
-	indexes := make([]int, 0, len(standing))
-	for index, entry := range recorded {
-		if standing[lineIdentity(entry)] == index {
-			indexes = append(indexes, index)
-		}
-	}
-	return indexes
-}
-
-// lineIdentity is which event a line on the docket is about, for telling a line
-// written twice from a line about something else. It is the line's key, except
-// for a merge queue set-aside, which shares its run's key so that decisions are
-// recorded and joined against it as before, and is told apart by the queue
-// entry it set aside: a set-aside is never one of its run's stops, and a change
-// readmitted and set aside again is set aside from a new queue entry.
-func lineIdentity(entry triage.Entry) string {
-	if entry.SetAside == nil {
-		return entry.Key
-	}
-	return entry.Key + "\x00set-aside\x00" + entry.SetAside.EntryID
-}
-
-// stoppedRuns reads the run record of every run whose stops or publication can
-// be listed: the runs the run index names as keeping a stop listed from the
-// record or for a publication the record may list (runsForTheDocket), and the
-// runs the docket's lines name, each read once.
-// Nothing here reads every record the store holds: the index and the lines name
-// the runs needed. A run with no record left is simply not known, and its lines
-// are listed as they are; one whose record is there and will not read is named
-// with why, and those the index named are returned as well so that they are
-// listed even with no line.
-func (s *DocketStore) stoppedRuns(recorded []triage.Entry) (runs map[string]State, unreadable map[string]string, unreadableListed []unreadableListedRun, err error) {
-	runs = make(map[string]State)
-	unreadable = make(map[string]string)
-	if s.runs == nil {
-		return runs, unreadable, nil, nil
-	}
-	listedRuns, unreadableListed, err := s.runs.runsForTheDocket()
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("list the docket: %w", err)
-	}
-	for _, state := range listedRuns {
-		runs[state.RunID] = state
-	}
-	for _, left := range unreadableListed {
-		unreadable[left.RunID] = left.Says
-	}
-	s.namedRuns(recorded, runs, unreadable)
-	return runs, unreadable, unreadableListed, nil
-}
-
-// namedRuns reads the run record of every run the docket's lines name that is
-// not already read or refused, one by one, by run.
-func (s *DocketStore) namedRuns(recorded []triage.Entry, runs map[string]State, unreadable map[string]string) {
-	for _, entry := range recorded {
-		run := strings.TrimSpace(entry.RunID)
-		if run == "" {
-			continue
-		}
-		if _, read := runs[run]; read {
-			continue
-		}
-		if _, refused := unreadable[run]; refused {
-			continue
-		}
-		state, err := s.runs.Read(run)
-		switch {
-		case err == nil:
-			runs[run] = state
-		case errors.Is(err, os.ErrNotExist):
-			// The record is gone, which says nothing about the stop the line records.
-		default:
-			unreadable[run] = unreadableRecordSays(run, err.Error())
-		}
-	}
-}
-
-// unreadableRecordSays is what an entry says of a run whose record would not
-// read.
-func unreadableRecordSays(runID, reason string) string {
-	return fmt.Sprintf("the run record %s could not be read: %s", runID, reason)
-}
-
-func (s *DocketStore) clock() time.Time {
-	if s.now == nil {
-		return time.Now()
-	}
-	return s.now()
 }
 
 // decidedBetween reports a decision made about the stoppage a key stood at

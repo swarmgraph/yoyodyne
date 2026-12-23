@@ -1109,10 +1109,6 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// change is, so work carved out of a stoppage waits for the change it was
 		// written against rather than reading as ready without it.
 		Stoppages: conversationStoppages(parts, role),
-		// Every role's conversation is checked, so a decision on a stop recorded by
-		// anyone but the development manager is refused by the same function that
-		// checks hers.
-		StopDecisions: conversationStopDecisions(parts),
 		// The hand that carries out a stop she decides about a run in flight: the
 		// operator's stop request, made on her behalf and naming her. Wired for
 		// that role alone, so no other conversation can stop a run in her name.
@@ -1144,10 +1140,6 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// whose run is in flight, for the development manager to decide the run
 		// from. Wired for her conversation alone.
 		InFlight: conversationInFlight(parts, role),
-		// The hand that carries out her tests and answers of questions about
-		// intake messages. Wired for her conversation alone, and only where the
-		// project declares an intake query.
-		IntakeQuestions: conversationIntakeQuestions(parts, role),
 		// What the harness is holding for a person, which is what a repair of stale
 		// backlog state is refused by. It is the same derivation the scheduler and
 		// every operator surface read, so an item this conversation reports as held

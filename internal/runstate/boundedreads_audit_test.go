@@ -72,6 +72,7 @@ type everyRecordSite struct {
 var everyRecordReaders = []everyRecordSite{
 	{"internal/cli/cost.go", "readPrices"},
 	{"internal/cli/exchangeevidence.go", "(exchangeEvidenceReaders).pendingDocument"},
+	{"internal/cli/exchangeevidence.go", "(exchangeEvidenceReaders).publication"},
 	{"internal/cli/intervention.go", "listInterventions"},
 	{"internal/cli/passevents.go", "runEvents"},
 	{"internal/cli/status.go", "reportRunStatus"},

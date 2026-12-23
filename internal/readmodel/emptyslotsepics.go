@@ -55,11 +55,6 @@ type EmptySlotsForEpics struct {
 	// Held is how many members are ready and refused by a limit the operator
 	// set, each named among the waits with the limit.
 	Held int `json:"held,omitempty"`
-	// ParkedStall is the factory stalled because the epics' work is held only
-	// by parked items, and PersonsStep why parked work that also waits on a
-	// step only a person can take is not that stall (epicparked.go).
-	ParkedStall *EpicParkedStall `json:"parked_stall,omitempty"`
-	PersonsStep string           `json:"persons_step,omitempty"`
 }
 
 // EpicSlotWait is one thing an open epic waits on.
@@ -68,9 +63,7 @@ type EpicSlotWait struct {
 	EpicWait
 }
 
-// Says is the line in plain words. A stall on parked work is said in place of
-// saying the free slots are no problem, and parked work also held by a step
-// only a person can take is said as that person's step.
+// Says is the line in plain words.
 func (e EmptySlotsForEpics) Says() string {
 	slots := slotsFree(e.FreeSlots) + " is free"
 	if e.FreeSlots > 1 {
@@ -83,13 +76,7 @@ func (e EmptySlotsForEpics) Says() string {
 	if e.Held > 0 {
 		because, rest = heldInEpics, "This is not a stall"
 	}
-	if e.PersonsStep != "" {
-		rest += ": of the parked work, " + e.PersonsStep
-	}
-	switch {
-	case e.ParkedStall != nil:
-		return slots + " because " + because + ". " + e.ParkedStall.Says() + "; the members wait on:"
-	case e.NotTaken > 0:
+	if e.NotTaken > 0 {
 		return slots + " because " + because + ". This is a problem: " +
 			stepsNotTakenSays(e.NotTaken) + "; the members wait on:"
 	}
@@ -99,10 +86,6 @@ func (e EmptySlotsForEpics) Says() string {
 // nothingInEpicsReady is why nothing starts while epic mode is on and no member
 // of the named epics is ready, in the words every list that says it uses.
 const nothingInEpicsReady = "nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts"
-
-// parkedInEpics is why nothing starts while epic mode is on and the named epics'
-// work is held only by parked items.
-const parkedInEpics = "the work in the epics you named is held only by parked items, and while epic mode is on nothing outside them starts"
 
 // heldInEpics is why nothing starts while epic mode is on and every member of
 // the named epics that is ready is refused by a limit the operator set.
@@ -326,128 +309,63 @@ func runningMembers(running int) string {
 }
 
 // settleStallForEpics decides, in epic mode, what the lists of stuck and
-// unstartable work say of ready work the choosing of work has stopped over.
-//
-// The not-startable items are read before the epics are, so the stall is
-// first said against every pullable item, the work epic mode keeps out
-// included. Ready work outside every open epic never starts while epic mode is
-// on, whatever stopped the choosing, so it is never counted on the stall's
-// line: it is said as held by epic mode, as one group of nobody's. That needs
-// only the record of named epics and who it holds (Epics.keepsOut), not the
-// counts of the members, so a part of the reading that could not be read, such
-// as one run's record, does not put it back on the stall's line.
-//
-// What is left on that line is the members ready beside it. Where the session
-// is idle and nothing the named epics let start may start (Epics.starts, the
-// judgment the running section's line is made by), the session is idle because
-// there is nothing it may start, which is epic mode or a limit the operator set
-// doing what he asked rather than a stall: each member is said as held by its
-// epic's budget where that refuses it, and otherwise as held by epic mode, and
-// the stall's entry leaves the attention line, and so the Blocked list and the
-// problems drawn from it. An idle session with no member left on its line has
-// stopped nothing either, and its entry leaves the line the same way. A member
-// that may start beside the idle session is still the stall it always was, and
-// every other reason the choosing stopped keeps its own entry: each names its
-// own cause, the operator's pause among them.
+// unstartable work say of a watch session idle over ready work. Where nothing
+// the named epics let start may start (Epics.starts, the judgment the running
+// section's line is made by), the session is idle because there is nothing it
+// may start, which is epic mode or a limit the operator set doing what he asked
+// rather than a stall: each item the stall refused is said as held by its
+// epic's budget where that refuses it, and otherwise as held by epic mode; each
+// group is said as nobody's; and the stall's entry leaves the attention line,
+// and so the Blocked list and the problems drawn from it. A member that may
+// start beside the idle session is still the stall it always was, and every
+// other reason the choosing stopped is left as it is: each names its own cause,
+// the operator's pause among them.
 // It returns the attention line with the stall's entry taken off where it is.
 func (s *Standing) settleStallForEpics(stall Stall, needs []Attention) []Attention {
-	if !stall.Stopped() || !s.Epics.on() {
+	if stall.Reason != ReasonSessionIdle {
 		return needs
 	}
 	starts, read := s.Epics.starts(false)
-	// Nothing the named epics let start may start, beside an idle session.
-	resting := stall.Reason == ReasonSessionIdle && read && starts.startable == 0
-	because := outsideNamedEpics
-	stalled := false
-	if resting {
-		because = nothingInEpicsReady
-		if len(starts.held) > 0 {
-			because = heldInEpics
-		}
-		if stalled = s.Epics.ParkedStall != nil; stalled {
-			because = parkedInEpics
-		}
+	if !read || starts.startable > 0 {
+		return needs
 	}
-	var outside, budget, members []WorkItemRef
+	because := nothingInEpicsReady
+	if len(starts.held) > 0 {
+		because = heldInEpics
+	}
+	var outside, budget []WorkItemRef
 	for i := range s.NotStartable {
 		refused := &s.NotStartable[i]
 		if refused.Kind != backlog.HeldByStall {
 			continue
 		}
 		ref := WorkItemRef{WorkItemID: refused.WorkItemID, Title: refused.Title}
-		if !s.Epics.keepsOut(refused.WorkItemID) {
-			if !resting {
-				members = append(members, ref)
-				continue
-			}
-			if held, byBudget := starts.budget[refused.WorkItemID]; byBudget {
-				refused.Kind = backlog.HeldByEpicBudget
-				refused.Reason = "held by the budget you set on " + held.epic + ", which refuses its start" + budgetRefusal(held.epic, held.why)
-				budget = append(budget, ref)
-				continue
-			}
+		if held, byBudget := starts.budget[refused.WorkItemID]; byBudget {
+			refused.Kind = backlog.HeldByEpicBudget
+			refused.Reason = "held by the budget you set on " + held.epic + ", which refuses its start" + budgetRefusal(held.epic, held.why)
+			budget = append(budget, ref)
+			continue
 		}
 		refused.Kind = backlog.HeldOutsideEpics
 		refused.Reason = "held by epic mode: " + because + "; it starts once it is added to an open epic, or epic mode is turned off"
 		outside = append(outside, ref)
 	}
-	if len(outside) == 0 && len(budget) == 0 {
-		return needs
-	}
 	if s.NotStartableGroups != nil {
-		var groups []WaitGroup
-		for _, group := range s.NotStartableGroups {
-			if group.Kind != backlog.HeldByStall {
-				groups = append(groups, group)
-				continue
-			}
-			if len(members) > 0 {
-				groups = append(groups, group.recounted(members))
-			}
-		}
+		groups := slices.DeleteFunc(slices.Clone(s.NotStartableGroups), func(group WaitGroup) bool {
+			return group.Kind == backlog.HeldByStall
+		})
 		if len(budget) > 0 {
 			groups = append(groups, epicBudgetGroup(budget))
 		}
 		if len(outside) > 0 {
-			groups = append(groups, outsideEpicsGroup(outside, because, stalled))
+			groups = append(groups, outsideEpicsGroup(outside, because))
 		}
 		s.NotStartableGroups = groups
 		s.NotStartableForOperator = ForOperator(groups)
 	}
-	if len(members) > 0 {
-		return needs
-	}
 	return slices.DeleteFunc(needs, func(entry Attention) bool {
 		return entry.Kind == AttentionStall && entry.Stall != nil && entry.Stall.Reason == ReasonSessionIdle
 	})
-}
-
-// outsideNamedEpics is why ready work outside the named epics does not start
-// while epic mode is on, said where something else also stops the choosing or
-// a member is ready beside it.
-const outsideNamedEpics = "nothing outside the epics you named starts while epic mode is on"
-
-// on is epic mode on with the record of named epics read, which is all that
-// saying whether an item is outside them needs.
-func (e *Epics) on() bool {
-	return e != nil && e.Mode == epicscope.ModeEpic && e.read
-}
-
-// keepsOut is an item outside every open epic the operator named, as the record
-// and what is kept of the epics' progress hold them (epicprogress.View.Holders),
-// which the one decision on what may start refuses while epic mode is on. An
-// open epic's own item is not work of its own, and is kept out with the rest.
-// It answers false where epic mode is off or its record was not read.
-func (e *Epics) keepsOut(id string) bool {
-	return e.on() && len(e.view.Holders(id)) == 0
-}
-
-// recounted is the group holding only the items given, its count and the verb
-// of what it waits on agreeing with them.
-func (g WaitGroup) recounted(items []WorkItemRef) WaitGroup {
-	g.Count, g.Items = len(items), items
-	g.WaitsOn = agree(g.Count, g.WaitsOn)
-	return g
 }
 
 // epicBudgetGroup is the ready members their epics' budgets refuse while
@@ -466,17 +384,11 @@ func epicBudgetGroup(items []WorkItemRef) WaitGroup {
 // outsideEpicsGroup is the ready items epic mode keeps out while nothing in the
 // named epics may start, as one group of the not-startable line, said with
 // because, why nothing in them may. It is listed last, after every group
-// somebody moves. Where the epics' own work is held only by parked items past
-// the idle limit, the stall is said on its own line, and these items are still
-// nobody's to move.
-func outsideEpicsGroup(items []WorkItemRef, because string, parkedStall bool) WaitGroup {
-	next := "nothing: this is not a stall, and each starts once it is added to an open epic, or epic mode is turned off"
-	if parkedStall {
-		next = "nothing for these items: each starts once it is added to an open epic, or epic mode is turned off; the factory has stalled on the parked items that hold the epics' work, which its own line names"
-	}
+// somebody moves.
+func outsideEpicsGroup(items []WorkItemRef, because string) WaitGroup {
 	group := ownedGroup(WaitGroup{Kind: backlog.HeldOutsideEpics,
 		WaitsOn: agree(len(items), "are ready and held by epic mode: "+because),
-		Next:    next},
+		Next:    "nothing: this is not a stall, and each starts once it is added to an open epic, or epic mode is turned off"},
 		ownership.KindHeldWork, ownership.Record{OutsideNamedEpics: true})
 	group.Count = len(items)
 	group.Items = items

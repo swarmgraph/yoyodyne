@@ -112,14 +112,10 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return resumeWorkItem(args[1:], stdout, stderr)
 	case "release":
 		return releaseIntake(args[1:], stdout, stderr)
-	case "intake":
-		return runIntake(ctx, args[1:], stdout, stderr)
 	case "landing":
 		return runLanding(args[1:], stdout, stderr)
 	case "gate":
 		return runGate(args[1:], stdout, stderr)
-	case "item":
-		return runItem(ctx, args[1:], stdout, stderr)
 	case "queue":
 		return runQueue(ctx, args[1:], stdout, stderr)
 	case "review":
@@ -154,8 +150,6 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return runStateRoot(args[1:], stdout, stderr)
 	case "project":
 		return runProject(args[1:], stdout, stderr)
-	case "director":
-		return runDirector(ctx, args[1:], stdout, stderr)
 	case "home":
 		return runHome(args[1:], stdout, stderr)
 	case "reads":
@@ -972,10 +966,8 @@ Commands:
   pause             pause everything the harness would spend on a provider
   resume            lift that pause, or release one run's wait on the provider
   release           lift a hold on intake, so the harness chooses work again
-  intake            read the messages the scheduled intake queries kept, and answer a question about one
   landing           hold the harness's landing on one branch for a while, or end that hold
   gate              read the steps only a person can take, and record taking one
-  item              say whether a work item's landed change is live
   queue             move a queued change between the harness's merge queue and the forge's
   review            review what a branch accumulated over a base, as one change
   cost              price work items from the runs made for them, and record it
@@ -994,9 +986,6 @@ Commands:
   dashboard         serve the read model to a browser on this machine, read-only
   state-root        rebind a state-root marker that names a root no longer on disk
   project           bind a repository to its project, rename a project, and list them
-  director status   show every factory on this machine, each in one plain state
-  director waiting  list the decisions each factory says are waiting on you
-  director documents show every factory's document tree, read through its own commands
   home              move the state earlier builds kept into the machine home
   reads guard       decide one tool call of a reading session (run by its hook)
   version           print version information

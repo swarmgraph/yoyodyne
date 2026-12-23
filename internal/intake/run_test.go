@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -37,10 +36,6 @@ type fakeSource struct {
 	capacity int
 	// fail makes every call fail, and shape makes every answer the wrong shape.
 	fail, shape bool
-	// rfc3339 makes the source take window times in RFC 3339, and sentRFC3339
-	// makes it give message times that way; otherwise it takes whole seconds
-	// since 1970 and gives them with a decimal part, as Slack does.
-	rfc3339, sentRFC3339 bool
 	// block, when set, holds each call until it is closed; entered is told a
 	// call has begun.
 	block   chan struct{}
@@ -64,11 +59,11 @@ func (f *fakeSource) Do(ctx context.Context, caller mcpcall.Caller, requests []m
 	if err := json.Unmarshal(request.Arguments, &arguments); err != nil {
 		return nil, err
 	}
-	since, err := f.argumentTime(arguments["after"])
+	since, err := time.Parse(time.RFC3339, arguments["after"].(string))
 	if err != nil {
 		return nil, err
 	}
-	until, err := f.argumentTime(arguments["before"])
+	until, err := time.Parse(time.RFC3339, arguments["before"].(string))
 	if err != nil {
 		return nil, err
 	}
@@ -85,11 +80,7 @@ func (f *fakeSource) Do(ctx context.Context, caller mcpcall.Caller, requests []m
 	var messages []map[string]any
 	for _, item := range f.items {
 		if !item.at.Before(since) && item.at.Before(until) {
-			sent := fmt.Sprintf("%d.000100", item.at.Unix())
-			if f.sentRFC3339 {
-				sent = item.at.UTC().Format(time.RFC3339)
-			}
-			messages = append(messages, map[string]any{"ts": sent, "id": item.id, "user": item.sender, "text": item.text, "permalink": "https://example.test/" + item.id})
+			messages = append(messages, map[string]any{"ts": fmt.Sprintf("%d.000100", item.at.Unix()), "id": item.id, "user": item.sender, "text": item.text, "permalink": "https://example.test/" + item.id})
 		}
 	}
 	if len(messages) > f.capacity {
@@ -97,28 +88,6 @@ func (f *fakeSource) Do(ctx context.Context, caller mcpcall.Caller, requests []m
 	}
 	encoded, _ := json.Marshal(map[string]any{"messages": messages, "has_more": false})
 	return []mcpcall.Answer{{Tool: request.Tool, Outcome: mcpcall.OutcomePerformed, Result: string(encoded)}}, nil
-}
-
-// argumentTime reads a window time the harness wrote, held to the one format
-// the source takes: RFC 3339 in UTC to the whole second, or the digits of whole
-// seconds since 1970.
-func (f *fakeSource) argumentTime(argument any) (time.Time, error) {
-	text, ok := argument.(string)
-	if !ok {
-		return time.Time{}, fmt.Errorf("a window time %v is not text", argument)
-	}
-	if f.rfc3339 {
-		when, err := time.Parse(time.RFC3339, text)
-		if err != nil || when.Location() != time.UTC || when.Format(time.RFC3339) != text {
-			return time.Time{}, fmt.Errorf("a window time %q is not RFC 3339 in UTC to the whole second", text)
-		}
-		return when, nil
-	}
-	seconds, err := strconv.ParseInt(text, 10, 64)
-	if err != nil || strconv.FormatInt(seconds, 10) != text {
-		return time.Time{}, fmt.Errorf("a window time %q is not whole seconds since 1970", text)
-	}
-	return time.Unix(seconds, 0).UTC(), nil
 }
 
 type collected struct {
@@ -145,10 +114,10 @@ type fixture struct {
 func testQuery() config.IntakeQuery {
 	return config.IntakeQuery{
 		Tool: "slack.search", Arguments: map[string]any{"channel": "bugs"},
-		SinceArgument: "after", UntilArgument: "before", MoreField: "has_more", TimeFormat: config.IntakeTimeUnixSeconds,
+		SinceArgument: "after", UntilArgument: "before", MoreField: "has_more",
 		Every: config.Duration(time.Hour), Items: "messages",
 		Fields:  config.IntakeFields{ID: "id", Sender: "user", Text: "text", SentAt: "ts", Link: "permalink"},
-		Senders: []string{"U-listed"}, Reader: config.IntakeReader{Provider: "claude-code", Model: "claude-haiku-5-5"}, Rules: "docs/intake/rules.md",
+		Senders: []string{"U-listed"}, Reader: config.IntakeMessageReader, Rules: "docs/intake/rules.md",
 		Questions: config.IntakeQuestionsLeadProductManager, Limits: config.DefaultIntakeLimits,
 	}
 }
@@ -254,42 +223,6 @@ func TestTheFirstRunReadsOnlyMessagesNewerThanTheMomentTheQueryWasSwitchedOn(t *
 	// Ten minutes before now is as close as a run reads.
 	if got, want := state.Query("bugs").ReadUpTo, f.now.Add(-Settle); !got.Equal(want) {
 		t.Fatalf("read up to %s, want %s", got, want)
-	}
-}
-
-// A query that names no time format writes its window in RFC 3339 and reads
-// each message's time that way, as every query did before the setting existed.
-func TestAQueryThatNamesNoTimeFormatWritesAndReadsRFC3339(t *testing.T) {
-	query := testQuery()
-	query.TimeFormat = ""
-	f := newFixture(t, map[string]config.IntakeQuery{"bugs": query})
-	f.source.rfc3339, f.source.sentRFC3339 = true, true
-	f.source.items = []sourceItem{{id: "new", sender: "U-listed", text: "after switching on", at: f.now.Add(5 * time.Minute)}}
-	f.switchOn(t, "bugs")
-	if result := f.run(t, "bugs"); result.Outcome != RunRead || result.Messages != 1 {
-		t.Fatalf("run = %+v, want one message read", result)
-	}
-	if message := f.state(t).Messages[messageKey("slack", "new")]; message == nil || !message.SentAt.Equal(f.now.Add(-time.Hour+5*time.Minute)) {
-		t.Fatalf("recorded %+v, want the message sent five minutes after switching on", message)
-	}
-}
-
-// A message whose time is not written in the query's format makes the answer
-// one that does not hold the fields as declared: the run fails, nothing is
-// recorded, and the time read up to does not move.
-func TestAMessageTimeInAnotherFormatFailsTheRun(t *testing.T) {
-	f := newFixture(t, nil)
-	f.switchOn(t, "bugs")
-	f.source.items = []sourceItem{{id: "new", sender: "U-listed", text: "words", at: f.now.Add(-30 * time.Minute)}}
-	f.source.sentRFC3339 = true
-	before := f.state(t).Query("bugs").ReadUpTo
-	result := f.run(t, "bugs")
-	if result.Outcome != RunFailed || result.Failure != FailureShape || !strings.Contains(result.Reason, "time_format unix_seconds") {
-		t.Fatalf("run = %+v, want it failed for the answer's shape, naming the time format", result)
-	}
-	state := f.state(t)
-	if len(state.Messages) != 0 || !state.Query("bugs").ReadUpTo.Equal(before) {
-		t.Fatalf("a run that failed recorded %d messages or moved the time read up to", len(state.Messages))
 	}
 }
 

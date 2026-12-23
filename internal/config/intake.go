@@ -6,8 +6,8 @@ package config
 // and the daily limits (docs/designs/scheduled-message-intake.md, sections 1
 // and 2).
 //
-// Nothing here runs a query, reads a message, or launches the message reader.
-// What this file settles is what loads. A project that says nothing has no queries, and
+// Nothing here runs a query, reads a message, or launches a reader. What this
+// file settles is what loads. A project that says nothing has no queries, and
 // its configuration serializes and digests as it did before the key existed.
 //
 // All of it is the operator's, as the mcp section is: a role's write to any
@@ -20,11 +20,9 @@ import (
 	"fmt"
 	"path"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
@@ -61,23 +59,10 @@ type IntakeQuery struct {
 	// Arguments are literal arguments handed to the tool on every call.
 	Arguments map[string]any `yaml:"arguments,omitempty" json:"arguments,omitempty"`
 	// SinceArgument and UntilArgument name the two arguments the harness fills
-	// with the start and end of the time window it is reading. A query names
-	// both of them, or CountArgument instead.
+	// with the start and end of the time window it is reading. Both are
+	// required: a source that cannot be asked for a window cannot be read.
 	SinceArgument string `yaml:"since_argument" json:"since_argument"`
 	UntilArgument string `yaml:"until_argument" json:"until_argument"`
-	// CountArgument names the argument of a source that can return only its
-	// newest messages that says how many to return, and Count is the most it
-	// is asked for: DefaultIntakeCount where the query names none. The harness
-	// keeps the time window itself (Newest). Count is kept as written, so a
-	// query that names none serializes as one built before the setting
-	// existed; AskCount says the count that applies.
-	CountArgument string `yaml:"count_argument,omitempty" json:"count_argument,omitempty"`
-	Count         int    `yaml:"count,omitempty" json:"count,omitempty"`
-	// TimeFormat is how the harness writes the window's two times and reads
-	// each message's sent_at. It is kept as written, so a query that names none
-	// serializes and digests as one built before the setting existed; Format
-	// says the format that applies.
-	TimeFormat IntakeTimeFormat `yaml:"time_format,omitempty" json:"time_format,omitempty"`
 	// MoreField optionally names the field saying the source held back more
 	// than it returned.
 	MoreField string `yaml:"more_field,omitempty" json:"more_field,omitempty"`
@@ -92,10 +77,9 @@ type IntakeQuery struct {
 	// messages count. Anyone replaces the list; a query sets exactly one.
 	Senders []string `yaml:"senders,omitempty" json:"senders,omitempty"`
 	Anyone  bool     `yaml:"anyone,omitempty" json:"anyone,omitempty"`
-	// Reader is the provider and model the message reader runs on for this
-	// query. The reader is a session the harness starts, not a role, so this
-	// names nothing else, and both are required (section 3 of the design).
-	Reader IntakeReader `yaml:"reader" json:"reader"`
+	// Reader is the role that reads each message. The first build has one, the
+	// shipped message reader, and it is the default.
+	Reader string `yaml:"reader" json:"reader"`
 	// Rules is the repository-relative path of the Markdown rules document the
 	// reader judges by. Each project keeps its rules wherever it chooses, so the
 	// harness fixes no path; the document is read as the target branch holds it
@@ -106,52 +90,7 @@ type IntakeQuery struct {
 	Questions IntakeQuestions `yaml:"questions" json:"questions"`
 	// Limits bound what one run and one day may read, start and ask.
 	Limits IntakeLimits `yaml:"limits" json:"limits"`
-
-	// readerWritten is the reader setting as written, kept so a plain name or a
-	// key nobody has is refused when the configuration is checked; it is never
-	// serialized.
-	readerWritten *intakeReaderDocument
-	// countWritten says count was written, so a count of zero written in the
-	// file is refused rather than read as the default; it is never serialized.
-	countWritten bool
-	// countNotWhole says the count written was not a whole number.
-	countNotWhole bool
 }
-
-// Newest reports a query whose source can return only its newest messages:
-// it names count_argument rather than a time window's two arguments.
-func (q IntakeQuery) Newest() bool { return q.CountArgument != "" }
-
-// AskCount is the most messages a newest-messages query asks for in one call:
-// the count it names, or DefaultIntakeCount where it names none.
-func (q IntakeQuery) AskCount() int {
-	if q.Count == 0 && !q.countWritten {
-		return DefaultIntakeCount
-	}
-	return q.Count
-}
-
-// Format is the time format the query's times are written and read in:
-// the one it names, or RFC 3339 where it names none.
-func (q IntakeQuery) Format() IntakeTimeFormat {
-	if q.TimeFormat == "" {
-		return IntakeTimeRFC3339
-	}
-	return q.TimeFormat
-}
-
-// IntakeTimeFormat is how a query's times are written: the start and end of the
-// window the harness asks for, and each message's sent_at in the answer.
-type IntakeTimeFormat string
-
-const (
-	// IntakeTimeRFC3339 is a date and time in UTC to the whole second, such as
-	// 2026-11-20T08:00:00Z. It is the default.
-	IntakeTimeRFC3339 IntakeTimeFormat = "rfc3339"
-	// IntakeTimeUnixSeconds is the whole seconds since the start of 1970 in UTC,
-	// such as 1795161600. A sent_at may carry a decimal part, which is dropped.
-	IntakeTimeUnixSeconds IntakeTimeFormat = "unix_seconds"
-)
 
 // IntakeFields names the field of a message that holds each of its parts.
 type IntakeFields struct {
@@ -183,72 +122,13 @@ type IntakeLimits struct {
 	TextBytes       int `yaml:"text_bytes" json:"text_bytes"`
 }
 
-// IntakeReader is the provider and the model one query's messages are read on.
-// It takes nothing else: the message reader's instructions are the harness's
-// own, and it holds no tools, persona or memory for a setting to name.
-type IntakeReader struct {
-	Provider domain.Backend `yaml:"provider" json:"provider"`
-	Model    string         `yaml:"model" json:"model"`
-}
-
-// intakeReaderDocument is the reader setting as written. It is read by hand so
-// a plain name, such as the agent name an earlier draft of the design showed,
-// and a key nobody has are each refused saying the two fields it takes, rather
-// than as a decoding error about types.
-type intakeReaderDocument struct {
-	IntakeReader
-	// plain is the name written where a mapping belongs, and extra every key
-	// other than the two it takes.
-	plain string
-	extra []string
-}
-
-func (d *intakeReaderDocument) UnmarshalYAML(unmarshal func(any) error) error {
-	var plain string
-	if err := unmarshal(&plain); err == nil {
-		d.plain = plain
-		if strings.TrimSpace(plain) == "" {
-			d.plain = `""`
-		}
-		return nil
-	}
-	var written map[string]any
-	if err := unmarshal(&written); err != nil {
-		return fmt.Errorf("an intake query's reader is a mapping of provider and model, such as {provider: claude-code, model: claude-haiku-5-5}: %w", err)
-	}
-	for key, value := range written {
-		text, isText := value.(string)
-		switch key {
-		case "provider":
-			d.Provider = domain.Backend(strings.TrimSpace(text))
-		case "model":
-			d.Model = strings.TrimSpace(text)
-		default:
-			d.extra = append(d.extra, key)
-			continue
-		}
-		if !isText && value != nil {
-			d.extra = append(d.extra, key+" (not written as text)")
-		}
-	}
-	sort.Strings(d.extra)
-	return nil
-}
+// IntakeMessageReader is the one reader the first build ships.
+const IntakeMessageReader = "message-reader"
 
 // The schedule's default and its shortest allowed interval.
 const (
 	DefaultIntakeEvery = Duration(time.Hour)
 	MinimumIntakeEvery = Duration(5 * time.Minute)
-)
-
-// The count a newest-messages query asks for where it names none, and the
-// bounds a count it names is held to: the least that can be asked for, and a
-// most that keeps one answer of ordinary messages near the 32 KiB a call may
-// return.
-const (
-	DefaultIntakeCount = 20
-	MinimumIntakeCount = 1
-	MaximumIntakeCount = 200
 )
 
 // DefaultIntakeLimits are the limits a query that names none runs under.
@@ -273,41 +153,16 @@ type intakeQueryDocument struct {
 	Arguments     map[string]any        `yaml:"arguments"`
 	SinceArgument string                `yaml:"since_argument"`
 	UntilArgument string                `yaml:"until_argument"`
-	CountArgument string                `yaml:"count_argument"`
-	Count         *intakeCountDocument  `yaml:"count"`
-	TimeFormat    IntakeTimeFormat      `yaml:"time_format"`
 	MoreField     string                `yaml:"more_field"`
 	Every         *Duration             `yaml:"every"`
 	Items         string                `yaml:"items"`
 	Fields        IntakeFields          `yaml:"fields"`
 	Senders       []string              `yaml:"senders"`
 	Anyone        bool                  `yaml:"anyone"`
-	Reader        *intakeReaderDocument `yaml:"reader"`
+	Reader        *string               `yaml:"reader"`
 	Rules         string                `yaml:"rules"`
 	Questions     *IntakeQuestions      `yaml:"questions"`
 	Limits        *intakeLimitsDocument `yaml:"limits"`
-}
-
-// intakeCountDocument is the count as written. It is read by hand so a number
-// with a decimal part, which YAML would otherwise cut to a whole one, is
-// refused rather than quietly asked for as less.
-type intakeCountDocument struct {
-	value    int
-	notWhole bool
-}
-
-func (d *intakeCountDocument) UnmarshalYAML(unmarshal func(any) error) error {
-	var written string
-	if err := unmarshal(&written); err != nil {
-		return fmt.Errorf("an intake query's count is a whole number from %d to %d: %w", MinimumIntakeCount, MaximumIntakeCount, err)
-	}
-	value, err := strconv.Atoi(strings.TrimSpace(written))
-	if err != nil {
-		d.notWhole = true
-		return nil
-	}
-	d.value = value
-	return nil
 }
 
 type intakeLimitsDocument struct {
@@ -333,14 +188,13 @@ func resolveIntake(document intakeDocument) Intake {
 			Arguments:     copyIntakeArguments(written.Arguments),
 			SinceArgument: strings.TrimSpace(written.SinceArgument),
 			UntilArgument: strings.TrimSpace(written.UntilArgument),
-			CountArgument: strings.TrimSpace(written.CountArgument),
-			TimeFormat:    IntakeTimeFormat(strings.TrimSpace(string(written.TimeFormat))),
 			MoreField:     strings.TrimSpace(written.MoreField),
 			Every:         DefaultIntakeEvery,
 			Items:         strings.TrimSpace(written.Items),
 			Fields:        written.Fields,
 			Senders:       append([]string(nil), written.Senders...),
 			Anyone:        written.Anyone,
+			Reader:        IntakeMessageReader,
 			Rules:         strings.TrimSpace(written.Rules),
 			Questions:     IntakeQuestionsLeadProductManager,
 			Limits:        DefaultIntakeLimits,
@@ -348,12 +202,8 @@ func resolveIntake(document intakeDocument) Intake {
 		if written.Every != nil {
 			query.Every = *written.Every
 		}
-		if written.Count != nil {
-			query.Count, query.countWritten, query.countNotWhole = written.Count.value, true, written.Count.notWhole
-		}
 		if written.Reader != nil {
-			query.Reader = written.Reader.IntakeReader
-			query.readerWritten = written.Reader
+			query.Reader = strings.TrimSpace(*written.Reader)
 		}
 		if written.Questions != nil {
 			query.Questions = *written.Questions
@@ -434,13 +284,9 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 	key := "intake.queries." + name
 	problems = append(problems, c.intakeToolProblems(key, query.Tool)...)
 
-	problems = append(problems, intakeCountProblems(key, query)...)
 	switch {
-	case query.Newest() && (query.SinceArgument != "" || query.UntilArgument != ""):
-		problems = append(problems, fmt.Sprintf("%s names count_argument and also since_argument or until_argument; a query names either the two arguments of a time window, for a source that can be asked for one, or count_argument, for a source that can return only its newest messages, never both", key))
-	case query.Newest():
 	case query.SinceArgument == "" && query.UntilArgument == "":
-		problems = append(problems, fmt.Sprintf("%s names neither since_argument and until_argument nor count_argument; a query names the two arguments the harness fills with a time window's start and end, or, for a source that can return only its newest messages, count_argument, the argument that says how many to return", key))
+		problems = append(problems, fmt.Sprintf("%s names neither since_argument nor until_argument; the harness reads a source one time window at a time, so a query has to name the two arguments it fills with the window's start and end", key))
 	case query.SinceArgument == "":
 		problems = append(problems, fmt.Sprintf("%s names no since_argument; the harness reads a source one time window at a time, so a query has to name the argument it fills with the window's start", key))
 	case query.UntilArgument == "":
@@ -448,16 +294,10 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 	case query.SinceArgument == query.UntilArgument:
 		problems = append(problems, fmt.Sprintf("%s names %q as both since_argument and until_argument; the start and end of a window are two arguments", key, query.SinceArgument))
 	}
-	for _, filled := range []string{query.SinceArgument, query.UntilArgument, query.CountArgument} {
+	for _, filled := range []string{query.SinceArgument, query.UntilArgument} {
 		if _, written := query.Arguments[filled]; filled != "" && written {
-			problems = append(problems, fmt.Sprintf("%s.arguments sets %q, which is an argument the harness fills in itself; leave it out of arguments", key, filled))
+			problems = append(problems, fmt.Sprintf("%s.arguments sets %q, which is the argument the harness fills with the time window; leave it out of arguments", key, filled))
 		}
-	}
-
-	switch query.TimeFormat {
-	case "", IntakeTimeRFC3339, IntakeTimeUnixSeconds:
-	default:
-		problems = append(problems, fmt.Sprintf("intake query %s sets time_format to %q; it is %q, the default, or %q", name, query.TimeFormat, IntakeTimeRFC3339, IntakeTimeUnixSeconds))
 	}
 
 	if query.Every < MinimumIntakeEvery {
@@ -494,7 +334,9 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 		seen[sender] = true
 	}
 
-	problems = append(problems, c.intakeReaderProblems(key, query)...)
+	if query.Reader != IntakeMessageReader {
+		problems = append(problems, fmt.Sprintf("%s.reader is %q; the one reader this build has is %q, a role with no tools", key, query.Reader, IntakeMessageReader))
+	}
 	if query.Rules == "" {
 		problems = append(problems, fmt.Sprintf("%s names no rules, the path of the rules document its messages are judged by", key))
 	} else if problem := IntakeRulesPathProblem(query.Rules); problem != "" {
@@ -520,83 +362,6 @@ func (c Config) intakeQueryProblems(name string, query IntakeQuery) []string {
 		}
 	}
 	return problems
-}
-
-// intakeCountProblems refuses a count outside its bounds, and a count on a
-// query that names no count_argument, which would ask for nothing.
-func intakeCountProblems(key string, query IntakeQuery) []string {
-	if query.Count == 0 && !query.countWritten {
-		return nil
-	}
-	var problems []string
-	if !query.Newest() {
-		problems = append(problems, fmt.Sprintf("%s sets count but names no count_argument; count is how many messages to ask a source that can return only its newest messages for, so it needs count_argument, the argument that carries it", key))
-	}
-	if query.countNotWhole || query.Count < MinimumIntakeCount || query.Count > MaximumIntakeCount {
-		problems = append(problems, fmt.Sprintf("%s.count is %s; it is a whole number from %d to %d, and %d where it is left out", key, describeIntakeCount(query), MinimumIntakeCount, MaximumIntakeCount, DefaultIntakeCount))
-	}
-	return problems
-}
-
-func describeIntakeCount(query IntakeQuery) string {
-	if query.countNotWhole {
-		return "not a whole number"
-	}
-	return strconv.Itoa(query.Count)
-}
-
-// intakeReaderTakes is what a refusal of the reader setting says it takes.
-const intakeReaderTakes = "it takes exactly two fields, provider and model, such as reader: {provider: claude-code, model: claude-haiku-5-5}"
-
-// intakeReaderProblems refuses a reader setting that is not a provider and a
-// model, a provider the configuration does not declare, and a provider whose
-// adapter cannot start the message reader: a session with no tools at all.
-func (c Config) intakeReaderProblems(key string, query IntakeQuery) []string {
-	said := key + ".reader"
-	// A configuration built in code, or read back from its JSON form, carries
-	// no written setting, and is judged by the two fields alone.
-	written := query.readerWritten
-	if written == nil {
-		written = &intakeReaderDocument{IntakeReader: query.Reader}
-	}
-	switch {
-	case written.plain != "":
-		return []string{fmt.Sprintf("%s is the plain name %s; the message reader is a session the harness starts, not an agent or a role, so %s", said, written.plain, intakeReaderTakes)}
-	case query.Reader == (IntakeReader{}) && len(written.extra) == 0:
-		return []string{fmt.Sprintf("%s names no reader, the provider and model its messages are read on; %s", key, intakeReaderTakes)}
-	}
-	var problems []string
-	if len(written.extra) > 0 {
-		problems = append(problems, fmt.Sprintf("%s also sets %s; %s", said, strings.Join(written.extra, ", "), intakeReaderTakes))
-	}
-	if query.Reader.Model == "" {
-		problems = append(problems, fmt.Sprintf("%s names no model; the model is chosen for this reading and is required, so %s", said, intakeReaderTakes))
-	}
-	if query.Reader.Provider == "" {
-		return append(problems, fmt.Sprintf("%s names no provider; %s", said, intakeReaderTakes))
-	}
-	providers, err := c.ProviderRegistry()
-	if err != nil {
-		// The declarations are refused where they are checked; this says
-		// nothing more about them.
-		return problems
-	}
-	descriptor, known := providers.Lookup(query.Reader.Provider)
-	switch {
-	case !known:
-		problems = append(problems, fmt.Sprintf("%s.provider %q is not a provider this configuration has; it names one of %s", said, query.Reader.Provider, describeProviders(providers)))
-	case !descriptor.MessageReader:
-		problems = append(problems, fmt.Sprintf("intake query %s names the provider %s for its reader, and %s cannot start the message reader, because it has no way to start a session with no tools at all; name a provider that can, such as %s", strings.TrimPrefix(key, "intake.queries."), query.Reader.Provider, query.Reader.Provider, domain.BackendClaudeCode))
-	}
-	return problems
-}
-
-func describeProviders(providers *backend.Registry) string {
-	var names []string
-	for _, id := range providers.Backends() {
-		names = append(names, string(id))
-	}
-	return strings.Join(names, ", ")
 }
 
 // intakeToolProblems refuses a query's tool unless the mcp section declares it
@@ -644,24 +409,4 @@ func IntakeRulesPathProblem(name string) string {
 		return "does not name a Markdown file ending in .md"
 	}
 	return ""
-}
-
-// IntakeReaderEndpoint is the account a query's message reader is made under:
-// the provider's ordinary choice, as an agent that named no account on that
-// provider is given it (agentAccountAlias), because the reader is no agent and
-// names no account of its own.
-func (c Config) IntakeReaderEndpoint(stateRoot string, reader IntakeReader) (AccountEndpoint, error) {
-	if alias := c.AccountAlias(); alias != "" {
-		return c.Endpoint(stateRoot, alias)
-	}
-	providers, err := c.ProviderRegistry()
-	if err != nil {
-		return AccountEndpoint{}, err
-	}
-	for _, alias := range c.ActiveAccountAliases() {
-		if c.accountServes(providers, alias, reader.Provider) == nil {
-			return c.Endpoint(stateRoot, alias)
-		}
-	}
-	return AccountEndpoint{}, fmt.Errorf("no active account can sign the provider %s in, so the message reader has no account to be made under", reader.Provider)
 }

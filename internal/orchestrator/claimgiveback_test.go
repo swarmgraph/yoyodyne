@@ -225,7 +225,7 @@ func TestAClaimSpentOnARunThatNeverStartedIsDocketedOnTheStoppedRun(t *testing.T
 	ctx := context.Background()
 	harness := newRerunHarness(t, stoppedState())
 	key := triage.Key(triage.ClassStoppedRun, docketedRunID)
-	harness.docket.Settle(key, runstate.TriageDecisionRerun, docketedNow)
+	harness.docket.close(key, runstate.TriageDecisionRerun, docketedNow)
 	harness.failure = errors.New("reserve developer run: the checkout has uncommitted changes")
 	harness.outcome = Outcome{}
 	rerunner := harness.rerunner()

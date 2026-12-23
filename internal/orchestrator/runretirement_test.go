@@ -11,7 +11,6 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
-	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -88,7 +87,7 @@ func assertRunRetired(t *testing.T, f queuedFixture, prior, by runstate.State) r
 	if err != nil || len(occupied) != 0 {
 		t.Fatalf("predicted-file holders = %+v, %v", occupied, err)
 	}
-	guard := newInFlight(protectedpath.Set{})
+	guard := newInFlight()
 	for _, state := range occupied {
 		guard.take(beads.WorkItem{ID: state.WorkItemID, Description: "internal/orchestrator/queuedchecks.go"}, state.RunID)
 	}

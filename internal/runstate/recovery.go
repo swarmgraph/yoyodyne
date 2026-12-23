@@ -272,30 +272,6 @@ func (c *RecoveryContinuation) Outstanding() bool {
 	return c != nil && c.TakenUpAt == nil && c.Refused == ""
 }
 
-// FinishMergeSetAsidePrefix opens what the work session writes onto a request
-// to finish a merge that it set aside because the request no longer applies:
-// the run's item closed since, or another item carries its work. Every reader
-// that has to tell such a request from one refused for another reason reads it
-// by this opening (FinishMergeSetAside).
-const FinishMergeSetAsidePrefix = "it was not carried out because it no longer applies: "
-
-// FinishMergeSetAside is why the development manager's request to finish this
-// run's merge was set aside because it no longer applies, with the opening
-// FinishMergeSetAsidePrefix taken off, and false where no such request stands.
-// A request set aside before the run's current integration stop was recorded is
-// about an earlier stop, so it says nothing about this one.
-func (s State) FinishMergeSetAside() (string, bool) {
-	asked := s.RecoveryContinuation
-	if asked == nil || asked.Action != RecoverFinishMerge || asked.RefusedAt == nil ||
-		!strings.HasPrefix(asked.Refused, FinishMergeSetAsidePrefix) {
-		return "", false
-	}
-	if s.IntegrationStop != nil && asked.RefusedAt.Before(s.IntegrationStop.RecordedAt) {
-		return "", false
-	}
-	return strings.TrimPrefix(asked.Refused, FinishMergeSetAsidePrefix), true
-}
-
 // RecoveryContinuationOutstanding reports a run whose record asks the work
 // session for this action and has not been answered.
 func (s State) RecoveryContinuationOutstanding(action RecoveryAction) bool {

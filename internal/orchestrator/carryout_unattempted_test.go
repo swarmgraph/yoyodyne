@@ -164,10 +164,12 @@ func TestADecisionNoPassAttemptedIsWrittenOntoTheItemWithWhy(t *testing.T) {
 
 	// The docket entry the development manager reads carries it, and puts it in
 	// front of her walk rather than behind it.
-	// The entry is listed from the run's record, and the build joins the item's
-	// triage record onto it.
-	entry := openEntryOf(t, docketerOverStore(harness.docket, harness.runs, rearmConfig()), docketedRunID)
-	entry.CarryOut = docketedCarryOut(entry, counters, runstate.State{RunID: entry.RunID})
+	entries := harness.docket.entries
+	if len(entries) == 0 {
+		t.Fatalf("docket = %#v, want the stoppage docketed", entries)
+	}
+	entry := entries[0]
+	entry.CarryOut = docketedCarryOut(entry, counters)
 	if entry.CarryOut == nil || !entry.CarryOut.Unattempted {
 		t.Fatalf("carry-out = %#v, want the docket entry to carry the unattempted decision", entry.CarryOut)
 	}

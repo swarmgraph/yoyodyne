@@ -85,7 +85,6 @@ run, with why, and the Go expression behind every figure in
 | `internal/orchestrator/testharness/mergequeuerecovery.go` | `(*PromotionFixture).PassedDeveloperRun` | `status-write` | 1 | A test fixture: it makes the stored run a merge queue test reads one that had already ended with its checks passed. Only tests import the package, and no run ends there. |
 | `internal/orchestrator/testharness/mergequeuerecovery.go` | `ReleasedRunHandback` | `terminal-literal` | 1 | A test fixture: it builds the record of a run that had already ended with its change admitted to the merge queue, for a hand-back test to act on. Only tests import the package, and no run ends there. |
 | `internal/orchestrator/testharness/runretirement.go` | `RecordSupersedingMerge` | `status-write` | 1 | A test fixture: it writes the record of a later run whose merge had already landed, for a retirement test to read. Only tests import the package, and no run ends there. |
-| `internal/orchestrator/testharness/schedule.go` | `(*ScheduleHarness).Complete` | `terminal-literal` | 1 | A test fixture: the succeeded outcome is what the scheduler tests' stand-in for the pipeline answers when it closes an item, so a pass has an ending to read without a run. Only tests import the package, and no run ends there. |
 | `internal/orchestrator/testharness/supersession.go` | `(QueuedFixture).DeadRun` | `terminal-literal` | 1 | A test fixture: it writes the durable record of a run that had already ended, for a reconciliation test to read. Only tests import the package, and no run ends there. |
 ```
 

@@ -122,21 +122,6 @@ func TestRepairFromFeedbackOnAPullRequestAPersonIsToMergeUpdatesThatPullRequest(
 	if err != nil || len(carried) != 1 || !carried[0].Started || carried[0].Failure != "" {
 		t.Fatalf("CarryOut() = %#v, %v; want one new run started", carried, err)
 	}
-	// Both notes say the change is only on the pull request, name no landing
-	// commit, and say where the repair starts.
-	branch := f.run.PullRequest.Branch
-	for _, note := range []struct{ name, text string }{{"the developer's note", f.tracker.Item.Notes}, {"the release note", f.tracker.ReleaseReason}} {
-		for _, want := range []string{"for a person to merge", "change kept on the request's branch " + branch} {
-			if !strings.Contains(note.text, want) {
-				t.Fatalf("%s = %q, want it to say %q", note.name, note.text, want)
-			}
-		}
-		for _, wrong := range []string{"landed this item's change as", "landed the change and ended as integrated", "team has not merged", "team's merge", "from the target branch as it stands"} {
-			if strings.Contains(note.text, wrong) {
-				t.Fatalf("%s = %q, want nothing saying %q for a change only on a pull request", note.name, note.text, wrong)
-			}
-		}
-	}
 	selection := (*f.starts)[0].selection
 	if selection.By != runstate.SelectedByDevelopmentManager || !strings.Contains(selection.Reason, "comment-41") || !strings.Contains(selection.Reason, "conversation chat-dm") {
 		t.Fatalf("selection = %#v, want the decision and the entry it answers named", selection)
@@ -268,51 +253,5 @@ func TestWhileARepairIsDecidedTheWaitingPullRequestIsNotBroughtUpToDateUnderIt(t
 	reconciler.Feedback, reconciler.Reports = f.feedback, f.reports
 	if fed, err := reconciler.TakeUpFeedback(ctx); err != nil || len(fed) != 0 {
 		t.Fatalf("TakeUpFeedback() = %#v, %v; want the run's feedback left to the repair answering it", fed, err)
-	}
-}
-
-// Once the repair's run has been recorded as started, the decision is no longer
-// merely taken, and the earlier run's wait still must not move the request's
-// branch: whether the repair's run is still going or stopped before it replaced
-// the head, its kept work starts from that branch.
-func TestAStartedRepairFromFeedbackHoldsTheWaitingPullRequestWhetherItsRunIsGoingOrStopped(t *testing.T) {
-	t.Parallel()
-	f := newPersonMergeRepairFixture(t)
-	ctx := context.Background()
-	run := f.load(t)
-	now := time.Now().UTC()
-	if _, err := f.store.Update(ctx, run.RunID, runstate.TeamFeedbackRepairDecided{Repair: runstate.TeamFeedbackRepair{
-		PullRequest: run.PullRequest.Number, FeedbackID: "comment-41", WorkItemID: run.WorkItemID, Reason: "fair", DecidedBy: "Development Manager",
-		Conversation: "chat-dm", Turn: 1, DecidedAt: now,
-		Feedback: runstate.ForgeFeedbackItem{ID: "comment-41", Kind: runstate.FeedbackComment, Author: "teammate", At: now, Body: "x"},
-	}}); err != nil {
-		t.Fatalf("Update() error = %v", err)
-	}
-	if _, err := f.store.Update(ctx, run.RunID, runstate.TeamFeedbackRepairTaken{PullRequest: run.PullRequest.Number, FeedbackID: "comment-41", At: now}); err != nil {
-		t.Fatalf("Update() error = %v", err)
-	}
-	repairRun := "run-" + strings.Repeat("e", 32)
-	if _, err := f.store.Update(ctx, run.RunID, runstate.TeamFeedbackRepairStarted{PullRequest: run.PullRequest.Number, FeedbackID: "comment-41", RunID: repairRun, At: now}); err != nil {
-		t.Fatalf("Update() error = %v", err)
-	}
-	branchBefore, err := f.forge.Git("rev-parse", "refs/heads/"+run.PullRequest.Branch)
-	if err != nil {
-		t.Fatalf("rev-parse: %v", err)
-	}
-	settled, updates := f.check(t)
-	if !strings.Contains(settled.Kept, "holds the request and its branch") || settled.Updating || len(updates) != 0 {
-		t.Fatalf("check = %#v, %v; want the pull request left to the repair that started", settled, updates)
-	}
-	got := f.load(t)
-	if !got.WaitingForPersonMerge() || len(got.IntegrationResumptions) != 0 || got.Status != runstate.StatusSucceeded {
-		t.Fatalf("run = %#v, want the earlier run left waiting and not put back at its promotion", got.PersonMerge)
-	}
-	if branchAfter, err := f.forge.Git("rev-parse", "refs/heads/"+run.PullRequest.Branch); err != nil || branchAfter != branchBefore {
-		t.Fatalf("pull request branch = %q, %v; want it left at %s", branchAfter, err, branchBefore)
-	}
-	reconciler := f.reconciler(t)
-	reconciler.Feedback, reconciler.Reports = f.feedback, f.reports
-	if fed, err := reconciler.TakeUpFeedback(ctx); err != nil || len(fed) != 0 {
-		t.Fatalf("TakeUpFeedback() = %#v, %v; want the run's feedback left to the repair", fed, err)
 	}
 }

@@ -22,7 +22,7 @@ func queuedPublication(runID, workItemID string, number int, approvedAgo time.Du
 	state.PullRequest.Number = number
 	state.PullRequest.Branch = state.Branch
 	state.MergeQueue = &runstate.MergeQueueAdmissionRecord{
-		EntryID: "mqe-" + strings.TrimPrefix(runID, "run-"), Order: 354, Repository: "yoyodyne", TargetBranch: "main",
+		EntryID: "mqe-" + runID[len(runID)-8:], Order: 354, Repository: "yoyodyne", TargetBranch: "main",
 		Mode: runstate.MergeQueueHarness, ApprovedHead: state.PullRequest.HeadCommit, AdmittedAt: *state.CompletedAt,
 	}
 	return state
@@ -38,8 +38,6 @@ func landedByTheQueue(state runstate.State, requestState string) runstate.State 
 		TargetCommit:         strings.Repeat("c", 40),
 		PreviousTargetCommit: strings.Repeat("a", 40),
 	}
-	// A landed run's worktree and branch are cleaned up, as a completed run's are.
-	state.WorktreeRemoved, state.BranchRemoved = true, true
 	published := *state.PullRequest
 	published.State = requestState
 	published.Merged = requestState == "MERGED"
@@ -58,9 +56,10 @@ func landedByTheQueue(state runstate.State, requestState string) runstate.State 
 func TestAPublicationTheMergeQueueLandedIsSettledAndDoesNotComeBack(t *testing.T) {
 	t.Parallel()
 
-	// The docket lists publications from the runs' own records, so the runs are
-	// kept in a run store beside it, as the harness keeps them.
-	store := newStoreDocket(t).At(docketClock{}.Now)
+	store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewDocketStore() error = %v", err)
+	}
 	const (
 		queuedItem  = "yoyodyne-ifd.428.126.4.24"
 		landedItem  = "yoyodyne-ifd.435.81"
@@ -78,40 +77,20 @@ func TestAPublicationTheMergeQueueLandedIsSettledAndDoesNotComeBack(t *testing.T
 	unmerged := laterThroughPullRequest(unmergedRun, forgeItem, docketedNow.Add(-5*time.Hour), 2703, false)
 	unmerged.Status = runstate.StatusSucceeded
 	unmerged.Phase = runstate.PhaseComplete
-	unmerged.ProviderSessionID, unmerged.ReviewSessionID = "developer-session", "review-session-1"
-	unmerged.ProviderModel, unmerged.ReviewModel = "opus", "opus"
-	unmerged.Integration.TargetCommit = unmerged.Integration.SourceCommit
-	unmerged.PullRequest.URL = "https://forge.invalid/pull/2703"
-	unmerged.Branch = unmerged.PullRequest.Branch
-	unmerged.WorktreeRemoved, unmerged.BranchRemoved = true, true
 
-	store.Record(queued, alreadyLanded, unmerged)
 	recorded := &recordedDecisions{}
 	docketer := Docketer{
 		Docket:    store,
-		Runs:      store.Runs(),
+		Runs:      recordedRuns{states: []runstate.State{queued, alreadyLanded, unmerged}},
 		Decisions: recorded,
 		Reruns:    recorded,
 		Caps:      docketedCaps,
 		Triage:    docketedTriage,
 		Clock:     docketClock{},
 	}
-	// The queued run's publication has a line an earlier build wrote, before
-	// publications were listed from their runs' records alone. That line is still
-	// read, and it is what the harness settles once the queue lands the change.
-	line, err := docketer.publicationEntry(queued, docketedNow)
-	if err != nil {
-		t.Fatalf("publicationEntry() error = %v", err)
-	}
-	store.RecordLine(line)
 	first, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("first Build() error = %v", err)
-	}
-	// Nothing writes a line for the other publications: the unmerged promotion is
-	// listed from its record.
-	if lines := publicationLines(t, store); len(lines) != 1 || lines[0].RunID != queuedRun {
-		t.Fatalf("publication lines = %#v, want only the earlier build's line for run %s", lines, queuedRun)
 	}
 	listed := map[string]bool{}
 	for _, entry := range first.Listed() {
@@ -142,9 +121,8 @@ func TestAPublicationTheMergeQueueLandedIsSettledAndDoesNotComeBack(t *testing.T
 	}
 
 	// The queue lands the change and the forge reads the run's request as merged.
-	recordRuns(store, landedByTheQueue(queued, "MERGED"))
+	docketer.Runs = recordedRuns{states: []runstate.State{landedByTheQueue(queued, "MERGED"), alreadyLanded, unmerged}}
 	docketer.Clock = docketClockAt{at: docketedNow.Add(30 * time.Minute)}
-	store.At(docketer.Clock.Now)
 	if _, err := docketer.Build(); err != nil {
 		t.Fatalf("Build() after the landing error = %v", err)
 	}
@@ -159,7 +137,7 @@ func TestAPublicationTheMergeQueueLandedIsSettledAndDoesNotComeBack(t *testing.T
 			if closed == nil || closed.Decision != triage.SettledDecision {
 				t.Fatalf("closure of run %s = %#v, want it settled by the harness", queuedRun, closed)
 			}
-			for _, want := range []string{"merge queue landed", queuedRun, strings.Repeat("c", 40), "mqe-d95b6ebf14d791d6768c7ff0ff726886", "#2193"} {
+			for _, want := range []string{"merge queue landed", queuedRun, strings.Repeat("c", 40), "mqe-ff726886", "#2193"} {
 				if !strings.Contains(closed.Reason, want) {
 					t.Errorf("reason = %q, want it to say %q", closed.Reason, want)
 				}
@@ -177,7 +155,6 @@ func TestAPublicationTheMergeQueueLandedIsSettledAndDoesNotComeBack(t *testing.T
 	// Past the two hours her wait named, nothing about the landed changes comes
 	// back, and nothing is listed again.
 	docketer.Clock = docketClockAt{at: docketedNow.Add(3 * time.Hour)}
-	store.At(docketer.Clock.Now)
 	later, err := docketer.Build()
 	if err != nil {
 		t.Fatalf("Build() after the wait error = %v", err)

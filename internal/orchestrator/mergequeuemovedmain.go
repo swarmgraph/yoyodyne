@@ -16,10 +16,7 @@ package orchestrator
 //
 //   - its pull request is returned to draft, and any merging when ready turned
 //     off, first (withdrawSent), so a GitHub that cannot be reached leaves it
-//     to be withdrawn again on a later pass, and so does a GitHub that will
-//     not turn merging when ready off for a reason not read as nothing to turn
-//     off (autoMergeNotTurnedOff), which ends the pass waiting with GitHub's
-//     words rather than stopping it;
+//     to be withdrawn again on a later pass;
 //   - its candidate can then never land: a promotion attempt carrying it is set
 //     aside as drift and its generation invalidated (queuePromotion.drift), or
 //     a generation pushed only for GitHub's checks is invalidated, each naming
@@ -44,8 +41,6 @@ import (
 	"fmt"
 
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
-	"github.com/mason-bryant/yoyodyne/internal/publish"
-	"github.com/mason-bryant/yoyodyne/internal/recovery"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -114,12 +109,6 @@ func (p MergeQueuePromoter) withdrawMovedUnder(ctx context.Context, worker *runs
 			if away, ok := gitHubAwayOK("withdrawing a candidate main moved off", err); ok {
 				says = append(says, fmt.Sprintf("entry %d's candidate stands on %s, which %s has moved off, and could not be withdrawn from GitHub now (%v); the next pass tries again",
 					sent.entry.Order, shortCommit(sent.base), key.TargetBranch, away))
-				continue
-			}
-			var refused autoMergeNotTurnedOff
-			if errors.As(err, &refused) {
-				says = append(says, fmt.Sprintf("entry %d's candidate stands on %s, which %s has moved off, and was not withdrawn: %s",
-					sent.entry.Order, shortCommit(sent.base), key.TargetBranch, refused.waiting()))
 				continue
 			}
 			return says, err
@@ -301,54 +290,15 @@ func (q *queuePromotion) withdrawFromGitHub(ctx context.Context, number int, bra
 }
 
 // disableAutoMerge turns off merging when ready on a candidate's pull request.
-// The harness never turns it on, but a person may have. A GitHub that cannot
-// be reached is waited out (gitHubAway), and one refusing the harness's login
-// or token is a stop only a person can clear, as everywhere else. Any other
-// refusal is autoMergeNotTurnedOff: nothing about the withdrawal is written,
-// so the next pass asks again, and the pass goes on rather than stopping.
+// The harness never turns it on, but a person may have.
 func (q *queuePromotion) disableAutoMerge(ctx context.Context, number int) error {
 	if q.p.Withdrawer == nil || number <= 0 {
 		return nil
 	}
 	if err := q.p.Withdrawer.DisableAutoMerge(ctx, number); err != nil {
-		if !recovery.Recoverable(err) && !errors.Is(err, publish.ErrForgeAccessRefused) {
-			return autoMergeNotTurnedOff{number: number, cause: err}
-		}
 		return fmt.Errorf("turn off merging when ready on pull request %d as main moved off its candidate's base: %w", number,
 			gitHubAway(fmt.Sprintf("turning off merging when ready on pull request %d", number), err))
 	}
-	return nil
-}
-
-// autoMergeNotTurnedOff is GitHub answering, for a reason the harness does not
-// read as nothing to turn off, that it would not turn off merging when ready
-// on a candidate's pull request main moved off. cause carries GitHub's words.
-type autoMergeNotTurnedOff struct {
-	number int
-	cause  error
-}
-
-func (e autoMergeNotTurnedOff) Error() string {
-	return fmt.Sprintf("GitHub would not turn off merging when ready on pull request %d: %v", e.number, e.cause)
-}
-
-func (e autoMergeNotTurnedOff) Unwrap() error { return e.cause }
-
-// waiting is what the pass says while the candidate is left as it is.
-func (e autoMergeNotTurnedOff) waiting() string {
-	return e.Error() + "; the candidate main moved off is left as it is and the next pass asks GitHub again"
-}
-
-// settleAutoMerge turns a promotion step that GitHub would not let turn off
-// merging when ready into a wait for the next pass, so the queue is not
-// stopped on it. Every other error is returned as it is.
-func (q *queuePromotion) settleAutoMerge(err error) error {
-	var refused autoMergeNotTurnedOff
-	if !errors.As(err, &refused) {
-		return err
-	}
-	q.outcome.Refusal, q.outcome.Unresolved, q.outcome.UnresolvedBy = "", "", nil
-	q.outcome.Waiting = refused.waiting()
 	return nil
 }
 

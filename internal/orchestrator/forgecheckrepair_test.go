@@ -58,7 +58,7 @@ func forgeCheckRepairCarryOut(t *testing.T, makeFixture func(*testing.T) (queued
 	t.Helper()
 	ctx := context.Background()
 	fixture, forge, original := makeFixture(t)
-	fixture.docket = newStoreDocket(t).Over(fixture.store)
+	fixture.docket = &memoryDocket{}
 	forge.Reading = redOnTheChange()
 	reconciler := fixture.sweep(t, forge, false)
 	reconciler.JobLogs = &orchestratortest.JobLogs{Tail: "feature.txt:3: line is longer than 100 characters"}
@@ -174,7 +174,7 @@ func TestAnOlderForgeCheckHandbackNamesTheSupportedRepairAlternative(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	forge.Reading = redOnTheChange()
 	if _, err := fixture.sweep(t, forge, false).Reconcile(ctx); err != nil {
 		t.Fatal(err)
@@ -187,14 +187,11 @@ func TestAnOlderForgeCheckHandbackNamesTheSupportedRepairAlternative(t *testing.
 	// check only on the publication. Its docket could be a publication alone.
 	prior.PullRequest, prior.MergeDrop = older.PullRequest, older.MergeDrop
 	prior.PublishFailure, prior.Blocker = older.PublishFailure, older.Blocker
-	// The stop the sweep recorded is the one the record keeps: rewriting the
-	// record's end time back would record a second stop.
-	prior.CompletedAt, prior.UpdatedAt = older.CompletedAt, older.UpdatedAt
 	older = prior
 	if err := fixture.store.Save(older); err != nil {
 		t.Fatal(err)
 	}
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	if _, err := docketerOverStore(fixture.docket, fixture.store, docketConfig()).Build(); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +226,7 @@ func TestAnOlderForgeCheckHandbackNamesTheSupportedRepairAlternative(t *testing.
 	// Some older stops were docketed only as publications. They get the same
 	// supported alternative, rather than the generic missing-stoppage refusal.
 	var publications []triage.Entry
-	for _, entry := range fixture.docket.Entries() {
+	for _, entry := range fixture.docket.entries {
 		if entry.Class == triage.ClassPublication {
 			publications = append(publications, entry)
 		}
@@ -237,10 +234,7 @@ func TestAnOlderForgeCheckHandbackNamesTheSupportedRepairAlternative(t *testing.
 	if len(publications) == 0 {
 		t.Fatal("the older record did not produce its publication entry")
 	}
-	fixture.docket.ClearLines()
-	for _, publication := range publications {
-		fixture.docket.RecordLine(publication)
-	}
+	fixture.docket.entries = publications
 	_, err = continuer.Continue(ctx, RepairContinueRequest{Run: older.RunID})
 	if err == nil || !strings.Contains(err.Error(), "yoyo triage rerun "+older.RunID) {
 		t.Fatalf("publication-only repair refusal = %v", err)
@@ -335,7 +329,7 @@ func TestADroppedMergeRecordsItsOwnForgeFailureEvenWhenItCannotBeReplayed(t *tes
 			if err := fixture.store.Save(prior); err != nil {
 				t.Fatal(err)
 			}
-			fixture.docket = newStoreDocket(t)
+			fixture.docket = &memoryDocket{}
 			forge.DropQueuedMerge()
 			forge.Reading = redOnTheChange()
 			if _, err := fixture.sweep(t, forge, false).Reconcile(ctx); err != nil {
@@ -454,7 +448,7 @@ func TestAnUnreplayableDroppedMergeRecordsUnannotatedFailuresAttributedToItsChan
 				if err := fixture.store.Save(prior); err != nil {
 					t.Fatal(err)
 				}
-				fixture.docket = newStoreDocket(t)
+				fixture.docket = &memoryDocket{}
 				forge.DropQueuedMerge()
 				forge.Reading = pullRequest907Reading()
 				if recordedChecks(forge.Reading, prior.UpdatedAt).ChangeFails() {

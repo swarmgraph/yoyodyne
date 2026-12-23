@@ -30,9 +30,13 @@ import (
 // developer attempt. A missing checkout is restored from the branch first, on
 // the same conditions any repair restores one (continuableRepair).
 func replaysLostRace(prior runstate.State, found triage.Found) bool {
-	// What the record must hold is the list's answer too
-	// (runstate.State.LostRaceReplayableOnRecord).
-	if !prior.LostRaceReplayableOnRecord() || continuableStall(prior) || prior.StoppedUnfinishedAtChecks() {
+	if !prior.LostItsRace() || !prior.ApprovedAwaitingIntegration() || continuableStall(prior) || prior.StoppedUnfinishedAtChecks() {
+		return false
+	}
+	if strings.TrimSpace(prior.ProviderSessionID) == "" || prior.ResumptionsLeft() == 0 {
+		return false
+	}
+	if prior.WorktreePath == "" || prior.Branch == "" || prior.BaseCommit == "" || prior.TargetBranch == "" {
 		return false
 	}
 	if found.Unknown || !found.BranchThere {

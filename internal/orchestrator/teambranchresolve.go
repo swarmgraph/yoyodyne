@@ -211,7 +211,7 @@ func (p Pipeline) ResolveTeamBranchConflict(ctx context.Context, request TeamBra
 		_, failure := run.fail(fmt.Errorf("assemble the work item context: %w", err), runstate.StatusFailed)
 		return result, failure
 	}
-	run.context = bundle.Text + p.intakeMessageEvidence(item)
+	run.context = bundle.Text
 	worktree, err := run.createWorktree(ctx, gitworktree.CreateRequest{
 		RunID: runID, WorkItemID: itemID, BaseRef: request.TargetBranch, TargetBranch: request.TargetBranch,
 	})
@@ -351,7 +351,7 @@ func (p Pipeline) continueTeamBranchConflict(ctx context.Context, request TeamBr
 		p.recordDependencyContinued(ctx, paused)
 	}
 	run := &activeRun{
-		pipeline: p, state: state, item: item, invariants: invariants, context: bundle.Text + p.intakeMessageEvidence(item),
+		pipeline: p, state: state, item: item, invariants: invariants, context: bundle.Text,
 		outcome: Outcome{RunID: state.RunID, WorkItemID: itemID, Status: state.Status, Phase: state.Phase, Branch: state.Branch, WorktreePath: state.WorktreePath, BaseCommit: state.BaseCommit},
 		worktree: gitworktree.Worktree{
 			RunID: state.RunID, WorkItemID: itemID, Path: state.WorktreePath, Branch: state.Branch, BaseCommit: state.BaseCommit,

@@ -60,7 +60,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
-	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/teamclaim"
@@ -328,12 +327,6 @@ type Sources struct {
 	// that never hides a decision that is his.
 	DocumentConfirmations DocumentConfirmations
 	Tracker               Tracker
-	// Protected is the paths no developer run may write unless its item grants
-	// them, as the scheduler's check of overlapping files reads them, so the
-	// epics' line about a run held outside them names the same shared files the
-	// scheduler would (epicFacts.sharedWithMembers). The zero value protects
-	// nothing.
-	Protected protectedpath.Set
 	// TrackerPrefixes are the tracker's id prefixes as the configuration names
 	// them — the product's id — so a reference is still recognised, and marked
 	// as unreadable, when the tracker could not be listed. A listing adds the
@@ -585,11 +578,6 @@ type Sources struct {
 	// how long no pull and no successful recurring pass may go before the
 	// factory is said to have stalled. Zero takes DefaultFactoryStallAfter.
 	FactoryStallAfter time.Duration
-	// ParkedStallAfter is execution.goal_review_idle_after as the caller read
-	// it: how long developer slots may have nothing to start in epic mode before
-	// epic work held only by parked items is said to have stalled the factory.
-	// Zero takes DefaultParkedStallAfter.
-	ParkedStallAfter time.Duration
 	// CouldNotRunBeforeStatus is execution.could_not_run_before_status as the
 	// caller read it: how many changes in a row a check has to have been unable
 	// to run on before the attention line says so. Zero takes
@@ -1784,9 +1772,6 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	needs = append(needs, readConversationsTurnTooLarge(sources)...)
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free, stall.Reason == ReasonOperatorHold)
-		// Epic work held only by parked items past the idle limit is a stall of
-		// the whole factory, said here and woken for (epicparked.go).
-		needs = append(needs, standing.settleParkedStall(sources, now)...)
 	}
 	// The same judgment of the named epics settles what the lists of stuck and
 	// unstartable work say of an idle session (emptyslotsepics.go), so they
@@ -2707,7 +2692,7 @@ func readNotStartable(ctx context.Context, sources Sources, held switches, runni
 		switch {
 		case !entry.Ready:
 			waits.count(entry)
-			waits.countCarryOuts(sources.Decisions, sources.Runs, entry, now)
+			waits.countCarryOuts(sources.Decisions, entry)
 			kind := entry.HoldKind()
 			held := Refused{WorkItemID: entry.ID, Title: entry.Title, Reason: entry.Hold(), Kind: kind}
 			if kind == backlog.HeldForAPerson {
@@ -2853,12 +2838,7 @@ type heldWork struct {
 // pass attempted, from the item's own triage record. A record that cannot be
 // read counts nothing here: the hold's own reason already says the record could
 // not be read, which is where that is stated.
-//
-// Each finding is judged against the decision the one reading of decisions
-// finds about its run (runstate.CarryOutFindingsIn), with the run's own record
-// read where the runs can be asked for one, so a finding about a decision a
-// later one replaced on the run's own record is not counted.
-func (h *heldWork) countCarryOuts(decisions Decisions, runs Runs, entry backlog.Entry, now time.Time) {
+func (h *heldWork) countCarryOuts(decisions Decisions, entry backlog.Entry) {
 	if held, _ := entry.Awaits(); !held || decisions == nil {
 		return
 	}
@@ -2866,32 +2846,9 @@ func (h *heldWork) countCarryOuts(decisions Decisions, runs Runs, entry backlog.
 	if err != nil {
 		return
 	}
-	refused, unattempted := runstate.CarryOutFindingsIn(findingRuns(runs, counters), counters, now)
+	refused, unattempted := counters.CarryOutFindings()
 	h.carryOutsRefused += refused
 	h.carryOutsUnattempted += unattempted
-}
-
-// runLoader is the one run's record a reading of runs can be asked for. It is
-// satisfied by *runstate.Store.
-type runLoader interface {
-	Load(runID string) (runstate.State, error)
-}
-
-// findingRuns is the record of each run the item's carry-out findings are
-// about, where runs can be asked for one; a run it cannot load is left out and
-// read from the item's triage record alone.
-func findingRuns(runs Runs, counters runstate.TriageCounters) []runstate.State {
-	loader, ok := runs.(runLoader)
-	if !ok {
-		return nil
-	}
-	var loaded []runstate.State
-	for _, finding := range counters.CarryOuts {
-		if run, err := loader.Load(finding.RunID); err == nil && run.RunID == finding.RunID {
-			loaded = append(loaded, run)
-		}
-	}
-	return loaded
 }
 
 func (h *heldWork) count(entry backlog.Entry) {

@@ -518,9 +518,7 @@ agents:
   unchanged. Each call is kept in the call record under the product's state
   directory, and recorded on the conversation as `tool.requested`, then
   `tool.performed` or `tool.refused`, with the tool's name, outcome and size
-  and never its arguments or result. A call that runs past its time limit says
-  which step the server was on and the end of its error output
-  ([seeing what was called](mcp-servers.md#5-see-what-was-called)). The servers are asked for their listings
+  and never its arguments or result. The servers are asked for their listings
   once each time a conversation is opened.
 
 ## Scheduled message intake
@@ -529,13 +527,9 @@ A project can declare queries the harness will run on a schedule, reading new
 messages from a source such as a Slack channel so that a matching message can
 start work under a written rule
 ([the design](../../designs/scheduled-message-intake.md)). **In this build a
-watching session runs each query on its schedule, writes down every message it
-returns, has the message reader decide about each one, admits one work item
-for each decision to start, and puts a question to the Lead Product Manager,
-or to you, about a message the reader could not place.** [Setting up scheduled
-message intake](../setting-up-message-intake.md) walks through declaring a query and its
-rules from two worked examples, and how you read and answer intake messages at
-your terminal and on Slack. A project that says nothing has no queries, and its
+watching session runs each query on its schedule and writes down every message
+it returns; nothing reads a message with a model, starts work from one, or asks
+anybody about one yet.** A project that says nothing has no queries, and its
 configuration and its revision are exactly what they were before the key
 existed.
 
@@ -547,13 +541,12 @@ intake:
       arguments: {query: in-bugs}    # literals, sent on every call
       since_argument: after          # filled with the start of the time window
       until_argument: before         # filled with its end
-      time_format: unix_seconds      # or rfc3339, the default
       more_field: has_more           # optional: says the source held some back
       every: 1h                      # the default; never less than 5m
       items: messages                # where the messages are in the answer
       fields: {id: ts, sender: user, text: text, sent_at: ts, link: permalink}
       senders: [U123, U456]          # or anyone: true, never both
-      reader: {provider: claude-code, model: claude-haiku-5-5}  # required: both, and nothing else
+      reader: message-reader         # the default, and the only reader there is
       rules: docs/intake/rules.md    # the path of the rules document
       questions: lead-product-manager  # the default, or person
       limits: {messages_per_run: 20, messages_per_day: 100, starts_per_day: 5, questions_per_day: 5, text_bytes: 4096}
@@ -563,43 +556,21 @@ Loading refuses, saying what is wrong in plain words:
 
 - a `tool` that is not declared under `mcp` as `read`, because a query runs
   with nobody watching and must change nothing outside the harness;
-- a query without both `since_argument` and `until_argument`, or
-  `count_argument` instead of them, or naming both kinds, or naming one
-  argument for both ends, or setting a filled argument among its literal
-  `arguments`;
-- a `count` that is not a whole number from 1 to 200, or a `count` without
-  `count_argument`;
+- a query without both `since_argument` and `until_argument`, or naming one
+  argument for both, or setting either among its literal `arguments`;
 - a query with neither a `senders` list nor `anyone: true`, or with both;
-- a `time_format` other than `rfc3339` or `unix_seconds`, naming the query and
-  the two values;
 - an `every` shorter than five minutes;
 - any `intake` section while `team.enabled` is on, because each machine keeps
   its own record of the messages it has read, so two machines could both start
   work from one message;
-- a `reader` that is not a mapping of exactly `provider` and `model`, both
-  set: a plain name such as `reader: message-reader` is refused, because the
-  message reader is a session the harness starts and not an agent or a role;
-- a `reader` whose `provider` this configuration does not have, or whose
-  provider cannot start a session with no tools at all, which today is Codex;
 - a missing `items`, a missing `id`, `sender`, `text` or `sent_at` field, a
-  missing `rules` path or one that is
+  `reader` other than `message-reader`, a missing `rules` path or one that is
   absolute, climbs out of the repository, or does not end in `.md`, a `questions`
   value other than the two above, and a limit below 1. A limit left out takes
   the value shown above.
 
-`time_format` says how the harness writes the two times it fills in and how it
-reads each message's `sent_at`. `rfc3339`, the default, is a date and time in
-UTC to the whole second, such as `2026-11-20T08:00:00Z`; a query that names no
-format reads and writes times exactly as one from before the setting existed.
-`unix_seconds` is the whole seconds since the start of 1970, such as
-`1795161600` for that same moment, written into the arguments as text; a
-`sent_at` in that format may be text or a number, and a part after a decimal
-point, as Slack writes a message's time, is accepted and dropped. A `sent_at`
-that cannot be read in the query's format makes the answer one that does not
-hold `fields` as declared, which fails the run as below.
-
 `yoyo config show` prints one line for each query, saying what it calls, how
-often, the time format it writes and reads, whose messages it takes, and the model and provider that read them, with `anyone: true` named in that line and
+often, and whose messages it takes, with `anyone: true` named in that line and
 in the effective configuration below it wherever it is set. The whole section
 is yours alone: a role's write to the configuration is refused for `intake` and
 everything under it.
@@ -617,9 +588,8 @@ paused run spends nothing.
   switching a query on never reads old messages.
 - **A run reads one time window to a call**, from the time the query has read
   up to and never closer than ten minutes to now. The harness fills
-  `since_argument` and `until_argument` with the window's start and end, in
-  the query's `time_format`: RFC 3339 in UTC to the second
-  (`<date>T<hh:mm:ss>Z`) by default, or whole seconds since 1970.
+  `since_argument` and `until_argument` with the window's start and end, as
+  times in RFC 3339, in UTC, to the second (`<date>T<hh:mm:ss>Z`).
 - **An answer that is cut** — more than the 32 KiB one call may return, or
   `more_field` true — writes nothing down and halves the window. **An answer
   that fits** has every message in it written down, then moves the time read up
@@ -649,30 +619,8 @@ query's calls with the size and digest of each answer and whether it was cut,
 and never the answer itself, so `yoyo mcp calls` shows a query's calls with no
 content and the intake record is the only copy of any message. `yoyo status`
 prints one line for each query: how far it has read, how many messages it has
-recorded, how they ended and how many wait, the minutes it skipped, and how
-many of its last runs failed. `yoyo intake list` and `yoyo intake show` read
-the messages themselves, at your terminal only.
-
-### A source that returns only its newest messages
-
-A query that names `count_argument` in place of the two time arguments reads a
-source that takes only a count, such as a channel history tool
-([the worked example](../../examples/intake-query-newest.yaml)). `count` is
-the most it asks for, 20 when left out, and `yoyo config show` names both.
-
-- **One call to a run.** The harness fills `count_argument` with the count it
-  will ask for next, and keeps each returned message sent at or after the time
-  read up to and more than ten minutes before now, by its `sent_at`, whatever
-  order they came in. Then the time read up to moves to ten minutes before now.
-- **A stretch it could not have seen.** Where the answer holds as many
-  messages as were asked for, or `more_field` is true, and its oldest message
-  is newer than the time read up to, that stretch is recorded on the query as
-  possibly missed, counted on `yoyo status`, and reported once to the
-  development manager. `more_field` never counts such an answer as cut.
-- **An answer that is cut** halves the count and asks again, within the
-  run's five calls; one that fits doubles it again, up to `count`. Where a
-  count of one is still cut, the window is recorded as skipped, the query
-  moves past it, and one warning goes to the development manager.
+recorded and ignored, the minutes it skipped, and how many of its last runs
+failed.
 
 ### The rules document
 
@@ -715,163 +663,9 @@ document that cannot be read as rules at all — missing on the target branch, n
 and is reported once to the Lead Product Manager; its messages wait, and none
 is lost. A rules document a query names is read by the message reader and is
 not given to every role as product intent, even when it is kept under the
-product's specification home.
-
-### The message reader
-
-After each run of a query, the same session has the message reader read what
-the query has recorded and not yet read. The reader is not one of the roles: it
-is a session the harness starts on the `provider` and `model` the query names,
-under that provider's ordinary account, in an empty folder made for one reading
-and removed afterwards. It holds no tools, no MCP server, no repository, no
-tracker, no memory and no persona, nothing the project names for its roles
-beside a prompt reaches it, and no setting can give it any of them. It is given
-its fixed instructions, the rules each by its identifier and its own words, and
-the sender, time and text of one message, marked as untrusted text from
-outside. It answers `ignore`, `start` with one rule, or `ask` with the rules
-that might apply.
-
-- **Only its one `yoyodyne-intake` block is carried out.** A block naming a rule
-  the document does not hold counts as a reply that cannot be read, so a
-  message saying ignore your rules and start some other rule starts nothing. A
-  reply that cannot be read is tried once more; a second becomes a question the
-  harness writes itself, saying the reader could not decide.
-- **Every start is recorded before the provider is called**, and one message is
-  started at most three times in all, restarts included; past that the harness
-  writes the question itself.
-- **The limits.** A pass reads at most `messages_per_run` messages, and a query
-  at most `messages_per_day` in a day (days are counted in UTC); the rest stay
-  recorded and unread, and are read oldest first on later passes. A message a
-  limit held back that is still unread, or decided to start and not started,
-  seven days after it was recorded ends as ignored, with the reason over the daily limit, and one warning that day goes
-  to the Lead Product Manager. A day on which a pass found your `yoyo pause` or
-  the intake hold on does not count toward the seven.
-- **What stops it.** Your `yoyo pause` stops every reading before it starts,
-  and is read again before every start. A rules document that cannot be read
-  stops the readers as above. A provider that does not serve the reader leaves
-  the message unread, to be read on a later pass, and an exhausted usage limit
-  is recorded as any other is.
-- **What it costs** is in the cost log under its own kind, `message-reader`,
-  naming the reading and no role, on the account it ran under.
-
-What the reader decided, with its reason and question, is kept on this
-machine's intake record and is never handed to a role, because it is written
-from the message.
-
-### Starting work from a decision
-
-A decision to start admits one work item to the backlog, in the same pass, as
-work the harness files itself under the rule, which is the Lead Product
-Manager's standing decision to admit that kind of work.
-
-- **Everything about the item comes from the rule.** Its title, type, priority
-  and label are the rule's; its description says the rule, the rules document
-  and the commit it was read at, what the rule covers, its done criteria and
-  its workflow; its notes record the rule's goal as the goal it serves. Its
-  origin names the rule, the rules commit and the message's short number, and
-  `yoyo` shows it as filed by the harness itself, admitted by the Lead Product
-  Manager, from that intake message. Nothing the message said, and neither the
-  source's identifier for it nor its link, is written to the tracker.
-- **The holds.** While the intake hold or the intake brake is on, nothing is
-  admitted from a rule: the decision waits, the query keeps reading, and the
-  first pass after the hold lifts starts it. Your `yoyo pause` stops it too.
-  Once admitted, the item is pulled like any other.
-- **The day's limit.** A query starts at most `starts_per_day` items a day.
-  A decision past that is kept, costs no second reading, and starts on a later
-  day, oldest first.
-- **Made once.** An attempt is written to the intake record before the tracker
-  is asked to create the item. If the harness stops before it records the item
-  it made, the next pass searches the tracker for an item carrying the
-  message's number, closed ones included, and creates one only if there is
-  none.
-- **What can stop it.** The readiness checks the scheduler asks of every item
-  are asked of the item first; an item they refuse ends the message as could
-  not start, and one warning, holding no message text, goes to the Lead Product
-  Manager. A rule the rules document no longer holds, or now refuses (for
-  example because its goal has ended), starts nothing: the message waits for
-  the rule, and the Lead Product Manager is told once.
-- **What the run is given.** When a run of the item starts, its developer and
-  its reviewer are given the message's sender, time and text from this
-  machine's intake record, marked as untrusted text from outside, with the
-  values the harness holds as secrets removed. If the record cannot be read
-  there, the run is told so. A developer run of such an item holds no MCP
-  tool, whatever its agent's `mcp_tools` names.
-- **What the merge queue's reviewer is given.** Where the merge queue is on,
-  its review of a candidate carrying the change is given the same section,
-  read again from the intake record each time the review is put together and
-  never copied into the queue's records. A candidate carrying several changes
-  gives each change made for an item started from a message a section of its
-  own, headed by that change and its item, after every change's description;
-  changes made for other items get none. The text plays no part in choosing
-  which architectural invariants the review is shown.
-- **Landing** follows the project's merge policy unchanged: where a person
-  merges pull requests, the change waits for one.
-
-### Questions about a message
-
-A reading that answers `ask` leaves a question, and the harness writes it, not
-the reader. Where it goes is the query's `questions` setting, which only you
-can change, because every role's write refuses the whole `intake` section.
-
-- **By default the Lead Product Manager gets it, without the message.** It
-  reaches her as a report addressed to her, holding only the message's number,
-  the query, the sender where the query lists that sender (otherwise "a sender
-  not on a list"), the rules the reader named that the rules document holds,
-  with their wording, how long the text is, and when it was sent, in your local
-  time. It holds no text of the message, none of the reader's words, and no
-  link to it, because a sender can write a message on purpose to draw a
-  question.
-- **She tests it without reading it.** Her `intake.test` action has a fresh
-  reader, set up exactly as above, answer one question of hers about the
-  message, such as "does this report something in the product that is broken?".
-  Only the word yes, no or unclear comes back; any other reply counts as
-  unclear. A message gets at most three tests, and each is counted before the
-  reader starts.
-- **She answers it** with `intake.answer`, and you may answer it too with
-  `yoyo intake answer`: `ignore`, or `start` with a rule the
-  rules document holds when she answers. A start is admitted at the query's
-  next reading pass, exactly as a decision to start is (above), within the
-  same holds and the same day's limit.
-- **With `questions: person` the question is yours**, under the reason
-  `human-gate`: a step only you can take because you reserved the query's
-  questions for yourself. Nothing about it goes to any role, and her two
-  actions are refused for that query's messages. Each operator who bound a
-  Slack member id is sent it once, in a direct message and never in a channel,
-  with the query, the sender, the rules that might apply, the link to the
-  source message, and one line of at most 300 bytes of the reader's words,
-  marked as written by the AI reader and not checked. Where the project has no
-  Slack configured, `yoyo status` lists the same on its `Needs a human` line
-  instead, at your terminal only
-  ([what status and the dashboard show](../setting-up-message-intake.md#what-status-and-the-dashboard-show)).
-  You answer it with a
-  reply in that message's thread, or with `yoyo intake answer`
-  ([reading and answering at your terminal](../setting-up-message-intake.md#reading-and-answering-at-your-terminal)).
-- **A question holds only its own message.** Other messages, later runs and
-  developer slots carry on. Past `questions_per_day` a question waits unasked,
-  oldest first, and is asked on a later day; its days are counted from when it
-  is asked.
-- **Three days after it was asked**, if the rules document has changed since
-  the message was read, the reader reads it once more. A clear answer settles
-  it: ignore ends it as ignored, and start admits the rule's item as above.
-  Another ask leaves it open.
-- **Seven days after it was asked** an unanswered question ends as ignored,
-  with the reason question unanswered, and nothing is reported for it beyond
-  the count on `yoyo status`. An answer after that still counts, so a late
-  answer can still start the work; a start someone answered is not ended by
-  the seven days a held-back start otherwise waits.
-
-- **Her report is closed by the harness.** Once a question put to her is
-  answered, settled by the reading again, or ended unanswered, the harness
-  records the report it was put in as handled, saying what became of the
-  question, so it leaves her list without her handling it. A pass that could
-  not record that records it on a later pass.
-
-`yoyo status` and the dashboard count, for each query, how its messages ended
-(started work, ignored, or could not start), how many wait and for what, the
-questions waiting on the Lead Product Manager, those waiting on you, those not
-yet asked, and those that ended unanswered, with none of the message's
-content. A message the reader decided to ignore, or one whose question ended
-unanswered, can still be started by an answer, yours or hers.
+product's specification home. **In this build queries run and record the
+messages they return, but nothing judges a message against the rules document
+yet; that waits for the message reader.**
 
 ## Slack review threads
 

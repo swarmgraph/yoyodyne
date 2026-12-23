@@ -37,7 +37,6 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
-	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -55,13 +54,13 @@ var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "fact
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
 // was before they existed: the reports not yet handled, the merge queues, the
-// operator's interventions, the items he raised on purpose, the MCP calls, and the intake queries. Each opens hidden in its loading
+// operator's interventions, the items he raised on purpose, and the MCP calls. Each opens hidden in its loading
 // state, carries the same four states as the rest, and is left out of a
 // scenario's render and matrix while it is hidden.
-var shownWhenPresent = []string{"reports", "queues", "interventions", "raised", "mcp", "intake"}
+var shownWhenPresent = []string{"reports", "queues", "interventions", "raised", "mcp"}
 
 // pageOrder is every section in the order the page carries them.
-var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"}
+var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -330,20 +329,6 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 					t.Fatalf("fixture %s: %s links to %q, not its own page", name, line.ID, line.Address)
 				}
 			}
-		case strings.HasPrefix(name, "epics-"):
-			// The mode and the open epics, which the scenarios put in a standing,
-			// as the server sends them: the mode in status's words, and each open
-			// epic with its members and progress in status's words too.
-			var epics readmodel.Epics
-			strict(t, name, body, &epics)
-			if epics.Mode == "" || epics.ModeSays == "" || (epics.Mode == epicscope.ModeGoal) != (len(epics.Open) == 0) {
-				t.Fatalf("fixture %s is not the mode as the server sends it: %+v", name, epics)
-			}
-			for _, open := range epics.Open {
-				if open.MembersSays == "" || open.OpenMembers != open.Running+open.Ready+open.Waiting || len(open.Progress) == 0 {
-					t.Fatalf("fixture %s carries an open epic the server never sends: %+v", name, open)
-				}
-			}
 		case strings.HasPrefix(name, "stalls-"):
 			// Stalls the product recorded, each beside the watch sessions whose
 			// last word it carries, which `yoyo status` prints rather than the page
@@ -354,7 +339,7 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 				t.Fatalf("fixture %s carries no stall", name)
 			}
 		default:
-			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, the mode and its epics, or a list of stalls", name)
+			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, or a list of stalls", name)
 		}
 	}
 	if standings < 4 || throughputs < 3 || spends < 3 || items < 3 || reports < 3 || summaries < 3 {
@@ -1044,18 +1029,6 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"1 act call(s) in the record may or may not have happened",
 		},
 		"mcp-calls-unreadable": {"Could not be read: the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied"},
-		// Each intake query by its name and the line the read model writes for
-		// it, the words yoyo status prints; the standing carries no message's
-		// text, sender or link.
-		"intake-queries": {
-			"Intake messages",
-			"Intake queries: 2",
-			"slack-bugs: read up to 2026-09-19 06:50 PDT; 12 message(s) recorded; ended: 4 started work, 5 ignored, 1 could not start; 2 of them ignored because the sender is not listed; 2 waiting (1 to be read, 1 with a question open)",
-			"3 minute(s) skipped as too large to read",
-			"1 question(s) waiting on you, a step only you can take because you reserved the query's questions for yourself",
-			"ideas: not switched on yet; 0 message(s) recorded",
-		},
-		"intake-queries-unreadable": {"Could not be read: the intake record could not be read: read the intake record in /state/intake: permission denied"},
 		"busy": {
 			// Each run names the developer slot it is in and what that slot
 			// prefers, a slot with no preference included.
@@ -1395,47 +1368,6 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			}
 		}
 	}
-	// The header says which mode the factory is in, in the sentence `yoyo
-	// status` prints after "Mode: ". In epic mode it names each open epic by
-	// title and id with its members, linking to that epic's progress at the
-	// foot of the page; in goal mode it names no epic. A page read in one mode
-	// and read again in the other says only the mode it was read in last.
-	epicModeSays := `<p id="factory-mode-says" class="factory-mode-says">Mode: epic mode; only work in the epics you named starts</p>`
-	goalModeSays := `<p id="factory-mode-says" class="factory-mode-says">Mode: goal mode; epic mode is off, so the factory works the whole backlog in priority order</p>`
-	epicNamed := []string{
-		`<a class="page-link" href="#epic-yoyodyne-ifd.428">Local services the harness runs for itself (yoyodyne-ifd.428)</a>`,
-		`<span> — 5 members, 2 open: 3 done, 1 running, 1 ready, 0 waiting</span>`,
-		`<a class="page-link" href="#epic-yoyodyne-uei7b">The dashboard says which mode the factory is in (yoyodyne-uei7b)</a>`,
-		`<div class="epic-progress-entry" id="epic-yoyodyne-ifd.428">`,
-		`<div class="epic-progress-entry" id="epic-yoyodyne-uei7b">`,
-		`<li>Waiting on you: The dashboard says which mode the factory is in (yoyodyne-uei7b) waits for your answer</li>`,
-	}
-	for scenario, epicMode := range map[string]bool{"mode-epic": true, "mode-turned-on": true, "mode-goal": false, "mode-changed": false} {
-		body := page(scenario)
-		says, other := goalModeSays, epicModeSays
-		if epicMode {
-			says, other = epicModeSays, goalModeSays
-		}
-		if !strings.Contains(body, says) || strings.Contains(body, other) {
-			t.Errorf("the %s render does not say the mode it was last read in, and that alone", scenario)
-		}
-		if header := strings.Index(body, "</header>"); header < 0 || strings.Index(body, says) > header {
-			t.Errorf("the %s render does not say the mode in the header", scenario)
-		}
-		for _, named := range epicNamed {
-			if strings.Contains(body, named) != epicMode {
-				t.Errorf("the %s render carries %q: %t, want %t", scenario, named, !epicMode, epicMode)
-			}
-		}
-		if !epicMode && (!strings.Contains(body, `<ul id="factory-epics" class="factory-epics" aria-label="The open epics" hidden></ul>`) || !strings.Contains(body, `<div id="epic-progress" class="epic-progress" aria-label="Where each open epic stands" hidden></div>`)) {
-			t.Errorf("the %s render does not leave the list of open epics and their progress hidden and empty", scenario)
-		}
-	}
-	// A standing that says nothing of the mode leaves the header silent on it.
-	if body := page("busy"); !strings.Contains(body, `<div id="factory-mode" class="factory-mode" hidden>`) || strings.Contains(body, "Mode: ") {
-		t.Errorf("the busy render, whose standing says nothing of the mode, says one")
-	}
-
 	// What waits on the operator is the first section and opens on load;
 	// every other group of the Blocked list is in Waiting on a decision and
 	// folded when the page loads. With nothing waiting on him, the first

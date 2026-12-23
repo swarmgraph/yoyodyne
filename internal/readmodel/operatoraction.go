@@ -386,8 +386,7 @@ func Escalations(runs []runstate.State, decisions Decisions, items EscalatedItem
 			problems = append(problems, fmt.Sprintf("what triage decided about %s could not be read, so an escalation of it cannot be named: %v", workItemID, err))
 			continue
 		}
-		standing, decided := runstate.StandingAboutRunIn(run, counters, time.Now())
-		decision := standing.TriageDecision()
+		decision, decided := counters.DecisionOf(run.RunID)
 		// An escalation to a role is that role's, and reaches it through the report
 		// addressed to it; only one to the operator is a finding for him.
 		if !decided || !decision.EscalatesToOperator() {

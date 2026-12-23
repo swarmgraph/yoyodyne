@@ -220,7 +220,7 @@ func newHeldQueueRun(t *testing.T, queue *runstate.MergeQueueStore, reports *fak
 // resume` is.
 func (r *heldQueueRun) held(t *testing.T, outcome Outcome) MergeQueueHeldPass {
 	t.Helper()
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	stopped, err := r.runs.Load(outcome.RunID)
 	if err != nil {
 		t.Fatal(err)

@@ -6,22 +6,22 @@ covers:
     - internal/backend/claudecode
     - internal/backend/codex
     - internal/backend/toolcalls.go
-checked_at: 8a7b7ca0188568f1d21d82ad78fd8a87831df674
+checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
 built: built
 parent: provider-plugins
 status: active
-revision: 2
+revision: 1
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:34:59.657639Z
-    reason: The table gave the Codex architect read-only inspection like the reviewer. The Codex adapter gives an architect no reads of its clean checkout, because no Codex profile keeps reads inside one folder, and runs the turn against the repository as it always has (provider-adapters).
+    at: 2026-12-19T00:50:21.567335Z
+    reason: The table said the architect has no tools at all on Claude Code; the adapter gives an architect reading its clean checkout the reviewer's reading tools, as provider-adapters says. The architect now has its own row.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 1
     by: harness
-    at: 2026-12-21T01:34:59.657639Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 47, for document-47.1 under the automatic approval policy
+    at: 2026-12-19T00:50:21.567335Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 26, for document-26.1 under the automatic approval policy
 ---
 # What a provider session is held to
 
@@ -474,7 +474,7 @@ Each adapter also says what tool access it launched the session under:
 |---|---|---|
 | Developer | its tools: reading, commands, and edits in the worktree | the same, under the developer's sandbox |
 | Reviewer | read-only inspection: reads and the read-only Git commands | read-only inspection under the read-only sandbox |
-| Architect | when it reads its clean checkout of the target branch, the reviewer's reading tools over that checkout (file read and search, and the read-only Git commands); otherwise no tools at all, and no file read for an `@` in the prompt | read-only inspection under the read-only sandbox, as for every architect turn on Codex; no reads of the clean checkout are given, because no Codex profile keeps reads inside one folder, so the turn runs against the repository |
+| Architect | when it reads its clean checkout of the target branch, the reviewer's reading tools over that checkout (file read and search, and the read-only Git commands); otherwise no tools at all, and no file read for an `@` in the prompt | read-only inspection under the read-only sandbox |
 | Product manager, development manager, program manager | no tools at all, and no file read for an `@` in the prompt | read-only inspection under the read-only sandbox, which is all Codex can be narrowed to |
 
 Read-only inspection also allows keeping a plan or a list of tasks inside the

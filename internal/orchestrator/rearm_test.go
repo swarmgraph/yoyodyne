@@ -102,7 +102,7 @@ func (r *leasedRuns) LeasePromotion(ctx context.Context, targetBranch string) (*
 // rearmHarness is the durable state a re-arm acts on, held together so a test
 // can drive one decision without rebuilding three stores and a forge.
 type rearmHarness struct {
-	docket    *storeDocket
+	docket    *memoryDocket
 	runs      *runstate.Store
 	leases    *leasedRuns
 	forge     *orchestratortest.RearmForge
@@ -163,7 +163,7 @@ func newRearmHarness(t *testing.T) *rearmHarness {
 	if err := runs.Save(state); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	docket := newStoreDocket(t).Over(runs)
+	docket := &memoryDocket{}
 	harness := &rearmHarness{
 		docket: docket,
 		runs:   runs,
@@ -636,10 +636,8 @@ func TestARearmRefusesWhatItCannotAccountFor(t *testing.T) {
 		t.Fatalf("Rearm() with no reasoning error = %v, want it refused", err)
 	}
 
-	// The run's record lists its publication wherever the docket reads that
-	// record, so a publication nothing docketed is one on a docket apart from it.
 	undocketed := newRearmHarness(t)
-	undocketed.docket = newStoreDocket(t).Apart()
+	undocketed.docket.entries = nil
 	undocketed.decide(t)
 	if _, err := undocketed.rearmer().Rearm(context.Background(),
 		RearmRequest{Run: undocketed.state.RunID, Reason: rearmReasoning}); err == nil ||

@@ -75,7 +75,10 @@ func TestAScheduledSweepCarriesEveryUndecidedStoppageWithNoDeliveryMade(t *testi
 	t.Parallel()
 
 	runs := threeStoppages(t)
-	docket := docketBeside(t, runs)
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("runstate.NewDocketStore() error = %v", err)
+	}
 	sweeps, err := runstate.NewSweepStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("runstate.NewSweepStore() error = %v", err)
@@ -192,7 +195,10 @@ func TestASweepsDocketIsTheLiveWindowAndAdvancesTheSharedWalk(t *testing.T) {
 	t.Parallel()
 
 	runs := threeStoppages(t)
-	docket := docketBeside(t, runs)
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("runstate.NewDocketStore() error = %v", err)
+	}
 	pass := sweepDocket{
 		docketer: docketerOverDocket(runs, docket),
 		items:    fixedItems{{ID: "yoyodyne-ifd.430.13.4", Status: "closed"}},

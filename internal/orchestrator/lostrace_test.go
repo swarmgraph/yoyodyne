@@ -274,7 +274,7 @@ func TestARunThatKeepsLosingTheRaceGivesBackItsSlotWithItsWorkKept(t *testing.T)
 		pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{acknowledgedCheck})
 		pipeline.Config.Execution.IntegrationRetriesBeforeReconciliation = lostRacesBeforeGivingBackTheSlot
 		pipeline.Config.Execution.RepairAttemptsBeforeReplan = lostRacesBeforeGivingBackTheSlot
-		docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+		docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 		if err != nil {
 			t.Fatalf("NewDocketStore() error = %v", err)
 		}
@@ -425,7 +425,7 @@ func TestARepairOfARunThatLostItsRaceReplaysItOntoTheTargetBeforeItsChecksAndLan
 	runPipelineGit(t, repository, "add", "while-stopped.txt")
 	runPipelineGit(t, repository, "commit", "-m", "work that landed while the run was stopped")
 
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}
@@ -573,7 +573,7 @@ func TestARepairedRunWhoseTargetMovesOnceReplaysAndLandsWhateverItsEarlierStintL
 			stopped.LostItsRace(), stopped.IntegrationRetries, stopped.Failure, lostRacesBeforeGivingBackTheSlot-1)
 	}
 
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	if _, err := docketerOverStore(docket, store, pipeline.Config).RecordStoppedRun(stopped); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)
 	}

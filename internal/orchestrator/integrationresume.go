@@ -408,9 +408,15 @@ func (r IntegrationResumer) askedStoppage(runID string, refused error) (triage.E
 	if !state.RecoveryContinuationOutstanding(runstate.RecoverFinishMerge) && !state.HarnessResumesIntegration() {
 		return triage.Entry{}, refused
 	}
-	entry := runstate.UndocketedStopEntry(state, state.UpdatedAt)
-	entry.WorkItemTitle, entry.IntegrationStop = "", nil
-	return entry, nil
+	return triage.Entry{
+		SchemaVersion: triage.SchemaVersion,
+		Key:           triage.Key(triage.ClassStoppedRun, runID),
+		Class:         triage.ClassStoppedRun,
+		ProductID:     state.ProductID,
+		RunID:         runID,
+		WorkItemID:    state.WorkItemID,
+		RecordedAt:    state.UpdatedAt,
+	}, nil
 }
 
 // restoreWorktree puts a retired worktree back from its branch and records on

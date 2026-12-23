@@ -20,9 +20,7 @@
 // An item declares its surfaces by naming them after a marker, the way it grants
 // a protected path, and a declaration is taken as the whole answer: an author who
 // said which files this touches has answered the question, and reading their
-// prose for more would only add what they did not mean. What a declaration
-// counts is only what can be a path; the ordinary words on the line are left
-// out, and a line made only of words declares nothing.
+// prose for more would only add what they did not mean.
 //
 // Inference is what an item that declared nothing gets, and it is deliberately
 // narrow. The cost of the two mistakes is not symmetric — a surface missed lets
@@ -77,27 +75,8 @@ func Of(item beads.WorkItem) []string {
 // whichever of the item's fields the caller passes. Which fields those are is
 // the caller's decision, because it is the caller that knows which of them the
 // harness itself writes into.
-//
-// Only an entry that can be a path in the repository counts (see pathShaped).
-// Authors write the line as a sentence often enough — "conflict-surface: the
-// surface the status line names" — and a line split at every space would have
-// two such items share "the" and be held behind each other for it. A line with
-// no entry that counts declares nothing, so the item is read as one that
-// declared nothing at all. Ignored names what was left out.
 func Declared(texts ...string) []string {
-	declared, _ := readDeclaration(texts)
-	return declared
-}
-
-// Ignored is the entries on the marker lines of the texts given that Declared
-// leaves out, in the order they were written and once each, so whoever wrote
-// the line can be told which of its words the scheduler does not read.
-func Ignored(texts ...string) []string {
-	_, ignored := readDeclaration(texts)
-	return ignored
-}
-
-func readDeclaration(texts []string) (declared, ignored []string) {
+	var declared []string
 	for _, text := range texts {
 		for _, line := range strings.Split(text, "\n") {
 			remainder, found := cutMarker(line)
@@ -105,53 +84,14 @@ func readDeclaration(texts []string) (declared, ignored []string) {
 				continue
 			}
 			for _, entry := range strings.FieldsFunc(remainder, isSeparator) {
-				written := undecorate(entry)
-				if written == "" {
-					continue
-				}
-				if clean, ok := normalize(written); ok && pathShaped(written) {
+				if clean, ok := normalize(undecorate(entry)); ok {
 					declared = appendUnique(declared, clean)
-					continue
 				}
-				ignored = appendUnique(ignored, written)
 			}
 		}
 	}
 	sort.Strings(declared)
-	return declared, ignored
-}
-
-// extension is the end of a file name: a letter, then up to nine letters or
-// digits. Starting with a letter keeps a version number such as "1.5" out.
-var extension = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,9}$`)
-
-// pathShaped reports whether a written entry can be a path in the repository
-// rather than a word of prose: it has a separator in it ("internal/surface",
-// "docs/", "./Makefile"), it starts with a full stop (".beads"), or it ends in
-// an extension ("go.mod"). A bare word is never one, because the words a
-// sentence is made of are bare words; a top-level directory or a file with no
-// extension is written with a separator to be read. A URL is not a path of this
-// repository, and "e.g" and "i.e", once their closing full stop is trimmed, are
-// a letter, a full stop and a letter, which no file in practice is named.
-func pathShaped(written string) bool {
-	if strings.Contains(written, "://") {
-		return false
-	}
-	if strings.ContainsAny(written, `/\`) {
-		return true
-	}
-	if strings.HasPrefix(written, ".") {
-		return len(strings.Trim(written, ".")) > 0
-	}
-	dot := strings.LastIndex(written, ".")
-	if dot <= 0 {
-		return false
-	}
-	name, ext := written[:dot], written[dot+1:]
-	if !extension.MatchString(ext) {
-		return false
-	}
-	return len(name) > 1 || len(ext) > 1
+	return declared
 }
 
 // Inferred reads the files a work item's text names in passing. It is the
@@ -195,23 +135,6 @@ func Shared(left, right []string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// AllShared is every surface two sets have in common, each as Shared names it,
-// in order and without repeats, where Shared names only the first.
-func AllShared(left, right []string) []string {
-	var shared []string
-	for _, l := range left {
-		for _, r := range right {
-			switch {
-			case l == r, within(l, r):
-				shared = appendUnique(shared, l)
-			case within(r, l):
-				shared = appendUnique(shared, r)
-			}
-		}
-	}
-	return shared
 }
 
 // cutMarker finds the marker at the start of one line and returns what follows

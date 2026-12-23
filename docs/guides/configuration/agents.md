@@ -349,9 +349,7 @@ nobody, since no act can arrive carrying an identifier that reaches them.
   it is checked in here with the rest.
 - `dashboard_token` — where their own dashboard token is kept, `keychain` (the
   item `yoyo-dashboard.<product id>.<name>` under the account `yoyo`) or `file`
-  (`<state root>/services/dashboard-<product id>/dashboard.<name>.token`, in
-  the harness's services folder, which no session the harness starts can
-  read, and which the
+  (`<state root>/projects/<product id>/state/dashboard.<name>.token`, which the
   dashboard creates with a fresh token, readable by the user the harness runs
   as alone, where it is not there, and never replaces where it is). It names
   a store and never holds the token. A dashboard tab signed in with that token

@@ -293,9 +293,9 @@ not land — another go at the change, a re-run, a re-armed merge — and they m
 when [the development manager decides one](conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work).
 Each is recorded before the action it counts takes effect, so a crash cannot
 double-grant, and each is refused once its budget is spent. A grant and a re-run
-are each once per item and are also refused by the rounds — a grant of more
-attempts than are left refused naming what is left, the re-run refused outright
-once none remain — and a merge re-arm is bounded on its own because it buys no round at
+are each once per item and are also refused by the rounds — the grant truncated
+to what the cap still has room for, the re-run refused outright once none
+remain — and a merge re-arm is bounded on its own because it buys no round at
 all. It is the one budget here that is not the item's: what a re-arm repeats is
 one merge request the reviewer's verdict already authorized, so it is bounded
 once per publication, and the line above names each publication that has spent

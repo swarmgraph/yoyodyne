@@ -226,17 +226,16 @@ func (s *Store) storedHead(runID string) (storedRunHead, error) {
 		return storedRunHead{}, fmt.Errorf("load existing run state before save: %w", err)
 	}
 	var stored struct {
-		SchemaVersion int                    `json:"schema_version"`
-		Revision      uint64                 `json:"revision"`
-		Status        Status                 `json:"status"`
-		Routing       *RunRouting            `json:"routing"`
-		Worker        *WorkerIdentity        `json:"worker"`
-		StopClass     StopClass              `json:"stop_class"`
-		CompletedAt   *time.Time             `json:"completed_at"`
-		Stops         []RunStop              `json:"stops"`
-		StopsDropped  int                    `json:"stops_dropped"`
-		StopDecisions []RecordedStopDecision `json:"stop_decisions"`
-		Integration   json.RawMessage        `json:"integration"`
+		SchemaVersion int             `json:"schema_version"`
+		Revision      uint64          `json:"revision"`
+		Status        Status          `json:"status"`
+		Routing       *RunRouting     `json:"routing"`
+		Worker        *WorkerIdentity `json:"worker"`
+		StopClass     StopClass       `json:"stop_class"`
+		CompletedAt   *time.Time      `json:"completed_at"`
+		Stops         []RunStop       `json:"stops"`
+		StopsDropped  int             `json:"stops_dropped"`
+		Integration   json.RawMessage `json:"integration"`
 	}
 	if err := json.Unmarshal(encoded, &stored); err != nil {
 		return storedRunHead{}, RefusedStateError{Problem: fmt.Errorf("the stored run %s cannot be read to compare its routing: %w", runID, err)}
@@ -257,7 +256,7 @@ func (s *Store) storedHead(runID string) (storedRunHead, error) {
 		stops:       stored.Stops,
 		dropped:     stored.StopsDropped,
 	}
-	return storedRunHead{routing: stored.Routing, worker: stored.Worker, status: stored.Status, revision: stored.Revision, stops: stops, stopDecisions: stored.StopDecisions}, nil
+	return storedRunHead{routing: stored.Routing, worker: stored.Worker, status: stored.Status, revision: stored.Revision, stops: stops}, nil
 }
 
 // storedRunHead is what storedHead reads of the stored record.
@@ -268,9 +267,6 @@ type storedRunHead struct {
 	revision uint64
 	// stops is the stored record's stops, which a whole save keeps (runstop.go).
 	stops stopHistory
-	// stopDecisions is the stored record's decisions on its stops, which a whole
-	// save keeps too (stopdecisionrecord.go).
-	stopDecisions []RecordedStopDecision
 }
 
 // checkRoutingWrite refuses a whole-record write whose routing is not what is

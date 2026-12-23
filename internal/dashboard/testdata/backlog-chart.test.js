@@ -28,7 +28,6 @@ const vm = require("vm");
 const assets = path.join(__dirname, "..", "assets");
 const Chart = require(path.join(assets, "chart.umd.js"));
 const backlogCount = require(path.join(assets, "backlog-count.js"));
-const pageAddress = require(path.join(assets, "page-address.js"));
 const script = fs.readFileSync(path.join(assets, "backlog.js"), "utf8");
 
 assert.ok(typeof Chart === "function" && /^4\./.test(Chart.version), "chart.umd.js is not Chart.js 4: " + Chart.version);
@@ -180,7 +179,6 @@ function run(tones, fixed, storage, status) {
   const answer = fixed ? fixed.reading : reading;
   const context = vm.createContext({
     window: built.window, document: built.document, Math, Intl, String, Error, Promise, console,
-    pageAddress,
     backlogCount: fixed ? Object.assign({}, backlogCount, { localZone: () => fixed.zone }) : backlogCount,
     Date: fixed ? class extends Date { static now() { return fixed.now; } } : Date,
     fetch: (address, options) => {

@@ -114,7 +114,7 @@ func (s *Session) carryOutStop(ctx context.Context, outcome *TrackerOutcome, wor
 		DecidedBy:    RoleTitle(s.state.Role),
 		Conversation: s.state.ConversationID,
 		Turn:         s.state.Turns,
-	}, 0); err != nil {
+	}); err != nil {
 		outcome.fail(fmt.Errorf("the stop was not recorded on %s's triage record, though run %s is asked to stop; recording the same decision again while the run is still in flight records it: %w",
 			workItemID, runID, err))
 		return
@@ -156,7 +156,7 @@ func (s *Session) carryOutProceed(ctx context.Context, outcome *TrackerOutcome, 
 		DecidedBy:    RoleTitle(s.state.Role),
 		Conversation: s.state.ConversationID,
 		Turn:         s.state.Turns,
-	}, 0); err != nil {
+	}); err != nil {
 		outcome.fail(fmt.Errorf("that run %s on %s is to finish was not recorded on the item's triage record, and the run goes on either way: %w", runID, workItemID, err))
 		return
 	}

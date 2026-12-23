@@ -201,11 +201,10 @@ func developingState() runstate.State {
 }
 
 // A repair decided on a run that failed at developing, with its change kept,
-// is started on that change. One whose developer was handed a failing check is
-// a repair like any other; one whose developer was never handed anything,
-// because it stopped before any check or review judged its change, is handed
-// the kept change with the stop's reason and step, and spends one attempt
-// (docs/designs/stopped-runs-decisions.md, section 4).
+// is either started or refused with why written where the development manager
+// reads it, against that run. One whose developer was handed a failing check
+// is a repair like any other, and starts; one whose developer was never handed
+// anything says so, and names the re-run that applies.
 func TestARepairOfARunFailedAtDevelopingStartsOrRecordsWhy(t *testing.T) {
 	t.Parallel()
 
@@ -246,31 +245,21 @@ func TestARepairOfARunFailedAtDevelopingStartsOrRecordsWhy(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Carry() error = %v", err)
 		}
-		if !carried.Carried || len(harness.started) != 1 || !begun {
-			t.Fatalf("carried = %#v, started = %#v, begun = %t; want the repair of the kept change started", carried, harness.started, begun)
+		if carried.Carried || len(harness.started) != 0 || begun {
+			t.Fatalf("carried = %#v, started = %#v, begun = %t; want nothing started and the pull told nothing began", carried, harness.started, begun)
 		}
-		continued, err := harness.runs.Load(state.RunID)
+		counters, err := harness.runs.Triage().Counters(docketedItem)
 		if err != nil {
-			t.Fatalf("Load() error = %v", err)
+			t.Fatalf("Counters() error = %v", err)
 		}
-		if continued.Branch != state.Branch || continued.WorktreePath != state.WorktreePath || continued.Phase != runstate.PhaseDeveloping {
-			t.Fatalf("continued on branch %q in %q at %s, want the kept change's own branch and worktree at the developing step", continued.Branch, continued.WorktreePath, continued.Phase)
+		recorded, found := counters.CarryOutOf(state.RunID)
+		if !found || recorded.Unattempted {
+			t.Fatalf("finding = %#v (found %t), want the refusal of the attempt written against the run", recorded, found)
 		}
-		if continued.RepairAttempts != state.RepairAttempts+1 {
-			t.Fatalf("repair attempts = %d, want one spent on top of %d", continued.RepairAttempts, state.RepairAttempts)
-		}
-		last := continued.RepairContinuations[len(continued.RepairContinuations)-1]
-		for _, want := range []string{"developing", "Xcode license", "before any check or review judged its change"} {
-			if !strings.Contains(last.KeptChange, want) {
-				t.Fatalf("the continuation hands the developer %q, want it to say %q", last.KeptChange, want)
+		for _, want := range []string{"stopped while its developer was still working", "Xcode license", "before any check or review judged its change", "branch " + state.Branch, "A re-run of " + state.WorkItemID} {
+			if !strings.Contains(recorded.Refusal, want) {
+				t.Fatalf("refusal = %q, want it to say %q", recorded.Refusal, want)
 			}
-		}
-		if last.Stall || last.CheckStage {
-			t.Fatalf("continuation = %+v, want a repair rather than a stall or a check-stage continuation", last)
-		}
-		section := keptChangeSection(continued)
-		if !strings.Contains(section, "Xcode license") || !strings.Contains(section, "still in this worktree") {
-			t.Fatalf("the developer's prompt section = %q, want the stop and the kept change", section)
 		}
 	})
 }

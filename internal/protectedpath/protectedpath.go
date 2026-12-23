@@ -23,7 +23,6 @@ package protectedpath
 
 import (
 	"path"
-	"slices"
 	"sort"
 	"strings"
 
@@ -102,26 +101,6 @@ func protect(directories ...string) Set {
 // tell a developer the rule rather than only the paths it caught.
 func (s Set) Directories() []string {
 	return append([]string(nil), s.directories...)
-}
-
-// Writable is the paths a work item names that its run could actually change:
-// named, less every path Refused would refuse it. Both the scheduler, which
-// keeps two runs that would change the same file apart, and the status, which
-// says which files a waiting run shares with other work, read an item's files
-// through this, so the two never disagree about what counts as one.
-func (s Set) Writable(named, granted []string) []string {
-	refused := s.Refused(named, granted)
-	if len(refused) == 0 {
-		return named
-	}
-	writable := make([]string, 0, len(named))
-	for _, candidate := range named {
-		if clean, ok := normalize(candidate); ok && slices.Contains(refused, clean) {
-			continue
-		}
-		writable = append(writable, candidate)
-	}
-	return writable
 }
 
 // Refused reports which of a change's paths this set protects or holds out, and

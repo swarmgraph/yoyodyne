@@ -33,7 +33,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
-	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // environmentalCaps leaves the round budget with room the grant is not truncated
@@ -57,9 +56,7 @@ func TestAnEmptyDiffRoundTheEnvironmentRefusedSpendsNothing(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	// Both stops are written to the one docket the development manager reads.
-	docket := newStoreDocket(t)
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, docket)
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
 
 	// The development manager's decision, which spends the item's repair-grant
 	// budget as it is recorded.
@@ -77,6 +74,7 @@ func TestAnEmptyDiffRoundTheEnvironmentRefusedSpendsNothing(t *testing.T) {
 	emptyPreservedWorktree(t, stopped.WorktreePath)
 	continueOnGrant(t, store, tracker, stopped.RunID)
 
+	docket := &memoryDocket{}
 	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
 		t.Errorf("a developer was invoked in %s, which holds none of the change the grant was to repair", request.WorkingDirectory)
 		return nil
@@ -141,31 +139,10 @@ func TestAnEmptyDiffRoundTheEnvironmentRefusedSpendsNothing(t *testing.T) {
 	}
 	// The development manager reads it on the docket rather than deriving it from
 	// a blocker: the counters on the entry mean something different because of it.
-	// The refused round is the run's second stop, while its first is still
-	// undecided: each is its own entry, listed from the run's record with no line,
-	// and the latest says the round was refused.
-	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
-		t.Fatalf("lines = %#v, %v; want none written", lines, err)
+	if len(docket.entries) != 1 {
+		t.Fatalf("docket entries = %d, want the refused round docketed once", len(docket.entries))
 	}
-	listed, err := docket.List()
-	if err != nil {
-		t.Fatalf("List() error = %v", err)
-	}
-	var stops []triage.Entry
-	for _, entry := range listed {
-		if entry.RunID == stopped.RunID && entry.Class == triage.ClassStoppedRun {
-			stops = append(stops, entry)
-		}
-	}
-	if len(stops) != 2 || stops[0].Stop == nil || stops[1].Stop == nil || !stops[0].Stop.StoppedAt.After(stops[1].Stop.StoppedAt) {
-		t.Fatalf("listed stops = %#v, want the first stop and the refused round, each its own entry, newest first", stops)
-	}
-	for _, stop := range stops {
-		if stop.Closed != nil {
-			t.Fatalf("stop = %#v, want both undecided", stop)
-		}
-	}
-	entry := stops[0]
+	entry := docket.entries[0]
 	if entry.Environmental == nil || !entry.Environmental.Refused {
 		t.Fatalf("docket entry environmental = %#v, want the refusal carried onto it", entry.Environmental)
 	}
@@ -186,7 +163,7 @@ func TestNoSequenceOfEnvironmentalRefusalsWalksAnItemToItsCap(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
 	if _, err := store.Triage().GrantRepair(context.Background(), tracker.Item.ID, triageDecided(runstate.TriageDecisionRepair, stopped.RunID), 2, docketedNow, environmentalCaps); err != nil {
 		t.Fatalf("GrantRepair() error = %v", err)
 	}
@@ -408,7 +385,7 @@ func TestAGrantedRoundThatNeverRanIsRefusedThoughItsWorktreeHoldsTheChange(t *te
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
 	if _, err := store.Triage().GrantRepair(context.Background(), tracker.Item.ID, triageDecided(runstate.TriageDecisionRepair, stopped.RunID), 2, docketedNow, environmentalCaps); err != nil {
 		t.Fatalf("GrantRepair() error = %v", err)
 	}
@@ -462,7 +439,7 @@ func TestAResumedRunDoesNotInheritADispatchTheEnvironmentTurnedAway(t *testing.T
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
 	// Live again at the review, with its change preserved. This item has already
 	// spent rounds, which is what a stale refusal would contradict.
 	reEnterAt(t, store, tracker, stopped.RunID, runstate.PhaseReviewing)
@@ -532,7 +509,7 @@ func TestAReEnteredRunCannotReturnTheRoundItsPredecessorCharged(t *testing.T) {
 
 	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, newStoreDocket(t).Apart())
+	stopped := stopWithPreservedChange(t, repository, worktreeRoot, store, tracker, &memoryDocket{})
 	spent, err := store.Load(stopped.RunID)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)

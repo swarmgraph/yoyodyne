@@ -20,13 +20,11 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // checkServices reports each declared service: off, on with what it needs in
@@ -159,21 +157,7 @@ func (d *diagnosis) checkDashboardFileToken(productID domain.ProductID, address 
 	}
 	file := dashboard.TokenFile(root, productID)
 	info, err := os.Stat(file)
-	legacy := runstate.LegacyDashboardSecret(root, productID, dashboard.TokenFileName)
-	_, legacyErr := os.Lstat(legacy)
 	switch {
-	case err != nil && legacyErr == nil:
-		// An earlier build kept it in the product's state directory, which every
-		// session the harness starts can read. The dashboard moves it into the
-		// services folder as it next reads it; this says so rather than asking
-		// for a new token the page would then have to be given.
-		return Finding{
-			Check:   check,
-			Status:  StatusWarning,
-			Summary: "the dashboard service's token file is still where every session the harness starts can read it; the dashboard moves it into the harness's services folder when it next starts",
-			Detail:  fmt.Sprintf("%s is to move to %s", legacy, file),
-			Remedy:  fmt.Sprintf("(umask 077 && mkdir -p %s) && mv -f %s %s", shellQuote(filepath.Dir(file)), shellQuote(legacy), shellQuote(file)),
-		}
 	case err != nil:
 		return Finding{
 			Check:   check,

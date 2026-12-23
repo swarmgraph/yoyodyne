@@ -969,7 +969,7 @@ func TestSchedulingRecoversCompletedRepairNotesAfterDispatchAcknowledgementFailu
 					t.Fatalf("repeated = %+v, %v; want the completed execution reported without another dispatch or transition", repeated, err)
 				}
 			}
-			harness.docket.ClearLines()
+			harness.docket.entries = nil
 			carrying := harness.carryOut()
 			carrying.Repairer = continuer
 			pulls := newScheduleHarness()
@@ -1060,7 +1060,7 @@ func TestSchedulingRecoversRepairSuccessNotesWithoutAnotherDispatch(t *testing.T
 					before.CompletedAt = &completed
 					harness.save(t, before)
 					// Completed runs need no current docket entry to recover a note.
-					harness.docket.ClearLines()
+					harness.docket.entries = nil
 				}
 				carrying := harness.carryOut()
 				carrying.Repairer = continuer
@@ -1606,7 +1606,7 @@ func TestASettledEntryWhoseCarryOutAGateStoppedIsAQuestionAgain(t *testing.T) {
 	docket := docketerDeciding(nil, harness.docket, harness.runs.Triage(), harness.reruns)
 	entryKey := triage.Key(triage.ClassStoppedRun, docketedRunID)
 	// The decision closes the entry, as her conversation's decision does.
-	harness.docket.Settle(entryKey, runstate.TriageDecisionRerun, docketedNow)
+	harness.docket.close(entryKey, runstate.TriageDecisionRerun, docketedNow)
 	settled, err := docket.Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -1671,7 +1671,7 @@ func TestASettledEntryWaitingOnAGateIsListedAsWaiting(t *testing.T) {
 
 	harness := newRerunHarness(t, stoppedState())
 	docket := docketerDeciding(nil, harness.docket, harness.runs.Triage(), harness.reruns)
-	harness.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRerun, docketedNow)
+	harness.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRerun, docketedNow)
 	if _, err := harness.intake.Hold(runstate.IntakeHolderOperator, "the queue is heading somewhere odd", docketedNow); err != nil {
 		t.Fatalf("Hold() error = %v", err)
 	}
@@ -1707,7 +1707,7 @@ func TestAFindingOlderThanTheDecisionOrTheEntryDoesNotReopenIt(t *testing.T) {
 	if _, _, err := refusing.Carry(context.Background(), theOneOutstanding(t, refusing)); err != nil {
 		t.Fatalf("Carry() error = %v", err)
 	}
-	harness.docket.Settle(entryKey, runstate.TriageDecisionRerun, docketedNow.Add(time.Minute))
+	harness.docket.close(entryKey, runstate.TriageDecisionRerun, docketedNow.Add(time.Minute))
 	built, err := docket.Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -1721,8 +1721,7 @@ func TestAFindingOlderThanTheDecisionOrTheEntryDoesNotReopenIt(t *testing.T) {
 	again := stoppedState()
 	stoppedAgain := docketedNow.Add(2 * time.Hour)
 	again.CompletedAt = &stoppedAgain
-	again.UpdatedAt = stoppedAgain
-	later := docketerOver([]runstate.State{again}, harness.docket)
+	later := docketerOver(nil, harness.docket)
 	later.Clock = laterClock{after: 2 * time.Hour}
 	if _, err := later.RecordStoppedRun(again); err != nil {
 		t.Fatalf("RecordStoppedRun() error = %v", err)

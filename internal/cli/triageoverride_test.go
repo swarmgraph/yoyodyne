@@ -75,10 +75,8 @@ func TestAnOperatorOverrideMakesTheRefusedDecisionRecordable(t *testing.T) {
 		triageDecisionReply("The findings are actionable and the branch is preserved.",
 			"repair", "every finding names a file and a line"),
 		escalationReply(),
-		// The override left one round, so the repair states the one attempt left:
-		// a grant of more than that is refused naming what is left.
-		triageRepairOfReply("The cap was crossed, so the decision it refused is recordable now.",
-			1, "every finding names a file and a line"),
+		triageDecisionReply("The cap was crossed, so the decision it refused is recordable now.",
+			"repair", "every finding names a file and a line"),
 	}}
 	tracker := &openItemTracker{id: cappedItem, title: "the item that stopped"}
 	session := developmentManagerSession(t, parts, backend, tracker)
@@ -281,13 +279,6 @@ func sendTriageTurn(t *testing.T, session *chat.Session, message string) chat.Tr
 func triageDecisionReply(prose, decision, reason string) string {
 	action := fmt.Sprintf(`{"action":"triage","id":%q,"run":%q,"decision":%q,"reason":%q}`,
 		cappedItem, cappedRun, decision, reason)
-	return prose + "\n\n```yoyodyne-tracker\n{\"actions\":[" + action + "]}\n```\n"
-}
-
-// triageRepairOfReply is a repair stating how many attempts it grants.
-func triageRepairOfReply(prose string, attempts int, reason string) string {
-	action := fmt.Sprintf(`{"action":"triage","id":%q,"run":%q,"decision":"repair","attempts":%d,"reason":%q}`,
-		cappedItem, cappedRun, attempts, reason)
 	return prose + "\n\n```yoyodyne-tracker\n{\"actions\":[" + action + "]}\n```\n"
 }
 

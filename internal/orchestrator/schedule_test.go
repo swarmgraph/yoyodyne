@@ -38,6 +38,467 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
+// The acceptance criterion, against the real pipeline: three ready items, a
+// configured capacity of two, and every run in a worktree of its own. Two
+// developers are held in a rendezvous until both are inside, which is what makes
+// "concurrently" an observation rather than an inference, and all three changes
+// reach the target branch by fast-forward — the second and third having been
+// replayed onto where the first left it rather than forced over it.
+func TestSchedulerRunsSeveralEligibleItemsAtOnceInWorktreesOfTheirOwn(t *testing.T) {
+	t.Parallel()
+
+	harness := newRealScheduleHarness(t, 2, "yoyodyne-alpha", "yoyodyne-beta", "yoyodyne-gamma")
+	// Worktrees are registered and unregistered underneath these runs for the
+	// whole test, by Git run outside the worktree manager and so outside its
+	// registry lease. This test was one of the two seen failing intermittently
+	// on a rebase that crossed another run's half-written registration, so the
+	// condition is part of what it judges rather than something that has to be
+	// turned on: see startCreationLoop.
+	startCreationLoop(t, harness.repository)
+	// Two developers must be inside at once before either is let out. With a
+	// capacity of one this deadlocks until the rendezvous times out, which is
+	// exactly the failure the criterion is about.
+	harness.developersMeet(2)
+
+	scheduler := Scheduler{Open: harness.open}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 3 {
+		t.Fatalf("started = %d run(s) (%s), want all three items pulled", len(schedule.Started), schedule.Render())
+	}
+	for _, started := range schedule.Started {
+		if started.Failure != "" || started.Declined != "" {
+			t.Fatalf("%s did not run: failure=%q declined=%q", started.WorkItemID, started.Failure, started.Declined)
+		}
+		if started.Outcome.Integration == nil {
+			t.Fatalf("%s was not integrated: %#v", started.WorkItemID, started.Outcome)
+		}
+	}
+
+	// Every run had its own worktree and its own branch. Sharing either is the
+	// thing the design forbids outright, so it is checked rather than assumed
+	// from the runs having succeeded.
+	worktrees := map[string]string{}
+	branches := map[string]string{}
+	for _, started := range schedule.Started {
+		if previous, seen := worktrees[started.Outcome.WorktreePath]; seen {
+			t.Fatalf("%s and %s shared worktree %s", previous, started.WorkItemID, started.Outcome.WorktreePath)
+		}
+		worktrees[started.Outcome.WorktreePath] = started.WorkItemID
+		if previous, seen := branches[started.Outcome.Branch]; seen {
+			t.Fatalf("%s and %s shared branch %s", previous, started.WorkItemID, started.Outcome.Branch)
+		}
+		branches[started.Outcome.Branch] = started.WorkItemID
+	}
+
+	// The target branch carries all three changes, each promoted onto the one
+	// before it. A promotion that had been forced would have left one of these
+	// files behind.
+	for _, id := range []string{"yoyodyne-alpha", "yoyodyne-beta", "yoyodyne-gamma"} {
+		if _, err := os.Stat(filepath.Join(harness.repository, id+".txt")); err != nil {
+			t.Fatalf("%s is not on the target branch after its run integrated: %v", id, err)
+		}
+	}
+
+	// Every run accounts for itself in durable state: work the harness chose
+	// without a recorded reason is what the reason exists to make impossible.
+	recorded, err := harness.store.Recorded()
+	if err != nil {
+		t.Fatalf("Recorded() error = %v", err)
+	}
+	if len(recorded) != 3 {
+		t.Fatalf("recorded runs = %d, want one per started item", len(recorded))
+	}
+	for _, state := range recorded {
+		if state.Selection == nil {
+			t.Fatalf("run %s (%s) recorded no reason it was selected", state.RunID, state.WorkItemID)
+		}
+		if state.Selection.By != runstate.SelectedByScheduler {
+			t.Fatalf("run %s was selected by %q, want the scheduler", state.RunID, state.Selection.By)
+		}
+		if !strings.Contains(state.Selection.Reason, state.WorkItemID) {
+			t.Fatalf("run %s reason = %q, want it to account for the item it chose", state.RunID, state.Selection.Reason)
+		}
+	}
+}
+
+// The other half of the criterion, and the case concurrency is what makes
+// reachable at all: two runs started from the same base, both approved, both
+// changing the same line. One of them promotes; the other finds its target
+// moved and cannot replay onto it, and the conflict goes back to the developer
+// that wrote the losing change, as the first of the run's reconciliation attempts, rather
+// than to a person. It settles it in its own
+// session and lands too.
+//
+// The harness still chooses nothing. What reaches the target is what the loser's
+// own developer decided, judged again by the checks and by an independent
+// reviewer before it was promoted — which is the difference between resolving a
+// conflict and forcing one.
+//
+// Which of the two wins is decided by the promotion lease and is deliberately
+// not asserted: what matters is that exactly one promoted first and the other
+// reconciled onto it.
+func TestSchedulerReturnsAConflictToTheLoserRatherThanForcingIt(t *testing.T) {
+	t.Parallel()
+
+	harness := newRealScheduleHarness(t, 2, "yoyodyne-alpha", "yoyodyne-beta")
+	// Both developers are inside before either returns, so both runs were created
+	// from the same base commit: that is what makes the second promotion a
+	// contended one rather than a fast-forward onto work it already had.
+	harness.developersMeet(2)
+	harness.develop = func(workItemID, worktree string) error {
+		shared := filepath.Join(worktree, "shared.txt")
+		// A worktree that already holds Git's markers is the continuation: the
+		// loser has been moved onto the winner's change and is being asked to
+		// reconcile with it. This developer settles it by keeping both answers,
+		// which is a decision it makes rather than one anything made for it.
+		if existing, err := os.ReadFile(shared); err == nil && strings.Contains(string(existing), "<<<<<<<") {
+			return os.WriteFile(shared, []byte(withoutConflictMarkers(string(existing))), 0o600)
+		}
+		return os.WriteFile(shared, []byte(workItemID+" wrote this\n"), 0o600)
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %d run(s), want both items pulled: %s", len(schedule.Started), schedule.Render())
+	}
+
+	var reconciled *Started
+	for index := range schedule.Started {
+		started := &schedule.Started[index]
+		if started.Outcome.Blocked || started.Outcome.Integration == nil {
+			t.Fatalf("%s did not land: %s", started.WorkItemID, schedule.Render())
+		}
+		if started.Outcome.Reconciliation != nil {
+			reconciled = started
+		}
+	}
+	if reconciled == nil {
+		t.Fatalf("neither run reconciled anything, so nothing contended: %s", schedule.Render())
+	}
+	// One continuation, not a fresh run and not a person: the conflict cost the
+	// loser the first of its reconciliation attempts and no repair attempt.
+	if reconciled.Outcome.RepairAttempts != 0 {
+		t.Fatalf("%s spent %d repair attempt(s) on one conflict", reconciled.WorkItemID, reconciled.Outcome.RepairAttempts)
+	}
+
+	// The target branch carries what the loser's developer settled on, which is
+	// both answers: a promotion that had been forced through would show one of
+	// them, and nothing here chose between them on anybody's behalf.
+	content, err := os.ReadFile(filepath.Join(harness.repository, "shared.txt"))
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	for _, item := range []string{"yoyodyne-alpha", "yoyodyne-beta"} {
+		if !strings.Contains(string(content), item+" wrote this") {
+			t.Fatalf("shared.txt = %q, want the reconciliation the loser's developer made", content)
+		}
+	}
+
+	// And neither item was handed to a person, which is the whole saving.
+	for _, started := range schedule.Started {
+		item, err := harness.Show(context.Background(), started.WorkItemID)
+		if err != nil {
+			t.Fatalf("Show() error = %v", err)
+		}
+		if item.Status == "blocked" {
+			t.Fatalf("%s was blocked: %q", item.ID, item.Notes)
+		}
+	}
+}
+
+// withoutConflictMarkers is how the fake developer above settles a conflict:
+// both sides kept, Git's markers dropped. It is what a developer asked to
+// reconcile does in the simplest case, done simply enough to assert on.
+func withoutConflictMarkers(conflicted string) string {
+	var kept []string
+	for _, line := range strings.Split(conflicted, "\n") {
+		switch {
+		case strings.HasPrefix(line, "<<<<<<<"), strings.HasPrefix(line, "======="), strings.HasPrefix(line, ">>>>>>>"):
+		case line == "":
+		default:
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n") + "\n"
+}
+
+// A capacity of one -- the default -- serializes the work: three items still all
+// run, and never two at a time.
+func TestSchedulerHonorsACapacityOfOne(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.capacity = 1
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 3 {
+		t.Fatalf("started = %d, want every item run: %s", len(schedule.Started), schedule.Render())
+	}
+	if harness.peak != 1 {
+		t.Fatalf("peak concurrent runs = %d, want a configured capacity of one to be honored", harness.peak)
+	}
+	if schedule.Stopped != ScheduleDrained {
+		t.Fatalf("stopped = %q, want the queue drained", schedule.Stopped)
+	}
+}
+
+// A raised capacity runs more at once, and the arithmetic accounts for the runs
+// this pass has started but that have not reserved yet: a scheduler that counted
+// only the recorded runs would start the same slot repeatedly.
+func TestSchedulerRunsUpToTheConfiguredCapacity(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three", "yoyodyne-four")...)
+	harness.capacity = 3
+	harness.developersMeet(3)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 4 {
+		t.Fatalf("started = %d, want every item run: %s", len(schedule.Started), schedule.Render())
+	}
+	if harness.peak > 3 {
+		t.Fatalf("peak concurrent runs = %d, want no more than the configured capacity of 3", harness.peak)
+	}
+}
+
+// The intake hold is the operator's narrow control over work the harness chooses
+// for itself, and the scheduler is the thing that chooses. Nothing is started
+// and nothing is claimed.
+func TestSchedulerStartsNothingWhileIntakeIsHeld(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.held = &runstate.IntakeHold{
+		SchemaVersion: runstate.IntakeHoldSchemaVersion,
+		ProductID:     "yoyodyne",
+		HeldAt:        time.Date(2026, 8, 19, 9, 0, 0, 0, time.UTC),
+		Reason:        "the decomposition is heading somewhere odd",
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want nothing chosen while intake is held", schedule.Started)
+	}
+	if schedule.Stopped != ScheduleIntakeHeld || schedule.IntakeHeld == nil {
+		t.Fatalf("schedule = %#v, want the hold reported as what stopped the choosing", schedule)
+	}
+	if !strings.Contains(schedule.Render(), "the decomposition is heading somewhere odd") {
+		t.Fatalf("rendered = %q, want the operator's own reason for the hold", schedule.Render())
+	}
+	// A held pass never reads the queue, so it says nothing about it rather than
+	// reporting the zeroes it did not read. "0 admitted items" over a backlog
+	// nobody looked at would be worse than saying nothing.
+	if schedule.BacklogRead {
+		t.Fatalf("schedule = %#v, want no claim about a backlog a held pass never read", schedule)
+	}
+	if strings.Contains(schedule.Render(), "backlog at the last pull") {
+		t.Fatalf("rendered = %q, want no backlog counts from a pass that stopped before reading it", schedule.Render())
+	}
+}
+
+// A hold placed while the scheduler is running stops it choosing anything more,
+// and leaves what is already running alone. That is the whole difference between
+// holding intake and pausing everything.
+func TestSchedulerStopsChoosingWhenIntakeIsHeldMidPass(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.capacity = 1
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.mu.Lock()
+		if len(h.order) == 1 {
+			h.held = &runstate.IntakeHold{
+				SchemaVersion: runstate.IntakeHoldSchemaVersion,
+				ProductID:     "yoyodyne",
+				HeldAt:        time.Date(2026, 8, 19, 9, 0, 0, 0, time.UTC),
+			}
+		}
+		h.mu.Unlock()
+		return h.complete(id), nil
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 {
+		t.Fatalf("started = %d, want the run already going to finish and nothing more chosen: %s",
+			len(schedule.Started), schedule.Render())
+	}
+	if schedule.Started[0].Outcome.Status != runstate.StatusSucceeded {
+		t.Fatalf("outcome = %#v, want the run in flight to have finished", schedule.Started[0].Outcome)
+	}
+	if schedule.Stopped != ScheduleIntakeHeld {
+		t.Fatalf("stopped = %q, want the hold to be what stopped the choosing", schedule.Stopped)
+	}
+}
+
+// Work an unresolved directive pauses is named and skipped rather than started
+// into a pause. The pipeline stops it either way; what this saves is the slot,
+// and what it adds is the directive's own words in the schedule.
+func TestSchedulerSkipsWorkAnUnresolvedDirectivePauses(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.pausing["yoyodyne-one"] = []directive.Directive{{
+		ID:         "directive-1",
+		Kind:       directive.KindArtifact,
+		Text:       "the goal is being rewritten",
+		Unresolved: "which goal this item now serves",
+	}}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-two" {
+		t.Fatalf("started = %#v, want only the item nothing pauses", schedule.Started)
+	}
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != "yoyodyne-one" {
+		t.Fatalf("deferred = %#v, want the paused item named rather than dropped", schedule.Deferred)
+	}
+	if !strings.Contains(schedule.Deferred[0].Reason, "directive-1") {
+		t.Fatalf("deferred reason = %q, want the directive that paused it named", schedule.Deferred[0].Reason)
+	}
+}
+
+// The mis-selection this guard exists for, replayed: the architect's
+// brief-promotion item, admitted and pullable and reported by the tracker as
+// ready, with a free developer slot and an unattended scheduler. What it cost
+// the first time was a whole run and two review rounds producing a correctly
+// refused empty diff — and those rounds count against the item's cap, so a
+// second mis-selection escalates work nobody ever started.
+//
+// So: nothing is started, and the pass says which item it passed over and why.
+// Saying why is half the criterion. The item is not waiting for anything and
+// never becomes pullable, so a pass that silently counted it among the unready
+// would report a queue that is about to move when it is not.
+func TestSchedulerNeverSelectsWorkAConversationCarries(t *testing.T) {
+	t.Parallel()
+
+	promotion := beads.WorkItem{
+		ID: "yoyodyne-ifd.138", Title: "Promote the brief", Status: "open", Priority: 0,
+		Executor: domain.WorkItemExecutorConversation,
+	}
+	harness := newScheduleHarness(promotion)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want nothing selected for a run that cannot execute it: %s", schedule.Started, schedule.Render())
+	}
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != promotion.ID {
+		t.Fatalf("deferred = %#v, want the item named rather than counted among the unready", schedule.Deferred)
+	}
+	if !strings.Contains(schedule.Deferred[0].Reason, "conversation") {
+		t.Fatalf("deferred reason = %q, want what carries the work named", schedule.Deferred[0].Reason)
+	}
+	// The item is still admitted work in the product manager's order; what it is
+	// not is pullable.
+	if schedule.Admitted != 1 || schedule.Pullable != 0 {
+		t.Fatalf("backlog = %d admitted, %d pullable, want it queued and unpullable", schedule.Admitted, schedule.Pullable)
+	}
+	if !strings.Contains(schedule.Render(), promotion.ID+" was not pulled") {
+		t.Fatalf("rendered = %q, want the pass readable by an operator", schedule.Render())
+	}
+}
+
+// The selection this guard exists for, replayed exactly: a queue drained to the
+// bottom, and the Codex backend sitting there — open, at the lowest priority,
+// reported by the tracker as ready, with a free developer slot and an unattended
+// watch session. That is what happened on 2026-08-27, and it cost $34.38 for a
+// run that failed at work a scope decision had put off the critical path months
+// earlier. The deferral was expressed as priority 4, which reads as "last" to
+// everything that pulls, so nothing about the pull was wrong.
+//
+// Parked, the same pass selects nothing. Draining to the bottom now finds
+// nothing at the bottom, and the pass says which item it passed over and that
+// releasing it is a decision rather than a wait.
+func TestSchedulerNeverSelectsParkedWorkHoweverFarTheQueueDrains(t *testing.T) {
+	t.Parallel()
+
+	codex := beads.WorkItem{
+		ID: "yoyodyne-ifd.6", Title: "Add the thin Codex developer and reviewer backend",
+		Status: "open", Priority: 4,
+		Parking: "off the critical path by the scope decision; released when a second backend is wanted",
+	}
+	harness := newScheduleHarness(codex)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want a drained queue to select nothing parked: %s", schedule.Started, schedule.Render())
+	}
+	if schedule.Stopped != ScheduleDrained {
+		t.Fatalf("stopped = %q, want the pass to have drained rather than stopped for anything else", schedule.Stopped)
+	}
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != codex.ID {
+		t.Fatalf("deferred = %#v, want the parked item named rather than counted among the unready", schedule.Deferred)
+	}
+	// Half the criterion is saying why. Parking is not a wait: an operator told
+	// only that it was not pulled would go looking for a blocker to clear.
+	reason := schedule.Deferred[0].Reason
+	for _, required := range []string{"parked", "however far the queue drains", "off the critical path by the scope decision"} {
+		if !strings.Contains(reason, required) {
+			t.Fatalf("deferred reason = %q, want it to contain %q", reason, required)
+		}
+	}
+	// It is still admitted work in the product manager's order; what it is not is
+	// pullable.
+	if schedule.Admitted != 1 || schedule.Pullable != 0 {
+		t.Fatalf("backlog = %d admitted, %d pullable, want it queued and unpullable", schedule.Admitted, schedule.Pullable)
+	}
+	if !strings.Contains(schedule.Render(), codex.ID+" was not pulled") {
+		t.Fatalf("rendered = %q, want the pass readable by an operator", schedule.Render())
+	}
+}
+
+// Parking one item does not stop the pass: the slot goes to the next thing in
+// the order rather than being spent on it or idled beside it. This is the other
+// half of the parked set staying out of reach — a scheduler that stalled on a
+// parked item would be a worse failure than the one it replaced.
+func TestSchedulerCarriesOnPastParkedWork(t *testing.T) {
+	t.Parallel()
+
+	parked := beads.WorkItem{
+		ID: "yoyodyne-ifd.77", Title: "First-class external configuration",
+		Status: "open", Priority: 0,
+		Parking: "deferred until team mode is scoped",
+	}
+	ordinary := beads.WorkItem{ID: "yoyodyne-ifd.188", Title: "Parked work is unschedulable", Status: "open", Priority: 1}
+	harness := newScheduleHarness(parked, ordinary)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != ordinary.ID {
+		t.Fatalf("started = %#v, want the pass to carry on past the parked item: %s", schedule.Started, schedule.Render())
+	}
+	if schedule.Stopped != ScheduleDrained {
+		t.Fatalf("stopped = %q, want the pass to have drained", schedule.Stopped)
+	}
+}
+
 // landedOnPull is a landing sweep that reports the given items landed, closing
 // them in the harness's tracker as the real one closes them in bd, and refuses
 // to say anything about the rest.
@@ -310,7 +771,1991 @@ func TestAConversationsItemWhoseDesignLandedIsClosedWhileMachineChecksHoldNewWor
 	}
 }
 
+// A machine that refuses to start any run, here for a dirty primary checkout,
+// holds back new work and still closes an item whose document has landed.
+func TestAConversationsItemWhoseDesignLandedIsClosedWhileTheMachineRefusesRuns(t *testing.T) {
+	t.Parallel()
+
+	landed := architectItemLanded()
+	harness := newScheduleHarness(landed, beads.WorkItem{ID: "yoyodyne-one", Title: "Ready work", Status: "open", Priority: 2})
+	harness.dirty = []string{"internal/orchestrator/schedule.go"}
+	sweep := &landedOnPull{harness: harness, landed: map[string]bool{landed.ID: true}}
+	harness.landings = sweep
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Stopped != ScheduleBlocked || len(schedule.Started) != 0 {
+		t.Fatalf("schedule = %#v, want nothing started while runs cannot start", schedule)
+	}
+	if len(schedule.Landed) != 1 || schedule.Landed[0].WorkItemID != landed.ID {
+		t.Fatalf("landed = %#v, want the item closed although runs could not start", schedule.Landed)
+	}
+}
+
+// A marked item does not stop the pass: the slot it would have taken goes to the
+// next thing in the order rather than being spent on it or idled beside it.
+func TestSchedulerCarriesOnPastWorkAConversationCarries(t *testing.T) {
+	t.Parallel()
+
+	promotion := beads.WorkItem{
+		ID: "yoyodyne-ifd.138", Title: "Promote the brief", Status: "open", Priority: 0,
+		Executor: domain.WorkItemExecutorConversation,
+	}
+	ordinary := beads.WorkItem{ID: "yoyodyne-ifd.144", Title: "Mark them", Status: "open", Priority: 1}
+	harness := newScheduleHarness(promotion, ordinary)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != ordinary.ID {
+		t.Fatalf("started = %#v, want the pass to carry on to the next item: %s", schedule.Started, schedule.Render())
+	}
+	if schedule.Stopped != ScheduleDrained {
+		t.Fatalf("stopped = %q, want the pass to have drained", schedule.Stopped)
+	}
+}
+
+// The failure this guard exists for, replayed: an epic and the child that
+// carries its execution both sitting ready, and a pass with room for both. The
+// tracker reports both as pullable and the reservation sees two different items,
+// so nothing downstream would have stopped two developers making the same change
+// -- and the second of them would have met the first at integration.
+func TestSchedulerLeavesAnEpicItsOpenChildrenAlreadyCover(t *testing.T) {
+	t.Parallel()
+
+	epic := beads.WorkItem{ID: "yoyodyne-epic", Title: "Rewrite the README", Status: "open", Priority: 1}
+	child := beads.WorkItem{ID: "yoyodyne-epic.2", Title: "Rewrite the README", Status: "open", Priority: 1, Parent: epic.ID}
+	harness := newScheduleHarness(epic, child)
+	harness.capacity = 2
+
+	// One pass with room for both is the whole of the failure: the epic is first
+	// in the order, so a scheduler that did not know it was a container would have
+	// started it — and started the child beside it.
+	schedule, err := Scheduler{Open: harness.open, Limit: 1}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != child.ID {
+		t.Fatalf("started = %#v, want only the child that carries the work: %s", schedule.Started, schedule.Render())
+	}
+	// The skip is named against the item like any other selection decision, and
+	// it names where the execution went: a container left in the queue is only
+	// legible if the report says what is covering it.
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != epic.ID {
+		t.Fatalf("deferred = %#v, want the covered epic named rather than silently dropped", schedule.Deferred)
+	}
+	if !strings.Contains(schedule.Deferred[0].Reason, child.ID) {
+		t.Fatalf("deferred reason = %q, want the child that covers it named", schedule.Deferred[0].Reason)
+	}
+	if !strings.Contains(schedule.Render(), epic.ID+" was not pulled") {
+		t.Fatalf("rendered = %q, want the skip readable by an operator", schedule.Render())
+	}
+}
+
+// The same guard against a shape a tracker can hand it. The pair above states
+// its parentage as a field; this one states it only as a parent-child edge,
+// which is what the tracker's own export does — carrying no parent field on any
+// item in it — and a guard that read only the field would see such a store as a
+// backlog with nothing decomposed in it.
+//
+// The identifiers are yoyodyne-ifd.121's because that is the decomposition the
+// guard was written for, not because this reading is what failed on it: nothing
+// keyed on parentage was in the tree when those two runs were started. See
+// docs/history/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
+func TestSchedulerLeavesAnEpicCoveredByAChildTheTrackerStatesAsAnEdge(t *testing.T) {
+	t.Parallel()
+
+	epic := beads.WorkItem{
+		ID: "yoyodyne-ifd.121", Title: "Docs architecture: a readable README", Status: "open", Priority: 1,
+	}
+	child := beads.WorkItem{
+		ID: "yoyodyne-ifd.121.2", Title: "Execute the README split", Status: "open", Priority: 1,
+		Dependencies: []beads.Dependency{
+			{IssueID: "yoyodyne-ifd.121.2", ID: epic.ID, Type: "parent-child"},
+		},
+	}
+	harness := newScheduleHarness(epic, child)
+	harness.capacity = 2
+
+	schedule, err := Scheduler{Open: harness.open, Limit: 1}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if child.Parent != "" {
+		t.Fatalf("child parent field = %q, want the shape the tracker states, which sets none", child.Parent)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != child.ID {
+		t.Fatalf("started = %#v, want only the child that carries the work: %s", schedule.Started, schedule.Render())
+	}
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != epic.ID {
+		t.Fatalf("deferred = %#v, want the covered epic named rather than silently dropped", schedule.Deferred)
+	}
+	if !strings.Contains(schedule.Deferred[0].Reason, child.ID) {
+		t.Fatalf("deferred reason = %q, want the child that covers it named", schedule.Deferred[0].Reason)
+	}
+}
+
+// The shape of the double-run as it actually happened, rather than of the cause
+// that was recorded for it. From the two runs' own durable state: the scheduler
+// pulled yoyodyne-ifd.121.2 at 2026-08-20T06:05:34Z as position 1 of 48, and
+// twenty minutes later pulled the epic yoyodyne-ifd.121 at 06:25:43Z as position
+// 2, while that first run was still going — it ended at 06:47:15Z. Both were
+// started from the same base commit, which carried nothing keyed on parentage in
+// either direction; the coverage guard landed 12h43m after that second pull. So
+// the failure was the absence of a guard, and this is what the one that exists
+// now does when handed that pull.
+//
+// Three things about that pull have to be together for it to be the observed
+// one, and each is a separate way through the guard:
+//
+//   - the child is claimed rather than queued, so a reading of the queue alone
+//     cannot see it;
+//   - its parentage is stated only as an edge, so a reading of the parent field
+//     alone cannot see it; and
+//   - the epic carries a parent-child edge of its own, pointing up at the root
+//     epic it belongs to, so a reading that took an edge's ends the other way
+//     round would defer the child and run the epic — the double-run over again
+//     with the two runs swapped.
+func TestSchedulerLeavesTheEpicWhoseClaimedChildIsTheOneThe121DoubleRunStarted(t *testing.T) {
+	t.Parallel()
+
+	const root = "yoyodyne-ifd"
+	epic := beads.WorkItem{
+		ID: "yoyodyne-ifd.121", Title: "Docs architecture: a readable README", Status: "open", Priority: 2,
+		Dependencies: []beads.Dependency{
+			{IssueID: "yoyodyne-ifd.121", ID: root, Type: "parent-child"},
+		},
+	}
+	child := beads.WorkItem{
+		ID: "yoyodyne-ifd.121.2", Title: "Execute the README split", Status: "in_progress", Priority: 2,
+		Dependencies: []beads.Dependency{
+			{IssueID: "yoyodyne-ifd.121.2", ID: epic.ID, Type: "parent-child"},
+		},
+	}
+	harness := newScheduleHarness(epic, child)
+	harness.capacity = 2
+	harness.inFlight[child.ID] = runstate.State{
+		RunID: "run-44940ec3d71cdbc6e47e39745fedf15f", WorkItemID: child.ID, Status: runstate.StatusRunning,
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	// The whole of the failure: a second developer run of the same scope, beside
+	// the one already going.
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want nothing started beside the run already carrying this scope: %s",
+			schedule.Started, schedule.Render())
+	}
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != epic.ID {
+		t.Fatalf("deferred = %#v, want the epic named as covered by the run in flight under it", schedule.Deferred)
+	}
+	if !strings.Contains(schedule.Deferred[0].Reason, child.ID) {
+		t.Fatalf("deferred reason = %q, want the child that covers it named", schedule.Deferred[0].Reason)
+	}
+	// And not the other way round, which is what a mirrored reading of the edges
+	// would produce from this same pull.
+	for _, deferred := range schedule.Deferred {
+		if deferred.WorkItemID == child.ID {
+			t.Fatalf("deferred = %#v, want the child left alone: it is the work, and its own edge points up at %s",
+				schedule.Deferred, epic.ID)
+		}
+	}
+}
+
+// What covers an item is an unfinished child, whatever slice of the tracker it
+// is in. A blocked child is work somebody will release; a claimed one is a run
+// in flight over the very same change, and it is the case a reading of the queue
+// alone would miss, because a claimed item has left the queue.
+func TestSchedulerLeavesAnEpicItsUnfinishedChildrenCoverWhereverTheySit(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name        string
+		childStatus string
+	}{
+		{name: "a child waiting on a blocker", childStatus: "blocked"},
+		{name: "a child somebody is already running", childStatus: "in_progress"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			epic := beads.WorkItem{ID: "yoyodyne-epic", Title: "Rewrite the README", Status: "open", Priority: 1}
+			child := beads.WorkItem{ID: "yoyodyne-epic.2", Title: "Rewrite the README", Status: test.childStatus, Priority: 1, Parent: epic.ID}
+			other := beads.WorkItem{ID: "yoyodyne-other", Title: "Something else", Status: "open", Priority: 2}
+			harness := newScheduleHarness(epic, child, other)
+			harness.capacity = 2
+
+			schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+			if err != nil {
+				t.Fatalf("Schedule() error = %v", err)
+			}
+			if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != other.ID {
+				t.Fatalf("started = %#v, want the epic left to its child: %s", schedule.Started, schedule.Render())
+			}
+			if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != epic.ID {
+				t.Fatalf("deferred = %#v, want the epic named as covered", schedule.Deferred)
+			}
+			if !strings.Contains(schedule.Deferred[0].Reason, child.ID) {
+				t.Fatalf("deferred reason = %q, want the child that covers it named", schedule.Deferred[0].Reason)
+			}
+		})
+	}
+}
+
+// Coverage is read from the tracker at every pull rather than remembered, so it
+// is a state an item is in rather than a mark it carries: an item stops being
+// covered when its last unfinished child leaves, and is ordinary work again.
+// What the guard does not do is retire an item permanently -- a parent whose one
+// child has closed while it stayed open is common, and holding it back forever
+// would strand real work behind a decomposition that finished.
+func TestSchedulerPullsAContainerOnceItsChildrenHaveLeftTheBacklog(t *testing.T) {
+	t.Parallel()
+
+	epic := beads.WorkItem{ID: "yoyodyne-epic", Title: "Rewrite the README", Status: "open", Priority: 1}
+	child := beads.WorkItem{ID: "yoyodyne-epic.2", Title: "Rewrite the README", Status: "open", Priority: 1, Parent: epic.ID}
+	harness := newScheduleHarness(epic, child)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if pulled := harness.pullOrder(); len(pulled) != 2 || pulled[0] != child.ID || pulled[1] != epic.ID {
+		t.Fatalf("pulled = %v, want the child first and the parent only once its run had closed it: %s",
+			pulled, schedule.Render())
+	}
+	// The deferral is what the pass said while the epic was covered, and it is
+	// said once: the item is skipped for as long as the cover lasts, not reported
+	// once per pull that skips it.
+	if len(schedule.Deferred) != 1 || schedule.Deferred[0].WorkItemID != epic.ID {
+		t.Fatalf("deferred = %#v, want the coverage said once rather than once per pull", schedule.Deferred)
+	}
+}
+
+// Dependencies are the tracker's answer rather than the scheduler's guess: an
+// admitted item the tracker does not report as ready is left in the queue,
+// however high its priority.
+func TestSchedulerLeavesWorkTheTrackerDoesNotReportAsReady(t *testing.T) {
+	t.Parallel()
+
+	blocked := beads.WorkItem{ID: "yoyodyne-blocked", Title: "Blocked", Status: "open", Priority: 0}
+	ready := beads.WorkItem{ID: "yoyodyne-ready", Title: "Ready", Status: "open", Priority: 2}
+	harness := newScheduleHarness(blocked, ready)
+	harness.ReadyItems = map[string]bool{ready.ID: true}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != ready.ID {
+		t.Fatalf("started = %#v, want only the item the tracker reports as pullable", schedule.Started)
+	}
+	// The unready item is accounted for by the counts rather than by a line of its
+	// own. Both halves matter: naming every unready item would print a line per
+	// backlog entry on every pass, and reporting nothing at all would leave a
+	// backlog full of unpullable work indistinguishable from an empty one.
+	if len(schedule.Deferred) != 0 {
+		t.Fatalf("deferred = %#v, want an unready item left to the counts", schedule.Deferred)
+	}
+	// The counts are the last pull's, which is deliberately the reading an
+	// operator wants from a finished pass: the ready item ran and left the queue,
+	// so what is left is the one item nothing can pull -- which is the answer to
+	// "why did it stop with work still admitted?".
+	if schedule.Admitted != 1 || schedule.Pullable != 0 {
+		t.Fatalf("admitted = %d, pullable = %d, want the item nothing can pull still counted",
+			schedule.Admitted, schedule.Pullable)
+	}
+	if !strings.Contains(schedule.Render(), "1 admitted item(s), 0 of them ready to pull") {
+		t.Fatalf("rendered = %q, want the backlog counted in what an operator reads", schedule.Render())
+	}
+}
+
+// An item another process already has in flight is not started a second time.
+// The reservation refuses it anyway; what this checks is that the scheduler does
+// not spend a slot finding that out.
+func TestSchedulerLeavesWorkAlreadyInFlightAlone(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.capacity = 2
+	harness.inFlight["yoyodyne-one"] = runstate.State{
+		RunID: "run-elsewhere", WorkItemID: "yoyodyne-one", Status: runstate.StatusRunning,
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-two" {
+		t.Fatalf("started = %#v, want the item nobody else is running", schedule.Started)
+	}
+	// A run in flight is not a deferral: the item was chosen already, by whoever
+	// is running it, and `yoyo status` is where that run is read. What this pass
+	// owes is the slot arithmetic that explains its own choices.
+	if len(schedule.Deferred) != 0 {
+		t.Fatalf("deferred = %#v, want a run in flight left to the slot counts", schedule.Deferred)
+	}
+	if schedule.Occupied < 1 {
+		t.Fatalf("occupied = %d, want the run another process holds counted against capacity", schedule.Occupied)
+	}
+}
+
+// Every developer slot held by somebody else leaves the scheduler nothing to
+// start and nothing to wait for, so it says so rather than spinning.
+func TestSchedulerStopsWhenEveryDeveloperSlotIsHeldElsewhere(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.capacity = 1
+	harness.inFlight["yoyodyne-elsewhere"] = runstate.State{
+		RunID: "run-elsewhere", WorkItemID: "yoyodyne-elsewhere", Status: runstate.StatusRunning,
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	// The stop reason is the whole account here: no item is named, because what
+	// kept this one out was the machine being full rather than anything about it.
+	if len(schedule.Started) != 0 || len(schedule.Deferred) != 0 || schedule.Stopped != ScheduleCapacityFull {
+		t.Fatalf("schedule = %#v, want the full capacity reported rather than an empty queue", schedule)
+	}
+}
+
+// The configuration is re-read at every pull, so a capacity raised while the
+// scheduler is running takes effect at the next selection rather than at the
+// next restart.
+func TestSchedulerReadsTheConfigurationAtEveryPull(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.capacity = 1
+	// The operator raises the limit after the first pull, which is the case the
+	// design question was actually about.
+	harness.onPull = func(h *scheduleHarness, pulls int) {
+		if pulls == 1 {
+			h.capacity = 3
+		}
+	}
+	harness.developersMeet(2)
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if harness.pulls < 2 {
+		t.Fatalf("pulls = %d, want the configuration read more than once", harness.pulls)
+	}
+	if len(schedule.Started) != 3 {
+		t.Fatalf("started = %d, want every item run: %s", len(schedule.Started), schedule.Render())
+	}
+}
+
+// Staleness reports and decides nothing. An item whose goal was amended after it
+// was admitted is pulled exactly as it would have been, and the change is
+// written into the reason the run records, where somebody reading what the
+// harness chose can see it.
+func TestSchedulerPullsStaleWorkAndRecordsWhatChangedUnderIt(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.stale = []staleness.WorkItem{{
+		ID:         "yoyodyne-one",
+		ArtifactID: "v1-goals",
+		Changes: []staleness.Change{{
+			ArtifactID: "v1-goals",
+			Action:     "amended",
+			By:         domain.RoleProductManager,
+			Reason:     "the second goal was narrowed",
+		}},
+	}}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 {
+		t.Fatalf("started = %#v, want stale work pulled rather than withheld", schedule.Started)
+	}
+	reason := harness.selectionFor("yoyodyne-one").Reason
+	if !strings.Contains(reason, "v1-goals") || !strings.Contains(reason, "the second goal was narrowed") {
+		t.Fatalf("reason = %q, want what changed upstream named in it", reason)
+	}
+	if !strings.Contains(reason, "held nothing back") {
+		t.Fatalf("reason = %q, want it stated that staleness decided nothing", reason)
+	}
+}
+
+// A staleness reading that fails costs the recorded reasons a sentence and costs
+// the pass nothing else.
+func TestSchedulerSchedulesWhenStalenessCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.staleErr = errors.New("the artifact home is unreadable")
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 {
+		t.Fatalf("started = %#v, want the pass to carry on without a staleness reading", schedule.Started)
+	}
+	if !strings.Contains(schedule.StalenessProblem, "the artifact home is unreadable") {
+		t.Fatalf("staleness problem = %q, want the failed reading named", schedule.StalenessProblem)
+	}
+}
+
+// Two schedulers racing for the last slot is the design working, so a
+// reservation that lost is reported as declined rather than as a failed run, and
+// the pass exits zero.
+func TestSchedulerReportsALostRaceAsDeclinedRatherThanFailed(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.close(id)
+		return Outcome{WorkItemID: id}, fmt.Errorf("reserve developer run: %w", runstate.CapacityError{Limit: 1, Active: 1})
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].Declined == "" {
+		t.Fatalf("started = %#v, want the lost race recorded as declined", schedule.Started)
+	}
+	if schedule.Started[0].Failure != "" || schedule.Failed() {
+		t.Fatalf("schedule = %#v, want a lost race not to be a failure", schedule)
+	}
+}
+
+// A run that failed is a failed run, and it does not stop the pass choosing
+// others: what stops the choosing is the operator holding intake, not one item
+// going wrong.
+func TestSchedulerCarriesOnAfterOneRunFails(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.capacity = 1
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.close(id)
+		if id == "yoyodyne-one" {
+			return Outcome{WorkItemID: id, Status: runstate.StatusFailed}, errors.New("the checks did not pass")
+		}
+		return h.complete(id), nil
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %d, want a failed run not to stop the pass: %s", len(schedule.Started), schedule.Render())
+	}
+	if schedule.Started[0].Failure == "" || !schedule.Failed() {
+		t.Fatalf("schedule = %#v, want the failed run reported as a failure", schedule)
+	}
+}
+
+// A pull that cannot be made stops the choosing and does not abandon the runs
+// already going: a scheduler that returned with work in flight would leave runs
+// nothing in its own report accounts for.
+func TestSchedulerWaitsOutStartedRunsWhenAPullFails(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.capacity = 1
+	released := make(chan struct{})
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		<-released
+		return h.complete(id), nil
+	}
+	// The pull after the one that started the run is the one that fails, so what
+	// the scheduler is holding when it stops is a run of its own still going.
+	harness.onPull = func(h *scheduleHarness, pulls int) {
+		if pulls == 1 {
+			h.openErr = errors.New("the configuration is unreadable")
+			close(released)
+		}
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "the configuration is unreadable") {
+		t.Fatalf("Schedule() error = %v, want the failed pull reported", err)
+	}
+	if schedule.Stopped != ScheduleUnreadable {
+		t.Fatalf("stopped = %q, want the unreadable pull named", schedule.Stopped)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].Outcome.Status != runstate.StatusSucceeded {
+		t.Fatalf("started = %#v, want the run already going to have been waited out", schedule.Started)
+	}
+}
+
+// An operator watching a pass wants a number; an unattended one wants the queue
+// drained. The bound is respected exactly.
+func TestSchedulerStopsAtTheRequestedLimit(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.capacity = 3
+
+	schedule, err := Scheduler{Open: harness.open, Limit: 2}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 2 || schedule.Stopped != ScheduleLimitReached {
+		t.Fatalf("schedule = %#v, want exactly the requested number of runs", schedule)
+	}
+}
+
+// An empty backlog is an answer rather than a failure.
+func TestSchedulerReportsAnEmptyQueue(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness()
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 0 || schedule.Stopped != ScheduleDrained {
+		t.Fatalf("schedule = %#v, want an empty queue reported as drained", schedule)
+	}
+	if !strings.Contains(schedule.Render(), ScheduleDrained) {
+		t.Fatalf("rendered = %q, want it to say why nothing was started", schedule.Render())
+	}
+	// An empty backlog that was actually read is a different fact from one that
+	// was not, and the emptiness is only reported because this pass looked.
+	if !schedule.BacklogRead || schedule.Admitted != 0 {
+		t.Fatalf("schedule = %#v, want an emptiness this pass actually read", schedule)
+	}
+	if !strings.Contains(schedule.Render(), "0 admitted item(s), 0 of them ready to pull") {
+		t.Fatalf("rendered = %q, want the empty backlog counted", schedule.Render())
+	}
+}
+
+// The order is the product manager's: highest priority first, and a lower
+// priority never promoted past one because it happened to be listed earlier.
+func TestSchedulerPullsInTheProductManagersOrder(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(
+		beads.WorkItem{ID: "yoyodyne-low", Title: "Low", Status: "open", Priority: 3},
+		beads.WorkItem{ID: "yoyodyne-high", Title: "High", Status: "open", Priority: 0},
+		beads.WorkItem{ID: "yoyodyne-middle", Title: "Middle", Status: "open", Priority: 1},
+	)
+	harness.capacity = 1
+
+	if _, err := (Scheduler{Open: harness.open}).Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	want := []string{"yoyodyne-high", "yoyodyne-middle", "yoyodyne-low"}
+	if strings.Join(harness.pullOrder(), ",") != strings.Join(want, ",") {
+		t.Fatalf("pull order = %v, want %v", harness.pullOrder(), want)
+	}
+}
+
+// A scheduler with nothing to open is refused rather than reporting a queue it
+// never read, and so is one asked to start a negative number of runs.
+func TestSchedulerRefusesAPassItCannotMake(t *testing.T) {
+	t.Parallel()
+
+	if _, err := (Scheduler{}).Schedule(context.Background()); err == nil {
+		t.Fatal("Schedule() error = nil, want a scheduler with no way to pull refused")
+	}
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	if _, err := (Scheduler{Open: harness.open, Limit: -1}).Schedule(context.Background()); err == nil {
+		t.Fatal("Schedule() error = nil, want a negative limit refused")
+	}
+}
+
+// A pull missing a collaborator is refused rather than half-used, because a
+// scheduler that could not read the intake hold would be choosing work under a
+// hold it never saw.
+func TestSchedulerRefusesAnIncompletePull(t *testing.T) {
+	t.Parallel()
+
+	scheduler := Scheduler{Open: func(context.Context) (Pull, error) { return Pull{Capacity: 1}, nil }}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err == nil {
+		t.Fatal("Schedule() error = nil, want an incomplete pull refused")
+	}
+	if schedule.Stopped != ScheduleUnreadable {
+		t.Fatalf("stopped = %q, want the unusable pull named", schedule.Stopped)
+	}
+}
+
+// --- watching ------------------------------------------------------------------
+
+// The whole of what watching is: an empty queue does not end the pass. The
+// session waits out its interval, reads the queue again, and starts work that
+// was admitted while it was waiting — with nothing between the readings but the
+// wait, because nothing about the queue is cached.
+func TestWatchingPullsWorkAdmittedWhileItWasWaiting(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness()
+	sessions := &recordedSessions{}
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		if sleeps == 1 {
+			h.admit(readyItems("yoyodyne-late")...)
+		}
+		// The second wait is the queue empty again with the late item run, which
+		// is where the operator stops the session.
+		return sleeps < 2
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-late" {
+		t.Fatalf("started = %#v, want the item admitted between polls pulled", schedule.Started)
+	}
+	if !schedule.Watched || schedule.Polls != 2 {
+		t.Fatalf("schedule = watched %v after %d poll(s), want a session that waited twice", schedule.Watched, schedule.Polls)
+	}
+	// A drain would have stopped at the first empty queue and said so. The stop
+	// reason a watch ends on is the operator, never an empty queue.
+	if schedule.Stopped != ScheduleCancelled {
+		t.Fatalf("stopped = %q, want the session ended by its operator rather than by an empty queue", schedule.Stopped)
+	}
+	// Idle is said once and stopping is said at the end, so a session that waited
+	// twice over one quiet queue does not write two lines about it.
+	want := []runstate.WatchState{runstate.WatchWatching, runstate.WatchIdle, runstate.WatchResumed, runstate.WatchIdle, runstate.WatchStopped}
+	if got := sessions.states(); !sameStates(got, want) {
+		t.Fatalf("recorded states = %v, want %v", got, want)
+	}
+	if reason := sessions.said(runstate.WatchIdle); !strings.Contains(reason, "backlog is empty") {
+		t.Fatalf("idle reason = %q, want it to say what the session found", reason)
+	}
+}
+
+// The 2026-09-26 stall, replayed: three developer slots, three runs started,
+// two of them ending early, and the third going on for over an hour. The pulls
+// the two endings woke found nothing they could start at that moment, and the
+// session then waited on the third run's completion rather than on its poll
+// interval — so work that became ready behind it sat unstarted beside two empty
+// slots until the long run ended.
+//
+// A free slot is refilled at the next poll, whatever else is still in flight:
+// the work ready at the first poll after the two endings is started there,
+// with the long run still going, and the watch log says how many slots each
+// filling poll filled.
+func TestAFreedSlotIsRefilledAtTheNextPollWhileAnotherRunIsStillGoing(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.capacity = 3
+	sessions := &recordedSessions{}
+	// hold keeps the long runs going until the last of the refills has started.
+	// It carries no bound: a session that waits on the long run's completion
+	// never starts the refill, and the binary's own -timeout reports that hang
+	// naming this wait. A bound that let the old behaviour fail below instead
+	// was one a loaded machine could reach with the new behaviour working.
+	hold := make(chan struct{})
+	var (
+		longRunEnded    bool
+		longRunGoing    bool
+		releaseLongRuns sync.Once
+		ticks           int
+	)
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		switch id {
+		case "yoyodyne-one", "yoyodyne-two":
+			// The two that end early.
+			return h.complete(id), nil
+		case "yoyodyne-five":
+			h.mu.Lock()
+			longRunGoing = !longRunEnded
+			h.mu.Unlock()
+			releaseLongRuns.Do(func() { close(hold) })
+			return h.complete(id), nil
+		}
+		<-hold
+		if id == "yoyodyne-three" {
+			h.mu.Lock()
+			longRunEnded = true
+			h.mu.Unlock()
+		}
+		return h.complete(id), nil
+	}
+	// The first interval the session waits on beside the long run is the one work
+	// becomes ready in, and it elapses at once. No later interval elapses, so
+	// anything else the session does waits on a run ending.
+	interval := func(time.Duration) <-chan time.Time {
+		ticks++
+		if ticks > 1 {
+			return nil
+		}
+		harness.admit(readyItems("yoyodyne-four", "yoyodyne-five")...)
+		elapsed := make(chan time.Time, 1)
+		elapsed <- time.Time{}
+		return elapsed
+	}
+	// With nothing of its own going, the session sleeps; the first such sleep is
+	// after everything has ended, which is where the operator stops it.
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	schedule, err := Scheduler{
+		Open: harness.open, Watching: true, Sleep: harness.sleep, Interval: interval, Sessions: sessions,
+	}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	got := harness.pullOrder()
+	slices.Sort(got)
+	want := []string{"yoyodyne-five", "yoyodyne-four", "yoyodyne-one", "yoyodyne-three", "yoyodyne-two"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("pulled %v, want %v: the work ready at the poll after the two endings pulled into the slots they freed", harness.pullOrder(), want)
+	}
+	if !longRunGoing {
+		t.Fatal("the freed slots were refilled only after the long run ended, want them refilled while it was still going")
+	}
+	if ticks < 1 {
+		t.Fatal("the session never waited on its poll interval beside the long run")
+	}
+	// Every filling poll says how many slots it filled: three at the first, and
+	// the two the early endings freed at the poll after the work became ready.
+	filled := 0
+	var lines []string
+	for _, transition := range sessions.recorded() {
+		var count, free int
+		if _, err := fmt.Sscanf(transition.reason, "filled %d of %d", &count, &free); err == nil {
+			filled += count
+			lines = append(lines, transition.reason)
+		}
+	}
+	if len(lines) == 0 || !strings.HasPrefix(lines[0], "filled 3 of 3 free developer slots; 3 item(s) pulled") {
+		t.Fatalf("filling lines = %q, want the first poll to say it filled all three slots", lines)
+	}
+	if filled != 5 {
+		t.Fatalf("filling lines = %q account for %d slot(s) filled, want 5", lines, filled)
+	}
+	if !strings.Contains(strings.Join(lines[1:], "\n"), "this session already had in flight") {
+		t.Fatalf("filling lines = %q, want the refills said beside the runs already in flight", lines)
+	}
+	if len(schedule.Started) != 5 {
+		t.Fatalf("started = %d run(s), want 5", len(schedule.Started))
+	}
+}
+
+// Two sessions sharing the reservation limit, which the bounded drain makes
+// routine: this session's one slot is taken by its own long run and the other
+// by a run another process hosts. When that run ends, nothing of this session's
+// has ended, so a session waiting only on its own completions left the slot it
+// freed empty until its own run finished.
+//
+// A slot freed by any run is refilled at the next poll: the ready item is
+// started there with this session's own run still going, and the filling line
+// names the run that freed it and says it was another process's.
+func TestASlotAnotherProcessFreesIsRefilledAtTheNextPollWhileTheSessionIsFull(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.capacity = 2
+	harness.inFlight["yoyodyne-elsewhere"] = runstate.State{
+		RunID: "run-elsewhere", WorkItemID: "yoyodyne-elsewhere", Status: runstate.StatusRunning,
+	}
+	sessions := &recordedSessions{}
+	// hold keeps this session's own run going until the refill has started. It
+	// carries no bound: a session that waits on its own run's completion never
+	// starts the refill, and the binary's own -timeout reports that hang naming
+	// this wait, rather than a bound a loaded machine could reach first.
+	hold := make(chan struct{})
+	var (
+		ownRunGoing bool
+		ownRunEnded bool
+		release     sync.Once
+		ticks       int
+		runs        int
+	)
+	// The first item started is this session's long run; the second is the
+	// refill, whichever of the two the order puts first.
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.mu.Lock()
+		runs++
+		refilled := runs > 1
+		if refilled {
+			ownRunGoing = !ownRunEnded
+		}
+		h.mu.Unlock()
+		if refilled {
+			release.Do(func() { close(hold) })
+			return h.complete(id), nil
+		}
+		<-hold
+		h.mu.Lock()
+		ownRunEnded = true
+		h.mu.Unlock()
+		return h.complete(id), nil
+	}
+	// The first interval the full session waits on is the one the other
+	// process's run ends in, and it elapses at once. No later interval elapses.
+	interval := func(time.Duration) <-chan time.Time {
+		ticks++
+		if ticks > 1 {
+			return nil
+		}
+		harness.mu.Lock()
+		delete(harness.inFlight, "yoyodyne-elsewhere")
+		harness.mu.Unlock()
+		elapsed := make(chan time.Time, 1)
+		elapsed <- time.Time{}
+		return elapsed
+	}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	schedule, err := Scheduler{
+		Open: harness.open, Watching: true, Sleep: harness.sleep, Interval: interval, Sessions: sessions,
+	}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	got := harness.pullOrder()
+	slices.Sort(got)
+	if want := []string{"yoyodyne-one", "yoyodyne-two"}; !slices.Equal(got, want) {
+		t.Fatalf("pulled %v, want %v", harness.pullOrder(), want)
+	}
+	if !ownRunGoing {
+		t.Fatal("the slot the other process freed was refilled only after this session's own run ended, want it refilled at the next poll")
+	}
+	if ticks < 1 {
+		t.Fatal("the full session never waited on its poll interval beside another process's run")
+	}
+	var refill string
+	for _, transition := range sessions.recorded() {
+		if strings.HasPrefix(transition.reason, "filled 1 of 1 free developer slot") && strings.Contains(transition.reason, "freed since the last poll") {
+			refill = transition.reason
+		}
+	}
+	if !strings.Contains(refill, "1 developer slot freed since the last poll: run-elsewhere over yoyodyne-elsewhere, another process's run") {
+		t.Fatalf("filling line = %q, want the refill to name the other process's run that freed the slot", refill)
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %d run(s), want 2", len(schedule.Started))
+	}
+}
+
+// A run that pauses on work its item waits on gives its developer slot back as it
+// records the pause, so the next poll fills the slot rather than leaving it held
+// by a run with no process behind it. On 2026-09-27 run-3b94404c held the only
+// slot this way for nineteen hours beside a ready queue. The paused run is still
+// in flight: it is not cancelled, and its item is not started a second time.
+func TestARunPausedOnADependencyGivesItsSlotBackAndTheNextPollFillsIt(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.capacity = 1
+	harness.inFlight["yoyodyne-paused"] = runstate.State{
+		RunID: "run-paused", WorkItemID: "yoyodyne-paused", Status: runstate.StatusRunning,
+	}
+	sessions := &recordedSessions{}
+	// The first poll finds the one slot held, and the wait after it is the one
+	// the run pauses in. The session stops at the wait after that.
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		if sleeps > 1 {
+			return false
+		}
+		h.mu.Lock()
+		paused := h.inFlight["yoyodyne-paused"]
+		paused.DependencyPause = &runstate.DependencyPause{Blockers: []string{"yoyodyne-blocker"}}
+		h.inFlight["yoyodyne-paused"] = paused
+		h.mu.Unlock()
+		return true
+	}
+
+	schedule, err := Scheduler{
+		Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions,
+	}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if harness.sleeps < 1 {
+		t.Fatal("the first poll did not find the slot held by the running run")
+	}
+	if got := harness.pullOrder(); !slices.Equal(got, []string{"yoyodyne-one"}) {
+		t.Fatalf("pulled %v, want the slot the paused run gave back filled with the ready item", got)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-one" {
+		t.Fatalf("started = %#v, want the ready item started and the paused one not started again", schedule.Started)
+	}
+	var refill string
+	for _, transition := range sessions.recorded() {
+		if strings.HasPrefix(transition.reason, "filled 1 of 1 free developer slot") {
+			refill = transition.reason
+		}
+	}
+	if !strings.Contains(refill, "1 developer slot freed since the last poll: run-paused over yoyodyne-paused, another process's run") {
+		t.Fatalf("filling line = %q, want it to name the paused run as what freed the slot", refill)
+	}
+}
+
+// A session whose every slot is held by its own runs has nothing but one of
+// those runs ending to wait on, so it waits on that and never on the interval,
+// exactly as it did before a slot held elsewhere was read at each poll.
+func TestASessionFullOfItsOwnRunsWaitsOnThemRatherThanThePoll(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.capacity = 1
+	sessions := &recordedSessions{}
+	ticks := 0
+	interval := func(time.Duration) <-chan time.Time {
+		ticks++
+		return nil
+	}
+	// A run that reserved carries its identifier back, which is what names it.
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		outcome := h.complete(id)
+		outcome.RunID = "run-" + id
+		return outcome, nil
+	}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	schedule, err := Scheduler{
+		Open: harness.open, Watching: true, Sleep: harness.sleep, Interval: interval, Sessions: sessions,
+	}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %d run(s), want both items run one after the other", len(schedule.Started))
+	}
+	if ticks != 0 {
+		t.Fatalf("the session waited on its poll interval %d time(s) with every slot its own, want it to wait on its runs", ticks)
+	}
+	// The second item filled the slot the first run freed, and the line says so.
+	var said bool
+	for _, transition := range sessions.recorded() {
+		if strings.Contains(transition.reason, "1 developer slot freed since the last poll: run-yoyodyne-one over yoyodyne-one, this session's run") {
+			said = true
+		}
+	}
+	if !said {
+		t.Fatalf("filling lines = %+v, want the refill to name this session's run that freed the slot", sessions.recorded())
+	}
+}
+
+// The state that misled an operator three times on 2026-09-01, replayed: a
+// session idle on one developer slot while a run works on the other, over a
+// queue whose only unstarted work is the architect's to carry in conversation.
+//
+// What it said then was that nothing among the ready items was startable that
+// the session had not already tried, and that the next move was the product
+// manager's, nothing being chosen until ready work was admitted. Both halves
+// were false. The line had not stopped — a run was in flight — and no admission
+// would have moved any of the three items, because no run will ever start one.
+//
+// So the idle line says what the poll actually found: the runs going, the items
+// it passed over, and the conversation each of them is carried in.
+func TestAnIdleWatchSaysWhatItPassedOverAndWhichConversationCarriesIt(t *testing.T) {
+	t.Parallel()
+
+	architects := []beads.WorkItem{
+		{ID: "yoyodyne-ifd.212", Title: "Amend the invariants", Status: "open", Priority: 1,
+			Executor: domain.ConversationWith(domain.RoleArchitect)},
+		{ID: "yoyodyne-ifd.203", Title: "Settle the design", Status: "open", Priority: 2,
+			Executor: domain.ConversationWith(domain.RoleArchitect)},
+		{ID: "yoyodyne-ifd.162", Title: "Record the decision", Status: "open", Priority: 3,
+			Executor: domain.ConversationWith(domain.RoleArchitect)},
+	}
+	harness := newScheduleHarness(architects...)
+	harness.capacity = 2
+	// The other slot: a run somebody else's process is carrying, which is what
+	// makes the line moving rather than stopped.
+	harness.inFlight["yoyodyne-ifd.236"] = runstate.State{
+		RunID: "run-236", WorkItemID: "yoyodyne-ifd.236", Status: runstate.StatusRunning,
+	}
+	sessions := &recordedSessions{}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	schedule, err := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}.
+		Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want nothing started for work no run can carry", schedule.Started)
+	}
+	idle, recorded := sessions.entered(runstate.WatchIdle)
+	if !recorded {
+		t.Fatal("no idle transition was recorded, so nothing said what the session found")
+	}
+	for _, want := range []string{
+		"1 run in flight",
+		"3 items passed over, of 3 admitted",
+		"carried in conversation (architect: yoyodyne-ifd.212, yoyodyne-ifd.203, yoyodyne-ifd.162)",
+	} {
+		if !strings.Contains(idle.reason, want) {
+			t.Fatalf("idle reason = %q, want it to say %q", idle.reason, want)
+		}
+	}
+	// The sentence that was read as a stopped line, gone rather than reworded.
+	if strings.Contains(idle.reason, "this session has not already tried") {
+		t.Fatalf("idle reason = %q, want what was found rather than a count of what was not", idle.reason)
+	}
+	// The two facts whose move follows is derived from. Without them a reader is
+	// back to the clause that named the one person who could do nothing about it.
+	if idle.running != 1 {
+		t.Fatalf("idle running = %d, want the run in flight recorded so the line does not read as stopped", idle.running)
+	}
+	if want := domain.ConversationWith(domain.RoleArchitect); idle.executor != want {
+		t.Fatalf("idle executor = %q, want %q, the conversation that carries the work passed over", idle.executor, want)
+	}
+	// And the same account in classes rather than in prose, which is what a
+	// surface that has to answer a question about the queue reads instead of
+	// working the answer out from the silence around it.
+	want := runstate.PassedOver{Admitted: 3, Groups: []runstate.PassedOverGroup{{
+		Class: runstate.PassedOverCarriedInConversation,
+		Role:  domain.RoleArchitect,
+		Count: 3,
+		Items: []string{"yoyodyne-ifd.212", "yoyodyne-ifd.203", "yoyodyne-ifd.162"},
+	}}}
+	if !reflect.DeepEqual(idle.passedOver, want) {
+		t.Fatalf("idle passed over = %+v, want %+v", idle.passedOver, want)
+	}
+	cause, accounted := readmodel.WhyThePollStartedNothing([]runstate.WatchTransition{{
+		SchemaVersion: runstate.WatchSchemaVersion,
+		ProductID:     "yoyodyne",
+		SessionID:     "watch-0123456789abcdef0123456789abcdef",
+		State:         runstate.WatchIdle,
+		At:            time.Date(2026, 9, 6, 3, 0, 0, 0, time.UTC),
+		PassedOver:    idle.passedOver,
+	}}, time.Time{}, time.Date(2026, 9, 6, 3, 0, 0, 0, time.UTC))
+	if !accounted || !strings.Contains(cause.Says(), "carried in conversation by the architect") {
+		t.Fatalf("the alarm reads %q from what this poll recorded, want the conversation that carries the work", cause.Says())
+	}
+}
+
+// The 2026-09-05 window, replayed from the session's side: a run comes back
+// parked on an exhausted usage limit that the provider said lifts at 13:43 UTC, and
+// every poll after it starts nothing because the provider will not serve.
+//
+// What the session said then was that it had passed some items over, which is
+// the same thing it says over an empty queue — so the ninety minutes read from
+// outside as a line nobody was pulling, the stall watchdog said nothing
+// accounted for it, and the operator was paged for a machine doing exactly what
+// the provider had told it to. So the window is said, from the first poll made
+// inside it, with the time the provider named.
+func TestASessionWaitingOutAProvidersWindowSaysSoWithTheResetTime(t *testing.T) {
+	t.Parallel()
+
+	lifts := time.Date(2026, 9, 5, 13, 43, 0, 0, time.UTC)
+	harness := newScheduleHarness(readyItems("yoyodyne-ifd.290")...)
+	harness.now = time.Date(2026, 9, 5, 12, 13, 0, 0, time.UTC)
+	sessions := &recordedSessions{}
+	// The run the provider refused. It is parked rather than failed: the deadline
+	// is in its own durable state, and this is the outcome the session is handed.
+	harness.run = func(*scheduleHarness, string) (Outcome, error) {
+		return Outcome{
+			WorkItemID: "yoyodyne-ifd.290", Status: runstate.StatusRunning,
+			Paused: true, PauseCause: runstate.PauseUsageLimit, UsageLimitKind: "five-hour",
+			UsageLimitResetsAt: &lifts,
+		}, nil
+	}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	schedule, err := Scheduler{
+		Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Now: harness.clock,
+	}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 {
+		t.Fatalf("started = %#v, want the one item started and parked", schedule.Started)
+	}
+	idle, recorded := sessions.entered(runstate.WatchIdle)
+	if !recorded {
+		t.Fatal("no idle transition was recorded, so nothing said the session was inside a window")
+	}
+	if !idle.window {
+		t.Fatalf("idle = %+v, want the poll marked as one made inside the provider's window", idle)
+	}
+	if idle.windowResetsAt == nil || !idle.windowResetsAt.Equal(lifts) {
+		t.Fatalf("idle reset time = %v, want %s, the moment the provider named", idle.windowResetsAt, lifts)
+	}
+	// The words a person reads, which lead with the window because it is the whole
+	// of why nothing started — and still say what the poll found behind it, because
+	// that is what gets pulled when the window lifts.
+	if !strings.HasPrefix(idle.reason, "Paused on the provider's usage limit until "+lifts.Local().Format("2006-01-02 15:04 MST")) {
+		t.Fatalf("idle reason = %q, want it to lead with the window and the reset time", idle.reason)
+	}
+	if !strings.Contains(idle.reason, "passed over") {
+		t.Fatalf("idle reason = %q, want what the poll found said behind the window", idle.reason)
+	}
+}
+
+// A window the provider named accounts for the polls made inside it and for
+// nothing after it. Past the deadline the session is choosing nothing for a
+// reason nobody recorded, which is exactly the state the watchdog exists to
+// catch — so the account goes back to saying what the poll actually found.
+func TestAWindowThatHasLiftedStopsBeingWhatTheSessionSays(t *testing.T) {
+	t.Parallel()
+
+	lifts := time.Date(2026, 9, 5, 13, 43, 0, 0, time.UTC)
+	harness := newScheduleHarness(readyItems("yoyodyne-ifd.290")...)
+	harness.now = time.Date(2026, 9, 5, 13, 40, 0, 0, time.UTC)
+	sessions := &recordedSessions{}
+	harness.run = func(*scheduleHarness, string) (Outcome, error) {
+		return Outcome{
+			WorkItemID: "yoyodyne-ifd.290", Status: runstate.StatusRunning,
+			Paused: true, PauseCause: runstate.PauseUsageLimit, UsageLimitResetsAt: &lifts,
+		}, nil
+	}
+	// The first wait carries the session past the deadline the provider named, and
+	// the poll after it is one the window no longer explains.
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		if sleeps == 1 {
+			h.mu.Lock()
+			h.now = lifts.Add(time.Minute)
+			h.mu.Unlock()
+			return true
+		}
+		return false
+	}
+
+	if _, err := (Scheduler{
+		Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Now: harness.clock,
+	}).Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	transitions := sessions.recorded()
+	windows := 0
+	for _, transition := range transitions {
+		if transition.window {
+			windows++
+		}
+	}
+	if windows != 1 {
+		t.Fatalf("%d poll(s) were said to be inside the window, want only the one made before it lifted", windows)
+	}
+	// The last line is the stop; the one before it is the poll made after the
+	// window lifted, which is the one under test.
+	last := transitions[len(transitions)-2]
+	if last.window || strings.Contains(last.reason, "usage window") {
+		t.Fatalf("the poll after the window lifted still reports one: %+v", last)
+	}
+}
+
+// The idle line names items and counts runs, and it is said again when either
+// changes — so what it must not do is say itself again when neither has. A
+// session polling an unchanged queue writes one line however many polls it
+// makes, which is what the reporting promises a reader for a quiet night.
+func TestAnUnchangedIdlePollSaysItselfOnce(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(beads.WorkItem{
+		ID: "yoyodyne-ifd.212", Title: "Amend the invariants", Status: "open", Priority: 1,
+		Executor: domain.ConversationWith(domain.RoleArchitect),
+	})
+	sessions := &recordedSessions{}
+	// Four polls over a queue nothing touches between them.
+	harness.onSleep = func(*scheduleHarness, int) bool { return harness.sleeps < 4 }
+
+	if _, err := (Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}).
+		Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	idles := 0
+	for _, state := range sessions.states() {
+		if state == runstate.WatchIdle {
+			idles++
+		}
+	}
+	if idles != 1 {
+		t.Fatalf("recorded %d idle transitions across %d polls, want the unchanged account said once", idles, harness.sleeps)
+	}
+}
+
+// The other side of the same line: a poll with nothing going and nothing
+// anybody carries says so, and names nobody it should not. The conversation and
+// the runs are what displace the admission clause, so a session that has neither
+// leaves it where it was.
+func TestAnIdleWatchOverAnEmptyBacklogNamesNoConversationAndNoRun(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness()
+	sessions := &recordedSessions{}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	if _, err := (Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}).
+		Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	idle, recorded := sessions.entered(runstate.WatchIdle)
+	if !recorded {
+		t.Fatal("no idle transition was recorded over an empty backlog")
+	}
+	if idle.reason != "the backlog is empty" {
+		t.Fatalf("idle reason = %q, want the empty backlog said as itself", idle.reason)
+	}
+	if idle.running != 0 || idle.executor != "" {
+		t.Fatalf("idle = %d run(s), executor %q, want neither over a queue with nothing in it", idle.running, idle.executor)
+	}
+}
+
+// The intake hold is a brake rather than a stop for a session that is watching:
+// it polls, chooses nothing, and resumes in place when the operator releases it.
+// A drain still returns, because a drain is a command somebody is waiting on.
+func TestWatchingBrakesOnHeldIntakeAndResumesWhenItIsReleased(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.held = &runstate.IntakeHold{
+		SchemaVersion: runstate.IntakeHoldSchemaVersion,
+		ProductID:     "yoyodyne",
+		HeldAt:        time.Now().UTC(),
+		HeldBy:        runstate.IntakeHolderOperator,
+		Reason:        "the queue is being reordered",
+	}
+	sessions := &recordedSessions{}
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		if sleeps == 1 {
+			h.release()
+		}
+		return sleeps < 2
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-one" {
+		t.Fatalf("started = %#v, want the released session to pull the item that was waiting", schedule.Started)
+	}
+	want := []runstate.WatchState{runstate.WatchWatching, runstate.WatchBraked, runstate.WatchResumed, runstate.WatchIdle, runstate.WatchStopped}
+	if got := sessions.states(); !sameStates(got, want) {
+		t.Fatalf("recorded states = %v, want %v", got, want)
+	}
+	if reason := sessions.said(runstate.WatchBraked); !strings.Contains(reason, "the operator placed it — the queue is being reordered") {
+		t.Fatalf("braked reason = %q, want the operator named as the holder with their own reason", reason)
+	}
+}
+
+// The misattribution from the other side. A session whose own brake trips while
+// the operator is already holding intake must not report its brake as what
+// stopped the line: the hold in force is theirs, and what an operator does about
+// a stopped queue depends entirely on which of the two placed it.
+func TestWatchingReportsTheOperatorsHoldWhenItsOwnBrakeTripsUnderOne(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.blockedRuns = 3
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.retire(id)
+		// The operator holds intake while the third run is blocking, so the storm
+		// is complete and the hold is already in force when the brake reaches for
+		// it.
+		if id == "yoyodyne-three" {
+			h.mu.Lock()
+			h.held = &runstate.IntakeHold{
+				SchemaVersion: runstate.IntakeHoldSchemaVersion,
+				ProductID:     "yoyodyne",
+				HeldAt:        time.Date(2026, 8, 20, 9, 0, 0, 0, time.UTC),
+				HeldBy:        runstate.IntakeHolderOperator,
+				Reason:        "something about these runs looks wrong",
+			}
+			h.mu.Unlock()
+		}
+		return Outcome{WorkItemID: id, Status: runstate.StatusFailed, Blocked: true}, nil
+	}
+	sessions := &recordedSessions{}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Braked != nil {
+		t.Fatalf("schedule braked on %#v, want a hold this session did not place reported as somebody else's", schedule.Braked)
+	}
+	reason := sessions.said(runstate.WatchBraked)
+	if !strings.Contains(reason, "the operator placed it — something about these runs looks wrong") {
+		t.Fatalf("braked reason = %q, want the operator's hold reported as theirs", reason)
+	}
+	if strings.Contains(reason, "brake") {
+		t.Fatalf("braked reason = %q, want nothing claiming the session's own brake stopped the line", reason)
+	}
+	if rendered := schedule.Render(); strings.Contains(rendered, "this session's own brake held intake") {
+		t.Fatalf("rendered = %q, want the operator's hold never rendered as the session's own", rendered)
+	}
+}
+
+// The guard the day's own history asked for. A run that fails before it starts
+// leaves the item exactly as ready as it was, so a loop with no memory would
+// pull it again every interval forever. It is left alone until something about
+// the item changes, and tried again as soon as something does.
+func TestWatchingLeavesAFailedStartAloneUntilTheItemChanges(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-preflight")...)
+	// The brake is out of the way here: what this is about is one item failing
+	// repeatedly, which is exactly the case the brake is not for.
+	harness.blockedRuns = 0
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		// Nothing is claimed and nothing is recorded: the item is left where it
+		// was, which is what makes it ready again at the next reading.
+		return Outcome{WorkItemID: id}, errors.New("validate work item context: acceptance criteria are required")
+	}
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		switch sleeps {
+		case 3:
+			// Three quiet polls in, the development manager rewrites the item.
+			h.amend("yoyodyne-preflight", "now with acceptance criteria")
+		case 6:
+			return false
+		}
+		return true
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if starts := len(harness.pullOrder()); starts != 2 {
+		t.Fatalf("the item was started %d time(s) over six polls, want once before it was amended and once after: %v",
+			starts, harness.pullOrder())
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %#v, want the two attempts accounted for", schedule.Started)
+	}
+	for _, started := range schedule.Started {
+		if started.Failure == "" {
+			t.Fatalf("%s = %#v, want the failed start recorded as failed", started.WorkItemID, started)
+		}
+	}
+}
+
+// What pauses an item for a directive is a person, and the whole point of a
+// session that outlives them answering is that it notices. The directive is
+// re-read at every pull, so an item deferred all night is pulled at the poll
+// after it is resolved — and named once in the report rather than once a minute.
+func TestWatchingPullsAnItemOnceItsDirectiveIsResolved(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-directed")...)
+	harness.pausing["yoyodyne-directed"] = []directive.Directive{{
+		ID:         "directive-1",
+		Kind:       directive.KindArtifact,
+		Text:       "the goal is being rewritten",
+		Unresolved: "which goal this item now serves",
+	}}
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		if sleeps == 2 {
+			h.mu.Lock()
+			delete(h.pausing, "yoyodyne-directed")
+			h.mu.Unlock()
+		}
+		return sleeps < 4
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-directed" {
+		t.Fatalf("started = %#v, want the item pulled once its directive was resolved", schedule.Started)
+	}
+	// Deferred is a report rather than a decision, and an item paused across four
+	// polls is one line in it.
+	if len(schedule.Deferred) != 1 {
+		t.Fatalf("deferred = %#v, want the pause said once rather than once per poll", schedule.Deferred)
+	}
+}
+
+// A drain is unchanged by any of this: it tries an item once and stops when
+// nothing is left, whatever the item does afterwards.
+func TestDrainingStillStopsWhenNothingMoreIsReady(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		// The item stays ready, which is what would make a watch look at it
+		// again. A drain never does.
+		return Outcome{WorkItemID: id}, errors.New("the run could not be started")
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Stopped != ScheduleDrained {
+		t.Fatalf("stopped = %q, want a drain to end on an empty queue", schedule.Stopped)
+	}
+	if starts := len(harness.pullOrder()); starts != 1 {
+		t.Fatalf("the item was started %d time(s), want a drain to try it once", starts)
+	}
+	if schedule.Watched || schedule.Polls != 0 {
+		t.Fatalf("schedule = watched %v after %d poll(s), want a drain that waited for nothing", schedule.Watched, schedule.Polls)
+	}
+}
+
+// The failure-storm brake: runs blocking one after another with nothing landing
+// between them holds intake, and it stays held. What it places is the operator's
+// own switch, so what an operator arriving at a stopped line finds is one thing
+// to understand and one thing to lift.
+func TestWatchingHoldsIntakeWhenRunsKeepBlocking(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three", "yoyodyne-four")...)
+	harness.blockedRuns = 3
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		// A blocked run leaves the tracker with the item blocked, which is what
+		// takes it out of the ready queue.
+		h.retire(id)
+		return Outcome{WorkItemID: id, Status: runstate.StatusFailed, Blocked: true}, nil
+	}
+	sessions := &recordedSessions{}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Braked == nil {
+		t.Fatalf("schedule = %#v, want the brake to have held intake", schedule)
+	}
+	if schedule.BlockedInARow < 3 {
+		t.Fatalf("blocked in a row = %d, want the storm that tripped the brake counted", schedule.BlockedInARow)
+	}
+	// The fourth item is what says the line actually stopped: three runs blocked,
+	// and the brake held intake before the queue got to it.
+	if len(schedule.Started) != 3 {
+		t.Fatalf("started = %d run(s), want the brake to have stopped the line at three: %s", len(schedule.Started), schedule.Render())
+	}
+	if _, held, _ := harness.Held(); !held {
+		t.Fatal("intake is not held, want the brake to have placed the operator's own switch")
+	}
+	// The session says who stopped it and what caused it, in one sentence and
+	// without naming the operator for a hold they did not place.
+	reason := sessions.said(runstate.WatchBraked)
+	if !strings.Contains(reason, "the harness's own brake placed it after 3 run(s) blocked in a row") {
+		t.Fatalf("braked reason = %q, want the brake named as the holder and the storm as the cause", reason)
+	}
+	if strings.Contains(reason, "the operator") {
+		t.Fatalf("braked reason = %q, want a hold the brake placed never attributed to the operator", reason)
+	}
+}
+
+// One item failing is not a storm. A run that blocks between runs that land
+// leaves the count where it started, because what the brake is for is a broken
+// machine rather than a broken item.
+func TestWatchingDoesNotBrakeOnBlockedRunsThatAreNotConsecutive(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.blockedRuns = 2
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.retire(id)
+		if id == "yoyodyne-two" {
+			return Outcome{WorkItemID: id, Status: runstate.StatusSucceeded, WorkItemClosed: true}, nil
+		}
+		return Outcome{WorkItemID: id, Status: runstate.StatusFailed, Blocked: true}, nil
+	}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Braked != nil {
+		t.Fatalf("schedule braked on %#v, want a run that landed to have cleared the count", schedule.Braked)
+	}
+	if len(schedule.Started) != 3 {
+		t.Fatalf("started = %d run(s), want every item pulled: %s", len(schedule.Started), schedule.Render())
+	}
+}
+
+// A session given a budget stops when the runs it started have spent it. Nothing
+// in flight is interrupted for money: the spend is already made, and what
+// stopping a run would lose is the work it bought.
+func TestASessionStopsWhenItHasSpentItsBudget(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.prices["yoyodyne-one"] = 1.25
+	harness.prices["yoyodyne-two"] = 1.25
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.close(id)
+		return Outcome{RunID: "run-" + id, WorkItemID: id, Status: runstate.StatusSucceeded, WorkItemClosed: true}, nil
+	}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Budget: 2}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Stopped != ScheduleBudgetSpent {
+		t.Fatalf("stopped = %q, want the session ended on its budget: %s", schedule.Stopped, schedule.Render())
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %d run(s), want the third left unstarted once the budget was spent", len(schedule.Started))
+	}
+	if schedule.SpentUSD != 2.5 || schedule.Budget != 2 {
+		t.Fatalf("spent $%.2f of $%.2f, want what the two runs actually cost against what the session was given", schedule.SpentUSD, schedule.Budget)
+	}
+}
+
+// A bounded session that cannot tell what it spent stops, rather than carrying
+// on inside a bound it has lost the ability to hold. It is the difference
+// between a budget and the appearance of one: an unpriceable run left running is
+// a session spending against a number nothing is comparing anything to, and the
+// operator would find that out from a schedule this session does not return
+// until it is over.
+func TestABoundedSessionStopsWhenItCannotTellWhatItSpent(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two", "yoyodyne-three")...)
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.close(id)
+		// A run whose price is not among the recorded runs of its item is
+		// evidence that went missing rather than a run that was free.
+		return Outcome{RunID: "run-elsewhere", WorkItemID: id, Status: runstate.StatusSucceeded, WorkItemClosed: true}, nil
+	}
+	harness.prices["yoyodyne-one"] = 1
+	sessions := &recordedSessions{}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Budget: 100}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Stopped != ScheduleSpendUnreadable {
+		t.Fatalf("stopped = %q, want the session stopped rather than left unbounded: %s", schedule.Stopped, schedule.Render())
+	}
+	// The budget is nowhere near spent, so nothing but the unreadable evidence
+	// could have stopped this, and it stopped before the queue was drained.
+	if len(schedule.Started) != 1 {
+		t.Fatalf("started = %d run(s), want the session to stop at the first run it could not price", len(schedule.Started))
+	}
+	if !strings.Contains(schedule.SpendProblem, "run-elsewhere") {
+		t.Fatalf("spend problem = %q, want the unpriceable run named", schedule.SpendProblem)
+	}
+	// And it says so where somebody who is not at this terminal reads it, which
+	// is the whole reason a session that stops has to stop loudly.
+	said := sessions.said(runstate.WatchStopped)
+	if !strings.Contains(said, "budget") || !strings.Contains(said, "run-elsewhere") {
+		t.Fatalf("recorded stop = %q, want the budget and the run it could not price both carried into it", said)
+	}
+}
+
+// An unbounded pass is unaffected by the same evidence: nothing there was
+// spending against a number, so the unpriceable run costs the report a sentence
+// and the pass nothing at all.
+func TestAnUnboundedPassReportsSpendItCouldNotReadAndCarriesOn(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		h.close(id)
+		return Outcome{RunID: "run-elsewhere", WorkItemID: id, Status: runstate.StatusSucceeded, WorkItemClosed: true}, nil
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 2 || schedule.Stopped != ScheduleDrained {
+		t.Fatalf("schedule = %s, want every item run and the pass drained", schedule.Render())
+	}
+	if !strings.Contains(schedule.SpendProblem, "run-elsewhere") {
+		t.Fatalf("spend problem = %q, want the unpriceable run named", schedule.SpendProblem)
+	}
+}
+
+// A budget with nothing to measure it against is refused before anything is
+// started. The operator asked for a bound; a pass that ran anyway would be
+// reporting one it never had.
+func TestASessionGivenABudgetIsRefusedWithNoWayToPriceItself(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	unpriced := func(ctx context.Context) (Pull, error) {
+		pull, err := harness.open(ctx)
+		pull.Spend = nil
+		return pull, err
+	}
+
+	schedule, err := (Scheduler{Open: unpriced, Budget: 20}).Schedule(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "price what it has spent") {
+		t.Fatalf("Schedule() error = %v, want a budget nothing can measure refused", err)
+	}
+	if schedule.Stopped != ScheduleUnreadable {
+		t.Fatalf("stopped = %q, want the unusable pull named", schedule.Stopped)
+	}
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want nothing run under a bound that was never held", schedule.Started)
+	}
+	// The same pull is fine unbounded: nothing there is spending against a
+	// number, so nothing needs to price it.
+	if _, err := (Scheduler{Open: unpriced}).Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v, want an unbounded pass unaffected", err)
+	}
+}
+
+// The ordinary recovery a development manager makes: a run stops on a blocker,
+// they release the item without editing anything else, and the session pulls it
+// again. The blocker the harness wrote into the item's notes is what says the
+// item is not the one this session already tried.
+func TestWatchingPullsAnItemAgainAfterItsBlockerIsReleased(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-blocked")...)
+	harness.blockedRuns = 0
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		// What a blocked run does to the tracker: the item leaves the ready
+		// queue, and the blocker is appended to its notes.
+		h.block(id, "the replay conflicted and was left for a person")
+		return Outcome{RunID: "run-" + id, WorkItemID: id, Status: runstate.StatusFailed, Blocked: true}, nil
+	}
+	harness.onSleep = func(h *scheduleHarness, sleeps int) bool {
+		if sleeps == 2 {
+			// The development manager unblocks it and changes nothing else.
+			h.unblock("yoyodyne-blocked")
+		}
+		return sleeps < 4
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if starts := len(harness.pullOrder()); starts != 2 {
+		t.Fatalf("the item was started %d time(s), want it pulled again once somebody released it: %v", starts, harness.pullOrder())
+	}
+	if len(schedule.Started) != 2 {
+		t.Fatalf("started = %#v, want both attempts accounted for", schedule.Started)
+	}
+}
+
+// A session nobody can read the state of still does its work, and says that
+// nobody can read it. The alternative is a session that stops working because
+// it could not be observed, which is the wrong way round.
+func TestASessionThatCannotRecordItselfStillWorks(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	sessions := &recordedSessions{failure: errors.New("the watch log is not writable")}
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if len(schedule.Started) != 1 {
+		t.Fatalf("started = %#v, want the work done anyway", schedule.Started)
+	}
+	if !strings.Contains(schedule.SessionProblem, "the watch log is not writable") {
+		t.Fatalf("session problem = %q, want the unwritable log reported", schedule.SessionProblem)
+	}
+}
+
+// A watching pull with no interval is refused rather than read again as fast as
+// the machine allows.
+func TestWatchingRefusesAPullWithNoInterval(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	open := func(ctx context.Context) (Pull, error) {
+		pull, err := harness.open(ctx)
+		pull.Poll = 0
+		return pull, err
+	}
+	schedule, err := (Scheduler{Open: open, Watching: true, Sleep: harness.sleep}).Schedule(context.Background())
+	if err == nil {
+		t.Fatal("Schedule() error = nil, want a watch with no interval refused")
+	}
+	if schedule.Stopped != ScheduleUnreadable {
+		t.Fatalf("stopped = %q, want the unusable pull named", schedule.Stopped)
+	}
+	// The same pull drains perfectly well: a pass that never waits never reads
+	// the interval.
+	if _, err := (Scheduler{Open: open}).Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v, want a drain unaffected by an interval it never uses", err)
+	}
+}
+
+// --- readings of the harness that fail ------------------------------------------
+
+// contendedStore is the reading that ended a session on 2026-09-01: the tracker
+// refusing a listing while something else was writing to the same store, which
+// succeeded again minutes later.
+const contendedStore = "bd list failed with status cancelled and exit code -1"
+
+// The observed sequence, replayed: one tracker reading fails and the next one
+// succeeds. The session used to exit on the first of those and leave the queue
+// to an external job; it now waits, reads again, pulls the work, and says that
+// it did.
+func TestWatchingReadsTheHarnessAgainAfterAReadingThatFails(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	sessions := &recordedSessions{}
+	harness.failList = func(_ *scheduleHarness, lists int) error {
+		if lists == 1 {
+			return errors.New(contendedStore)
+		}
+		return nil
+	}
+	// The first wait is the retry and the session carries on; the second is the
+	// drained queue after the item ran, which is where the operator stops it.
+	harness.onSleep = func(_ *scheduleHarness, sleeps int) bool { return sleeps < 2 }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Now: harness.clock}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v, want a contended reading ridden through", err)
+	}
+	if schedule.Stopped != ScheduleCancelled {
+		t.Fatalf("stopped = %q, want the session ended by its operator rather than by one failed reading", schedule.Stopped)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-one" {
+		t.Fatalf("started = %#v, want the work pulled at the reading that succeeded", schedule.Started)
+	}
+	if schedule.ReadsRetried != 1 || !strings.Contains(schedule.ReadProblem, contendedStore) {
+		t.Fatalf("schedule = %d retried, problem %q, want the one failed reading counted and named", schedule.ReadsRetried, schedule.ReadProblem)
+	}
+	if rendered := schedule.Render(); !strings.Contains(rendered, "1 reading(s) of the harness failed and were made again") {
+		t.Fatalf("rendered = %q, want the reading it rode through reported", rendered)
+	}
+	// The session says it while it is happening, not only in the report it
+	// returns when it is over: a session nobody is sitting at is read from the
+	// watch log or not at all.
+	if said := sessions.said(runstate.WatchIdle); !strings.Contains(said, contendedStore) || !strings.Contains(said, "read again") {
+		t.Fatalf("the session said %q while it retried, want the failed reading and that it is being made again", said)
+	}
+	// And it says so as a reading that failed rather than as a queue it read and
+	// found nothing in. Nothing anybody admits reaches a store that will not
+	// answer, so this is the mark that keeps the message off the admission clause.
+	idle, recorded := sessions.entered(runstate.WatchIdle)
+	if !recorded || !idle.unreadable {
+		t.Fatalf("idle transition = %#v, want the poll marked as a reading that failed", idle)
+	}
+}
+
+// A reading that fails while this session has a run of its own going. The line
+// is moving and the store is not answering, and both have to be said: the runs
+// are what stop it reading as a stopped machine, and the failed reading is what
+// stops it reading as a queue somebody has to admit work to.
+func TestAReadingThatFailsBesideARunSaysBothRatherThanNeither(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-held")...)
+	harness.capacity = 2
+	sessions := &recordedSessions{}
+	// The run is held open across the pull whose reading fails, so the session
+	// genuinely has one going when it records the outage.
+	holding := make(chan struct{})
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		<-holding
+		return h.complete(id), nil
+	}
+	// Which pull is being made, so the reading that fails is the one after the
+	// run started rather than a listing counted by hand.
+	pulls := 0
+	harness.onPull = func(_ *scheduleHarness, made int) { pulls = made }
+	harness.failList = func(*scheduleHarness, int) error {
+		if pulls == 1 {
+			return errors.New(contendedStore)
+		}
+		return nil
+	}
+	harness.onSleep = func(_ *scheduleHarness, sleeps int) bool {
+		if sleeps == 1 {
+			close(holding)
+		}
+		return sleeps < 3
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Now: harness.clock}
+	if _, err := scheduler.Schedule(context.Background()); err != nil {
+		t.Fatalf("Schedule() error = %v, want a contended reading ridden through", err)
+	}
+	idle, recorded := sessions.entered(runstate.WatchIdle)
+	if !recorded {
+		t.Fatal("no idle transition was recorded while the reading failed")
+	}
+	if !strings.Contains(idle.reason, "1 run in flight") || !strings.Contains(idle.reason, contendedStore) {
+		t.Fatalf("idle reason = %q, want the run it had going and the reading that failed", idle.reason)
+	}
+	if idle.running != 1 || !idle.unreadable {
+		t.Fatalf("idle transition = %#v, want %d run(s) and the reading marked as failed", idle, 1)
+	}
+}
+
+// A store that stays unreadable is not contention, and the session stops on it —
+// saying how long it went on failing, which is the whole of what tells an
+// operator which of the two they are looking at.
+func TestWatchingStopsOnceTheHarnessGoesOnBeingUnreadable(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	sessions := &recordedSessions{}
+	harness.failList = func(*scheduleHarness, int) error { return errors.New(contendedStore) }
+	// The operator never stops this one: what ends it is the window, and a session
+	// that did not have one would back off here forever.
+	harness.onSleep = func(_ *scheduleHarness, sleeps int) bool { return sleeps < 100 }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Now: harness.clock}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err == nil || !strings.Contains(err.Error(), contendedStore) {
+		t.Fatalf("Schedule() error = %v, want the store that would not be read reported", err)
+	}
+	if schedule.Stopped != ScheduleUnreadable {
+		t.Fatalf("stopped = %q, want the unreadable harness named", schedule.Stopped)
+	}
+	if !strings.Contains(err.Error(), "5m0s") {
+		t.Fatalf("Schedule() error = %v, want it to say how long the session tried", err)
+	}
+	if schedule.ReadsRetried < 2 {
+		t.Fatalf("retried = %d, want a session that tried again rather than stopping on the first reading", schedule.ReadsRetried)
+	}
+	if len(schedule.Started) != 0 {
+		t.Fatalf("started = %#v, want nothing pulled from a queue that was never read", schedule.Started)
+	}
+	// The duration travels with the stop into the log, because the reader who has
+	// to tell a broken store from one bad minute is not at this terminal.
+	if said := sessions.said(runstate.WatchStopped); !strings.Contains(said, "5m0s") {
+		t.Fatalf("the session stopped saying %q, want how long it tried", said)
+	}
+	if !strings.Contains(schedule.ReadFailure, "5m0s") {
+		t.Fatalf("read failure = %q, want the reading the session stopped on carried apart from the ones it rode through", schedule.ReadFailure)
+	}
+}
+
+// A session stops as unreadable for a second reason — a pull that assembles and
+// is unusable — and what it says about that stop is about that stop. A contended
+// reading it rode through earlier is a different fact about a different moment,
+// and reporting it as why the session ended would put a store outage in front of
+// an operator whose capacity is misconfigured.
+func TestAReadingRiddenThroughIsNotWhyASessionStoppedForSomethingElse(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	sessions := &recordedSessions{}
+	harness.failList = func(_ *scheduleHarness, lists int) error {
+		if lists == 1 {
+			return errors.New(contendedStore)
+		}
+		return nil
+	}
+	// The configuration is edited to something no pass can be made from between
+	// the reading that failed and the one that would have succeeded.
+	harness.onPull = func(h *scheduleHarness, pulls int) {
+		if pulls == 1 {
+			h.mu.Lock()
+			h.capacity = 0
+			h.mu.Unlock()
+		}
+	}
+	harness.onSleep = func(_ *scheduleHarness, sleeps int) bool { return sleeps < 100 }
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Now: harness.clock}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "developer capacity is 0") {
+		t.Fatalf("Schedule() error = %v, want the unusable pull reported", err)
+	}
+	if schedule.Stopped != ScheduleUnreadable || schedule.ReadFailure != "" {
+		t.Fatalf("schedule = stopped %q on read failure %q, want a stop that was not a reading that failed", schedule.Stopped, schedule.ReadFailure)
+	}
+	if schedule.ReadsRetried != 1 || !strings.Contains(schedule.ReadProblem, contendedStore) {
+		t.Fatalf("schedule = %d retried, problem %q, want the earlier reading still accounted for", schedule.ReadsRetried, schedule.ReadProblem)
+	}
+	// The line the session ends on is the whole of what a reader away from this
+	// terminal gets, so a contended reading from before must not be in it.
+	if said := sessions.said(runstate.WatchStopped); said != ScheduleUnreadable {
+		t.Fatalf("the session stopped saying %q, want %q and nothing about a reading it rode through", said, ScheduleUnreadable)
+	}
+	if rendered := schedule.Render(); !strings.Contains(rendered, "the last of them: ") || !strings.Contains(rendered, contendedStore) {
+		t.Fatalf("rendered = %q, want the reading it rode through still named", rendered)
+	}
+}
+
+// A drain does not wait any of that out. It is a command somebody is waiting on
+// the return of, and one that slept through an outage would be one that hung.
+func TestADrainStopsOnTheFirstReadingThatFails(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.failList = func(*scheduleHarness, int) error { return errors.New(contendedStore) }
+
+	schedule, err := (Scheduler{Open: harness.open, Sleep: harness.sleep, Now: harness.clock}).Schedule(context.Background())
+	if err == nil || !strings.Contains(err.Error(), contendedStore) {
+		t.Fatalf("Schedule() error = %v, want the failed reading reported at once", err)
+	}
+	if schedule.Stopped != ScheduleUnreadable || schedule.ReadsRetried != 0 {
+		t.Fatalf("schedule = stopped %q after %d retried reading(s), want a drain that did not wait", schedule.Stopped, schedule.ReadsRetried)
+	}
+	if harness.sleeps != 0 {
+		t.Fatalf("the drain waited %d time(s), want none", harness.sleeps)
+	}
+}
+
 // --- redeploying ---------------------------------------------------------------
+
+// The whole of what a session redeploying itself is: a build lands over the one
+// it is executing, and it stops choosing and stops, so the caller can restart it
+// into what was deployed. The item still queued proves it stopped choosing
+// rather than merely finishing.
+func TestAWatchingSessionStopsToTakeUpTheBuildDeployedOverIt(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
+	sessions := &recordedSessions{}
+	deployment := &deployedOver{}
+	// The build lands while the first item is running, which is the ordinary case:
+	// nobody deploys into an idle machine on purpose.
+	harness.run = func(h *scheduleHarness, id string) (Outcome, error) {
+		deployment.deploy()
+		return h.complete(id), nil
+	}
+
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Sessions: sessions, Deployment: deployment}
+	schedule, err := scheduler.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if !schedule.Redeploying() || schedule.Stopped != ScheduleRedeployed {
+		t.Fatalf("stopped = %q, want the session stopped to be restarted into what was deployed", schedule.Stopped)
+	}
+	if len(schedule.Started) != 1 || schedule.Started[0].WorkItemID != "yoyodyne-one" {
+		t.Fatalf("started = %#v, want the session to have claimed nothing after the deploy landed", schedule.Started)
+	}
+	// Nothing waited: a session with a build to take up does not spend a poll
+	// interval first, because every interval it waits is an interval the machine
+	// dispatches from the build somebody replaced.
+	if schedule.Polls != 0 {
+		t.Fatalf("polls = %d, want a session that stopped rather than waited", schedule.Polls)
+	}
+	if reason := sessions.said(runstate.WatchStopped); !strings.Contains(reason, "restarting into it") {
+		t.Fatalf("stopped reason = %q, want the restart said where somebody who is not at the terminal reads it", reason)
+	}
+	// And the stop is marked as a restart rather than left to read as an ending.
+	// Every surface takes whose move follows from that mark: a session that ended
+	// is waiting on somebody to start another, and this one is waiting on nothing,
+	// which is the whole difference between ending the operator's chore and
+	// reproducing it once per deploy.
+	if !sessions.restarted() {
+		t.Fatal("the session recorded its stop as an ending, which tells every reader to start a session that is already coming back")
+	}
+}
 
 // A run already going inside the drain bound is never interrupted for a
 // redeploy: the session waits it out, and restarts the moment it hosts nothing.

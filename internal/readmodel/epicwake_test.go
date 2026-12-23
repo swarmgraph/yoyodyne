@@ -108,44 +108,6 @@ func TestWhichReportsAreEvents(t *testing.T) {
 	}
 }
 
-// A question about an intake message waiting on the Lead Product Manager starts
-// her pass while an epic is open, and names no epic, because intake's spend is
-// its own (docs/designs/epic-mode-design.md, section 2, rule 10). The same
-// words filed by a role, one already handled, and one with no epic open start
-// nothing.
-func TestAnIntakeQuestionWakesTheLeadProductManagerWhileAnEpicIsOpen(t *testing.T) {
-	t.Parallel()
-	record, view := wakeRecords(t)
-	question := report.Report{ID: "intake-q", Role: report.HarnessReporter, RunID: report.IntakeQuestionRun + "41",
-		For: domain.RoleProductManager, Severity: report.SeverityNote, Message: "does rule bugs apply to message 41?", RecordedAt: moment}
-	byRole := question
-	byRole.ID, byRole.Role = "by-role", domain.RoleDeveloper
-	answered := question
-	answered.ID, answered.RunID = "answered", report.IntakeQuestionRun+"42"
-	handlings := []report.Handling{{ReportID: "answered", Reason: "answered: ignore", RecordedAt: moment}}
-	events := EpicWakeEvents(&Epics{}, record, view, []report.Report{question, byRole, answered}, handlings)
-	if len(events) != 1 || events[0].Key != "report:intake-q" || events[0].Role != domain.RoleProductManager ||
-		events[0].Report != "intake-q" || len(events[0].Namings) != 0 || !strings.Contains(events[0].Says, "message 41") {
-		t.Fatalf("events = %+v, want the one intake question as her event, for no epic", events)
-	}
-
-	root := t.TempDir()
-	operator := operatorOf(t, root)
-	if _, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", Members: []string{"yoyodyne-ep.1"}, From: "terminal"}, moment); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := operator.End("yoyodyne-ep", "", moment); err != nil {
-		t.Fatal(err)
-	}
-	ended, err := epicscope.Read(root, "yoyodyne")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if events := EpicWakeEvents(&Epics{}, ended, epicprogress.View{Record: ended}, []report.Report{question}, nil); len(events) != 0 {
-		t.Fatalf("with no epic open, events = %+v, want none", events)
-	}
-}
-
 // An event no pass settled is said on status as a problem.
 func TestAnEventNoPassSettledIsAProblemOnStatus(t *testing.T) {
 	t.Parallel()

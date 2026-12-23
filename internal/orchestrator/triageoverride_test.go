@@ -42,7 +42,7 @@ func TestADocketEntryReportsTheCrossedCeilingAndWhoCrossedIt(t *testing.T) {
 	t.Parallel()
 
 	recorded := crossedItem(5, crossing(runstate.TriageReviewRoundBudget, 8, "mason"))
-	built, err := docketerDeciding([]runstate.State{stoppedState()}, newStoreDocket(t), recorded, recorded).Build()
+	built, err := docketerDeciding([]runstate.State{stoppedState()}, &memoryDocket{}, recorded, recorded).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -86,7 +86,7 @@ func TestADocketEntryRendersAClearedCapAsOneRatherThanAsANumber(t *testing.T) {
 		Reason:    "driven by hand until it lands",
 	}
 	recorded := crossedItem(3, cleared)
-	built, err := docketerDeciding([]runstate.State{stoppedState()}, newStoreDocket(t), recorded, recorded).Build()
+	built, err := docketerDeciding([]runstate.State{stoppedState()}, &memoryDocket{}, recorded, recorded).Build()
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}

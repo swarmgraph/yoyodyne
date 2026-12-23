@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: efe9e3bfadcce869b8f069b9bbd85fafda2de045
+checked_at: 3fa459d210630fa50cdc3ff1e0f79c09adc10cae
 built: built
 parent: overview
 status: active
-revision: 3
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T00:41:27.463628Z
-    reason: The director design (docs/designs/director.md) landed on main at efe9e3bf with this part as its parent. This adds the line linking down to it, so the rule that a parent links to each of its children holds. Nothing else changes.
+    at: 2026-12-19T14:55:05.059392Z
+    reason: 'Reviewer report on the operator-stop change (yoyodyne-ifd.428.184), landed at bf335e9f: a stop no longer cancels the runs the scheduler hosts; it keeps each and continues it on the next start. The rule that the scheduler is never stopped to take up a build stands; only its reason changes. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 2
     by: harness
-    at: 2026-12-22T00:41:27.463628Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6565, for document-6565.1 under the automatic approval policy
+    at: 2026-12-19T14:55:05.059392Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6458, for document-6458.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -38,8 +38,6 @@ Part of: overview
 This describes how the supervisor part works now. It was written on December 8, 2026 from main commit fbc86ebd525f. For each folder it covers, the package description at the top of the main file was read. Also read were the restart limits, the interfaces each started process answers, and the move onto a new build. The tests and most function bodies were not read. Where this description says nothing about something, that is why.
 
 The design it builds is [management and supervision](../designs/management-and-supervision.md).
-
-- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. Its status view across the factories, its watch, which tells the operator when one stops or when a factory's list of decisions waiting on him grows, its list of those decisions (`yoyo director waiting`), and its view of every factory's document tree (`yoyo director documents`) are built in `internal/director`, each reaching a factory the one way `reach.go` holds, and the first piece of [the one dashboard](../designs/one-dashboard.md), its All factories page and its menu of factories (`yoyo director dashboard`), in `internal/machinedash`; the rest is designed and not yet built.
 
 ## What the part does
 
@@ -94,7 +92,7 @@ Beyond starting and stopping, it does four things.
 
 **The operator's old maintenance job.** A launch job the operator wrote by hand once did this part's work every ten minutes. Two managers of one process fought each other, so `yoyo doctor` reports the job, and the supervisor removes it when the supervisor is installed. Only a job in this user's own launch agents folder is removed. One loaded from anywhere else is reported and left alone.
 
-**The launch agent.** On macOS it runs `yoyo start --foreground` from the binary that installed it, and only that. The director's watch has a launch agent of its own, `com.yoyodyne.director`, written by the same code (`launchd.DirectorAgent`), which runs `yoyo director start --foreground` and names no product. It is set to leave the supervisor's processes running when the job itself ends. Without that setting, launchd killed every process the job had started at the end of each pass.
+**The launch agent.** On macOS it runs `yoyo start --foreground` from the binary that installed it, and only that. It is set to leave the supervisor's processes running when the job itself ends. Without that setting, launchd killed every process the job had started at the end of each pass.
 
 ## Where its code is
 

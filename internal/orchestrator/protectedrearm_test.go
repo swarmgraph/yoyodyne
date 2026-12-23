@@ -47,7 +47,7 @@ func newDroppedProtectedRun(t *testing.T) droppedProtectedRun {
 	fixture := newQueuedFixture(t)
 	protectBranch(t, fixture.remote, "main")
 	fixture.forge.SetTargetProtection(publish.BranchProtection{Protected: true, By: "branch protection"})
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	outcome := fixture.run(t)
 	if outcome.Integration == nil || !outcome.Integration.ThroughPullRequest {
 		t.Fatalf("integration = %#v, want a landing through the pull request", outcome.Integration)
@@ -192,18 +192,16 @@ func TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem(t
 			t.Errorf("holds = %v, want the item released once its publication settled", held)
 		}
 
-		// The stoppage is closed as settled, and the publication, listed from the
-		// run's record with no line, is off the list once the record says it
-		// finished. Nothing is re-derived.
+		// The docket entries are closed as settled, and nothing is re-derived.
 		rebuilt, err := run.docketer.Build()
 		if err != nil {
 			t.Fatalf("Build() after the settlement error = %v", err)
 		}
-		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
-			t.Errorf("docket after the settlement = %#v, want the stoppage closed and the publication off the list", rebuilt)
+		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 2 || rebuilt.Added != 0 {
+			t.Errorf("docket after the settlement = %#v, want the stoppage and the publication closed", rebuilt)
 		}
-		if _, listed := run.docket.Entry(run.key); listed {
-			t.Errorf("the settled publication is still listed: %#v", run.docket.Entries())
+		if closed := run.docket.closed[run.key]; closed.Decision != settledPublicationDecision {
+			t.Errorf("publication closure = %#v, want the harness's settlement recorded on it", closed)
 		}
 
 		// Settled is settled: the next sweep has nothing to ask.

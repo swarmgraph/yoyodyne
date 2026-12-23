@@ -63,7 +63,7 @@ func TestAMergeQueueHandBackOfARunThatStartedCheaperIsRepairedOnTheStrongerModel
 		t.Fatalf("queue entries = %#v, %v; want the run's one entry", entries, err)
 	}
 	entry := entries[0]
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	handback := runstate.MergeQueueHandback{
 		At: docketedNow, Class: runstate.MergeQueueCandidateDefect, Continuation: runstate.MergeQueueContinueRepair,
 		Mover: ownership.MoverHarness, Reason: "make race failed on generation 1 of the queue's candidate",

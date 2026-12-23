@@ -995,26 +995,15 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	if err := backend.CheckRequestSize(b, request); err != nil {
 		return backend.RunResult{}, err
 	}
-	// The message reader is no role: it is launched as a read-only session
-	// holding no tools and nothing named beside its prompt, and its request
-	// may carry nothing that would widen that (backend.MessageReaderProblem).
-	reader := request.MessageReader
-	if reader {
-		if err := backend.MessageReaderProblem(request); err != nil {
-			return backend.RunResult{}, err
-		}
-	} else if !supportedRole(request.Role) {
+	if !supportedRole(request.Role) {
 		return backend.RunResult{}, fmt.Errorf("Claude Code backend does not support role %q", request.Role)
 	}
 	// The posture decides the session: the role's own, or the narrower one an
 	// agent filling a role definition is held to. A developer whose definition
 	// removed the worktree write runs exactly as a read-only role does.
-	posture := backend.PostureReadOnly
-	if !reader {
-		var err error
-		if posture, err = backend.RequestPosture(request); err != nil {
-			return backend.RunResult{}, err
-		}
+	posture, err := backend.RequestPosture(request)
+	if err != nil {
+		return backend.RunResult{}, err
 	}
 	readOnly := posture == backend.PostureReadOnly
 	// An architect's turn reading its clean checkout runs in that checkout and is
@@ -1083,15 +1072,9 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	// for an invocation that writes its worktree, what the CLI reads from that
 	// worktree. Nothing from the
 	// account's home is read by any role. See context.go.
-	// The message reader is given none of it: its instructions are the
-	// harness's own, and a skill the project names would be a persona.
-	var named string
-	var skills, instructions []backend.LoadedItem
-	if !reader {
-		named, skills, instructions, err = backend.ReadNamedContext(b.Context, request.Role, backend.NamedRoot(request))
-		if err != nil {
-			return backend.RunResult{}, err
-		}
+	named, skills, instructions, err := backend.ReadNamedContext(b.Context, request.Role, backend.NamedRoot(request))
+	if err != nil {
+		return backend.RunResult{}, err
 	}
 	var settingsSources, plugins []backend.LoadedItem
 	services, err := backend.ServicesDirectory(request, b.StateRoot)
@@ -1254,13 +1237,10 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	// carries the run it is made for too, which is how the harness finds what
 	// the session started once it ends (execution.RunProcesses).
 	environment := execution.WithRunIdentity(execution.WithAgentRole(withContextEnvironment(environmentFor(configDir)), request.Role), request.RunID)
-	if reader {
-		environment = withEnvironmentValue(environment, execution.AgentRoleVariable, backend.MessageReaderMarker)
-	}
-	if lifetime := promptCacheLifetimeFor(request.Role); lifetime != "" && !reader {
+	if lifetime := promptCacheLifetimeFor(request.Role); lifetime != "" {
 		environment = withPromptCacheLifetime(environment, lifetime)
 	}
-	if conversationRole(request.Role) && !reader {
+	if conversationRole(request.Role) {
 		environment = withEnvironmentValue(environment, gitSnapshotVariable, "1")
 	}
 	if subagent != "" {

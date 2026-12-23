@@ -34,7 +34,7 @@ func TestACancelledDeveloperRunReachesTheListTheHealthCheckAgreesWith(t *testing
 		return context.Canceled
 	}, approveVerdict)
 	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, []string{"exit 0"}), provider)
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -106,7 +106,7 @@ func TestTheListAndTheHoldNameTheSameCancelledRuns(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewStore() error = %v", err)
 			}
-			docket, err := runstate.NewDocketStore(stateRootOf(runs.Root()), "yoyodyne")
+			docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 			if err != nil {
 				t.Fatalf("NewDocketStore() error = %v", err)
 			}
@@ -295,15 +295,15 @@ func TestAUsageLimitStopHoldsItsItemOnlyWhileItsBranchOrCheckoutIsThere(t *testi
 			if err := fixture.store.Save(state); err != nil {
 				t.Fatalf("Save() error = %v", err)
 			}
-			docket, err := runstate.NewDocketStore(stateRootOf(fixture.store.Root()), "yoyodyne")
+			docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 			if err != nil {
 				t.Fatalf("NewDocketStore() error = %v", err)
 			}
 			docketer := docketerOverStore(docket, fixture.store, rearmConfig())
 			docketer.Remains, docketer.Clock = fixture.worktrees, fixedClock{at: fixture.now}
-			// On her list from the run's record, with no line written for it.
-			if recorded, err := docketer.RecordStoppedRun(state); err != nil || recorded {
-				t.Fatalf("RecordStoppedRun() = %t, %v; want no line written", recorded, err)
+			// On her list while the branch was there, as the October stops were.
+			if recorded, err := docketer.RecordStoppedRun(state); err != nil || !recorded {
+				t.Fatalf("RecordStoppedRun() = %t, %v; want the stop listed while its branch is there", recorded, err)
 			}
 			if !test.kept {
 				runPipelineGit(t, fixture.repository, "branch", "-D", state.Branch)

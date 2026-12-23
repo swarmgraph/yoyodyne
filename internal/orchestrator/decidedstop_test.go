@@ -25,33 +25,12 @@ import (
 // beside the run naming her. The run stops at its next boundary with its change
 // preserved, frees its slot, says who stopped it and why, and is docketed as a
 // stoppage already decided rather than one waiting on her.
-//
-// Where the docket sits beside the run records, as it does for a product, the
-// stop the store records carries her request and the entry is worked out from
-// the record with no line written, and the only write is the closure carrying
-// her decision. A docket that cannot see the record lists no such stop, so
-// nothing is written to either log: there is no fallback line
-// (docs/designs/stopped-runs-list.md, three more kinds the docket build still
-// writes lines for, point 3).
 func TestAStopTheDevelopmentManagerDecidedEndsTheRunInFlightAsDecided(t *testing.T) {
 	t.Parallel()
-	for name, beside := range map[string]bool{"the docket beside the run records": true, "a docket apart from them": false} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			decidedStopEndsTheRun(t, beside)
-		})
-	}
-}
 
-func decidedStopEndsTheRun(t *testing.T, beside bool) {
 	const decidedBy = "the development manager in conversation chat-0123456789abcdef"
 	const reason = "superseded: the dashboard rewrite does this work (superseded by yoyodyne-ifd.398)"
-	stateRoot := t.TempDir()
-	store, err := runstate.NewStore(stateRoot, "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewStore() error = %v", err)
-	}
-	repository, worktreeRoot := pipelineRepository(t), filepath.Join(t.TempDir(), "worktrees")
+	repository, worktreeRoot, store := restartableFixture(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: docketedItem, Title: "Task", Status: "open"}}
 	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
 		if _, err := store.Triage().RecordDecision(context.Background(), docketedItem, runstate.TriageDecision{
@@ -80,11 +59,7 @@ func decidedStopEndsTheRun(t *testing.T, beside bool) {
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict)
 	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, []string{"exit 0"}), provider)
-	docketRoot := t.TempDir()
-	if beside {
-		docketRoot = stateRoot
-	}
-	docket, err := runstate.NewDocketStore(docketRoot, "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -117,34 +92,6 @@ func decidedStopEndsTheRun(t *testing.T, beside bool) {
 	}
 	if stopped.StopClass != runstate.StopManager {
 		t.Fatalf("saved stop cause = %q, want manager-stop", stopped.StopClass)
-	}
-	// Her request is written on the stop that ended the run, in the same write,
-	// and the stop is marked for the list.
-	if latest, ok := stopped.LatestStop(); !ok || !latest.Listed || latest.Requested == nil || latest.Requested.By != decidedBy ||
-		latest.Requested.SupersededBy != "yoyodyne-ifd.398" || latest.Requested.Decision != runstate.TriageDecisionStop {
-		t.Fatalf("stops = %+v, want the stop marked and carrying her request", stopped.Stops)
-	}
-	if lines, err := docket.Lines(); err != nil || len(lines) != 0 {
-		t.Fatalf("docket lines = %+v, %v; want none, whether or not the docket can see the run's record", lines, err)
-	}
-	// Her decision closing the stop is written on the stopped run's own record,
-	// where the docket can see that record, and never to the decision log.
-	if closures, err := docket.Closures(); err != nil || len(closures) != 0 {
-		t.Fatalf("docket closures = %+v, %v; want none: the closure goes on the run's record", closures, err)
-	}
-	closed, err := store.Load(outcome.RunID)
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
-	}
-	if !beside {
-		if len(closed.StopDecisions) != 0 {
-			t.Fatalf("run record decisions = %+v; want nothing where the docket lists no stop", closed.StopDecisions)
-		}
-	} else if latest, _ := closed.LatestStop(); len(closed.StopDecisions) != 1 {
-		t.Fatalf("run record decisions = %+v; want her decision closing the listed stop", closed.StopDecisions)
-	} else if decided := closed.StopDecisions[0]; !decided.Answers(latest) || !decided.Harness ||
-		decided.Decision != runstate.TriageDecisionStop || decided.SupersededBy != "yoyodyne-ifd.398" || decided.DecidedBy != decidedBy {
-		t.Fatalf("run record decision = %+v; want her stop, naming the item doing the work instead", decided)
 	}
 	if stopped.WorktreeRemoved || stopped.BranchRemoved {
 		t.Fatalf("stopped state = %#v, want the artifacts preserved", stopped)
@@ -191,14 +138,6 @@ func decidedStopEndsTheRun(t *testing.T, beside bool) {
 		t.Fatal("the stop reads as a decision the harness has still to carry out")
 	}
 
-	// A docket apart from the run records lists nothing of the stop and was
-	// written nothing for it.
-	if !beside {
-		if entries, err := docket.List(); err != nil || len(entries) != 0 {
-			t.Fatalf("docket apart = %+v, %v; want nothing listed", entries, err)
-		}
-		return
-	}
 	// The docket: one entry for the stopped run, closed by her decision, so the
 	// docket reads it as decided and puts nothing to her.
 	entries, err := docket.List()
@@ -264,7 +203,7 @@ func TestAStopTheRunNeverReachedLeavesItsLaterStoppageUndecided(t *testing.T) {
 	}, repairVerdict)
 	pipeline, store := newAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
 	pipeline.Config.Execution.RepairAttemptsBeforeReplan = 1
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -328,14 +267,11 @@ func TestAStopTheRunNeverReachedLeavesItsLaterStoppageUndecided(t *testing.T) {
 	}
 
 	// The docket: one fresh entry, open, naming the review that stopped the run
-	// and the stop that was asked and never reached. The entry is listed from the
-	// run's record, and the build joins the stop asked from the store of stop
-	// requests.
-	joined, err := pipeline.Docket.Build()
+	// and the stop that was asked and never reached.
+	entries, err := docket.List()
 	if err != nil {
-		t.Fatalf("Build() error = %v", err)
+		t.Fatalf("List() error = %v", err)
 	}
-	entries := joined.Entries
 	if len(entries) != 1 || entries[0].RunID != outcome.RunID || entries[0].Class != triage.ClassStoppedRun {
 		t.Fatalf("docket = %#v, want the stopped run docketed once", entries)
 	}
@@ -400,7 +336,7 @@ func TestAnOperatorStopIsDocketedForTheDevelopmentManager(t *testing.T) {
 		})
 	}, approveVerdict)
 	pipeline := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, provider, []string{"exit 0"}), provider)
-	docket, err := runstate.NewDocketStore(stateRootOf(store.Root()), "yoyodyne")
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewDocketStore() error = %v", err)
 	}
@@ -410,13 +346,10 @@ func TestAnOperatorStopIsDocketedForTheDevelopmentManager(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "the operator stopped this run") {
 		t.Fatalf("Run() error = %v, want the operator named", err)
 	}
-	// Listed from the run's record; the build joins the account of the
-	// cancellation, which rests on the store of stop requests.
-	built, err := pipeline.Docket.Build()
+	entries, err := docket.List()
 	if err != nil {
-		t.Fatalf("Build() error = %v", err)
+		t.Fatalf("List() error = %v", err)
 	}
-	entries := built.Entries
 	if len(entries) != 1 || entries[0].Closed != nil || !strings.Contains(entries[0].Cancelled, "cancelled by the operator") {
 		t.Fatalf("docket = %#v, want the operator's stop docketed undecided, naming who cancelled it", entries)
 	}
@@ -458,12 +391,13 @@ func TestAStoppedRunEntrySaysWhetherTheStopItCarriesLanded(t *testing.T) {
 
 			state := stoppedState()
 			state.Status = tc.status
-			docket := newStoreDocket(t)
+			docket := &memoryDocket{}
 			docketer := docketerOver([]runstate.State{state}, docket)
 			docketer.Stops = fixedStops{request: request}
-			// Listed from the run's record; the build joins the stop asked of it.
-			built, err := docketer.Build()
-			entries := built.Entries
+			if _, err := docketer.RecordStoppedRun(state); err != nil {
+				t.Fatalf("RecordStoppedRun() error = %v", err)
+			}
+			entries, err := docket.List()
 			if err != nil || len(entries) != 1 {
 				t.Fatalf("docket = %#v, %v; want the stopped run", entries, err)
 			}

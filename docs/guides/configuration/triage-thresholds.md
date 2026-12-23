@@ -74,18 +74,16 @@ development manager conversation opens, and every firing of a
 message that wakes her — and beside it the "Needs a human" entries whose move is
 the operator's, each with its age
 ([what waits on you](../what-waits-on-you.md#the-fourth-line-needs-a-human)). Only that last is scheduled, and only where a project
-configures one. `stuck_merge_age` is weighed whenever the docket is read rather
-than when it is built: an unfinished publication is worked out from its run's
-record, with no line written on the docket for it, so it is listed from the
-moment it has waited that long.
+configures one, so `stuck_merge_age` is a floor rather than a promise — a
+publication becomes docketable at that age and is docketed the next time one of
+those happens.
 
 **All three are read.** The docket above consumes `stuck_merge_age` — an approved
-publication older than it is listed — and `review_rounds_cap`
+publication older than it is docketed at the next scan — and `review_rounds_cap`
 bounds the [per-item counters](#what-one-work-item-has-been-given) below, which
 every run writes to and `yoyo status <id>` reports. The development manager's
-triage decisions spend them: a decision of `repair` takes a grant of the
-attempts it states, or of `repair_grant_attempts` where it states none, and is
-refused where that is more than the item has left, and
+triage decisions spend them: a decision of `repair` takes a grant of
+`repair_grant_attempts` rounds truncated to what the cap has room for, and
 `rerun` and `rearm` each spend a budget of their own. Every one of the three has
 a budget nothing else spends, and is refused once that budget is gone; the two
 that buy review rounds — a repair grant and a re-run — are bounded again by the
@@ -98,7 +96,7 @@ decision](triage-decisions.md) says which decisions have an action for the
 second, what refuses each action, and what each one records.
 
 `stuck_merge_age` is how long an approved publication may sit unmerged before it
-is listed for the development manager. It is an age rather than a deadline because what makes a
+is docketed. It is an age rather than a deadline because what makes a
 publication stuck is that nothing has happened to it, and nothing happening
 offers no event to hang a deadline on. It must be positive: an age of no time at
 all dockets every publication the instant it is made, which is a docket of
@@ -316,31 +314,26 @@ Which threshold refuses which action:
 
 | Action | Refused by |
 | --- | --- |
-| another repair grant | one per item, and `triage.review_rounds_cap`: a grant of more attempts than the item has left is refused, naming what is left — one precondition among several: the decision recorded here spends the budget, and `yoyo triage repair` re-enters the stopped run's repair loop on it, which is a claim the harness makes rather than the operator, so `selected-work-passes-intake-and-records-why` also requires the intake hold consulted before the run is continued and the reasoning recorded in the run's durable state. That action is bounded again by what the grant has already bought, read back from the continuations the item's runs record, and it refuses a preserved worktree that is not as the harness left it and a run whose standing decision is no longer a repair |
+| another repair grant | one per item, and `triage.review_rounds_cap`, truncated to the rounds it still has room for — one precondition among several: the decision recorded here spends the budget, and `yoyo triage repair` re-enters the stopped run's repair loop on it, which is a claim the harness makes rather than the operator, so `selected-work-passes-intake-and-records-why` also requires the intake hold consulted before the run is continued and the reasoning recorded in the run's durable state. That action is bounded again by what the grant has already bought, read back from the continuations the item's runs record, and it refuses a preserved worktree that is not as the harness left it and a run whose standing decision is no longer a repair |
 | another whole run of the item | one per item, and `triage.review_rounds_cap`, refused outright once none remain — one precondition among several: the invariant `selected-work-passes-intake-and-records-why` also requires the intake hold consulted before the claim and the selection reason recorded in the run's durable state. The decision recorded here spends the budget and is written beside it, naming the stoppage and where it was recorded; `yoyo triage rerun` starts the run, is bounded again by one re-run per docketed stoppage, and reads that decision back — with this counter, against the re-runs already claimed — as the proof that one is there to carry out and as the words its attribution is built from |
 | re-arming a merge the forge dropped | one per **publication**, not per item — a re-arm repeats one already-authorized merge request, so an item that published three times has three separate budgets. One precondition among several: a re-arm is an integration retry against the target branch, so `one-promotion-per-target-branch` binds `yoyo triage rearm`, which takes the target branch's promotion lease and repeats only the identical already-authorized request. The decision recorded here spends that publication's budget and is written beside it, naming the run whose publication it is about; the action reads both back — the budget against the re-arms the publication's own record says the harness has made, and the decision as the one still standing about that run — as the proof that a decision is there to carry out, and a second drop is an escalation rather than another re-arm |
 
-The first two buy review rounds, so the round cap bounds them. A grant and
-the attempts it buys are counted in one unit, the attempt: every attempt a
-grant hands the run is judged, so each is one round. The development manager's
-repair states its attempts, or takes `repair_grant_attempts` where it states
-none, and a grant of more attempts than the item has left is **refused** when it
-is recorded, naming what is left, rather than cut down to it: at the defaults an
+The first two buy review rounds, so the round cap bounds them, and a grant is
+**truncated** rather than refused where some rounds remain: at the defaults an
 item that has been through its repair budget once has spent three rounds of
-four, so a repair of two attempts is refused saying one is left, and she
-records a repair of one, or crosses the cap first. A grant cut silently would
-record a decision she did not make, and one that overshot the cap would make
-the cap decorative. Grants recorded before this rule kept their truncation,
-which the record still says.
+four, so the configured grant of two attempts is cut to the one round that is
+left, and the truncation is recorded. An untruncated grant would promise a round
+nothing would let it take, and one that overshot the cap would make the cap
+decorative.
 
-What is left counts what a grant already recorded has promised, not
+The room it is cut to counts what a grant already recorded has promised, not
 only the rounds the item has produced. A grant is spendable from the moment it
 is written, so two taken before either is carried out would otherwise be cut
 against the same room and promise between them more than the cap has, with
 neither one overshooting it. What a grant has promised and the item has not
 spent is a reservation, and it is released where the round is not going to be
 produced — see [what spends a round and what does not](#what-spends-a-round-and-what-does-not)
-below — so what is left for a later decision is what the item may still
+below — so the room a later decision is cut to is what the item may still
 actually cost.
 
 **The round cap is not their only bound, and could not be.** Each of those two

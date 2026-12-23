@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
-	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -1804,18 +1803,6 @@ func TestStatusCarriesTheFourLinesInJSON(t *testing.T) {
 	if decoded.Standing.Running == nil || decoded.Standing.NeedsHuman == nil {
 		t.Fatalf("a line is absent rather than empty: %+v", decoded.Standing)
 	}
-	// The four lines in brief are carried as this build prints them, for a
-	// reader running another build, the director, to show them unchanged.
-	if !strings.HasPrefix(decoded.StandingBrief, "Running") || strings.Count(decoded.StandingBrief, "\n") < 4 {
-		t.Fatalf("status JSON carries the brief lines as %q, want the four lines", decoded.StandingBrief)
-	}
-	// The director judges a factory from exactly this answer: with no
-	// supervisor running, it reads as Stopped rather than as unreadable,
-	// which is what says the field names it reads are the ones written here.
-	state, why, brief, err := director.StateOf([]byte(stdout))
-	if err != nil || state != director.Stopped || brief != decoded.StandingBrief {
-		t.Fatalf("the director judged this answer %s (%q), %v, with brief %q", state, why, err, brief)
-	}
 }
 
 // What is parked or held on provider capacity is carried under the standing
@@ -2068,7 +2055,7 @@ func TestStatusOpensWithThePauseAboveTheSummary(t *testing.T) {
 	standing := readmodel.Standing{Paused: paused, ObservedAt: time.Now(), Running: []readmodel.RunningRun{}, NotStartable: []readmodel.Refused{}}
 	summary := readmodel.Summarize(readmodel.SummaryInputs{Standing: &standing})
 	var out bytes.Buffer
-	printStanding(&out, &standing, &summary, nil, false, false)
+	printStanding(&out, &standing, &summary, false, false)
 	printed := out.String()
 	if !strings.HasPrefix(printed, paused+"\nSummary, today, since ") {
 		t.Fatalf("status does not open with the pause above the summary:\n%s", printed)
@@ -2082,7 +2069,7 @@ func TestStatusOpensWithThePauseAboveTheSummary(t *testing.T) {
 
 	standing.Paused = ""
 	out.Reset()
-	printStanding(&out, &standing, &summary, nil, false, false)
+	printStanding(&out, &standing, &summary, false, false)
 	if !strings.HasPrefix(out.String(), "Summary, today, since ") {
 		t.Fatalf("with no pause, status does not open with the summary:\n%s", out.String())
 	}
@@ -2155,15 +2142,15 @@ func TestStatusSaysWhenTheTargetBranchWasLastBroughtUpToDateWithTheTeamsBranch(t
 	}
 }
 
-// Which mode the factory is in is said by `yoyo status` whether or not an epic
-// has been named: goal mode, with no epic, before one is.
-func TestStatusSaysTheModeWhetherOrNotAnEpicIsNamed(t *testing.T) {
+// Which mode the factory is in is said by `yoyo status` once an epic has been
+// named, and nothing is said about epics before that.
+func TestStatusSaysTheModeOnceAnEpicIsNamed(t *testing.T) {
 	// Not parallel: the state root the command addresses is set here.
 	stateRoot := t.TempDir()
 	t.Setenv("YOYODYNE_STATE_HOME", stateRoot)
 	configPath := writeConfig(t, validConfig)
 	stdout, stderr, code := runCLI(t, "status", "--config", configPath)
-	if code != 0 || !strings.Contains(stdout, "\nMode: goal mode; epic mode is off, so the factory works the whole backlog in priority order\n") || strings.Contains(stdout, "Open epic") {
+	if code != 0 || strings.Contains(strings.ToLower(stdout), "epic") || strings.Contains(stdout, "Mode:") {
 		t.Fatalf("with no epic named, status exited %d (%s) and said\n%s", code, stderr, stdout)
 	}
 	operator, err := epicscope.ForOperator(stateRoot, "yoyodyne")

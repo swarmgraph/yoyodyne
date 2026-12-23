@@ -25,9 +25,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
-	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
-	"github.com/mason-bryant/yoyodyne/internal/surface"
 )
 
 // maxEpicReasonBytes bounds why a record could not be read, which names the file.
@@ -129,11 +127,6 @@ func (e epicRecords) Paced() ([]epicwake.Kept, error) {
 type Epics struct {
 	// Mode is empty where the record of named epics could not be read.
 	Mode epicscope.Mode `json:"mode,omitempty"`
-	// ModeSays is the mode in the words status prints after "Mode: " and the
-	// dashboard shows at the top of its main page (Epics.modeSays).
-	ModeSays string `json:"mode_says"`
-	// NoneOpenSays is what is said in epic mode where no epic is open.
-	NoneOpenSays string `json:"none_open_says,omitempty"`
 	// WaysNotAsking is how many ways of starting work do not ask about the named
 	// epics yet, so epic mode does not hold them out.
 	WaysNotAsking int        `json:"ways_not_asking,omitempty"`
@@ -170,9 +163,6 @@ type Epics struct {
 	// FactoryWide is whether each kind of work that is allowed or not for the
 	// whole factory may start now.
 	FactoryWide []FactoryWideStart `json:"factory_wide,omitempty"`
-	// ParkedStall is the factory stalled on parked items that alone hold the
-	// epics' work, where it is (epicparked.go).
-	ParkedStall *EpicParkedStall `json:"parked_stall,omitempty"`
 	// ItemsProblem is why the items could not be counted, and NotStartedProblem
 	// why what was refused could not be read.
 	ItemsProblem      string `json:"items_problem,omitempty"`
@@ -238,13 +228,6 @@ type OpenEpic struct {
 	Running    int    `json:"running"`
 	Ready      int    `json:"ready"`
 	Waiting    int    `json:"waiting"`
-	// OpenMembers is how many members are not done, and MembersSays the counts
-	// in the words status prints beside the epic (OpenEpic.membersSays).
-	OpenMembers int    `json:"open_members"`
-	MembersSays string `json:"members_says,omitempty"`
-	// Progress is each line status prints under the epic, saying where it
-	// stands and what it waits for, which the dashboard shows as its progress.
-	Progress []string `json:"progress,omitempty"`
 	EpicStanding
 	// readyMembers is each member counted in Ready, which the judgment of what
 	// a free slot could take names (emptyslotsepics.go).
@@ -252,61 +235,8 @@ type OpenEpic struct {
 }
 
 // readEpics reads the epic lines from the records, the runs and the queue the
-// standing already read, and the one tracker listing, and puts the mode and each
-// open epic's counts and progress in the words status prints them in, so the
-// dashboard shows the same words from the same reading.
+// standing already read, and the one tracker listing.
 func readEpics(ctx context.Context, sources Sources, standing Standing, needs []Attention, needsProblem string, listed []beads.WorkItem, listedErr error) *Epics {
-	epics := readEpicLines(ctx, sources, standing, needs, needsProblem, listed, listedErr)
-	if epics == nil {
-		return nil
-	}
-	epics.ModeSays = epics.modeSays()
-	if epics.Mode == epicscope.ModeEpic && len(epics.Open) == 0 {
-		epics.NoneOpenSays = everyEpicEnded
-	}
-	for at := range epics.Open {
-		open := &epics.Open[at]
-		// Where the members could not be counted, status prints no counts and
-		// says why, and the dashboard does the same.
-		if epics.ItemsProblem == "" {
-			open.OpenMembers = open.Running + open.Ready + open.Waiting
-			open.MembersSays = open.membersSays()
-		}
-		open.Progress = nil
-		for _, line := range strings.Split(strings.TrimRight(open.render(), "\n"), "\n") {
-			if line = strings.TrimSpace(line); line != "" {
-				open.Progress = append(open.Progress, line)
-			}
-		}
-	}
-	return epics
-}
-
-// modeSays is which mode the factory is in, in one sentence. Goal mode is the
-// mode of a product that never named an epic as well as one that turned epic
-// mode off.
-func (e Epics) modeSays() string {
-	switch e.Mode {
-	case epicscope.ModeEpic:
-		if e.WaysNotAsking == 0 {
-			return "epic mode; only work in the epics you named starts"
-		}
-		return fmt.Sprintf("epic mode; a start that asks about the epics you named goes ahead only for work in them, and %s of starting work do not ask yet", count(e.WaysNotAsking, "way"))
-	case epicscope.ModeGoal:
-		return "goal mode; epic mode is off, so the factory works the whole backlog in priority order"
-	default:
-		return "could not be read"
-	}
-}
-
-// membersSays is how many members the epic has, how many are open, and how
-// many are done, running, ready and waiting.
-func (o OpenEpic) membersSays() string {
-	all := o.Done + o.Running + o.Ready + o.Waiting
-	return fmt.Sprintf("%s, %d open: %d done, %d running, %d ready, %d waiting", count(all, "member"), o.Running+o.Ready+o.Waiting, o.Done, o.Running, o.Ready, o.Waiting)
-}
-
-func readEpicLines(ctx context.Context, sources Sources, standing Standing, needs []Attention, needsProblem string, listed []beads.WorkItem, listedErr error) *Epics {
 	if sources.Epics == nil {
 		return nil
 	}
@@ -329,7 +259,9 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 		epics.refuse(facts, refusals, nil)
 		return epics
 	}
-	// A product that never named an epic is in goal mode, and says so.
+	if len(record.Epics) == 0 {
+		return nil
+	}
 	epics := &Epics{Mode: record.Mode}
 	if !record.On() {
 		return epics
@@ -363,13 +295,12 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 	}
 	epics.documentsHeld = standing.DocumentsHeld
 	facts := epicFacts{
-		record:    record,
-		view:      view,
-		items:     make(map[string]beads.WorkItem, len(listed)),
-		readable:  listedErr == nil,
-		running:   map[string]bool{},
-		ready:     map[string]bool{},
-		protected: sources.Protected,
+		record:   record,
+		view:     view,
+		items:    make(map[string]beads.WorkItem, len(listed)),
+		readable: listedErr == nil,
+		running:  map[string]bool{},
+		ready:    map[string]bool{},
 	}
 	for _, item := range listed {
 		facts.items[item.ID] = item
@@ -465,7 +396,7 @@ func readEpicLines(ctx context.Context, sources Sources, standing Standing, need
 			if run.waitingForEpic && !facts.inside(run.WorkItemID) {
 				stopped[run.WorkItemID] = true
 				epics.Problems = append(epics.Problems, fmt.Sprintf("%s has stopped before its next step because it is not in an epic you named. Its work is kept.",
-					facts.name(run.WorkItemID, run.Title))+facts.sharedWithMembers(run.WorkItemID))
+					facts.name(run.WorkItemID, run.Title)))
 			}
 		}
 	}
@@ -569,9 +500,6 @@ type epicFacts struct {
 	readable bool
 	running  map[string]bool
 	ready    map[string]bool
-	// protected is the paths no developer run may write unless its item grants
-	// them, so a file both items only answer to is not read as shared (writable).
-	protected protectedpath.Set
 }
 
 func (f epicFacts) inside(id string) bool {
@@ -717,51 +645,6 @@ func (f epicFacts) waitsOutside() []string {
 	return says
 }
 
-// sharedWithMembers says, for a run epic mode holds, each unfinished member of
-// an open epic that names files the held item names too, and which files: the
-// scheduler starts such a member past the held run rather than behind it, and
-// the held run is brought up to date with the member's change when it goes on
-// (orchestrator's takeOutsideEpics). Files are read as the scheduler reads them
-// (protectedpath.Set.Writable), so a design both items answer to is not one.
-// It is empty where the item shares no file with any member.
-func (f epicFacts) sharedWithMembers(id string) string {
-	held := f.writable(f.items[id])
-	if len(held) == 0 {
-		return ""
-	}
-	var said []string
-	seen := map[string]bool{id: true}
-	for _, epic := range f.record.Epics {
-		if !epic.Open() {
-			continue
-		}
-		for _, member := range f.view.Items(epic) {
-			if seen[member] || f.done(member) {
-				continue
-			}
-			seen[member] = true
-			if shared := surface.AllShared(f.writable(f.items[member]), held); len(shared) > 0 {
-				said = append(said, fmt.Sprintf("%s, in epic %s, over %s", f.name(member, ""), f.name(epic.WorkItemID, ""), strings.Join(shared, ", ")))
-			}
-		}
-	}
-	if len(said) == 0 {
-		return ""
-	}
-	return " It shares files with " + strings.Join(said, "; and with ") +
-		". Each of those starts without waiting for it, and it is brought up to date with their changes when it goes on." + f.toAdd(id)
-}
-
-// writable is the files an item's run could change, as the scheduler reads them.
-// The texts are the ones a grant is honoured from (orchestrator's grantEvidence).
-func (f epicFacts) writable(item beads.WorkItem) []string {
-	named := surface.Of(item)
-	if len(named) == 0 {
-		return nil
-	}
-	return f.protected.Writable(named, protectedpath.Grants(item.Title, item.Description, item.Design, item.AcceptanceCriteria))
-}
-
 // toAdd is the commands that add an item, in words, and nothing where none would.
 func (f epicFacts) toAdd(id string) string {
 	commands := f.addCommands(id)
@@ -821,11 +704,8 @@ func earliest(current *time.Time, other time.Time) *time.Time {
 	return &other
 }
 
-// everyEpicEnded is what status and the dashboard say in epic mode with no
-// epic open.
-const everyEpicEnded = "Every epic you named has ended."
-
-// RenderEpics is the mode and what it holds out, printed under the four lines. Its words carry commands,
+// RenderEpics is the mode and what it holds out, printed under the four lines,
+// and nothing for a product that never named an epic. Its words carry commands,
 // so work items are named in them already and are not cited again.
 func (s Standing) RenderEpics() string {
 	if s.Epics == nil {
@@ -833,15 +713,27 @@ func (s Standing) RenderEpics() string {
 	}
 	e := s.Epics
 	var rendered strings.Builder
-	rendered.WriteString("Mode: " + e.modeSays() + "\n")
+	switch e.Mode {
+	case epicscope.ModeEpic:
+		if e.WaysNotAsking == 0 {
+			rendered.WriteString("Mode: epic mode; only work in the epics you named starts\n")
+		} else {
+			fmt.Fprintf(&rendered, "Mode: epic mode; a start that asks about the epics you named goes ahead only for work in them, and %s of starting work do not ask yet\n", count(e.WaysNotAsking, "way"))
+		}
+	case epicscope.ModeGoal:
+		rendered.WriteString("Mode: goal mode; epic mode is off\n")
+	default:
+		rendered.WriteString("Mode: could not be read\n")
+	}
 	if e.Mode == epicscope.ModeEpic {
 		if len(e.Open) == 0 {
-			rendered.WriteString("  " + everyEpicEnded + "\n")
+			rendered.WriteString("  Every epic you named has ended.\n")
 		}
 		for _, epic := range e.Open {
 			fmt.Fprintf(&rendered, "  Open epic: %s (%s)", epic.Title, epic.WorkItemID)
 			if e.ItemsProblem == "" {
-				rendered.WriteString(" — " + epic.membersSays())
+				fmt.Fprintf(&rendered, " — %s: %d done, %d running, %d ready, %d waiting",
+					count(epic.Done+epic.Running+epic.Ready+epic.Waiting, "member"), epic.Done, epic.Running, epic.Ready, epic.Waiting)
 			}
 			rendered.WriteString("\n" + epic.render())
 		}

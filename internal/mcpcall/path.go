@@ -473,9 +473,6 @@ type pending struct {
 	dropped      []Dropped
 	err          error
 	timedOut     bool
-	// timeoutSaid is what a call ended for time says: the step it was on and
-	// the end of the server's error output.
-	timeoutSaid string
 	// notMade is why the call was never put to the server, and unreachable
 	// says that was because the server could not be reached.
 	notMade     string
@@ -819,10 +816,8 @@ func (d *doing) batch(server string, declared config.MCPServer, items []*pending
 	})
 	defer watchdog.Stop()
 	listing := ""
-	progress := &Progress{}
-	err := batch(ctx, Server{Name: server, Declared: declared}, Options{Stores: d.path.Stores, Transport: d.path.Transport, ClientVersion: d.path.ClientVersion, Repository: d.path.repositoryFor(d.caller), Progress: progress}, func(session *Session) error {
+	err := batch(ctx, Server{Name: server, Declared: declared}, Options{Stores: d.path.Stores, Transport: d.path.Transport, ClientVersion: d.path.ClientVersion, Repository: d.path.repositoryFor(d.caller)}, func(session *Session) error {
 		watchdog.Reset(limit)
-		progress.reach(StepListing)
 		tools, err := session.ListTools(ctx)
 		if err != nil {
 			return err
@@ -858,7 +853,6 @@ func (d *doing) batch(server string, declared config.MCPServer, items []*pending
 			}
 			item.tries++
 			watchdog.Reset(limit)
-			progress.reach(StepCall)
 			result, err := session.CallTool(ctx, item.tool.Tool, item.arguments)
 			if err != nil {
 				item.err = err
@@ -879,16 +873,6 @@ func (d *doing) batch(server string, declared config.MCPServer, items []*pending
 		}
 		return nil
 	})
-	if timedOut.Load() {
-		// The batch has ended and the server with it, so its error output is
-		// all there is of it. The call that was waiting says the same.
-		said := timeoutWords(server, limit, "call", progress, d.scrub.Redact)
-		for _, item := range items {
-			if item.timedOut {
-				item.timeoutSaid = said
-			}
-		}
-	}
 	if err == nil {
 		return
 	}
@@ -897,7 +881,7 @@ func (d *doing) batch(server string, declared config.MCPServer, items []*pending
 	why := d.scrub.Redact(err.Error())
 	switch {
 	case timedOut.Load():
-		why = timeoutWords(server, limit, "batch", progress, d.scrub.Redact)
+		why = fmt.Sprintf("MCP server %q did not answer within %s, so the batch was ended and the server stopped", server, limit)
 	case d.ctx.Err() != nil:
 		why = "the call was cancelled before it finished"
 	}
@@ -1003,8 +987,6 @@ func (d *doing) settle(item *pending) {
 	case item.err != nil:
 		said := d.scrub.Redact(item.err.Error())
 		switch {
-		case item.timedOut && item.timeoutSaid != "":
-			said = item.timeoutSaid
 		case item.timedOut:
 			said = fmt.Sprintf("MCP server %q did not answer within %s, so the call was ended and the server stopped", item.tool.Server, d.caller.limits.CallTimeout)
 		case d.ctx.Err() != nil:

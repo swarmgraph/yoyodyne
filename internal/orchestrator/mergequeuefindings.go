@@ -51,7 +51,8 @@ const maxQueueReviewNoteBytes = 10 << 10
 // how to read it. The run's record keeps the summary and every finding whole,
 // as the check failure's queue review, until a repair starts from it.
 func queueReviewReadAt(workItemID, runID string) string {
-	return runstate.QueueReviewReadAt(workItemID, runID)
+	return fmt.Sprintf("run %s's record keeps the reviewer's summary and every finding whole: `yoyo status %s` prints each finding, and `yoyo status %s --json` carries them under failing_check.queue_review",
+		runID, workItemID, workItemID)
 }
 
 // queueRecordReadAt says where the merge queue keeps a review whole for a

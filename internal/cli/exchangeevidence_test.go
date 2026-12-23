@@ -69,20 +69,6 @@ func evidenceApproval() amendment.Record {
 	}}
 }
 
-// evidenceLanding is the record that a landed revision of release-recovery
-// names the proposal as carried.
-func evidenceLanding(run, commit string) amendment.Record {
-	return amendment.Record{Landing: &amendment.Landing{
-		SchemaVersion: amendment.SchemaVersion,
-		ProposalID:    evidenceAmendmentID,
-		Artifact:      "release-recovery",
-		Revision:      4,
-		Run:           run,
-		Commit:        commit,
-		LandedAt:      evidenceObserved,
-	}}
-}
-
 type fixedAmendments struct {
 	records []amendment.Record
 	err     error
@@ -147,12 +133,11 @@ func resolveOne(t *testing.T, readers exchangeEvidenceReaders, reference exchang
 	return attachments[0]
 }
 
-// The incident and its later states, each read from the amendment log as it
-// would stand: proposed with nothing decided (even with a landed run for the
-// document beside it), approved with nothing written, and approved and landed
-// at a commit. Only a landing that names the proposal counts as its
-// publication: a run that landed a revision of the same document after the
-// approval, naming nothing, leaves it not written.
+// The incident and its two later states, each read from the amendment log and
+// the run store as they would stand: proposed with nothing decided (even with a
+// landed run for the document beside it), approved with nothing written, and
+// approved and landed at a commit. A run for the document that started before
+// the approval is not this proposal's publication.
 func TestAnAmendmentIsReadAsProposedDecidedAndPublishedSeparately(t *testing.T) {
 	t.Parallel()
 
@@ -179,18 +164,29 @@ func TestAnAmendmentIsReadAsProposedDecidedAndPublishedSeparately(t *testing.T) 
 			absent:  []string{"1111111"},
 		},
 		{
-			name:    "approved, with a revision of the same document landed that does not name it",
+			name:    "approved and waiting",
 			records: []amendment.Record{evidenceProposal(), evidenceApproval()},
-			runs:    fixedRuns{states: []runstate.State{before, documentRun("run-landed", evidenceObserved, runstate.StatusSucceeded, "09270b79")}},
-			want:    []string{"approved by the architect", "not written: the change is approved"},
-			absent:  []string{"09270b79", "run-landed", "landed at"},
+			runs:    fixedRuns{waits: []runstate.DocumentWait{{Document: *documentRun("w", evidenceObserved, runstate.StatusPending, "").Document, Since: evidenceObserved}}},
+			want:    []string{"written and waiting"},
 		},
 		{
-			name:    "approved and landed by a revision naming it",
-			records: []amendment.Record{evidenceProposal(), evidenceApproval(), evidenceLanding("run-landed", "9f8e7d6c5b4a")},
-			runs:    fixedRuns{states: []runstate.State{before}},
-			want:    []string{"approved by the architect", "landed at commit 9f8e7d6c5b4a, by run run-landed"},
-			absent:  []string{"1111111", "how this was found"},
+			name:    "approved and in a run",
+			records: []amendment.Record{evidenceProposal(), evidenceApproval()},
+			runs:    fixedRuns{states: []runstate.State{documentRun("run-going", evidenceObserved, runstate.StatusRunning, "")}},
+			want:    []string{"in a run: run run-going is publishing it"},
+		},
+		{
+			name:    "approved and returned",
+			records: []amendment.Record{evidenceProposal(), evidenceApproval()},
+			runs:    fixedRuns{states: []runstate.State{documentRun("run-back", evidenceObserved, runstate.StatusFailed, "")}},
+			want:    []string{"returned: run run-back did not land it"},
+		},
+		{
+			name:    "approved and landed",
+			records: []amendment.Record{evidenceProposal(), evidenceApproval()},
+			runs:    fixedRuns{states: []runstate.State{before, documentRun("run-landed", evidenceObserved, runstate.StatusSucceeded, "9f8e7d6c5b4a")}},
+			want:    []string{"approved by the architect", "landed at commit 9f8e7d6c5b4a, by run run-landed", "how this was found: matched by the document"},
+			absent:  []string{"1111111"},
 		},
 	}
 	for _, tc := range cases {

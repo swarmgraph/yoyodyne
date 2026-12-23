@@ -32,7 +32,7 @@ var PersonOnlyConfigurationSections = []string{"intake"}
 // which is what a step can name as a section of it.
 var ConfigurationSections = []string{
 	"version", "extends", "product", "execution", "triage", "exchange", "conversation",
-	"research", "outside_files", "review_limits", "mcp", "intake", "documents", "release",
+	"research", "outside_files", "review_limits", "mcp", "intake", "documents",
 	"review_threads", "intent", "team", "approvals", "checks", "landing_checks",
 	"document_checks", "main_checks", "main_forge_checks", "merge_queue_checks",
 	"merge_queue_race_check", "path_checks", "install", "environments", "failing_tests",

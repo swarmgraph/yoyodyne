@@ -156,10 +156,6 @@ type Config struct {
 	// omitted from the serialized form while empty, so a project that says
 	// nothing keeps the revision it had before the key existed.
 	Documents Documents `yaml:"documents,omitempty" json:"documents,omitzero"`
-	// Release is how this factory tells that a landed change is live
-	// (release.go), omitted from the serialized form while empty, so a project
-	// that says nothing keeps the revision it had before the key existed.
-	Release Release `yaml:"release,omitempty" json:"release,omitzero"`
 	// ReviewThreads is the Slack review thread kept for each pull request a
 	// person merges (reviewthreads.go). It is the operator's, as the mcp section
 	// it points into is, and empty unless the project writes it.
@@ -1542,7 +1538,6 @@ func (c Config) Validate() error {
 
 	problems = append(problems, c.productProblems()...)
 	problems = append(problems, documentsProblems(c.Documents)...)
-	problems = append(problems, releaseProblems(c.Release)...)
 	problems = append(problems, namedContextProblems("codex", c.Codex)...)
 	problems = append(problems, namedContextProblems("claude_code", c.ClaudeCode)...)
 	if c.Execution.MaxConcurrentDevelopers < 1 {

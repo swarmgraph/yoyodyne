@@ -34,9 +34,7 @@ func heldEntryAndRun(t *testing.T, branch string, heldAt time.Time) (triage.Entr
 	}
 	run := runstate.State{RunID: runID, RepositoryID: "yoyodyne", TargetBranch: branch,
 		IntegrationStop: &runstate.IntegrationStop{Cause: runstate.CauseMergeQueueHeld, Phase: runstate.PhaseIntegrating, RecordedAt: heldAt}}
-	entry := triage.Entry{SchemaVersion: triage.SchemaVersion, Class: triage.ClassStoppedRun, RunID: runID,
-		Key: triage.Key(triage.ClassStoppedRun, runID), ProductID: "yoyodyne", WorkItemID: "yoyodyne-held", RecordedAt: heldAt,
-		Blocker:         "Yoyodyne held this change: the target branch requires the forge's own merge queue.",
+	entry := triage.Entry{Class: triage.ClassStoppedRun, RunID: runID, Key: "held-" + runID,
 		IntegrationStop: &triage.IntegrationStop{Cause: string(runstate.CauseMergeQueueHeld), Phase: string(runstate.PhaseIntegrating)}}
 	return entry, run
 }
@@ -45,12 +43,12 @@ func TestHeldChangesAreTakenUpInTheOrderTheyWereApprovedOnceTheirQueueClears(t *
 	t.Parallel()
 
 	start := time.Date(2026, 10, 16, 9, 0, 0, 0, time.UTC)
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	runs := heldRuns{}
 	var order []string
 	add := func(branch string, heldAt time.Time) string {
 		entry, run := heldEntryAndRun(t, branch, heldAt)
-		docket.RecordLine(entry)
+		docket.entries = append(docket.entries, entry)
 		runs[run.RunID] = run
 		return run.RunID
 	}
@@ -99,9 +97,9 @@ func TestHeldChangesAreTakenUpInTheOrderTheyWereApprovedOnceTheirQueueClears(t *
 func TestATurnedOffSwitchClearsEveryHoldWithoutAskingTheForge(t *testing.T) {
 	t.Parallel()
 
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	entry, run := heldEntryAndRun(t, "main", time.Now())
-	docket.RecordLine(entry)
+	docket.entries = append(docket.entries, entry)
 	resumed := 0
 	pass := MergeQueueHeldChanges{
 		Docket: docket, Runs: heldRuns{run.RunID: run}, Refusals: &clearedRefusals{}, Enabled: false, ProductID: "yoyodyne",

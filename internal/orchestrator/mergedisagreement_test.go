@@ -85,9 +85,10 @@ func newDisagreementFixture(t *testing.T) *disagreementFixture {
 	// recorded as merged and its item still waiting on the work.
 	run.tracker.Closed = false
 	run.tracker.Item.Status = "in_progress"
-	// The docket is the one in the run store's own state root, as the harness's
-	// is, so a disagreement written on the run is listed from its record.
-	docket := newStoreDocket(t).Over(run.store).StuckMergeAge(docketedTriage.StuckMergeAge.Duration()).Store()
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewDocketStore() error = %v", err)
+	}
 	docketer := &Docketer{
 		Docket:    docket,
 		Runs:      run.store,
@@ -452,7 +453,7 @@ func TestTheSweepReadsWhichItemsAreClosedWithOneListing(t *testing.T) {
 }
 
 // disagreementEntries is the docket's entries about a merge disagreement.
-func disagreementEntries(t *testing.T, docket *storeDocket) []triage.Entry {
+func disagreementEntries(t *testing.T, docket *memoryDocket) []triage.Entry {
 	t.Helper()
 	entries, err := docket.List()
 	if err != nil {
@@ -509,7 +510,7 @@ func TestAQueuedMergeTheTargetDoesNotCarryIsLeftAtItsMerge(t *testing.T) {
 	protectBranch(t, fixture.remote, "main")
 	fixture.forge.SetTargetProtection(publish.BranchProtection{Protected: true, By: "branch protection"})
 	fixture.forge.SetReplayMerge(true)
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	outcome := fixture.run(t)
 	if outcome.Integration == nil || !outcome.Integration.ThroughPullRequest {
 		t.Fatalf("integration = %#v, want a landing through the pull request", outcome.Integration)
@@ -531,7 +532,7 @@ func TestAnInterruptedLandingTheTargetDoesNotCarryIsLeftAtItsMerge(t *testing.T)
 
 	fixture := newQueuedFixture(t)
 	protectBranch(t, fixture.remote, "main")
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	forge := fixture.forge
 	forge.SetQueueMerge(false)
 	forge.SetTargetProtection(publish.BranchProtection{Protected: true, By: "branch protection"})

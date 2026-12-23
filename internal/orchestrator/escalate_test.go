@@ -158,7 +158,7 @@ func escalationRecords(t *testing.T) *runstate.EscalationStore {
 
 func escalatorOver(t *testing.T, states []runstate.State, judge *standingJudge, holds OperatorHolds) Escalator {
 	t.Helper()
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	loadable := loadableRuns{states: map[string]runstate.State{}}
 	for _, state := range states {
 		loadable.states[state.RunID] = state
@@ -662,9 +662,9 @@ func TestASessionStartSaysNothingAboutStoppagesItGaveUpOn(t *testing.T) {
 	// The session that starts next: the same docket and the same records, a
 	// conversation that answers, and one stoppage nobody has been shown yet.
 	awaiting := reviewStoppedState(docketedRunID, docketedItem)
-	docket, ok := escalator.Docket.(*storeDocket)
+	docket, ok := escalator.Docket.(*memoryDocket)
 	if !ok {
-		t.Fatalf("docket = %T, want the store-backed docket the helper wires", escalator.Docket)
+		t.Fatalf("docket = %T, want the memory docket the helper wires", escalator.Docket)
 	}
 	if _, err := docket.RecordOnce(stoppedEntry(awaiting)); err != nil {
 		t.Fatalf("RecordOnce() error = %v", err)
@@ -847,12 +847,12 @@ func TestAStoppageSheClosedIsNotDeliveredAgain(t *testing.T) {
 	stopped := reviewStoppedState(docketedRunID, docketedItem)
 	judge := &standingJudge{judgment: Judgment{ConversationID: "chat-abc"}}
 	escalator := escalatorOver(t, []runstate.State{stopped}, judge, nil)
-	docket, ok := escalator.Docket.(*storeDocket)
+	docket, ok := escalator.Docket.(*memoryDocket)
 	if !ok {
-		t.Fatalf("docket = %T, want the store-backed docket these tests build", escalator.Docket)
+		t.Fatalf("docket = %T, want the in-memory docket these tests build", escalator.Docket)
 	}
 	key := triage.Key(triage.ClassStoppedRun, stopped.RunID)
-	docket.Settle(key, "escalate", escalationNow.Add(-time.Hour))
+	docket.close(key, "escalate", escalationNow.Add(-time.Hour))
 
 	sweep, err := escalator.Escalate(context.Background())
 	if err != nil {
@@ -864,7 +864,7 @@ func TestAStoppageSheClosedIsNotDeliveredAgain(t *testing.T) {
 
 	// A decision that only holds for a while is not that: once it has lapsed the
 	// stoppage is a question again, and the pass puts it to her.
-	docket.WaitOn(key, escalationNow.Add(-30*time.Minute), escalationNow.Add(-10*time.Minute))
+	docket.waitOn(key, escalationNow.Add(-3*time.Hour), escalationNow.Add(-time.Hour))
 	sweep, err = escalator.Escalate(context.Background())
 	if err != nil {
 		t.Fatalf("Escalate() after the wait error = %v", err)
@@ -890,9 +890,9 @@ func TestARunThatStoppedAgainAfterItsRepairIsDeliveredAgain(t *testing.T) {
 	clock := &movingClock{now: escalationNow}
 	escalator := escalatorOver(t, []runstate.State{stopped}, judge, nil)
 	escalator.Clock = clock
-	docket, ok := escalator.Docket.(*storeDocket)
+	docket, ok := escalator.Docket.(*memoryDocket)
 	if !ok {
-		t.Fatalf("docket = %T, want the store-backed docket these tests build", escalator.Docket)
+		t.Fatalf("docket = %T, want the in-memory docket these tests build", escalator.Docket)
 	}
 	runs, ok := escalator.Runs.(loadableRuns)
 	if !ok {
@@ -909,7 +909,7 @@ func TestARunThatStoppedAgainAfterItsRepairIsDeliveredAgain(t *testing.T) {
 		t.Fatalf("delivered %#v, want the first stoppage put to her", sweep.Escalated)
 	}
 	decided := escalationNow.Add(10 * time.Minute)
-	docket.Settle(key, "repair", decided)
+	docket.close(key, "repair", decided)
 	escalator.Decisions = judgedItems{counters: map[string]runstate.TriageCounters{
 		docketedItem: {RepairGrants: 1, ReviewRounds: 2, CommittedRounds: 3},
 	}}
@@ -1003,7 +1003,7 @@ func TestARepairedStoppageIsNotDelivered(t *testing.T) {
 	repaired := reviewStoppedState(docketedRunID, docketedItem)
 	entry := stoppedEntry(repaired)
 	repaired.Blocker = ""
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	if _, err := docket.RecordOnce(entry); err != nil {
 		t.Fatalf("RecordOnce() error = %v", err)
 	}
@@ -1257,7 +1257,7 @@ func TestARunDocketedAsAStoppageAndAnEscalationIsPutToHerOnce(t *testing.T) {
 	escalation.Escalation = &triage.Escalation{RaisedBy: domain.RoleDeveloper, Reason: "the criteria contradict the design the item cites"}
 	escalation.RecordedAt = stopped.RecordedAt.Add(time.Minute)
 
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	for _, entry := range []triage.Entry{stopped, escalation} {
 		if _, err := docket.RecordOnce(entry); err != nil {
 			t.Fatalf("RecordOnce() error = %v", err)

@@ -52,14 +52,13 @@ type reconcileOutput struct {
 	// with the cause given as uncertain. Nothing else is done about them here.
 	MergeDisagreements []orchestrator.MergeDisagreementFinding `json:"merge_disagreements"`
 	Convergence        orchestrator.Convergence                `json:"convergence"`
-	// Docketed is how many entries this sweep put on the development manager's
-	// list, read from the list before and after it (orchestrator.NewlyListed).
+	// Docketed is how many entries this sweep is what put on the triage docket.
 	// It is a count rather than the entries because the docket is read where it
 	// is acted on, which is the development manager's conversation; what this
 	// command reports is that the sweep found something, not what it found.
 	Docketed int `json:"docketed"`
-	// Unrecorded names each run this sweep put on the development manager's list
-	// whose record carries no reason it stopped. Each entry says so.
+	// Unrecorded names each run this sweep docketed whose record carries no
+	// reason it stopped. Each is on the development manager's list saying so.
 	Unrecorded []string `json:"unrecorded,omitempty"`
 	// NotDocketed is each run this sweep could not put on the docket, and why.
 	// One run that cannot be docketed is named and does not fail the sweep: the
@@ -286,11 +285,6 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 	// (orchestrator/maintenancetasks.go).
 	reconciler.MaintenanceTasks = maintenanceTasksFrom(parts)
 	reconciler.BeginMaintenanceTasks(ctx)
-	// The development manager's list as it stands before the sweep settles
-	// anything, so what the sweep put on it is read from the list afterwards
-	// (orchestrator.NewlyListed) rather than counted from lines written: a stop
-	// of a run that has a run record gets no line.
-	listedBefore, listedBeforeErr := parts.docket.List()
 	results, err := reconciler.Reconcile(ctx)
 	err = errors.Join(err, trackerExportErr)
 	// A promoted run whose record names no pull request is asked about first, by
@@ -343,12 +337,6 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 	docketed, docketErr := docketerFrom(parts).Build()
 	if docketErr != nil {
 		err = errors.Join(err, docketErr)
-	}
-	newlyListed, unrecorded := orchestrator.NewlyListed(listedBefore, docketed)
-	if listedBeforeErr != nil {
-		// With no reading from before the sweep, every open entry would read as
-		// new, so the count falls back to the lines this sweep wrote.
-		newlyListed, unrecorded = docketed.Added, nil
 	}
 	// Every entry standing for an item the tracker holds as closed is closed with
 	// it, whichever process closed the item: a landing, a sweep, or a
@@ -417,8 +405,8 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 		RedTargets:             redTargets,
 		MergeDisagreements:     disagreements,
 		Convergence:            convergence,
-		Docketed:               newlyListed,
-		Unrecorded:             unrecorded,
+		Docketed:               docketed.Added,
+		Unrecorded:             docketed.Unrecorded,
 		NotDocketed:            docketed.NotDocketed,
 		ClosedWithItem:         closedWithItem,
 		NeverEndingWaits:       neverEndingWaits,

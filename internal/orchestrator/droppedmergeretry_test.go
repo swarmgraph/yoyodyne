@@ -44,7 +44,7 @@ func TestADroppedQueuedMergeIsLeftUnmergedOnFileAndItsDecidedRetryIsCarriedOut(t
 	}
 	key := triage.PublicationKey(dropped.RunID, dropped.PullRequest.Number)
 	if !docketHolds(t, fixture.docket, key) {
-		t.Fatalf("docket = %v, want the dropped merge listed as publication %s", fixture.docket.Keys(), key)
+		t.Fatalf("docket = %v, want the dropped merge listed as publication %s", fixture.docket.keys(), key)
 	}
 
 	rearmer, forge := rearmerOver(fixture.docket, fixture.store, dropped, execution.RealClock{})
@@ -99,7 +99,7 @@ func TestADroppedMergeWhoseTrackerReadTimesOutStaysOnFileForTheNextSweep(t *test
 		t.Fatalf("Build() error = %v", err)
 	}
 	if key := triage.PublicationKey(stranded.RunID, stranded.PullRequest.Number); !docketHolds(t, fixture.docket, key) {
-		t.Fatalf("docket = %v, want the dropped merge listed from the run's record alone", fixture.docket.Keys())
+		t.Fatalf("docket = %v, want the dropped merge listed from the run's record alone", fixture.docket.keys())
 	}
 
 	// The forge is not asked again: what the drop needs from it is on the record.
@@ -155,7 +155,7 @@ func TestARunRecordedAsMergedOverItsDroppedMergeIsRetriedFromTheRecordItHas(t *t
 	if err := harness.runs.Save(state); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	entry, err := docketerOverStore(docket, harness.runs, rearmConfig()).disagreementEntry(state, docketedNow)
 	if err != nil {
 		t.Fatalf("disagreementEntry() error = %v", err)
@@ -237,13 +237,13 @@ func TestARunWhoseFirstMergeIsRefusedIsRetriedFromItsOwnRecord(t *testing.T) {
 	}
 	assertUnfinishedMergeOnFile(t, refused)
 
-	docket := newStoreDocket(t)
+	docket := &memoryDocket{}
 	if _, err := docketerOverStore(docket, fixture.store, rearmConfig()).Build(); err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
 	key := triage.PublicationKey(refused.RunID, refused.PullRequest.Number)
 	if !docketHolds(t, docket, key) {
-		t.Fatalf("docket = %v, want the refused merge listed as publication %s", docket.Keys(), key)
+		t.Fatalf("docket = %v, want the refused merge listed as publication %s", docket.keys(), key)
 	}
 	rearmer, forge := rearmerOver(docket, fixture.store, refused, execution.RealClock{})
 	if _, err := fixture.store.Triage().RecordMergeRearm(context.Background(), refused.WorkItemID, key,
@@ -289,7 +289,7 @@ func assertUnfinishedMergeOnFile(t *testing.T, state runstate.State) {
 }
 
 // docketHolds reports a publication-class entry under key.
-func docketHolds(t *testing.T, docket *storeDocket, key string) bool {
+func docketHolds(t *testing.T, docket *memoryDocket, key string) bool {
 	t.Helper()
 	entries, err := docket.List()
 	if err != nil {
@@ -306,7 +306,7 @@ func docketHolds(t *testing.T, docket *storeDocket, key string) bool {
 // rearmerOver is the re-arm action over a run store, with a forge whose request
 // is open, unchanged and holding nothing back. The clock is the one the run was
 // recorded under.
-func rearmerOver(docket *storeDocket, runs *runstate.Store, state runstate.State, clock execution.Clock) (Rearmer, *orchestratortest.RearmForge) {
+func rearmerOver(docket *memoryDocket, runs *runstate.Store, state runstate.State, clock execution.Clock) (Rearmer, *orchestratortest.RearmForge) {
 	forge := &orchestratortest.RearmForge{
 		Observed: publish.PullRequest{Number: state.PullRequest.Number, URL: state.PullRequest.URL, State: "OPEN", HeadCommit: state.PullRequest.HeadCommit},
 		Status:   "CLEAN",

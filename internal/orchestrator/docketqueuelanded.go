@@ -30,8 +30,16 @@ import (
 )
 
 // landedByMergeQueue reports a run whose approved change the harness's merge
-// queue landed (runstate.LandedByMergeQueue).
-func landedByMergeQueue(state runstate.State) bool { return runstate.LandedByMergeQueue(state) }
+// queue landed. The queue writes a landing onto the run only once it is
+// confirmed on the target (MergeQueueRunCompletion.RecordRun, and RecordOutside
+// for a change merged outside the queue), and writes it settled rather than
+// through a pull request, so an integration on an admitted run that is not
+// waiting on the forge is that landing. A run whose publication the harness
+// recorded as unfinished is left out: that account is the docket's to show.
+func landedByMergeQueue(state runstate.State) bool {
+	return state.MergeQueue != nil && state.Integration != nil && !state.Integration.ThroughPullRequest &&
+		strings.TrimSpace(state.PublishFailure) == "" && state.MergeDisagreement == nil
+}
 
 // settleQueueLandedPublications closes every publication entry about a run the
 // merge queue landed, and reports how many it closed. A decision still standing

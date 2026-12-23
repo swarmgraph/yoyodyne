@@ -165,10 +165,6 @@ func conversationTriage(parts components, role domain.AgentRole) chat.TriageBudg
 		caps:   orchestrator.TriageCaps(parts.config.Execution, parts.config.Triage),
 		rounds: orchestrator.TriageRepairGrantRounds(parts.config.Triage),
 		clock:  execution.RealClock{},
-		// How long a wait naming no work item holds on the run's own record: the
-		// same age the list's decision log holds one for
-		// (conversationDocketEntries).
-		revisitAfter: parts.config.Triage.StuckMergeAge.Duration(),
 	}
 }
 
@@ -187,19 +183,10 @@ type conversationTriageBudgets struct {
 	caps   runstate.TriageCaps
 	rounds int
 	clock  execution.Clock
-	// revisitAfter is how long a wait naming no work item holds before the stop
-	// is put to her again.
-	revisitAfter time.Duration
 }
 
-// GrantRepair records the development manager's repair of the attempts she
-// stated, or of the configured size where she stated none, and refuses one
-// larger than the item has left rather than cutting it.
-func (b conversationTriageBudgets) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error) {
-	if attempts < 1 {
-		attempts = b.rounds
-	}
-	return b.store.GrantRepairExactly(ctx, workItemID, decision, attempts, b.clock.Now(), b.caps)
+func (b conversationTriageBudgets) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.RepairGrant, error) {
+	return b.store.GrantRepair(ctx, workItemID, decision, b.rounds, b.clock.Now(), b.caps)
 }
 
 func (b conversationTriageBudgets) RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
@@ -235,30 +222,10 @@ func (b conversationTriageBudgets) RecordMergeRearm(ctx context.Context, workIte
 // a wait naming no work item leaves a repair or re-run that is still to be
 // carried out standing (runstate.Store.RecordTriageDecision).
 func (b conversationTriageBudgets) RecordDecision(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
-	decision = b.lapsing(decision)
 	if b.runs == nil {
 		return b.store.RecordDecision(ctx, workItemID, decision, b.clock.Now())
 	}
 	return b.runs.RecordTriageDecision(ctx, workItemID, decision, b.clock.Now())
-}
-
-// lapsing gives a wait naming no work item, kept on the run's own record, the
-// time it lapses at, as the list's decision log gives one
-// (conversationDocketLog.Close). Where no age is configured, which the
-// configuration's own validation refuses, it lapses at once, so the stop is put
-// to her again rather than settled for good.
-func (b conversationTriageBudgets) lapsing(decision runstate.TriageDecision) runstate.TriageDecision {
-	if decision.Answer == nil || strings.TrimSpace(decision.Decision) != runstate.TriageDecisionWait || strings.TrimSpace(decision.WaitsOn) != "" {
-		return decision
-	}
-	answer := *decision.Answer
-	wait := b.revisitAfter
-	if wait <= 0 {
-		wait = time.Second
-	}
-	answer.RevisitAfter = b.clock.Now().UTC().Add(wait)
-	decision.Answer = &answer
-	return decision
 }
 
 // conversationStarts wires the development manager's decision to start an item
@@ -343,7 +310,6 @@ func conversationRunRecoverer(parts components) chat.RunRecoverer {
 		Continuable: orchestrator.RecoveryContinuable,
 		Finishable:  orchestrator.RecoveryFinishable,
 		Waitable:    orchestrator.RecoveryWaitable,
-		SameAct:     parts.store.SameActRefusal,
 		Blockers: func(ctx context.Context, workItemID string) ([]string, error) {
 			item, err := parts.tracker().Show(ctx, workItemID)
 			if err != nil {
@@ -470,21 +436,9 @@ func (d conversationDocketLog) Close(_ context.Context, closure chat.DocketClosu
 		}
 		revisit = decidedAt.Add(d.revisitAfter)
 	}
-	// What is recorded on each entry, less its key and whose it is.
-	decided := triage.Closure{
-		Decision:     closure.Decision,
-		Reason:       closure.Reason,
-		DecidedBy:    closure.DecidedBy,
-		ClosedAt:     decidedAt,
-		RevisitAfter: revisit,
-		WaitsOn:      waitsOn,
-	}
-	// The run's open entries: one whose decision has lapsed is, because that
-	// entry is a question again and this is the answer to it. So is one a decision
-	// of hers still holds over, because the latest decision recorded about a stop
-	// is the one the docket shows and the harness acts on: a later wait replaces
-	// an earlier one, whatever that one waited on (runstate.RoleDecisionReplaces
-	// says when one does not). An entry the harness settled is not this one's.
+	// The run's open entries: an entry a standing decision already settled is not
+	// this one's; one whose decision has lapsed is, because that entry is a
+	// question again and this is the answer to it.
 	//
 	// A decision naming no run is about an item's entries that name none, and
 	// answers only those of its classes: there is no run whose other entries it
@@ -492,7 +446,7 @@ func (d conversationDocketLog) Close(_ context.Context, closure chat.DocketClosu
 	var open []triage.Entry
 	answers := false
 	for _, entry := range entries {
-		if entry.RunID != closure.RunID || (entry.Closed != nil && entry.Closed.Holds(decidedAt) && !runstate.RoleDecisionReplaces(decided, *entry.Closed)) {
+		if entry.RunID != closure.RunID || (entry.Closed != nil && entry.Closed.Holds(decidedAt)) {
 			continue
 		}
 		if closure.RunID == "" && (entry.WorkItemID != closure.WorkItemID || !slices.Contains(closure.Classes, entry.Class)) {
@@ -510,13 +464,19 @@ func (d conversationDocketLog) Close(_ context.Context, closure chat.DocketClosu
 	closed := 0
 	var problems []error
 	for _, entry := range open {
-		recorded := decided
-		recorded.SchemaVersion = triage.ClosureSchemaVersion
-		recorded.Key = entry.Key
-		recorded.ProductID = entry.ProductID
-		recorded.RunID = entry.RunID
-		recorded.WorkItemID = entry.WorkItemID
-		took, err := d.store.Decide(recorded)
+		took, err := d.store.Close(triage.Closure{
+			SchemaVersion: triage.ClosureSchemaVersion,
+			Key:           entry.Key,
+			ProductID:     entry.ProductID,
+			RunID:         entry.RunID,
+			WorkItemID:    entry.WorkItemID,
+			Decision:      closure.Decision,
+			Reason:        closure.Reason,
+			DecidedBy:     closure.DecidedBy,
+			ClosedAt:      decidedAt,
+			RevisitAfter:  revisit,
+			WaitsOn:       waitsOn,
+		})
 		if err != nil {
 			if entry.RunID == "" {
 				problems = append(problems, fmt.Errorf("close the docket entry of an attempt at %s: %w", entry.WorkItemID, err))
@@ -596,15 +556,6 @@ func conversationStoppages(parts components, role domain.AgentRole) chat.Stoppag
 		return nil
 	}
 	return conversationStoppedRuns{store: parts.store}
-}
-
-// conversationStopDecisions wires the check every decision answering a stop
-// passes before it is recorded (runstate.Store.CheckStopDecision).
-func conversationStopDecisions(parts components) chat.StopDecisions {
-	if parts.store == nil {
-		return nil
-	}
-	return parts.store
 }
 
 // conversationStops wires the hand that carries out a stop the development
@@ -818,16 +769,6 @@ func (r conversationStoppedRuns) Raised(_ context.Context, runID string) (bool, 
 		return false, err
 	}
 	return state.Escalated(), nil
-}
-
-// CauseClearedRefusal says why a decision that a start failure's cause has
-// cleared cannot answer the run, read from the run's own record.
-func (r conversationStoppedRuns) CauseClearedRefusal(_ context.Context, runID string) (string, error) {
-	state, err := r.store.Read(runID)
-	if err != nil {
-		return "", err
-	}
-	return runstate.CauseClearedRefusal(state), nil
 }
 
 // UnlandedChange reports the change an item's own work produced that never

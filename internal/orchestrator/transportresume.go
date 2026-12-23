@@ -140,11 +140,7 @@ func (c CarryOut) resumeTask(entry triage.Entry, item outstandingItem) (CarryOut
 	if c.Resumes == nil || entry.IntegrationStop == nil {
 		return CarryOutTask{}, false, nil
 	}
-	standing, decided, err := item.standingAbout(entry.RunID, entry.WorkItemID)
-	if err != nil {
-		return CarryOutTask{}, false, err
-	}
-	if decision := standing.TriageDecision(); decided && !decision.InFlight() && !decision.DecidedAt.Before(entry.RecordedAt) {
+	if decision, decided := item.counters.DecisionOf(entry.RunID); decided && !decision.InFlight() && !decision.DecidedAt.Before(entry.RecordedAt) {
 		return CarryOutTask{}, false, nil
 	}
 	due, err := c.Resumes.Due(entry.RunID)

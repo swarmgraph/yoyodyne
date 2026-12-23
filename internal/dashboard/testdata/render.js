@@ -456,17 +456,7 @@ const interventions = fixture("standing-unhandled-reports").owner_interventions;
 // the one fixture that carries any, which the long sample borrows too.
 const raisedItems = fixture("standing-unhandled-reports").raised_items;
 
-// The busy page in each mode, with the mode and the open epics as the read
-// model words them for `yoyo status` too; and the page read in epic mode and
-// then again once epic mode is off, which names no epic any more.
-const epicModeOn = Object.assign(fixture("standing-busy"), { epics: fixture("epics-on") });
-const epicModeOff = Object.assign(fixture("standing-busy"), { epics: fixture("epics-off") });
-
 const pages = [
-  { name: "mode-epic", token: "t", standing: ok(epicModeOn), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
-  { name: "mode-goal", token: "t", standing: ok(epicModeOff), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
-  { name: "mode-changed", token: "t", standing: ok(epicModeOn), then: { "/api/standing": ok(epicModeOff) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
-  { name: "mode-turned-on", token: "t", standing: ok(epicModeOff), then: { "/api/standing": ok(epicModeOn) }, throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "pass-failures", token: "t", standing: ok(failingPasses), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
@@ -476,8 +466,6 @@ const pages = [
   { name: "queues-unreadable", token: "t", standing: ok(fixture("standing-queues-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls", token: "t", standing: ok(fixture("standing-mcp-calls")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "mcp-calls-unreadable", token: "t", standing: ok(fixture("standing-mcp-calls-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
-  { name: "intake-queries", token: "t", standing: ok(fixture("standing-intake-queries")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
-  { name: "intake-queries-unreadable", token: "t", standing: ok(fixture("standing-intake-queries-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "run-steps", token: "t", standing: ok(fixture("standing-run-steps")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "signin", token: "", standing: pending, throughput: pending, spend: pending },
   { name: "loading", token: "t", standing: pending, throughput: pending, spend: pending },
@@ -714,7 +702,6 @@ async function run(scenario, shared) {
   const document = parse(shell);
   // The shell loads page-words.js, the page's words for moments, durations,
   // and stored values, before the page's script, and so does this.
-  const address = fs.readFileSync(path.join(assets, "page-address.js"), "utf8");
   const words = fs.readFileSync(path.join(assets, "page-words.js"), "utf8");
   const script = fs.readFileSync(path.join(assets, "dashboard.js"), "utf8");
 
@@ -734,17 +721,11 @@ async function run(scenario, shared) {
   let answers = Object.assign({ "/api/standing": scenario.standing, "/api/summary?since=today": summaryFor(scenario), "/api/summary?since=week": scenario.summaryWeek || summaryFor(scenario), "/api/throughput": scenario.throughput, "/api/spend": scenario.spend }, scenario.items || {}, scenario.reports || {}, scenario.acts || {}, scenario.asks || {});
   const requests = [];
 
-  // A scenario may open the page under an address other than the root, as
-  // the one dashboard serves a factory's pages under /factories/<name>/. The
-  // fixtures answer each reading by its address from the root, so a request
-  // is answered only where it was made under that address.
-  const under = scenario.under || "/";
   const fetch = (url, options) => {
     requests.push({ url, authorization: options && options.headers && options.headers.Authorization, method: (options && options.method) || "GET", contentType: options && options.headers && options.headers["Content-Type"], body: options && options.body });
-    const asked = url.startsWith(under) ? "/" + url.slice(under.length) : undefined;
     // An answer may depend on the token the request carries, as the session
     // and the acts do: it is then a function of the Authorization header.
-    const answer = typeof answers[asked] === "function" ? answers[asked](options && options.headers && options.headers.Authorization) : answers[asked];
+    const answer = typeof answers[url] === "function" ? answers[url](options && options.headers && options.headers.Authorization) : answers[url];
     if (!answer) {
       return Promise.reject(new Error("no fixture answers " + url));
     }
@@ -769,11 +750,9 @@ async function run(scenario, shared) {
       removeItem: (key) => storage.delete(key)
     },
     setTimeout: (callback) => { lastTimeout += 1; timeouts.set(lastTimeout, callback); return lastTimeout; },
-    clearTimeout: (id) => { timeouts.delete(id); },
-    location: { pathname: under }
+    clearTimeout: (id) => { timeouts.delete(id); }
   };
   const context = vm.createContext({ document, window, fetch, console });
-  new vm.Script(address, { filename: "page-address.js" }).runInContext(context);
   new vm.Script(words, { filename: "page-words.js" }).runInContext(context);
   new vm.Script(script, { filename: "dashboard.js" }).runInContext(context);
   await settle();
@@ -909,7 +888,7 @@ async function run(scenario, shared) {
   // A section shown only where the product has what it lists is dropped from
   // the render and the matrix while it is hidden, so a page without it renders
   // exactly as it did before the section existed.
-  const shownWhenPresent = ["reports", "queues", "interventions", "raised", "mcp", "intake"];
+  const shownWhenPresent = ["reports", "queues", "interventions", "raised", "mcp"];
   const popups = ["grouping", "card", "report", "decide"];
   sections.forEach((id) => {
     matrix.sections[id] = document.getElementById(id).getAttribute("data-state");
@@ -932,7 +911,7 @@ async function run(scenario, shared) {
   // scenario opened with, or the one it signed in with since.
   const tokens = [scenario.token].concat((scenario.open || []).filter((step) => step.signin).map((step) => step.signin));
   requests.forEach((request) => {
-    if (!request.url.startsWith(under + "api/") || (scenario.token && !tokens.some((held) => request.authorization === "Bearer " + held))) {
+    if (!request.url.startsWith("/api/") || (scenario.token && !tokens.some((held) => request.authorization === "Bearer " + held))) {
       throw new Error(`${scenario.name}: a request went to ${request.url} with ${request.authorization}`);
     }
   });
@@ -1004,10 +983,9 @@ async function run(scenario, shared) {
     .map((child) => (child instanceof Text ? child.data.trim() : child.serialize("")))
     .filter((line) => line !== "")
     .join("\n")
-    .replace('href="assets/dashboard.css"', 'href="../../assets/dashboard.css"')
-    .replace('src="assets/page-address.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"')
-    .replace('src="assets/page-words.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"')
-    .replace('src="assets/dashboard.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"');
+    .replace('href="/assets/dashboard.css"', 'href="../../assets/dashboard.css"')
+    .replace('src="/assets/page-words.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"')
+    .replace('src="/assets/dashboard.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"');
   return { matrix, html: "<!doctype html>\n" + html + "\n", standingWarningAgeSeconds: context.standingWarningAgeSeconds, requests, storage, switchedAt, stored: storage.get("yoyo-dashboard-token") };
 }
 
@@ -1042,41 +1020,6 @@ async function checkTokenKeeping() {
   const refusedAct = await run(over("decide-refused-token", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": refused(401, "this dashboard requires the token it printed when it started, as a bearer token") }, open: [{ decide: "list" }, { act: "approve" }] }), new Map());
   assert.strictEqual(refusedAct.matrix.page, "signin", "a token refused on an act does not send the page back to asking for it");
   assert(!refusedAct.storage.has(key), "a token refused on an act is still kept");
-}
-
-// A factory's main page served under the one dashboard's address for it,
-// /factories/<name>/, asks for every reading and takes every act under that
-// address and nowhere else, and draws exactly what it draws at the root. The
-// rule that works the address out is held here too, for every page the
-// dashboard serves, at the root and under a factory's address.
-async function checkUnderAFactory() {
-  const pageAddress = require(path.join(assets, "page-address.js"));
-  const roots = [
-    ["/", 0, "/"], ["/backlog", 0, "/"], ["/delivery", 0, "/"], ["/documents", 0, "/"], ["/documents/brief", 1, "/"],
-    ["/factories/shop/", 0, "/factories/shop/"], ["/factories/shop/backlog", 0, "/factories/shop/"], ["/factories/shop/delivery", 0, "/factories/shop/"],
-    ["/factories/shop/documents", 0, "/factories/shop/"], ["/factories/shop/documents/brief", 1, "/factories/shop/"],
-    ["/factories/documents/", 0, "/factories/documents/"], [undefined, 0, "/"]
-  ];
-  for (const [pathname, below, expected] of roots) {
-    assert.strictEqual(pageAddress.root(pathname, below), expected, `the page at ${pathname} sits under ${pageAddress.root(pathname, below)}, not ${expected}`);
-  }
-  assert.strictEqual(pageAddress.under("/factories/shop/", "/documents/brief"), "/factories/shop/documents/brief");
-  assert.strictEqual(pageAddress.under("/", "/api/standing"), "/api/standing");
-  assert.strictEqual(pageAddress.under("/factories/shop/", "#epic-1"), "#epic-1");
-  assert.strictEqual(pageAddress.under("/factories/shop/", "//elsewhere.test/x"), "//elsewhere.test/x");
-
-  const factory = "/factories/shop/";
-  for (const name of ["busy", "decide-approve", "decide-document-ask"]) {
-    const scenario = scenarios.find((each) => each.name === name);
-    const atRoot = await run(scenario, new Map());
-    const underFactory = await run(Object.assign({}, scenario, { under: factory }), new Map());
-    assert(underFactory.requests.length > 0, `${name} under ${factory} asked for nothing`);
-    for (const request of underFactory.requests) {
-      assert(request.url.startsWith(factory + "api/"), `${name} under ${factory} asked for ${request.url}, outside the address it was served from`);
-    }
-    assert.deepStrictEqual(underFactory.requests.map((request) => request.url.slice(factory.length - 1)), atRoot.requests.map((request) => request.url), `${name} under ${factory} asks for other readings than at the root`);
-    assert.strictEqual(underFactory.html, atRoot.html, `${name} under ${factory} draws a different page than at the root`);
-  }
 }
 
 // Exercise the standing's warning boundary through the page itself, reading
@@ -1114,7 +1057,6 @@ async function main() {
     assert(rendered.html.includes("codex · gpt-6.1-sol · effort " + description), "the run card must project its effort source");
   }
   await checkTokenKeeping();
-  await checkUnderAFactory();
   const matrix = {};
   const runSteps = fixture("standing-run-steps");
   for (const scenario of scenarios) {
@@ -1128,8 +1070,8 @@ async function main() {
     if (scenario.name === "summary-hidden" || scenario.name === "busy") {
       const hidden = scenario.name === "summary-hidden";
       const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
-      const optional = ["reports", "queues", "interventions", "raised", "mcp", "intake"];
-      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
+      const optional = ["reports", "queues", "interventions", "raised", "mcp"];
+      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp"]
         .filter((id) => !(hidden && id === "summary"))
         .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);

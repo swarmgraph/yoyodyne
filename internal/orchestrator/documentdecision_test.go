@@ -25,7 +25,10 @@ func stoppedPublication(t *testing.T) (Pipeline, *Docketer, *orchestratortest.Fo
 	retryDesign(provider, "stuck-design")
 	failing := &forgeFailing{WorktreeManager: pipeline.Worktrees, failures: -1}
 	pipeline.Worktrees = failing
-	docket := newStoreDocket(t)
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
 	pipeline.Docket = docketerOverStore(docket, runs, pipeline.Config)
 	options, _ := publicationConversation(t, pipeline, provider)
 	session, err := chat.Open(options)
@@ -173,11 +176,10 @@ func TestRetiringAStoppedDocumentPublicationClosesItsPullRequestAndRecordsWhy(t 
 	}
 }
 
-// What the other copies of a document say is joined onto a stopped copy's
-// entry: the newer copy, and a copy that has landed since. Which copies are put
-// on the development manager's list is decided from their records
-// (runstate's documentListable).
-func TestAStoppedDocumentCopyNamesItsNewerCopyAndALandingSince(t *testing.T) {
+// Of a document's open publications, an older copy is hers at once, and the
+// conversation's latest word on it is hers once it has stood stopped for the
+// stuck-merge age, or at once where another copy has landed since.
+func TestWhichStoppedDocumentPublicationsAreTheDevelopmentManagers(t *testing.T) {
 	t.Parallel()
 
 	_, _, _, _, last := stoppedPublication(t)
@@ -201,6 +203,16 @@ func TestAStoppedDocumentCopyNamesItsNewerCopyAndALandingSince(t *testing.T) {
 	newer.WriteID, newer.Turn = "document-900.1", older.Turn+1
 	olderRun, newerRun := at(older, now.Add(-3*time.Hour)), at(newer, now.Add(-10*time.Minute))
 	copies := documentCopiesOf([]runstate.State{olderRun, newerRun})
+	age := 2 * time.Hour
+	if !copies.docketable(olderRun, now, age) {
+		t.Fatal("an older copy of a document with its request open is not put to her")
+	}
+	if copies.docketable(newerRun, now, age) {
+		t.Fatal("the conversation's latest copy was put to her before the stuck-merge age")
+	}
+	if !copies.docketable(newerRun, now.Add(3*time.Hour), age) {
+		t.Fatal("the latest copy was not put to her once it had stood stopped for the stuck-merge age")
+	}
 	if document := copies.document(olderRun); !strings.Contains(document.NewerCopy, newerRun.RunID) {
 		t.Fatalf("older copy's document = %+v, want the newer copy named", document)
 	}
@@ -209,8 +221,13 @@ func TestAStoppedDocumentCopyNamesItsNewerCopyAndALandingSince(t *testing.T) {
 	landed.Status = runstate.StatusSucceeded
 	landed.Integration = &runstate.Integration{TargetBranch: "main"}
 	withLanding := documentCopiesOf([]runstate.State{olderRun, newerRun, landed})
-	if !strings.Contains(withLanding.document(olderRun).LandedBy, landed.RunID) {
-		t.Fatal("a copy of a document that has landed since was not named on the older copy")
+	if !withLanding.docketable(newerRun, now, age) || !strings.Contains(withLanding.document(olderRun).LandedBy, landed.RunID) {
+		t.Fatal("a copy of a document that has landed since was not put to her as moot")
+	}
+	decided := olderRun
+	decided.DocumentDecision = &runstate.DocumentDecision{Decision: runstate.DocumentDecisionRetire}
+	if copies.docketable(decided, now, age) {
+		t.Fatal("a decided publication was put to her again")
 	}
 }
 

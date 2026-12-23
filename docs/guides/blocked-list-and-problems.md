@@ -9,22 +9,22 @@ covers:
     - internal/readmodel/capacityevidence.go
     - internal/readmodel/reportsline.go
     - internal/readmodel/addressedreports.go
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: c4201cd3573f74716c13f74ae8fac7b8e86329ed
 built: built
 parent: status-and-factory-health
 status: active
-revision: 3
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:16:22.912311Z
-    reason: 'Brings the guide into line with status-and-factory-health: a wait asks nothing of a role, and the code leaves a forge-queued merge with passing checks off the problems list unless the operator owns it. The sentence saying every needs_human entry is listed is corrected, and three phrases the term check refused are put in plain words; nothing else changes.'
+    at: 2026-12-16T13:24:49.768924Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the Blocked list in groups design was merged into the single dashboard design, which keeps the subject under its own heading ''The Blocked list in groups''. The only link to the old design in this section now points there, so the old design can be retired. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 2
     by: harness
-    at: 2026-12-21T01:16:22.912311Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 38, for document-38.1 under the automatic approval policy
+    at: 2026-12-16T13:24:49.768924Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6283, for document-6283.1 under the automatic approval policy
 ---
 # The Blocked list and the problems list
 
@@ -59,7 +59,7 @@ for a `concern` the conversation and the concern's identifier there, as
 `<conversation>/c<turn>.<n>`, and for an `epic-step-not-taken` the key of the
 step's event in the record of epic events, with the member as the work item, and
 for a `conversation-turn-too-large` the conversation), the
-`mover`, who acts next, in the same closed vocabulary the
+`mover` whose move it is, in the same closed vocabulary the
 page counts by (`operator`, a role such as `architect`,
 `development-manager`, or `program-manager`, `harness`, `forge`, `provider`, `nobody`, or
 `unnamed-role`) — the owner the ownership registry (`internal/ownership`)
@@ -73,7 +73,7 @@ entry`, never the operator's. Then comes the record itself, whole, under a
 field named for the kind — `amendment`,
 `directive`, `outage`, `stall`, `reports`, `service`, `failing_task`, `config_mismatch`, `service_copies`,
 `owed_step`, `publication`, `held_work`, `amendment_queue` (with
-`oldest_proposal`, whose decider is the one who acts next on the queue), `operator_action`,
+`oldest_proposal`, whose decider is whose move the queue is), `operator_action`,
 `product_decision`, `human_gate`, `untraced_pass`, `factory_stall`,
 `tracker_listings`, `unrun_check`, `kept_heavy_check`, `blocked_on_a_human`
 (the program manager's entry and the instance that wrote it),
@@ -111,7 +111,7 @@ is each thing the provider has stopped on its own. `runs` lists each work item's
 latest run that is either `waiting` — in flight and asleep on a recorded
 deadline, still counted on the running line — or `capacity-blocked`, which is a
 run the provider refused and the harness would not wait for. One stopped by a
-usage limit resetting later than the maximum pause is on the development manager's
+usage window resetting past the maximum pause is on the development manager's
 list of stopped runs and names the reset it refused to wait for. A usage-limit stop is listed too:
 a run the provider refused on a usage limit naming a reset that is not in the
 future, or on an overload that outlasted the pause budget, stopped with a
@@ -128,7 +128,7 @@ the provider is still refusing, read from
 entry per conversation however many turns were stopped, since the earliest
 standing refusal, until the latest reset any of them named, with the turns an
 alternate served through not counted. **A block clears before its reset on
-evidence the limit lifted.** A turn or a run the provider served on the same
+evidence the window lifted.** A turn or a run the provider served on the same
 account and model after a refusal was recorded clears that refusal, so a
 conversation whose every refusal came before such a turn is not listed, and a
 run the provider stopped is not listed once its account and model have been
@@ -149,11 +149,8 @@ longer than they would have been — and on the "Needs a human" line's
 
 `standing.problems` is everything broken, stalled, blocked, or degraded as one
 list, with the leftovers of finished work listed apart, which the dashboard's
-problems section shows: the `needs_human` entries, the `factory_problems`
-entries, and each run and conversation above, each said once, except the ones
-that ask nothing of anybody. A wait is not a problem: a merge the forge has
-queued whose checks are read and not failing is left off the list, unless the
-operator is its owner, which keeps the operator's slice whole. Each carries its
+problems section shows: every `needs_human` entry, every `factory_problems`
+entry, and each run and conversation above, each said once. Each carries its
 `kind` (`broken`, `stalled`, `blocked`, `degraded`, or `leftover`), which the
 dashboard says as `not working`, `stalled`, `waiting on a decision`, `slowed`,
 or `cleanup after finished work`. A
@@ -170,8 +167,8 @@ the `identity` repeats fold onto, the attention `entry` it came from — whose
 `latest` where the record keeps them, its `count`, its `cost` (`runs`,
 `waiting`, `stood_seconds` where the start is known, and `money`, which reads
 `not recorded`), `fixed_by` with `fixed_by_says` where an open item cites its
-record, and the identifiers of its `sources`. The entries with `operator` as
-their `mover` are exactly the `needs_human` entries with the operator as theirs.
+record, and the identifiers of its `sources`. The entries whose `mover` is
+`operator` are exactly the `needs_human` entries whose mover is the operator.
 `problems_problem` names every list it could not read whole.
 A run waiting on a login or a network is
 not capacity and is not here; the outage banner says it. Both lists are always

@@ -50,11 +50,7 @@ type Recoverer struct {
 	// on one whose integration is begun or done, which reconciliation settles
 	// (orchestrator.RecoveryWaitable).
 	Waitable func(state runstate.State) error
-	// SameAct refuses an act already carried out twice on the same failure of
-	// the run's item, naming the two stops it was carried out on
-	// (runstate.Store.SameActRefusal). Nil refuses nothing.
-	SameAct func(state runstate.State, action runstate.RecoveryAction) error
-	Now     func() time.Time
+	Now      func() time.Time
 }
 
 func (r Recoverer) now() time.Time {
@@ -294,12 +290,6 @@ func (r Recoverer) effect(ctx context.Context, state runstate.State, request Req
 		}
 		if err := r.Continuable(state); err != nil {
 			return notAllowed(fmt.Sprintf("run %s cannot be continued from its record: %v", state.RunID, err), "record an unresolved hold naming what has to happen first")
-		}
-		if r.SameAct != nil {
-			if err := r.SameAct(state, runstate.RecoverContinue); err != nil {
-				return state, effect{refusal: RefusedSameActTwice, says: err.Error() + "; nothing was changed", owner: ownership.MoverDevelopmentManager,
-					next: "decide something other than a continue: a repair, a rerun, a wait or an escalation"}
-			}
 		}
 		blockers, refusal := r.blockers(ctx, state)
 		if refusal != nil {

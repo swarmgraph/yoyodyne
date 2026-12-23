@@ -65,7 +65,7 @@ func TestServesTheDocumentsPageWithoutTheTokenAndLinksItFromTheMainPage(t *testi
 		`<option value="needs review">`, `<option value="needs update">`, `<option value="either">`,
 		`<input id="documents-workable" type="checkbox"> only what can be worked now`,
 		"Nothing on this page spends anything or changes anything",
-		`<a class="page-link" href="./">`, `<script src="assets/page-address.js"></script>`, `<script src="assets/documents.js"></script>`,
+		`<a class="page-link" href="/">`, `<script src="/assets/documents.js"></script>`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the documents page lacks %q:\n%s", expected, body)
@@ -84,7 +84,7 @@ func TestServesTheDocumentsPageWithoutTheTokenAndLinksItFromTheMainPage(t *testi
 
 	// One link from the main page, with a place for the number due beside it.
 	_, main := w.get("/", nil)
-	if strings.Count(main, `href="documents"`) != 1 || !regexp.MustCompile(`<a class="page-link" href="documents">Design Documents</a> <span id="documents-due"></span>`).MatchString(main) {
+	if strings.Count(main, `href="/documents"`) != 1 || !regexp.MustCompile(`<a class="page-link" href="/documents">Design Documents</a> <span id="documents-due"></span>`).MatchString(main) {
 		t.Fatalf("the main page does not carry one link to the documents page with its count:\n%s", main)
 	}
 	_, script := w.get("/assets/dashboard.js", nil)
@@ -133,7 +133,7 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 		}
 	}
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,)]*)`).FindAllStringSubmatch(script, -1) {
-		if strings.TrimSpace(fetched[1]) != `root + "api/documents"` {
+		if strings.TrimSpace(fetched[1]) != `"/api/documents"` {
 			t.Fatalf("documents.js fetches %s, not this origin's documents reading", fetched[1])
 		}
 	}
@@ -150,7 +150,7 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 	// Each name links to the document's own page in a tab of its own, and
 	// the script puts no handler on it, so a click with Cmd, Ctrl or the
 	// middle button stays the browser's.
-	for _, words := range []string{`name.setAttribute("href", pageAddress.under(root, each.address));`, `name.setAttribute("target", "_blank");`} {
+	for _, words := range []string{`name.setAttribute("href", each.address);`, `name.setAttribute("target", "_blank");`} {
 		if !strings.Contains(script, words) {
 			t.Fatalf("documents.js does not carry %s", words)
 		}
@@ -190,7 +190,7 @@ func TestServesThePageForOneDocumentWithoutTheTokenAndItsTextToTheTokenAlone(t *
 	if response.StatusCode != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("the page for one document: %d %s", response.StatusCode, page)
 	}
-	for _, expected := range []string{`<script src="../assets/page-address.js"></script>`, `<script src="../assets/document.js"></script>`, `id="document-header"`, `id="document-text"`, `<a class="page-link" href="../documents">`} {
+	for _, expected := range []string{`<script src="/assets/document.js"></script>`, `id="document-header"`, `id="document-text"`, `<a class="page-link" href="/documents">`} {
 		if !strings.Contains(page, expected) {
 			t.Fatalf("the page for one document lacks %q:\n%s", expected, page)
 		}
@@ -250,7 +250,7 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 		}
 	}
 	for _, fetched := range regexp.MustCompile(`fetch\(([^,]*),`).FindAllStringSubmatch(script, -1) {
-		if strings.TrimSpace(fetched[1]) != `root + "api/documents/" + encodeURIComponent(id)` {
+		if strings.TrimSpace(fetched[1]) != `"/api/documents/" + encodeURIComponent(id)` {
 			t.Fatalf("document.js fetches %s, not this origin's reading of one document", fetched[1])
 		}
 	}
@@ -283,7 +283,7 @@ func markdownFixture() fstest.MapFS {
 // written and says the formatted view is not available (document.js).
 func TestThePageForOneDocumentLoadsTheMarkdownLibraryOnlyWhereItMatchesItsRecord(t *testing.T) {
 	t.Parallel()
-	const script = `<script src="../` + markdownLibraryAsset + `"></script>`
+	const script = `<script src="/` + markdownLibraryAsset + `"></script>`
 	recordOf := func(files fstest.MapFS) string {
 		return string(files[markdownLibraryAsset+outsidefile.RecordSuffix].Data)
 	}
@@ -360,7 +360,7 @@ func TestTheMarkdownLibraryIsPinnedByItsRecord(t *testing.T) {
 
 	w := serve(t, stubReader{standing: standingWith("title")})
 	_, page := w.get("/documents/merge-queue", nil)
-	loads := strings.Contains(page, `<script src="../`+markdownLibraryAsset+`"></script>`)
+	loads := strings.Contains(page, `<script src="/`+markdownLibraryAsset+`"></script>`)
 	if _, err := fs.Stat(assets, markdownLibraryAsset); errors.Is(err, fs.ErrNotExist) {
 		// Not brought in yet: the record is due, and the page loads nothing.
 		if loads {

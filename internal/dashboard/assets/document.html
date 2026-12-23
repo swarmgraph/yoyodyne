@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Product}} — a design document — yoyo dashboard</title>
-<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="/assets/dashboard.css">
 </head>
 <body>
 <header>
@@ -12,7 +12,7 @@
     <span class="mark" aria-hidden="true">yoyo</span>
     <h1 id="document-title">{{.Product}}: a design document</h1>
   </div>
-  <p class="observed"><a class="page-link" href="../documents">Back to the design documents</a></p>
+  <p class="observed"><a class="page-link" href="/documents">Back to the design documents</a></p>
   <p class="switch-token"><button type="button" id="switch-token" class="switch-token-button" hidden>Use a different token</button></p>
 </header>
 <main id="page" data-state="signin">
@@ -39,7 +39,6 @@
       <div class="panel-head">
         <h2 id="document-heading"></h2>
         <p id="document-where" class="panel-note"></p>
-        <p id="document-parent" class="panel-note"></p>
       </div>
       <h3>Header</h3>
       <pre id="document-header" class="document-source"></pre>
@@ -56,8 +55,7 @@
     </section>
   </div>
 </main>
-{{if .MarkdownLibrary}}<script src="../assets/markdown-it.min.js"></script>
-{{end}}<script src="../assets/page-address.js"></script>
-<script src="../assets/document.js"></script>
+{{if .MarkdownLibrary}}<script src="/assets/markdown-it.min.js"></script>
+{{end}}<script src="/assets/document.js"></script>
 </body>
 </html>

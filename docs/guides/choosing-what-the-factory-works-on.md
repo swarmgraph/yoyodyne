@@ -17,26 +17,26 @@ covers:
     - internal/cli/landing.go
     - internal/runstate/landinghold.go
     - internal/readmodel/landingholds.go
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
 built: built
 parent: epic-mode
 status: active
-revision: 2
+revision: 1
 changed:
-    action: amended
+    action: created
     by: architect
-    at: 2026-12-21T01:26:04.211671Z
-    reason: The guide said the piece's text is its title, description, design and acceptance criteria, which contradicts the epic mode part description. The code shows the session is shown the design guidance, but the text a judgment is kept against, and whose later change holds a developer, is title, description and acceptance criteria only. The sentence now says both; the rest of the section is unchanged.
+    at: 2026-12-08T03:00:00Z
+    reason: moved out of docs/operations.md into the guides folder, the fourth piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 1
     by: harness
-    at: 2026-12-21T01:26:04.211671Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 43, for document-43.1 under the automatic approval policy
+    at: 2026-12-08T17:09:12.296144Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5695, for document-5695.1 under the automatic approval policy
 ---
 # Choosing what the factory works on
 
-Part of: overview > epic-mode
+Part of: epic-mode
 
 This guide is for someone choosing what the factory works on, by pausing it, by naming the epics it may work on, or by holding landing on one branch. It answers how `yoyo pause` and `yoyo resume` stop and restart everything the harness would spend on a provider, and what a paused run keeps; how the team pause and the narrow hold on choosing new work differ from that pause, and how `yoyo release` lifts the hold; how naming epics with `yoyo epic` limits the factory to them; which pieces of work join a named epic; and what the harness does with a change request or a comment left on a pull request of an epic's member. It also says how `yoyo landing hold` keeps the harness from landing anything on one branch for a while, and how `yoyo landing release` ends that sooner.
 
@@ -325,7 +325,7 @@ An item the development manager creates under a member, splitting or replacing i
 may join the epic without you. A session in the reviewer's role that wrote nothing it
 judges is given the epic's description as it read when you named it, the items you took
 out with your words, the text of what the piece came from, and the piece's title,
-description, design guidance and acceptance criteria. The design guidance is shown to be read, but it is not part of the piece's text for judging: that is its title, description and acceptance criteria only, so a change to the design guidance alone is never judged again and holds nothing. What it came from is the member's title,
+description, design and acceptance criteria. What it came from is the member's title,
 description and acceptance criteria as they read when you put it in: `yoyo epic start`
 and `yoyo epic add` copy them beside each member, so a later edit of the member does not
 widen what its pieces may ask. A member you put in before this copy was kept is copied
@@ -367,13 +367,13 @@ shows the step as yours with the same commands, and the other members carry on. 
 piece waits on its text it does not count as work ready to start.
 
 A piece that joined starts a developer only on a title, description and acceptance
-criteria that a judgment found inside the epic. A change to its notes, priority, labels or design guidance
-changes nothing. When that text changes, no developer session starts on it, and a
+criteria that a judgment found inside the epic. A change to its notes, priority or
+labels changes nothing. When that text changes, no developer session starts on it, and a
 run already under way waits before its next one with its work kept; the new text is
 judged in the same way, and goes on once it is judged inside. A text judged inside once
 is never judged again, so a piece put back to it goes on at once. A piece that joined
-before this rule is judged once before its next developer session. An item you named
-or added is never compared.
+before this rule is judged once before its next developer session. An item you named or
+added is never compared.
 
 At most twelve pieces join one naming of an epic, by any of these acts together, and
 nothing raises that. A piece you took out still counts and cannot join again; an item you

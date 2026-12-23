@@ -1649,10 +1649,6 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 		reviewContext, itemTexts = severalCandidateReviewContext(items, generation), candidateItemTexts(items)
 	}
 	selected := invariants.Select(append(itemTexts, change.Changes.Status, change.Changes.DiffStat)...)
-	// The message each item was started from follows every entry's context,
-	// after the invariants are chosen, so text from outside cannot change what
-	// else the reviewer is shown (mergequeuecandidatereview.go).
-	reviewContext += p.candidateIntakeMessages(item, items)
 	revision := reviewedRevision(ctx, w.Candidates, generation.TargetBase)
 	revision.CandidateDirectory = reviewedRevision(ctx, w.Candidates, generation.Candidate).ListDirectory
 	intentRevision, _, err := p.intentRevision(ctx, "")

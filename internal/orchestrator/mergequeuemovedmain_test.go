@@ -8,11 +8,9 @@ package orchestrator
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -84,71 +82,6 @@ func TestAPassWithdrawsACandidateOnGitHubThatAPersonsMergeMovedMainOff(t *testin
 	}
 	if len(generations) < 2 || generations[1].TargetBase != moved {
 		t.Fatalf("generations = %d, want a second built on the moved main %s", len(generations), moved)
-	}
-	if len(f.forge.MergeRequests()) != 0 {
-		t.Fatalf("merges = %#v, want none asked for", f.forge.MergeRequests())
-	}
-	f.assertChargedNothing()
-}
-
-// A person merging by hand while a candidate is out for GitHub's checks, where
-// GitHub then will not turn off merging when ready on the candidate for a
-// reason the harness does not know, does not stop the queue: the pass ends
-// waiting with GitHub's words, nothing about the withdrawal is written, and the
-// next pass asks again and withdraws the candidate once GitHub answers.
-func TestARefusedAutoMergeWithdrawalAfterAHandMergeWaitsForTheNextPass(t *testing.T) {
-	t.Parallel()
-
-	f, d, _ := newDraftFixture(t)
-	const words = "GraphQL: Something new went wrong (disablePullRequestAutoMerge)"
-	var mu sync.Mutex
-	refuse := true
-	withdrawer := &withdrawingForge{forge: f.forge.Forge, answer: func(int) error {
-		mu.Lock()
-		defer mu.Unlock()
-		if refuse {
-			return errors.New("withdraw the queued merge of pull request 1 failed: exit code 1: " + words)
-		}
-		return nil
-	}}
-	f.promoter.Withdrawer = withdrawer
-	f.verify()
-	if waiting, err := f.promote(); err != nil || !waiting.NotMergeable {
-		t.Fatalf("Promote() = %#v, %v; want the candidate's pull request waiting on GitHub's checks", waiting, err)
-	}
-
-	pushUnrelatedCommit(t, f.remote)
-	moved := gitLine(t, f.remote, "rev-parse", "main")
-
-	pass := f.passAt(0)
-	if pass.Outcome != runstate.MergeQueuePassWaiting {
-		t.Fatalf("Pass() outcome = %q (%s), want the pass waiting rather than stopped", pass.Outcome, pass.Says)
-	}
-	if !strings.Contains(pass.Says, words) || !strings.Contains(pass.Says, "the next pass asks GitHub again") {
-		t.Fatalf("Pass() says %q, want GitHub's words and that the next pass asks again", pass.Says)
-	}
-	if withdrawer.count() == 0 {
-		t.Fatal("merging when ready was never asked to be turned off")
-	}
-	if attempt := f.landing().Attempts[0]; attempt.SetAside != nil {
-		t.Fatalf("attempt 1 set aside = %#v, want it left standing for the next pass to withdraw", attempt.SetAside)
-	}
-	if invalidated := f.generations()[0].Invalidated; invalidated != nil {
-		t.Fatalf("generation 1 invalidated = %#v, want nothing written while the withdrawal is refused", invalidated)
-	}
-
-	mu.Lock()
-	refuse = false
-	mu.Unlock()
-	pass = f.passAt(0)
-	if !strings.Contains(pass.Says, "has moved to "+shortCommit(moved)) {
-		t.Fatalf("Pass() says %q, want the candidate withdrawn naming %s", pass.Says, moved)
-	}
-	if attempt := f.landing().Attempts[0]; attempt.SetAside == nil || !attempt.SetAside.Drift {
-		t.Fatalf("attempt 1 set aside = %#v, want it set aside as drift once GitHub answered", attempt.SetAside)
-	}
-	if !d.draft {
-		t.Fatal("the candidate's pull request is not a draft")
 	}
 	if len(f.forge.MergeRequests()) != 0 {
 		t.Fatalf("merges = %#v, want none asked for", f.forge.MergeRequests())

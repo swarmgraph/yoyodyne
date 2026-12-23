@@ -12,21 +12,21 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 9cdf73163738813baadc3b5511482a1f0225f9d1
+checked_at: 62fded48727e3ff165b24762cd8369c942544366
 parent: overview
 status: active
-revision: 6
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T18:49:02.456816Z
-    reason: 'Approved amendment f6c1d516 from the build of configured intake reading in epic mode (yoyodyne-ifd.435.110): rule 7 no longer says outside messages are never read, and states rule 10 of the epic mode design instead. Held until that item closes so the part never runs ahead of main.'
+    at: 2026-12-15T10:51:55.99482Z
+    reason: 'yoyodyne-lssw.3: the old second part of the epic mode design is being retired now that the designs are merged into epic-mode-design. This points the part''s one sentence naming it at the merged design, so nothing in the part names a design about to go. Written from main at 62fded48; only that sentence changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 5
     by: harness
-    at: 2026-12-22T18:49:02.456816Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6613, for document-6613.1 under the automatic approval policy
+    at: 2026-12-15T10:51:55.99482Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6066, for document-6066.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -43,7 +43,7 @@ It is seven folders:
 - What is remembered of each naming, `internal/epicprogress`: the pieces that joined it, the pieces judged and how, the review comments acted on, the checks of the whole epic, its delivery, every start and paid call reserved for it, member texts copied late, and items outside it found able to block a member. Beside those entries, not in any one, it keeps each member tied to the item whose landed change delivered it, written by `Tie` in `tie.go` when a close names `delivered_by`.
 - The joining judgment, `internal/epicjoin`: a fresh reviewer session judges whether a piece made inside an epic asks only for what the epic's description, or the text of what the piece came from, already asks. An answer of outside or cannot tell goes to the Lead Product Manager as a report, and her handling of that report is the answer.
 - The check of the whole epic, `internal/epiccheck`: a reviewer session that did none of the epic's work says, for each thing the description asks, whether it is delivered. What it is given, and how its answer is kept, is described in [checking a whole epic](checking-a-whole-epic.md), the part below this one.
-- The pacing of role passes, `internal/epicwake`: while epic mode is on, a pass of the Lead Product Manager, the development manager or the architect is started by an event of an open epic that the role owes a step for, never by the clock. Three passes of the Lead Product Manager start outside those events while an epic is open: one delivering a critical report to her, one for a question the harness filed her about an intake message (`intakeQuestion` in `internal/readmodel/epicwake.go`), and one for an architect's design or ruling that landed naming build pieces, which she is woken to admit (`internal/orchestrator`, `designlandingwake.go`).
+- The pacing of role passes, `internal/epicwake`: while epic mode is on, a pass of the Lead Product Manager, the development manager or the architect is started by an event of an open epic that the role owes a step for, never by the clock. Two passes of the Lead Product Manager start outside those events while an epic is open: one delivering a critical report to her, and one for an architect's design or ruling that landed naming build pieces, which she is woken to admit (`internal/orchestrator`, `designlandingwake.go`).
 - The cost of an epic and its budget, `internal/epiccost`: what each naming has cost in provider reported cost, and whether its limit refuses its next new start.
 
 ## Rules that must hold
@@ -54,7 +54,7 @@ It is seven folders:
 4. The decision on whether something may start is the only code that answers that question. It is asked beside the hold on new work, the hold for design and every other check, and a yes from it lifts none of them. Only may starts anything; could not tell is not a yes.
 5. The operator's own conversation with a role, and a question one role asks another inside a turn already allowed, always may start, even where the record cannot be read.
 6. An item in more than one open epic may not start until the operator ends all but one or takes it out of the others. An epic whose progress cannot be read lets nothing in it start, and other open epics carry on.
-7. While epic mode is on, the clock starts no role pass, the architect's pass over items labelled needs-design does not start, no program manager pass starts, and the review of unmet goals does not start. A query in the project's intake configuration is still read on its own schedule, whether or not an epic is open, because only the operator writes that section; where the record of named epics or the progress files cannot be read, the reading is refused with the reason. An item a message admits starts nothing until the operator adds it to an open epic or epic mode ends, and while an epic is open an intake question waiting on the Lead Product Manager starts her pass.
+7. While epic mode is on, the clock starts no role pass, the architect's pass over items labelled needs-design does not start, no program manager pass starts, the review of unmet goals does not start, and outside messages are not read for work.
 8. A run that publishes a document starts only where the document answers an open epic or a member of one. A write a person's own command asked for is never refused, and the operator's answer letting one write land lifts the refusal for that write alone. A quick check of a document after a landing runs only for a document judged inside an open epic.
 9. A budget refuses only new starts: ready work, a run the operator named, and a rerun that was decided. A run already under way finishes its repairs, its review and its landing whatever the epic has spent, and a check of the whole epic that is owed is made past the limit.
 10. Cost that cannot be priced is never counted as nothing and never counts toward a limit. It is said beside the figure. A run reserved for two namings is shared equally between them, and a pass woken for several is shared the same way.

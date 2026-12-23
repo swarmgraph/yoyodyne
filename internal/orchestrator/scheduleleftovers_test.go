@@ -1,4 +1,4 @@
-package scheduletests
+package orchestrator
 
 import (
 	"bytes"
@@ -7,8 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
-	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -17,7 +15,7 @@ import (
 type countedLeftovers struct {
 	mu      sync.Mutex
 	stops   int
-	listing *testharness.AskedOf
+	listing *askedOf
 	before  []string
 }
 
@@ -26,7 +24,7 @@ func (c *countedLeftovers) Stop(context.Context) runstate.SweepStep {
 	defer c.mu.Unlock()
 	c.stops++
 	if c.stops == 1 {
-		c.before = c.listing.Said()
+		c.before = c.listing.said()
 	}
 	return runstate.SweepStep{Name: "leftovers", Outcome: runstate.StepRan, Detail: "nothing is left running for run-1"}
 }
@@ -36,18 +34,18 @@ func (c *countedLeftovers) Stop(context.Context) runstate.SweepStep {
 // what it did in its log. Later pulls leave it to the maintenance pass.
 func TestASessionStopsLeftoverProcessesOnceAsItStarts(t *testing.T) {
 	t.Parallel()
-	harness := testharness.NewScheduleHarness(testharness.ReadyItems("yoyodyne-ifd.501")...)
-	listing := &testharness.AskedOf{}
-	runs := testharness.RebuildingRuns{ScheduleHarness: harness, Log: listing}
+	harness := newScheduleHarness(readyItems("yoyodyne-ifd.501")...)
+	listing := &askedOf{}
+	runs := rebuildingRuns{scheduleHarness: harness, log: listing}
 	leftovers := &countedLeftovers{listing: listing}
-	open := func(ctx context.Context) (orchestrator.Pull, error) {
-		pull, err := harness.Open(ctx)
+	open := func(ctx context.Context) (Pull, error) {
+		pull, err := harness.open(ctx)
 		pull.Runs = runs
 		pull.Leftovers = leftovers
 		return pull, err
 	}
 	var log bytes.Buffer
-	if _, err := (orchestrator.Scheduler{Open: open, Log: &log}).Schedule(context.Background()); err != nil {
+	if _, err := (Scheduler{Open: open, Log: &log}).Schedule(context.Background()); err != nil {
 		t.Fatalf("Schedule() error = %v", err)
 	}
 	if leftovers.stops != 1 {

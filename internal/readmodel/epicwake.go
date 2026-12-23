@@ -35,12 +35,8 @@ import (
 //     whatever it names; one waiting on the Lead Product Manager or a program
 //     manager is not an event, because it is delivered to her as a pass of its
 //     own as every critical report is;
-//   - every question about an intake message waiting on the Lead Product
-//     Manager, while some epic is open, whatever it names (intakeQuestion);
 //   - each comment left after an epic was delivered, for the Lead Product
 //     Manager, while some epic is open and not delivered;
-//   - a stall on parked epic work, for the Lead Product Manager, once for the
-//     stretch of idleness and the parked items it names (epicparked.go);
 //   - each document kept waiting because it serves none of the open epics whose
 //     writer has not been woken about it, for that writer (heldDocumentEvents);
 //   - each item of an open epic the Lead Product Manager named first for the
@@ -102,7 +98,6 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			}
 		}
 	}
-	events = append(events, parkedStallEvents(epics.ParkedStall, epics)...)
 	events = append(events, heldDocumentEvents(epics.HeldDocuments, record, view)...)
 	events = append(events, namedFirstEvents(epics.namedFirst, record, view)...)
 	events = append(events, heldForDevelopmentManagerEvents(epics.documentsHeld, record, view, heldRevisionSteps(epics))...)
@@ -123,7 +118,6 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			role = domain.RoleProductManager
 		case member && slices.Contains(epicwake.Roles, role):
 		case critical && (role == domain.RoleDevelopmentManager || role == domain.RoleArchitect):
-		case role == domain.RoleProductManager && intakeQuestion(reported) && len(record.OpenEpics()) > 0:
 		default:
 			continue
 		}
@@ -139,16 +133,6 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 		events = append(events, event)
 	}
 	return events
-}
-
-// intakeQuestion is a question the harness filed about one intake message.
-// Reading a query the operator configured goes on while epic mode is on, and
-// the item a message admits waits outside the epics, so the question has to
-// reach her while an epic is open rather than wait until epic mode ends
-// (docs/designs/epic-mode-design.md, section 2, rule 10). Its spend is
-// intake's, so the event names no epic.
-func intakeQuestion(reported report.Report) bool {
-	return reported.Role == report.HarnessReporter && strings.HasPrefix(reported.RunID, report.IntakeQuestionRun)
 }
 
 // reportSays is a report's message as its event says it: one line, cut where it

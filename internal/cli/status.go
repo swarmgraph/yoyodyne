@@ -67,7 +67,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcall"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
-	"github.com/mason-bryant/yoyodyne/internal/protectedpath"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -101,14 +100,7 @@ type statusOutput struct {
 	// lines are about the product. Throughput always covers the product's history.
 	Throughput *readmodel.Throughput `json:"throughput,omitempty"`
 	Standing   *readmodel.Standing   `json:"standing,omitempty"`
-	// StandingBrief is the four lines in brief, as a message nobody asked for
-	// carries them (Standing.RenderBrief), rendered by this build so a reader
-	// running another build — the director, reading every factory on the
-	// machine — shows them exactly as this factory prints them rather than
-	// rendering this factory's fields with its own code. It is absent where
-	// Standing is.
-	StandingBrief string                `json:"standing_brief,omitempty"`
-	Runs          []runstate.RunSummary `json:"runs"`
+	Runs       []runstate.RunSummary `json:"runs"`
 	// Matched and Recorded are what keep a limited listing honest: how many runs
 	// the query selected, and how many the harness holds at all.
 	Matched  int `json:"matched"`
@@ -493,9 +485,6 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 		output.HeldByError = heldByFailure
 		output.WatchError = watchFailure
 		output.StallError = stallFailure
-		if standing != nil {
-			output.StandingBrief = standing.RenderBrief()
-		}
 		return writeJSON(stdout, stderr, output)
 	}
 	// The summary comes first, then the four lines, and they are separated from
@@ -510,11 +499,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	if processGoneFailure != "" {
 		fmt.Fprintln(stderr, processGoneFailure)
 	}
-	var questions []string
-	if standing != nil {
-		questions = statusIntakeQuestions(ctx, *configPath)
-	}
-	printStanding(stdout, standing, summary, questions, *detail, *blocked)
+	printStanding(stdout, standing, summary, *detail, *blocked)
 	if weekly != nil {
 		fmt.Fprint(stdout, weekly.Render())
 		fmt.Fprintln(stdout)
@@ -613,10 +598,8 @@ func statusHolder(ctx context.Context, configPath, workItemID string) (*readmode
 // printStanding is what is true now, as `yoyo status` opens with it: the
 // banner where the harness is paused on the provider's usage window, then the
 // summary, then the four lines without the banner and what is printed under
-// them. Either half may be absent, when an item was named. questions are the
-// questions about intake messages reserved for the operator, listed on the
-// needs-a-human line where Slack is not in use (statusIntakeQuestions).
-func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *readmodel.OwnerSummary, questions []string, detail, blocked bool) {
+// them. Either half may be absent, when an item was named.
+func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *readmodel.OwnerSummary, detail, blocked bool) {
 	if standing != nil {
 		fmt.Fprint(stdout, standing.RenderBanner())
 	}
@@ -625,7 +608,7 @@ func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *read
 		fmt.Fprintln(stdout)
 	}
 	if standing != nil {
-		fmt.Fprint(stdout, standing.RenderLinesWithQuestions(questions))
+		fmt.Fprint(stdout, standing.RenderLines())
 		fmt.Fprint(stdout, standing.RenderBlocked(blocked))
 		fmt.Fprint(stdout, standing.RenderReports())
 		fmt.Fprint(stdout, standing.RenderEpics())
@@ -897,7 +880,6 @@ func standingSources(configPath string) readmodel.Sources {
 	}
 	cfg := resolved.Config
 	sources.TrackerPrefixes = []string{string(cfg.Product.ID)}
-	sources.Protected = protectedpath.Protect(cfg)
 	sources.Capacity = cfg.Execution.MaxConcurrentDevelopers
 	sources.WorkPoll = cfg.Execution.WorkPoll.Duration()
 	sources.Slots = cfg.Execution.DeveloperSlots
@@ -912,7 +894,6 @@ func standingSources(configPath string) readmodel.Sources {
 	sources.Agents = agentEndpoints(cfg)
 	sources.UnknownResetPause = cfg.Execution.UsageLimitUnknownResetPause.Duration()
 	sources.FactoryStallAfter = cfg.Execution.FactoryStallAfter.Duration()
-	sources.ParkedStallAfter = cfg.Execution.GoalReviewIdleAfterInForce()
 	sources.CouldNotRunBeforeStatus = cfg.Execution.CouldNotRunBeforeStatus
 	sources.GateChecks = cfg.GateCheckCommands()
 	sources.CheaperFirst = cfg.Execution.DeveloperCheaperFirst
@@ -992,7 +973,7 @@ func standingSources(configPath string) readmodel.Sources {
 	// The triage docket, for the Lead Product Manager's decisions about runs in
 	// flight that the development manager has not yet answered.
 	if store, err := runstate.NewDocketStore(stateRoot, cfg.Product.ID); err == nil {
-		sources.Docket = store.WithStuckMergeAge(cfg.Triage.StuckMergeAge.Duration())
+		sources.Docket = store
 	}
 	if store, err := runstate.NewUsageLimitStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.UsageLimits = store
@@ -2173,10 +2154,6 @@ name and count: what waits on you first, with every entry and the command or
 answers each takes, then each role, other work, and faults in the harness. While
 epic mode is on, the work outside every open epic is one last group, not counted
 as blocked. --blocked prints every entry of every group.
-
-After the reports comes the line saying which mode the factory is in: goal mode,
-working the whole backlog in priority order, or epic mode, with each open epic,
-its members and where it stands. The dashboard's header says the same.
 
 Under them, what this product recorded about having gone quiet: each stretch where
 nothing started at all while the tracker reported work ready and no hold, no full

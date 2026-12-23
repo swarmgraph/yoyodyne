@@ -277,16 +277,6 @@ identity: the words are the whole of what it gave, and they match nothing.
 says which work items still match that way, and `yoyo goals reattribute` moves
 those items onto the identity where the goal has one.
 
-**How long a goal's words may be depends on whether it carries an identity.** A
-goal with an identity is named by that identity, so it is read whatever the
-length of its words, and work names it by the identity alone or with the words
-beside it. A goal with no identity can only be named by its words, and the
-fields a goal is named in hold 400 bytes, so one longer than that is not read:
-`yoyo goals list` and `yoyo goals check` report it as a goal work cannot name.
-Writing a goals document through the harness that states such a goal is refused
-when it is written, naming the goal and saying why, before anybody is asked to
-approve it; give the goal an identity or shorten it.
-
 **An identity two active goals carry picks out neither.** It is reported by
 `yoyo goals list` on stderr, carried into `yoyo release`'s goals check, and work
 naming it is refused until one of the documents is corrected — choosing between
@@ -383,10 +373,8 @@ from them, and the copy in the metadata is never read as an answer — an
 attribution the notes lost and the metadata answered for would report as intact
 while the item stayed empty, which is the same silence arrived at from the other
 side. The copy says what to put back, and putting it back is a `Goal served:`
-line written onto the item like any other. A goal whose recorded line runs over
-400 bytes is witnessed by its identity alone where it has one, which is all
-putting it back needs, and otherwise without its words rather than stored cut
-in half.
+line written onto the item like any other. A goal longer than a goals document
+may state is witnessed without its words rather than stored cut in half.
 
 **The witness covers a goal only from the moment it is written.** An attribution
 made before this existed carries none, so replacing its notes reads as work

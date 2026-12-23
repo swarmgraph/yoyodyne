@@ -42,7 +42,7 @@ func TestASecondStopAfterACarriedOutRepairIsClassifiedAfresh(t *testing.T) {
 			ctx := context.Background()
 			h := newUndecidedHarness(t, continuableState())
 			grantedAgainstTheStoppage(t, h)
-			h.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
+			h.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
 			carrying := h.carryOut()
 			task := theOneOutstanding(t, carrying)
 			if carried, _, err := carrying.Carry(ctx, task); err != nil || !carried.Carried {
@@ -174,7 +174,7 @@ func TestADecisionAboutTheSecondStopStillStandsOverTheHarness(t *testing.T) {
 	ctx := context.Background()
 	h := newUndecidedHarness(t, continuableState())
 	grantedAgainstTheStoppage(t, h)
-	h.docket.Settle(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
+	h.docket.close(triage.Key(triage.ClassStoppedRun, docketedRunID), runstate.TriageDecisionRepair, docketedNow)
 	carrying := h.carryOut()
 	if carried, _, err := carrying.Carry(ctx, theOneOutstanding(t, carrying)); err != nil || !carried.Carried {
 		t.Fatalf("carrying the repair out = %#v, %v", carried, err)

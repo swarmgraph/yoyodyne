@@ -217,7 +217,6 @@ var pauseMarkersNotTakenUp = map[string]string{
 	"RecoveryHold":            "a hold the development manager left standing waits on that decision; what it orders is a continuation (recoveryContinuationDue)",
 	"ContinuedUnderHold":      "why a run was taken up from its wait for the forge's checks while new work was held; the wait itself is CIWait",
 	"LateStop":                "the record of a stop that reached the run after its checks passed; the run was not paused, it went on to review",
-	"DecidedStop":             "the development manager's request written on the record that ends the run cancelled on it, so its stop carries the request; the run has ended and nothing takes it up",
 	"Readopted":               "not a marker but the redeploy stop a resumed run cleared, kept for reading later stalls",
 	"RepairContinuations":     "the history of repair grants; a run re-entered in its repair loop is resumed by resumableRepair",
 	"SweepContinuations":      "the history of the sweep continuing a usage-limit wait; the wait itself is UsageLimitResetsAt",

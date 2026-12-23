@@ -10,19 +10,10 @@
 // skipped. A message from a sender the query does not list is recorded as
 // ignored, with its key and sender and nothing of its text.
 //
-// The message reader then reads what a query recorded (reader.go): a session
-// the harness starts outside the six roles, whose one decision about each
-// message is recorded here. A decision to start then admits one work item
-// through ordinary admission, with everything about the work taken from the
-// rule and nothing from the message (start.go). A decision to ask becomes a
-// question put to the Lead Product Manager, or to the operator where he
-// reserved the query's questions, and is tested, answered, read again and
-// ended here (question.go); an answer or a reading again that starts goes
-// through the same start. What this package settles is that every message a
-// query returns is written down once, that the query keeps moving forward
-// whatever its source does, that each message is read within the query's
-// limits and decided once, and that a decision to start admits at most one
-// item.
+// Nothing here reads a message's text with a model, starts work, or asks
+// anybody anything: those are later pieces of the same design. What this
+// package settles is that every message a query returns is written down once,
+// and that the query keeps moving forward whatever its source does.
 package intake
 
 // The intake record (record.go). Everything is one stream of lines, appended
@@ -49,7 +40,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -93,57 +83,6 @@ const (
 	KindWindow Kind = "window"
 	// KindNarrowed is an answer that was cut, halving the next window.
 	KindNarrowed Kind = "narrowed"
-
-	// The message reader's lines (reader.go).
-
-	// KindReaderStarted is one start of the message reader on a message,
-	// written before the provider is called, so every start is counted even
-	// where the process dies during the call.
-	KindReaderStarted Kind = "reader_started"
-	// KindDecided is the decision a reading came to: the reader's own block,
-	// or a question the harness wrote itself because the reader's replies
-	// could not be read.
-	KindDecided Kind = "decided"
-	// KindEnded is a message whose handling ended without a decision, such as
-	// one that waited seven counted days past the query's daily limits.
-	KindEnded Kind = "ended"
-	// KindReaderHeld is a day on which a reading pass found the operator's
-	// pause or the intake hold on; such a day does not count toward the seven.
-	KindReaderHeld Kind = "reader_held"
-	// KindLimited is a day on which a reading pass left messages unread
-	// because the query's limit for a run or a day was reached.
-	KindLimited Kind = "limited"
-	// KindLimitWarned is the one warning of the day that messages ended as
-	// ignored over the daily limit.
-	KindLimitWarned Kind = "limit_warned"
-	// KindStarting is an attempt to admit the item a decision to start names,
-	// written before the tracker is asked to create it, so a restart knows to
-	// search for an item carrying the message's number before creating one
-	// (start.go).
-	KindStarting Kind = "starting"
-	// KindStartWaiting is a decision to start whose rule cannot be used under
-	// the rules as last read, reported once to the Lead Product Manager; the
-	// message waits for the rule.
-	KindStartWaiting Kind = "start_waiting"
-	// KindRules is a change in whether the query's rules document stands
-	// reported as unreadable, with the commit it was reported at.
-	KindRules Kind = "rules"
-
-	// The question's lines (question.go).
-
-	// KindAsked is a question put to whoever the query's questions go to.
-	KindAsked Kind = "asked"
-	// KindTested is one test of a message, a question answered yes or no: a line when it starts,
-	// written before the reader is called, and a line with its word.
-	KindTested Kind = "tested"
-	// KindAnswered is the answer to a question: ignore, or a rule to start.
-	KindAnswered Kind = "answered"
-	// KindReread is the one reading of a question's message again, three days
-	// after it was asked, once the rules changed.
-	KindReread Kind = "reread"
-	// KindQuestionHandled is the handling recorded for the report a settled
-	// question was put to the Lead Product Manager in, so it is recorded once.
-	KindQuestionHandled Kind = "question_handled"
 )
 
 // Phase is which of a run's two lines a run line is.
@@ -191,21 +130,11 @@ type Ending string
 const (
 	// EndingIgnored is a message that will not be read.
 	EndingIgnored Ending = "ignored"
-	// EndingStarted is a message whose decision to start admitted its item,
-	// which the ended line names.
-	EndingStarted Ending = "started"
-	// EndingCouldNotStart is a message whose decision to start the readiness
-	// checks refused, with the reason they gave.
-	EndingCouldNotStart Ending = "could_not_start"
 )
 
 // ReasonSenderNotListed is why a message from a sender the query does not list
 // is ignored.
 const ReasonSenderNotListed = "sender not listed"
-
-// ReasonOverDailyLimit is why a message that waited seven counted days past
-// the query's daily limits is ignored.
-const ReasonOverDailyLimit = "over the daily limit"
 
 // Line is one line of the record. Which fields are set depends on its kind.
 type Line struct {
@@ -236,39 +165,10 @@ type Line struct {
 	Until      time.Time `json:"until,omitzero"`
 	NextWindow Seconds   `json:"next_window,omitempty"`
 	Skipped    bool      `json:"skipped,omitempty"`
-	// For a query whose source returns only its newest messages: the count
-	// this call asked for, the count the next call asks for, and, on a window
-	// line, the stretch of it the answer did not reach, whose messages may
-	// have been missed (newest.go).
-	Count     int     `json:"count,omitempty"`
-	NextCount int     `json:"next_count,omitempty"`
-	Missed    *Window `json:"missed,omitempty"`
 
 	// A message line holds the message; a returned line holds its key, its
-	// number, and the digest of its text where that changed. A reader's line
-	// and an ended line hold its key and number, and an ended line its ending.
+	// number, and the digest of its text where that changed.
 	Message *Message `json:"message,omitempty"`
-
-	// A reader_started or decided line: the reading it belongs to, which start
-	// of the reader on the message this is, and the rules commit, provider and
-	// model it was read under.
-	Reading  string `json:"reading,omitempty"`
-	Attempt  int    `json:"attempt,omitempty"`
-	Commit   string `json:"commit,omitempty"`
-	Provider string `json:"provider,omitempty"`
-	Model    string `json:"model,omitempty"`
-	// Decided is what a decided line decided.
-	Decided *Decided `json:"decided,omitempty"`
-	// Item is, on an ended line for a started message, the item it started.
-	Item string `json:"item,omitempty"`
-	// RulesReported is, on a rules line, the commit the query's rules document
-	// was reported unreadable at, and empty once it reads again.
-	RulesReported string `json:"rules_reported,omitempty"`
-
-	// Asked, Test and Answer are what an asked, tested or answered line says.
-	Asked  *Asked  `json:"asked,omitempty"`
-	Test   *Test   `json:"test,omitempty"`
-	Answer *Answer `json:"answer,omitempty"`
 }
 
 // Seconds is a duration kept as whole seconds.
@@ -332,53 +232,7 @@ type Recorded struct {
 	// which differs from Digest when it was edited after it was recorded. It is
 	// noted and nothing more: an edited message is not read again.
 	LatestDigest string
-	// Starts is how many times the message reader was started on it, and
-	// StartDays the days, by Day, it was started on.
-	Starts    int
-	StartDays []string
-	// Decided is the decision its reading came to, and nil while it has none.
-	Decided *Decided
-	// Item is the work item a decision to start admitted, once it has.
-	Item string
-	// StartAttempts is how many times the item a decision to start names was
-	// about to be created, and StartReported says a rule that could not be used
-	// was reported for it.
-	StartAttempts int
-	StartReported bool
-	// Asked is its question as put, nil while it is unasked; Tests are the
-	// tests of it, in order, one for each started, with its word once it came;
-	// Answer is the answer to it; Reread is the one reading again after the
-	// rules changed.
-	Asked  *Asked
-	Tests  []Test
-	Answer *Answer
-	Reread *Decided
-	// QuestionReportHandled says the handling of the report its question was
-	// put in has been recorded, now the question is settled.
-	QuestionReportHandled bool
 }
-
-// AwaitingStart reports a message whose handling decided to start, by its
-// reading, its reading again or the answer to its question (StartRule), and
-// whose item has not been admitted. An answer to start counts even where the
-// question had ended as ignored, so a late answer still starts the work.
-func (r Recorded) AwaitingStart() bool {
-	if r.Item != "" || r.Ending == EndingStarted || r.Ending == EndingCouldNotStart {
-		return false
-	}
-	_, ok := r.StartRule()
-	return ok
-}
-
-// Waiting reports a message still to be read: one from a listed sender whose
-// handling has neither ended nor come to a decision.
-func (r Recorded) Waiting() bool {
-	return r.Ending == "" && r.Decided == nil
-}
-
-// Day is the day a moment falls on, as the daily limits count days: the date
-// in UTC.
-func Day(at time.Time) string { return at.UTC().Format("2006-01-02") }
 
 // QueryState is what one query's lines come to.
 type QueryState struct {
@@ -400,44 +254,16 @@ type QueryState struct {
 	LastFailureKind Failure
 	// Skipped is every minute the query skipped as too large to read.
 	Skipped []Window
-	// For a query whose source returns only its newest messages: NextCount is
-	// the count the next call asks for, zero being the query's own count;
-	// SkippedWindows every window skipped because its newest message alone
-	// was too large to read; and Missed every stretch whose messages may have
-	// been missed because the source returned only its newest ones.
-	NextCount      int
-	SkippedWindows []Window
-	Missed         []MissedSpan
 	// Messages is how many messages the query recorded first, and Ignored how
 	// many of those were ignored because their sender is not listed.
 	Messages int
 	Ignored  int
-	// HeldDays are the days a reading pass found the operator's pause or the
-	// intake hold on, LimitedDays the days one left messages unread for the
-	// query's limits, and LimitWarned the last day the warning about messages
-	// ended over the daily limit was filed.
-	HeldDays    map[string]bool
-	LimitedDays map[string]bool
-	LimitWarned string
-	// RulesReported is the commit the rules document stands reported
-	// unreadable at, and empty while no such report stands.
-	RulesReported string
-	// StartsByDay is how many items the query's messages started on each day,
-	// by Day, which starts_per_day is held against.
-	StartsByDay map[string]int
 }
 
 // Window is a stretch of time a query asked for.
 type Window struct {
 	From  time.Time `json:"from"`
 	Until time.Time `json:"until"`
-}
-
-// MissedSpan is a stretch of time whose messages may have been missed, with
-// the count that was asked for.
-type MissedSpan struct {
-	Window
-	Count int
 }
 
 // State is everything the record holds, folded.
@@ -508,23 +334,11 @@ func (s *State) apply(line Line) {
 			query.ReadUpTo = line.Until
 		}
 		query.NextWindow = line.NextWindow.Duration()
-		if line.NextCount > 0 {
-			query.NextCount = line.NextCount
-		}
-		switch {
-		case line.Skipped && line.Count > 0:
-			query.SkippedWindows = append(query.SkippedWindows, Window{From: line.From, Until: line.Until})
-		case line.Skipped:
+		if line.Skipped {
 			query.Skipped = append(query.Skipped, Window{From: line.From, Until: line.Until})
-		}
-		if line.Missed != nil {
-			query.Missed = append(query.Missed, MissedSpan{Window: *line.Missed, Count: line.Count})
 		}
 	case KindNarrowed:
 		query.NextWindow = line.NextWindow.Duration()
-		if line.NextCount > 0 {
-			query.NextCount = line.NextCount
-		}
 	case KindMessage:
 		if line.Message == nil {
 			return
@@ -542,66 +356,6 @@ func (s *State) apply(line Line) {
 		if line.Message.Ending == EndingIgnored && line.Message.EndingReason == ReasonSenderNotListed {
 			query.Ignored++
 		}
-	case KindReaderStarted, KindDecided, KindEnded, KindStarting, KindStartWaiting:
-		if line.Message == nil {
-			return
-		}
-		existing, ok := s.Messages[line.Message.Key()]
-		if !ok {
-			return
-		}
-		switch line.Kind {
-		case KindReaderStarted:
-			existing.Starts++
-			if day := Day(line.At); !slices.Contains(existing.StartDays, day) {
-				existing.StartDays = append(existing.StartDays, day)
-			}
-		case KindDecided:
-			if existing.Decided == nil && line.Decided != nil {
-				decided := *line.Decided
-				existing.Decided = &decided
-			}
-		case KindEnded:
-			// A late answer to start may end, as started or could not start, a
-			// message whose question had already ended as ignored.
-			lateStart := existing.Ending == EndingIgnored && existing.Answer != nil &&
-				(line.Message.Ending == EndingStarted || line.Message.Ending == EndingCouldNotStart)
-			if existing.Ending == "" || lateStart {
-				existing.Ending, existing.EndingReason = line.Message.Ending, line.Message.EndingReason
-				existing.Item = line.Item
-				if line.Message.Ending == EndingStarted {
-					if query.StartsByDay == nil {
-						query.StartsByDay = map[string]int{}
-					}
-					query.StartsByDay[Day(line.At)]++
-				}
-			}
-		case KindStarting:
-			existing.StartAttempts++
-		case KindStartWaiting:
-			existing.StartReported = true
-		}
-	case KindAsked, KindTested, KindAnswered, KindReread, KindQuestionHandled:
-		if line.Message == nil {
-			return
-		}
-		if existing, ok := s.Messages[line.Message.Key()]; ok {
-			existing.applyQuestion(line)
-		}
-	case KindReaderHeld:
-		if query.HeldDays == nil {
-			query.HeldDays = map[string]bool{}
-		}
-		query.HeldDays[Day(line.At)] = true
-	case KindLimited:
-		if query.LimitedDays == nil {
-			query.LimitedDays = map[string]bool{}
-		}
-		query.LimitedDays[Day(line.At)] = true
-	case KindLimitWarned:
-		query.LimitWarned = Day(line.At)
-	case KindRules:
-		query.RulesReported = line.RulesReported
 	case KindReturned:
 		if line.Message == nil {
 			return

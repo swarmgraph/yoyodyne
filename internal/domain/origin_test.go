@@ -20,8 +20,6 @@ func TestAWorkItemOriginSaysWhoAskedAndOnWhoseBehalf(t *testing.T) {
 		{WorkItemOrigin{Asker: AskerSweep, AdmittedBy: RoleProductManager}, "product-manager", "product-manager",
 			"decided on in the Lead Product Manager's own pass"},
 		{WorkItemOrigin{Asker: AskerHarness}, "harness", "harness", "filed by the harness itself"},
-		{WorkItemOrigin{Asker: AskerHarness, AdmittedBy: RoleProductManager, IntakeRule: "slack-bug-report", IntakeRulesCommit: "c0ffee", IntakeMessage: "ab12cd34ef"}, "harness", "harness",
-			"filed by the harness itself, admitted by the Lead Product Manager, from intake message ab12cd34ef under rule slack-bug-report of the rules at commit c0ffee"},
 		{WorkItemOrigin{}, "", "", "not recorded; the item was admitted before origins were recorded"},
 	} {
 		if got := test.origin.AskedBy(); got != test.askedBy {
@@ -52,11 +50,6 @@ func TestAnOriginThatCouldNotDescribeAnAdmissionIsRefused(t *testing.T) {
 		{Asker: AskerReport, AdmittedBy: RoleProductManager},
 		{Asker: AskerReport, AdmittedBy: RoleProductManager, Report: "report-1"},
 		{Asker: AskerSweep, AdmittedBy: RoleProductManager, Report: "report-1", ReportedBy: RoleDeveloper},
-		// An origin from a message names its rule, the rules commit and the
-		// message's number together, and is work the harness filed itself.
-		{Asker: AskerHarness, AdmittedBy: RoleProductManager, IntakeMessage: "ab12cd34ef"},
-		{Asker: AskerHarness, AdmittedBy: RoleProductManager, IntakeRule: "r", IntakeRulesCommit: "c"},
-		{Asker: AskerOperator, AdmittedBy: RoleProductManager, IntakeRule: "r", IntakeRulesCommit: "c", IntakeMessage: "ab12cd34ef"},
 	} {
 		if err := origin.Validate(); err == nil {
 			t.Errorf("%#v Validate() = nil, want it refused", origin)

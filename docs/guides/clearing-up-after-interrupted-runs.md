@@ -106,16 +106,15 @@ and the step that closes the docket entries of closed items reads the same
 listing rather than asking again.
 A run whose commit, or its pull
 request's merge commit, is there is left alone. One whose change is not there
-has the disagreement written on its record, and that record is what puts it on
-the development manager's docket as an unfinished publication, naming the item,
-the run, the pull request and what the forge says of it now, with the cause
-given as uncertain: the change may have merged and nothing confirmed it. No
-line is written on the docket for it; the sweep counts it as listed once the
-disagreement is written, and says so. A later sweep finds the same run again and
-adds nothing: the entry keeps the time the disagreement was found, so a wait or
-other decision the development manager records on it stands on every later
-sweep until it lapses or the run's record changes. Once a listed run's change
-does reach the target branch, the next sweep takes its entry off the list. The sweep only records and lists —
+has the disagreement written on its record and is put once on the development
+manager's docket as an unfinished publication, naming the item, the run, the
+pull request and what the forge says of it now, with the cause given as
+uncertain: the change may have merged and nothing confirmed it. A later sweep
+finds the same run again and adds nothing: the entry keeps the time the
+disagreement was found, so a wait or other decision the development manager
+records on it stands on every later sweep until it lapses or the run's record
+changes. Once a listed run's change does reach the target branch, the next
+sweep takes its entry off the list. The sweep only records and lists —
 it merges nothing, re-runs nothing, closes no pull request and spends no budget
 — and `--json` carries what it found under `merge_disagreements`. A watch
 session (`yoyo work --watch`) makes the same read once as it starts, and says on
@@ -387,15 +386,6 @@ If delivery of a preservation or finding note fails after retirement, later
 passes retry the note under the run's lease even though the checkout is gone.
 The item is checked for a note already delivered before appending it again,
 and the finding clears once those delivery obligations are settled.
-Before the checkouts, the sweep finishes any re-run's retirement that never
-reached its stopped run's record. A re-run removes the stopped run's branch and
-checkout once its fresh run lands, and writes that onto the stopped run. If that
-write fails, the record goes on naming both, and the re-run decision standing
-on the run would keep every other step here away from it. So each pass reads the
-re-run records, looks in the repository, and writes onto the stopped run what
-really is gone, naming the fresh run. A write that still fails is printed as
-retired but not recorded, and after three passes failing the same way it goes
-to the development manager like any other cleanup that keeps failing.
 Because the sweep is part of `yoyo reconcile`, this is owned and recurring rather
 than something anybody has to remember.
 

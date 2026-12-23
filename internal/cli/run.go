@@ -566,7 +566,6 @@ func buildComponents(configPath string) (components, error) {
 	if err != nil {
 		return components{}, err
 	}
-	docket = docket.WithStuckMergeAge(cfg.Triage.StuckMergeAge.Duration())
 	mergeQueues, err := runstate.NewMergeQueueStore(stateRoot, cfg.Product.ID)
 	if err != nil {
 		return components{}, err
@@ -1111,10 +1110,6 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 		// project.
 		MCP:        mcpCalls,
 		MCPRecords: mcpRecords,
-		// The intake record, read for the text of the message an item was
-		// started from, which that item's developer and reviewer are given; nil
-		// for a project that declares no intake query.
-		IntakeMessages: intakeMessagesFrom(parts),
 	}
 }
 

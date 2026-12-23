@@ -31,7 +31,7 @@ This part was written from the code at main c7fcdb85e044. Each rule says what it
 
 ## What the part does
 
-A developer run takes one work item from claim to closure. It claims the item, creates a checkout on its own branch, starts the developer's AI session, puts the change through path checks, the developer's own verification and the project's configured checks, gets an independent review, hands failures back to the developer within a budget, lands the approved change on the target branch, records the outcome on the item, and cleans up. Every way a run can pause or end is decided here too. A run of an item started from an intake message is given the message's text from the intake record, marked as untrusted text from outside with secrets removed, in its developer's and its reviewer's context, and its developer holds no MCP tool (`intakemessage.go`, `mcpask.go`). The run's durable record is kept by the run state code, and the run reads and writes it only through that record.
+A developer run takes one work item from claim to closure. It claims the item, creates a checkout on its own branch, starts the developer's AI session, puts the change through path checks, the developer's own verification and the project's configured checks, gets an independent review, hands failures back to the developer within a budget, lands the approved change on the target branch, records the outcome on the item, and cleans up. Every way a run can pause or end is decided here too. The run's durable record is kept by the run state code, and the run reads and writes it only through that record.
 
 ## Rules that must hold
 

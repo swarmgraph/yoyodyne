@@ -52,14 +52,26 @@ import (
 // satisfied by gitworktree.MachineLoad.
 type MachineLoad func() (load float64, cores int, ok bool)
 
+// CheckStageRedocket puts a stoppage the harness declined to continue back on
+// the docket, as the development manager's to decide. It is satisfied by
+// Docketer.
+type CheckStageRedocket interface {
+	RecordStoppedRun(state runstate.State) (bool, error)
+}
+
 // CheckStageContinuer continues one run the check stage bound stopped, at its
 // checks, on the change it already has. It decides nothing about the work and
 // spends nothing: the harness stopped the stage, and this is the harness
 // carrying it the rest of the way.
 type CheckStageContinuer struct {
 	Docket ResumeDocket
-	Runs   RepairRuns
-	Intake IntakeHolds
+	// Redocket is what puts a stoppage whose continuation was refused back in
+	// front of the development manager. Optional: without it the refusal is still
+	// written onto the run and the item, and the entry keeps saying the harness is
+	// the one to move.
+	Redocket CheckStageRedocket
+	Runs     RepairRuns
+	Intake   IntakeHolds
 	// MayStart is the decision on what may start under the named epics. See
 	// StartDecision.
 	MayStart StartDecision
@@ -331,8 +343,8 @@ func continuedAtChecks(prior runstate.State, reason string, now time.Time) runst
 	return continued
 }
 
-// refuse writes down that the harness will not continue this run, which leaves
-// its stoppage the development manager's to decide, and tells the item.
+// refuse writes down that the harness will not continue this run, puts the
+// stoppage back on the docket for the development manager, and tells the item.
 // The refusal is the result's; a record that could not be written is reported
 // beside it.
 func (c CheckStageContinuer) refuse(ctx context.Context, result CheckStageContinueResult, prior runstate.State, cause error) (CheckStageContinueResult, error) {
@@ -343,11 +355,18 @@ func (c CheckStageContinuer) refuse(ctx context.Context, result CheckStageContin
 	var problems []string
 	if err := c.Runs.Save(refused); err != nil {
 		problems = append(problems, fmt.Sprintf("the refusal could not be written onto run %s, so the next pull asks again: %v", prior.RunID, err))
+	} else if c.Redocket != nil {
+		entry, err := docketedStoppage(c.Docket, prior.RunID, "hand to the development manager")
+		if err == nil {
+			err = c.closeEntry(entry, "the harness could not continue this stoppage at its checks and has put it back on the docket for the development manager: "+result.Refused)
+		}
+		if err == nil {
+			_, err = c.Redocket.RecordStoppedRun(refused)
+		}
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("the stoppage could not be put back in front of the development manager: %v", err))
+		}
 	}
-	// The stop stays open on the development manager's list as it stands: the
-	// list works it out from the run's record, which now says the harness will
-	// not continue it, so nothing is closed and no line is written
-	// (docs/designs/stopped-runs-list.md, retiring the two logs).
 	note := "The harness did not continue the check stage the bound stopped on run " + prior.RunID + ", and will not ask again: " + result.Refused + " What happens to it next is the development manager's decision."
 	if _, err := c.Items.RecordOutcome(ctx, prior.WorkItemID, note); err != nil {
 		problems = append(problems, fmt.Sprintf("the refusal could not be noted on %s: %v", prior.WorkItemID, err))
@@ -382,7 +401,7 @@ func (c CheckStageContinuer) NoteWaiting(ctx context.Context, runID, why, clears
 }
 
 // closeEntry takes the stoppage off the docket in the harness's own name, for a
-// run that is going again.
+// run that is going again or one handed back to the development manager.
 func (c CheckStageContinuer) closeEntry(entry triage.Entry, reason string) error {
 	_, err := c.Docket.Close(triage.Closure{
 		SchemaVersion: triage.ClosureSchemaVersion,

@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 82cddd01fbd5a8d12db105414a661a86bf17d156
+checked_at: b3cb719c5cca216260133296279bac32364c4c72
 built: partly built
 parent: dashboard
 status: active
-revision: 2
+revision: 1
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T14:53:48.60566Z
-    reason: 'Reviewer''s report on intake piece 7 (yoyodyne-ifd.435.56): the page gains Intake messages as section 15, shown only once a query has run, and sections.json and the reading guide follow the design''s order. Held until that piece closes so the design keeps describing main; the rest of the section is unchanged word for word.'
+    at: 2026-12-19T04:24:56.287091Z
+    reason: 'Approved amendment-0cbabf33 (unmet-goal review piece 5, yoyodyne-ifd.430.80): adds ''Items the operator raised on purpose'' as section 13 and moves MCP calls to 14, matching sections.json and the reading guide at main b3cb719c. Written as a section revision so the page-header and further-pages paragraphs stay word for word; the earlier attempt (document-6362.1) was refused because it dropped them, and nothing decided removing them.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 1
     by: harness
-    at: 2026-12-20T14:53:48.60566Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6503, for document-6503.1 under the automatic approval policy
+    at: 2026-12-19T04:24:56.287091Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6379, for document-6379.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -112,7 +112,6 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 12. **The operator's interventions:** today and the last four weeks.
 13. **Items the operator raised on purpose,** only where an unfinished item carries the `raised-by-operator` label or the work items could not be read: one line for each, giving the item with its priority, labels and title, when he raised it, his words, how many waiting items it stands ahead of now, and how long since his last word on it, read from the label and its note as section 6 of [reviewing unmet goals](unmet-goal-review.md) says.
 14. **MCP calls,** only where the product has made some.
-15. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
 The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. There is no band of figures at the top.
 

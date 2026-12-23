@@ -77,7 +77,6 @@ var longLists = []longList{
 	{"standing", "program_managers", longEntries},
 	{"standing", "merge_queues[].entries", longQueueEntries},
 	{"standing", "mcp_calls.tools", longEntries},
-	{"standing", "intake_queries.queries", longEntries},
 	{"standing", "raised_items.items", longEntries},
 	{"throughput", "windows[].landed_items", longEntries},
 }
@@ -106,7 +105,6 @@ var longBorrowed = []struct{ fixture, key string }{
 	{"standing-decisions", "operator_decisions"},
 	{"standing-queues", "merge_queues"},
 	{"standing-mcp-calls", "mcp_calls"},
-	{"standing-intake-queries", "intake_queries"},
 	{"standing-unhandled-reports", "reports"},
 	{"standing-unhandled-reports", "reports_says"},
 	{"standing-unhandled-reports", "owner_interventions"},
@@ -277,7 +275,7 @@ func (s longSample) restamp(entry any, repeat int) any {
 	// renamed where it stands and nowhere else, because the same words are
 	// also a role or a kind elsewhere in the entry.
 	if fields, ok := copied.(map[string]any); ok {
-		for _, key := range []string{"agent", "tool", "query"} {
+		for _, key := range []string{"agent", "tool"} {
 			if value, ok := fields[key].(string); ok {
 				renamed := value + "-" + strconv.Itoa(repeat)
 				if repeat%4 == 3 {

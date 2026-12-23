@@ -251,16 +251,9 @@
           "says": "independent review requires repair after 2 of 2 permitted attempt(s): the change misses the acceptance criteria"
         },
         "kept": true,
-        "listed": true,
         "reason": "repair-budget",
         "step": "reviewing",
-        "stopped_at": "\u003ctime\u003e",
-        "what_failed": {
-          "cause": "repair-budget",
-          "item": "yoyodyne-task",
-          "kind": "none",
-          "step": "reviewing"
-        }
+        "stopped_at": "\u003ctime\u003e"
       }
     ],
     "target_branch": "main",

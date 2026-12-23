@@ -437,26 +437,6 @@ func TestTheDashboardServiceIsCheckedAgainstTheStoreItsEntryNames(t *testing.T) 
 			t.Fatalf("service:dashboard = %s with remedy %q, want a warning whose remedy writes the file", finding.Status, finding.Remedy)
 		}
 	})
-	t.Run("a file token an earlier build kept where every session can read it", func(t *testing.T) {
-		t.Parallel()
-		world := newWorld(t)
-		world.configuration = servicesConfig("dashboard:\n    enabled: true\n    bind: 192.168.1.20\n    token: file\n")
-		legacy := runstate.LegacyDashboardSecret(world.stateRoot, "yoyodyne", dashboard.TokenFileName)
-		if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(legacy, []byte("0123456789abcdef0123456789abcdef"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		report := world.diagnose()
-		finding, _ := findingFor(report, "service:dashboard")
-		file := dashboard.TokenFile(world.stateRoot, "yoyodyne")
-		// It says the token is moved, and never asks for a new one the page would
-		// then have to be given.
-		if finding.Status != StatusWarning || !strings.Contains(finding.Summary, "moves it into the harness's services folder") || !strings.Contains(finding.Remedy, "mv -f") || strings.Contains(finding.Remedy, "openssl") || !strings.Contains(finding.Detail, file) {
-			t.Fatalf("service:dashboard = %s %q (%q), remedy %q", finding.Status, finding.Summary, finding.Detail, finding.Remedy)
-		}
-	})
 	t.Run("a loopback dashboard with a generated token needs nothing stored", func(t *testing.T) {
 		t.Parallel()
 		world := newWorld(t)

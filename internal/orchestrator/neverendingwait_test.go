@@ -58,9 +58,20 @@ func TestAWaitOnTheStoppedItemsParentOrAboveIsPutBackOnTheDocket(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			store := newStoreDocket(t)
+			store, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+			if err != nil {
+				t.Fatalf("NewDocketStore() error = %v", err)
+			}
 			recorded := &recordedDecisions{}
-			docketer := docketerDeciding([]runstate.State{stoppedState()}, store, recorded, recorded)
+			docketer := Docketer{
+				Docket:    store,
+				Runs:      recordedRuns{states: []runstate.State{stoppedState()}},
+				Decisions: recorded,
+				Reruns:    recorded,
+				Caps:      docketedCaps,
+				Triage:    docketedTriage,
+				Clock:     docketClock{},
+			}
 			built, err := docketer.Build()
 			if err != nil || len(built.Entries) != 1 {
 				t.Fatalf("Build() = %#v, %v, want the stoppage docketed", built, err)

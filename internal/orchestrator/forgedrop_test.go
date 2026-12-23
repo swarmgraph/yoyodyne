@@ -21,7 +21,7 @@ func droppedFromTheQueue(t *testing.T, removal publish.QueueRemoval, unread erro
 	forge.Reading = publish.CheckReading{Files: []string{"feature.txt"}, Passing: 3}
 	forge.Removal = removal
 	forge.RemovalErr = unread
-	fixture.docket = newStoreDocket(t)
+	fixture.docket = &memoryDocket{}
 	reconciler := fixture.sweep(t, forge, false)
 	forge.DropQueuedMerge()
 	return fixture, reconciler
@@ -155,8 +155,11 @@ func TestADroppedMergeWithItsRepairsSpentIsPutOnTheDevelopmentManagersDocket(t *
 	}
 	_, blocker := settleDrop(t, fixture, reconciler)
 
-	entries := ofClass(fixture.docket.Entries(), triage.ClassStoppedRun)
-	if len(entries) != 1 || entries[0].RunID != pipelineRunID {
+	entries, err := fixture.docket.List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(entries) != 1 || entries[0].Class != triage.ClassStoppedRun || entries[0].RunID != pipelineRunID {
 		t.Fatalf("docket = %#v, want the stopped run put in front of the development manager", entries)
 	}
 	for _, want := range []string{
@@ -252,8 +255,11 @@ func TestADropForChecksFailedOnTheQueuedMergeNamesEachFailingCheckAndTheEndOfIts
 		t.Errorf("item notes do not carry the queued merge's failing output:\n%s", notes)
 	}
 
-	entries := ofClass(fixture.docket.Entries(), triage.ClassStoppedRun)
-	if len(entries) != 1 {
+	entries, err := fixture.docket.List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(entries) != 1 || entries[0].Class != triage.ClassStoppedRun {
 		t.Fatalf("docket = %#v, want the stopped run in front of the development manager", entries)
 	}
 	if rendered := entries[0].Render(); !strings.Contains(rendered, "failed: test (failure)") || strings.Contains(rendered, "checks passing") {

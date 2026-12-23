@@ -7,26 +7,26 @@ covers:
     - internal/pricing
     - internal/spend
     - internal/cli/cost.go
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
 built: built
 parent: cost
 status: active
-revision: 2
+revision: 1
 changed:
-    action: amended
+    action: created
     by: architect
-    at: 2026-12-21T01:21:12.805819Z
-    reason: The guide said an invocation the provider ended without pricing is classified unknown rather than recorded as zero. The code (internal/spend/spend.go) records its amount as zero, classifies it unknown with a reason, and every total reads it as unknown. This brings the sentence into line with the cost document.
+    at: 2026-12-06T22:00:00Z
+    reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 1
     by: harness
-    at: 2026-12-21T01:21:12.805819Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 40, for document-40.1 under the automatic approval policy
+    at: 2026-12-08T16:33:44.665688Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5686, for document-5686.1 under the automatic approval policy
 ---
 # What the work cost
 
-Part of: overview > cost
+Part of: cost
 
 For an operator asking what the harness has spent and what it bought: the
 price of each work item and how it is worked out, where the money went by
@@ -597,10 +597,9 @@ straight out of the file therefore still overstates the part of it written befor
 the correction existed.
 
 Three things it does deliberately. An invocation the provider ended without
-pricing is written with an amount of zero, classified `unknown`, and given the
-reason, and every total reads that line as unknown, never as free: a zero taken
-at face value would understate every total it enters by however much was really
-spent, so a total that includes one says it is a lower bound. Nothing here aggregates: adding the lines up is yours, and
+pricing is classified `unknown` rather than recorded as zero or left out, because
+a zero meaning "nobody was told" understates every total it enters by however
+much was really spent. Nothing here aggregates: adding the lines up is yours, and
 any later query builds on the same lines rather than on a rollup something
 decided for you in advance — which is also what makes the log evidence about what
 each model charges rather than only about what they charge together. And a line

@@ -360,7 +360,7 @@ func (p MergeQueuePromoter) Promote(ctx context.Context, key runstate.MergeQueue
 		q.outcome.Entry = entry
 		waiting, err := q.waitingOnGitHub(ctx)
 		if err == nil && !waiting {
-			err = q.settleAutoMerge(q.settleGitHub(ctx, q.promote(ctx)))
+			err = q.settleGitHub(ctx, q.promote(ctx))
 		}
 		if attempt, ok := q.landing.Current(); ok {
 			q.outcome.Attempt = attempt

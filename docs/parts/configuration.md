@@ -43,7 +43,7 @@ One configuration holds these sections:
 - **approvals**: who approves the brief, the goals, designs, work items, integration, publishing, and releases.
 - **checks** and the other check lists: the checks every change runs, the checks added only for changes touching named paths, the checks run once per landing, the checks run on the head of the target branch on a schedule, the checks a document landing runs, and the checks the merge queue runs on a candidate.
 - **agents**, **accounts**, **operators**, **providers**: each agent's role, provider, model, effort, account, persona, and limits; the provider accounts; the people the project recognizes; and any provider the project declares itself.
-- **slack**, **services**, **recurring_tasks**, **mcp**, **intake**, **documents**, **release**, **review_threads**, **intent**, **team**, **install**, **environments**, **failing_tests**, **review_limits**: each described by the file in the folder that handles it.
+- **slack**, **services**, **recurring_tasks**, **mcp**, **intake**, **documents**, **review_threads**, **intent**, **team**, **install**, **environments**, **failing_tests**, **review_limits**: each described by the file in the folder that handles it.
 
 When a configuration fails its checks, every problem is reported at once, not only the first.
 
@@ -123,7 +123,7 @@ The main defaults, held in code:
 
 All of it is in `internal/config`. The main configuration file holds the configuration type and its sections for the product, execution, triage, exchange, conversation, research, outside files, approvals, agents, and personas, the defaults above, and the checks run on load.
 
-The other source files in the folder each handle one section or one setting: accounts, operators, MCP servers and tools, scheduled queries, documents, the Slack review threads, services, recurring tasks, failover to another model, handing coding to smaller sessions, time limits, program manager lanes, checks that may only run a few at once, developer models, starting on the cheaper model, reviewer models, the conflict model, merge queue checks, checks on the forge, the batch pull request, slot routing, effort, model versions, install steps, environments, how a landed change is told to be live (`release.go`), failing test names, path checks, team mode, finding and creating a configuration, its schema, and refusing role writes to settings that belong to the operator. The shipped bundle is in the folder beside them. None of these was read for this description.
+The other source files in the folder each handle one section or one setting: accounts, operators, MCP servers and tools, scheduled queries, documents, the Slack review threads, services, recurring tasks, failover to another model, handing coding to smaller sessions, time limits, program manager lanes, checks that may only run a few at once, developer models, starting on the cheaper model, reviewer models, the conflict model, merge queue checks, checks on the forge, the batch pull request, slot routing, effort, model versions, install steps, environments, failing test names, path checks, team mode, finding and creating a configuration, its schema, and refusing role writes to settings that belong to the operator. The shipped bundle is in the folder beside them. None of these was read for this description.
 
 ## How to test it
 

@@ -236,13 +236,11 @@ func holdHandedBack(stoppages Stoppages, reasons map[string]backlog.Hold, runs [
 	}
 }
 
-// latestStop is the stop an item stands at, where the decision standing last
-// about any of its runs is a stop, read with the item's runs beside its triage
-// record.
-type latestStop func(workItemID string, runs []runstate.State) (runstate.TriageDecision, bool)
+// latestStop is the stop an item's triage record stands at, where the decision
+// recorded last about any of its runs is a stop.
+type latestStop func(workItemID string) (runstate.TriageDecision, bool)
 
-// standingStops asks the same reading for the stop an item stands at, through
-// the one reading of decisions (runstate.StandingAboutItemIn).
+// standingStops asks the same reading for the stop an item stands at.
 // A record that cannot be read holds nothing here: which item a stop
 // superseded it with is unknown, and every other hold on the item is still read
 // and still says what it could not.
@@ -250,13 +248,12 @@ func standingStops(decided standing) latestStop {
 	if decided == nil {
 		return nil
 	}
-	return func(workItemID string, runs []runstate.State) (runstate.TriageDecision, bool) {
+	return func(workItemID string) (runstate.TriageDecision, bool) {
 		counters, problem := decided(workItemID)
 		if problem != "" {
 			return runstate.TriageDecision{}, false
 		}
-		standing, found := runstate.LatestStanding(runstate.StandingAboutItemIn(workItemID, runs, counters, time.Now()))
-		latest := standing.TriageDecision()
+		latest, found := counters.LatestDecision()
 		if !found || latest.Decision != runstate.TriageDecisionStop {
 			return runstate.TriageDecision{}, false
 		}
@@ -274,19 +271,15 @@ func (read standing) of(workItemID string, run runstate.State) decidedStanding {
 	if problem == "" && counters.WorkItemID != "" && counters.WorkItemID != workItemID {
 		problem = fmt.Sprintf("the triage record belongs to %s rather than %s", counters.WorkItemID, workItemID)
 	}
-	// The docket asks the same shared rule of the same run, through the one
-	// reading of decisions: the run's own record first, then the item's.
-	decision, found := runstate.StandingAboutRunIn(run, counters, time.Now())
-	standing := decision.Rule
+	// The docket asks the same shared rule of the same run and ledger.
+	standing := counters.StandingOf(run)
 	reading := decidedStanding{carryOut: triage.AwaitingCarryOut(standing), parked: triage.WaitingOnParking(standing), namedEpics: triage.WaitingOnNamedEpics(standing), decided: standing.Decided, carriedOut: standing.CarriedOut, problem: problem}
 	// A refusal of a repair since carried out is about a decision that no
 	// longer stands over the run, so it does not hold the later stop.
-	// The refusal is judged against the decision the one reading found, so one
-	// recorded about a decision since replaced on either record does not stand.
-	if refused, refusedFound := counters.RefusedCarryOutAbout(run.RunID, decision.TriageDecision(), found); refusedFound && !standing.CarriedOut {
+	if refused, found := counters.RefusedCarryOut(run.RunID); found && !standing.CarriedOut {
 		reading.refused = &refused
 	}
-	if decision := decision.TriageDecision(); found && problem == "" {
+	if decision, found := counters.DecisionOf(run.RunID); found && problem == "" {
 		reading.rerun = decision.Decision == runstate.TriageDecisionRerun
 		reading.decidedAt = decision.DecidedAt
 		reading.waits = decision.Decision == runstate.TriageDecisionWait
@@ -871,15 +864,6 @@ func heldReasons(runs []runstate.State, escalated []runstate.Escalation, decided
 func stoppageHold(run, latest runstate.State, decided standing, found triage.Found) backlog.Hold {
 	preserved := found.Holds()
 	if run.IntegrationStop != nil && StoppageMover(run, &found, false) == MoverHarness {
-		// A request to finish the merge that the harness set aside answers the stop
-		// as the docket's next mover says it does (triage.Entry.renderNextMover):
-		// the resume is the request it declined, so the hold names nobody to resume
-		// it and gives the same reason. It still holds the item, so nothing pulls it
-		// fresh beside the item that carries its work, and it is decided because
-		// nothing about it is the development manager's to decide.
-		if why, setAside := run.FinishMergeSetAside(); setAside && !run.IntegrationStop.HarnessResumes() {
-			return backlog.Hold{Reason: setAsideIntegration(run, why), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
-		}
 		return backlog.Hold{Reason: stoppedIntegration(run, found, preserved), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
 	}
 	reading := decided.of(run.WorkItemID, run).carriedOutBy(run, latest)
@@ -947,9 +931,8 @@ func holdDecisions(held map[string]backlog.Hold, runs []runstate.State, escalate
 		var hold backlog.Hold
 		var referenceProblem string
 		found := false
-		for _, standing := range runstate.StandingAboutItemIn(workItemID, runs, counters, time.Now()) {
-			decision := standing.TriageDecision()
-			candidate, problem := decisionHold(workItemID, decision, standing.Rule, counters, byRun, latest[workItemID], decided, look)
+		for _, decision := range counters.Decisions {
+			candidate, problem := decisionHold(workItemID, decision, counters, byRun, latest[workItemID], decided, look)
 			if candidate.Reason == "" || (found && (decision.DecidedAt.Before(selected.DecidedAt) ||
 				(decision.DecidedAt.Equal(selected.DecidedAt) && decision.RunID >= selected.RunID))) {
 				continue
@@ -968,19 +951,20 @@ func holdDecisions(held map[string]backlog.Hold, runs []runstate.State, escalate
 	}
 }
 
-// decisionHold is the hold one decision standing about one of the item's runs
-// places, read by the one reading of decisions (runstate.StandingAboutItemIn),
-// which gives only the decision that stands about each run: an earlier decision
-// another one superseded is never asked about. rule is that decision in the
-// shape the shared carry-out rule reads.
-func decisionHold(workItemID string, decision runstate.TriageDecision, rule triage.Standing, counters runstate.TriageCounters, byRun map[string]runstate.State, latest runstate.State, decided standing, look Look) (backlog.Hold, string) {
-	_, refused := counters.RefusedCarryOutAbout(decision.RunID, decision, true)
-	// A repair carried out on its run holds nothing: what stands after it is
-	// the run's later stop, which the stoppage holds read afresh.
-	if _, recorded := byRun[decision.RunID]; recorded && rule.CarriedOut {
+func decisionHold(workItemID string, decision runstate.TriageDecision, counters runstate.TriageCounters, byRun map[string]runstate.State, latest runstate.State, decided standing, look Look) (backlog.Hold, string) {
+	// An earlier decision about this run may still be in the record. It cannot
+	// hold the item after another decision supersedes it, even if the run is
+	// missing and its reference would otherwise be reported as unresolved.
+	if current, found := counters.DecisionOf(decision.RunID); found && current != decision {
 		return backlog.Hold{}, ""
 	}
-	if !decision.Spends() || (decision.Decision == runstate.TriageDecisionRepair && !rule.GrantOutstanding && !refused) {
+	_, refused := counters.RefusedCarryOut(decision.RunID)
+	// A repair carried out on its run holds nothing: what stands after it is
+	// the run's later stop, which the stoppage holds read afresh.
+	if run, recorded := byRun[decision.RunID]; recorded && counters.StandingOf(run).CarriedOut {
+		return backlog.Hold{}, ""
+	}
+	if !decision.Spends() || (decision.Decision == runstate.TriageDecisionRepair && !counters.GrantOutstanding() && !refused) {
 		return backlog.Hold{}, ""
 	}
 	run, recorded := byRun[decision.RunID]
@@ -997,7 +981,7 @@ func decisionHold(workItemID string, decision runstate.TriageDecision, rule tria
 	default:
 		// A re-run is carried out by starting a newer run; a repair continues
 		// its named run, and a re-arm settles that run's publication instead.
-		if !run.Status.Terminal() || (!triage.DecisionStands(rule) && !refused) ||
+		if !run.Status.Terminal() || (!triage.DecisionStands(counters.StandingOf(run)) && !refused) ||
 			(decision.Decision == runstate.TriageDecisionRerun && latest.RunID != run.RunID && !latest.StartedAt.Before(decision.DecidedAt)) ||
 			(decision.Decision == runstate.TriageDecisionRearm && mergeConfirmed(run)) {
 			return backlog.Hold{}, ""
@@ -1051,7 +1035,7 @@ func supersededHolds(runs []runstate.State, stopped latestStop, look Look) map[s
 		if run.Status != runstate.StatusCancelled || strings.TrimSpace(run.Blocker) != "" {
 			continue
 		}
-		decision, found := stopped(workItemID, runs)
+		decision, found := stopped(workItemID)
 		if !found || decision.RunID != run.RunID {
 			continue
 		}
@@ -1134,10 +1118,7 @@ func UnlandedAccount(run runstate.State) string {
 // reading the hold above takes and the docket's next mover says
 // (triage.Entry.renderNextMover), as a token rather than a sentence, so a
 // surface that has to weigh a stoppage by who moves next — the channel's
-// severity among them — asks it here instead of deriving it again. A request
-// to finish the merge that the harness set aside still reads as the harness's
-// here, since nothing about it is the development manager's; the hold and the
-// docket's next mover then both say nobody is to resume the run, and why.
+// severity among them — asks it here instead of deriving it again.
 //
 // found is what the repository held of the run's change, and nil where nothing
 // looked, which answers from the run's own removal flag.
@@ -1308,18 +1289,6 @@ func stoppedIntegration(run runstate.State, found triage.Found, preserved bool) 
 	default:
 		return account + " (" + whatWasFound(found) + ")"
 	}
-}
-
-// setAsideIntegration says why an item is held whose approved change the
-// environment stopped and whose request to finish its merge the harness set
-// aside because it no longer applies: nobody is to resume the run, and why,
-// in the reason written onto the request, the one the docket entry gives. The
-// fact that decides what anybody does comes first, for the reason
-// stoppedIntegration's account is ordered as it is.
-func setAsideIntegration(run runstate.State, why string) string {
-	return fmt.Sprintf(
-		"run %s stopped on it with its change approved, and the request to finish its merge was set aside because it no longer applies, so the run is not to be resumed and nobody needs to do anything: %s",
-		run.RunID, strings.TrimSuffix(strings.TrimSpace(why), "."))
 }
 
 // continuedStoppage says why an item whose stopped run left nothing behind is
