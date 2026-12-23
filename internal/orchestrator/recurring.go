@@ -742,6 +742,12 @@ type RecurringDue struct {
 	Instance     bool
 	LastFired    time.Time
 	ScheduleNote string
+	// Owed marks a task whose last firing a restart onto a new build stopped
+	// part-way, so it is due again at once and taken ahead of every pass that
+	// was not cut off (Trigger.candidates), and OwedSince is when that firing was
+	// stopped and settled as owed.
+	Owed      bool
+	OwedSince time.Time
 }
 
 // key is what a miss is recorded once under: the task, or the instance and the
@@ -811,6 +817,9 @@ func (t Trigger) adopted(ctx context.Context, finder recurringFinder, name strin
 
 func scheduleEvidence(due *RecurringDue, claim runstate.SweepClaim) {
 	due.LastFired = claim.FiredAt
+	if claim.Owed {
+		due.Owed, due.OwedSince = true, claim.UpdatedAt
+	}
 	if claim.Every != due.Every || claim.CadenceAt.IsZero() {
 		due.At = time.Time{}
 		due.ScheduleNote = "schedule adoption timing is unavailable; the age of the last firing does not establish overdue time under the current schedule"
@@ -1696,7 +1705,11 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 					merged.Status = sweep.StatusMore
 					fired.Truncated = true
 				}
-				problems = append(problems, describeRestartStop(name, task.Role, turn+1, drained, merged != nil))
+				stoppedAt := drained.At
+				if stoppedAt.IsZero() {
+					stoppedAt = t.now()
+				}
+				problems = append(problems, describeRestartStop(name, task.Role, turn+1, drained, merged != nil, recorded.StartedAt, stoppedAt))
 				break
 			}
 			if recorded.Turns == 0 && errors.Is(err, runstate.ErrConversationHeld) && f.trigger.Valid() {
@@ -2438,12 +2451,39 @@ func describeFailedTurn(name string, role domain.AgentRole, turn int, err error)
 }
 
 // describeRestartStop is the record's account of a pass the watch session
-// stopped part-way to restart into a build deployed over it, after waiting for
-// it as long as its drain bound allows.
-func describeRestartStop(name string, role domain.AgentRole, turn int, drained RedeployDrain, kept bool) string {
-	stopped := fmt.Sprintf(
-		"the watch session stopped turn %d of the recurring task %s part-way to restart into the build deployed over it, after waiting %s for the pass to finish; a restart is not a failure of the pass",
-		turn, name, drained.Bound)
+// stopped part-way to restart into a build deployed over it, or because the
+// process carrying it was asked to stop. It says how long the pass had run,
+// from its start to the stop, and how long the session had waited for it, from
+// the later of the pass's start and the moment the session began waiting to
+// restart: a pass started after the drain began was waited for only from its
+// own start, and the drain's bound is neither figure. A pass that started after
+// the bound had already run out says so, because that is a pass the session
+// should not have started.
+func describeRestartStop(name string, role domain.AgentRole, turn int, drained RedeployDrain, kept bool, started, stoppedAt time.Time) string {
+	ran := max(stoppedAt.Sub(started), 0).Round(time.Second)
+	var stopped string
+	if drained.Signal != "" {
+		stopped = fmt.Sprintf(
+			"the process carrying the watch session was asked to stop (%s), so it stopped turn %d of the recurring task %s part-way at %s, after the pass had run %s since %s; a restart is not a failure of the pass",
+			drained.Signal, turn, name, runstate.LocalStamp(stoppedAt), ran, runstate.LocalStamp(started))
+	} else {
+		waitedFrom := started
+		if drained.Since.After(waitedFrom) {
+			waitedFrom = drained.Since
+		}
+		waited := max(stoppedAt.Sub(waitedFrom), 0).Round(time.Second)
+		stopped = fmt.Sprintf(
+			"the watch session stopped turn %d of the recurring task %s part-way at %s to restart into the build deployed over it; the pass had run %s since %s, and the session had waited %s for it, since %s",
+			turn, name, runstate.LocalStamp(stoppedAt), ran, runstate.LocalStamp(started), waited, runstate.LocalStamp(waitedFrom))
+		if !drained.Since.IsZero() && drained.Bound > 0 {
+			if end := drained.Since.Add(drained.Bound); !started.Before(end) {
+				stopped += fmt.Sprintf(", having started after the session's limit of %s for the restart had already run out at %s", drained.Bound, runstate.LocalStamp(end))
+			} else {
+				stopped += fmt.Sprintf(", under the session's limit of %s for the restart, which ran out at %s", drained.Bound, runstate.LocalStamp(end))
+			}
+		}
+		stopped += "; a restart is not a failure of the pass"
+	}
 	if kept {
 		return stopped + fmt.Sprintf(", so it keeps the account its earlier turns gave, recorded as partial, and is tried again once the new build is running: what turn %d found is only in the %s's conversation, and its saved writes, reports and admissions stand", turn, role)
 	}

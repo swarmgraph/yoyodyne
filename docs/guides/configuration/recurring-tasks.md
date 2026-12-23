@@ -459,13 +459,18 @@ task fired nothing in all of them. A session waiting out a redeploy goes on
 firing its tasks on their cadence for as long as it still hosts a run, because
 the [drain](watching-and-waiting.md#watching-instead-of-draining) is about the runs it hosts and not
 about the schedule. Once it hosts none it starts no new pass — the session that
-comes back takes it at its first pull, since the cadence is claimed durably —
-and it waits for a pass still taking its turns before it restarts, until the
+comes back takes it at its first pull, since the cadence is claimed durably.
+Nor does it start one with the bound less than one poll away, or past it,
+because a pass begun then would only be cut off part-way; past the bound,
+passes go on firing only while the restart waits on a promotion, a document
+landing run or a merge queue candidate's check. It waits for a pass still taking its turns before it restarts, until the
 drain bound: a session restarting past the bound stops every pass still taking
 its turns, and none is recorded as failed. One that an earlier turn gave its
 account keeps it as partial, one with no account yet is recorded as a missed
 pass, and either way the task is due again at once, so the session that comes
-back tries the pass again at its first pull.
+back tries the pass again at its first pull, ahead of every pass that was not
+cut off. The record says how long the pass had run and how long the session
+waited for it.
 
 **A task that goes a whole interval unfired is recorded as missed, with what
 kept it.** A task is missed once it is a whole interval past the time it fell

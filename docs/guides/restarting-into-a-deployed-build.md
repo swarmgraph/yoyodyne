@@ -46,7 +46,14 @@ still polls, still pulls ready work into any free seat, still puts stopped work
 in front of the development manager, and still fires every recurring task as
 its cadence comes due for as long as it hosts a run. Once it hosts none it
 starts no new pass, since a pass begun then would only hold the restart; the
-session that comes back takes it. The one thing it declines is a pull made with the bound less
+session that comes back takes it. Nor does it start a pass with the bound less
+than one poll away, or past the bound, which is the test a pull into a free
+seat meets: a pass begun then would only be cut off part-way by the restart.
+The one exception is the same as for a free seat: past the bound, while the
+restart waits on a promotion, a document landing run or a merge queue
+candidate's check, which nothing started then can make longer, passes go on
+firing. The session says once, in the watch log, that it has stopped starting
+passes, and the restart's record says so too. The one thing it declines is a pull made with the bound less
 than one poll away, which would start a run only to stop it — a development
 manager's decision it would otherwise carry out included, which the session
 that comes back carries out instead; that pull is skipped, and the skip is said in the watch log and in `yoyo status` — which
@@ -131,7 +138,7 @@ below say:
   cannot describe, so the session waits it out past the bound and restarts
   after it. The wait is the session's ordinary loop and not a silence — the
   pull is still opened every poll and every recurring task still fires on its
-  cadence. Because the restart is not coming sooner whatever else is stopped,
+  cadence, because nothing started then makes the restart later. Because the restart is not coming sooner whatever else is stopped,
   the session goes on filling its free developer slots meanwhile, decided
   repairs and continuations first as ever, and leaves each run at its developer
   attempt going, the ones it starts then included; a run at its checks or its
@@ -186,7 +193,9 @@ below say:
   and the next look stops it there. A stage that has already finished
   gets up to a minute's grace to record its verdict and move the run on to its
   review or a repair; the next look stops it there. This brief wait uses the
-  ordinary loop too, so pulls and recurring tasks continue.
+  ordinary loop too, so pulls continue; no new recurring pass starts past the
+  bound while only a run's own check is waited for, because one begun then
+  would be cut off when the check ends.
 
   While the restart waits for a merge queue candidate's check (next point),
   new work goes on starting as usual: the old build pulls ready work into its
@@ -277,10 +286,13 @@ below say:
   landing budget allows hours a check, which is exactly the wait the bound
   refuses.
 - A recurring pass falling due during the drain is not skipped. One due while
-  the session still hosts a run — a promotion or a check stage waited out
-  included — is made then, and one due once it hosts none is made by the
-  session that comes back at its first pull, because the cadence is claimed
-  durably and the restart takes a minute. A pass already taking its turns is
+  the session still hosts a run, with the bound more than one poll away, is
+  made then, and so is one due past the bound while a promotion, a document
+  landing run or a merge queue candidate's check is waited out. One due once it
+  hosts none, or with the bound less than a poll away, or past the bound while
+  only a run's own check is waited out, is made by the session that comes back
+  at its first pull, because the cadence is claimed durably and the restart
+  takes a minute. A pass already taking its turns is
   waited out like a run until the bound, and past it for as long as a
   document landing run it started is going. A pass still
   taking its turns when the session restarts past the bound is stopped rather
@@ -291,8 +303,21 @@ below say:
   part-way for a restart into a new build, the pass does not count toward the
   repeated-failure finding, a program manager's event cursor stays where it
   was, and the task is due again at once, so the session that comes back tries
-  the pass again at its first pull rather than a whole interval later, telling
-  it of any writes the stopped pass already saved.
+  the pass again at its first pull rather than a whole interval later, ahead
+  of every pass that was not cut off, its role's conversation included, telling
+  it of any writes the stopped pass already saved. The pass's record says when
+  the restart stopped it, how long the pass had run, and how long the session
+  had waited for it, counted from the later of the pass's own start and the
+  moment the session began winding down; a pass that started after the bound
+  had run out says so. The restart's own line names every pass it stopped.
+- A restart that comes after its bound says, on its last line and in the
+  schedule's account, at what time it came, how long after the bound, and what
+  it waited for: runs at their promotion, document landing runs, a merge queue
+  candidate's checks, a check running in a run, passes recording that they
+  were stopped, and stopped runs recording where they got to. Where none of
+  those was recorded, it says the delay is not the restart's ordinary timing
+  and is worth looking into, so a reader can tell a restart that waited on
+  purpose from one held by a fault.
 - A run the bound stops **before it recorded anything a continuation could pick
   up** — at its checks or its review with no developer session, or at a step
   nothing can re-enter (a developer attempt with no session is not one of

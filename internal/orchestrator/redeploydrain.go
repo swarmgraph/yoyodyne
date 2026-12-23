@@ -42,8 +42,13 @@ import (
 // what the run records about the stop — when, how long the session drained,
 // which session — travels on it.
 type RedeployDrain struct {
-	At        time.Time
-	Bound     time.Duration
+	At    time.Time
+	Bound time.Duration
+	// Since is when the session found the build to move onto and began waiting
+	// to restart, where the stop says. A recurring pass stopped for the restart
+	// reads it to say how long the session waited for that pass, which is from
+	// the later of this and the pass's own start (describeRestartStop).
+	Since     time.Time
 	SessionID string
 	// WaitedFor is the check the session let finish before the run stopped,
 	// where it asked the run to stop before its next check (checkYield) rather
