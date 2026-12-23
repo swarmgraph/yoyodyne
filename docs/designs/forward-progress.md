@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 6ec169fdf143d7cf9e29210fe04e41813f74776c
+checked_at: 5896456cc2d125d5963038c8bc5f075b32ba7f26
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T10:05:49.723118Z
-    reason: 'The fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178) landed at 092edd44 and replaced the GitHub-checks cause with two causes: a pull still running, and a free slot the scheduler has not reported. This writes the approved amendment and answers the reviewer''s report-76242191bfc8a9aea75abd9b4f0d5c14. Only this section changes.'
+    at: 2026-12-23T15:29:55.655928Z
+    reason: 'Rules on the open question in yoyodyne-ifd.428.99.6.2 (working out when each management role is unavailable): while epic mode is on, passes start on events, so the overdue test counts from the oldest event owed to the role since its last completed pass, not from the last pass. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-19T10:05:49.723118Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6434, for document-6434.1 under the automatic approval policy
+    at: 2026-12-23T15:29:55.655928Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6781, for document-6781.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -206,11 +206,17 @@ These hold for every part that recovers runs: the list of stopped runs, the reco
 
 The harness decides this from its own records, with no model. The development manager is unavailable while any of these is true:
 
-- her scheduled pass has not completed for twice its scheduled interval, and for at least one hour;
+- her pass is overdue, as the next paragraphs say;
 - every provider endpoint her conversation may use cannot be used, by the provider's usage limit, an exhausted endpoint or a lapsed login;
-- her last three scheduled passes each ended without completing.
+- her last three passes, scheduled or started by an event, each ended without completing.
 
-She is available again when one of her passes completes. Whether she is unavailable, since when and why is shown on `yoyo status` and on the dashboard.
+While epic mode is off, her pass is overdue when her scheduled pass has not completed for twice its scheduled interval, and for at least one hour.
+
+While epic mode is on, the Lead Product Manager's, the development manager's and the architect's passes are started by events of the named epics rather than by the clock, so the time since the last pass says nothing about whether the role is answering. Their pass is then overdue when an event owed to the role, as the read model lists the events owed (`readmodel.EpicWakeEvents`), was recorded after the role's last completed pass and has waited twice the role's scheduled interval, and at least one hour, with no pass of the role completing since. The clock starts at the oldest such event. A role with no event owed to it is not overdue, however long ago its last pass was. A role whose task is turned off has no pass an event can start, so an event owed to it makes it overdue like any other. The program manager's passes stay on the clock while epic mode is on, so the program manager is read as when epic mode is off.
+
+A role is available again when one of its passes completes, whether the clock or an event started it. Whether each role is unavailable, since when in the operator's local time with the zone named, and for which of the three reasons in plain words, is shown on `yoyo status`, on the dashboard, and by `health.observe`.
+
+Two other readings were rejected. Counting from the last completed pass, as when epic mode is off, would mark a role unavailable whenever no event arrived for two intervals, and would let the harness act on the development manager's behalf while nothing was waiting on her. Dropping the overdue reason while epic mode is on would leave a role that never answers its events counted as available, because the three-pass reason only sees passes that start.
 
 The same test applies to the other management roles and is shown for each. Only the development manager's unavailability lets the harness act on its own, because only her decisions keep runs moving. The Lead Product Manager's or the architect's unavailability leaves their follow-ups to lapse and escalate as [follow-ups](follow-ups.md) says.
 

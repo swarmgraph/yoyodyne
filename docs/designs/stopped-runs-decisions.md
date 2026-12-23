@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: bbf766774ff835518c694adc68e1e52814b343dc
+checked_at: 7945946d30307615c129fc2a919768185f9d2f36
 built: proposed
 parent: stopped-runs-design
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T14:40:20.468675Z
-    reason: 'Amendment 84c45495 from the developer on yoyodyne-ifd.428.99.4.3: TestAnEntryIsClosedWithItsItem also expects a count of decided entries for a run that finding its item closed settles for good, and it failed on GitHub for that reason. Point 4 now allows that count to move in any test where a run is settled for good, by the number of such runs, with a comment, naming the three tests known today; every assertion about work still stays unchanged.'
+    at: 2026-12-23T16:06:22.356903Z
+    reason: 'The developer on part 5 of slice 3 (run c52db5e6) asked what happens to six stops whose decision is only in the old log and two stops found only through their old line. The old logs are now read only for what a run record cannot say: finding a stop with no mark, the time and counters old decisions are joined by, and a decision the record lacks. Everything else about a stop the record keeps comes from the record. Done condition 1 of the item is narrowed to match.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-23T14:40:20.468675Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6770, for document-6770.1 under the automatic approval policy
+    at: 2026-12-23T16:06:22.356903Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6787, for document-6787.1 under the automatic approval policy
 ---
 # Stopped-run decisions
 
@@ -122,16 +122,26 @@ Rejected (December 23, 2026, from the developer's proposal 84c45495 on the same 
 
 ## 7. The last small step
 
-Once nothing is read from the old stop lines and decisions of runs with a run record, the reading of them stops (point 3 of retiring the two logs). It is below the size floor for a work item, so the development manager places it in this slice or the next piece.
+Ruled December 23, 2026, for part 5 of slice 3, yoyodyne-ifd.428.99.4.4, on the question run c52db5e6 raised, read at main 7945946d in `internal/runstate/docketstops.go` (`stopOfLine`, `runStopEntries`, `stopEntryOf`) and against section 3, point 6 above. In this product, six stops listed from their run records have their decision only in `docket-closed.jsonl`, and two stops carrying no mark are on the list only through their line in `docket.jsonl`. Stopping every read of the old logs would bring the first six back to her as undecided and drop the other two while nobody has decided them. Both break the autonomy goal, so the old logs are read only for what a run record cannot say, and for nothing else:
 
-**A later decision in the old logs about a run settled for good is not read** (December 23, 2026, from the developer's report eb20d385 on yoyodyne-ifd.428.99.4.3). Until that reading stops, a role's decision kept in the old logs and made after the harness's closure on the run's record is read over that closure only while the run index still names the run. Once the run is settled for good under section 6, point 2, it leaves the index, and nothing reads such a decision again. That is accepted, not mended, for two reasons:
+1. **A stop the record keeps is listed from the record.** Every kind of entry for a stop the record keeps is built from the record, as an unstarted run and an escalation already are, including a stopped run that has a line. Where the stop has a line, the line gives only what the record cannot: the time it was written, which old decisions are joined by, and the item's counters as they were read then. Its account of the stop (failure, check, findings, summary, blocker) is not read. Where the record and the line disagree, the entry says what the record says. Where the record cannot give a valid entry, the stop is listed as `stopEntry` builds it from the record, never from the line.
+2. **A line still finds a stop that carries no mark.** A stop written before marks existed is found only through its line, as point 4 of [how the list finds a stopped run](stopped-runs-list.md#how-the-list-finds-a-stopped-run) says, and the line keeps finding it. No mark is added afterwards, because no part of a recorded stop changes after it is written.
+3. **An old decision is read only where the record has none.** A decision or closure in `docket-closed.jsonl` for a stop is read only where the run record carries no decision and no harness closure for that same stop, as section 3, point 6 says. Where the record carries one, the record's stands and the old line is not read for that stop.
+4. **Lines the record cannot stand for are read as today.** These are a line about no stop the record keeps (`stopOfLine` gives -1: a stop from before stops were kept, a merge queue set-aside, a change landed with environments still to check), the four kinds that keep their lines under [retiring the two logs](stopped-runs-list.md#retiring-the-two-logs), and a run with no run record.
+5. **Nothing is deleted, rewritten or copied.** Neither log is changed. Nothing is copied from them onto a run record. No new line about a stop of a run with a run record is written, so the set of old lines this section reads is fixed and only gets smaller as its entries are settled for good.
+
+This narrows done condition 1 of yoyodyne-ifd.428.99.4.4: the lines are no longer read for what the record says, and they are read for the three things above. The comments in `internal/runstate/stopdecisionrecord.go` that say a later role decision is read over the harness's closure (the closing of entries, and `laterRoleDecision`) are reworded in the same change, to say this holds only while the run index names the run.
+
+**A later decision in the old logs about a run settled for good is not read** (December 23, 2026, from the developer's report eb20d385 on yoyodyne-ifd.428.99.4.3). A role's decision kept in the old logs and made after the harness's closure on the run's record is read over that closure only while the run index still names the run. Once the run is settled for good under section 6, point 2, it leaves the index, and nothing reads such a decision again. That is accepted, not mended, for two reasons:
 
 - Every way a run is settled for good is the harness's closure of work that has already ended: a merge confirmed, the change landed by the merge queue, the item found closed, or a stop settled after a stall the harness continued. A decision made after that has nothing left to act on. A repair or rerun carried out on it would be refused as no longer applying.
 - Only decisions written to the old logs in the stretch between the build that moved the harness's closures onto run records and the build that moved the development manager's decisions there can be affected. No new decision can fall into the gap.
 
-Reading those decisions back would mean reading every run's record, which the narrowing of section 6 exists to stop. It could also bring back a stop nobody can act on. No test expects such a decision to put a settled run back on the list. When the reading of the old logs stops, the comments in `internal/runstate/stopdecisionrecord.go` that say a later role decision is read over the harness's closure (the closing of entries, and `laterRoleDecision`) are reworded in the same change, to say this holds only while the index names the run.
+Reading those decisions back would mean reading every run's record, which the narrowing of section 6 exists to stop. It could also bring back a stop nobody can act on.
 
-Rejected: putting a run back in the index when the old logs hold a role decision later than its closure, because finding one means reading the logs for every run settled for good on every pass; and carrying such a decision out, because the work it answers has already ended.
+Tests this part names: a stop with a line whose failure, check or findings differ from the record is listed with the record's; that stop's decision in `docket-closed.jsonl` still settles it where the record carries none, and is not read where the record carries one; a stop with no mark and a line is still listed; each kind that keeps its line, a line about no stop the record keeps, and a run with no record are listed from the line as before; neither log's bytes change across a listing; and no test expects a later decision kept in the old logs to put a run settled for good back on the list.
+
+Rejected: copying the old decisions onto the run records once and then stopping every read, because it is a second writer of decisions that no role made through the recording function, a copy left half done by a crash is a second account that disagrees with the first, and it cannot help the stops that carry no mark; stopping every read and accepting what comes back or drops off, because six decided stops would return to her as undecided and two undecided stops would leave her list unsettled; putting a run back in the index when the old logs hold a role decision later than its closure, because finding one means reading the logs for every run settled for good on every pass; and carrying such a decision out, because the work it answers has already ended.
 
 ## Tests this slice names
 
