@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 9cdf73163738813baadc3b5511482a1f0225f9d1
+checked_at: b174bebef8dbfa87cd6f3d7d170be1475550c27d
 built: partly built
 parent: epic-mode
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T18:50:46.272646Z
-    reason: 'Configured intake reading in epic mode (yoyodyne-ifd.435.110) is built: approved amendment def2533a and the reviewer''s report 03eb018f. Drops item 4 of the unbuilt list, rule 10''s not built note, the table note, the section 9 not built mark, piece F and the reviewer line''s condition; names the code. Checked against the build''s candidate commit 49ddbadd, whose change to internal/maystart/maystart.go now allows the reading and whose internal/readmodel/epicwake.go starts her pass for an intake question.'
+    at: 2026-12-23T04:21:48.755372Z
+    reason: 'The fix to which epic questions reach the operator directly (yoyodyne-dx0i5) landed on main as 630e6745: a question about a finding that did not join, and one about an outside item that could hold up a member, are no longer sent to him directly, and an answered question is noted in its thread (internal/slack/epicanswers.go, internal/epicjoin/finding.go). Section 5 still said both went to him directly. This says what the code does, at main b174bebe.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-22T18:50:46.272646Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6615, for document-6615.1 under the automatic approval policy
+    at: 2026-12-23T04:21:48.755372Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6675, for document-6675.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -221,7 +221,7 @@ A new piece joins an open epic without the operator only when all of these hold:
 3. A reviewer session that wrote none of it, and made none of what it came from, was given the copied description, the removed items with his words, the piece's title, description and acceptance criteria, and the text of what it came from, and answered that the piece asks only for what those already ask, and nothing he took out.
 4. Fewer than twelve pieces have joined that naming. Twelve is held in code and nothing raises it; a removed piece still counts; his adds never count.
 
-An item that already exists never joins by a role's act or a judgment. Answered outside or cannot tell, or past twelve, a piece does not join, starts nothing, and is a question about scope (piece 11), except a finding or a build piece, which ask the operator directly. Each judgment is reserved before it is made.
+An item that already exists never joins by a role's act or a judgment. Answered outside or cannot tell, or past twelve, a piece does not join, starts nothing, and is a question about scope (piece 11), except a finding or a build piece, which put one question to the operator as the finding's subsection below says. Each judgment is reserved before it is made.
 
 ### A piece split from a member
 
@@ -233,7 +233,7 @@ From every member, joined piece and the epic's own item, follow two kinds of tra
 
 - `yoyo epic start` and `yoyo epic add` are refused while one exists, naming each with the member and the link and one command adding them all.
 - While epic mode is on, every path by which the harness writes a link for a role refuses one that would make an item in the epic wait on, or hold, an open item outside it, naming the member, item and link and the add command. A decided proposal carrying such a link is refused whole, whoever decided it. A new piece made by one of the five acts is created with its link and joins or not in that act.
-- A link that stands anyway (from before the rule, written by a person, or an item opened again) is found on every scheduler pass and filed once as a question to the Lead Product Manager with the add command, its identifier written into the progress entry first, shown on status and sent once to the operator as information. It never joins on its own.
+- A link that stands anyway (from before the rule, written by a person, or an item opened again) is found on every scheduler pass and filed once as a question to the Lead Product Manager with the add command, its identifier written into the progress entry first, and shown on status. It waits on her first, so it is said in its item's thread and never sent to the operator directly. It never joins on its own.
 - The harness never removes a link and never refuses the operator's own commands. Where the links cannot be read, the start, add, link or proposal is refused and the pass files nothing.
 - **Items the harness files for a failing target branch**, recorded as such when filed, start while epic mode is on, outside every epic and ahead of members, join nothing, file no question, and the member's link to them is allowed. An item a role files or links is judged by the rules above whatever it says.
 
@@ -243,11 +243,13 @@ A joined piece starts a developer only on text judged inside. The code that star
 
 ### A finding admitted while epic mode is on
 
-The Lead Product Manager's create action, admitting a report or a role's finding, may name one open epic in an optional field, refused with epic mode off or the epic not open. The finding is judged against that epic alone, by a session that is neither the finder's nor hers, given the description, each member's copied text, the removed items, the finding and what it came from. Judged inside and under twelve, it joins under the two locks with its digest kept, with no parent link to the epic's item. Otherwise, or where it reaches an open item outside the epic, the harness puts one question to the operator under "Needs your decision", offering the add command built from the identifiers (with any blocking items) and the remove command that keeps it out, its identifier written first. Nothing waits on his answer. An admission naming no epic is a suggestion and makes no call.
+The Lead Product Manager's create action, admitting a report or a role's finding, may name one open epic in an optional field, refused with epic mode off or the epic not open. The finding is judged against that epic alone, by a session that is neither the finder's nor hers, given the description, each member's copied text, the removed items, the finding and what it came from. Judged inside and under twelve, it joins under the two locks with its digest kept, with no parent link to the epic's item. Otherwise, or where it reaches an open item outside the epic, the harness puts one question to the operator under "Needs your decision", offering the add command built from the identifiers (with any blocking items) and the remove command that keeps it out, its identifier written first. Nothing waits on his answer, so the question is said in the finding's own thread and on the list the Lead Product Manager is handed, where his assistant reads it, and is never sent to him directly. An admission naming no epic is a suggestion and makes no call.
+
+**When a question is answered.** Once a question this section files is answered, its item's thread says so: the answer, any words given with it, who gave it and when. An add command, a remove command or the command that keeps an item out is recorded as the operator's whether he typed it or his assistant did for him, and the note says that rather than guessing which; the Lead Product Manager's handling of a question about an outside item is said as hers. This is `internal/slack/epicanswers.go`, built by the fix to which questions reach the operator directly (yoyodyne-dx0i5). Only a step that waits on his answer, such as a piece her answer named him for, which starts nothing until he answers, is sent to him directly, and status lists it as waiting on him.
 
 ### A build piece a member's design names
 
-Not built. The create action gains an optional field naming the open epic, the member, the document and the build piece as the document writes it. It is refused with epic mode off, a closed epic, a member not in the epic or taken out, a document not on the target branch, beside the finding or check field, and for a build piece already admitted, read from the progress entry where the new one is written before its judgment is reserved. The session, which is neither hers nor the document's writer's, is given what a finding's is, with the document at the commit recorded. Inside only where the item asks for what the build piece asks and no more, and that is already asked by the description or the member's text, because a role writes the design and it never widens the epic. Joining and the operator's question are as for a finding. It may wait on another piece of the same design that joined first; she admits a design's pieces in its order.
+Not built. The create action gains an optional field naming the open epic, the member, the document and the build piece as the document writes it. It is refused with epic mode off, a closed epic, a member not in the epic or taken out, a document not on the target branch, beside the finding or check field, and for a build piece already admitted, read from the progress entry where the new one is written before its judgment is reserved. The session, which is neither hers nor the document's writer's, is given what a finding's is, with the document at the commit recorded. Inside only where the item asks for what the build piece asks and no more, and that is already asked by the description or the member's text, because a role writes the design and it never widens the epic. Joining and the operator's question are as for a finding, so that question too is said in the item's thread and never sent to him directly. It may wait on another piece of the same design that joined first; she admits a design's pieces in its order.
 
 ## 6. The check of the whole epic: piece 10
 
