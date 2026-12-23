@@ -522,6 +522,14 @@ the built server, Playwright's results and any screenshot of a failure go to
 `$YOYODYNE_TEST_SCRATCH/dashboard-browser` where the harness sets that folder,
 and to a new temporary folder anywhere else.
 
+One file, `tests/onedashboard.spec.js`, opens the one dashboard's page
+(`internal/machinedash/assets`) rather than a factory's, and needs no sample:
+it serves the page's files from the checkout and answers its readings itself,
+so it can refuse a token or change the token it accepts as a restart would. It
+checks what the page says when it asks for a token on a first visit, after a
+token typed in is refused, and after a kept token stops working because the one
+dashboard restarted.
+
 The saved samples are short, and a list that never shortens looks fine with
 three rows, so the server also offers a `long` sample, built when it starts
 rather than saved (`internal/dashboard/fixtureserver/long.go`). It repeats the

@@ -5,6 +5,12 @@
 // the name a factory's own pages keep theirs under, so a factory's pages shown
 // here under /factories/<name>/, on this same address, find the token this
 // page was given and the operator signs in once.
+//
+// A token the dashboard refuses is removed and asked for again, and the form
+// says why, in words that differ from a first visit's: a token just typed in
+// was not the right one, while a token this browser kept was most likely made
+// by an earlier start, because the dashboard makes a new shared token each
+// time it starts (internal/machinedash/token.go).
 "use strict";
 (function () {
   var key = "yoyo-dashboard-token";
@@ -12,6 +18,9 @@
   // minutes on the document trees page, as /api/view says once it answers.
   var every = window.location.pathname === "/documents" ? 300000 : 30000;
   var timer = null;
+  // Whether the token in storage was typed into the form and has not yet been
+  // accepted, as opposed to kept from an earlier visit or an earlier reading.
+  var entered = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -24,9 +33,29 @@
 
   function say(text) { $("message").textContent = text; $("message").hidden = !text; }
 
-  function askToken() {
+  // The command the sign-in words name, shown as code.
+  var tokenCommand = "yoyo director dashboard token";
+
+  // askToken shows the sign-in form. refused is "" on a first visit, where the
+  // form's own words say what the token is; "entered" for a token just typed
+  // in, and "kept" for one this browser kept, each of which the dashboard
+  // refused and the note under the form's words explains.
+  function askToken(refused) {
+    var note = $("sign-in-note");
+    note.textContent = "";
+    if (refused === "entered") {
+      note.appendChild(document.createTextNode("That token was not accepted. Run "));
+      note.appendChild(el("code", tokenCommand));
+      note.appendChild(document.createTextNode(" and paste the whole line it prints below, or paste your own token exactly as you were given it."));
+    } else if (refused === "kept") {
+      note.appendChild(document.createTextNode("The token this browser kept from your last sign-in is no longer accepted. The dashboard makes a new token each time it starts, so it has most likely restarted since then. Run "));
+      note.appendChild(el("code", tokenCommand));
+      note.appendChild(document.createTextNode(" to print the new one, and paste it below."));
+    }
+    note.hidden = !refused;
     $("sign-in").hidden = false;
     say("");
+    if (refused) { $("token").focus(); }
   }
 
   function drawMenu(view) {
@@ -130,6 +159,7 @@
       drawBlocks(content, view.blocks);
     }
     if (view.refresh_seconds > 0) { every = view.refresh_seconds * 1000; }
+    entered = false;
     say("");
   }
 
@@ -138,16 +168,23 @@
     timer = window.setTimeout(load, every);
   }
 
+  // clear empties everything a reading drew, so an old reading is never shown.
+  function clear() {
+    ["menu", "this-page", "title", "notes", "content"].forEach(function (id) { $(id).textContent = ""; });
+  }
+
   function load() {
     timer = null;
     var token = window.localStorage.getItem(key);
-    if (!token) { askToken(); return; }
+    if (!token) { askToken(""); return; }
     var address = "/api/view?page=" + encodeURIComponent(window.location.pathname);
     fetch(address, { headers: { "Authorization": "Bearer " + token }, cache: "no-store" })
       .then(function (response) {
         if (response.status === 401) {
           window.localStorage.removeItem(key);
-          askToken();
+          clear();
+          askToken(entered ? "entered" : "kept");
+          entered = false;
           return null;
         }
         return response.json().then(function (body) {
@@ -157,8 +194,7 @@
       })
       .then(function (view) { if (view) { draw(view); again(); } })
       .catch(function (error) {
-        // Nothing earlier is left on the page: an old reading is never shown.
-        ["menu", "this-page", "notes", "content"].forEach(function (id) { $(id).textContent = ""; });
+        clear();
         say("This page could not be read: " + error.message);
         again();
       });
@@ -171,8 +207,10 @@
       var token = $("token").value.trim();
       if (!token) { return; }
       window.localStorage.setItem(key, token);
+      entered = true;
       $("token").value = "";
       $("sign-in").hidden = true;
+      $("sign-in-note").hidden = true;
       say("Reading every factory…");
       load();
     });
