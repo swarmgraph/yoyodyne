@@ -179,12 +179,18 @@ reads only what each log gained since; `yoyo start` makes these as well. The
 shared reading of the tracker every status reading is handed,
 `tracker-reading.json`, keeps each item's notes once and the ready items as
 identifiers of the items in its listing of every item. Whoever writes it also
-writes `tracker-reading.copy` beside it: the same reading in a form that takes
-about a tenth of the processor time to read, stamped with the file it was made
-from and kept only once it has been read back and found to give exactly the
-same reading. A reader takes the copy where its stamp is the reading's, and
-otherwise reads the reading itself, and within one process a reading that has
-not changed is read only once. Each `yoyo status` also
+writes `tracker-reading.copy` beside it: a summary of the same reading that
+leaves out no field, stamped with the file it was made from and kept only once
+it has been read back and found to give exactly the same reading. It holds the
+description, design, acceptance criteria and notes of every closed item as one
+block that is not decoded until a part of the status asks for one item's text,
+such as a bug filed within two days of a merge, or a piece of a named epic; an
+open item's text, a tenth of the whole, is read every time. A reader takes the
+summary where its stamp is the reading's. Otherwise it reads the reading
+itself and writes the summary again, and so does `yoyo start` as a new build
+starts, so the first status after an upgrade does not read the whole reading.
+Within one process a reading that has not changed is read only once. Each
+`yoyo status` also
 takes every run that has ended from one saved copy beside the run index,
 `runs/.ended-run-records.json`, holding each ended run's record without its
 long text, its price where a named epic's cost read it, and a stamp of each

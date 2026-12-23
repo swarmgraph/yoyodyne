@@ -1696,8 +1696,9 @@ const summariesWait = 2 * time.Minute
 // first readers after the upgrade, the dashboard, Slack, the passes and the
 // director among them, would wait for one of them to read the whole cost log
 // and every conversation log, and the first status would decode every run
-// record (readmodel.KeepSavedRuns). On a build whose summaries are current it
-// reads only what was appended since.
+// record (readmodel.KeepSavedRuns) and decode the whole saved tracker reading
+// (runstate.TrackerReadingStore.KeepSummary). On a build whose summaries are
+// current it reads only what was appended since.
 func (p *product) keepSummaries(log func(string, ...any)) {
 	started := time.Now()
 	done := make(chan []error, 1)
@@ -1719,6 +1720,13 @@ func (p *product) keepSummaries(log func(string, ...any)) {
 			if err := readmodel.KeepSavedRuns(store); err != nil {
 				failures = append(failures, err)
 			}
+		}
+		if store, err := runstate.NewTrackerReadingStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			waiting, cancel := context.WithTimeout(context.Background(), summariesWait)
+			if err := store.KeepSummary(waiting); err != nil {
+				failures = append(failures, fmt.Errorf("the summary of the shared tracker reading: %w", err))
+			}
+			cancel()
 		}
 		runstate.ForgetKeptSummaries()
 		done <- failures

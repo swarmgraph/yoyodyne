@@ -130,6 +130,10 @@ type WorkItem struct {
 	// before origins were recorded, which reads as unknown rather than as the
 	// operator the tracker's own author field would name.
 	Origin domain.WorkItemOrigin
+	// Held is the item's long text where a saved reading holds it undecoded
+	// rather than in the fields above, and nil everywhere else (heldtext.go).
+	// A reader of the long text reads it through WithText.
+	Held HeldText `json:"-"`
 }
 
 // Cost is the provider-reported price of every run made for one work item. It

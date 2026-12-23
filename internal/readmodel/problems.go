@@ -313,7 +313,8 @@ func fixingItem(p Problem, items []beads.WorkItem) string {
 		if item.Status == "closed" || item.ID == p.Entry.WorkItemID || slices.Contains(cited, item.ID) {
 			continue
 		}
-		text := strings.Join([]string{item.Title, item.Description, item.Design, item.AcceptanceCriteria, item.Notes}, "\n")
+		whole := item.WithText()
+		text := strings.Join([]string{whole.Title, whole.Description, whole.Design, whole.AcceptanceCriteria, whole.Notes}, "\n")
 		names := false
 		for _, source := range cited {
 			names = names || strings.Contains(text, source)
