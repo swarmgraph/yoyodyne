@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: efe9e3bfadcce869b8f069b9bbd85fafda2de045
+checked_at: 351e80af94644166c482b32e0e2f06a3486ae023
 built: built
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T00:41:27.463628Z
-    reason: The director design (docs/designs/director.md) landed on main at efe9e3bf with this part as its parent. This adds the line linking down to it, so the rule that a parent links to each of its children holds. Nothing else changes.
+    at: 2026-12-23T08:57:49.555623Z
+    reason: The 'Program managers' paragraph put the maintenance pass's own request to move onto a new build beside the restart a program manager may ask for, so it read as a program manager's request; the reviewer of the director update piece (yoyodyne-w98y3) read it that way. The code at main 351e80af (internal/supervise/host.go TakeUp, called by internal/maintain/maintain.go) shows the pass makes that request itself and program managers can ask only for a restart. The paragraph now says so; the rest of the section is unchanged.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-22T00:41:27.463628Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6565, for document-6565.1 under the automatic approval policy
+    at: 2026-12-23T08:57:49.555623Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6723, for document-6723.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -90,7 +90,7 @@ Beyond starting and stopping, it does four things.
 
 **Releases and the checks on main.** The maintenance pass cuts a release the Lead Product Manager decided, beside the pass rather than inside it. While a release cut is under way, the supervisor takes up no new build.
 
-**Program managers.** A maintenance pass may restart a part a program manager asked to have restarted, counted like a death. It may also ask the supervisor to take up a new build. It may not start, stop or kill anything any other way.
+**Program managers.** A maintenance pass may restart a part a program manager asked to have restarted, counted like a death. That restart is the only thing a program manager can ask of the supervisor. Separately, the pass itself asks the supervisor to move onto a new build once one is in place and nothing it waits for is under way; no program manager asks for that, and it is how a factory moves onto a new build by itself. The pass may not start, stop or kill anything any other way.
 
 **The operator's old maintenance job.** A launch job the operator wrote by hand once did this part's work every ten minutes. Two managers of one process fought each other, so `yoyo doctor` reports the job, and the supervisor removes it when the supervisor is installed. Only a job in this user's own launch agents folder is removed. One loaded from anywhere else is reported and left alone.
 
