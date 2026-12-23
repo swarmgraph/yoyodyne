@@ -221,3 +221,53 @@ func TestTheForwardedNameIsIgnoredOnTheDashboardsOwnPort(t *testing.T) {
 	}
 	actor.nothingDone(t)
 }
+
+// A dashboard serving the one dashboard alone is confirmed on that port with
+// the secret, never with the shared token there, and the request that confirms
+// it gains nothing the shared token lacked: with the secret and no person's
+// name it reads, and every act it asks for is refused
+// (docs/designs/one-dashboard.md, section 5).
+func TestADashboardServingTheOneDashboardAloneIsConfirmedByItsSecret(t *testing.T) {
+	t.Parallel()
+	server, secret, actor := machineWorld(t)
+	readied := 0
+	server.Supervise("dashboard-0123456789abcdef", "abc123", func() { readied++ })
+	server.ConfirmBySecret()
+
+	if code, body := machineRequest(t, server, http.MethodGet, "/api/standing", "", bearer(secret)); code != http.StatusServiceUnavailable || !strings.Contains(body, "the one dashboard's secret") {
+		t.Fatalf("a reading before ready: %d %s, want refused until confirmed with the secret", code, body)
+	}
+	for name, shape := range map[string]func(*http.Request){
+		"no token":         nil,
+		"the shared token": bearer(server.Token()),
+		"another secret":   bearer(strings.Repeat("c3", tokenBytes)),
+	} {
+		if code, _ := machineRequest(t, server, http.MethodGet, readyPath, "", shape); code != http.StatusUnauthorized || readied != 0 || server.Ready() {
+			t.Fatalf("readiness with %s: %d (readied %d), want refused", name, code, readied)
+		}
+	}
+	code, body := machineRequest(t, server, http.MethodGet, readyPath, "", bearer(secret))
+	if code != http.StatusOK || readied != 1 || !server.Ready() || !strings.Contains(body, "dashboard-0123456789abcdef") || strings.Contains(body, secret) {
+		t.Fatalf("readiness with the secret: %d %s (readied %d), want it ready, naming its start, without the secret", code, body, readied)
+	}
+	if code, body := machineRequest(t, server, http.MethodGet, "/api/standing", "", bearer(secret)); code != http.StatusOK || !strings.Contains(body, "title") {
+		t.Fatalf("a reading with the secret once ready: %d %s", code, body)
+	}
+	if code, body := machineRequest(t, server, http.MethodPost, decidePath, approveOf(architectDoc), bearer(secret)); code != http.StatusForbidden || !strings.Contains(body, "no person's name") {
+		t.Fatalf("an act with the secret and no name: %d %s, want refused", code, body)
+	}
+	actor.nothingDone(t)
+}
+
+// A dashboard that serves its own page as well is confirmed with its shared
+// token on its readiness port as before: the secret on the one dashboard's
+// port does not make it ready.
+func TestADashboardServingBothIsNotConfirmedByTheSecret(t *testing.T) {
+	t.Parallel()
+	server, secret, _ := machineWorld(t)
+	readied := 0
+	server.Supervise("dashboard-0123456789abcdef", "abc123", func() { readied++ })
+	if code, _ := machineRequest(t, server, http.MethodGet, readyPath, "", bearer(secret)); code != http.StatusUnauthorized || readied != 0 || server.Ready() {
+		t.Fatalf("readiness with the secret on a dashboard confirmed by its token: %d (readied %d), want refused", code, readied)
+	}
+}

@@ -261,6 +261,9 @@ type Server struct {
 	readyOnce     sync.Once
 	readyListener net.Listener
 	readyHosts    map[string]bool
+	// readyBySecret has the readiness request accepted on the one dashboard's
+	// port with its secret instead of the shared token (ConfirmBySecret).
+	readyBySecret bool
 	// people is every person's own token and who it resolves to, replaced under
 	// access, and actor what carries out their acts, fixed before Serve; see
 	// acts.go.
@@ -658,7 +661,7 @@ func (s *Server) route(writer http.ResponseWriter, request *http.Request, presen
 		s.serveHealth(writer, request)
 		return
 	case readyPath:
-		s.serveReady(writer, request)
+		s.serveReady(writer, request, machine)
 		return
 	}
 	if !s.ready.Load() {

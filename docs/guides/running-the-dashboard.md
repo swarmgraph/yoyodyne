@@ -627,9 +627,18 @@ command says the same in a sentence and names the secret's file rather than
 printing the secret.
 
 Under `machine` the dashboard opens no port a browser is pointed at, and its
-line under **Services** names no address. Its shared token is still made and
-published for the supervisor, which confirms the dashboard with it on the
-readiness port; no port the dashboard listens on reads anything with it.
+line under **Services** names no address and no token file. It publishes no
+shared token, since nothing would read one, and opens no readiness port of its
+own. The supervisor confirms it instead by asking `/api/ready` on the port it
+serves the one dashboard on, carrying the secret from `machine-secret`; that
+port reaches only the dashboard just started, as the readiness port does. The
+secret with no person's name reads and acts on nothing the shared token could
+not, so the check gains nothing by it. A secret file that cannot be written
+safely is treated as an unsafe token file is: the dashboard serves nothing, and
+the supervisor leaves it down with the path and the reason rather than trying
+again. Under `own` and `both` the supervisor confirms the dashboard with its
+shared token on the readiness port, as below, and the secret does not make it
+ready.
 
 ### The dashboard under the product
 
@@ -650,7 +659,11 @@ long as it runs, publishes its token, and then serves nothing but its health
 answer, at `/api/health`, until the supervisor has made one request carrying
 the token, at `/api/ready`, and had it accepted. That request is made on a
 second loopback port the dashboard opens for it alone, so it reaches the
-dashboard just started and no other. A dashboard that does not become ready
+dashboard just started and no other. Under `services.dashboard.serve: machine`
+it publishes no token and opens no such port: the supervisor makes that request
+on the port the dashboard serves the one dashboard on, which is its alone too,
+carrying the one dashboard's secret instead ([serving the one
+dashboard](#serving-the-one-dashboard)). A dashboard that does not become ready
 within a minute is stopped and the start counted as failed, against the same
 backoff and bound as a death. A dashboard is taken up as the product's only
 where its record carries the start identity the supervisor wrote down and its

@@ -50,6 +50,15 @@ type fakeDashboards struct {
 	// as reading, with the port and token source it started on, as `yoyo
 	// dashboard` records them.
 	configPath string
+	// machine makes each launch a dashboard serving the one dashboard alone,
+	// as `yoyo dashboard` under services.dashboard.serve: machine is: it
+	// publishes the one dashboard's secret and no shared token, and records that
+	// it is confirmed by the secret on its one dashboard port. secretProblem
+	// makes the next such launch record a secret it could not publish.
+	machine       bool
+	secretProblem string
+	// asked is the address each readiness request was made to.
+	asked []string
 }
 
 func newFakeDashboards(t *testing.T, store *runstate.DashboardStore) *fakeDashboards {
@@ -82,6 +91,18 @@ func (f *fakeDashboards) Launch(spec slack.Launch) (int, error) {
 	instance := runstate.DashboardInstance{StartID: startID, PID: pid, Build: "deployed-build", StartedAt: time.Now().UTC(),
 		URL: "http://" + net.JoinHostPort(f.bindFor(), strconv.Itoa(port)) + "/", Port: port, ReadyURL: "http://127.0.0.1:45999/", Supervised: true}
 	switch {
+	case f.machine:
+		instance.URL, instance.Port, instance.MachinePort = "", 45998, 45998
+		instance.ReadyURL, instance.ReadyBySecret = "http://127.0.0.1:45998/", true
+		if f.secretProblem != "" {
+			instance.SecretProblem = f.secretProblem
+			break
+		}
+		secret := "machine-secret-" + startID
+		if _, err := f.store.PublishMachineSecret(secret); err != nil {
+			f.t.Fatal(err)
+		}
+		f.tokens[startID] = secret
 	case f.tokenProblem != "":
 		instance.TokenProblem = f.tokenProblem
 	case f.supplied == "":
@@ -198,6 +219,7 @@ func (f *fakeDashboards) RoundTrip(request *http.Request) (*http.Response, error
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	presented := strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")
+	f.asked = append(f.asked, request.URL.Host)
 	for startID, token := range f.tokens {
 		if token != presented || request.URL.Path != "/api/ready" {
 			continue
@@ -372,6 +394,56 @@ func TestADashboardThatCannotBeConfirmedIsNotTakenUp(t *testing.T) {
 	}
 	if running, _ := child.Running(context.Background()); running {
 		t.Error("a dashboard never confirmed is taken up as running")
+	}
+}
+
+// A dashboard serving the one dashboard alone publishes no shared token, so
+// the supervisor confirms it on its one dashboard port with the one
+// dashboard's secret, and names no token file for it
+// (docs/designs/one-dashboard.md, section 5).
+func TestADashboardServingTheOneDashboardAloneIsConfirmedByItsSecret(t *testing.T) {
+	t.Parallel()
+	for _, source := range []config.DashboardTokenSource{config.DashboardTokenGenerated, config.DashboardTokenKeychain} {
+		child, fakes := newDashboardChild(t)
+		child.source = source
+		fakes.machine = true
+
+		ensured, err := child.Ensure(context.Background())
+		if err != nil || !ensured.Started {
+			t.Fatalf("%s: Ensure() = %+v, %v, want the dashboard started and confirmed", source, ensured, err)
+		}
+		if events := fakes.said(); len(events) != 2 || !strings.HasPrefix(events[1], "ready ") {
+			t.Errorf("%s: events = %v, want the launch and then the readiness request", source, events)
+		}
+		if len(fakes.asked) != 1 || fakes.asked[0] != "127.0.0.1:45998" {
+			t.Errorf("%s: readiness asked at %v, want the one dashboard's port alone", source, fakes.asked)
+		}
+		if _, err := child.store.ReadToken(); !errors.Is(err, runstate.ErrNoDashboardToken) {
+			t.Errorf("%s: ReadToken() = %v, want no shared token published", source, err)
+		}
+		if serving := child.Serving(context.Background()); serving.TokenFile != "" {
+			t.Errorf("%s: Serving() = %+v, want no token file named", source, serving)
+		}
+	}
+}
+
+// A secret for the one dashboard that could not be published safely leaves the
+// dashboard down at once with the reason, as an unsafe token does, and is not
+// tried again.
+func TestADashboardWhoseSecretCouldNotBePublishedIsLeftDown(t *testing.T) {
+	t.Parallel()
+	child, fakes := newDashboardChild(t)
+	fakes.machine = true
+	fakes.secretProblem = "the one dashboard's secret file /state/services/dashboard-yoyodyne/machine-secret is a symbolic link, which is refused rather than followed"
+	ensured, err := child.Ensure(context.Background())
+	if err != nil || ensured.Started || !strings.Contains(ensured.Unstartable, "secret for the one dashboard could not be published safely") || !strings.Contains(ensured.Unstartable, "symbolic link") {
+		t.Errorf("Ensure() with an unpublishable secret = %+v, %v, want it left down with the reason", ensured, err)
+	}
+	if len(fakes.launches) != 1 || len(fakes.asked) != 0 {
+		t.Errorf("launches %d, readiness requests %v, want one launch and no request", len(fakes.launches), fakes.asked)
+	}
+	if len(fakes.alive) != 0 {
+		t.Errorf("the dashboard that could not be confirmed is still running: %v", fakes.alive)
 	}
 }
 
