@@ -442,8 +442,8 @@ var outsideRunRecordBypasses = []outsideRunRecordSite{
 	{"internal/orchestrator/testharness/reconcile.go", "(*HaltingStore).Save", savesWholeRecord},
 	{"internal/orchestrator/testharness/runretirement.go", "RecordSupersedingMerge", setsStatusOrStep},
 	{"internal/orchestrator/testharness/schedule.go", "(*ScheduleHarness).Start", setsStatusOrStep},
-	{"internal/runrecover/recover.go", "(Recoverer).Recover", discardsSaveError},
-	{"internal/runrecover/recover.go", "(Recoverer).Recover", savesWholeRecord},
+	{"internal/runrecover/recover.go", "(Recoverer).RecoverFor", discardsSaveError},
+	{"internal/runrecover/recover.go", "(Recoverer).RecoverFor", savesWholeRecord},
 	{"internal/runrecover/recover.go", "(Recoverer).write", discardsSaveError},
 	{"internal/runrecover/recover.go", "(Recoverer).write", savesWholeRecord},
 }
