@@ -383,6 +383,7 @@ type dashboardServiceDocument struct {
 	Token        *DashboardTokenSource `yaml:"token"`
 	HideSummary  *bool                 `yaml:"hide_summary"`
 	Editor       *string               `yaml:"editor"`
+	Serves       *DashboardServe       `yaml:"serve"`
 }
 
 type agentDocument struct {

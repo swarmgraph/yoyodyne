@@ -245,6 +245,43 @@ type DashboardService struct {
 	// checkout, and the page reads it afresh on every request, so a change
 	// needs no restart.
 	Editor string `yaml:"editor" json:"editor"`
+	// Serves is whom the dashboard serves: its own page on the port above
+	// (`own`, the default), only the one dashboard every factory on the
+	// machine is shown through (`machine`), or both at once (`both`), for the
+	// change from one to the other (docs/designs/one-dashboard.md, section 5).
+	// Serving the one dashboard adds a second loopback port the operating
+	// system chooses, which no browser is told and which answers only the
+	// secret the dashboard made as it started; it grants nothing the
+	// dashboard's own page does not already hold. Only a dashboard the
+	// supervisor starts serves the one dashboard.
+	Serves DashboardServe `yaml:"serve" json:"serve"`
+}
+
+// DashboardServe is whom a factory's dashboard serves.
+type DashboardServe string
+
+const (
+	// DashboardServeOwn is the dashboard's own page on its own port, and
+	// nothing for the one dashboard.
+	DashboardServeOwn DashboardServe = "own"
+	// DashboardServeMachine is the one dashboard alone: no port a browser is
+	// pointed at.
+	DashboardServeMachine DashboardServe = "machine"
+	// DashboardServeBoth is the dashboard's own page and the one dashboard.
+	DashboardServeBoth DashboardServe = "both"
+)
+
+// DashboardServes lists the choices, in the order a refusal names them.
+var DashboardServes = []DashboardServe{DashboardServeOwn, DashboardServeMachine, DashboardServeBoth}
+
+// ServesMachine reports whether the dashboard serves the one dashboard.
+func (s DashboardServe) ServesMachine() bool {
+	return s == DashboardServeMachine || s == DashboardServeBoth
+}
+
+// ServesOwn reports whether the dashboard serves its own page on its port.
+func (s DashboardServe) ServesOwn() bool {
+	return s != DashboardServeMachine
 }
 
 // DashboardEditors are the editors an Open link on the Design Documents page
@@ -333,6 +370,7 @@ func DefaultServices() Services {
 			// bound address alone as `[]` rather than as a value that is missing.
 			AllowedHosts: []string{},
 			Token:        DashboardTokenGenerated,
+			Serves:       DashboardServeOwn,
 		},
 		Scheduler:   Service{Enabled: true},
 		Maintenance: MaintenanceService{Enabled: true, Every: Duration(DefaultMaintenanceInterval), TrackerCleanup: DefaultTrackerCleanup(), TrackerLimits: DefaultTrackerLimits()},
@@ -380,6 +418,9 @@ const (
 	// SettingDashboardHideSummary is read once as the dashboard starts, because
 	// it decides the page the dashboard serves.
 	SettingDashboardHideSummary = "services.dashboard.hide_summary"
+	// SettingDashboardServe is read once as the dashboard starts, because it
+	// decides which ports the dashboard listens on.
+	SettingDashboardServe = "services.dashboard.serve"
 )
 
 // StartSettings is each setting the named part records as held from its start,
@@ -398,6 +439,7 @@ func (s Services) StartSettings(name ServiceName) map[string]string {
 			SettingDashboardBind:        strings.TrimSpace(s.Dashboard.Bind),
 			SettingDashboardToken:       string(s.Dashboard.Token),
 			SettingDashboardHideSummary: strconv.FormatBool(s.Dashboard.HideSummary),
+			SettingDashboardServe:       string(s.Dashboard.Serves),
 		}
 	}
 	return nil
@@ -490,6 +532,13 @@ func (d DashboardService) problems() []string {
 	}
 	if !slices.Contains(DashboardEditors, strings.TrimSpace(d.Editor)) {
 		problems = append(problems, fmt.Sprintf("services.dashboard.editor %q is not an editor the Design Documents page can open a document in; the editors are %s", d.Editor, strings.Join(DashboardEditors, ", ")))
+	}
+	if !slices.Contains(DashboardServes, d.Serves) {
+		names := make([]string, 0, len(DashboardServes))
+		for _, serve := range DashboardServes {
+			names = append(names, string(serve))
+		}
+		problems = append(problems, fmt.Sprintf("services.dashboard.serve %q is not one the dashboard has; it is %s", d.Serves, strings.Join(names, ", ")))
 	}
 	if !d.Token.Valid() {
 		problems = append(problems, fmt.Sprintf("services.dashboard.token %q is not a token source the harness has; the sources are %s", d.Token, describeTokenSources()))

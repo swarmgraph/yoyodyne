@@ -252,8 +252,8 @@ type sessionAnswer struct {
 const unboundReason = "This page is using the dashboard's shared token, which can read everything but cannot approve, decline, or ask. To do any of those, this action needs your own dashboard token: choose Use a different token and paste yours. If you have no token of your own yet, the section on deciding from the page in the operations guide says how to set one up."
 
 // serveSession says who the session is.
-func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request, person *Person) {
-	answer := sessionAnswer{Says: unboundReason}
+func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request, person *Person, unbound string) {
+	answer := sessionAnswer{Says: unbound}
 	switch {
 	case person == nil:
 	case s.actor == nil:
@@ -270,9 +270,9 @@ func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request,
 // serveAct takes one act. The order is the reads' order carried on: the
 // request is checked before anything is read, the person before the decision,
 // and the decision before anything is done.
-func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, person *Person) {
+func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, person *Person, unbound string) {
 	if person == nil {
-		refuse(writer, request, http.StatusForbidden, unboundReason)
+		refuse(writer, request, http.StatusForbidden, unbound)
 		return
 	}
 	if mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {

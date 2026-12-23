@@ -57,6 +57,7 @@ services:
     token: generated
     hide_summary: false
     editor: vscode
+    serve: own
   scheduler:
     enabled: true
   maintenance:
@@ -210,6 +211,16 @@ web-security conventions made configuration:
   own copy of the documents as the target branch holds them, kept under the
   state root and refreshed when the branch moves, never the project's checkout.
   The page reads the setting on every reading, so a change needs no restart.
+- **`serve`** is whom the product's dashboard serves: `own`, the default, its
+  own page on `port`; `machine`, only the
+  [one dashboard](../../designs/one-dashboard.md) every factory on this machine
+  is shown through, with no page of its own; or `both`. Serving the one
+  dashboard adds a loopback port no browser is told, which answers only a
+  secret the dashboard makes at each start and grants nothing the page does
+  not already hold ([serving the one
+  dashboard](../running-the-dashboard.md#serving-the-one-dashboard)). Only the
+  dashboard the supervisor starts reads it, and a change to it is applied by
+  the supervisor replacing the dashboard.
 
 **A bind outside loopback with a generated token is refused when the file
 loads**, with the reason, because a token printed to this terminal is exactly
