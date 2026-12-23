@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T05:10:47.439179Z
-    reason: Brings section 13's time limit for a document tree read into line with section 12, which replaced the 60 seconds with five minutes after a healthy factory's commands were measured taking 60 and then 103 seconds under the slow status read fix (yoyodyne-3iqbz). Only the time-limit sentence changes, plus a pointer to what a person sees while a read is slow.
+    at: 2026-12-23T06:03:29.627016Z
+    reason: 'Sections 2 and 13 both landed on main at 0212cfaed with the five-minute limits, so section 12''s sentence promising a later revision to bring them into line is no longer true. Only that sentence changes: it now says sections 2 and 13 state the same limits and point here.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-23T05:10:47.439179Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6667, for document-6667.1 under the automatic approval policy
+    at: 2026-12-23T06:03:29.627016Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6698, for document-6698.1 under the automatic approval policy
 ---
 # The director
 
@@ -222,7 +222,7 @@ A machine name in the record as a separate field was rejected for the kept files
 
 Piece 10 (yoyodyne-00q5b) moved this code out of the status reader into `Reach` and `Command` in `internal/director/reach.go`, and the status reader and the document tree view call it. Piece 6 calls it too and does not move it again. Piece 6 adds the name form, so until it lands the code takes a listed project as it does now.
 
-**How long each caller waits.** The code holds no time limit of its own; each caller gives one, and these are the limits. They replace the 30 seconds of section 2 and the 60 seconds of section 13, which are brought into line with this section in a later revision.
+**How long each caller waits.** The code holds no time limit of its own; each caller gives one, and these are the limits. Section 2 and section 13 state the same limits and point here for the reason.
 
 - A status read, by the watch or by `yoyo director status`, `yoyo director waiting` or updating together: five minutes. A healthy factory's `yoyo status --json` was measured taking 60 and then 103 seconds (yoyodyne-3iqbz), so a shorter limit called working factories unreadable.
 - A document tree read: five minutes, for the same reason.
