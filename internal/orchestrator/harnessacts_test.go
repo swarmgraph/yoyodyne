@@ -9,6 +9,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/health"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
@@ -51,6 +52,10 @@ type harnessActsUsage struct {
 
 func (u *harnessActsUsage) List() ([]runstate.UsageLimitExhaustion, error) { return u.refusals, nil }
 
+type harnessActsFollowUps struct{ recorded []followup.FollowUp }
+
+func (f *harnessActsFollowUps) List() ([]followup.FollowUp, error) { return f.recorded, nil }
+
 type noOutage struct{}
 
 func (noOutage) Standing() (runstate.ProviderOutage, bool, error) {
@@ -67,10 +72,16 @@ type harnessActsHome struct {
 	usage        *harnessActsUsage
 	run          runstate.State
 	unavailable  bool
+	followUps    harnessActsFollowUps
 	since        time.Time
 }
 
 func newHarnessActsHome(t *testing.T) *harnessActsHome {
+	t.Helper()
+	return newHarnessActsHomeStopped(t, runstate.StopUsagePause)
+}
+
+func newHarnessActsHomeStopped(t *testing.T, reason runstate.StopClass) *harnessActsHome {
 	t.Helper()
 	root := t.TempDir()
 	store, err := runstate.NewStore(root, "yoyodyne")
@@ -98,7 +109,7 @@ func newHarnessActsHome(t *testing.T) *harnessActsHome {
 	}
 	stoppedAt := time.Now().UTC().Add(-time.Hour)
 	stopped := running
-	stopped.Status, stopped.StopClass, stopped.UpdatedAt, stopped.CompletedAt = runstate.StatusFailed, runstate.StopUsagePause, stoppedAt, &stoppedAt
+	stopped.Status, stopped.StopClass, stopped.UpdatedAt, stopped.CompletedAt = runstate.StatusFailed, reason, stoppedAt, &stoppedAt
 	stopped.Blocker = "Yoyodyne stopped this item: the provider's usage limit"
 	if err := store.Save(stopped); err != nil {
 		t.Fatal(err)
@@ -130,7 +141,7 @@ func (h *harnessActsHome) recoverer() runrecover.Recoverer {
 func (h *harnessActsHome) actor(t *testing.T) HarnessActor {
 	return HarnessActor{
 		Docket: h.docket, Runs: h.store, Claims: h.store.Reruns(), Recover: h.recoverer(), Finishable: RecoveryFinishable, PerHour: 4,
-		Causes: HarnessCauses{UsageLimits: h.usage, Outages: noOutage{}, UnknownResetPause: 30 * time.Minute},
+		Causes: HarnessCauses{UsageLimits: h.usage, Outages: noOutage{}, FollowUps: &h.followUps, UnknownResetPause: 30 * time.Minute},
 		Observe: func(context.Context) HarnessObservation {
 			observedAt := time.Now().UTC()
 			id := "health-harness-" + observedAt.Format("150405.000000000")
@@ -294,5 +305,76 @@ func TestMayBeUnavailableReadsHerLatestPass(t *testing.T) {
 	}
 	if !mayBeUnavailable(nil, now) {
 		t.Fatal("no pass at all may leave her unavailable")
+	}
+}
+
+// checkFollowUp is a follow-up about the home's run with the check given,
+// passed at the time given or still open.
+func (h *harnessActsHome) checkFollowUp(check followup.Check, passed *time.Time) followup.FollowUp {
+	recorded := followup.FollowUp{ID: "fu-" + h.run.RunID, About: []followup.Subject{{Kind: followup.SubjectRun, ID: h.run.RunID}}, Check: check, State: followup.StateOpen}
+	if passed != nil {
+		recorded.State, recorded.Passed = followup.StatePassed, &followup.Passed{At: *passed}
+	}
+	return recorded
+}
+
+// A stop whose cause has an environment check of its own is waited on while
+// that check is open, continued once it passed after the stop, and given the
+// hold owned by her at once where no check is recorded for it.
+func TestTheHarnessReadsAnEnvironmentStopsFollowUpCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	environment := followup.Check{Name: followup.CheckEnvironment, Arguments: map[string]string{followup.ArgCheck: string(followup.EnvironmentXcodeLicense)}}
+
+	waiting := newHarnessActsHomeStopped(t, runstate.StopOutside)
+	waiting.unavailable = true
+	waiting.followUps.recorded = []followup.FollowUp{waiting.checkFollowUp(environment, nil)}
+	if taken, err := waiting.actor(t).Act(ctx); err != nil || len(taken) != 0 {
+		t.Fatalf("Act() with the check open = %#v, %v; want nothing yet", taken, err)
+	}
+	passed := time.Now().UTC().Add(-time.Minute)
+	waiting.followUps.recorded = []followup.FollowUp{waiting.checkFollowUp(environment, &passed)}
+	if taken, err := waiting.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessContinue || taken[0].Outcome != runrecover.Applied {
+		t.Fatalf("Act() once the check passed = %#v, %v; want one continue", taken, err)
+	}
+
+	unchecked := newHarnessActsHomeStopped(t, runstate.StopOutside)
+	unchecked.unavailable = true
+	if taken, err := unchecked.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessKeepListed || taken[0].Outcome != runrecover.Applied {
+		t.Fatalf("Act() with no check recorded = %#v, %v; want the hold owned by her", taken, err)
+	}
+}
+
+// A stop for an account the provider refused is continued only on a check of
+// the provider that passed after the stop; no usage refusal and no outage on
+// record is not enough, and with nothing to look again it is kept listed.
+func TestTheHarnessContinuesAnAccountStopOnlyOnAPassedProviderCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	provider := followup.Check{Name: followup.CheckProviderUsable, Arguments: map[string]string{followup.ArgProvider: "claude-code"}}
+
+	unchecked := newHarnessActsHomeStopped(t, runstate.StopDeveloperAccount)
+	unchecked.unavailable = true
+	unchecked.usage.refusals = nil
+	if taken, err := unchecked.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessKeepListed {
+		t.Fatalf("Act() with no provider check = %#v, %v; want the hold owned by her", taken, err)
+	}
+
+	checked := newHarnessActsHomeStopped(t, runstate.StopDeveloperAccount)
+	checked.unavailable = true
+	checked.usage.refusals = nil
+	before := checked.run.Stops[len(checked.run.Stops)-1].StoppedAt.Add(-time.Minute)
+	checked.followUps.recorded = []followup.FollowUp{checked.checkFollowUp(provider, &before)}
+	if taken, err := checked.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessKeepListed {
+		t.Fatalf("Act() with a check that passed before the stop = %#v, %v; want the hold owned by her", taken, err)
+	}
+
+	passing := newHarnessActsHomeStopped(t, runstate.StopDeveloperAccount)
+	passing.unavailable = true
+	passing.usage.refusals = nil
+	after := time.Now().UTC().Add(-time.Minute)
+	passing.followUps.recorded = []followup.FollowUp{passing.checkFollowUp(provider, &after)}
+	if taken, err := passing.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessContinue || taken[0].Outcome != runrecover.Applied {
+		t.Fatalf("Act() once the provider check passed = %#v, %v; want one continue", taken, err)
 	}
 }

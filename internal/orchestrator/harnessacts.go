@@ -25,6 +25,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/runinspect"
 	"github.com/mason-bryant/yoyodyne/internal/runrecover"
@@ -198,11 +199,14 @@ func (a HarnessActor) actOn(ctx context.Context, observation HarnessObservation,
 			in.CommitOnTarget = onTarget
 		}
 	} else if runstate.HarnessContinuable(state) == "" {
-		in.CauseCleared, _ = a.Causes.Cleared(observation, state, now)
-		// A stop the harness continues once its cause clears is left alone while
-		// the cause stands: its one act is kept for the continue, and the stop
-		// stays on her list meanwhile. The next pull looks again.
-		if !in.CauseCleared {
+		cause := a.Causes.Cleared(observation, state, now)
+		in.CauseCleared = cause.Cleared
+		// A stop whose cause something will look at again is left alone while
+		// the cause stands: its one act is kept for the continue, the stop stays
+		// on her list meanwhile, and the next pull looks again. One that nothing
+		// would show clearing goes on to the hold owned by her now
+		// (ChooseHarnessAct keeps a stop whose cause has not cleared listed).
+		if !cause.Cleared && cause.Pending {
 			return nil, nil
 		}
 	}
@@ -314,15 +318,24 @@ func harnessRequestID(runID string, stop runstate.RunStop, act runstate.HarnessA
 // demonstrably cleared, from the harness's own records and the observation the
 // act is bound to:
 //
-//   - a usage limit, or an account the provider refused, once no refusal the
-//     provider recorded still stands;
+//   - a provider's usage limit, once no refusal the provider recorded still
+//     stands and no provider outage stands;
+//   - an account the provider refused, or a lapsed login, once a check of the
+//     provider recorded on the run's follow-ups passed after the stop (that the
+//     provider can be used, or that its login is valid), with no refusal or
+//     outage standing;
 //   - a provider that could not be reached, or a session that ended after its
-//     retries, once no provider outage stands;
+//     retries, once no provider outage stands or such a check passed;
+//   - a cause with an environment check of its own, once that check, recorded
+//     on the run's follow-ups, passed after the stop;
 //   - a restart onto a new build, once the observation finds no copy of the
 //     harness on an old build.
 //
-// A cause with an environment check of its own is cleared only by that check,
-// which is not read here, so such a stop is kept listed for her.
+// Where the cause has not cleared, it also says whether something will look at
+// it again: a usage limit still to reset, an outage the harness keeps probing,
+// an open follow-up check on the run, or a copy still to move onto the new
+// build. A stop with one of those is waited on, keeping the harness's one act
+// for the continue; a stop with none gets the hold owned by her at once.
 type HarnessCauses struct {
 	UsageLimits interface {
 		List() ([]runstate.UsageLimitExhaustion, error)
@@ -330,51 +343,124 @@ type HarnessCauses struct {
 	Outages interface {
 		Standing() (runstate.ProviderOutage, bool, error)
 	}
+	// FollowUps is the follow-up records, where a check of the provider or of
+	// the environment is recorded and its passing kept.
+	FollowUps interface {
+		List() ([]followup.FollowUp, error)
+	}
 	UnknownResetPause time.Duration
 }
 
-// Cleared answers whether the run's latest stop's cause has cleared, and why
-// not where it has not.
-func (c HarnessCauses) Cleared(observation HarnessObservation, state runstate.State, now time.Time) (bool, string) {
-	stop, _ := state.LatestStop()
-	switch stop.Reason {
-	case runstate.StopUsagePause, runstate.StopDeveloperAccount, runstate.StopReviewAccount:
-		if c.UsageLimits == nil {
-			return false, "what the provider has refused is not wired to be read"
-		}
-		refusals, err := c.UsageLimits.List()
-		if err != nil {
-			return false, fmt.Sprintf("what the provider has refused could not be read: %v", err)
-		}
-		for _, refusal := range refusals {
-			if refusal.WindowClosed(now, c.UnknownResetPause) {
-				return false, "a usage limit the provider named has not reset yet"
-			}
-		}
-		return c.noOutage()
-	case runstate.StopProvider, runstate.StopRelaunchBudget:
-		return c.noOutage()
-	case runstate.StopRedeploy:
-		if !observation.NewBuildRunning {
-			return false, "a copy of the harness is still on an old build"
-		}
-		return true, ""
-	}
-	return false, fmt.Sprintf("nothing the harness reads shows the cause of a %s stop has cleared", stop.Reason)
+// CauseReading is what HarnessCauses found about one stop's cause.
+type CauseReading struct {
+	Cleared bool
+	// Pending says something will look at the cause again, so the stop is
+	// waited on rather than given the hold now.
+	Pending bool
+	Says    string
 }
 
-func (c HarnessCauses) noOutage() (bool, string) {
-	if c.Outages == nil {
-		return false, "whether the provider answers is not wired to be read"
+// Cleared reads the run's latest stop's cause.
+func (c HarnessCauses) Cleared(observation HarnessObservation, state runstate.State, now time.Time) CauseReading {
+	stop, _ := state.LatestStop()
+	switch stop.Reason {
+	case runstate.StopUsagePause:
+		if reading, standing := c.standing(now); standing {
+			return reading
+		}
+		return CauseReading{Cleared: true}
+	case runstate.StopDeveloperAccount, runstate.StopReviewAccount:
+		if reading, standing := c.standing(now); standing {
+			return reading
+		}
+		return c.checkPassed(state, stop, providerCheck, "no check of the provider's login or account has passed since the stop")
+	case runstate.StopProvider, runstate.StopRelaunchBudget:
+		if reading, standing := c.standing(now); standing {
+			return reading
+		}
+		return CauseReading{Cleared: true}
+	case runstate.StopOutside:
+		return c.checkPassed(state, stop, environmentCheck, "the stop's environment check is not recorded as passed since the stop")
+	case runstate.StopRedeploy:
+		if !observation.NewBuildRunning {
+			return CauseReading{Pending: true, Says: "a copy of the harness is still on an old build"}
+		}
+		return CauseReading{Cleared: true}
 	}
-	outage, standing, err := c.Outages.Standing()
+	return CauseReading{Says: fmt.Sprintf("nothing the harness reads shows the cause of a %s stop has cleared", stop.Reason)}
+}
+
+// standing is a usage limit or a provider outage still standing, each of which
+// the harness keeps looking at, or what could not be read about them, which
+// nothing shows will clear.
+func (c HarnessCauses) standing(now time.Time) (CauseReading, bool) {
+	if c.UsageLimits == nil || c.Outages == nil {
+		return CauseReading{Says: "what the provider has refused, or whether it answers, is not wired to be read"}, true
+	}
+	refusals, err := c.UsageLimits.List()
+	if err != nil {
+		return CauseReading{Says: fmt.Sprintf("what the provider has refused could not be read: %v", err)}, true
+	}
+	for _, refusal := range refusals {
+		if refusal.WindowClosed(now, c.UnknownResetPause) {
+			return CauseReading{Pending: true, Says: "a usage limit the provider named has not reset yet"}, true
+		}
+	}
+	outage, outaged, err := c.Outages.Standing()
 	switch {
 	case err != nil:
-		return false, fmt.Sprintf("whether the provider answers could not be read: %v", err)
-	case standing:
-		return false, strings.TrimSpace(outage.Says())
+		return CauseReading{Says: fmt.Sprintf("whether the provider answers could not be read: %v", err)}, true
+	case outaged:
+		return CauseReading{Pending: true, Says: strings.TrimSpace(outage.Says())}, true
 	}
-	return true, ""
+	return CauseReading{}, false
+}
+
+// providerCheck and environmentCheck are the follow-up checks that show each
+// kind of cause cleared.
+func providerCheck(check followup.Check) bool {
+	return check.Name == followup.CheckProviderUsable ||
+		(check.Name == followup.CheckEnvironment && check.Arguments[followup.ArgCheck] == string(followup.EnvironmentProviderLogin))
+}
+
+func environmentCheck(check followup.Check) bool {
+	return check.Name == followup.CheckEnvironment || check.Name == followup.CheckCommand
+}
+
+// checkPassed is the cause cleared where a follow-up about the run with such a
+// check passed after the stop, waited on where one is still open, and neither
+// where none is recorded.
+func (c HarnessCauses) checkPassed(state runstate.State, stop runstate.RunStop, kind func(followup.Check) bool, none string) CauseReading {
+	if c.FollowUps == nil {
+		return CauseReading{Says: "the follow-up checks are not wired to be read"}
+	}
+	followUps, err := c.FollowUps.List()
+	if err != nil {
+		return CauseReading{Says: fmt.Sprintf("the follow-up checks could not be read: %v", err)}
+	}
+	reading := CauseReading{Says: none}
+	for _, recorded := range followUps {
+		if !kind(recorded.Check) || !aboutRun(recorded, state.RunID) {
+			continue
+		}
+		switch {
+		case recorded.Passed != nil && recorded.Passed.At.After(stop.StoppedAt):
+			return CauseReading{Cleared: true}
+		case recorded.State == followup.StateOpen:
+			reading = CauseReading{Pending: true, Says: "the stop's follow-up check has not passed yet"}
+		}
+	}
+	return reading
+}
+
+// aboutRun reports a follow-up about the run or one of its stops.
+func aboutRun(recorded followup.FollowUp, runID string) bool {
+	for _, subject := range recorded.About {
+		if (subject.Kind == followup.SubjectRun || subject.Kind == followup.SubjectStop) && strings.HasPrefix(subject.ID, runID) {
+			return true
+		}
+	}
+	return false
 }
 
 // ScheduleHarnessActs takes the harness's own acts on the stops on the

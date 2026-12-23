@@ -47,6 +47,9 @@ func harnessActorFrom(parts components) *orchestrator.HarnessActor {
 	if outages, err := runstate.NewProviderOutageStore(parts.stateRoot, parts.config.Product.ID); err == nil {
 		actor.Causes.Outages = outages
 	}
+	if followUps, err := parts.store.FollowUps(); err == nil {
+		actor.Causes.FollowUps = followUps
+	}
 	if passes, err := runstate.NewSweepStore(parts.stateRoot, parts.config.Product.ID); err == nil {
 		actor.Passes = passes
 	}
