@@ -342,9 +342,12 @@ func (c CarryOut) finishMergeTask(entry triage.Entry, item outstandingItem) (Car
 
 // supersedesFinishMerge reports a triage decision about a run that replaces the
 // request to finish its merge: one about the stopped run, other than a wait,
-// recorded at or after the request.
+// recorded at or after the request. The request's own decision, the
+// finish-merge recorded on the stop as it was made, is the request itself and
+// replaces nothing.
 func supersedesFinishMerge(decision runstate.TriageDecision, asked runstate.RecoveryContinuation) bool {
-	return !decision.InFlight() && decision.Decision != runstate.TriageDecisionWait && !decision.DecidedAt.Before(asked.RequestedAt)
+	return !decision.InFlight() && decision.Decision != runstate.TriageDecisionWait && decision.Decision != runstate.StopDecisionFinishMerge &&
+		!decision.DecidedAt.Before(asked.RequestedAt)
 }
 
 // finishMerge carries one such request out. Like the harness's own

@@ -20,8 +20,8 @@ type fixedRecoverer struct {
 	calls []domain.AgentRole
 }
 
-func (f *fixedRecoverer) Recover(_ context.Context, by domain.AgentRole, request runrecover.Request) runrecover.Result {
-	f.calls = append(f.calls, by)
+func (f *fixedRecoverer) RecoverFor(_ context.Context, requester runrecover.Requester, request runrecover.Request) runrecover.Result {
+	f.calls = append(f.calls, requester.Role)
 	return runrecover.Result{Request: request.ID, Run: request.Run, Action: request.Action, Outcome: runrecover.Applied,
 		Says: "run run-1a2b3c4d waits, at its developing phase, on yoyodyne-e7c closing", NextOwner: ownership.MoverHarness,
 		Next: "check wait recorded", Verify: runinspect.ExpectWaitRecorded, At: runObservedAt}

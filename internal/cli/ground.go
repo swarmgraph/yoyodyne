@@ -159,6 +159,13 @@ func conversationTriage(parts components, role domain.AgentRole) chat.TriageBudg
 	if role != domain.RoleDevelopmentManager {
 		return nil
 	}
+	return triageBudgetsOf(parts)
+}
+
+// triageBudgetsOf is the development manager's triage budgets, which record
+// her decisions whichever way she makes them: the triage action, and run.recover
+// where a request answers a stop on the list.
+func triageBudgetsOf(parts components) conversationTriageBudgets {
 	return conversationTriageBudgets{
 		store:  parts.store.Triage(),
 		runs:   parts.store,
@@ -344,6 +351,10 @@ func conversationRunRecoverer(parts components) chat.RunRecoverer {
 		Finishable:  orchestrator.RecoveryFinishable,
 		Waitable:    orchestrator.RecoveryWaitable,
 		SameAct:     parts.store.SameActRefusal,
+		// A request answering a stop on the list is checked and recorded as her
+		// decision on it by the same check and the same recording the triage
+		// action uses, so either way writes one record.
+		StopDecisions: recoveryStopDecisions{runs: parts.store, budgets: triageBudgetsOf(parts)},
 		Blockers: func(ctx context.Context, workItemID string) ([]string, error) {
 			item, err := parts.tracker().Show(ctx, workItemID)
 			if err != nil {
@@ -358,6 +369,21 @@ func conversationRunRecoverer(parts components) chat.RunRecoverer {
 		recoverer.Observations = store
 	}
 	return recoverer
+}
+
+// recoveryStopDecisions is the run store's one check on decisions about a stop
+// beside the triage budgets' recording of one, which is what run.recover takes.
+type recoveryStopDecisions struct {
+	runs    *runstate.Store
+	budgets conversationTriageBudgets
+}
+
+func (d recoveryStopDecisions) CheckStopDecision(request runstate.StopDecisionRequest) (runstate.State, error) {
+	return d.runs.CheckStopDecision(request)
+}
+
+func (d recoveryStopDecisions) RecordDecision(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
+	return d.budgets.RecordDecision(ctx, workItemID, decision)
 }
 
 func remainsOf(parts components) readmodel.Remains {
