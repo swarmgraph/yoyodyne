@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/director"
@@ -21,30 +22,36 @@ import (
 const readyRest = "/api/ready"
 
 func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request) {
-	escaped := strings.TrimPrefix(request.URL.EscapedPath(), FactoriesPrefix)
-	id, rest, slash := strings.Cut(escaped, "/")
+	// Every decision below is taken on the address the factory will route on,
+	// which is the decoded one, never on the address as the browser wrote it
+	// (section 2 of the one-dashboard design): /%61pi/standing is a factory's
+	// /api/standing. An address that could read differently once decoded or
+	// cleaned is refused before anything else, token or none, and what is
+	// forwarded is the decoded address encoded again in the one standard way,
+	// so the factory receives exactly the address that was judged.
+	if why := ambiguousAddress(request.URL.EscapedPath(), request.URL.Path); why != "" {
+		refuse(writer, request, http.StatusBadRequest, "the one dashboard refuses this address because "+why+", which could name another page once a factory decodes it; nothing was sent on")
+		return
+	}
+	id, decoded, slash := strings.Cut(strings.TrimPrefix(request.URL.Path, FactoriesPrefix), "/")
 	if domain.ValidateIdentifier("factory", id) != nil || s.forward == nil {
 		refuse(writer, request, http.StatusNotFound, ErrNoPage.Error())
 		return
 	}
-	rest = "/" + rest
 	if !slash {
 		s.sendOn(writer, request, id)
 		return
 	}
+	decoded = "/" + decoded
+	rest := (&url.URL{Path: decoded}).EscapedPath()
 	switch request.Method {
 	case http.MethodGet, http.MethodHead, http.MethodPost:
 	default:
 		refuse(writer, request, http.StatusMethodNotAllowed, "the one dashboard passes on only what a factory's dashboard answers: reading, and its approve, decline and ask")
 		return
 	}
-	// Every decision below is taken on the address as the factory will read
-	// it, decoded, never on the address as the browser wrote it: the factory
-	// matches its routes on the decoded path, so /%61pi/standing is its
-	// /api/standing. The address forwarded is the one the browser sent.
-	decoded := "/" + strings.TrimPrefix(strings.TrimPrefix(request.URL.Path, FactoriesPrefix), id+"/")
 	person, signed := s.signIn(request)
-	if !signed && !shellAddress(request, rest, decoded) {
+	if !signed && !shellAddress(request, decoded) {
 		refuse(writer, request, http.StatusUnauthorized, "the one dashboard requires its token, as a bearer token")
 		return
 	}
@@ -73,16 +80,39 @@ func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request)
 	}
 }
 
+// ambiguousAddress says why an address could read differently once decoded
+// or cleaned, or nothing where it cannot: an encoded slash or backslash, a
+// backslash, a "." or ".." part, two slashes together, or a character no
+// address carries once decoded.
+func ambiguousAddress(escaped, decoded string) string {
+	lower := strings.ToLower(escaped)
+	switch {
+	case strings.Contains(lower, "%2f"):
+		return "it carries an encoded slash"
+	case strings.Contains(lower, "%5c"), strings.Contains(decoded, "\\"):
+		return "it carries a backslash"
+	case strings.Contains(decoded, "//"):
+		return "it carries two slashes together"
+	}
+	for _, part := range strings.Split(decoded, "/") {
+		if part == "." || part == ".." {
+			return "it carries a \"" + part + "\" part"
+		}
+	}
+	for _, r := range decoded {
+		if r < 0x20 || r == 0x7f {
+			return "it carries a control character"
+		}
+	}
+	return ""
+}
+
 // shellAddress is a request the one dashboard forwards without its token: a
 // read of one of a factory's page shells or static files, which the factory's
-// dashboard serves on its own port to anyone, named plainly. Anything else,
-// an address written with percent signs or one that climbs with "..", a
-// reading, or an act, needs the token.
-func shellAddress(request *http.Request, escaped, decoded string) bool {
+// dashboard serves on its own port to anyone, judged on the decoded address.
+// Anything else, a reading or an act, needs the token.
+func shellAddress(request *http.Request, decoded string) bool {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead {
-		return false
-	}
-	if escaped != decoded || strings.Contains(decoded, "..") {
 		return false
 	}
 	switch decoded {
