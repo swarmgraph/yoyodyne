@@ -1335,10 +1335,10 @@ func (a TrackerAction) validateSubject() error {
 	case a.Action == actionDropUnsent:
 		// A kept block call belongs to the conversation, not to a work item.
 		if id != "" {
-			return errors.New("drop-unsent does not take an id; it names the kept block call it drops in \"unsent\", and a kept call is not a work item")
+			return fmt.Errorf("%s does not take an id; it names the kept block call it drops in \"unsent\", and a kept call is not a work item", a.Action)
 		}
 		if strings.TrimSpace(a.Unsent) == "" {
-			return errors.New("drop-unsent requires \"unsent\", the identifier the kept block call was shown under")
+			return fmt.Errorf("%s requires \"unsent\", the identifier the kept block call was shown under", a.Action)
 		}
 		return nil
 	case a.Action == actionAmendment:
