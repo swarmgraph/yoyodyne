@@ -243,7 +243,7 @@ func (a *activeRun) againAfter(ctx context.Context, step string, failed error, a
 	if !passingFailure(failed) || ctx.Err() != nil {
 		return failed
 	}
-	if err := a.recordRetry(step, a.state.RetryAttempts(step)+1, onceMoreWait, failed); err != nil {
+	if err := a.recordRetry(step, a.state.RetryAttempts(step)+1, onceMoreWait, failed, false); err != nil {
 		return withFailedRecord(failed, err)
 	}
 	if err := a.pipeline.sleep(ctx, onceMoreWait); err != nil {
@@ -497,7 +497,7 @@ func (a *activeRun) recoverProvider(ctx context.Context, failure backend.Transie
 		// rounded down would leave a sliver of window for a further ask.
 		delay = (left + time.Second - 1).Truncate(time.Second)
 	}
-	if err := a.recordRetry(runstate.RetryProviderInvocation, attempts+1, delay, errors.New(failure.Detail)); err != nil {
+	if err := a.recordRetry(runstate.RetryProviderInvocation, attempts+1, delay, errors.New(failure.Detail), false); err != nil {
 		return false, err
 	}
 	if err := a.pipeline.sleep(ctx, delay); err != nil {
@@ -527,7 +527,7 @@ func (a *activeRun) recoverFrom(ctx context.Context, boundary string, cause erro
 	// A wait that would take this promotion's waits under its lease past their
 	// bound gives the lease back for the wait, and says so on the retry it
 	// records (leasewait.go).
-	if err := a.recordWait(boundary, attempt, delay, cause, a.holdsLeaseOverBound(delay)); err != nil {
+	if err := a.recordRetry(boundary, attempt, delay, cause, a.holdsLeaseOverBound(delay)); err != nil {
 		return false, err
 	}
 	slept, leaseErr := a.sleepWithinLeaseBound(ctx, delay)
@@ -542,14 +542,9 @@ func (a *activeRun) recoverFrom(ctx context.Context, boundary string, cause erro
 	return true, nil
 }
 
-// recordRetry appends one waited-out failure to the run's record.
-func (a *activeRun) recordRetry(boundary string, attempt int, delay time.Duration, cause error) error {
-	return a.recordWait(boundary, attempt, delay, cause, false)
-}
-
-// recordWait is recordRetry saying whether the wait gives the promotion lease
-// back.
-func (a *activeRun) recordWait(boundary string, attempt int, delay time.Duration, cause error, leaseGivenBack bool) error {
+// recordRetry appends one waited-out failure to the run's record, saying
+// whether the wait gives the promotion lease back (leasewait.go).
+func (a *activeRun) recordRetry(boundary string, attempt int, delay time.Duration, cause error, leaseGivenBack bool) error {
 	retry := runstate.Retry{
 		Boundary:       boundary,
 		Attempt:        attempt,

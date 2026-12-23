@@ -56,7 +56,7 @@ func (a *activeRun) noteQueueAdmission(ctx context.Context, notes string) {
 			a.oweAdmissionNote(ctx, notes, since, attempt, waited, err)
 			return
 		}
-		if recordErr := a.recordRetry(runstate.RetryMergeQueueNote, attempt, delay, err); recordErr != nil {
+		if recordErr := a.recordRetry(runstate.RetryMergeQueueNote, attempt, delay, err, false); recordErr != nil {
 			a.oweAdmissionNote(ctx, notes, since, attempt, waited, errors.Join(err, recordErr))
 			return
 		}

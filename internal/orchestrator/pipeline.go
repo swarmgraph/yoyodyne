@@ -3880,7 +3880,7 @@ func (a *activeRun) replayOntoTarget(ctx context.Context) (gitworktree.Rebase, e
 			return rebase, withFailedRecord(err, recordErr)
 		}
 		wait := replayKilledWaits[retry]
-		if recordErr := a.recordRetry(runstate.RetryReplay, retry+1, wait, err); recordErr != nil {
+		if recordErr := a.recordRetry(runstate.RetryReplay, retry+1, wait, err, false); recordErr != nil {
 			return rebase, withFailedRecord(err, recordErr)
 		}
 		if a.pipeline.sleep(ctx, wait) != nil {
