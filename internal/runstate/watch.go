@@ -632,7 +632,9 @@ type WatchDrain struct {
 	// restarts as soon as it hosts nothing — which, for a run at its promotion,
 	// is when that promotion ends, for a run with a check running is when that
 	// check ends, and for a document landing run is when the run ends. Its
-	// recurring tasks go on firing meanwhile.
+	// recurring tasks go on firing meanwhile only while it waits on a promotion,
+	// a document landing or a merge queue candidate's check; otherwise no new
+	// pass is started, because one would only be cut off part-way.
 	BoundReached bool `json:"bound_reached,omitempty"`
 	// Checking is how many of the runs the session hosts had a check running
 	// when it recorded this, past the bound, and ChecksUntil the latest moment
@@ -752,6 +754,23 @@ func (d WatchDrain) Bound() time.Duration {
 // then.
 const unstoppableWaitRest = "until then runs at their developer attempt go on and free seats are still pulled into, every other run is stopped and preserved for the session that comes back, and its recurring tasks go on firing"
 
+// passesHeldPastTheBound is what a drain past its bound says of its recurring
+// passes while nothing it cannot stop holds the restart: a pass started then
+// would only be cut off part-way, so none is started, and one still taking its
+// turns is stopped for the restart and taken again first on the new build.
+const passesHeldPastTheBound = "no new recurring pass is started, because one would only be cut off part-way; one still taking its turns is stopped for the restart and taken again first by the session that comes back"
+
+// waitsOnQueue reports a drain past its bound waiting on a merge queue
+// candidate's check, which the restart never cuts off.
+func (d WatchDrain) waitsOnQueue() bool {
+	for _, wait := range d.CheckWaits {
+		if wait.Queue != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // Says is the drain as the clause every surface prints beside the session's
 // state, so `yoyo status`, the watch log, and the channel name it in one way.
 // Every moment in it is in this machine's zone with the zone named, because it
@@ -777,9 +796,13 @@ func (d WatchDrain) Says() string {
 			if d.Promoting > 0 {
 				waits = append(waits, fmt.Sprintf("%d run(s) at their promotion, waited on since %s, because a promotion is never stopped part-way", d.Promoting, LocalStamp(d.PromotingSince)))
 			}
-			rest := "every other run is stopped and preserved for the session that comes back, nothing more is pulled into a free seat until it does, and its recurring tasks go on firing"
+			passes := passesHeldPastTheBound
+			if d.waitsOnQueue() {
+				passes = "its recurring tasks go on firing"
+			}
+			rest := "every other run is stopped and preserved for the session that comes back, nothing more is pulled into a free seat until it does, and " + passes
 			if d.KeptGoing > 0 {
-				rest = fmt.Sprintf("%d other run(s) go on working meanwhile rather than sitting stopped, and are stopped and preserved for the session that comes back once the checks end, nothing more is pulled into a free seat until it does, and its recurring tasks go on firing", d.KeptGoing)
+				rest = fmt.Sprintf("%d other run(s) go on working meanwhile rather than sitting stopped, and are stopped and preserved for the session that comes back once the checks end, nothing more is pulled into a free seat until it does, and %s", d.KeptGoing, passes)
 			}
 			if d.Publishing > 0 || d.Promoting > 0 {
 				rest = unstoppableWaitRest
@@ -788,8 +811,8 @@ func (d WatchDrain) Says() string {
 				said, strings.Join(waits, "; and for "), rest)
 		}
 		if d.Checking > 0 {
-			return fmt.Sprintf("%s; the bound has run out, so it is waiting out a check stage in %d run(s) it hosts until %s at the latest, the check-stage bound, and stopping and preserving every other run at a developer attempt or a review for the session that comes back; nothing more is pulled into a free seat until it does, and its recurring tasks go on firing",
-				said, d.Checking, LocalStamp(d.ChecksUntil))
+			return fmt.Sprintf("%s; the bound has run out, so it is waiting out a check stage in %d run(s) it hosts until %s at the latest, the check-stage bound, and stopping and preserving every other run at a developer attempt or a review for the session that comes back; nothing more is pulled into a free seat until it does, and %s",
+				said, d.Checking, LocalStamp(d.ChecksUntil), passesHeldPastTheBound)
 		}
 		if d.Promoting > 0 {
 			return fmt.Sprintf("%s; the bound has run out, so it has been waiting out %d run(s) it hosts at their promotion since %s, because a promotion is never stopped part-way, and restarts the moment they finish; %s",
@@ -803,13 +826,13 @@ func (d WatchDrain) Says() string {
 			if d.Unready > 0 {
 				waits = append(waits, fmt.Sprintf("%d run(s) to reach a step they can be continued from, having just started or just finished their checks", d.Unready))
 			}
-			return fmt.Sprintf("%s; the bound has run out, so it is waiting for %s, which takes moments, and then restarts; the runs it hosts are stopped and preserved for the session that comes back, nothing more is pulled into a free seat until it does, and its recurring tasks go on firing",
-				said, strings.Join(waits, ", and for "))
+			return fmt.Sprintf("%s; the bound has run out, so it is waiting for %s, which takes moments, and then restarts; the runs it hosts are stopped and preserved for the session that comes back, nothing more is pulled into a free seat until it does, and %s",
+				said, strings.Join(waits, ", and for "), passesHeldPastTheBound)
 		}
-		return said + "; the bound has run out, so the runs it hosts are stopped and preserved for the session that comes back, nothing more is pulled into a free seat until it does, and its recurring tasks go on firing"
+		return said + "; the bound has run out, so the runs it hosts are stopped and preserved for the session that comes back, nothing more is pulled into a free seat until it does, and " + passesHeldPastTheBound
 	}
 	if d.PullSkipped {
-		return said + "; the bound is less than one poll away, so nothing more is pulled into a free seat and the session that comes back pulls it"
+		return said + "; the bound is less than one poll away, so nothing more is pulled into a free seat and no new recurring pass is started, and the session that comes back takes them"
 	}
 	if d.Hosting > 0 {
 		return fmt.Sprintf("%s, waiting out %d run(s) it hosts while still pulling into free seats and firing its recurring tasks", said, d.Hosting)

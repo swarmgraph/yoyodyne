@@ -689,7 +689,7 @@ func TestAPassStoppedForARestartIsTriedAgainRatherThanFailed(t *testing.T) {
 			if pass.Failed || !pass.StoppedForRestart || runstate.PassFailed(pass) || len(runstate.PassFailuresOf([]runstate.Sweep{pass, pass, pass})) != 0 {
 				t.Fatalf("recorded = %+v, want a pass stopped for a restart and not failed", pass)
 			}
-			if !strings.Contains(pass.Problem, "stopped turn") || !strings.Contains(pass.Problem, "to restart into the build deployed over it, after waiting 15m0s") || !strings.Contains(pass.Problem, "tried again once the new build is running") {
+			if !strings.Contains(pass.Problem, "stopped turn") || !strings.Contains(pass.Problem, "to restart into the build deployed over it; the pass had run ") || strings.Contains(pass.Problem, "waiting 15m0s") || !strings.Contains(pass.Problem, "tried again once the new build is running") {
 				t.Errorf("problem = %q, want the restart and the retry said", pass.Problem)
 			}
 			if test.kept {

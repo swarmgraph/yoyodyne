@@ -150,6 +150,10 @@ type candidate struct {
 	// waited longest of all.
 	due   time.Time
 	known bool
+	// owed marks a firing whose last pass a restart onto a new build stopped
+	// part-way. It is claimed ahead of every firing that was not cut off, so the
+	// session that comes back takes it first.
+	owed bool
 	// find reads whether the firing is due, and claims nothing.
 	find func(ctx context.Context) (passDue, error)
 }
@@ -293,19 +297,30 @@ func (t Trigger) Start(ctx context.Context, busy map[string]bool, free int) (Rec
 }
 
 // candidates is every firing the schedule might owe at this pull, in the order
-// they are claimed: the one that has waited longest since it fell due first, and
-// one that cannot say when it fell due after every one that can. Nothing here
+// they are claimed: a pass a restart onto a new build cut off part-way before
+// any other, then the one that has waited longest since it fell due, and one
+// that cannot say when it fell due after every one that can. Nothing here
 // claims anything.
 func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage, away bool) ([]candidate, error) {
 	var problems []error
 	now := t.now()
 	dues := map[string]time.Time{}
 	known := map[string]bool{}
+	owed := map[string]bool{}
 	if _, readable := t.Claims.(recurringFinder); readable {
 		// What could not be read is said by the miss check, which reads the same
 		// cadence at the same pull; here it only leaves that firing unordered.
 		read, _ := t.Cadence(ctx)
 		for _, due := range read {
+			// A pass a restart cut off is due again from the moment it was
+			// stopped, not at its next interval, and that is how long it has
+			// waited; claimTask records it as the pass's due time.
+			if due.Owed {
+				owed[due.Task] = true
+				if !due.OwedSince.IsZero() {
+					due.At = due.OwedSince
+				}
+			}
 			if at, seen := dues[due.Task]; seen && !due.At.Before(at) {
 				continue
 			}
@@ -340,7 +355,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 			}
 			candidates = append(candidates, candidate{
 				name: name, role: task.Role, conversation: roleConversationKey(task.Role), kind: firingCritical,
-				due: due, known: true,
+				due: due, known: true, owed: owed[name],
 				find: func(context.Context) (passDue, error) {
 					return passDue{
 						start: maystart.Pass(maystart.PromptedPass, task.Role).Due("reports", pending[0].ID),
@@ -380,7 +395,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 		due := dues[name]
 		candidates = append(candidates, candidate{
 			name: name, role: task.Role, conversation: roleConversationKey(task.Role), kind: firingTask,
-			due: due, known: known[name],
+			due: due, known: known[name], owed: owed[name],
 			find: func(context.Context) (passDue, error) {
 				return t.findTask(name, task, due, outage, away)
 			},
@@ -472,7 +487,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 		due := dues[agent]
 		candidates = append(candidates, candidate{
 			name: agent, role: domain.RoleProgramManager, conversation: instanceConversationKey(agent), kind: firingInstance,
-			due: due, known: known[agent],
+			due: due, known: known[agent], owed: owed[agent],
 			find: func(ctx context.Context) (passDue, error) {
 				return t.pass(ctx, agent, instance, outage, away, due)
 			},
@@ -480,6 +495,11 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 	}
 	sort.SliceStable(candidates, func(first, second int) bool {
 		a, b := candidates[first], candidates[second]
+		// A pass a restart cut off goes ahead of every pass that was not, so the
+		// session that comes back takes it first, its conversation included.
+		if a.owed != b.owed {
+			return a.owed
+		}
 		aDue, bDue := a.due, b.due
 		if !a.known {
 			aDue = now
@@ -613,6 +633,19 @@ func (f *recurringFirings) busy() map[string]bool {
 		busy[conversation] = true
 	}
 	return busy
+}
+
+// passes names the recurring passes in flight, sorted, leaving out the turns
+// taken beside them, which are not passes.
+func (f *recurringFirings) passes() []string {
+	var names []string
+	for _, started := range f.inFlight {
+		if !started.beside {
+			names = append(names, started.Task)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // holding names the task whose firing holds a conversation, where one does.

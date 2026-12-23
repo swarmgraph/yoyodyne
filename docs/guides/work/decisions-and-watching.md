@@ -588,15 +588,20 @@ pass is taking its turns, and until then it carries on — polling, pulling into
 free seats, and, while it still hosts a run, firing its recurring tasks —
 because the drain is about the runs it hosts and not about the scheduler's
 other duties. Once it hosts no run it starts no new pass; the session that
-comes back takes it. The wait is bounded, by
+comes back takes it. Nor does it start one with the bound less than one poll
+away, or past it, the test a pull into a free seat meets, because a pass begun
+then would only be cut off part-way; past the bound, passes go on firing only
+while the restart waits on a promotion, a document landing run or a merge queue
+candidate's check. The wait is bounded, by
 [`execution.redeploy_drain_limit`](../configuration/watching-and-waiting.md#watching-instead-of-draining),
 fifteen minutes by default: past it the session restarts anyway, and at once,
 stopping each run it still hosts at a developer attempt, its checks, or a review
 where it is and preserving it whole for the session that comes back to re-adopt,
 with every counter as it was. A run it has stopped no longer counts as one it
 hosts, so nothing it stopped holds the restart back, and a recurring pass still
-taking its turns is stopped too, not recorded as failed, and tried again at
-the first pull of the session that comes back. A run with a
+taking its turns is stopped too, not recorded as failed, with how long it had
+run and how long the session waited for it, and tried again at the first pull
+of the session that comes back, ahead of every pass that was not cut off. A run with a
 check running is the exception: it finishes that check, up to the check's own
 configured limit or ten minutes past the bound, whichever comes first, and
 stops before its next one; a check still running ten minutes past the bound is

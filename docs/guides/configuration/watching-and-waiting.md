@@ -306,10 +306,15 @@ free seats, and, while it still hosts a run, firing its recurring tasks,
 because the drain is about the runs it hosts and not about the scheduler's
 other duties. Once it hosts no run it starts no new pass, since a pass begun
 then would only hold the restart; the session that comes back takes it at its
-first pull. A pass already taking its turns is waited out like a run until the
+first pull. Nor does it start one with the bound less than one poll away, or
+past it, the test a pull into a free seat meets, except while the restart
+waits past the bound on a promotion, a document landing run or a merge queue
+candidate's check. A pass already taking its turns is waited out like a run until the
 bound below; when the session restarts past the bound, every pass still taking
-its turns is stopped, recorded as stopped for a restart rather than failed, and
-tried again at the first pull of the session that comes back. A deploy is the whole of
+its turns is stopped, recorded as stopped for a restart rather than failed,
+with how long it had run and how long the session waited for it, and tried
+again at the first pull of the session that comes back, ahead of every pass
+that was not cut off. A deploy is the whole of
 the instruction; what is configured is only how long the wait may last:
 
 ```yaml
