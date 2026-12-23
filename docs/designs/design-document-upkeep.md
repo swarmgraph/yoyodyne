@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 3fd588adcb87dbdfd4367edf3bff65615918151c
 built: partly built
 parent: documents
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:18:56.63319Z
-    reason: 'Made true of the code at 5239b95b: the weekly header landing changes three things (checked_at, a missing built, the Part of line), not one field, and it is not a revision, so it never raises `revision`, which the documents rule counts for revisions a role writes. Only this section changes.'
+    at: 2026-12-23T01:27:26.213884Z
+    reason: 'Report 582c8249 (for the item on how epic-scope questions are sent, yoyodyne-dx0i5): the question to the operator about a document epic mode keeps waiting names no work item, so Slack posts nothing for it and the direct message marked for it in internal/slack/feed.go never goes out. It waits on him while he is never told. This rules where it appears: posted in a thread of its own and sent directly once, for every report marked to go to him directly, with his answer said in the same thread.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-21T01:18:56.63319Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 39, for document-39.1 under the automatic approval policy
+    at: 2026-12-23T01:27:26.213884Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6641, for document-6641.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -230,6 +230,7 @@ Documents confirmed before epic mode began, or before this was built, that are n
 - **Shown.** Status carries a line, Documents kept waiting for the epics, listing up to ten, each with its title, the role that wrote it, the day it was confirmed, and who has to act next; past ten it gives the count. Who has to act next is the role that wrote it, such as the architect, until that role's first pass after the wake below ends, and after that it reads waiting on you. Once the operator has answered keep it, the line reads kept until epic mode ends, by your answer, and names nobody to act. The Design Documents page shows the same list as its own group above needs update, every state a word. To do so the page reads the harness's record of waiting documents and its record of the operator's answers (below) beside the headers and main's history; it still changes nothing and spends nothing.
 - **Its writer woken once.** The first time the harness finds a document kept waiting, it wakes the role that wrote it, naming the document by identifier and title and listing the members as the refusal does. The wake is recorded on the document's waiting record, so a restart never repeats it. The role then ties it, withdraws it, or leaves it.
 - **Put to the operator once.** If the writer's first pass after the wake ends with the document still waiting, the operator is asked one question, put the way the epic mode design puts its question about an item that did not join: the title, who wrote it and when, that it serves none of the open epics, and whether to let it land now or keep it until epic mode ends. Epic mode is a hold he placed, so lifting it for one document is his; nothing else about the document is put to him.
+- **Where the question appears.** The question waits on him and holds a document back, so it is never left in the durable record alone. In Slack it is posted to the channel as a message of its own, in a thread of its own for that document, because it names no work item, and it is sent to the operators directly once, as the other questions epic mode puts to him are. The same holds for every report the harness marks to be sent to the operators directly: being so marked means it is posted in the channel whether or not it names a work item, and the direct message goes with that post. A report that names no work item is never kept to the record for that reason alone. When he answers, the answer is said in the same thread. Rejected: leaving the question to status alone, which he reads only when he chooses to look; and putting it in the Lead Product Manager's thread, which would have her pass on a decision that is his.
 
 Because writes outside the epics are now refused, this list only ever holds documents written before, and it empties as they land or are withdrawn.
 
