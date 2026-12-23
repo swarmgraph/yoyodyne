@@ -28,8 +28,9 @@ import (
 // invariant requires. Each tool that touches a factory goes through Reach and
 // Command.
 //
-// A turn starts from the change records and the conversation's last entries,
-// never from a provider session, so a turn cut off loses nothing a record
+// A turn starts from the factories the director covers, read afresh, the
+// change records and the conversation's last entries, never from a provider
+// session, so a turn cut off loses nothing a record
 // holds (section 11). What each turn spent is appended to TurnsFile.
 
 // DefaultModel is the model the AI director runs on where director/config.yaml
@@ -235,9 +236,10 @@ func (a AI) turn(ctx context.Context, message string, record *TurnRecord) error 
 	if len(history) > conversationTail {
 		history = history[len(history)-conversationTail:]
 	}
+	covered := a.covered(ctx)
 	var results []string
 	for round := 1; round <= MaxRounds; round++ {
-		prompt, err := a.prompt(history, message, record.Events, results)
+		prompt, err := a.prompt(covered, history, message, record.Events, results)
 		if err != nil {
 			return err
 		}
@@ -527,11 +529,41 @@ func systemPrompt() string {
 		fmt.Fprintf(&text, "- %s(%s): %s\n", tool.Name, tool.Takes, tool.Does)
 	}
 	text.WriteString("\nTo use tools, end your reply with one block:\n```" + ToolsBlock + "\n{\"calls\":[{\"tool\":\"factory_status\",\"factory\":\"shop\"}]}\n```\n")
-	fmt.Fprintf(&text, "You are handed the results and may ask again, %d replies in all. A reply with no block ends the turn, and its words are said to the operator. Write in plain words.", MaxRounds)
+	fmt.Fprintf(&text, "You are handed the results and may ask again, %d replies in all. A reply with no block ends the turn, and its words are said to the operator. ", MaxRounds)
+	text.WriteString("Every turn starts with the factories you cover and the state each was in when the turn began; asked which factories you cover, answer with that list, and use those names in your tools. Write in plain words.")
 	return text.String()
 }
 
-func (a AI) prompt(history []Said, message string, events, results []string) (string, error) {
+// covered says which factories the director covers and how each stands, read
+// once at the start of a turn the way `yoyo director status` reads them: every
+// project `yoyo project list` names, less those director/config.yaml leaves
+// out, each read through its own `yoyo status --json`. A factory that cannot
+// be read is listed as Not readable with why, and a listing that fails says
+// so, so the turn is never told a factory is healthy that was not read.
+func (a AI) covered(ctx context.Context) string {
+	report, err := a.Reader.Status(ctx, LoadConfig)
+	if err != nil {
+		return "The factories you cover could not be listed at the start of this turn: " + withoutPaths(err.Error()) + "\n"
+	}
+	var text strings.Builder
+	text.WriteString("The factories you cover, every project `yoyo project list` names on this machine less those director/config.yaml leaves out, as each stood at the start of this turn:\n")
+	if len(report.Factories) == 0 {
+		text.WriteString("- none: no project on this machine is covered\n")
+	}
+	for _, factory := range report.Factories {
+		line := factory.ID + ": " + factory.StateSays
+		if factory.Why != "" {
+			line += " (" + factory.Why + ")"
+		}
+		text.WriteString("- " + withoutPaths(line) + "\n")
+	}
+	if len(report.LeftOut) > 0 {
+		text.WriteString("Left out by director/config.yaml, and not yours to cover: " + strings.Join(report.LeftOut, ", ") + ".\n")
+	}
+	return text.String()
+}
+
+func (a AI) prompt(covered string, history []Said, message string, events, results []string) (string, error) {
 	changes, err := LoadChanges(a.Home)
 	if err != nil {
 		return "", err
@@ -539,7 +571,7 @@ func (a AI) prompt(history []Said, message string, events, results []string) (st
 	open := slices.DeleteFunc(changes, func(change Change) bool { return !change.Open() })
 	encoded, _ := json.MarshalIndent(open, "", "  ")
 	var text strings.Builder
-	fmt.Fprintf(&text, "It is %s.\n\nOpen changes:\n%s\n\nThe conversation so far:\n", a.Reader.now().Local().Format("2006-01-02 15:04 MST"), encoded)
+	fmt.Fprintf(&text, "It is %s.\n\n%s\nOpen changes:\n%s\n\nThe conversation so far:\n", a.Reader.now().Local().Format("2006-01-02 15:04 MST"), covered, encoded)
 	for _, said := range history {
 		fmt.Fprintf(&text, "[%s] %s: %s\n", said.At.Local().Format("2006-01-02 15:04 MST"), said.Who, said.Text)
 	}
