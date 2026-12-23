@@ -125,8 +125,9 @@ Summary, today, since 00:00 PDT on Sunday October 25 (read at 20:00 PDT):
   another item are two lines, each in its own reason. Two such steps are one
   line, with a count, only where they ask the same thing about the same item.
 - **Cost** is what the period cost, as `yoyo status --spend` and the
-  dashboard's spend box price it, with "at least" where some records could not
-  be read.
+  dashboard's spend box price it. Where some records could not be read it says
+  "at least" and how many event logs or exchange records, still counting the
+  calls in them that could be read; the detail names each one.
 
 The same thing seen several times — the same kind of thing, waiting on the
 same role or part, ended by the same step, and for a step only you can take

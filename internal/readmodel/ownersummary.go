@@ -994,9 +994,14 @@ func summarizeCost(in SummaryInputs, period SummaryPeriod, now time.Time) Summar
 	}
 	says += " across " + count(calls, "provider call")
 	if floor {
-		says = "at least " + says + ", because some records could not be read"
+		says = "at least " + says + ", because " + spendShortfall(spend) + " could not be read in full"
 	}
 	answer := SummaryAnswer{Heading: heading, Says: says, Entries: []SummaryEntry{}}
+	if floor {
+		// Which records, by identifier, is kept behind the line, as every run
+		// the summary counts is.
+		answer.Detail = append(answer.Detail, spend.NotRead...)
+	}
 	for _, kind := range kinds {
 		text := kind.CostText
 		if text == "" {
@@ -1008,6 +1013,22 @@ func summarizeCost(in SummaryInputs, period SummaryPeriod, now time.Time) Summar
 		answer.Detail = append(answer.Detail, "as priced: "+costText)
 	}
 	return answer
+}
+
+// spendShortfall says what kinds of record a floor on the cost is for, and
+// how many of each, in words the summary line can carry.
+func spendShortfall(spend *Spend) string {
+	var parts []string
+	if spend.IncompleteLogs > 0 {
+		parts = append(parts, count(spend.IncompleteLogs, "event log"))
+	}
+	if spend.Unpriced > 0 {
+		parts = append(parts, count(spend.Unpriced, "exchange record"))
+	}
+	if len(parts) == 0 {
+		return "some records"
+	}
+	return strings.Join(parts, " and ")
 }
 
 // Render is the summary as `yoyo status` opens with it: a stop of every new

@@ -30,6 +30,7 @@ package readmodel
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -178,6 +179,13 @@ type Spend struct {
 	// says that every figure in this reading is therefore a lower bound.
 	Unpriced int  `json:"unpriced"`
 	Floor    bool `json:"floor"`
+	// IncompleteLogs counts the event logs holding a line that may say what a
+	// call cost and could not be read; the calls in them that could be read
+	// are in every figure. NotRead names those logs and the exchange records
+	// Unpriced counts, a line for each kind, in the words `yoyo status --spend`
+	// uses, so a floor says which records it is a floor for.
+	IncompleteLogs int      `json:"incomplete_logs,omitempty"`
+	NotRead        []string `json:"not_read,omitempty"`
 	// Problem is set where the spend could not be read; every figure is then
 	// nothing rather than zero, and this says why.
 	Problem string `json:"problem,omitempty"`
@@ -224,6 +232,8 @@ func ReadSpend(ctx context.Context, sources SpendSources) Spend {
 	reading.Reaches = report.Reaches
 	reading.Unpriced = len(report.UnreadableExchanges)
 	reading.Floor = report.Floor()
+	reading.IncompleteLogs = len(report.IncompleteStreams)
+	reading.NotRead = spendNotRead(report)
 	for index := range reading.Windows {
 		window := &reading.Windows[index]
 		if window.Rolling {
@@ -253,6 +263,51 @@ func ReadSpend(ctx context.Context, sources SpendSources) Spend {
 	reading.Undated = SpendDay{Day: runstate.UndatedDay, Reached: true, Kinds: []KindSpend{}}
 	reading.Undated.CostUSD, reading.Undated.Invocations, reading.Undated.Kinds, reading.Undated.Tokens, reading.Undated.CostText = onlyDay(report, runstate.UndatedDay)
 	return reading
+}
+
+// namedNotRead is how many of the records that could not be read are named
+// by identifier; the rest are counted.
+const namedNotRead = 5
+
+// spendNotRead says which records the report could not read, a line for each
+// kind, and nothing where it read them all.
+func spendNotRead(report runstate.SpendReport) []string {
+	var lines []string
+	if len(report.IncompleteStreams) > 0 {
+		hold := "hold"
+		if len(report.IncompleteStreams) == 1 {
+			hold = "holds"
+		}
+		line := fmt.Sprintf("%s %s a line that may say what a provider call cost and could not be read, so the calls in them that could be read are counted and the rest are not: %s",
+			count(len(report.IncompleteStreams), "event log"), hold, namedList(report.IncompleteStreams))
+		if report.IncompleteReason != "" {
+			line += "; the first of them: " + report.IncompleteReason
+		}
+		lines = append(lines, line)
+	}
+	if len(report.UnreadableExchanges) > 0 {
+		line := fmt.Sprintf("%s could not be read and %s left out: %s",
+			count(len(report.UnreadableExchanges), "exchange record"), isOrAre(len(report.UnreadableExchanges)), namedList(report.UnreadableExchanges))
+		if report.UnreadableReason != "" {
+			line += "; the first of them: " + report.UnreadableReason
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func namedList(ids []string) string {
+	if len(ids) <= namedNotRead {
+		return strings.Join(ids, ", ")
+	}
+	return fmt.Sprintf("%s, and %d more", strings.Join(ids[:namedNotRead], ", "), len(ids)-namedNotRead)
+}
+
+func isOrAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
 }
 
 // readCostKinds puts each window's calls in the spend ledger, by kind of cost,
