@@ -19,7 +19,6 @@ func (r Report) Render(zone *time.Location) string {
 	}
 	if len(r.Factories) == 0 {
 		out.WriteString("\nNo factory on this machine is covered.\n")
-		return out.String()
 	}
 	for _, factory := range r.Factories {
 		fmt.Fprintf(&out, "\n%s: %s\n", factory.ID, factory.StateSays)
@@ -39,6 +38,9 @@ func (r Report) Render(zone *time.Location) string {
 				out.WriteString("  " + line + "\n")
 			}
 		}
+	}
+	if r.AIDirector != nil {
+		out.WriteString(r.AIDirector.Render(zone))
 	}
 	return out.String()
 }

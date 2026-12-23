@@ -44,6 +44,8 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return directorUpdate(ctx, args[1:], stdout, stderr)
 	case "changes":
 		return directorChanges(ctx, args[1:], stdout, stderr)
+	case "chat":
+		return directorChat(ctx, args[1:], stdout, stderr)
 	case "start":
 		return directorStart(ctx, args[1:], stdout, stderr)
 	case "stop":
@@ -95,6 +97,11 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 			}
 			report.Watch = fmt.Sprintf("The director's watch is running as pid %d%s. %s", pid, since, director.ReadJustNow)
 		}
+	}
+	if spent, err := director.LoadSpend(report.Home); err == nil {
+		report.AIDirector = &spent
+	} else {
+		fmt.Fprintf(stderr, "director status: %v\n", err)
 	}
 	if *jsonOutput {
 		return writeJSON(stdout, stderr, report)
@@ -258,6 +265,7 @@ Usage: yoyo director status [--json]
        yoyo director documents [--json]
        yoyo director update [--follow duration] [--json]
        yoyo director changes [--json]
+       yoyo director chat --message "..." [--json]
        yoyo director start [--foreground]
        yoyo director stop
 
@@ -296,6 +304,21 @@ The director shows every factory on this machine in one place: every project
                     request for its part: the item admitted, or why declined.
                     Where an admitted item is not held behind the parts that
                     come first, one further report says so
+
+  chat              say something to the AI director, which coordinates a
+                    change that spans products, and print what it says back.
+                    Its tools are fixed: read a factory's status, an item or
+                    a report through that factory's own commands, read and
+                    write the change records, ask a factory for its part and
+                    file the follow-up report, and speak to you. None approves
+                    anything, changes a document or goal, runs an epic
+                    command, deploys, starts or stops a factory, or writes a
+                    factory's tracker. The watch also wakes it when a part of
+                    an open change is admitted, declined, landed, live or its
+                    check failed, or a factory holding a part stops or starts
+                    again, gathering what happens within ten minutes into one
+                    turn; with no open change only your message wakes it.
+                    `+"`yoyo director status`"+` shows what each turn spent and the total
 
   start             start the director's watch, which reads every factory once
                     a minute and tells you when one is Not readable, Stopped,
@@ -354,12 +377,14 @@ the same line to a Slack incoming webhook where the configuration gives one.
 It tells you again every four hours while a factory stays that way, and names
 every factory paused on its provider in one message. When the decisions a
 factory lists as yours grow, it tells you once, naming the factory, how many
-wait, and `+"`yoyo director waiting`"+`. It asks no AI provider anything. Its log is director/watch.log in the machine home.
+wait, and `+"`yoyo director waiting`"+`. Its readings and alerts ask no AI provider anything; only a turn of the AI director it wakes for an open change does, and none while `+"`yoyo pause`"+` stands. Its log is director/watch.log in the machine home.
 
 The director's configuration is director/config.yaml in the machine home. It
-may leave projects out by id, and give the Slack webhook, which is never shown:
+may leave projects out by id, give the Slack webhook, which is never shown,
+and name the AI director's model, claude-opus-5-5 where it names none:
 
   leave_out:
     - calc
-  slack_webhook: https://hooks.slack.com/services/...`))
+  slack_webhook: https://hooks.slack.com/services/...
+  model: claude-opus-5-5`))
 }
