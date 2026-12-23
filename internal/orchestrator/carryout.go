@@ -1941,6 +1941,12 @@ func carryOutGate(err error) (gate, clears string) {
 	case errors.Is(err, ErrWorktreeNotAsLeft), errors.Is(err, ErrPreservedChangeMissing):
 		return runstate.TriageGatePreservedWork,
 			"somebody saying what became of the worktree the stopped run preserved; what is in it is what a continued developer would be handed back, so this is a person's to look at"
+	case carryOutCause(err) == triage.CarryOutMergeLanded:
+		return runstate.TriageGatePreservedWork,
+			"the development manager deciding to finish the merge (finish-merge), which confirms the commit on the target branch, closes the item and brings the local target branch up to date; the refused re-run spent nothing"
+	case carryOutCause(err) == triage.CarryOutClaimLostRepeatedly:
+		return runstate.TriageGateHarness,
+			"somebody finding out why the fresh runs could not take the item, usually a tracker refusing the write that marks it taken, and the development manager then recording a new decision; every claim was given back, so the re-run is not spent"
 	case carryOutCause(err) == triage.CarryOutMergeDropped:
 		return runstate.TriageGatePreservedWork,
 			"the development manager recording a re-run, which builds the change again on the current target branch, or a re-arm of the same merge where the forge's reason has passed; the refused repair spent nothing"
