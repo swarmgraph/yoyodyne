@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T17:10:08.179569Z
-    reason: 'Rules the question holding the AI director piece (yoyodyne-j754q), raised by the developer and the reviewer: the chat command runs the turn for the operator''s message itself, under the turn lease that keeps every turn one at a time, rather than handing it to the watch through a file of waiting messages or a connection. Says that the watch''s readings never wait on a turn and ask no provider anything, and why each other way was rejected.'
+    at: 2026-12-23T20:42:03.435848Z
+    reason: 'The list of build pieces called only pieces 1, 2, 3 and 5 on main. Pieces 4, 6, 7, 8 and 10 are on main at commit d6e82456 too: the director update, documents, changes and chat commands in internal/cli/director.go, the waits-on-factory marker in internal/director/waitsonfactory.go and the scheduler, yoyo part ask in internal/cli/partask.go, and the AI director in internal/director/ai.go. Piece 9, the two-factory validation (yoyodyne-z4e2z), is not on main yet (no scripts/director at that commit), so it stays unbuilt until it lands. Raised by the reviewer''s report on that validation.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-23T17:10:08.179569Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6793, for document-6793.1 under the automatic approval policy
+    at: 2026-12-23T20:42:03.435848Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6831, for document-6831.1 under the automatic approval policy
 ---
 # The director
 
@@ -334,15 +334,15 @@ Each is expected at about 300 to 600 changed lines.
 1. **The status view across factories.** On main. `yoyo director status` and `--json`: every project from `yoyo project list --json`, each read through its own `yoyo status --json` with its supervisor's binary, the five states of section 2, time limits, and Not readable for a failed read.
 2. **The watch and the alert.** On main. `yoyo director start` and `stop`, its launch agent, its lease, reading every minute, `alerts.json` keyed by factory name, the desktop notification, one message when the provider login lapses for every factory at once, and the optional Slack webhook.
 3. **One list of waiting decisions.** On main. `yoyo director waiting`, and the alert when a factory's list grows.
-4. **Updating together.** `yoyo director update`, and a command in each factory for the request to take up a new build where it has none.
+4. **Updating together.** On main. `yoyo director update`, and a command in each factory for the request to take up a new build where it has none.
 5. **Done for a part.** On main. The `release` setting, `yoyo item live`, the live check run with its limits, the person's record through the existing command, and the five-minute kept answer.
-6. **Holding an item behind a part in another factory.** The factory name form and its one function, the `waits-on-factory` marker, the pick reading the other factory's `yoyo item live` through the reaching code (moving that code out of the status reader first if piece 10 has not), and the reason recorded and shown.
-7. **Change records and asking for a part.** `director/changes/` naming factories by name and keeping nothing local, `yoyo director changes`, `yoyo part ask` in each factory, and reading the handling back, all through the reaching code.
-8. **The AI director.** `yoyo director chat`, waking on events, its tools and nothing else, its model setting, and its spend recorded and shown.
-9. **A validation with two factories on one machine**, covering every check under What a reviewer can check.
-10. **Every factory's document tree** (yoyodyne-00q5b). The reaching code moved out of `Reader.Read` into its own function with status unchanged, `yoyo director documents` and `--json` as section 13 says, the 60-second limit, and tests with several factories, one whose tree command fails, and one with no repository.
+6. **Holding an item behind a part in another factory.** On main. The factory name form and its one function, the `waits-on-factory` marker, the pick reading the other factory's `yoyo item live` through the reaching code, and the reason recorded and shown.
+7. **Change records and asking for a part.** On main. `director/changes/` naming factories by name and keeping nothing local, `yoyo director changes`, `yoyo part ask` in each factory, and reading the handling back, all through the reaching code.
+8. **The AI director.** On main. `yoyo director chat`, waking on events, its tools and nothing else, its model setting, and its spend recorded and shown.
+9. **A validation with two factories on one machine** (yoyodyne-z4e2z), covering every check under What a reviewer can check. Not yet on main.
+10. **Every factory's document tree** (yoyodyne-00q5b). On main. The reaching code moved out of `Reader.Read` into its own function with status unchanged, `yoyo director documents` and `--json` as section 13 says, the 60-second limit, and tests with several factories, one whose tree command fails, and one with no repository.
 
-Piece 1 comes first; 2, 3, 4 and 10 need it. Piece 6 needs 5. Piece 7 needs 1 and 6, because 6 adds the name form that 7 uses. Piece 8 needs 5, 6 and 7. Piece 9 comes last. Pieces 4, 6 and 10 all change `internal/director` and the director commands in `internal/cli`, so they are built one after another, not at once; piece 10 is placed first.
+Piece 1 came first; 2, 3, 4 and 10 needed it. Piece 6 needed 5. Piece 7 needed 1 and 6, because 6 adds the name form that 7 uses. Piece 8 needed 5, 6 and 7. Piece 9 comes last, and is the only piece not yet built.
 
 ## Documents this changes
 
