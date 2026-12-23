@@ -61,6 +61,9 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	if len(args) > 0 && args[0] == "token" {
 		return printDashboardToken(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "address" {
+		return printDashboardAddress(ctx, args[1:], stdout, stderr)
+	}
 	flags := flag.NewFlagSet("dashboard", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
@@ -126,7 +129,16 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 		config.SettingDashboardHideSummary: strconv.FormatBool(resolved.Config.Services.Dashboard.HideSummary),
 	}
 	bind := config.DefaultDashboardBind
+	// Whom it serves is held from its start too. Only a dashboard the
+	// supervisor starts serves the one dashboard: one started by hand is a
+	// person's own page, and two dashboards publishing one secret would leave
+	// the one dashboard holding the wrong one.
+	serve := resolved.Config.Services.Dashboard.Serves
+	if !supervised {
+		serve = config.DashboardServeOwn
+	}
 	if supervised {
+		held[config.SettingDashboardServe] = string(serve)
 		bind = strings.TrimSpace(resolved.Config.Services.Dashboard.Bind)
 		// A bind outside loopback is refused before anything is recorded or
 		// bound: the dashboard listens only on this machine.
@@ -160,24 +172,43 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// reading and refuses that person's acts with the reason.
 	server.SetActor(newDashboardActor(ctx, *configPath, stderr))
 	server.HideSummary(resolved.Config.Services.Dashboard.HideSummary)
-	var url, readyURL string
-	if supervised {
+	var url, readyURL, machineSecret string
+	var machinePort int
+	switch {
+	case supervised && serve.ServesOwn():
 		url, err = server.ListenSharedOn(bind, *port)
-		if err == nil {
-			readyURL, err = server.ListenReadiness()
-		}
-	} else {
+	case !supervised:
 		url, err = server.Listen(*port)
+	}
+	if err == nil && supervised {
+		readyURL, err = server.ListenReadiness()
+	}
+	// The port for the one dashboard is one the operating system chooses on
+	// 127.0.0.1, told to no browser, and its secret is made here, at this
+	// start, and published beside the token before the dashboard is recorded,
+	// so a recorded port always has its secret beside it.
+	var machineReceipt runstate.DashboardTokenReceipt
+	if err == nil && serve.ServesMachine() {
+		machinePort, machineSecret, err = server.ListenMachine()
+		if err == nil {
+			machineReceipt, err = records.PublishMachineSecret(machineSecret)
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	defer func() {
+		if err := records.WithdrawToken(machineReceipt); err != nil {
+			fmt.Fprintf(stderr, "the one dashboard's secret %s could not be removed: %v\n", records.MachineSecretPath(), err)
+		}
+	}()
 	// Who it accepts, read now and again every dashboardAccessEvery for as long
 	// as it serves, so a person bound or a token stored after it started is
 	// accepted without a restart, and one taken away is refused.
 	access := &dashboardAccess{configPath: *configPath, stores: stores, productID: productID, source: source, supervised: supervised}
 	reading := access.applyConfig(ctx, server, resolved.Config)
+
 	access.changed(reading)
 	if !supervised {
 		if *startID, err = runstate.NewDashboardStartID(); err != nil {
@@ -187,15 +218,24 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	build := buildinfo.Commit()
 	server.Identify(*startID, build)
+	// Serving the one dashboard alone, it has no port of its own, and its record
+	// names the one dashboard's port as the one it serves on, with no address a
+	// browser is pointed at.
+	instancePort := server.Port()
+	if instancePort == 0 {
+		instancePort = machinePort
+	}
 	instance := runstate.DashboardInstance{
-		StartID:    *startID,
-		PID:        os.Getpid(),
-		Build:      build,
-		StartedAt:  time.Now().UTC(),
-		URL:        url,
-		Port:       server.Port(),
-		ReadyURL:   readyURL,
-		Supervised: supervised,
+		StartID:   *startID,
+		PID:       os.Getpid(),
+		Build:     build,
+		StartedAt: time.Now().UTC(),
+		URL:       url,
+		Port:      instancePort,
+		ReadyURL:  readyURL,
+		// Zero where it does not serve the one dashboard.
+		MachinePort: machinePort,
+		Supervised:  supervised,
 		// What it could not apply of who it accepts, kept current as it re-reads.
 		AccessProblems: reading.problems,
 	}
@@ -234,7 +274,16 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 		}
 	}()
 
-	fmt.Fprintf(stdout, "dashboard for %s serving at %s\n", productID, url)
+	if serve.ServesOwn() {
+		fmt.Fprintf(stdout, "dashboard for %s serving at %s\n", productID, url)
+	} else {
+		fmt.Fprintf(stdout, "dashboard for %s serving the one dashboard alone, as services.dashboard.serve is %q, and no page of its own\n", productID, serve)
+	}
+	if machinePort > 0 {
+		fmt.Fprintf(stdout, "it serves the one dashboard on a loopback port no browser is told, answering only the secret it made at this start, which is in %s; `yoyo dashboard address --json` gives both\n", records.MachineSecretPath())
+	} else if resolved.Config.Services.Dashboard.Serves.ServesMachine() && !supervised {
+		fmt.Fprintf(stdout, "services.dashboard.serve is %q, and only the dashboard the product's supervisor starts serves the one dashboard; this one serves its own page alone\n", resolved.Config.Services.Dashboard.Serves)
+	}
 	if supervised {
 		// Its output goes to a log, so it says where the token is and never what.
 		fmt.Fprintf(stdout, "started by the product's supervisor as %s; it serves its health answer alone until the supervisor confirms it with its token\n", *startID)
@@ -825,6 +874,7 @@ func spendSources(stateRoot string, productID domain.ProductID) readmodel.SpendS
 func printDashboardUsage(writer io.Writer) {
 	fmt.Fprintln(writer, `Usage: yoyo dashboard [options]
        yoyo dashboard token [--config <path>]
+       yoyo dashboard address [--config <path>] [--json]
 
 Serves the read model -- the same four lines and capacity state `+"`yoyo status`"+`
 reads, what the harness is spending, and what landed -- to a browser on this
@@ -903,6 +953,20 @@ unless the product's dashboard is running.
 `+"`yoyo dashboard token`"+` prints the generated token of the dashboard that is
 running, for a person; it is refused from a process the harness started for a
 role, and prints nothing for a token the configuration names a store for.
+
+With services.dashboard.serve set to `+"`machine`"+` or `+"`both`"+`, the dashboard the
+product starts also serves the one dashboard every factory on this machine is
+shown through: on a loopback port the operating system chooses and no browser
+is told, answering only requests carrying, as their bearer token, the secret it
+made at that start, kept beside its token in
+<state root>/services/dashboard-<product id>/machine-secret. Under `+"`machine`"+` it
+serves no page of its own. A name in the X-Yoyodyne-Person header, which only
+the one dashboard sets, is believed only beside that secret and acts only for
+a person this project's operators settings name, with the grant the decision
+needs; the act is recorded as theirs, through the one dashboard.
+`+"`yoyo dashboard address --json`"+` gives the port, the secret, the build and when it
+started, or why it is not serving the one dashboard; it is refused from a
+process the harness started for a role.
 
 Options:
   --config <path>    configuration file (default: the nearest .yoyodyne/config.yaml)

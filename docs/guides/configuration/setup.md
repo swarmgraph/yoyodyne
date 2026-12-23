@@ -357,6 +357,7 @@ services:           # the parts of the product, each on or off; see Services
     token: generated
     hide_summary: false
     editor: vscode
+    serve: own
   scheduler:
     enabled: true
   maintenance:
@@ -548,7 +549,7 @@ Up to three layers produce the effective configuration, later ones winning:
    `services.slack.enabled` (`false`), `services.dashboard.enabled` (`false`),
    `services.dashboard.port` (8765), `services.dashboard.bind` (`127.0.0.1`),
    `services.dashboard.allowed_hosts` (empty), `services.dashboard.token`
-   (`generated`), `services.scheduler.enabled` (`true`),
+   (`generated`), `services.dashboard.serve` (`own`), `services.scheduler.enabled` (`true`),
    `services.maintenance.enabled` (`true`), `services.maintenance.every`
    (`10m`), `services.maintenance.tracker_cleanup.every` (`24h`),
    `services.maintenance.tracker_cleanup.grown_megabytes` (128),
@@ -766,7 +767,8 @@ These are all errors, reported before any work is claimed:
   `services.maintenance.every` under a minute, a
   `services.dashboard.port` outside 1–65535, a `services.dashboard.bind` that
   is not an IP address, a `services.dashboard.token` that is not `generated`,
-  `keychain`, or `file`, an entry under `services.dashboard.allowed_hosts` that
+  `keychain`, or `file`, a `services.dashboard.serve` that is not `own`,
+  `machine`, or `both`, an entry under `services.dashboard.allowed_hosts` that
   is empty, carries a scheme, a port, or a path, or is named twice; and two
   combinations: `services.slack` enabled while `slack.enabled` is off, since a
   sink for a project that reports nothing has nowhere to post, and a

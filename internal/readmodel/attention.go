@@ -451,11 +451,12 @@ func (a Attention) HandEnds() string {
 
 // LacksClosingItem reports a role's decision that needs the operator's hand
 // where no work item is admitted to give the harness the capability it lacks.
-// Such an entry is also the Lead Product Manager's to admit a defect for, as
+// A hand the project's approval setting makes is not one: no item would end
+// it, and changing the setting does. Such an entry is also the Lead Product Manager's to admit a defect for, as
 // the ownership design says, because nothing else would ever take it off his
 // line (orchestrator/missingcapability.go).
 func (a Attention) LacksClosingItem() bool {
-	return a.Ownership.NeedsHand() && a.Ownership.Hand.ClosedBy == ""
+	return a.Ownership.NeedsHand() && a.Ownership.Hand.ClosedBy == "" && a.Ownership.Hand.Setting == ""
 }
 
 // HandKey identifies a role's decision that needs the operator's hand by the

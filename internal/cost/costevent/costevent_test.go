@@ -80,3 +80,34 @@ func TestATerminalSaysTheModelsTheProviderReportedAndItsPlace(t *testing.T) {
 		t.Fatalf("Read() = %+v, %t; want no model reported", unnamed, ok)
 	}
 }
+
+// The Claude Code adapter writes model_usage as a list of per-model objects
+// (backend.ModelUsage), not the provider's map. Both shapes are read, cost
+// included; a shape that is neither names no model and still keeps the cost,
+// because a terminal that would not decode loses what it cost.
+func TestModelUsageIsReadAsAListAndAsAMap(t *testing.T) {
+	for name, test := range map[string]struct {
+		usage  string
+		models string
+	}{
+		"list":  {`[{"model":"claude-opus-4","cost_usd":2,"input_tokens":5},{"model":"claude-haiku-4","cost_usd":0.5}]`, "claude-haiku-4,claude-opus-4"},
+		"map":   {`{"claude-opus-4":{"costUSD":2},"claude-haiku-4":{}}`, "claude-haiku-4,claude-opus-4"},
+		"null":  {`null`, ""},
+		"empty": {`[]`, ""},
+		"other": {`"claude-opus-4"`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var reader Reader
+			event, ok := reader.Read([]byte(`{"sequence":3,"type":"run.completed","payload":{"session_id":"s","total_cost_usd":2.5,"model_usage":` + test.usage + `}}`))
+			if !ok || !reader.Complete() {
+				t.Fatalf("Read() = %+v, %t, missing %q; want the terminal read", event, ok, reader.Missing())
+			}
+			if event.Payload.TotalCostUSD != 2.5 || event.NoCost() {
+				t.Fatalf("cost = %v (no cost %t), want 2.5", event.Payload.TotalCostUSD, event.NoCost())
+			}
+			if got := strings.Join(event.ReportedModels(), ","); got != test.models {
+				t.Fatalf("ReportedModels() = %q, want %q", got, test.models)
+			}
+		})
+	}
+}

@@ -37,6 +37,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/intervention"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -88,10 +89,21 @@ func (a *dashboardActor) Find(_ context.Context, kind readmodel.DecisionKind, ag
 // Decide carries the decision out with the verb that makes it.
 func (a *dashboardActor) Decide(ctx context.Context, decision readmodel.OperatorDecision, approve bool, reason string) (string, error) {
 	reason = strings.TrimSpace(reason)
+	var done string
+	var err error
 	if decision.Kind == readmodel.DecisionAmendment {
-		return a.decideAmendment(decision, approve, reason)
+		done, err = a.decideAmendment(decision, approve, reason)
+	} else {
+		done, err = a.decideInConversation(ctx, a.configPath, decision, approve, reason, a.stderr)
 	}
-	return a.decideInConversation(ctx, a.configPath, decision, approve, reason, a.stderr)
+	if err == nil {
+		kind, verb := intervention.KindDecline, "declined"
+		if approve {
+			kind, verb = intervention.KindApprove, "approved"
+		}
+		noteActThroughMachine(ctx, a.configPath, a.stderr, kind, decision.Label+" "+decision.ID, verb+" "+decision.Label+" "+decision.ID)
+	}
+	return done, err
 }
 
 // decisionMessage is the message the conversation's own verb reads for a
@@ -241,9 +253,13 @@ func prefixed(rendered string) string {
 }
 
 // Ask sends the person's question to the role that raised the decision.
-func (a *dashboardActor) Ask(_ context.Context, decision readmodel.OperatorDecision, question string) (string, error) {
+func (a *dashboardActor) Ask(ctx context.Context, decision readmodel.OperatorDecision, question string) (string, error) {
 	question = strings.TrimSpace(question)
-	message := fmt.Sprintf("Before deciding %s %s (%s), the operator asks from the dashboard: %s", decision.Label, decision.ID, decision.Subject, question)
+	asker, from := "the operator", "the dashboard"
+	if acting, ok := dashboard.ActingFrom(ctx); ok && acting.ThroughMachine {
+		asker, from = acting.Person, dashboard.ThroughMachine
+	}
+	message := fmt.Sprintf("Before deciding %s %s (%s), %s asks from %s: %s", decision.Label, decision.ID, decision.Subject, asker, from, question)
 	if len(message) > chat.MaxOperatorMessageBytes {
 		return "", fmt.Errorf("the question is %d bytes with what it is about, and a message is at most %d", len(message), chat.MaxOperatorMessageBytes)
 	}
@@ -272,6 +288,7 @@ func (a *dashboardActor) Ask(_ context.Context, decision readmodel.OperatorDecis
 		reads = "yoyo agent chat " + agent
 	}
 	said := fmt.Sprintf("asked the %s about %s %s in its conversation; its answer is recorded there and read with `%s`, and nothing was decided", role.Title(), decision.Label, decision.ID, reads)
+	noteActThroughMachine(ctx, a.configPath, a.stderr, intervention.KindMessage, decision.Label+" "+decision.ID, "asked the "+role.Title()+" about "+decision.Label+" "+decision.ID)
 	if fallback != "" {
 		said += "; " + fallback
 	}

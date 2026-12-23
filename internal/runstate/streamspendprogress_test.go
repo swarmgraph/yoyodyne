@@ -200,7 +200,7 @@ func TestStreamStoreReadsOnFromAnIncompleteLog(t *testing.T) {
 	id := current.ConversationID
 	today := time.Date(2026, 8, 23, 12, 0, 0, 0, time.Local)
 	padConversationLog(t, conversations, id, today.AddDate(0, 0, -3))
-	appendRaw(t, conversationLogPath(t, conversations, id), `{"type":"`+string(execution.EventRunCompleted)+`","payload":{"model_usage":[1]}}`+"\n")
+	appendRaw(t, conversationLogPath(t, conversations, id), `{"type":"`+string(execution.EventRunCompleted)+`","payload":{"total_cost_usd":"not a figure"}}`+"\n")
 	appendConversationEvent(t, conversations, id, 100, execution.EventRunCompleted, today, invocationPayload(1.5, 10, 20, 30, 40))
 	query := SpendQuery{Now: today}
 	first := mustSpend(t, store, query)
@@ -232,7 +232,7 @@ func TestStreamStoreKeepsAFinishedIncompleteStream(t *testing.T) {
 	id := mustConversationID(t)
 	today := time.Date(2026, 8, 23, 12, 0, 0, 0, time.Local)
 	appendConversationEvent(t, conversations, id, 1, execution.EventRunCompleted, today, invocationPayload(1.5, 10, 20, 30, 40))
-	appendRaw(t, conversationLogPath(t, conversations, id), `{"type":"`+string(execution.EventRunCompleted)+`","payload":{"model_usage":[1]}}`+"\n")
+	appendRaw(t, conversationLogPath(t, conversations, id), `{"type":"`+string(execution.EventRunCompleted)+`","payload":{"total_cost_usd":"not a figure"}}`+"\n")
 	query := SpendQuery{Now: today}
 	first := mustSpend(t, store, query)
 	header, kept := store.keptSpend().Streams[keptStreamKey(StreamConversation, id)]

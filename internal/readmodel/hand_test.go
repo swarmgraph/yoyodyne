@@ -75,7 +75,7 @@ func TestAnEntryCarryingAHandNeverRendersUnderYoursToDecide(t *testing.T) {
 			t.Fatalf("hand %q does not name the deciding role", entry.Ownership.Hand.Says(entry.Mover))
 		}
 	}
-	for _, want := range []string{"yoyodyne-ifd.434.8", "yoyodyne-ifd.433.21", "yoyo agent chat architect --message \"approve document-7.1\""} {
+	for _, want := range []string{"yoyodyne-ifd.434.8", "approval setting for that kind of document", "yoyo agent chat architect --message \"approve document-7.1\""} {
 		if !strings.Contains(underHand, want) {
 			t.Fatalf("rendered:\n%s\nthe hand head does not carry %q", rendered, want)
 		}
@@ -148,23 +148,17 @@ func TestTheItemThatEndsTheNeedIsNamedWithItsTitle(t *testing.T) {
 	t.Parallel()
 	_, hands := handEntries(t)
 	titles := NewWorkItemTitles([]beads.WorkItem{
-		{ID: "yoyodyne-ifd.433.21", Title: "Confirm a conversation's document as its kind's approval setting says", Priority: 1},
 		{ID: "yoyodyne-ifd.434.8", Title: "Apply recommended configuration through a run", Priority: 2},
 	})
 	for i := range hands {
 		hands[i].titles = titles
 	}
 	rendered := Standing{NeedsHuman: hands}.renderNeedsHuman()
-	for _, want := range []string{
-		"yoyodyne-ifd.433.21 (P1: Confirm a conversation's document as its kind's approval setting says) lands",
-		"yoyodyne-ifd.434.8 (P2: Apply recommended configuration through a run) lands",
-	} {
-		if !strings.Contains(rendered, want) {
-			t.Fatalf("rendered:\n%s\nwant the item that ends the need named as %q", rendered, want)
-		}
+	if want := "yoyodyne-ifd.434.8 (P2: Apply recommended configuration through a run) lands"; !strings.Contains(rendered, want) {
+		t.Fatalf("rendered:\n%s\nwant the item that ends the need named as %q", rendered, want)
 	}
-	design := hands[1]
-	encoded, err := json.Marshal(design)
+	configured := hands[0]
+	encoded, err := json.Marshal(configured)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,8 +169,47 @@ func TestTheItemThatEndsTheNeedIsNamedWithItsTitle(t *testing.T) {
 	if err := json.Unmarshal(encoded, &wire); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(wire.SaidHand, "Confirm a conversation's document") || wire.HandEnds != "(P1) Confirm a conversation's document as its kind's approval setting says (yoyodyne-ifd.433.21)" {
+	if !strings.Contains(wire.SaidHand, "Apply recommended configuration") || wire.HandEnds != "(P2) Apply recommended configuration through a run (yoyodyne-ifd.434.8)" {
 		t.Fatalf("JSON %s does not carry the ending item with its title for the dashboard", encoded)
+	}
+	var decoded Attention
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("reading %s back: %v", encoded, err)
+	}
+}
+
+// A document waiting because its kind's approval setting asks for a person
+// names no work item as what ends the wait, since none would: it says the
+// setting is the reason and that changing it stops the wait. It is no missing
+// capability for the Lead Product Manager to admit a defect for either.
+func TestADocumentWaitingOnItsApprovalSettingNamesTheSettingAndNoWorkItem(t *testing.T) {
+	t.Parallel()
+	_, hands := handEntries(t)
+	design := hands[1]
+	if design.Ownership.Hand == nil || design.Ownership.Hand.Need != ownership.HandDocumentConfirmation {
+		t.Fatalf("the design carries %+v, want the document-confirmation hand", design.Ownership)
+	}
+	said := design.HandSays()
+	for _, want := range []string{"this project's approval setting for that kind of document", "asks for the operator", "changing that setting", "stops them waiting on you"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the hand says %q, want it to carry %q", said, want)
+		}
+	}
+	if strings.Contains(said, "yoyodyne-") || strings.Contains(said, "work item") || strings.Contains(said, "lands") || strings.Contains(said, "no way yet") {
+		t.Errorf("the hand says %q, which names a work item or a missing capability as what ends the wait", said)
+	}
+	if design.Ownership.Hand.ClosedBy != "" || design.HandEnds() != "" {
+		t.Errorf("the hand names %q, ending %q, want no work item", design.Ownership.Hand.ClosedBy, design.HandEnds())
+	}
+	if design.LacksClosingItem() {
+		t.Error("the document is reported to the Lead Product Manager as a missing capability, when its approval setting is the whole reason it waits")
+	}
+	encoded, err := json.Marshal(design)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "yoyodyne-") {
+		t.Errorf("JSON %s names a work item", encoded)
 	}
 	var decoded Attention
 	if err := json.Unmarshal(encoded, &decoded); err != nil {

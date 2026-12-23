@@ -226,7 +226,8 @@ that says nothing of the mode leaves the line out.
    spend to a problem; who has to act on it, from the
    [ownership registry](../designs/ownership-and-the-operator.md), with the act
    that ends it; and the work item that fixes it, as a button that opens the
-   item, or `none admitted yet`. The fixing item is the open item whose own
+   item, or `none admitted yet`; a document waiting on its kind's approval
+   setting says *What stops the wait* instead. The fixing item is the open item whose own
    text cites the problem's record — a run's, a report's, or a proposed
    change's identifier — the most urgent first, or the item the registry names
    as closing a gap in the harness. A merge GitHub
@@ -494,7 +495,9 @@ entries, **A role's decision that needs your hand** over each role's decision
 the harness cannot yet carry out — each with the role that decided, what to
 type, and the item that ends the need beside it, and on its card the same
 under *Needs your hand*, *What the harness cannot yet do*, *What to type*, and
-*Ends once this lands* — and **Waiting on others** over the rest. An entry
+*Ends once this lands*, or, for a document waiting on its kind's approval
+setting, *Why it waits on you*, *What to type*, and *What stops the wait* —
+and **Waiting on others** over the rest. An entry
 carrying a hand is never under the first head, and Waiting on you never
 counts it. It has the
 four states the grouping list has: **empty**
