@@ -38,12 +38,17 @@ func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request)
 		refuse(writer, request, http.StatusMethodNotAllowed, "the one dashboard passes on only what a factory's dashboard answers: reading, and its approve, decline and ask")
 		return
 	}
+	// Every decision below is taken on the address as the factory will read
+	// it, decoded, never on the address as the browser wrote it: the factory
+	// matches its routes on the decoded path, so /%61pi/standing is its
+	// /api/standing. The address forwarded is the one the browser sent.
+	decoded := "/" + strings.TrimPrefix(strings.TrimPrefix(request.URL.Path, FactoriesPrefix), id+"/")
 	person, signed := s.signIn(request)
-	if !signed && (request.Method == http.MethodPost || strings.HasPrefix(rest, "/api/")) {
+	if !signed && !shellAddress(request, rest, decoded) {
 		refuse(writer, request, http.StatusUnauthorized, "the one dashboard requires its token, as a bearer token")
 		return
 	}
-	if rest == readyRest {
+	if decoded == readyRest || strings.HasPrefix(decoded, readyRest+"/") {
 		refuse(writer, request, http.StatusNotFound, "a factory's readiness request is its supervisor's, and the one dashboard does not pass it on")
 		return
 	}
@@ -55,7 +60,7 @@ func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request)
 		refuse(writer, request, http.StatusRequestEntityTooLarge, err.Error())
 	case err != nil:
 		refuse(writer, request, http.StatusBadGateway, id+": "+err.Error())
-	case unserved != nil && isPage(request, rest):
+	case unserved != nil && isPage(request, decoded):
 		// The one dashboard's own page, whose reading says why.
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		content, _ := assets.ReadFile("assets/page.html")
@@ -66,6 +71,25 @@ func (s *Server) serveFactory(writer http.ResponseWriter, request *http.Request)
 	case unserved != nil:
 		refuse(writer, request, http.StatusBadGateway, id+": "+unserved.Why)
 	}
+}
+
+// shellAddress is a request the one dashboard forwards without its token: a
+// read of one of a factory's page shells or static files, which the factory's
+// dashboard serves on its own port to anyone, named plainly. Anything else,
+// an address written with percent signs or one that climbs with "..", a
+// reading, or an act, needs the token.
+func shellAddress(request *http.Request, escaped, decoded string) bool {
+	if request.Method != http.MethodGet && request.Method != http.MethodHead {
+		return false
+	}
+	if escaped != decoded || strings.Contains(decoded, "..") {
+		return false
+	}
+	switch decoded {
+	case "/", "/backlog", "/delivery", "/documents":
+		return true
+	}
+	return strings.HasPrefix(decoded, "/documents/") || strings.HasPrefix(decoded, "/assets/")
 }
 
 // isPage is a request a browser opens as a page, rather than a reading, an

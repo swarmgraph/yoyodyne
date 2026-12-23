@@ -211,8 +211,19 @@ func TestARequestIsForwardedWholeWithTheSecretTheHostAndTheAcceptedPersonsName(t
 			t.Errorf("%s %s without a token = %d, want it refused", refused.method, refused.path, answer.Code)
 		}
 	}
-	if answer := send(server, http.MethodGet, "/factories/shop/api/ready", "", bearer); answer.Code != http.StatusNotFound {
-		t.Errorf("the factory's readiness request = %d, want it never passed on", answer.Code)
+	for _, path := range []string{"/factories/shop/api/ready", "/factories/shop/%61pi/ready", "/factories/shop/api/ready/"} {
+		if answer := send(server, http.MethodGet, path, "", bearer); answer.Code != http.StatusNotFound {
+			t.Errorf("the factory's readiness request as %s = %d, want it never passed on", path, answer.Code)
+		}
+	}
+	// An address written so that it reads as a reading only once decoded, or
+	// that climbs out of a shell's folder, needs the token like any reading,
+	// and never reaches the factory without it.
+	for _, path := range []string{"/factories/shop/%61pi/standing", "/factories/shop/%2Fapi/standing", "/factories/shop/assets/../api/standing",
+		"/factories/shop/%61ssets/dashboard.css", "/factories/shop/%61pi/ready", "/factories/shop/whatever"} {
+		if answer := send(server, http.MethodGet, path, "", nil); answer.Code != http.StatusUnauthorized {
+			t.Errorf("%s without a token = %d, want it refused", path, answer.Code)
+		}
 	}
 	if got := shop.requests(); len(got) != 3 || got[2].path != "/backlog" || got[2].person != "" {
 		t.Errorf("the factory received %+v, want only the shell besides the two acts", got)
