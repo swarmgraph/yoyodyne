@@ -121,8 +121,8 @@ func readDashboardAddress(records *runstate.DashboardStore, entry config.Dashboa
 	if latest == nil {
 		why := "no dashboard the product's supervisor started is serving it; `yoyo start` starts the product's, and `yoyo status` says how it stands"
 		switch {
-		case !entry.Serve.ServesMachine():
-			why = fmt.Sprintf("services.dashboard.serve is %q, so the dashboard serves its own page only; set it to %q or %q to serve the one dashboard", entry.Serve, config.DashboardServeMachine, config.DashboardServeBoth)
+		case !entry.Serves.ServesMachine():
+			why = fmt.Sprintf("services.dashboard.serve is %q, so the dashboard serves its own page only; set it to %q or %q to serve the one dashboard", entry.Serves, config.DashboardServeMachine, config.DashboardServeBoth)
 		case err != nil:
 			why = "the dashboard's records could not be read: " + err.Error()
 		case len(started) > 0:

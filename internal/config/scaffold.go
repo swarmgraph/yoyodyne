@@ -856,7 +856,7 @@ services:
 		services.Dashboard.Token,
 		services.Dashboard.HideSummary,
 		services.Dashboard.Editor,
-		services.Dashboard.Serve,
+		services.Dashboard.Serves,
 		services.Scheduler.Enabled,
 		services.Maintenance.Enabled,
 		renderScaffoldDuration(services.Maintenance.Every),

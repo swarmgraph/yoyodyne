@@ -133,7 +133,7 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// supervisor starts serves the one dashboard: one started by hand is a
 	// person's own page, and two dashboards publishing one secret would leave
 	// the one dashboard holding the wrong one.
-	serve := resolved.Config.Services.Dashboard.Serve
+	serve := resolved.Config.Services.Dashboard.Serves
 	if !supervised {
 		serve = config.DashboardServeOwn
 	}
@@ -281,8 +281,8 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if machinePort > 0 {
 		fmt.Fprintf(stdout, "it serves the one dashboard on a loopback port no browser is told, answering only the secret it made at this start, which is in %s; `yoyo dashboard address --json` gives both\n", records.MachineSecretPath())
-	} else if resolved.Config.Services.Dashboard.Serve.ServesMachine() && !supervised {
-		fmt.Fprintf(stdout, "services.dashboard.serve is %q, and only the dashboard the product's supervisor starts serves the one dashboard; this one serves its own page alone\n", resolved.Config.Services.Dashboard.Serve)
+	} else if resolved.Config.Services.Dashboard.Serves.ServesMachine() && !supervised {
+		fmt.Fprintf(stdout, "services.dashboard.serve is %q, and only the dashboard the product's supervisor starts serves the one dashboard; this one serves its own page alone\n", resolved.Config.Services.Dashboard.Serves)
 	}
 	if supervised {
 		// Its output goes to a log, so it says where the token is and never what.

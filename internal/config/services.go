@@ -245,7 +245,7 @@ type DashboardService struct {
 	// checkout, and the page reads it afresh on every request, so a change
 	// needs no restart.
 	Editor string `yaml:"editor" json:"editor"`
-	// Serve is whom the dashboard serves: its own page on the port above
+	// Serves is whom the dashboard serves: its own page on the port above
 	// (`own`, the default), only the one dashboard every factory on the
 	// machine is shown through (`machine`), or both at once (`both`), for the
 	// change from one to the other (docs/designs/one-dashboard.md, section 5).
@@ -254,7 +254,7 @@ type DashboardService struct {
 	// secret the dashboard made as it started; it grants nothing the
 	// dashboard's own page does not already hold. Only a dashboard the
 	// supervisor starts serves the one dashboard.
-	Serve DashboardServe `yaml:"serve" json:"serve"`
+	Serves DashboardServe `yaml:"serve" json:"serve"`
 }
 
 // DashboardServe is whom a factory's dashboard serves.
@@ -370,7 +370,7 @@ func DefaultServices() Services {
 			// bound address alone as `[]` rather than as a value that is missing.
 			AllowedHosts: []string{},
 			Token:        DashboardTokenGenerated,
-			Serve:        DashboardServeOwn,
+			Serves:       DashboardServeOwn,
 		},
 		Scheduler:   Service{Enabled: true},
 		Maintenance: MaintenanceService{Enabled: true, Every: Duration(DefaultMaintenanceInterval), TrackerCleanup: DefaultTrackerCleanup(), TrackerLimits: DefaultTrackerLimits()},
@@ -439,7 +439,7 @@ func (s Services) StartSettings(name ServiceName) map[string]string {
 			SettingDashboardBind:        strings.TrimSpace(s.Dashboard.Bind),
 			SettingDashboardToken:       string(s.Dashboard.Token),
 			SettingDashboardHideSummary: strconv.FormatBool(s.Dashboard.HideSummary),
-			SettingDashboardServe:       string(s.Dashboard.Serve),
+			SettingDashboardServe:       string(s.Dashboard.Serves),
 		}
 	}
 	return nil
@@ -533,12 +533,12 @@ func (d DashboardService) problems() []string {
 	if !slices.Contains(DashboardEditors, strings.TrimSpace(d.Editor)) {
 		problems = append(problems, fmt.Sprintf("services.dashboard.editor %q is not an editor the Design Documents page can open a document in; the editors are %s", d.Editor, strings.Join(DashboardEditors, ", ")))
 	}
-	if !slices.Contains(DashboardServes, d.Serve) {
+	if !slices.Contains(DashboardServes, d.Serves) {
 		names := make([]string, 0, len(DashboardServes))
 		for _, serve := range DashboardServes {
 			names = append(names, string(serve))
 		}
-		problems = append(problems, fmt.Sprintf("services.dashboard.serve %q is not one the dashboard has; it is %s", d.Serve, strings.Join(names, ", ")))
+		problems = append(problems, fmt.Sprintf("services.dashboard.serve %q is not one the dashboard has; it is %s", d.Serves, strings.Join(names, ", ")))
 	}
 	if !d.Token.Valid() {
 		problems = append(problems, fmt.Sprintf("services.dashboard.token %q is not a token source the harness has; the sources are %s", d.Token, describeTokenSources()))

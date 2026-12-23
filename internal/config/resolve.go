@@ -815,8 +815,8 @@ func (r *resolution) apply(applied layer) error {
 				r.config.Services.Dashboard.Editor = strings.TrimSpace(*dashboard.Editor)
 				r.origins["services.dashboard.editor"] = applied.origin
 			}
-			if dashboard.Serve != nil {
-				r.config.Services.Dashboard.Serve = DashboardServe(strings.TrimSpace(string(*dashboard.Serve)))
+			if dashboard.Serves != nil {
+				r.config.Services.Dashboard.Serves = DashboardServe(strings.TrimSpace(string(*dashboard.Serves)))
 				r.origins["services.dashboard.serve"] = applied.origin
 			}
 		}

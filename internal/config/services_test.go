@@ -24,7 +24,7 @@ func TestAProjectThatSaysNothingAboutServicesGetsEveryServiceAtItsDefault(t *tes
 			AllowedHosts: []string{},
 			Token:        DashboardTokenGenerated,
 			Editor:       DefaultDashboardEditor,
-			Serve:        DashboardServeOwn,
+			Serves:       DashboardServeOwn,
 		},
 		Scheduler: Service{Enabled: true},
 		Maintenance: MaintenanceService{Enabled: true, Every: Duration(DefaultMaintenanceInterval), TrackerCleanup: TrackerCleanup{
@@ -132,8 +132,8 @@ func TestTheDashboardsServeChoiceIsReadAndAWrongOneRefused(t *testing.T) {
 
 	resolved := loadProject(t, minimalProjectConfig+"services:\n  dashboard:\n    serve: both\n", nil)
 	dashboard := resolved.Config.Services.Dashboard
-	if dashboard.Serve != DashboardServeBoth || !dashboard.Serve.ServesMachine() || !dashboard.Serve.ServesOwn() {
-		t.Fatalf("serve = %q", dashboard.Serve)
+	if dashboard.Serves != DashboardServeBoth || !dashboard.Serves.ServesMachine() || !dashboard.Serves.ServesOwn() {
+		t.Fatalf("serve = %q", dashboard.Serves)
 	}
 	if origin := resolved.Origins["services.dashboard.serve"]; origin != resolved.Path {
 		t.Errorf("origin = %q, want the file", origin)
