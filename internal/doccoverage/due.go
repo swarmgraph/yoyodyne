@@ -91,6 +91,7 @@ func (s Standing) Behind() bool { return len(s.Changes) > 0 }
 // otherwise needs review, because nothing says it was ever true of the code.
 func Stand(ctx context.Context, git Git, documents []Document, head string, checks map[string]CheckResult) ([]Standing, error) {
 	git = git.remembering()
+	saved := git.takeUpSaved(ctx, head)
 	seeds, err := readSeeds(ctx, git, head)
 	if err != nil {
 		return nil, err
@@ -139,6 +140,7 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 			standings = append(standings, standing)
 		}
 	}
+	git.keepSaved(ctx, head, saved)
 	return standings, nil
 }
 
