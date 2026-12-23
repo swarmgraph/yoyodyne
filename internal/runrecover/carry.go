@@ -152,10 +152,15 @@ func (r Recoverer) CarryOut(ctx context.Context, carry Carry, act Act) CarryResu
 			// result. What the act would have changed is on the run's records, so
 			// they settle it: an act found there is applied and not taken again.
 			if verification := r.verifyCarried(ctx, carry.Run, expect, runinspect.CarriedAct{RepairsBefore: repairsBefore(state, prior), FreshRun: r.freshRunSince(state, prior)}); verification.Verdict == runinspect.Met {
-				settled := settle(state, id, runstate.RecoveryApplied, "found carried out on the run's records after the process carrying it stopped before recording its result", r.now())
-				_ = r.Runs.Save(settled)
+				settled := settled(prior, runstate.RecoveryApplied, "found carried out on the run's records after the process carrying it stopped before recording its result", r.now())
+				repeat := r.carriedRepeat(ctx, result, state, settled, expect)
+				// A mark that cannot be written leaves the entry carrying for the next
+				// carry-out to settle the same way, which acts no more than this did.
+				if _, err := r.writeEntry(ctx, carry.Run, settled); err != nil {
+					repeat.Says += fmt.Sprintf("; marking it applied on the run could not be written (%v), so the next carry-out settles it the same way", err)
+				}
 				lease.Release()
-				return r.carriedRepeat(ctx, result, settled, prior, expect)
+				return repeat
 			}
 		}
 	}
@@ -173,9 +178,7 @@ func (r Recoverer) CarryOut(ctx context.Context, carry Carry, act Act) CarryResu
 	before := r.now()
 	entry := runstate.RecoveryRequest{ID: id, Digest: digest, Action: carry.Action, By: domain.RoleDevelopmentManager, Reason: carry.Reason,
 		RequestedAt: before, Outcome: runstate.RecoveryCarrying, Carried: true}
-	next := withEntry(state, entry)
-	next.UpdatedAt = before
-	saveErr := r.Runs.Save(next)
+	_, saveErr := r.writeEntry(ctx, carry.Run, entry)
 	readback, readErr := r.Runs.Load(carry.Run)
 	if recorded, found := readback.RecoveryRequest(id); readErr != nil || !found || recorded.Outcome != runstate.RecoveryCarrying {
 		lease.Release()
@@ -201,7 +204,7 @@ func (r Recoverer) CarryOut(ctx context.Context, carry Carry, act Act) CarryResu
 	if acted.Taken {
 		outcome = runstate.RecoveryApplied
 	}
-	written := r.recordResult(ctx, carry.Run, id, outcome, acted.Says)
+	written := r.recordResult(ctx, carry.Run, entry, outcome, acted.Says)
 	if !acted.Taken {
 		result.Outcome, result.Refusal, result.Says = Refused, RefusedNotAllowed, nonEmptySays(acted.Says, "the act changed nothing")
 		result.Next = "the decision stands; the carry-out says what it waits on"
@@ -256,13 +259,13 @@ func (r Recoverer) carriedRepeat(ctx context.Context, result CarryResult, state 
 
 // recordResult writes the carried act's result onto its entry under the run's
 // lease, and says what could not be written, or nothing.
-func (r Recoverer) recordResult(ctx context.Context, runID, id string, outcome runstate.RecoveryOutcome, says string) string {
-	state, lease, err := r.Runs.AdoptRun(ctx, runID)
+func (r Recoverer) recordResult(ctx context.Context, runID string, entry runstate.RecoveryRequest, outcome runstate.RecoveryOutcome, says string) string {
+	_, lease, err := r.Runs.AdoptRun(ctx, runID)
 	if err != nil {
 		return fmt.Sprintf("its result could not be recorded on run %s (%v); the next carry-out of the decision settles it from the run's records", runID, err)
 	}
 	defer lease.Release()
-	if err := r.Runs.Save(settle(state, id, outcome, says, r.now())); err != nil {
+	if _, err := r.writeEntry(ctx, runID, settled(entry, outcome, says, r.now())); err != nil {
 		return fmt.Sprintf("its result could not be recorded on run %s (%v); the next carry-out of the decision settles it from the run's records", runID, err)
 	}
 	return ""
@@ -275,33 +278,27 @@ func (r Recoverer) verifyCarried(ctx context.Context, runID string, expect runin
 	return r.Verify(ctx, runID, expect, act)
 }
 
-// settle is the record with the entry's outcome and result written.
-func settle(state runstate.State, id string, outcome runstate.RecoveryOutcome, says string, at time.Time) runstate.State {
-	requests := append([]runstate.RecoveryRequest(nil), state.RecoveryRequests...)
-	for index := range requests {
-		if requests[index].ID == id {
-			requests[index].Outcome, requests[index].Result, requests[index].SettledAt = outcome, truncate(says, MaxTextBytes), &at
-		}
-	}
-	state.RecoveryRequests = requests
-	state.UpdatedAt = at
-	return state
+// settled is the entry with its outcome and result written.
+func settled(entry runstate.RecoveryRequest, outcome runstate.RecoveryOutcome, says string, at time.Time) runstate.RecoveryRequest {
+	entry.Outcome, entry.Result, entry.SettledAt = outcome, truncate(says, MaxTextBytes), &at
+	return entry
 }
 
-// withEntry is the record with the entry in place of any earlier one under its
-// identifier, keeping at most runstate.MaxRecoveryRequests.
-func withEntry(state runstate.State, entry runstate.RecoveryRequest) runstate.State {
-	requests := make([]runstate.RecoveryRequest, 0, len(state.RecoveryRequests)+1)
-	for _, request := range state.RecoveryRequests {
-		if request.ID != entry.ID {
-			requests = append(requests, request)
-		}
+// entryWriter is the run store's narrow update of a run's recorded requests
+// (runstate.RecordCarriedRecovery), which changes no other field of the run.
+// *runstate.Store is one.
+type entryWriter interface {
+	Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error)
+}
+
+// writeEntry writes a carried decision's entry onto the run, under the lease
+// the caller holds, through the run store's narrow update.
+func (r Recoverer) writeEntry(ctx context.Context, runID string, entry runstate.RecoveryRequest) (runstate.State, error) {
+	writer, ok := r.Runs.(entryWriter)
+	if !ok {
+		return runstate.State{}, errors.New("the run store wired here cannot record a carried decision")
 	}
-	if len(requests) >= runstate.MaxRecoveryRequests {
-		requests = requests[len(requests)-runstate.MaxRecoveryRequests+1:]
-	}
-	state.RecoveryRequests = append(requests, entry)
-	return state
+	return writer.Update(ctx, runID, runstate.RecordCarriedRecovery{Entry: entry})
 }
 
 // repairsBefore is how many repairs the run named before a carry-out recorded

@@ -384,3 +384,41 @@ func (s State) validateRecovery() []error {
 	}
 	return problems
 }
+
+// RecordCarriedRecovery writes the entry of a decision the harness carries out
+// through run.recover onto the run's recorded requests, in place of any earlier
+// entry under its identifier, keeping at most MaxRecoveryRequests with the
+// oldest let go first. It is a narrow update (Store.Update), so it changes no
+// other field of the run: the carry-out records itself before its act and its
+// result after, beside whatever the act itself wrote. Only a carried entry is
+// written this way; a conversation's request is written with its effect.
+type RecordCarriedRecovery struct {
+	Entry RecoveryRequest
+}
+
+func (u RecordCarriedRecovery) apply(state *State) (bool, error) {
+	if !u.Entry.Carried {
+		return false, errors.New("only a decision the harness carries out is recorded by this update")
+	}
+	if err := u.Entry.Validate(); err != nil {
+		return false, err
+	}
+	if existing, found := state.RecoveryRequest(u.Entry.ID); found && existing.Digest == u.Entry.Digest && existing.Outcome == u.Entry.Outcome &&
+		existing.Result == u.Entry.Result && existing.RequestedAt.Equal(u.Entry.RequestedAt) {
+		return false, nil
+	}
+	requests := make([]RecoveryRequest, 0, len(state.RecoveryRequests)+1)
+	for _, request := range state.RecoveryRequests {
+		if request.ID != u.Entry.ID {
+			requests = append(requests, request)
+		}
+	}
+	if len(requests) >= MaxRecoveryRequests {
+		requests = requests[len(requests)-MaxRecoveryRequests+1:]
+	}
+	state.RecoveryRequests = append(requests, u.Entry)
+	if u.Entry.RequestedAt.After(state.UpdatedAt) {
+		state.UpdatedAt = u.Entry.RequestedAt
+	}
+	return true, nil
+}

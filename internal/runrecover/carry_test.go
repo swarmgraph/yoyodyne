@@ -211,7 +211,7 @@ func TestACarryOutLeftUnfinishedIsSettledFromTheRecord(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdoptRun() error = %v", err)
 	}
-	left = withEntry(left, runstate.RecoveryRequest{ID: carry.RequestID(), Digest: carry.digest(), Action: carry.Action, By: domain.RoleDevelopmentManager,
+	left.RecoveryRequests = append(left.RecoveryRequests, runstate.RecoveryRequest{ID: carry.RequestID(), Digest: carry.digest(), Action: carry.Action, By: domain.RoleDevelopmentManager,
 		Reason: carry.Reason, RequestedAt: now.Add(-time.Minute), Outcome: runstate.RecoveryCarrying, Carried: true})
 	left.RepairContinuations = append(left.RepairContinuations, runstate.RepairContinuation{GrantedAttempts: 2, Reason: "repair decided", ContinuedAt: now})
 	if err := h.store.Save(left); err != nil {
