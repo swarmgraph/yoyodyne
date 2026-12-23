@@ -140,6 +140,9 @@ func fixtureRecords() []Record {
 	for _, cause := range append([]StaleBuildCause{"", "something-nobody-named"}, StaleBuildCauses()...) {
 		records = append(records, Record{StaleBuild: cause})
 	}
+	for _, cause := range append([]UnpublishedTagCause{"", "something-nobody-named"}, UnpublishedTagCauses()...) {
+		records = append(records, Record{UnpublishedTag: cause})
+	}
 	return records
 }
 

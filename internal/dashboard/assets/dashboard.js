@@ -3054,6 +3054,20 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Latest", moment(certificate.latest_at));
         add("What it said", certificate.latest, "card-field-prose");
         break;
+      case "unpublished-release-tag":
+        var unpublished = entry.unpublished_tag;
+        add("Tag", entry.id, "card-field-id");
+        if (!unpublished) {
+          break;
+        }
+        add("Commit", unpublished.commit, "card-field-id");
+        add("Pushed", named(unpublished.pushed_at) ? moment(unpublished.pushed_at) : "not known");
+        add("Release workflow", unpublished.run ? unpublished.run.status + (unpublished.run.conclusion ? ", " + unpublished.run.conclusion : "") + ", attempt " + String(unpublished.run.attempt || 0) : "no run on GitHub");
+        add("Install script gives", unpublished.install_gives || "no published release");
+        if (unpublished.asked) {
+          add("The harness", unpublished.asked + (named(unpublished.asked_at) ? " at " + moment(unpublished.asked_at) : ""), "card-field-prose");
+        }
+        break;
       case "hold":
         var hold = entry.operator_hold || entry.intake_hold || entry.capacity_hold;
         add("Switch", entry.id);

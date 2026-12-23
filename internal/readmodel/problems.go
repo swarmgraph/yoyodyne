@@ -142,7 +142,7 @@ func problemKindOf(a Attention) ProblemKind {
 		AttentionUntracedPass, AttentionTurnTooLarge:
 		return ProblemBroken
 	case AttentionStall, AttentionFactoryStall, AttentionOwedStep, AttentionPublication, AttentionKeptHeavyCheck, AttentionMergeQueueOverdue,
-		AttentionEpicStepNotTaken:
+		AttentionEpicStepNotTaken, AttentionUnpublishedTag:
 		return ProblemStalled
 	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked:
 		return ProblemDegraded

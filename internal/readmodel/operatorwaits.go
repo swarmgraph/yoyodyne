@@ -111,6 +111,10 @@ func (a Attention) Since() time.Time {
 		if a.ForgeCertificate != nil {
 			return a.ForgeCertificate.Since
 		}
+	case AttentionUnpublishedTag:
+		if a.UnpublishedTag != nil {
+			return a.UnpublishedTag.PushedAt
+		}
 	case AttentionUnrunCheck:
 		if a.UnrunCheck != nil {
 			return a.UnrunCheck.Since

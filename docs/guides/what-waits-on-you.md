@@ -277,6 +277,7 @@ they are not the labels a person reads:
 | `concern` | question waiting for your answer |
 | `epic-step-not-taken` | epic step not taken |
 | `conversation-turn-too-large` | conversation stopped: turn too large |
+| `unpublished-release-tag` | release not published |
 
 ## What each decision says
 
@@ -377,6 +378,7 @@ your hand**, never under **Yours to decide**.
 | `blocked-on-a-human` | yours for the closed-list reason the program manager gave; otherwise the Lead Product Manager's to correct |
 | `document-approval` | the harness for a document it confirms by itself under its kind's approval setting, or as the Lead Product Manager's change consistent with intent, until it sends it to be published, labelled `document waiting to be published`; the owning role's, with your hand, for one already confirmed that a person has to put in place, whatever its kind; yours for any other document stating the product's intent (`fundamental-intent`); otherwise the owning role's, with your hand |
 | `concern` | yours (`fundamental-intent`), whichever role raised it |
+| `unpublished-release-tag` | the harness while its one run again of the release workflow is due or going; the Lead Product Manager where the run failed, the run again also ended without publishing, or GitHub holds no run, to decide on a replacement version; yours only where GitHub refused the run again because the harness's token may not run workflows (`repository-setting`) |
 
 A role records a decision that needs your hand with `hand` in place of a
 reason of yours: a report handling, by whichever role may handle the report,

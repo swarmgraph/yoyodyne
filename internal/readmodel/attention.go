@@ -78,6 +78,7 @@ const (
 	AttentionConcern           = ownership.KindConcern
 	AttentionEpicStepNotTaken  = ownership.KindEpicStepNotTaken
 	AttentionTurnTooLarge      = ownership.KindConversationTurnTooLarge
+	AttentionUnpublishedTag    = ownership.KindUnpublishedTag
 )
 
 // AttentionKinds is the whole vocabulary, so a test that has to cover every
@@ -150,6 +151,7 @@ func (a Attention) Label() string {
 		AttentionEpicStepNotTaken:  "epic step not taken",
 		AttentionTurnTooLarge:      "conversation stopped: turn too large",
 		AttentionConcern:           "question waiting for your answer",
+		AttentionUnpublishedTag:    "release not published",
 	}[a.Kind]
 }
 
@@ -357,6 +359,10 @@ type Attention struct {
 	// system certificate store, since when, how many, and what the latest said,
 	// on an AttentionForgeCertificate entry.
 	ForgeCertificate *runstate.ForgeCertificateFailure `json:"forge_certificate,omitempty"`
+	// UnpublishedTag is the release tag with no published release, how its
+	// release run ended, and what the harness asked of GitHub, on an
+	// AttentionUnpublishedTag entry; the tag is the ID.
+	UnpublishedTag *runstate.UnpublishedReleaseTag `json:"unpublished_tag,omitempty"`
 	// UnrunCheck is the check, how many changes in a row it could not run on,
 	// since when, and its latest reason, on an AttentionUnrunCheck entry; the
 	// check's command is the ID.
@@ -859,6 +865,10 @@ func (a Attention) What() string {
 		if a.ForgeCertificate != nil {
 			return a.ForgeCertificate.Says()
 		}
+	case AttentionUnpublishedTag:
+		if a.UnpublishedTag != nil {
+			return a.UnpublishedTag.Says()
+		}
 	case AttentionUnrunCheck:
 		if a.UnrunCheck != nil {
 			return a.UnrunCheck.Says()
@@ -1104,6 +1114,11 @@ func (a Attention) Whose() string {
 		return a.Mover.Possessive() + " — each listing its time limit killed is asked again, twice, before it is given up on, a pass carries on with what it could read and names what it could not, and the first listing that answers clears this"
 	case AttentionForgeCertificate:
 		return a.Mover.Possessive() + " — " + runstate.ForgeCertificateRemedy
+	case AttentionUnpublishedTag:
+		if a.Mover.IsOperator() {
+			return a.Mover.Possessive() + " — only a person can act on this, for " + a.Ownership.ReasonSays() + ": " + a.Ownership.Remedy
+		}
+		return a.Mover.Possessive() + " — " + a.Ownership.Remedy + "; the notice clears by itself once the release is published or the tag is withdrawn"
 	case AttentionUnrunCheck:
 		return a.Mover.Possessive() + " — nothing the check would catch is being caught; give it what it lacks where the harness runs its checks, or change the check, and the first change it runs on clears this"
 	case AttentionMergeQueueOverdue:
@@ -1596,6 +1611,10 @@ func (a Attention) ownershipRecord() ownership.Record {
 				record.ChecksRed = pr.Checks != nil && pr.Checks.Red()
 				record.WaitingOnRedTarget = pr.TargetRed != nil && !pr.Merged && pr.HandedBack == nil
 			}
+		}
+	case AttentionUnpublishedTag:
+		if a.UnpublishedTag != nil {
+			record.UnpublishedTag = a.UnpublishedTag.Cause
 		}
 	case AttentionFailingTask:
 		if a.FailingTask != nil {
