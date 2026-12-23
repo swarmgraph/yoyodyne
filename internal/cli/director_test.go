@@ -67,13 +67,16 @@ func TestDirectorWaitingListsEachFactorysDecisionsAndOffersNoWayToTakeOne(t *tes
 		if args[0] == "project" {
 			return []byte(`{"home":` + strconvQuote(home) + `,"projects":[{"id":"calc","configuration":"/repos/calc/config.yaml"}]}`), nil
 		}
-		return []byte(`{"standing":{"services":{"supervisor_running":true},"needs_human":[{"kind":"amendment","id":"am-1","mover":"operator","ownership":{"owner":"operator","reason":"fundamental-intent","remedy":"decide it","capability":"yoyo amendment approve|decline am-1"},"what":"a change to v1-goals is proposed and undecided (am-1)","owner_reason":"a change to the fundamental goals, which only the operator decides"}]}}`), nil
+		return []byte(`{"standing":{"services":{"supervisor_running":true},"needs_human":[{"kind":"amendment","id":"am-1","mover":"operator","ownership":{"owner":"operator","reason":"fundamental-intent","remedy":"decide it","capability":"yoyo amendment approve|decline am-1"},"what":"a change to v1-goals is proposed and undecided (am-1)","owner_reason":"a change to the fundamental goals, which only the operator decides"},{"kind":"reports","mover":"product-manager","ownership":{"owner":"product-manager","remedy":"handle the reports"},"what":"3 reports wait","whose":"the Lead Product Manager's"}]}}`), nil
 	})
 	stdout, stderr, code := runCLI(t, "director", "waiting")
 	if code != 0 {
 		t.Fatalf("director waiting = %d, stderr %q", code, stderr)
 	}
-	for _, want := range []string{"calc: 1 decision waiting on you, 1 entry listed\n", "  type its commands in /repos/calc\n", "    yours, because: a change to the fundamental goals, which only the operator decides\n", "    command: yoyo amendment approve|decline am-1\n"} {
+	if strings.Contains(stdout, "3 reports wait") {
+		t.Fatalf("director waiting lists an entry that is not the operator's:\n%s", stdout)
+	}
+	for _, want := range []string{"calc: 1 decision waiting on you\n", "  1 other entry is not yours; yoyo director waiting --all lists them\n", "  type its commands in /repos/calc\n", "    yours, because: a change to the fundamental goals, which only the operator decides\n", "    command: yoyo amendment approve|decline am-1\n"} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("director waiting lacks %q:\n%s", want, stdout)
 		}
@@ -88,6 +91,16 @@ func TestDirectorWaitingListsEachFactorysDecisionsAndOffersNoWayToTakeOne(t *tes
 	}
 	if len(report.Factories) != 1 || report.Factories[0].Yours != 1 || report.Factories[0].Entries[0].ReasonID != "fundamental-intent" {
 		t.Fatalf("director waiting --json = %+v, want calc with its one decision", report)
+	}
+	if entries := report.Factories[0].Entries; report.Factories[0].Others != 1 || len(entries) != 2 || entries[1].Yours || entries[1].Whose != "the Lead Product Manager's" {
+		t.Fatalf("director waiting --json = %+v, want the role's entry carried too, marked as not the operator's", report)
+	}
+	stdout, stderr, code = runCLI(t, "director", "waiting", "--all")
+	if code != 0 {
+		t.Fatalf("director waiting --all = %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "  - [reports] 3 reports wait\n    not yours: the Lead Product Manager's\n") {
+		t.Fatalf("director waiting --all lacks the role's entry:\n%s", stdout)
 	}
 	// The director lists decisions; it has no command that takes one.
 	for _, verb := range []string{"approve", "decline", "decide", "resolve", "take"} {

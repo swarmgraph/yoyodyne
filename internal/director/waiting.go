@@ -136,8 +136,13 @@ type FactoryWaiting struct {
 	// the earlier home, which is not a fault, so it is not shown as an error.
 	EarlierHome bool `json:"earlier_home,omitempty"`
 	// Problem is what the factory itself says it could not read of the line.
-	Problem string    `json:"problem,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// Yours counts the entries that are the operator's and Others the rest,
+	// which wait on a role, the harness or nobody. Entries carries both, each
+	// marked by its own Yours, so the JSON form always holds the whole list;
+	// only the printed form leaves the others out unless asked.
 	Yours   int       `json:"yours"`
+	Others  int       `json:"others"`
 	Entries []Waiting `json:"entries"`
 	ReadAt  time.Time `json:"read_at"`
 }
@@ -177,17 +182,29 @@ func (f Factory) Waiting() FactoryWaiting {
 		return listed
 	}
 	listed.Entries, listed.Problem, listed.Yours = entries, problem, Yours(entries)
+	listed.Others = len(entries) - listed.Yours
 	return listed
 }
 
+// WaitingAllFlag is the flag that has `yoyo director waiting` print every
+// entry, the ones that are not the operator's included.
+const WaitingAllFlag = "--all"
+
 // Render is the report as `yoyo director waiting` prints it: one block per
 // factory, opening with its id, how many of its entries are the operator's,
-// and where its commands are typed, then each entry with what it is, whose
-// move it is or the closed-list reason it is the operator's, and the command
-// that takes it in that factory. It lists decisions and takes none.
-func (r WaitingReport) Render(zone *time.Location) string {
+// and where its commands are typed, then each of his entries with what it is,
+// the reason it is his, and the command that takes it in that factory. The
+// entries that are not his are counted in one line and listed, each with whose
+// move it is, only when all is set: the command is the operator's list of his
+// own decisions, and a factory's other entries would bury them. It lists
+// decisions and takes none.
+func (r WaitingReport) Render(zone *time.Location, all bool) string {
 	var out strings.Builder
-	out.WriteString("Every decision each factory's own status lists as needing a person. The director takes none of them: each is taken in its own factory, with the command shown.\n")
+	if all {
+		out.WriteString("Every decision each factory's own status lists as needing a person, yours and the ones that are not. The director takes none of them: each is taken in its own factory, with the command shown.\n")
+	} else {
+		out.WriteString("The decisions waiting on you in each factory. The director takes none of them: each is taken in its own factory, with the command shown.\n")
+	}
 	if len(r.LeftOut) > 0 {
 		fmt.Fprintf(&out, "Left out by the director's configuration: %s.\n", strings.Join(r.LeftOut, ", "))
 	}
@@ -207,37 +224,65 @@ func (r WaitingReport) Render(zone *time.Location) string {
 		case len(factory.Entries) == 0:
 			out.WriteString("nothing waiting\n")
 		default:
-			fmt.Fprintf(&out, "%s, %s\n", decisions(factory.Yours)+" waiting on you", entriesListed(len(factory.Entries)))
+			out.WriteString(decisions(factory.Yours) + " waiting on you\n")
 		}
 		fmt.Fprintf(&out, "  read at %s\n", factory.ReadAt.In(zone).Format("2006-01-02 15:04:05 MST"))
-		if factory.Directory != "" && len(factory.Entries) > 0 {
+		shown := factory.Yours
+		if all {
+			shown = len(factory.Entries)
+		}
+		if factory.Directory != "" && shown > 0 {
 			out.WriteString("  type its commands in " + factory.Directory + "\n")
 		}
 		if factory.Problem != "" {
 			out.WriteString("  not all of its list could be read: " + factory.Problem + "\n")
 		}
+		if factory.Others > 0 {
+			if all {
+				fmt.Fprintf(&out, "  %s not yours, listed after yours\n", others(factory.Others))
+			} else {
+				fmt.Fprintf(&out, "  %s not yours; %s %s lists them\n", others(factory.Others), WaitingCommand, WaitingAllFlag)
+			}
+		}
 		for _, entry := range factory.Entries {
-			label := entry.Kind
-			if entry.ID != "" {
-				label += " " + entry.ID
+			if entry.Yours {
+				renderEntry(&out, entry)
 			}
-			fmt.Fprintf(&out, "  - [%s] %s\n", label, oneLine(entry.What))
-			switch {
-			case entry.Reason != "":
-				out.WriteString("    yours, because: " + oneLine(entry.Reason) + "\n")
-			case entry.Yours:
-				out.WriteString("    yours to type: " + oneLine(entry.Whose) + "\n")
-			case entry.Whose != "":
-				out.WriteString("    not yours: " + oneLine(entry.Whose) + "\n")
-			}
-			if entry.Command != "" {
-				out.WriteString("    command: " + oneLine(entry.Command) + "\n")
-			} else if entry.Remedy != "" {
-				out.WriteString("    ends when: " + oneLine(entry.Remedy) + "\n")
+		}
+		if all {
+			for _, entry := range factory.Entries {
+				if !entry.Yours {
+					renderEntry(&out, entry)
+				}
 			}
 		}
 	}
 	return out.String()
+}
+
+// renderEntry prints one entry: what it is, the reason it is the operator's
+// or whose move it is, and the command that takes it.
+func renderEntry(out *strings.Builder, entry Waiting) {
+	label := entry.Kind
+	if entry.ID != "" {
+		label += " " + entry.ID
+	}
+	fmt.Fprintf(out, "  - [%s] %s\n", label, oneLine(entry.What))
+	switch {
+	case entry.Reason != "":
+		out.WriteString("    yours, because: " + oneLine(entry.Reason) + "\n")
+	case entry.Yours:
+		out.WriteString("    yours to type: " + oneLine(entry.Whose) + "\n")
+	case entry.Whose != "":
+		out.WriteString("    not yours: " + oneLine(entry.Whose) + "\n")
+	default:
+		out.WriteString("    not yours\n")
+	}
+	if entry.Command != "" {
+		out.WriteString("    command: " + oneLine(entry.Command) + "\n")
+	} else if entry.Remedy != "" {
+		out.WriteString("    ends when: " + oneLine(entry.Remedy) + "\n")
+	}
 }
 
 func decisions(n int) string {
@@ -247,11 +292,11 @@ func decisions(n int) string {
 	return fmt.Sprintf("%d decisions", n)
 }
 
-func entriesListed(n int) string {
+func others(n int) string {
 	if n == 1 {
-		return "1 entry listed"
+		return "1 other entry is"
 	}
-	return fmt.Sprintf("%d entries listed", n)
+	return fmt.Sprintf("%d other entries are", n)
 }
 
 func oneLine(text string) string {
