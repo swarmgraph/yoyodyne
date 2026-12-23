@@ -7,22 +7,22 @@ covers:
     - internal/cli/onedashboard.go
     - internal/cli/directordashboard.go
     - internal/machinedash/people.go
-checked_at: 6ca94672c5efbc0877da6002e3bb611507fd56b8
+checked_at: 37953b9445b4631656b595ccb076b5646df02149
 built: built
 parent: director-and-watch
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-23T18:17:03.530275Z
-    reason: 'The operator wants to set up the director on another Mac today, and no guide lets a person do that from nothing (yoyodyne-0h8pb). This guide covers the item''s seven points from the code on main at commit 6ca94672: building from source until a release carries the director, setting up each factory and checking yoyo project list, what yoyo director start changes, the shared token and a person''s own, director/config.yaml whole, checking and turning off, and what differs away from macOS. It sits under the director part description. The links from the setting-up guide and the overview are my next revisions, and the readme line is not mine to write.'
+    at: 2026-12-23T19:56:32.180882Z
+    reason: 'The Lead Product Manager named the director setup guide (yoyodyne-0h8pb) first for this pass: step 5 said its three keys were the only ones, but the build on main at commit 37953b94 also takes model (internal/director/director.go, Config), defaulting to claude-opus-5-5 (internal/director/ai.go, DefaultModel), read afresh at every AI director turn (internal/cli/directorchat.go, directorTurn), with no setting for effort. Checking the same code showed two more mistakes in the section, corrected here: the watch reads the file at every reading rather than only as it starts (internal/director/watch.go, Pass), and a refused file does not stop the watch from starting but makes every reading fail and tell nothing (internal/cli/directorwatch.go). Only dashboard.people waits for a restart (internal/cli/directordashboard.go). The folder list gains the AI director''s records. Steps 1 to 4, 6 and 7 are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-23T18:17:03.530275Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6802, for document-6802.1 under the automatic approval policy
+    at: 2026-12-23T19:56:32.180882Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6821, for document-6821.1 under the automatic approval policy
 ---
 # Setting up the director on a new Mac, from nothing installed to every factory on one page
 
@@ -138,9 +138,9 @@ A token that is too short, is the shared token, or cannot be read binds nobody, 
 
 ## 5. The director's configuration: `director/config.yaml`
 
-The director's configuration is one file, `director/config.yaml` in the machine home, which is `~/.yoyodyne/director/config.yaml` by default. It is optional: with no file, the director covers every project `yoyo project list` names, tells you by desktop notification only, and binds nobody to a token of their own. Create the folder and the file yourself; nothing writes it for you.
+The director's configuration is one file, `director/config.yaml` in the machine home, which is `~/.yoyodyne/director/config.yaml` by default. It is optional: with no file, the director covers every project `yoyo project list` names, tells you by desktop notification only, binds nobody to a token of their own, and runs the AI director on `claude-opus-5-5`. Create the folder and the file yourself; nothing writes it for you.
 
-The whole file, with every key it takes:
+The whole file, with every key this build takes:
 
 ```yaml
 # Projects the director leaves out, by product id. Every other project
@@ -153,6 +153,11 @@ leave_out:
 # in this file and never shown or logged.
 slack_webhook: https://hooks.slack.com/services/T000/B000/XXXXXXXX
 
+# The model the AI director runs on, the one that coordinates a change
+# spanning several products. Left out, it is claude-opus-5-5. It chooses a
+# model and nothing else: no key here changes what the AI director may do.
+model: claude-opus-5-5
+
 # The person bound to a token of their own for the one dashboard (step 4).
 # For now at most one entry, the operator's.
 dashboard:
@@ -161,9 +166,11 @@ dashboard:
       token: keychain   # or: file
 ```
 
-`leave_out`, `slack_webhook` and `dashboard.people` are the only keys. A key the build does not know makes the whole file refused, and the watch then fails to start, so check the file after every change with `yoyo director status`, which reads it too. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`. The watch and the one dashboard read the file as they start, so after a change run `yoyo director stop` and `yoyo director start`.
+`leave_out`, `slack_webhook`, `model` and `dashboard.people` are the only keys this build takes; a later build may take more, and its own copy of this guide lists them. There is no setting for how hard the AI director thinks, and none for its tools. A key the build does not know makes the whole file refused. The watch goes on running, but every reading then fails and nothing is told to you, and `watch.log` says why each minute, so check the file after every change with `yoyo director status`, which reads it too and shows the error. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`.
 
-The folder also holds what the director keeps for itself, none of which you edit: `alerts.json` (what the watch last told you about each factory), `watch.lease`, `watch.log` and `dashboard.log`, and `changes/` for changes that span products.
+When a change takes effect depends on the key. The watch reads `leave_out` and `slack_webhook` afresh at every reading, once a minute. The AI director reads `model` afresh at every turn it takes. The one dashboard reads `dashboard.people` only as it starts, so after changing that run `yoyo director stop` and then `yoyo director start`.
+
+The folder also holds what the director keeps for itself, none of which you edit: `alerts.json` (what the watch last told you about each factory), `watch.lease`, `watch.log` and `dashboard.log`, `changes/` for changes that span products, and the AI director's own records, `conversation.jsonl`, `turns.jsonl` and `calls.jsonl`.
 
 ## 6. Check that it all works, and turn it off
 
