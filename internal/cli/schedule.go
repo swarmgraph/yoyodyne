@@ -915,9 +915,12 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 		// rather than a worktree, because what the check is about is what a run cut
 		// from here would find; and it is built per pull, which is what bounds the
 		// source it caches to one reading of a queue that is re-read every interval.
-		Tree:      &readiness.Repository{Root: parts.repository},
-		Triage:    docketerFrom(parts),
-		Recurring: recurring,
+		Tree:   &readiness.Repository{Root: parts.repository},
+		Triage: docketerFrom(parts),
+		// The checks of items held behind an item in another factory, kept across
+		// the session's pulls so each runs at most once a minute.
+		OtherFactories: kept.otherFactoryChecks(),
+		Recurring:      recurring,
 		// And where a role whose tracker block the harness refused is woken to
 		// re-issue it. It is wired here for the same reason the two above are: the
 		// harness is the only thing that invokes a role, and the pull is where it is

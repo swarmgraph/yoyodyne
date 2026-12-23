@@ -1665,6 +1665,9 @@ type scheduleHarness struct {
 	// declaring a gate is one no pass may pull.
 	discharged map[string][]string
 	gatesErr   error
+	// otherFactories is the checks of items held behind an item in another
+	// factory, kept across pulls as a session keeps them; nil asks nothing.
+	otherFactories *OtherFactoryChecks
 	// blockedRuns is the brake bound each pull reports, and prices is what each
 	// run this harness ran cost. Both are per pull for the reason capacity is:
 	// the scheduler re-reads them, and a test changes them under it.
@@ -2007,7 +2010,8 @@ func (h *scheduleHarness) open(context.Context) (Pull, error) {
 		Environment: h,
 		Capacity:    capacity, Slots: slots, Start: h.start, Escalations: escalations,
 		Tree: tree, Triage: docket, Recurring: recurring, CarryOut: carryOut, Holds: holds, FeedbackRepairs: feedbackRepairs,
-		Claims: claims, Landings: h.landings, TeamClaims: h.teamClaims,
+		OtherFactories: h.otherFactories,
+		Claims:         claims, Landings: h.landings, TeamClaims: h.teamClaims,
 		// A minute is the shipped interval, and no test spends one: the sleep is
 		// the harness's own, so this is only what a watching pull is validated
 		// against — unless a test shortened it to wake a waiting session.

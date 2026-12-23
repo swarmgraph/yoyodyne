@@ -234,6 +234,15 @@ func (s Scheduler) eligibility(entry backlog.Entry, reading eligibilityReading) 
 		poll.passWindow(entry.ID, reason)
 		return passedOver, nil
 	}
+	// An item held behind an item in another factory is not ready until that
+	// factory says its item is live. The answer is the latest one a check beside
+	// the pulls brought back, so asking costs this pull nothing and an item with
+	// no marker is never made to wait on another item's check.
+	if why, held := pull.OtherFactories.Held(read.items[entry.ID]); held {
+		reading.keepWaitOn(entry.ID, runstate.PassedOverWaitingOnAnotherFactory, why)
+		poll.pass(entry.ID, runstate.PassedOverWaitingOnAnotherFactory, "")
+		return passedOver, nil
+	}
 	// The last question asked before a slot is spent, and the only one that
 	// reads the repository: does the tree hold what this item says it needs?
 	// It is asked last because everything above it is cheaper and because
