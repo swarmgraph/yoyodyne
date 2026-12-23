@@ -303,7 +303,24 @@ func inheritedWaits(block beads.InheritedBlock) string {
 	return strings.Join(waits, ", ")
 }
 
+// heldWaitRank is the order the held pile's groups are listed in: the
+// development manager's decisions first, then what the harness carries out,
+// then what waits on other work or on the named epics.
+var heldWaitRank = map[HeldWait]int{
+	HeldAwaitingDecision:   0,
+	HeldAwaitingCarryOut:   1,
+	HeldAwaitingWork:       2,
+	HeldAwaitingNamedEpics: 3,
+}
+
 // list is the groups in the order a reader acts on them, empty rather than nil.
+//
+// The groups are gathered in a map, so the order is decided wholly by the
+// sort: every pair of distinct groups is told apart by kind, wait, mover, and
+// finally what they wait on, which is what distinguishes two groups of one
+// kind such as two waiting ancestors. The same records therefore give the
+// same order on every reading, which a watch comparing readings a minute apart
+// depends on.
 func (w *waitGroups) list() []WaitGroup {
 	listed := make([]WaitGroup, 0, len(w.groups))
 	for _, group := range w.groups {
@@ -311,15 +328,29 @@ func (w *waitGroups) list() []WaitGroup {
 		agreed.WaitsOn = agree(agreed.Count, agreed.WaitsOn)
 		listed = append(listed, agreed)
 	}
-	sort.SliceStable(listed, func(i, j int) bool {
+	sort.Slice(listed, func(i, j int) bool {
 		a, b := listed[i], listed[j]
 		if waitGroupRank[a.Kind] != waitGroupRank[b.Kind] {
 			return waitGroupRank[a.Kind] < waitGroupRank[b.Kind]
 		}
-		if a.Awaiting != b.Awaiting {
-			return a.Awaiting == HeldAwaitingDecision
+		if a.Kind != b.Kind {
+			return a.Kind < b.Kind
 		}
-		return a.Mover < b.Mover
+		if a.Awaiting != b.Awaiting {
+			rankA, rankedA := heldWaitRank[a.Awaiting]
+			rankB, rankedB := heldWaitRank[b.Awaiting]
+			if rankedA && rankedB {
+				return rankA < rankB
+			}
+			if rankedA != rankedB {
+				return rankedA
+			}
+			return a.Awaiting < b.Awaiting
+		}
+		if a.Mover != b.Mover {
+			return a.Mover < b.Mover
+		}
+		return a.WaitsOn < b.WaitsOn
 	})
 	return listed
 }
