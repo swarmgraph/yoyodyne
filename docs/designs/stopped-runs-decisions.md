@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: bae659021b0147e45a99351cce1063c629b2a284
+checked_at: 6d0c22c57ea738b489a3ea70e2b55dae3a91aa73
 built: proposed
 parent: stopped-runs-design
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T11:23:32.436411Z
-    reason: Rules that a wait recorded again renews the wait (developer's report 73c56dbe on slice 4b of stopped-run recovery, yoyodyne-ifd.428.99.5.4). Point 5 said the same decision recorded again says nothing new; for a wait that would let the wait run out and put a stop she had just decided back in front of the development manager as undecided.
+    at: 2026-12-23T13:03:16.906383Z
+    reason: 'Settles the developer''s report 245e0bcc on the publication-decisions piece (yoyodyne-ifd.428.99.4.3): point 2 drops a run once its merge is confirmed, while point 3 froze two orchestrator tests that still count that run''s decided stop. The count of decided entries is shown to readers and is not work any harness step does, so it gives way, in those two tests only; every assertion about work stays unchanged.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-23T11:23:32.436411Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6746, for document-6746.1 under the automatic approval policy
+    at: 2026-12-23T13:03:16.906383Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6749, for document-6749.1 under the automatic approval policy
 ---
 # Stopped-run decisions
 
@@ -109,11 +109,14 @@ This is point 6 of how the list finds a stopped run, and point 4 of finding publ
    - a decision by the development manager whose ending the record carries: carried out and checked, or refused with a reason, as slice 4b (yoyodyne-ifd.428.99.5.4) records it.
 
    These do not: a decision still to be carried out, such as a repair, re-run, continue, finish, rearm, cause-cleared, rescope or retirement whose ending is not yet recorded; a wait, because it lapses or ends when its work lands; an escalation, because it waits on the role it names; and a closure by which the harness takes the work on rather than ending it, such as continuing a run or ending a wait because the work it waited on landed, because the harness's later steps for that run still find it through the listing. Until slice 4b records endings, only the closures in the first list settle an entry for good, and the narrowing is built with those alone.
-3. **The test that decides it.** Every harness step that reads the docket's listing finds exactly the same work to do with the narrowing as without it. The orchestrator tests that broke when every harness closure was counted are part of that test, and they pass unchanged; none is rewritten to fit the narrowing.
-4. **Format.** The index format moves on by one, and its comment says why. The rebuild works out every field from every record.
-5. **A decided publication on a retired run** is never listed again (report-3db76160ea0ed446ad8dbf84bbc1da73). Its decision names the publication's own date, so it is joined to the entry by that date and not by a key that a later reading dates differently.
+3. **The test that decides it.** Every harness step that reads the docket's listing finds exactly the same work to do with the narrowing as without it. The orchestrator tests that broke when every harness closure was counted are part of that test, and every assertion they make about work passes unchanged: the entries listed, what is carried out, the item closed or blocked, the holds, the run record, and a second sweep finding nothing. None of those is rewritten to fit the narrowing.
+4. **The count of decided entries is not work.** `DocketBuild.Closed` is how many decided entries the list leaves out, shown so a reader knows they were settled rather than missed. No harness step reads it to find work. After the narrowing it counts the decided entries of runs the index still names. A run settled for good leaves the list entirely and is not counted, because counting it would mean reading it, which is what the narrowing stops. Its comment in `internal/orchestrator/triage.go` says so. This is the one expectation the tests may change, and only where the run is settled for good. In `TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem` and `TestReconcileFinishesADroppedMergeSomebodyMadeByHand`, the expected `Closed` after the merge is confirmed moves from 1 to 0, with a comment saying the run was settled for good and left the index. Every other line of both tests stays as it is.
+5. **Format.** The index format moves on by one, and its comment says why. The rebuild works out every field from every record.
+6. **A decided publication on a retired run** is never listed again (report-3db76160ea0ed446ad8dbf84bbc1da73). Its decision names the publication's own date, so it is joined to the entry by that date and not by a key that a later reading dates differently.
 
 Rejected (December 23, 2026, from the developer's finding on yoyodyne-ifd.428.99.4.3): counting every decision and every harness closure as settling for good, because a decision not yet carried out, and a run the harness has taken on, would leave the listing their carrying out reads; and keeping a second list for the harness's steps, because two lists of the same runs disagree, which is what this design exists to end.
+
+Rejected (December 23, 2026, from the developer's report 245e0bcc on the same piece): keeping a run named after its merge is confirmed so the count stays, because confirming a merge is the commonest way a stop settles, and the narrowing would then drop almost nothing; and keeping the count from somewhere other than the listing, because that is either a second account of settled entries, which disagrees with the run records, or a read of every record, which undoes the narrowing.
 
 ## 7. The last small step
 
