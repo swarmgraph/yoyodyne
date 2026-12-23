@@ -106,6 +106,13 @@ func (a *dashboardAccess) applyConfig(ctx context.Context, server *dashboard.Ser
 			reading.lines = append(reading.lines, fmt.Sprintf("it answers to the address it is bound to and to %s, as services.dashboard.allowed_hosts names", strings.Join(hosts, ", ")))
 		}
 	}
+	// Everybody the operators settings name, with their grants, is who a name
+	// the one dashboard forwards may resolve to (internal/dashboard, machine.go).
+	known := make([]dashboard.Person, 0, len(cfg.Operators))
+	for _, name := range cfg.OperatorNames() {
+		known = append(known, dashboard.Person{Name: name, Grants: append([]config.Grant(nil), cfg.Operators[name].Grants...)})
+	}
+	server.KnowOperators(known)
 	lines, problems := dashboardPeople(ctx, server, cfg, a.stores)
 	reading.lines = append(reading.lines, lines...)
 	reading.problems = append(reading.problems, problems...)

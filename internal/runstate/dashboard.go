@@ -57,6 +57,9 @@ const (
 	// DashboardTokenFile is the generated token's file name in the dashboard's
 	// folder under the services folder.
 	DashboardTokenFile = "token"
+	// DashboardMachineSecretFile is the secret a dashboard serving the one
+	// dashboard made as it started, beside the token in the same folder.
+	DashboardMachineSecretFile = "machine-secret"
 )
 
 // dashboardStartIDPattern is the shape of a start identity: what the supervisor
@@ -110,6 +113,10 @@ type DashboardInstance struct {
 	// configuration that would not load. Each says why, and none carries a
 	// token.
 	AccessProblems []string `json:"access_problems,omitempty"`
+	// MachinePort is the loopback port the dashboard listens on for the one
+	// dashboard, which answers only the secret in DashboardMachineSecretFile;
+	// zero where it does not serve the one dashboard. No browser is told it.
+	MachinePort int `json:"machine_port,omitempty"`
 }
 
 // Validate refuses a record nothing could use.
@@ -612,10 +619,11 @@ func (s *DashboardStore) StartedBySupervisor() ([]DashboardInstance, error) {
 	return started, errors.Join(err, lookErr)
 }
 
-// DashboardTokenReceipt is what publishing the token left: the file it wrote,
-// so a stop removes that file and never one a later dashboard published over
-// it.
+// DashboardTokenReceipt is what publishing the token, or the one dashboard's
+// secret, left: the file it wrote, so a stop removes that file and never one a
+// later dashboard published over it.
 type DashboardTokenReceipt struct {
+	name string
 	info fs.FileInfo
 }
 
@@ -626,74 +634,110 @@ type DashboardTokenReceipt struct {
 // regular file, is another user's, or is readable beyond its owner is refused
 // and left as it is.
 func (s *DashboardStore) PublishToken(token string) (DashboardTokenReceipt, error) {
-	if strings.TrimSpace(token) == "" || strings.ContainsAny(token, "\r\n") {
-		return DashboardTokenReceipt{}, errors.New("a dashboard token is one line, and this is not")
+	return s.publishSecret(DashboardTokenFile, "token", token)
+}
+
+// PublishMachineSecret writes the secret a dashboard made for the one
+// dashboard into its file beside the token, exactly as PublishToken writes the
+// token. A dashboard started later writes its own over it, so the secret an
+// earlier start made stops being the one `yoyo dashboard address` gives out.
+func (s *DashboardStore) PublishMachineSecret(secret string) (DashboardTokenReceipt, error) {
+	return s.publishSecret(DashboardMachineSecretFile, "one dashboard's secret", secret)
+}
+
+// MachineSecretPath is the one dashboard's secret's file, for a message to
+// name. It is the path and never the value.
+func (s *DashboardStore) MachineSecretPath() string {
+	return s.SecretPath(DashboardMachineSecretFile)
+}
+
+func (s *DashboardStore) publishSecret(name, what, value string) (DashboardTokenReceipt, error) {
+	path := s.SecretPath(name)
+	if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+		return DashboardTokenReceipt{}, fmt.Errorf("a dashboard %s is one line, and this is not", what)
 	}
 	directory, err := s.openSecrets()
 	if err != nil {
 		return DashboardTokenReceipt{}, err
 	}
 	defer directory.Close()
-	if info, err := directory.Lstat(DashboardTokenFile); err == nil {
+	if info, err := directory.Lstat(name); err == nil {
 		if err := s.safe(info, false); err != nil {
-			return DashboardTokenReceipt{}, fmt.Errorf("the token file %s %w", s.TokenPath(), err)
+			return DashboardTokenReceipt{}, fmt.Errorf("the %s file %s %w", what, path, err)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return DashboardTokenReceipt{}, fmt.Errorf("look at the token file %s: %w", s.TokenPath(), err)
+		return DashboardTokenReceipt{}, fmt.Errorf("look at the %s file %s: %w", what, path, err)
 	}
-	if err := directory.WriteFile(DashboardTokenFile, []byte(token+"\n"), 0o600, false); err != nil {
-		return DashboardTokenReceipt{}, fmt.Errorf("write the token file %s: %w", s.TokenPath(), err)
+	if err := directory.WriteFile(name, []byte(value+"\n"), 0o600, false); err != nil {
+		return DashboardTokenReceipt{}, fmt.Errorf("write the %s file %s: %w", what, path, err)
 	}
 	if err := directory.Sync(); err != nil {
 		return DashboardTokenReceipt{}, fmt.Errorf("flush the folder %s: %w", s.SecretsDirectory(), err)
 	}
-	info, err := directory.Lstat(DashboardTokenFile)
+	info, err := directory.Lstat(name)
 	if err != nil {
-		return DashboardTokenReceipt{}, fmt.Errorf("look at the token file %s just written: %w", s.TokenPath(), err)
+		return DashboardTokenReceipt{}, fmt.Errorf("look at the %s file %s just written: %w", what, path, err)
 	}
 	if err := s.safe(info, false); err != nil {
-		return DashboardTokenReceipt{}, fmt.Errorf("the token file %s %w", s.TokenPath(), err)
+		return DashboardTokenReceipt{}, fmt.Errorf("the %s file %s %w", what, path, err)
 	}
-	return DashboardTokenReceipt{info: info}, nil
+	return DashboardTokenReceipt{name: name, info: info}, nil
 }
 
 // ErrNoDashboardToken is a token file that is not there: no dashboard has
 // published one, or the one that did stopped cleanly.
 var ErrNoDashboardToken = errors.New("no dashboard token is published")
 
+// ErrNoMachineSecret is the one dashboard's secret not there: no dashboard
+// serving the one dashboard has published one, or the one that did stopped
+// cleanly.
+var ErrNoMachineSecret = errors.New("no secret for the one dashboard is published")
+
 // ReadToken reads the published token, under the same checks as the write.
 func (s *DashboardStore) ReadToken() (string, error) {
+	return s.readSecret(DashboardTokenFile, "token", ErrNoDashboardToken)
+}
+
+// ReadMachineSecret reads the published secret for the one dashboard, under
+// the same checks as the write.
+func (s *DashboardStore) ReadMachineSecret() (string, error) {
+	return s.readSecret(DashboardMachineSecretFile, "one dashboard's secret", ErrNoMachineSecret)
+}
+
+func (s *DashboardStore) readSecret(name, what string, absent error) (string, error) {
+	path := s.SecretPath(name)
 	directory, err := s.existingSecrets()
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w at %s", ErrNoDashboardToken, s.TokenPath())
+		return "", fmt.Errorf("%w at %s", absent, path)
 	}
 	if err != nil {
 		return "", err
 	}
 	defer directory.Close()
-	info, err := directory.Lstat(DashboardTokenFile)
+	info, err := directory.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w at %s", ErrNoDashboardToken, s.TokenPath())
+		return "", fmt.Errorf("%w at %s", absent, path)
 	}
 	if err != nil {
-		return "", fmt.Errorf("look at the token file %s: %w", s.TokenPath(), err)
+		return "", fmt.Errorf("look at the %s file %s: %w", what, path, err)
 	}
 	if err := s.safe(info, false); err != nil {
-		return "", fmt.Errorf("the token file %s %w", s.TokenPath(), err)
+		return "", fmt.Errorf("the %s file %s %w", what, path, err)
 	}
-	encoded, err := directory.ReadFile(DashboardTokenFile)
+	encoded, err := directory.ReadFile(name)
 	if err != nil {
-		return "", fmt.Errorf("read the token file %s: %w", s.TokenPath(), err)
+		return "", fmt.Errorf("read the %s file %s: %w", what, path, err)
 	}
-	token := strings.TrimSpace(string(encoded))
-	if token == "" {
-		return "", fmt.Errorf("%w: the token file %s is empty", ErrNoDashboardToken, s.TokenPath())
+	value := strings.TrimSpace(string(encoded))
+	if value == "" {
+		return "", fmt.Errorf("%w: the %s file %s is empty", absent, what, path)
 	}
-	return token, nil
+	return value, nil
 }
 
-// WithdrawToken removes the token file a dashboard published, as it stops
-// cleanly, and leaves alone a file a later dashboard published over it.
+// WithdrawToken removes the token file, or the one dashboard's secret, a
+// dashboard published, as it stops cleanly, and leaves alone a file a later
+// dashboard published over it.
 func (s *DashboardStore) WithdrawToken(receipt DashboardTokenReceipt) error {
 	if receipt.info == nil {
 		return nil
@@ -706,7 +750,7 @@ func (s *DashboardStore) WithdrawToken(receipt DashboardTokenReceipt) error {
 		return err
 	}
 	defer directory.Close()
-	current, err := directory.Lstat(DashboardTokenFile)
+	current, err := directory.Lstat(receipt.name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -716,7 +760,7 @@ func (s *DashboardStore) WithdrawToken(receipt DashboardTokenReceipt) error {
 	if !os.SameFile(current, receipt.info) {
 		return nil
 	}
-	if err := directory.Remove(DashboardTokenFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := directory.Remove(receipt.name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return directory.Sync()

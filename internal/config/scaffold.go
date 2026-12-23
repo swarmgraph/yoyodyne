@@ -799,7 +799,10 @@ func renderScaffoldServices(builder *strings.Builder, services Services) {
 # this file. hide_summary: true leaves the summary that opens the page off it,
 # and the supervisor replaces the dashboard to apply a change to it. editor is
 # the editor the Design Documents page's Open links open a document in, vscode
-# or cursor; the page reads it afresh, so a change needs no restart.
+# or cursor; the page reads it afresh, so a change needs no restart. serve is
+# whom it serves: its own page (own), only the one dashboard every factory on
+# this machine is shown through (machine), or both; the supervisor replaces
+# the dashboard to apply a change to it.
 #
 # The maintenance pass is the supervisor's own: every "every", it runs
 # yoyo reconcile, which settles what interrupted runs left behind and catches
@@ -831,6 +834,7 @@ services:
     token: %s
     hide_summary: %t
     editor: %s
+    serve: %s
   scheduler:
     enabled: %t
   maintenance:
@@ -852,6 +856,7 @@ services:
 		services.Dashboard.Token,
 		services.Dashboard.HideSummary,
 		services.Dashboard.Editor,
+		services.Dashboard.Serve,
 		services.Scheduler.Enabled,
 		services.Maintenance.Enabled,
 		renderScaffoldDuration(services.Maintenance.Every),

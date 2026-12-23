@@ -24,6 +24,7 @@ func TestAProjectThatSaysNothingAboutServicesGetsEveryServiceAtItsDefault(t *tes
 			AllowedHosts: []string{},
 			Token:        DashboardTokenGenerated,
 			Editor:       DefaultDashboardEditor,
+			Serve:        DashboardServeOwn,
 		},
 		Scheduler: Service{Enabled: true},
 		Maintenance: MaintenanceService{Enabled: true, Every: Duration(DefaultMaintenanceInterval), TrackerCleanup: TrackerCleanup{
@@ -43,6 +44,7 @@ func TestAProjectThatSaysNothingAboutServicesGetsEveryServiceAtItsDefault(t *tes
 		"services.dashboard.allowed_hosts",
 		"services.dashboard.token",
 		"services.dashboard.hide_summary",
+		"services.dashboard.serve",
 		"services.scheduler.enabled",
 		"services.maintenance.enabled",
 		"services.maintenance.every",
@@ -120,6 +122,31 @@ services:
 	}
 	if enabled := services.EnabledServices(); !reflect.DeepEqual(enabled, []ServiceName{ServiceSlack, ServiceDashboard, ServiceMaintenance}) {
 		t.Errorf("enabled services = %v", enabled)
+	}
+}
+
+// Whom the dashboard serves is read from the file and held from its start, and
+// a choice the dashboard does not have is refused naming the three it has.
+func TestTheDashboardsServeChoiceIsReadAndAWrongOneRefused(t *testing.T) {
+	t.Parallel()
+
+	resolved := loadProject(t, minimalProjectConfig+"services:\n  dashboard:\n    serve: both\n", nil)
+	dashboard := resolved.Config.Services.Dashboard
+	if dashboard.Serve != DashboardServeBoth || !dashboard.Serve.ServesMachine() || !dashboard.Serve.ServesOwn() {
+		t.Fatalf("serve = %q", dashboard.Serve)
+	}
+	if origin := resolved.Origins["services.dashboard.serve"]; origin != resolved.Path {
+		t.Errorf("origin = %q, want the file", origin)
+	}
+	if got := resolved.Config.Services.StartSettings(ServiceDashboard)[SettingDashboardServe]; got != "both" {
+		t.Errorf("the dashboard's start settings carry serve %q", got)
+	}
+	if DashboardServeMachine.ServesOwn() || DashboardServeOwn.ServesMachine() {
+		t.Error("machine serves its own page, or own serves the one dashboard")
+	}
+	_, err := loadProjectError(t, minimalProjectConfig+"services:\n  dashboard:\n    serve: everyone\n", nil)
+	if err == nil || !strings.Contains(err.Error(), `services.dashboard.serve "everyone" is not one the dashboard has; it is own, machine, both`) {
+		t.Fatalf("error = %v", err)
 	}
 }
 

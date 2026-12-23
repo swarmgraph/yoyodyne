@@ -555,6 +555,73 @@ main page has to be opened at an address ending in `/`, such as
 folder too high. Each page works out the address it sits under in
 `internal/dashboard/assets/page-address.js`.
 
+### Serving the one dashboard
+
+`services.dashboard.serve` says whom the product's dashboard serves: `own`, the
+default, is its own page on `services.dashboard.port` and nothing more;
+`machine` is only the one dashboard, with no page of its own; `both` is the two
+at once, for the change from one to the other. Only the dashboard the
+supervisor starts serves the one dashboard. One started by hand serves its own
+page whatever the setting says, and says so as it starts.
+
+Serving it, the dashboard listens on a second port on `127.0.0.1` that the
+operating system chooses and no browser is told. That port answers only a
+request carrying, as `Authorization: Bearer <secret>`, the secret the dashboard
+made as it started, and only with the Host `127.0.0.1:<port>` or
+`localhost:<port>`; anything else is refused before anything is read. Behind
+the secret it serves the same pages and readings at the same paths as the
+dashboard's own port, since the one dashboard takes `/factories/<name>` off the
+front of an address before passing it on. The secret is published in the
+dashboard's folder in the services folder, as `machine-secret` beside its
+`token`, under the same file rules, so no session the harness starts can read
+it. Every start makes a new one and publishes it over the last, so a secret
+read before a restart opens nothing on the dashboard that replaced it, and a
+dashboard that stops cleanly removes the file it wrote.
+
+The secret is the one dashboard's and resolves to nobody. Who acts is the
+person named in the `X-Yoyodyne-Person` header, which only the one dashboard's
+forwarding sets and which is believed only on a request carrying the secret; on
+the dashboard's own port it is ignored. That name is checked against this
+project's `operators` settings: a person not named there acts on nothing, and
+one named there acts only where they hold the grant the decision needs, as a
+person's own token is held on the dashboard's own port. A request with no name,
+which is what the one dashboard sends for its shared token, reads and acts on
+nothing beyond reading. An act taken this way is carried out by the same code
+and recorded the same way as from the dashboard's own page, and also recorded
+on the product's record of your hand steps (`yoyo intervention list`) as that
+person's, known by the `dashboard_token` namespace, through the one dashboard.
+A question asked this way reaches the role naming the person who asked and that
+it came through the one dashboard.
+
+`yoyo dashboard address --json` is how the one dashboard finds the port, and
+it is refused from a process the harness started for a role, as
+`yoyo dashboard token` is:
+
+```text
+{
+  "product": "yoyodyne",
+  "serving": true,
+  "port": 50112,
+  "secret": "…",
+  "build": "3d3d367a1b2c",
+  "started_at": "2026-12-22T22:40:00Z",
+  "ready": true
+}
+```
+
+`ready` is false until the supervisor has confirmed the dashboard, before which
+it answers nothing but its health. Where the dashboard is not serving the one
+dashboard, `serving` is false and `why` says why: `services.dashboard.serve` is
+`own`, no dashboard the supervisor started is running, or the running one was
+started before the setting or by a build without it. Without `--json` the
+command says the same in a sentence and names the secret's file rather than
+printing the secret.
+
+Under `machine` the dashboard opens no port a browser is pointed at, and its
+line under **Services** names no address. Its shared token is still made and
+published for the supervisor, which confirms the dashboard with it on the
+readiness port; no port the dashboard listens on reads anything with it.
+
 ### The dashboard under the product
 
 With `services.dashboard.enabled` set, the dashboard is one of the parts the
@@ -674,11 +741,12 @@ applies it. All of this used to be read a single time, as the
 dashboard started, and an operator bound after that was refused until somebody
 restarted it by hand.
 
-**A changed port, address, token source, or summary setting is applied by the
-supervisor, with no new build.** These are what a dashboard holds from its
-start, because a new one is a new listener, a new shared token, or a new page.
-The dashboard reads `services.dashboard.port`, `services.dashboard.bind`,
-`services.dashboard.token`, and `services.dashboard.hide_summary` once, as it
+**A changed port, address, token source, summary setting, or choice of whom
+it serves is applied by the supervisor, with no new build.** These are what a
+dashboard holds from its start, because a new one is a new listener, a new
+shared token, or a new page. The dashboard reads `services.dashboard.port`,
+`services.dashboard.bind`, `services.dashboard.token`,
+`services.dashboard.hide_summary`, and `services.dashboard.serve` once, as it
 starts, and records the values it
 started on beside the configuration keys it reads (under
 `projects/<product>/state/config-readers/`). Every thirty seconds, on the same

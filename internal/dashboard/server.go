@@ -269,6 +269,14 @@ type Server struct {
 	// hideSummary leaves the owner summary out of the page, as
 	// services.dashboard.hide_summary says; fixed before Serve (HideSummary).
 	hideSummary bool
+	// The port the dashboard serves the one dashboard on, the secret a request
+	// there carries, and the Host values that name it, fixed before Serve; and
+	// every person this factory's operators settings name, which a name the
+	// one dashboard forwards resolves to, replaced under access (machine.go).
+	machineListener net.Listener
+	machineSecret   string
+	machineHosts    map[string]bool
+	operators       map[string]Person
 }
 
 // HideSummary leaves the owner summary section out of the page the server
@@ -500,7 +508,7 @@ func (s *Server) URL() string {
 // waiting shutdownGrace for anything in flight. It returns nil on a stop that
 // was asked for and the failure otherwise.
 func (s *Server) Serve(ctx context.Context) error {
-	if s.listener == nil {
+	if s.listener == nil && s.machineListener == nil {
 		return errors.New("dashboard: Serve before Listen")
 	}
 	// The readings are built under the server's lifetime, so stopping the
@@ -519,11 +527,19 @@ func (s *Server) Serve(ctx context.Context) error {
 		// nothing here logs a request: a request line is where a token would
 		// otherwise end up.
 	}
-	servers := []*http.Server{server}
-	listeners := []net.Listener{s.listener}
+	var servers []*http.Server
+	var listeners []net.Listener
+	if s.listener != nil {
+		servers = append(servers, server)
+		listeners = append(listeners, s.listener)
+	}
 	if s.readyListener != nil {
 		servers = append(servers, &http.Server{Handler: http.HandlerFunc(s.serveReadiness), ReadHeaderTimeout: 10 * time.Second})
 		listeners = append(listeners, s.readyListener)
+	}
+	if s.machineListener != nil {
+		servers = append(servers, &http.Server{Handler: http.HandlerFunc(s.serveMachine), ReadHeaderTimeout: 10 * time.Second})
+		listeners = append(listeners, s.machineListener)
 	}
 	stopped := make(chan error, len(servers))
 	for index := range servers {
@@ -576,12 +592,7 @@ func (s *Server) Handler() http.Handler {
 // request's provenance is checked before anything is served, and the credential
 // is checked before anything is read.
 func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
-	header := writer.Header()
-	header.Set("Content-Security-Policy", policy)
-	header.Set("X-Content-Type-Options", "nosniff")
-	header.Set("X-Frame-Options", "DENY")
-	header.Set("Referrer-Policy", "no-referrer")
-	header.Set("Cache-Control", "no-store")
+	setResponseHeaders(writer)
 
 	// A Host that is not the bound address is a request that was not addressed
 	// here — a name a browser was pointed at that happens to resolve to loopback,
@@ -601,17 +612,45 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 		refuse(writer, request, http.StatusForbidden, "this dashboard refuses requests from any other origin")
 		return
 	}
-	// Reads are GET and HEAD, and the operator's acts are POST to the two act
-	// paths; there is nothing else to send.
+	if !s.allowedMethod(writer, request) {
+		return
+	}
+	s.route(writer, request, s.presenter, unboundReason, false)
+}
+
+// setResponseHeaders sets the headers that make any answer, a refusal
+// included, safe to hand a browser, before anything can be refused.
+func setResponseHeaders(writer http.ResponseWriter) {
+	header := writer.Header()
+	header.Set("Content-Security-Policy", policy)
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("X-Frame-Options", "DENY")
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("Cache-Control", "no-store")
+}
+
+// allowedMethod refuses every method and POST address the dashboard does not
+// take. Reads are GET and HEAD, and the operator's acts are POST to the two act
+// paths; there is nothing else to send.
+func (s *Server) allowedMethod(writer http.ResponseWriter, request *http.Request) bool {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead && request.Method != http.MethodPost {
 		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard reads, and takes nothing but the operator's approve, decline, and ask")
-		return
+		return false
 	}
 	if request.Method == http.MethodPost && request.URL.Path != decidePath && request.URL.Path != askPath {
 		refuse(writer, request, http.StatusMethodNotAllowed, "this dashboard takes nothing but approve and decline at "+decidePath+" and ask at "+askPath)
-		return
+		return false
 	}
+	return true
+}
 
+// route serves a request whose provenance has been checked: by its Host and
+// Origin on the dashboard's own port, or by the secret on the port it serves
+// the one dashboard on (machine.go). presenter says who the request is from
+// and whether it may read at all; unbound is what a request from nobody is
+// told when it asks to act; machine is whether it came through the one
+// dashboard.
+func (s *Server) route(writer http.ResponseWriter, request *http.Request, presenter func(*http.Request) (*Person, bool), unbound string, machine bool) {
 	// The health answer is served whatever the dashboard's readiness, and the
 	// readiness request is what makes it ready; everything else waits for it.
 	switch request.URL.Path {
@@ -628,12 +667,15 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 	}
 	// An act is taken only once the dashboard is ready, like any read.
 	if request.Method == http.MethodPost {
-		person, accepted := s.presenter(request)
+		person, accepted := presenter(request)
 		if !accepted {
 			refuse(writer, request, http.StatusUnauthorized, "this dashboard requires the token it printed when it started, as a bearer token")
 			return
 		}
-		s.serveAct(writer, request, person)
+		if person != nil {
+			request = request.WithContext(WithActing(request.Context(), Acting{Person: person.Name, Namespace: config.NamespaceDashboardToken, ThroughMachine: machine}))
+		}
+		s.serveAct(writer, request, person, unbound)
 		return
 	}
 
@@ -653,14 +695,14 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
-		person, accepted := s.presenter(request)
+		person, accepted := presenter(request)
 		if !accepted {
 			refuse(writer, request, http.StatusUnauthorized, "this dashboard requires the token it printed when it started, as a bearer token")
 			return
 		}
 		switch {
 		case request.URL.Path == sessionPath:
-			s.serveSession(writer, request, person)
+			s.serveSession(writer, request, person, unbound)
 		case request.URL.Path == "/api/throughput":
 			s.serveSnapshot(writer, request, s.throughput)
 		case request.URL.Path == "/api/spend":
