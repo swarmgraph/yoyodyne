@@ -469,3 +469,30 @@ func TestADecisionOnARunWhoseRecordIsGoneIsCheckedOnlyForWhoDecides(t *testing.T
 		t.Fatalf("a program manager's decision on a run with no record left = %v, want it refused as not hers", err)
 	}
 }
+
+// A decision the run's record alone shows will be refused when it is carried
+// out is refused when it is recorded, naming the decisions that would be
+// accepted: a repair of a run that kept no worktree to continue in is refused,
+// naming the re-run, and nothing is recorded.
+func TestADecisionCertainToBeRefusedIsRefusedWhenRecorded(t *testing.T) {
+	t.Parallel()
+	run := newListedRun(t)
+	stoppedAt := run.state.StartedAt.Add(time.Hour)
+	run.state.TargetBranch = "main"
+	run.state.ProviderSessionID = "session-1"
+	run.state.CheckFailure = &CheckFailure{Command: "make test", ExitCode: 2, Output: "FAIL"}
+	run.state.WorktreePath, run.state.Branch, run.state.BaseCommit, run.state.HarnessCommit = "", "", "", ""
+	run.stop(t, stoppedAt, StopChecks)
+
+	err := checkDecision(run, TriageDecisionRepair, bound(t, run.state), developmentManager)
+	var refused NotAcceptedError
+	if !errors.As(err, &refused) {
+		t.Fatalf("CheckStopDecision(repair) = %v, want it refused as not accepted", err)
+	}
+	if !slices.Contains(refused.Accepted, TriageDecisionRerun) || !strings.Contains(err.Error(), "a re-run is what it needs") {
+		t.Fatalf("refusal = %v (accepted %v), want it to name the re-run that would be accepted", err, refused.Accepted)
+	}
+	if after := reload(t, run.runs, run.state.RunID); len(after.StopDecisions) != 0 {
+		t.Fatalf("decisions on the run = %+v, want nothing recorded", after.StopDecisions)
+	}
+}

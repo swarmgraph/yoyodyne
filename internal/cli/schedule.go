@@ -37,6 +37,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -45,6 +46,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/readiness"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/redeploy"
+	"github.com/mason-bryant/yoyodyne/internal/runrecover"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/staleness"
 	"github.com/mason-bryant/yoyodyne/internal/watchdog"
@@ -607,6 +609,9 @@ func openCheckRunner(configPath string) (*checkrun.Runner, error) {
 		Store:       store,
 		Environment: checkrun.Environment{Logins: logins},
 		Commands:    checkrun.Commands{Directory: parts.repository},
+		// The wait an unknown result of carrying a decision out leaves ends
+		// once the run's record reads again.
+		Checks: map[followup.CheckName]checkrun.Evaluator{followup.CheckRunReloaded: runrecover.RunReloaded{Runs: parts.store}},
 		// Whoever waits on a follow-up is told its check passed by a report
 		// addressed to that role, which is put in front of its next pass.
 		Tell: &checkrun.Teller{

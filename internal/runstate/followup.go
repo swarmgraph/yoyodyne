@@ -328,3 +328,8 @@ func (s *FollowUpStore) locked(change func(*repowrite.PinnedRoot) error) error {
 func (s *FollowUpStore) path(id string) string {
 	return filepath.Join(s.directory(), id+".json")
 }
+
+// FollowUps is the follow-ups of the product this run store keeps runs for.
+func (s *Store) FollowUps() (*FollowUpStore, error) {
+	return NewFollowUpStore(s.stateRoot, s.productID)
+}

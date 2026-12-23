@@ -48,6 +48,11 @@ func (c CarryOut) recovery() (CarryOutRecovery, error) {
 func RecoveryCarrier(store *runstate.Store, claims CarryOutReruns, now func() time.Time) runrecover.Recoverer {
 	inspector := runinspect.Inspector{Runs: store, Now: now}
 	recoverer := runrecover.Recoverer{Runs: store, Verify: inspector.VerifyCarried, Now: now}
+	// A follow-up store that cannot be opened keeps no wait for an unknown
+	// result; the carry-out then says so beside the unknown result.
+	if waits, err := store.FollowUps(); err == nil {
+		recoverer.Waits = waits
+	}
 	if claims != nil {
 		recoverer.RerunClaims = claims
 	}

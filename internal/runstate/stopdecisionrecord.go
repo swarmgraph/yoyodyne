@@ -595,7 +595,14 @@ func (u StopDecisionRecorded) apply(state *State) (bool, error) {
 		if decided.Decision == TriageDecisionWait && !decided.WaitsOnWork() && !standing.Harness && state.recoveryStillOwed(standing.Decision) {
 			replaces = false
 		}
-		if held.Holds(u.Decision.DecidedAt) && !replaces {
+		// A role's wait recorded again over the same wait still holding renews
+		// it: the stop waits from the new decision's time, so the time the
+		// development manager's list shows moves, rather than the renewal being
+		// dropped with nothing said. The harness's own waits are not renewed
+		// this way.
+		renews := decided.Decision == TriageDecisionWait && !standing.Harness && !u.Decision.Harness &&
+			strings.TrimSpace(standing.Decision) == TriageDecisionWait && u.Decision.DecidedAt.After(standing.DecidedAt)
+		if held.Holds(u.Decision.DecidedAt) && !replaces && !renews {
 			return false, nil
 		}
 	}

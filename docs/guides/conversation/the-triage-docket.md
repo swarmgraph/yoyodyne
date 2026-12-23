@@ -242,10 +242,12 @@ its approved change: the harness's own closure replaces the wait, so
 a merge finished on her request does not return to her when the wait would have
 run out. **A later decision of hers about the same stoppage replaces the one
 standing**, so the entry shows the decision the harness acts on: a second wait
-replaces the first, whatever the first waited on. Two things are left in place:
-the same decision recorded again, and a wait naming nothing recorded over a repair
-or a re-run still to be carried out, which stays standing because it is what she
-is waiting for; she is told so as she records the wait. A closure the harness made itself is not replaced by a
+replaces the first, whatever the first waited on, and the same wait recorded
+again renews it, so the time the entry shows moves to the renewal. Two things are
+left in place: any other decision recorded again the same, and a wait naming
+nothing recorded over a repair or a re-run still to be carried out, which stays
+standing because it is what she is waiting for; she is told so as she records
+the wait. A closure the harness made itself is not replaced by a
 later decision. **A repair or
 a re-run the harness tried to carry out and could not comes back the same way**:
 the entry is listed again carrying the decision she made and the check that

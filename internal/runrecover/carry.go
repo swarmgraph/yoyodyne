@@ -22,6 +22,9 @@ package runrecover
 //   - An act that was taken is checked with run.verify's expected state: a repair
 //     started, or a re-run holding the item.
 //   - A repair adds no more attempts than the decision granted.
+//   - A carry-out whose record could not be read back is unknown, and leaves on
+//     the run the wait unknownwait.go describes; nothing acts on the run while
+//     that wait is open.
 //
 // The act itself is handed in by the caller, because it is the orchestrator's:
 // the repair loop's re-entry and the fresh run's start, with every check those
@@ -117,6 +120,13 @@ func (r Recoverer) CarryOut(ctx context.Context, carry Carry, act Act) CarryResu
 		return refuse(RefusedNotAllowed, "a carry-out names the run and when the decision was recorded", "")
 	}
 	digest := carry.digest()
+	// An earlier carry-out on this run whose result was unknown left a wait,
+	// and nothing acts on the run until its record has been read again.
+	if says, open := r.openUnknownWait(carry.Run); open {
+		result.Outcome, result.Says = Unknown, says+"; the "+string(carry.Action)+" was not carried out"
+		result.Next = "the decision stands, and is carried out once the run's record has been read again and the wait has ended"
+		return result
+	}
 
 	state, lease, err := r.Runs.AdoptRun(ctx, carry.Run)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -184,8 +194,8 @@ func (r Recoverer) CarryOut(ctx context.Context, carry Carry, act Act) CarryResu
 	if recorded, found := readback.RecoveryRequest(id); readErr != nil || !found || recorded.Outcome != runstate.RecoveryCarrying {
 		lease.Release()
 		if readErr != nil {
-			result.Outcome, result.Says = Unknown, fmt.Sprintf("the %s could not be recorded on run %s before it was carried out (%s), so it was not carried out", carry.Action, carry.Run, describeWrite(saveErr, readErr))
-			result.Next = "the decision stands, and is tried again once the run reads back"
+			result.Outcome, result.Says = Unknown, fmt.Sprintf("the %s could not be recorded on run %s before it was carried out (%s), so it was not carried out; %s", carry.Action, carry.Run, describeWrite(saveErr, readErr), r.leaveUnknownWait(state))
+			result.Next = "the decision stands, and is tried again once the run's record has been read again and the wait has ended"
 			return result
 		}
 		return refuse(RefusedNotWritten, fmt.Sprintf("the %s could not be recorded on run %s before it was carried out (%v), so it was not carried out", carry.Action, carry.Run, saveErr), "the decision stands, and is tried again")

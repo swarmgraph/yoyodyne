@@ -53,7 +53,11 @@ written after. A run another process holds, or one still recorded as running,
 is not acted on beside its worker: the decision waits and is tried again. The
 same decision is never acted on twice, and one that was acted on is checked
 with `run.verify`, a repair for "repair started" and a re-run for "rerun holds
-the item". **Work on a change a run already wrote and kept goes first**, ahead of
+the item". A carry-out whose record on the run could not be read back has an
+unknown result: it leaves a wait on the run, a follow-up owned by the
+development manager that keeps the stop on her list and whose check is the run's
+record read again, and nothing acts on the run until that check passes; the next
+carry-out then settles what the record holds before it does anything else. **Work on a change a run already wrote and kept goes first**, ahead of
 fresh work of any priority and whatever label the slot prefers, because the
 longer a repair waits for a slot the more the target moves under it and the
 dearer the repair becomes (the operator's rule, in [the operating rules](../../product/operating-rules.md)). That is a repair of a

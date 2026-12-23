@@ -258,7 +258,9 @@ rather than at the next pull. The pass carries each through `run.recover`: it
 records the repair or re-run on the stopped run before acting and what it came
 to after, leaves alone a run another process holds or one still recorded as
 running, does not act again on a decision already carried out, and checks an
-act that was taken with `run.verify`. A re-arm is not typed either, whether of a merge
+act that was taken with `run.verify`. One whose record on the run could not be
+read back leaves a wait on the run, owned by her and keeping the stop listed,
+until the run's record reads again. A re-arm is not typed either, whether of a merge
 the forge dropped or of a request nothing ever asked the forge to merge — the
 pass makes it itself through `yoyo triage rearm`'s own action, on every pull,
 outside the developer slots since it is one merge request rather than a run, and
