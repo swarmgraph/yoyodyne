@@ -45,7 +45,10 @@ const (
 	HandOperationalConfiguration HandNeed = "operational-configuration"
 	// HandDocumentConfirmation is confirming a document a role wrote from a
 	// conversation, where the project's approval setting for its kind asks for a
-	// person.
+	// person. No work item ends this need: the harness already confirms such a
+	// document by itself where the setting lets it, so the setting asking for a
+	// person is the whole reason it waits, and changing the setting is what ends
+	// the wait (see BySetting).
 	HandDocumentConfirmation HandNeed = "document-confirmation"
 	// HandDocumentPlacement is putting a document its owning role finished, and
 	// the harness confirmed, into the repository it is kept in, where the harness
@@ -66,10 +69,16 @@ const (
 // handGap is what the registry knows of one gap: what the harness cannot yet
 // do, what a person types meanwhile where the record names nothing more
 // exact, and the work item that closes it, empty where none is admitted yet.
+// setting and ends are set on a gap the project's own configuration makes
+// rather than one the harness lacks: setting says what the configuration asks
+// for, and ends says what change to it stops the wait. No work item closes such
+// a gap.
 type handGap struct {
 	missing  string
 	types    string
 	closedBy string
+	setting  string
+	ends     string
 }
 
 var handGaps = map[HandNeed]handGap{
@@ -84,9 +93,10 @@ var handGaps = map[HandNeed]handGap{
 		closedBy: "yoyodyne-ifd.434.8",
 	},
 	HandDocumentConfirmation: {
-		missing:  "confirming a document written from a conversation as its kind's approval setting says, without a person",
-		types:    "yoyo agent chat <agent> --message \"approve <document>\"",
-		closedBy: "yoyodyne-ifd.433.21",
+		missing: "confirming a document written from a conversation without a person, because this project's approval setting for its kind asks for one",
+		types:   "yoyo agent chat <agent> --message \"approve <document>\"",
+		setting: "this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator",
+		ends:    "changing that setting so the harness confirms such documents itself is what stops them waiting on you",
 	},
 	HandDocumentPlacement: {
 		missing:  "landing a finished document in a repository it cannot reach",
@@ -154,6 +164,13 @@ func (n HandNeed) ClosedBy() string {
 	return handGaps[n].closedBy
 }
 
+// BySetting reports a need the project's approval setting makes rather than a
+// capability the harness lacks: it names no work item, because none would end
+// it, and is no defect for the Lead Product Manager to admit.
+func (n HandNeed) BySetting() bool {
+	return handGaps[n].setting != ""
+}
+
 // Hand is the operator's hand on a role's decision: the person whose keyboard
 // it needs, the capability the harness lacks, what he types, and the work item
 // whose landing ends the need.
@@ -170,6 +187,11 @@ type Hand struct {
 	// ClosedBy is the work item that ends the need, absent where none is
 	// admitted yet.
 	ClosedBy string `json:"closed_by,omitempty"`
+	// Setting is what the project's configuration asks for, on a need that
+	// setting makes rather than a capability the harness lacks, and Ends is the
+	// change to it that stops the wait. Both are absent on every other need.
+	Setting string `json:"setting,omitempty"`
+	Ends    string `json:"ends,omitempty"`
 }
 
 // handFor is the hand one gap needs, with the record's own command where it
@@ -180,12 +202,16 @@ func handFor(need HandNeed, command string) *Hand {
 	if types == "" {
 		types = gap.types
 	}
-	return &Hand{Who: MoverOperator, Need: need, Missing: gap.missing, Types: types, ClosedBy: gap.closedBy}
+	return &Hand{Who: MoverOperator, Need: need, Missing: gap.missing, Types: types, ClosedBy: gap.closedBy, Setting: gap.setting, Ends: gap.ends}
 }
 
 // Says is the hand as the line under its head prints it, after the entry:
 // whose decision it is, what to type, and what ends the need.
 func (h Hand) Says(decidedBy Mover) string {
+	if h.Setting != "" {
+		return fmt.Sprintf("%s decision, which needs your hand because %s: type `%s`; %s",
+			decidedBy.Possessive(), h.Setting, h.Types, h.Ends)
+	}
 	ends := "no work item is admitted yet to give the harness that capability, which is the harness's defect to fix"
 	if h.ClosedBy != "" {
 		ends = "the need ends once " + h.ClosedBy + " lands"
