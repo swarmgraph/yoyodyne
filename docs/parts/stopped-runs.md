@@ -1,7 +1,7 @@
 ---
 id: stopped-runs
 kind: part
-title: 'Stopped runs: why a run stopped, the development manager''s list and decisions, waiting out dropped connections, the recovery tool, and follow-ups'
+title: 'Stopped runs: why a run stopped, the development manager''s list and decisions, waiting out dropped connections, the recovery tool, and the follow-up runner'
 supports:
     - design-document-upkeep
 covers:
@@ -42,23 +42,23 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 3fd588adcb87dbdfd4367edf3bff65615918151c
+checked_at: 461a6fa7ca8e000186ee4f10db503e8e438a4637
 parent: overview
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T01:31:26.514186Z
-    reason: 'Both moves of stop decisions onto the run record are on main (pull requests #5470 and #5481, for stopped-run recovery parts 2d-i and 2d-ii, yoyodyne-ifd.428.99.4.1.4.3 and yoyodyne-ifd.428.99.4.1.4.2). Rules 22, 23, 24, 27 and 29 are corrected to what internal/runstate/stopdecisionspend.go and DocketStore.Close now do, and that file joins the code list. Replaces the held correction of rules 22 and 29 (document-6632.1), whose wait has ended.'
+    at: 2026-12-23T03:28:03.467769Z
+    reason: 'The follow-ups part (follow-up-records) split out of this one landed on main at 461a6fa7. Rules 18 to 20 become one line pointing at it, with their numbers kept for citations; the part links down to both its children by file; the closed list of follow-up checks leaves what this part covers but does not yet describe, because the child now describes it; and the testing section''s ''written together'' wording is corrected to the two-step write rule 24 describes. What this part covers is unchanged: it keeps the follow-up folder''s tests and the orchestrator''s follow-up runner.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-23T01:31:26.514186Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6643, for document-6643.1 under the automatic approval policy
+    at: 2026-12-23T03:28:03.467769Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6660, for document-6660.1 under the automatic approval policy
 ---
-# Stopped runs: why a run stopped, the development manager's list and decisions, waiting out dropped connections, the recovery tool, and follow-ups
+# Stopped runs: why a run stopped, the development manager's list and decisions, waiting out dropped connections, the recovery tool, and the follow-up runner
 
 Part of: overview
 
@@ -72,8 +72,8 @@ It does six things:
 - Tells a dropped connection, a missing network or a refusing gateway apart from a real answer about the work, and waits the first kind out with growing pauses instead of failing the run.
 - Keeps the development manager's list of stopped work, called the triage docket, puts each entry in front of her in her own conversation, and records her decision about it against the item's limits on attempts.
 - Carries out a recorded repair or rerun itself, on the same pass that chooses other work, so nobody has to type a command for it.
-- Carries out the development manager's recovery requests on one run through the recovery tool, which has a part of its own, the recovery tool part, filed beside this one.
-- Keeps the record of each wait one role leaves for another, called a follow-up: who waits, who has to act, the one check whose passing ends it, and its two deadlines.
+- Carries out the development manager's recovery requests on one run through the recovery tool, which has a part of its own, [the recovery tool part](recovery-tool.md), filed under this one.
+- Starts, on a schedule, the round of checks on every open follow-up, the record of a wait one role leaves for another. The follow-up record itself, its checks and the check runner have a part of their own, [the follow-ups part](follow-up-records.md), filed under this one.
 
 ## Rules that must hold
 
@@ -84,9 +84,7 @@ It does six things:
 5. A refused credential is never waited out, whatever the connection said after it. Asking again earns the same refusal until somebody loads the key or logs in.
 6. The pauses between attempts run 1, 1, 2, 3, 5, 8 seconds and so on, and never exceed thirty minutes. One step's whole wait ends after two hours. None of this is configurable: how long a connection takes to come back is the same for every project.
 7. Rules 7 to 17 moved to the recovery tool part on December 21, 2026, as its rules 1 to 11, with their wording unchanged. The numbers 7 to 17 are kept here so that citations of the later rules still hold.
-18. A follow-up names who waits and who owns it. The operator owns one only for a reason on his closed list, and never one that he or his assistant recorded. It is about at least one record, has one check from a closed list, and has two deadlines: back to its owner, then later to the owner's manager.
-19. A follow-up ends only when its check passes, or when its owner, whoever waits, or the operator closes it with a reason. Being read or acknowledged ends nothing.
-20. A check that could not be run has not passed. A follow-up's latest result is written only when it changes, so it says when the current answer began.
+18. Rules 18 to 20 moved to the follow-ups part on December 22, 2026, as its rules 1 to 3, with their wording unchanged. The numbers 18 to 20 are kept here so that citations of the later rules still hold.
 21. A triage docket entry is one of seven kinds: a stopped run, a run that died before it took its item, an attempt that never became a run, an item a developer or reviewer raised as unmeetable, an unfinished publication, an item the target branch is not ready for, and the Lead Product Manager's decision about a run still in flight.
 22. The docket is kept per product. A stop of a run that has a run record, and every decision about that stop, the development manager's and the harness's alike, are kept on that run's record, and the list shows one entry for each such stop and kind. Every other entry is kept in two logs that are only ever added to: one line for each stop, and one line for each decision about a stop, joined by the stop's key when the list is read. Lines written to the logs before decisions moved onto run records are still read, and a role's decision there made after the harness's closure on the run's record is read over that closure. One key stands for one stop: a second line under the same key with no decision between them is the same stop written twice, and a stop recorded after the decision that settled the last one opens the key again. Where the development manager's last reading of the list stopped is kept in a third file, so her next pass carries on past it.
 23. The development manager's decisions are a closed list of eleven: repair, rerun, rescope, re-arm a dropped merge, wait, escalate, stop a run in flight, let a run in flight finish, retire a raised item whose owner amended it, clear the kept change of a run whose item is closed, and start a ready item that has never had a run. A decision names the stopped run, or for a start the item, with her reason (at most 4 KiB), who recorded it and in which conversation. A decision about a stop of a run that has a run record is kept on that run's record; every other decision, a start included, is kept on the item's record. One decision stands per stop, and a later one replaces it, except a wait recorded over a repair or rerun still to be carried out, which leaves that decision standing.
@@ -98,39 +96,39 @@ It does six things:
 29. The harness settles three kinds of entry by itself, each with its reason, written on the run's record where the entry is a stop of a run that has one, and on the decision log otherwise: a cancelled run that kept nothing, an attempt that never became a run once its item has been started again, and an older stopped run once a later run of the same item has started after it and had its change approved.
 30. Every decision answering a stop of a run that has a run record passes one check before it is recorded, and only one: only the development manager decides; the decision names the stop it answers and the run's status and step, and is refused, saying the state moved, where those differ; and the list offers exactly the decisions that check accepts. No second check is added beside it.
 
-Rules 1, 2, 18, 19, 21 to 28 and 30 are enforced in code with a refusal. Rules 4 to 6 are enforced by the closed lists of phrases in the recovery folder, and rule 3 by how the stop reason is read back.
+Rules 1, 2, 21 to 28 and 30 are enforced in code with a refusal. Rules 4 to 6 are enforced by the closed lists of phrases in the recovery folder, and rule 3 by how the stop reason is read back.
 
 ## What it connects to
 
 - The pipeline, which writes the stop reason.
 - The work session, which carries out recorded repairs and reruns, and which finishes an approved change's merge when it carries out recorded decisions.
 - The development manager's conversation, which each docket entry is delivered into and where her decisions are recorded.
-- The ownership registry, which resolves a follow-up's owner and the role an escalation goes to.
+- The ownership registry, which resolves the role an escalation goes to.
 - Git, the forge, the tracker's command and the provider programs, whose printed failures the transport rules read.
 
-These designs and guides sit under this description:
+These parts, designs and guides sit under this description:
 
+- [The recovery tool part](recovery-tool.md): the development manager's requests on one run.
+- [The follow-ups part](follow-up-records.md): the follow-up record, its closed list of checks, and the check runner.
 - [Stopped runs](../designs/stopped-runs-design.md): why a run stops, what is waited out and what counts as an answer, every step from the stop to the run going on, and what each step may never do.
 - [Follow-ups](../designs/follow-ups.md): every wait has an owner, a check the harness runs, and two deadlines.
 - [Fewer lifecycle states](../designs/fewer-lifecycle-states.md): one record for every wait and hold, one meaning for each recovery decision, and one writer for each store.
 - [Deciding what becomes of stopped work](../guides/conversation/deciding-stopped-work.md): how the development manager decides on a run that stopped.
 - [The triage docket](../guides/conversation/the-triage-docket.md): the list of stopped work waiting for a decision.
 - [Causes outside the work, and refused decisions](../guides/run-stops/causes-and-refusals.md): stops whose cause was outside the work, and decisions the harness refused to carry out.
-- The recovery tool part: the development manager's requests on one run.
 
 ## Where its code is
 
-The recovery tool's two files in the run recovery folder, `internal/runrecover`, are described in the recovery tool part. Waiting out dropped connections is in the recovery folder, `internal/recovery`, and the forge's own wait is one file of the orchestrator folder. The follow-up record is in the follow-up folder, `internal/followup`, and the runner that checks open follow-ups is one file of the orchestrator folder.
+The recovery tool's two files in the run recovery folder, `internal/runrecover`, are described in the recovery tool part. Waiting out dropped connections is in the recovery folder, `internal/recovery`, and the forge's own wait is one file of the orchestrator folder. The follow-up record, its checks and the check runner in the follow-up folder, `internal/followup`, are described in the follow-ups part; this part keeps that folder's tests and the orchestrator's runner that starts a round of checks on a schedule, `internal/orchestrator/followups.go`.
 
-What a docket entry is, its seven kinds and how the development manager is shown a part of the list at a time, is in the triage folder, `internal/triage`. The two logs, the item's record of what triage spent and decided, the raises of its limits, the rerun record, the delivery record and the record of an integration taken up again are files of the run state folder, `internal/runstate`, named in the code list. The one check on a decision about a stop is `stopdecision.go` there, and recording that decision on the run's record, recording the harness's own closures of a stop on the same record, and reading the decision that stands is `stopdecisionrecord.go`. The development manager's decisions on a stop of a run that has a run record reach that record through the item's triage record, `stopdecisionspend.go`, which spends and gives back on the item's record and writes the decision on the run's record under the item's triage lock, the lock the re-run claim also takes. Entries are built from run records beside the one listing function, in that folder's `docketentry.go`, `docketstops.go`, `docketpublications.go` and `docketdocuments.go`. Delivering them, carrying decisions out, reruns, continuing a repair, and the three entries the harness settles itself are files of the orchestrator folder, `internal/orchestrator`.
+What a docket entry is, its seven kinds and how the development manager is shown a part of the list at a time, is in the triage folder, `internal/triage`. The two logs, the item's record of what triage spent and decided, the raises of its limits, the rerun record, the delivery record and the record of an integration taken up again are files of the run state folder, `internal/runstate`, named in the code list. The one check on a decision about a stop is `stopdecision.go` there, and recording that decision on the run's record, recording the harness's own closures of a stop on the same record, and reading the decision that stands is `stopdecisionrecord.go`. The development manager's decisions on a stop of a run that has a run record reach that record through the item's triage record, `stopdecisionspend.go`, which spends and gives back on the item's record and writes the decision on the run's record under the item's triage lock, the lock the rerun claim also takes. Entries are built from run records beside the one listing function, in that folder's `docketentry.go`, `docketstops.go`, `docketpublications.go` and `docketdocuments.go`. Delivering them, carrying decisions out, reruns, continuing a repair, and the three entries the harness settles itself are files of the orchestrator folder, `internal/orchestrator`.
 
 This description covers, but does not yet describe:
 
 - what caused a stop, as `stopcause.go` and `stopcauses.go` decide it, and how the three causes and the hold on new work read it;
 - runs parked to be run again later;
 - noticing a run that has stalled, continuing after one, and waiting for a continuation;
-- run inspection;
-- the closed list of follow-up checks.
+- run inspection.
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
@@ -138,7 +136,7 @@ A developer changing any of those reads the code first, and adds what it does he
 
 ## How to test it
 
-Run the project's Go tests for the recovery, follow-up and triage folders, and the run state and orchestrator tests whose files this part names. A change to the transport phrases needs a test that a refused credential, followed by a closed connection, is still not waited out. A change to recording a decision needs a test that the decision and the spend it makes are written together and refused together. A change to delivery needs a test that two processes delivering the same entry at once make one delivery.
+Run the project's Go tests for the recovery and triage folders, the orchestrator's follow-up runner, and the run state and orchestrator tests whose files this part names; the follow-up folder's own tests are named in the follow-ups part. A change to the transport phrases needs a test that a refused credential, followed by a closed connection, is still not waited out. A change to recording a decision needs a test that a refusal by either the run's record or the item's record keeps neither, and that a decision left with nothing spent by a process that died between the two writes spends once when it is recorded again. A change to delivery needs a test that two processes delivering the same entry at once make one delivery.
 
 ## Known traps
 
