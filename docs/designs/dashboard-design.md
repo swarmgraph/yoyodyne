@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: 82cddd01fbd5a8d12db105414a661a86bf17d156
+checked_at: f0b01e2f16a4ad9d4f7375cd9ccf7915cfe7867d
 built: partly built
 parent: dashboard
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-20T14:53:48.60566Z
-    reason: 'Reviewer''s report on intake piece 7 (yoyodyne-ifd.435.56): the page gains Intake messages as section 15, shown only once a query has run, and sections.json and the reading guide follow the design''s order. Held until that piece closes so the design keeps describing main; the rest of the section is unchanged word for word.'
+    at: 2026-12-23T18:49:21.287412Z
+    reason: The operator asked on December 23, 2026 for each open epic to be a card on the dashboard (yoyodyne-ihw7y). This adds an Open epics section straight after Waiting on you and moves the later sections down one. It says what a card shows, in what order, what is folded away, and when cards may sit side by side under the rule that lists read down the page. Until the build lands, the section says the cards are not built and what the page shows instead. The rest of the section is unchanged apart from the section numbers in the rule that gives each figure one home.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-20T14:53:48.60566Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6503, for document-6503.1 under the automatic approval policy
+    at: 2026-12-23T18:49:21.287412Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6809, for document-6809.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -92,44 +92,53 @@ A deep queue, a run in progress and a green queued merge are not problems. A pro
 
 ## The main page
 
-On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard was a mess: the layout was bad, the labels were wrong, and some lists could be folded while others could not. The dashboard epic's design pass over the whole page (yoyodyne-9515.2) set the page out as below, and its four fixes built it.
+On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard was a mess: the layout was bad, the labels were wrong, and some lists could be folded while others could not. The dashboard epic's design pass over the whole page (yoyodyne-9515.2) set the page out as below, and its four fixes built it. On December 23, 2026 the operator asked for each epic to be a card on the page; section 2 and the rule on cards below are that decision.
 
 ### The sections, in order
 
 `internal/dashboard/browser/sections.json` records this order, and the browser tests hold the page to it.
 
 1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
-2. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
-3. **Running now:** the team at work.
-4. **Where the work stands:** Admitted, Held back by what each waits on, and Startable. Running and landed work are in their own sections.
-5. **Waiting on a decision:** groups 2 to 8 of the Blocked list.
-6. **Problems:** Not working, Stalled, Slowed, and Cleanup after finished work. The factory flow program manager's remedy is shown where its report cites an entry, and its lane report summary heads the section. A provider running slow or limited appears here as entries; it has no section of its own.
-7. **Reports not yet handled.**
-8. **Merge queues,** only where the product has one.
-9. **Spend:** the last 24 hours and the last seven local days by kind (runs, conversations, branch reviews, exchanges, side threads), a daily list for 30 days behind it, each account's usage reading, and a link to what the spend accomplished.
-10. **What finished:** the same two windows, giving endings only in the run history's own words, with cost left to Spend.
-11. **Program managers:** each instance with its full name, lane, status and a link to its lane report.
-12. **The operator's interventions:** today and the last four weeks.
-13. **Items the operator raised on purpose,** only where an unfinished item carries the `raised-by-operator` label or the work items could not be read: one line for each, giving the item with its priority, labels and title, when he raised it, his words, how many waiting items it stands ahead of now, and how long since his last word on it, read from the label and its note as section 6 of [reviewing unmet goals](unmet-goal-review.md) says.
-14. **MCP calls,** only where the product has made some.
-15. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
+2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open it says, on one line, the words the read model gives for that. In goal mode the section is not shown.
+3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
+4. **Running now:** the team at work.
+5. **Where the work stands:** Admitted, Held back by what each waits on, and Startable. Running and landed work are in their own sections.
+6. **Waiting on a decision:** groups 2 to 8 of the Blocked list.
+7. **Problems:** Not working, Stalled, Slowed, and Cleanup after finished work. The factory flow program manager's remedy is shown where its report cites an entry, and its lane report summary heads the section. A provider running slow or limited appears here as entries; it has no section of its own.
+8. **Reports not yet handled.**
+9. **Merge queues,** only where the product has one.
+10. **Spend:** the last 24 hours and the last seven local days by kind (runs, conversations, branch reviews, exchanges, side threads), a daily list for 30 days behind it, each account's usage reading, and a link to what the spend accomplished.
+11. **What finished:** the same two windows, giving endings only in the run history's own words, with cost left to Spend.
+12. **Program managers:** each instance with its full name, lane, status and a link to its lane report.
+13. **The operator's interventions:** today and the last four weeks.
+14. **Items the operator raised on purpose,** only where an unfinished item carries the `raised-by-operator` label or the work items could not be read: one line for each, giving the item with its priority, labels and title, when he raised it, his words, how many waiting items it stands ahead of now, and how long since his last word on it, read from the label and its note as section 6 of [reviewing unmet goals](unmet-goal-review.md) says.
+15. **MCP calls,** only where the product has made some.
+16. **Intake messages,** only once a scheduled intake query has run: how many messages the intake has read, counted by how each ended, read through the read model and never showing a message's text, as [scheduled message intake](scheduled-message-intake.md) says.
 
-The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. There is no band of figures at the top.
+The page header holds the product name, when the page last read the harness, one link reading `Waiting on you: N` that goes to section 1, and links to the backlog, delivery and Design Documents pages. It also holds the one sentence saying which mode the factory is in, in the words the read model gives. The epics themselves are in section 2, not in the header. There is no band of figures at the top.
+
+The epic cards in section 2 are not built yet; yoyodyne-ihw7y builds them. Until it lands, the page shows each open epic as a line in the header that links to a block at the foot of the page, which prints the lines `yoyo status` prints under that epic.
 
 Further pages sit beside the main page: the backlog page, the delivery page, the Design Documents page that [design document upkeep](design-document-upkeep.md) describes, a page for each document, and, once it is built, the work queue page. Each is linked from the header and links back. They are separate pages so the main page stays one screen of what is happening now.
 
 ### Rules for the page
 
-- **Each figure has one home.** What waits on the operator is in section 1 and the header link; runs in progress in section 3; held work in section 4 by what it waits on and in section 5 by entry; landed work in section 10; cost in section 9. The summary may state a figure once as the headline for its period, and that figure must equal the figure in the section that is its home. A section that needs to refer to another figure links to it rather than repeating the count.
-- **There is one way to fold a list.** Every list has one control: a button in its heading carrying `aria-expanded`, which hides or shows the rows and opens nothing else. Lists open when the page loads, except the groups this design says open closed and Cleanup after finished work. The window listing the items behind a figure opens only from a link worded `List the N items`. The item card and the decisions window stay as windows.
+- **Each figure has one home.** What waits on the operator is in section 1 and the header link; each epic's own counts on its card in section 2; runs in progress in section 4; held work in section 5 by what it waits on and in section 6 by entry; landed work in section 11; cost in section 10. The summary may state a figure once as the headline for its period, and that figure must equal the figure in the section that is its home. A section that needs to refer to another figure links to it rather than repeating the count. An epic card's counts are that epic's members only, so they are not a second home for the product-wide figures.
+- **There is one way to fold a list.** Every list has one control: a button in its heading carrying `aria-expanded`, which hides or shows the rows and opens nothing else. Lists open when the page loads, except the groups this design says open closed, Cleanup after finished work, and each epic card's history. The window listing the items behind a figure opens only from a link worded `List the N items`. The item card and the decisions window stay as windows.
 - **No list shows more than 10 rows on load.** A longer list has a `Show all N` button under it. A folded or expanded list stays as the operator left it when the page rereads the harness, until the page is reloaded.
 - **A merge queue entry leaves the list once handed back.** The read model counts an entry that was handed back as finished, alongside entries that landed, were released or were set aside. A queue shows its waiting entries, then at most the 3 that left most recently, each saying how it left, under the heading `N waiting to land; M left the queue`. The queue's own record is not changed.
-- **Labels use ordinary words.** The problem kinds read: `Not working: a part of the harness is down, a task keeps failing, or a record cannot be read`; `Stalled: work that should be moving and is not`; `Slowed: work running slower or limited, including work held until the AI provider has capacity`; `Cleanup after finished work: on closed items, or cleanups handed to the development manager; none of it counts as stalled`. Where a reading is out of date, the header says `this reading is out of date` and why. No stored value is shown as it is stored. Run stages, problem kinds, entry kinds, queue modes and states go through one table of words in `page-words.js`, and a Node test checks that table against the read model's lists, so a new value with no words fails.
+- **Labels use ordinary words.** The problem kinds read: `Not working: a part of the harness is down, a task keeps failing, or a record cannot be read`; `Stalled: work that should be moving and is not`; `Slowed: work running slower or limited, including work held until the AI provider has capacity`; `Cleanup after finished work: on closed items, or cleanups handed to the development manager; none of it counts as stalled`. Where a reading is out of date, the header says `this reading is out of date` and why. No stored value is shown as it is stored. Run stages, problem kinds, entry kinds, epic states, queue modes and states go through one table of words in `page-words.js`, and a Node test checks that table against the read model's lists, so a new value with no words fails.
 - **Times are written one way.** A moment is written in the reader's local zone with the zone named: `14:05 PST` for today, `Dec 2, 14:05 PST` for an earlier day. Seconds are never shown. Durations are written in words, such as `2 hours 5 minutes`. A Go test renders the standing for every saved sample and fails on any moment the read model writes in UTC or without its zone.
 - **Items are named by title.** A heading or list line names a work item by its title, with the identifier after it in smaller type. Where a problem or Blocked entry's sentence carries a work item, its heading is that item as `work_item_names` names it, and the read model's sentence follows, unchanged, on the line below. The read model puts every item those entries carry into `work_item_names`, so the page never builds a name itself.
-- **Lists read down the page.** A list is one column, read from top to bottom, no wider than about 75 characters of text. Side by side columns are used only for short figures, such as the spend windows.
+- **Lists read down the page.** A list is one column, read from top to bottom, no wider than about 75 characters of text. Side by side columns are used only for short figures, such as the spend windows, and for the epic cards in section 2, as the next rule says. Every list inside a card still reads down the card in one column.
+- **Epic cards may sit side by side.** An epic card is one block about one epic, not a row of a list, so the cards may sit in columns where the window is wide enough. Each card is at least about 45 and at most about 75 characters of text wide. As many cards sit side by side as fit at that width, and never more than three. Below the width of two cards, as on a phone, they sit in one column. The cards read left to right and then down, in the read model's order, and that is also their order for the keyboard and for a screen reader. A card is as tall as what it holds; cards in one row do not stretch to match.
+- **What an epic card shows, in this order.** First the epic's title, with its identifier once after it in smaller type. Then its state, in the words `page-words.js` gives it, and never by colour alone. Then a progress bar with the count written beside it, such as `44 of 50 done`, followed by the running, ready and waiting counts, leaving out any that are zero. Then the members running now, by title. Then what the epic is held by, grouped by who has to act, with the operator's group first. Then its cost, with its limit where one is set, each figure in its kind of cost. Where the members could not be counted, the card says that and why in place of the bar and the counts, and never shows a zero. An epic with every member done is a short card that says so, with its history still folded under it. Each list on the card follows the 10-row rule above.
+- **An epic's history is folded.** Under one control on each card, closed when the page loads, sit the members taken out and the operator's words for each, the members that joined without the operator, how each member was counted as done, and the comments left on merged members after delivery. Nothing that the epic block shows today is dropped; it is either on the card or in its history.
+- **The card reads the read model's fields, not its sentences.** The card is drawn from the same epics reading `yoyo status` uses: each open epic's counts, state, waits, budget, cost, taken out, joined, feedback and how each member was counted as done, as separate fields. The page never takes a sentence apart to find a figure. The read model adds the running members' titles to that reading where it does not carry them yet. `yoyo status`'s own output does not change. The browser tests cover an epic with work running, an epic with everything done and a long history, an epic held by the operator, goal mode, and a window as narrow as a phone.
 - **A card shows what is recorded.** An item's card shows the fields that hold a value. The empty fields are named together on one last line, such as `Not recorded: Target branch, Build on disk`.
 - **Looks matter, but never claim more than the read model does.** The page must look good: clear hierarchy, readable type and spacing, colours anyone can tell apart, a layout that fits a phone, and useful empty, loading and error states. It must never suggest more precision than the read model claims. Every difference is shown in words, never by colour alone. The page polls the harness; nothing is pushed to it. A source that cannot be read is marked clearly and the page stays usable.
+
+Two other ways of placing the epics were rejected. Keeping them as lines in the header, with the detail at the foot, is what the page does now, and it buries what an epic is doing and waiting on under its history: on December 23, 2026 the four open epics came to 75 lines at the foot. Folding the epics into Where the work stands would mix one epic's counts with the product-wide figures that section is the home of. Cards straight after Waiting on you were chosen because, while epic mode is on, the named epics are what the factory is working on, and the operator asked for them as cards.
 
 ### The summary
 
