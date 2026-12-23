@@ -252,19 +252,27 @@ func (s *SpendStore) readOnLocked(since time.Time) (spendSummary, *spendTail, er
 }
 
 // lockSummaryBuild serializes building the summary from the whole log across
-// processes. The lock is dropped by the operating system if its holder dies.
+// processes.
 func (s *SpendStore) lockSummaryBuild() (func(), error) {
-	directory := filepath.Dir(s.summaryPath())
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return nil, fmt.Errorf("create the directory for the spend log summary: %w", err)
+	return lockBuilding(s.summaryPath(), "the spend log summary")
+}
+
+// lockBuilding takes the lock beside a kept summary at path, held while one
+// process builds it from everything it is made from, so that the processes
+// that find none at the same moment, as every part of the product does on the
+// first reading after a new build, build it once between them. The lock is
+// dropped by the operating system if its holder dies.
+func lockBuilding(path, label string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, fmt.Errorf("create the directory for %s: %w", label, err)
 	}
-	lock, err := os.OpenFile(s.summaryPath()+".lock", os.O_RDWR|os.O_CREATE, 0o600)
+	lock, err := os.OpenFile(path+".lock", os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
-		return nil, fmt.Errorf("open the spend log summary's lock: %w", err)
+		return nil, fmt.Errorf("open the lock of %s: %w", label, err)
 	}
 	if err := lockStateFile(context.Background(), lock); err != nil {
 		lock.Close()
-		return nil, fmt.Errorf("lock the spend log summary: %w", err)
+		return nil, fmt.Errorf("lock %s: %w", label, err)
 	}
 	return func() { _ = releaseStateFile(lock) }, nil
 }

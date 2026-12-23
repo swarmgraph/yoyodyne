@@ -1014,6 +1014,15 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 	}
 	window := windowOf(query, report)
 	kept := s.keptSpend()
+	if len(kept.Streams) == 0 && len(found) > 0 {
+		// Nothing is kept yet, so every log is read whole: the first reading
+		// after a new build, or after the header was lost. One process at a
+		// time does that, and one queued behind it reads what it kept.
+		if unlock, err := lockBuilding(s.keptSpendPath(), "the spend index"); err == nil {
+			defer unlock()
+			kept = s.keptSpend()
+		}
+	}
 	keptChanged := false
 	var runs runIndex
 	if query.covers(StreamRun) {
