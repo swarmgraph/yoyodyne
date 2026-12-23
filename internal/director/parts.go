@@ -54,7 +54,7 @@ func Request(change Change, factory string) (string, error) {
 		text.WriteString("No part in another factory has to be done before this one.\n\n")
 	} else {
 		fmt.Fprintf(&text, "These parts in other factories must be done before this one starts: %s. ", strings.Join(earlier(change, *part), "; "))
-		text.WriteString("Hold the item you admit behind each of them with a line in its description, `waits-on-factory: <factory>:<item>`. Where an item is not admitted yet, the director names it in a later report.\n\n")
+		text.WriteString("Hold the item you admit behind each of them with a line in its description, `" + WaitsOnFactoryMarker + " <factory>:<item>`. Where an item is not admitted yet, the director names it in a later report.\n\n")
 	}
 	text.WriteString("Admit an item for this part against this factory's own goals, or decline it with your reason. Record what became of this report with a request whose `admitted` names the item, or whose `declined` says why: the director reads that back.")
 	request := text.String()
