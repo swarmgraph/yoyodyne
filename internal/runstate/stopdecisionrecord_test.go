@@ -166,19 +166,20 @@ func TestABareWaitInTheLogLeavesTheItemRecordsRepairStanding(t *testing.T) {
 }
 
 // Each decision recorded on a run record carries an identifier of its own; the
-// same decision recorded again says nothing new and records nothing; and a
+// same decision recorded again says nothing new and records nothing, except a
+// wait, which a renewal moves (TestARenewedWaitMovesTheTimeTheListShows); and a
 // whole save of the run keeps every recorded decision whatever its copy says.
 func TestEachRecordedDecisionHasItsOwnIdentifier(t *testing.T) {
 	t.Parallel()
 	run, stoppedAt := stoppedListedRun(t)
-	first, _ := recordOnRun(t, run, TriageDecisionWait, "waiting for the tracker", stoppedAt.Add(time.Minute))
-	again, written := recordOnRun(t, run, TriageDecisionWait, "waiting for the tracker", stoppedAt.Add(2*time.Minute))
+	first, _ := recordOnRun(t, run, TriageDecisionRescope, "split out what was out of scope", stoppedAt.Add(time.Minute))
+	again, written := recordOnRun(t, run, TriageDecisionRescope, "split out what was out of scope", stoppedAt.Add(2*time.Minute))
 	if written || again.ID != first.ID {
 		t.Fatalf("the same decision recorded again = %+v (written %v), want the first left standing", again, written)
 	}
 	second, written := recordOnRun(t, run, TriageDecisionRerun, "start it again from the target branch", stoppedAt.Add(3*time.Minute))
 	if !written {
-		t.Fatalf("a re-run over a wait was not recorded")
+		t.Fatalf("a re-run over a rescope was not recorded")
 	}
 	if first.ID == second.ID || !stopDecisionIDPattern.MatchString(first.ID) || !stopDecisionIDPattern.MatchString(second.ID) {
 		t.Fatalf("identifiers %q and %q, want two distinct decision identifiers", first.ID, second.ID)
@@ -302,5 +303,26 @@ func TestAHarnessClosureInTheLogDoesNotReplaceTheItemRecordsDecision(t *testing.
 	standing, decided := standingFor(t, run, stoppedAt.Add(30*time.Minute))
 	if !decided || standing.Source != StopDecisionOnItemRecord || standing.Decision.Decision != TriageDecisionRescope {
 		t.Fatalf("standing = %+v (decided %v), want the item record's re-scope", standing, decided)
+	}
+}
+
+// A wait recorded again over the same wait renews it: the wait standing for the
+// stop is the later one, so the time the list shows moves rather than the
+// renewal being dropped.
+func TestARenewedWaitMovesTheTimeTheListShows(t *testing.T) {
+	t.Parallel()
+	run, stoppedAt := stoppedListedRun(t)
+	first, written := recordOnRun(t, run, TriageDecisionWait, "waiting for the tracker to answer", stoppedAt.Add(10*time.Minute))
+	if !written {
+		t.Fatal("the first wait was not recorded")
+	}
+	renewed, written := recordOnRun(t, run, TriageDecisionWait, "waiting for the tracker to answer", stoppedAt.Add(40*time.Minute))
+	if !written {
+		t.Fatal("the renewed wait was dropped with nothing said")
+	}
+	standing, decided := standingFor(t, run, stoppedAt.Add(45*time.Minute))
+	if !decided || standing.Decision.ID != renewed.ID || standing.Decision.ID == first.ID ||
+		!standing.Decision.DecidedAt.Equal(stoppedAt.Add(40*time.Minute).UTC()) {
+		t.Fatalf("standing = %+v (decided %v), want the renewed wait, dated when it was renewed", standing, decided)
 	}
 }

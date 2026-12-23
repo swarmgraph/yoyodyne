@@ -236,7 +236,10 @@ or a cleared finding does not discard a pending note.
 
 A refusal that can change — no free developer slot, the tracker not answering in
 time, the item waiting on other work, the operator's pause — has no cause here
-and is tried again. Neither kind keeps a developer slot: a try that comes back
+and is tried again. A tracker that does not answer in time is waited on, without
+the pacing a refusal gets, for two tries in a row; on the third try in a row it
+is recorded as refused, handed back to the development manager, and tried again
+only at the paced interval (`orchestrator.MaxSlowTrackerTries`). Neither kind keeps a developer slot: a try that comes back
 without starting a run gives its slot back, and the same pull offers it to the
 next decision and then to the queue. A try that has not said whether its run
 began within two minutes gives its slot back too, and is not counted against a

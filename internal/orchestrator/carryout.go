@@ -65,7 +65,8 @@ package orchestrator
 // nothing is behind it to starve and pacing it would leave a decision uncarried
 // for a quarter of an hour after the switch was already open, which is the
 // latency this exists to remove. A tracker too slow to answer is of that kind
-// too, and is a wait rather than a refusal (trackerWasSlow).
+// too, and is a wait rather than a refusal (trackerWasSlow), for a bounded
+// number of tries in a row (MaxSlowTrackerTries).
 
 import (
 	"context"
@@ -501,6 +502,11 @@ type CarriedOut struct {
 	// refusal nobody recorded is a decision that reads as never attempted, which is
 	// exactly the state this exists to end.
 	RecordProblem string `json:"record_problem,omitempty"`
+	// SlowTracker is how many tries in a row the tracker has now failed to
+	// answer in time while this decision was being carried out, and zero for a
+	// try stopped by anything else. It is written onto the item's record with
+	// the finding, so the bound in MaxSlowTrackerTries counts across passes.
+	SlowTracker int `json:"slow_tracker,omitempty"`
 }
 
 // Outstanding is every decision recorded and not carried out, in the docket's own
@@ -1608,7 +1614,7 @@ func (c CarryOut) rerun(ctx context.Context, task CarryOutTask, carried CarriedO
 			return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, refusal, clears), Outcome{}, nil
 		}
 		if trackerWasSlow(runErr) {
-			return c.stopped(ctx, task, carried, runstate.TriageGateHarness, true, trackerSlowRefusal(runErr), trackerSlowClears), Outcome{}, nil
+			return c.trackerSlow(ctx, task, carried, runErr), Outcome{}, nil
 		}
 		gate, clears := carryOutGate(runErr)
 		carried.Cause = carryOutCause(runErr)
@@ -1685,7 +1691,7 @@ func (c CarryOut) repair(ctx context.Context, task CarryOutTask, carried Carried
 			return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, refusal, clears), Outcome{}, nil
 		}
 		if trackerWasSlow(runErr) {
-			return c.stopped(ctx, task, carried, runstate.TriageGateHarness, true, trackerSlowRefusal(runErr), trackerSlowClears), Outcome{}, nil
+			return c.trackerSlow(ctx, task, carried, runErr), Outcome{}, nil
 		}
 		gate, clears := carryOutGate(runErr)
 		carried.Cause = carryOutCause(runErr)
@@ -1965,8 +1971,9 @@ func carryOutGate(err error) (gate, clears string) {
 // about the decision, so the attempt is recorded as waiting rather than refused.
 // A waiting record is not paced (runstate's Cooling) and leaves the decision
 // the harness's to carry out rather than the development manager's to decide
-// again, so the next pass simply tries it again. A slow tracker is slow for
-// every decision at once, which is why leaving it unpaced starves nothing.
+// again, so the next pass simply tries it again, up to MaxSlowTrackerTries in a
+// row (trackerSlow). A slow tracker is slow for every decision at once, which is
+// why leaving it unpaced starves nothing.
 //
 // A refusal the action has classed as permanent stays one whatever else its
 // error carries.
@@ -1976,6 +1983,44 @@ func trackerWasSlow(err error) bool {
 
 // trackerSlowClears is what clears a carry-out waiting on a slow tracker.
 const trackerSlowClears = "the tracker answering in time, which needs nobody: each later pass tries the same decision again until it is carried out"
+
+// MaxSlowTrackerTries bounds the tries in a row a decision is carried again for
+// a tracker that did not answer in time. A slow tracker is a passing failure, so
+// the first tries wait rather than refuse; one that has not answered on this
+// many tries in a row is no longer passing, and the decision is recorded as
+// refused, handed back to the development manager like any other refusal and
+// tried again only at the paced interval refusals are tried at.
+const MaxSlowTrackerTries = 3
+
+// trackerSlowRefusedClears is what clears a decision refused once the tracker
+// has not answered in time on MaxSlowTrackerTries tries in a row.
+const trackerSlowRefusedClears = "the tracker answering in time again; the harness tries the decision once more at its paced interval, and the development manager may record another decision meanwhile"
+
+// trackerSlow records a try stopped only because the tracker did not answer in
+// time: a wait while the tries in a row are under MaxSlowTrackerTries, counted
+// from the finding standing about the same decision, and a refusal once they
+// reach it. A record that cannot be read counts this as the first try.
+func (c CarryOut) trackerSlow(ctx context.Context, task CarryOutTask, carried CarriedOut, err error) CarriedOut {
+	tries := 1
+	if counters, readErr := c.Decisions.Counters(task.WorkItemID); readErr == nil {
+		if prior, found := counters.CarryOutOf(task.RunID); found && prior.SlowTracker > 0 && prior.Cause == "" &&
+			prior.AboutDecision(task.Decision, task.DecidedAt) {
+			tries = prior.SlowTracker + 1
+		}
+	}
+	carried.SlowTracker = tries
+	if tries >= MaxSlowTrackerTries {
+		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, trackerSlowRefused(err, tries), trackerSlowRefusedClears)
+	}
+	return c.stopped(ctx, task, carried, runstate.TriageGateHarness, true, trackerSlowRefusal(err), trackerSlowClears)
+}
+
+// trackerSlowRefused says in plain words why a decision the tracker kept from
+// being carried out is now recorded as refused.
+func trackerSlowRefused(err error, tries int) string {
+	return fmt.Sprintf("the tracker did not answer in time on %d tries in a row while the harness was carrying this out, so nothing was started and the decision is handed back as refused rather than waited on further. What the tracker call said: %s",
+		tries, boundedFailureDetail(err.Error()))
+}
 
 // trackerSlowRefusal says in plain words why the attempt is waiting, and then
 // what the tracker call said, cut short so the record stays within its bound.
@@ -2130,14 +2175,15 @@ func (c CarryOut) stopped(ctx context.Context, task CarryOutTask, carried Carrie
 	write, stopWriting := recordContext(ctx)
 	defer stopWriting()
 	_, err := c.Decisions.RecordCarryOutRefusal(write, task.WorkItemID, runstate.TriageCarryOut{
-		Cause:     carried.Cause,
-		DecidedAt: task.DecidedAt,
-		RunID:     task.RunID,
-		Decision:  task.Decision,
-		Gate:      gate,
-		Refusal:   refusal,
-		Clears:    clears,
-		Waiting:   waiting,
+		Cause:       carried.Cause,
+		DecidedAt:   task.DecidedAt,
+		RunID:       task.RunID,
+		Decision:    task.Decision,
+		Gate:        gate,
+		Refusal:     refusal,
+		Clears:      clears,
+		Waiting:     waiting,
+		SlowTracker: carried.SlowTracker,
 	}, c.now())
 	if err != nil {
 		carried.RecordProblem = fmt.Sprintf(
