@@ -51,8 +51,9 @@ This guide is for an operator reading the dashboard's main page in a browser. It
 
 ## What the page presents
 
-Nine sections, top to bottom, and six more in their places only where the
-product has something for them to list (the reports not yet handled, the merge
+Nine sections, top to bottom, and seven more in their places only where the
+product has something for them to list (the open epics, only in epic mode, the
+reports not yet handled, the merge
 queues, the operator's interventions, the items he raised on purpose, the MCP
 calls, and the intake queries), in the order
 [the dashboard design](../designs/dashboard-design.md#the-sections-in-order) sets,
@@ -106,7 +107,7 @@ slowly or not at all`.
 prints after `Mode:`, and names no epic. A standing that says nothing of the
 mode leaves the line out.
 
-**Open epics**, straight after Waiting on you and only in epic mode, is one
+**Open epics**, between sections 1 and 2 and only in epic mode, is one
 card for each open epic, in status's order: its title and identifier, its
 state in words, a bar with the count beside it, such as `3 of 7 done, 2
 running, 1 ready`, the members running now by title, what it waits on grouped
