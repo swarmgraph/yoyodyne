@@ -352,7 +352,7 @@ func serveAsset(writer http.ResponseWriter, name, contentType string) {
 // refuse is every refusal: JSON at an API address, plain text otherwise. It
 // reflects nothing from the request.
 func refuse(writer http.ResponseWriter, request *http.Request, status int, reason string) {
-	if strings.HasPrefix(request.URL.Path, "/api/") {
+	if readsJSON(request) {
 		writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 		writer.WriteHeader(status)
 		_ = json.NewEncoder(writer).Encode(map[string]string{"error": reason})
@@ -361,4 +361,21 @@ func refuse(writer http.ResponseWriter, request *http.Request, status int, reaso
 	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	writer.WriteHeader(status)
 	_, _ = fmt.Fprintln(writer, reason)
+}
+
+// readsJSON is a request whose page reads its answer as JSON: one of the one
+// dashboard's own readings, or a factory's reading or act forwarded under
+// /factories/<name>/, so a refusal there reaches the factory's page script with
+// its reason in the {"error": ...} shape that script reads.
+func readsJSON(request *http.Request) bool {
+	path := request.URL.Path
+	if strings.HasPrefix(path, "/api/") {
+		return true
+	}
+	rest, found := strings.CutPrefix(path, FactoriesPrefix)
+	if !found {
+		return false
+	}
+	_, rest, _ = strings.Cut(rest, "/")
+	return strings.HasPrefix(rest, "api/") || request.Method == http.MethodPost
 }

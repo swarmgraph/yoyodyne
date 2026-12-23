@@ -268,9 +268,23 @@ func TestAFactoryWhoseDashboardIsNotAnsweringSaysSoWithTheError(t *testing.T) {
 	if answer.Code != http.StatusBadGateway || !strings.Contains(answer.Body.String(), `<select id="menu">`) {
 		t.Fatalf("a page = %d %s, want the one dashboard's own page in its place", answer.Code, answer.Body)
 	}
-	if reading := send(server, http.MethodGet, "/factories/shop/api/standing", "", bearer); reading.Code != http.StatusBadGateway ||
-		!strings.Contains(reading.Body.String(), "not answering") {
-		t.Errorf("a reading = %d %s, want why in its refusal", reading.Code, reading.Body)
+	// A reading or an act from the factory's open page is refused as JSON,
+	// in the shape its page script reads, with the not-answering words.
+	for _, each := range []struct{ method, path string }{{http.MethodGet, "/factories/shop/api/standing"}, {http.MethodPost, "/factories/shop/api/acts/decide"}} {
+		reading := send(server, each.method, each.path, `{}`, bearer)
+		var refusal struct {
+			Error string `json:"error"`
+		}
+		if reading.Code != http.StatusBadGateway || !strings.HasPrefix(reading.Header().Get("Content-Type"), "application/json") ||
+			json.Unmarshal(reading.Body.Bytes(), &refusal) != nil ||
+			!strings.Contains(refusal.Error, "shop: its dashboard is not answering: it refused the secret its own `yoyo dashboard address` gave") {
+			t.Errorf("%s %s = %d %q %s, want JSON whose error says its dashboard is not answering, with the error", each.method, each.path, reading.Code, reading.Header().Get("Content-Type"), reading.Body)
+		}
+	}
+	// A refused reading without a token is JSON too.
+	if unsigned := send(server, http.MethodGet, "/factories/shop/api/standing", "", nil); unsigned.Code != http.StatusUnauthorized ||
+		!strings.HasPrefix(unsigned.Header().Get("Content-Type"), "application/json") {
+		t.Errorf("an unsigned reading = %d %q, want a JSON refusal", unsigned.Code, unsigned.Header().Get("Content-Type"))
 	}
 	view := viewOf(t, server, "/factories/shop/backlog")
 	lines := strings.Join(view.Factory.Lines, " ")
