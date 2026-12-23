@@ -1,13 +1,15 @@
 // Package director reads every factory on this machine — every project the
 // machine home lists, each a Yoyodyne harness working on its own product — and
-// says in one place how each of them stands and which decisions wait on the
-// operator in each (docs/designs/director.md, sections 1, 2 and 4).
+// says in one place how each of them stands, which decisions wait on the
+// operator in each, and what each one's document tree holds
+// (docs/designs/director.md, sections 1, 2, 4 and 13).
 //
 // It acts on a factory only through that factory's own commands. It lists the
-// factories with `yoyo project list --json`, and reads each one with that
-// factory's own `yoyo status --json`, run from the binary the factory's
-// supervisor runs from, so the reader and the records it reads were built
-// together. No code here opens a factory's state directory, its tracker store,
+// factories with `yoyo project list --json`, and runs each factory's own
+// commands, `yoyo status --json` and `yoyo document tree`, from the binary the
+// factory's supervisor runs from, so the reader and the records it reads were
+// built together. Reach and Command, in reach.go, are the one way a factory is
+// reached. No code here opens a factory's state directory, its tracker store,
 // or its tracker server: every fact shown about a factory is one the factory's
 // own read model produced, and what this package adds is only what it learned
 // about the machine, such as which factories it could not read.
@@ -23,7 +25,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -39,6 +40,12 @@ const ConfigFile = "config.yaml"
 // ReadLimit is how long one factory's status command may take before the
 // factory is shown as not readable.
 const ReadLimit = 30 * time.Second
+
+// TreeReadLimit is how long one factory's `yoyo document tree` may take
+// before its tree is shown as not readable: twice a status read's, because
+// the tree check reads the history folder from Git
+// (docs/designs/director.md, section 13).
+const TreeReadLimit = 2 * ReadLimit
 
 // ReadsAtOnce is how many factories are read at the same time.
 const ReadsAtOnce = 4
@@ -159,10 +166,19 @@ func (p Project) Repository() string {
 const MigrateCommand = "yoyo home migrate"
 
 // WhyEarlierHome is what a factory kept in the earlier home, with nothing
-// naming its repository, is shown with.
-const WhyEarlierHome = "it is still kept in the earlier home, under products/, and nothing outside its records names its repository, " +
-	"so there is nowhere to run its status command from; this is not a fault in the factory. " +
-	"`" + MigrateCommand + "` moves it into the machine home, where it is read like any other"
+// naming its repository, is shown with by `yoyo director status`, and
+// WhyEarlierHomeTree what its document tree is shown with by `yoyo director
+// documents`.
+var (
+	WhyEarlierHome     = whyEarlierHome("its status command")
+	WhyEarlierHomeTree = whyEarlierHome("its document tree command")
+)
+
+func whyEarlierHome(command string) string {
+	return "it is still kept in the earlier home, under products/, and nothing outside its records names its repository, " +
+		"so there is nowhere to run " + command + " from; this is not a fault in the factory. " +
+		"`" + MigrateCommand + "` moves it into the machine home, where it is read like any other"
+}
 
 // Listing is what `yoyo project list --json` answers.
 type Listing struct {
@@ -197,9 +213,11 @@ type Reader struct {
 	Run    Run
 	Locate Locate
 	Now    func() time.Time
-	// Limit and AtOnce are ReadLimit and ReadsAtOnce where left zero.
-	Limit  time.Duration
-	AtOnce int
+	// Limit, TreeLimit and AtOnce are ReadLimit, TreeReadLimit and
+	// ReadsAtOnce where left zero.
+	Limit     time.Duration
+	TreeLimit time.Duration
+	AtOnce    int
 }
 
 // Factory is one factory as the director shows it.
@@ -316,22 +334,12 @@ func Cover(listing Listing, config Config) (covered []Project, leftOut []string)
 // the order given.
 func (r Reader) ReadAll(ctx context.Context, projects []Project) []Factory {
 	read := make([]Factory, len(projects))
-	slots := make(chan struct{}, r.atOnce())
-	var wait sync.WaitGroup
-	for index, project := range projects {
-		wait.Add(1)
-		slots <- struct{}{}
-		go func() {
-			defer wait.Done()
-			defer func() { <-slots }()
-			read[index] = r.Read(ctx, project)
-		}()
-	}
-	wait.Wait()
+	r.each(len(projects), func(index int) { read[index] = r.Read(ctx, projects[index]) })
 	return read
 }
 
-// Read reads one factory through its own status command.
+// Read reads one factory through its own status command, reached the one way
+// Reach says.
 func (r Reader) Read(ctx context.Context, project Project) Factory {
 	factory := Factory{ID: project.ID}
 	notReadable := func(why string) Factory {
@@ -339,49 +347,17 @@ func (r Reader) Read(ctx context.Context, project Project) Factory {
 		factory.ReadAt = r.now()
 		return factory
 	}
-	if project.Problem != "" {
-		return notReadable("its binding to a repository could not be read: " + project.Problem)
-	}
-	binary, configPath, from := r.Self, project.Configuration, FromDirector
-	if r.Locate != nil {
-		located, found, err := r.Locate(project.ID)
-		if err != nil {
-			return notReadable("which binary its supervisor runs from could not be read: " + err.Error())
-		}
-		if found {
-			// The launch agent says which binary and configuration the factory
-			// expects, so one that names a binary no longer there, or no
-			// configuration, is a factory that cannot be read as it expects:
-			// it is never read some other way instead.
-			if located.Config == "" {
-				return notReadable(fmt.Sprintf("its launch agent %s names no --config path", located.Agent))
-			}
-			if _, err := os.Stat(located.Binary); err != nil {
-				factory.Binary, factory.BinaryFrom = located.Binary, FromLaunchAgent
-				return notReadable(fmt.Sprintf("its launch agent %s names the binary %s, which is not there", located.Agent, located.Binary))
-			}
-			binary, configPath, from = located.Binary, located.Config, FromLaunchAgent
-		}
-	}
-	factory.Binary, factory.BinaryFrom = binary, from
-	dir := project.Repository()
-	if configPath == "" && dir == "" && project.Earlier {
+	reached, unreachable := r.Reach(project)
+	factory.Binary, factory.BinaryFrom, factory.Directory = reached.Binary, reached.BinaryFrom, reached.Directory
+	if reached.EarlierHome {
 		factory.State, factory.StateSays, factory.Why = EarlierHome, EarlierHome.Words(), WhyEarlierHome
 		factory.ReadAt = r.now()
 		return factory
 	}
-	if configPath == "" && dir == "" {
-		return notReadable("it is bound to no repository and keeps no configuration, so there is nothing to read its status from")
+	if unreachable != "" {
+		return notReadable(unreachable)
 	}
-	if dir == "" {
-		dir = filepath.Dir(configPath)
-	}
-	factory.Directory = dir
-	args := []string{"status", "--json"}
-	if configPath != "" {
-		args = append(args, "--config", configPath)
-	}
-	out, runErr := r.Run(ctx, binary, args, dir, r.limit())
+	out, runErr := r.Command(ctx, reached, r.limit(), "status", "--json")
 	factory.ReadAt = r.now()
 	if len(out) > 0 && json.Valid(out) {
 		factory.Status = json.RawMessage(out)
@@ -406,6 +382,13 @@ func (r Reader) limit() time.Duration {
 		return r.Limit
 	}
 	return ReadLimit
+}
+
+func (r Reader) treeLimit() time.Duration {
+	if r.TreeLimit > 0 {
+		return r.TreeLimit
+	}
+	return TreeReadLimit
 }
 
 func (r Reader) atOnce() int {

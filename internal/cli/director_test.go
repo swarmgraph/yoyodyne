@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -93,6 +94,45 @@ func TestDirectorWaitingListsEachFactorysDecisionsAndOffersNoWayToTakeOne(t *tes
 		if _, _, code := runCLI(t, "director", verb); code != 2 {
 			t.Fatalf("director %s = %d, want it refused as no director command", verb, code)
 		}
+	}
+}
+
+func TestDirectorDocumentsShowsEachFactorysTreeInWordsAndInJSON(t *testing.T) {
+	home := t.TempDir()
+	withDirectorReader(t, func(_ context.Context, _ string, args []string, _ string, _ time.Duration) ([]byte, error) {
+		if args[0] == "project" {
+			return []byte(`{"home":` + strconvQuote(home) + `,"projects":[{"id":"calc","configuration":"/repos/calc/config.yaml","binding":{"repository":"/repos/calc"}},{"id":"notes","configuration":"/repos/notes/config.yaml","binding":{"repository":"/repos/notes"}}]}`), nil
+		}
+		if args[0] != "document" || args[1] != "tree" {
+			t.Fatalf("director documents ran %v, want only each factory's document tree", args)
+		}
+		if args[len(args)-1] == "/repos/notes/config.yaml" {
+			return nil, errors.New("it exited with status 1: no overview")
+		}
+		if args[2] == "--json" {
+			return []byte(`{"tree":[{"id":"overview"}],"report":{}}`), nil
+		}
+		return []byte("overview (overview): level 0, 1.0 KB of 16.0 KB, current\n"), nil
+	})
+	stdout, stderr, code := runCLI(t, "director", "documents")
+	if code != 0 {
+		t.Fatalf("director documents = %d, stderr %q", code, stderr)
+	}
+	for _, want := range []string{"\ncalc:\n", "\noverview (overview): level 0, 1.0 KB of 16.0 KB, current\n", "\nnotes: its document tree could not be read\n", "  error: its document tree command failed: it exited with status 1: no overview\n"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("director documents lacks %q:\n%s", want, stdout)
+		}
+	}
+	stdout, stderr, code = runCLI(t, "director", "documents", "--json")
+	if code != 0 {
+		t.Fatalf("director documents --json = %d, stderr %q", code, stderr)
+	}
+	var report director.DocumentsReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("decode: %v (%q)", err, stdout)
+	}
+	if len(report.Factories) != 2 || string(report.Factories[0].Tree) != `{"tree":[{"id":"overview"}],"report":{}}` || report.Factories[1].Unread == "" {
+		t.Fatalf("director documents --json = %+v, want calc's whole tree and notes's reason", report)
 	}
 }
 

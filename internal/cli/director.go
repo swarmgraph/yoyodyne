@@ -37,6 +37,8 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return directorStatus(ctx, args[1:], stdout, stderr)
 	case "waiting":
 		return directorWaiting(ctx, args[1:], stdout, stderr)
+	case "documents":
+		return directorDocuments(ctx, args[1:], stdout, stderr)
 	case "start":
 		return directorStart(ctx, args[1:], stdout, stderr)
 	case "stop":
@@ -126,10 +128,42 @@ func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Write
 	return 0
 }
 
+// directorDocuments shows every factory's document tree, each read through
+// that factory's own `yoyo document tree`. It only shows them: it changes no
+// document and copies nothing into another factory (docs/designs/director.md,
+// section 13).
+func directorDocuments(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("director documents", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON, with each factory's whole document tree answer")
+	positional, err := parseArguments(flags, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) != 0 {
+		fmt.Fprintln(stderr, "director documents does not accept positional arguments")
+		return 2
+	}
+	reader, err := newDirectorReader()
+	if err != nil {
+		return commandFailure(stdout, stderr, *jsonOutput, err)
+	}
+	report, err := reader.Documents(ctx, director.LoadConfig, *jsonOutput)
+	if err != nil {
+		return commandFailure(stdout, stderr, *jsonOutput, err)
+	}
+	if *jsonOutput {
+		return writeJSON(stdout, stderr, report)
+	}
+	fmt.Fprint(stdout, report.Render(time.Local))
+	return 0
+}
+
 func printDirectorUsage(writer io.Writer) {
 	fmt.Fprintln(writer, strings.TrimSpace(`
 Usage: yoyo director status [--json]
        yoyo director waiting [--json]
+       yoyo director documents [--json]
        yoyo director start [--foreground]
        yoyo director stop
 
@@ -147,6 +181,11 @@ The director shows every factory on this machine in one place: every project
                     command that takes it in that factory. The director takes
                     no decision itself; each is taken in its own factory
 
+  documents         show every factory's document tree, as its own
+                    `+"`yoyo document tree`"+` prints it; a factory whose tree
+                    cannot be read is shown with the reason. It changes no
+                    document and copies nothing between factories
+
   start             start the director's watch, which reads every factory once
                     a minute and tells you when one is Not readable, Stopped,
                     Paused or Stuck for two readings in a row, and when it is
@@ -159,14 +198,20 @@ status options:
   --json            emit machine-readable JSON, with each factory's whole
                     status answer under it
 
-Each factory is read with the binary and configuration its launch agent
-names, or with this binary where it has none, at most four at once. It is
-shown as Not readable where its launch agent names a binary that is not there
-or no configuration, or where its status command fails, gives no answer
-within 30 seconds, or answers with something that cannot be read.
-A factory still kept in the earlier home is read from the repository its
-worktrees belong to; where nothing names one it is shown as Kept in the
-earlier home, with `+"`yoyo home migrate`"+` to move it, and the watch says so once.
+documents options:
+  --json            emit machine-readable JSON, with each factory's whole
+                    `+"`yoyo document tree --json`"+` answer under it
+
+Each factory's commands are run with the binary and configuration its launch
+agent names, or with this binary where it has none, at most four factories at
+once. A factory is shown as Not readable, or its tree as not readable, where
+its launch agent names a binary that is not there or no configuration, or
+where its command fails, gives no answer in time (30 seconds for a status
+read, 60 for a document tree), or answers with something that cannot be read.
+A factory bound to no repository has no documents to show, and says so. A factory still kept in the earlier home is
+read from the repository its worktrees belong to; where nothing names one it
+is shown as Kept in the earlier home, with `+"`yoyo home migrate`"+` to move it,
+and the watch says so once.
 
 start options:
   --foreground      run the watch in this process, as its launch agent does
