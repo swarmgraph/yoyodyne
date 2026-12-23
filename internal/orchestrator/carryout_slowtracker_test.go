@@ -129,3 +129,48 @@ func TestOnlyAnUnansweredTrackerCallIsASlowTracker(t *testing.T) {
 		}
 	}
 }
+
+// A tracker that does not answer on try after try is no longer a passing
+// failure: the decision waits for the first tries, and is recorded as refused,
+// handed back to the development manager, once MaxSlowTrackerTries in a row
+// have failed that way.
+func TestADecidedRerunTheTrackerKeepsFromStartingIsRetriedAndThenRefused(t *testing.T) {
+	t.Parallel()
+	harness := newRerunHarness(t, stoppedState())
+	harness.itemErr = slowTrackerRead
+
+	for try := 1; try < MaxSlowTrackerTries; try++ {
+		watch := harness.carryOutAt(time.Duration(try) * time.Minute)
+		carried, _, err := watch.Carry(context.Background(), theOneOutstanding(t, watch))
+		if err != nil || carried.Carried || !carried.Waiting || carried.SlowTracker != try {
+			t.Fatalf("try %d: Carry() = %+v, %v; want a wait counting %d slow tries", try, carried, err, try)
+		}
+		counters, err := harness.runs.Triage().Counters(docketedItem)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, refused := counters.RefusedCarryOut(docketedRunID); refused {
+			t.Fatalf("try %d: the decision was handed back as refused before the bound", try)
+		}
+	}
+
+	watch := harness.carryOutAt(time.Duration(MaxSlowTrackerTries) * time.Minute)
+	last, _, err := watch.Carry(context.Background(), theOneOutstanding(t, watch))
+	if err != nil || last.Carried || last.Waiting || last.SlowTracker != MaxSlowTrackerTries {
+		t.Fatalf("last Carry() = %+v, %v; want a refusal after %d slow tries", last, err, MaxSlowTrackerTries)
+	}
+	if !strings.Contains(last.Problem, "was refused by") || !strings.Contains(last.Problem, fmt.Sprintf("on %d tries in a row", MaxSlowTrackerTries)) {
+		t.Fatalf("Problem = %q; want it to say the decision was refused after the tries in a row", last.Problem)
+	}
+	counters, err := harness.runs.Triage().Counters(docketedItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused, found := counters.RefusedCarryOut(docketedRunID)
+	if !found || refused.Waiting || refused.Cause != "" || refused.SlowTracker != MaxSlowTrackerTries {
+		t.Fatalf("RefusedCarryOut() = %+v, %v; want the refusal standing for the development manager", refused, found)
+	}
+	if len(harness.started) != 0 {
+		t.Fatalf("started = %+v; nothing may start while the tracker does not answer", harness.started)
+	}
+}

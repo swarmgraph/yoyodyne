@@ -212,6 +212,12 @@ type TriageCarryOut struct {
 	// nothing was written. See
 	// docs/history/diagnoses/yoyodyne-ifd-428-39-unattempted-carry-outs.md.
 	Unattempted bool `json:"unattempted,omitempty"`
+	// SlowTracker is how many tries in a row the tracker did not answer in time
+	// while this decision was being carried out, and zero where the last try
+	// was stopped by anything else. It is what bounds those tries
+	// (orchestrator.MaxSlowTrackerTries): a passing failure is waited on a few
+	// times, and then the decision is recorded as refused.
+	SlowTracker int `json:"slow_tracker,omitempty"`
 }
 
 // Validate reports every contract violation in the record at once.
@@ -252,6 +258,9 @@ func (t TriageCarryOut) Validate() error {
 	}
 	if t.RefusedAt.IsZero() {
 		problems = append(problems, errors.New("a carry-out record records when the refusal was made"))
+	}
+	if t.SlowTracker < 0 || (t.SlowTracker > 0 && (t.Cause != "" || t.Unattempted)) {
+		problems = append(problems, fmt.Errorf("a carry-out record counts %d tries the tracker did not answer, and only an attempt stopped by a slow tracker counts any", t.SlowTracker))
 	}
 	return errors.Join(problems...)
 }

@@ -68,7 +68,12 @@ type Recoverer struct {
 	RerunClaims interface {
 		Claimed(workItemID string) ([]runstate.Rerun, error)
 	}
-	Now func() time.Time
+	// Waits keeps the wait an unknown result of carrying a decision out leaves
+	// on the run (unknownwait.go), and is read before a decision is carried
+	// out so that nothing acts on the run while that wait is open. Nil keeps
+	// none.
+	Waits UnknownWaits
+	Now   func() time.Time
 }
 
 // StopDecisions is the one check on a decision about a stop
@@ -364,12 +369,14 @@ func stopRefusalOf(err error) *stopRefusal {
 // on the stop it names, through the triage action's own way of recording one.
 func (r Recoverer) recordStopDecision(ctx context.Context, state runstate.State, request Request, requester Requester, word string) *stopRefusal {
 	// Her same decision already standing on the stop, from an earlier request
-	// whose own entry was not written or from another hold, is left as it is:
-	// recording it again would say nothing new, and the triage record refuses it.
+	// whose own entry was not written, is left as it is: recording it again
+	// would say nothing new. A hold is the exception: it is recorded as a wait,
+	// and a wait recorded again renews it, so the time her list shows moves
+	// (runstate.StopDecisionRecorded).
 	if stop, found := state.LatestStop(); found {
 		standing, decided := state.StopDecisionOf(stop)
 		lapsed := !standing.RevisitAfter.IsZero() && !r.now().Before(standing.RevisitAfter)
-		if decided && !standing.Harness && standing.Decision == word && !lapsed && !decidedFirst[request.Action] {
+		if decided && !standing.Harness && standing.Decision == word && !lapsed && !decidedFirst[request.Action] && word != runstate.TriageDecisionWait {
 			return nil
 		}
 	}
