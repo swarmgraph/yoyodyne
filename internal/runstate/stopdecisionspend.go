@@ -14,14 +14,24 @@ package runstate
 // (StandingStopDecision), so one kept on the run's record is found as surely as
 // one kept on the item's record before decisions moved.
 //
-// Both writes are made under the item's triage lock, the run's record first and
-// the item's record after it, and a refusal by either leaves both as they were.
-// The re-run carry-out takes the same lock while it confirms its decision still
-// stands and claims the stop (orchestrator Rerunner.claimStanding), so a
-// replacing decision and a re-run claim of the same stop never interleave:
-// whichever comes second reads what the first wrote. A process that dies
-// between the two writes leaves the decision on the run's record with nothing
-// spent for it; recording it again spends it.
+// Both writes are made under the item's triage lock, and a refusal by either
+// leaves both as they were. The re-run carry-out takes the same lock while it
+// confirms its decision still stands and claims the stop (orchestrator
+// Rerunner.claimStanding), so a replacing decision and a re-run claim of the
+// same stop never interleave: whichever comes second reads what the first
+// wrote.
+//
+// A repair or a re-run takes from the budget first and is written to the run's
+// record after, as section 4.2 of the decisions design says. The decision's
+// identifier is made before either write, and the budget's record names it
+// (TriageCounters.DecisionSpends), so a process that dies between the two
+// leaves the budget spent for a decision the run's record does not yet keep.
+// The same decision recorded again finds that spend, takes nothing more, and
+// writes the decision under the identifier the budget names. Any other
+// decision on the stop is refused or spent as it would have been. Every other
+// decision kept on the run's record spends nothing: it is written to the run's
+// record first and the item's record after, and a process that dies between
+// the two leaves the decision recorded with what it releases still held.
 
 import (
 	"context"
@@ -121,14 +131,68 @@ func (s *TriageStore) put(ctx context.Context, place *decisionPlace, counters *T
 	if found {
 		counters.replaceStanding(standing, &decision)
 	}
-	recorded, wrote, err := place.runs.RecordStopDecision(ctx, StopDecisionRecord{
+	return s.writeOnRun(ctx, place, counters, decision, place.recordOf(counters.WorkItemID, decision, standingCarriedOut))
+}
+
+// putSpent is put for a repair or a re-run, which has taken from the budget:
+// it records on the item's record what the decision replaces and the spend,
+// naming the decision's identifier, and returns the write of the decision to
+// the run's record, which the caller makes once the item's record is durable
+// (TriageStore.updateThen). A decision the run's record would not keep is
+// refused here, before anything is saved. A decision kept on the item's
+// record is recorded there and returns no write.
+func (s *TriageStore) putSpent(ctx context.Context, place *decisionPlace, counters *TriageCounters, standing TriageDecision, found bool, decision TriageDecision, budget string, requested int) (func() error, error) {
+	if place == nil {
+		return nil, counters.recordDecision(decision)
+	}
+	if found {
+		counters.replaceStanding(standing, &decision)
+	}
+	id, err := NewStopDecisionID()
+	if err != nil {
+		return nil, err
+	}
+	record := place.recordOf(counters.WorkItemID, decision, false)
+	record.ID = id
+	held, stands, err := place.run.wouldStand(record)
+	if err != nil {
+		return nil, err
+	}
+	if !stands {
+		return nil, standsAgainst(held, decision)
+	}
+	counters.recordSpend(TriageDecisionSpend{
+		DecisionID: id,
+		RunID:      place.run.RunID,
+		Stop:       place.answer.Binding,
+		Budget:     budget,
+		Requested:  requested,
+		Decision:   decision,
+	})
+	return func() error { return s.writeOnRun(ctx, place, counters, decision, record) }, nil
+}
+
+// writeSpent is the write of a decision whose spend the item's record already
+// names and the run's record does not yet keep: the same decision recorded
+// again after a process died between the two writes. It takes nothing from the
+// budget and writes the decision as it was spent for, under the identifier the
+// budget names.
+func (s *TriageStore) writeSpent(ctx context.Context, place *decisionPlace, counters *TriageCounters, spent TriageDecisionSpend) func() error {
+	record := place.recordOf(counters.WorkItemID, spent.Decision, false)
+	record.ID = spent.DecisionID
+	return func() error { return s.writeOnRun(ctx, place, counters, spent.Decision, record) }
+}
+
+// recordOf is what recording the decision onto the run's record asks.
+func (p *decisionPlace) recordOf(workItemID string, decision TriageDecision, standingCarriedOut bool) StopDecisionRecord {
+	return StopDecisionRecord{
 		StopDecisionRequest: StopDecisionRequest{
-			WorkItemID: counters.WorkItemID,
+			WorkItemID: workItemID,
 			RunID:      decision.RunID,
 			Decision:   decision.Decision,
-			Binding:    &place.answer.Binding,
-			Decider:    place.answer.Decider,
-			ItemOpen:   place.answer.ItemOpen,
+			Binding:    &p.answer.Binding,
+			Decider:    p.answer.Decider,
+			ItemOpen:   p.answer.ItemOpen,
 		},
 		Reason:             decision.Reason,
 		Conversation:       decision.Conversation,
@@ -136,24 +200,150 @@ func (s *TriageStore) put(ctx context.Context, place *decisionPlace, counters *T
 		At:                 decision.DecidedAt,
 		Attempts:           decision.Rounds,
 		WaitsOn:            decision.WaitsOn,
-		RevisitAfter:       place.answer.RevisitAfter,
+		RevisitAfter:       p.answer.RevisitAfter,
 		EscalatedTo:        decision.EscalatedTo,
 		OperatorReason:     decision.OperatorReason,
 		Credential:         decision.Credential,
 		Hand:               decision.Hand,
 		Replaces:           decision.Replaces,
 		StandingCarriedOut: standingCarriedOut,
-	})
+	}
+}
+
+// writeOnRun records the decision onto the run's record and says on the item's
+// record, for the caller, that it stands.
+func (s *TriageStore) writeOnRun(ctx context.Context, place *decisionPlace, counters *TriageCounters, decision TriageDecision, record StopDecisionRecord) error {
+	recorded, wrote, err := place.runs.RecordStopDecision(ctx, record)
 	if err != nil {
 		return err
 	}
 	if !wrote {
-		return fmt.Errorf("the %q standing on run %s's own record since %s stands against this %q, so nothing was recorded and nothing was spent",
-			recorded.Decision, decision.RunID, recorded.DecidedAt.UTC().Format(time.RFC3339), decision.Decision)
+		return standsAgainst(recorded, decision)
 	}
 	kept := decision
 	counters.StandingOnRun = &kept
 	return nil
+}
+
+// standsAgainst refuses a decision the one standing for the stop on the run's
+// record is not replaced by.
+func standsAgainst(standing RecordedStopDecision, decision TriageDecision) error {
+	return fmt.Errorf("the %q standing on run %s's own record since %s stands against this %q, so nothing was recorded and nothing was spent",
+		standing.Decision, decision.RunID, standing.DecidedAt.UTC().Format(time.RFC3339), decision.Decision)
+}
+
+// TriageDecisionSpend is what one repair or re-run kept on a run's own record
+// took from the item's budget, named by the decision's identifier, and the
+// decision as it was spent for, so the same decision recorded again writes
+// exactly that (section 4.2 of the decisions design).
+type TriageDecisionSpend struct {
+	// DecisionID is the identifier the decision carries on the run's record.
+	DecisionID string `json:"decision_id"`
+	// RunID and Stop are the stop the decision answers, as she saw it.
+	RunID string      `json:"run_id"`
+	Stop  StopBinding `json:"stop"`
+	// Budget is TriageRepairGrantBudget or TriageRerunBudget.
+	Budget string `json:"budget"`
+	// Requested is the attempts a repair asked for, which Decision.Rounds may
+	// differ from where it carries a replaced repair's rounds.
+	Requested int `json:"requested,omitempty"`
+	// Decision is the decision written to the run's record for the spend.
+	Decision TriageDecision `json:"decision"`
+}
+
+// sameDecision reports a decision asked for again that is this spend's: the
+// same word, reason, work waited on and conversation, about the same stop as
+// she saw it, asking the same attempts. Only the development manager records a
+// decision on a stop, so who decided is the same.
+func (spend TriageDecisionSpend) sameDecision(decision TriageDecision, binding StopBinding, budget string, requested int) bool {
+	return spend.Budget == budget &&
+		spend.RunID == strings.TrimSpace(decision.RunID) &&
+		spend.Stop.Attempt == binding.Attempt &&
+		spend.Stop.StoppedAt.Equal(binding.StoppedAt) &&
+		spend.Stop.Status == binding.Status &&
+		spend.Stop.Step == binding.Step &&
+		spend.Requested == requested &&
+		spend.Decision.Decision == strings.TrimSpace(decision.Decision) &&
+		spend.Decision.Reason == strings.TrimSpace(decision.Reason) &&
+		strings.TrimSpace(spend.Decision.WaitsOn) == strings.TrimSpace(decision.WaitsOn) &&
+		spend.Decision.Conversation == strings.TrimSpace(decision.Conversation)
+}
+
+// unrecordedSpend is the spend the item's record names for this same decision
+// about this stop where the run's record does not keep the decision it names:
+// what a process that died between the two writes leaves.
+func (p *decisionPlace) unrecordedSpend(counters TriageCounters, decision TriageDecision, budget string, requested int) (TriageDecisionSpend, bool) {
+	spend, found := counters.DecisionSpendOf(p.run.RunID)
+	if !found || !spend.sameDecision(decision, p.answer.Binding, budget, requested) {
+		return TriageDecisionSpend{}, false
+	}
+	for _, kept := range p.run.StopDecisions {
+		if kept.ID == spend.DecisionID {
+			return TriageDecisionSpend{}, false
+		}
+	}
+	return spend, true
+}
+
+// DecisionSpendOf is the latest spend the item's record names for a decision
+// about the run.
+func (c TriageCounters) DecisionSpendOf(runID string) (TriageDecisionSpend, bool) {
+	runID = strings.TrimSpace(runID)
+	for index := len(c.DecisionSpends) - 1; index >= 0; index-- {
+		if c.DecisionSpends[index].RunID == runID {
+			return c.DecisionSpends[index], true
+		}
+	}
+	return TriageDecisionSpend{}, false
+}
+
+// recordSpend names a spend on the item's record in place of the run's earlier
+// one, keeping at most MaxTriageDecisions, the oldest going first. Only the
+// latest spend about a run can be waiting for its decision to be written,
+// because every decision about the run is recorded under the item's lock.
+func (c *TriageCounters) recordSpend(spend TriageDecisionSpend) {
+	kept := make([]TriageDecisionSpend, 0, len(c.DecisionSpends)+1)
+	for _, earlier := range c.DecisionSpends {
+		if earlier.RunID != spend.RunID {
+			kept = append(kept, earlier)
+		}
+	}
+	kept = append(kept, spend)
+	if len(kept) > MaxTriageDecisions {
+		kept = kept[len(kept)-MaxTriageDecisions:]
+	}
+	c.DecisionSpends = kept
+}
+
+// validateDecisionSpends refuses spends the only thing that writes them could
+// not have written.
+func validateDecisionSpends(spends []TriageDecisionSpend) []error {
+	var problems []error
+	if len(spends) > MaxTriageDecisions {
+		problems = append(problems, fmt.Errorf("%d decision spends are recorded, limit is %d", len(spends), MaxTriageDecisions))
+	}
+	runs := make(map[string]bool, len(spends))
+	for index, spend := range spends {
+		if !stopDecisionIDPattern.MatchString(spend.DecisionID) {
+			problems = append(problems, fmt.Errorf("decision spend %d: %q is not a decision identifier", index, spend.DecisionID))
+		}
+		if !ValidRunID(spend.RunID) {
+			problems = append(problems, fmt.Errorf("decision spend %d: %q is not a run identifier", index, spend.RunID))
+		} else if runs[spend.RunID] {
+			problems = append(problems, fmt.Errorf("decision spend %d: run %s already has a spend recorded", index, spend.RunID))
+		}
+		runs[spend.RunID] = true
+		switch {
+		case spend.Budget == TriageRepairGrantBudget && spend.Decision.Decision == TriageDecisionRepair:
+		case spend.Budget == TriageRerunBudget && spend.Decision.Decision == TriageDecisionRerun:
+		default:
+			problems = append(problems, fmt.Errorf("decision spend %d: a %q decision does not spend the %q budget", index, spend.Decision.Decision, spend.Budget))
+		}
+		if spend.Decision.RunID != spend.RunID {
+			problems = append(problems, fmt.Errorf("decision spend %d: its decision is about run %q, not %q", index, spend.Decision.RunID, spend.RunID))
+		}
+	}
+	return problems
 }
 
 // replaceStanding is what a decision does to the item's record when it takes
