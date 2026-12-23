@@ -48,15 +48,27 @@ type Budget struct {
 // WeekBudget works out the budget for the week holding now from the spend log
 // and the configured limit, nil where the configuration names none.
 func WeekBudget(lines []runstate.Spend, configured *float64, now time.Time, zone *time.Location) Budget {
+	return WeekBudgetOf(runstate.SpendLog{Lines: lines}, configured, now, zone)
+}
+
+// BudgetReadsFrom is the first moment WeekBudgetOf reads a line from: the
+// start of the week before the one holding now.
+func BudgetReadsFrom(now time.Time, zone *time.Location) time.Time {
+	return weekStart(now, zone).AddDate(0, 0, -7)
+}
+
+// WeekBudgetOf is WeekBudget over a reading of the spend log, which may be
+// narrowed to the lines from BudgetReadsFrom on: a reading that left earlier
+// lines out says so, and spend recorded before this week is what that asks.
+func WeekBudgetOf(log runstate.SpendLog, configured *float64, now time.Time, zone *time.Location) Budget {
+	lines := log.Lines
 	if zone == nil {
 		zone = time.UTC
 	}
-	local := now.In(zone)
-	back := (int(local.Weekday()) + 6) % 7
-	start := time.Date(local.Year(), local.Month(), local.Day()-back, 0, 0, 0, 0, zone)
+	start := weekStart(now, zone)
 	budget := Budget{WeekStart: start, NextWeek: start.AddDate(0, 0, 7)}
 	previous := start.AddDate(0, 0, -7)
-	recordedBefore := false
+	recordedBefore := log.Earlier
 	for _, line := range lines {
 		at := line.At
 		if at.Before(start) {
@@ -84,6 +96,16 @@ func WeekBudget(lines []runstate.Spend, configured *float64, now time.Time, zone
 		budget.Unlimited = true
 	}
 	return budget
+}
+
+// weekStart is the Monday the week holding now began, in zone, UTC where nil.
+func weekStart(now time.Time, zone *time.Location) time.Time {
+	if zone == nil {
+		zone = time.UTC
+	}
+	local := now.In(zone)
+	back := (int(local.Weekday()) + 6) % 7
+	return time.Date(local.Year(), local.Month(), local.Day()-back, 0, 0, 0, 0, zone)
 }
 
 // Left is what the week's budget has left, never below zero, and +Inf where

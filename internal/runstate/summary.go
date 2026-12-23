@@ -546,7 +546,14 @@ type RunHistory struct {
 // executing is summarized here exactly as a finished one is, with whatever its
 // record and log hold so far.
 func (s *Store) History(query RunQuery) (RunHistory, error) {
-	states, err := s.scan("recorded", func(State) bool { return true })
+	// A store opened for one reading lists every record once for all its
+	// askers (OneReading); one that reads past what it cannot read is not
+	// asked, because a history refuses over such a record.
+	scan := func() ([]State, error) { return s.scan("recorded", func(State) bool { return true }) }
+	if s.reading != nil && !s.readingPast() {
+		scan = s.Recorded
+	}
+	states, err := scan()
 	if err != nil {
 		return RunHistory{}, err
 	}

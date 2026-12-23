@@ -637,6 +637,9 @@ type UnreadableSpend struct {
 type SpendLog struct {
 	Lines      []Spend
 	Unreadable []UnreadableSpend
+	// Earlier says lines recorded before the window a narrowed reading
+	// (ReadSince) was asked for were left out. Read leaves nothing out.
+	Earlier bool
 }
 
 // SkippedText says in words how many lines of the log named were left out,

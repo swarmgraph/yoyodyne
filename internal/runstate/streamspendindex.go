@@ -13,6 +13,11 @@ package runstate
 // stream's own file only where some of that stream's spend falls inside the
 // window it was asked for.
 //
+// A stream whose log holds a line that may say what a call cost and cannot be
+// read is kept with how many such lines there are and why the first could not
+// be read, so every report still names it as a floor, in the words a read of
+// its log gives.
+//
 // Nothing here is a second account of the money. What is kept is exactly the
 // priced calls scanStreamLog reads out of the log, and the rows are made from
 // them by the same code that makes them from a log read just now, so a figure
@@ -20,7 +25,9 @@ package runstate
 // while the log is the same size and has the same modification time it had
 // when the entry was made, and only while the stream still reads as finished:
 // a log appended to since, or a run made live again, is read whole as before
-// and kept again once it has finished. A stream still going is never kept.
+// and kept again once it has finished. A stream still going is never kept
+// here; a conversation's or side conversation's is read on from where the last
+// report stopped instead (streamspendprogress.go).
 //
 // What is kept can be lost without losing anything: an entry missing, or one
 // that will not read, is the log read again. Two processes writing the header
@@ -38,10 +45,17 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/cost/costevent"
 )
 
 const (
-	streamSpendIndexVersion = 1
+	// streamSpendIndexVersion is 2 from when a stream whose log holds lines
+	// of cost evidence that could not be read is kept too, with their count:
+	// a build that keeps only complete streams reads such an entry as
+	// complete, so it is given a header of another version and reads every
+	// log, and this build reads a version 1 header the same way.
+	streamSpendIndexVersion = 2
 	streamSpendDirectory    = "spend-index"
 	streamSpendHeaderName   = "streams.json"
 	// maxEncodedStreamSpendBytes bounds what reading the header or one stream's
@@ -63,6 +77,18 @@ type keptStream struct {
 	Earliest time.Time `json:"earliest,omitzero"`
 	Latest   time.Time `json:"latest,omitzero"`
 	Undated  bool      `json:"undated,omitempty"`
+	// Unreadable is how many lines of the log that may say what a call cost
+	// could not be read, and Problem why the first could not: a stream kept
+	// with lines missing is reported as a floor on every report, as one read
+	// from its log is.
+	Unreadable int    `json:"unreadable,omitempty"`
+	Problem    string `json:"problem,omitempty"`
+}
+
+// missing says what the kept stream's cost is missing, as a read of its log
+// says it (costevent.Reader.Missing), and is empty where nothing is.
+func (k keptStream) missing() string {
+	return costevent.ResumeReader(k.Unreadable, k.Problem).Missing()
 }
 
 type keptStreams struct {
@@ -114,7 +140,7 @@ func (s *StreamStore) keptCalls(entry streamEntry) ([]Invocation, error) {
 // it. The calls are written before the header names them, so a header never
 // names a file that is not there.
 func (s *StreamStore) keep(entry streamEntry, stream Stream, scanned streamScan) (keptStream, error) {
-	header := keptStream{Size: entry.size, Modified: entry.updated, Events: scanned.events, StartedAt: stream.StartedAt, Reviewed: scanned.reviewed}
+	header := keptStream{Size: entry.size, Modified: entry.updated, Events: scanned.events, StartedAt: stream.StartedAt, Reviewed: scanned.reviewed, Unreadable: scanned.unreadable, Problem: scanned.problem}
 	for _, invocation := range scanned.invocations {
 		if invocation.At.IsZero() {
 			header.Undated = true

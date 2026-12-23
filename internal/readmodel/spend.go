@@ -88,6 +88,19 @@ type SpendCalls interface {
 	Read() (runstate.SpendLog, error)
 }
 
+// ReadSpendSince is the spend ledger's lines from since on, and every line it
+// could not read. Where the ledger can be read narrowed, as
+// *runstate.SpendStore can (ReadSince), only its recent lines are read;
+// otherwise it is read whole, which leaves the same lines from since on.
+func ReadSpendSince(calls SpendCalls, since time.Time) (runstate.SpendLog, error) {
+	if narrowed, ok := calls.(interface {
+		ReadSince(time.Time) (runstate.SpendLog, error)
+	}); ok {
+		return narrowed.ReadSince(since)
+	}
+	return calls.Read()
+}
+
 // SpendWindow is what one window cost, labeled with what it covers.
 type SpendWindow struct {
 	// Label is the window in words, as the page and the terminal both name it.
@@ -250,7 +263,13 @@ func readCostKinds(reading *Spend, sources SpendSources) {
 		reading.CostKindsProblem = absent("the spend ledger", sources.CallsProblem)
 		return
 	}
-	log, err := sources.Calls.Read()
+	earliest := reading.Windows[0].Since
+	for _, window := range reading.Windows {
+		if window.Since.Before(earliest) {
+			earliest = window.Since
+		}
+	}
+	log, err := ReadSpendSince(sources.Calls, earliest)
 	if err != nil {
 		reading.CostKindsProblem = fmt.Sprintf("the spend ledger could not be read: %v", err)
 		return

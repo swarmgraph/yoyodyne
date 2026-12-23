@@ -517,6 +517,10 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	listed = append(listed, s.unlinedDocuments(runs, recorded, placed, now)...)
 	listed = append(listed, unreadableStopEntries(s.productID, unreadableListed, recorded)...)
 	listed = joinedByKey(listed, decisions)
+	var reruns *rerunListing
+	if s.runs != nil {
+		reruns = &rerunListing{store: s.runs.Reruns()}
+	}
 	for index := range listed {
 		run := strings.TrimSpace(listed[index].RunID)
 		if run == "" {
@@ -527,7 +531,7 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 		}
 		if state, known := runs[run]; known {
 			closedOnRunRecord(&listed[index], state, s.productID)
-			s.bindAnswer(&listed[index], state)
+			s.bindAnswer(&listed[index], state, reruns)
 		}
 	}
 	if len(listed) == 0 {
@@ -541,7 +545,7 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 // that refuses the others when one is recorded (Store.CheckStopDecision). An
 // entry about a stop a later one replaced is marked so, and offers nothing.
 // A document run is decided through its own two decisions and is left alone.
-func (s *DocketStore) bindAnswer(entry *triage.Entry, state State) {
+func (s *DocketStore) bindAnswer(entry *triage.Entry, state State, reruns *rerunListing) {
 	if entry.Document != nil || entry.Class == triage.ClassProductDecision {
 		return
 	}
@@ -556,7 +560,7 @@ func (s *DocketStore) bindAnswer(entry *triage.Entry, state State) {
 	var accepted []string
 	var refused map[string]string
 	if s.runs != nil {
-		accepted, refused = s.runs.DecisionsAccepted(state)
+		accepted, refused = s.runs.decisionsAccepted(state, reruns)
 	} else {
 		accepted, refused = DecisionsAccepted(state)
 	}

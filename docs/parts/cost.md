@@ -77,6 +77,8 @@ The documents under this part:
 - In the folder that assembles what status and the dashboard show: the count of the operator's interventions, the weekly cost figures, and the spend windows with the thirty day listing.
 - In the run state folder, the reading of what each invocation attempt of a run cost (`internal/runstate/routingview.go`), which walks the run's event log by the same rule that prices the whole run, so the attempts and the invocations no attempt names add up to the run's price.
 
+- In the run state folder, the summary of the cost log's recent lines (`internal/runstate/spendsummary.go`): the lines of the last five weeks and every line charged to a branch review call, corrected and folded as a whole reading of the log leaves them, kept under the product's spend index and read on from where it stopped, so status, the weekly figures and a named epic's cost read only what was appended. A reader asking for older lines reads the whole log. Beside it, what each event stream spent (`internal/runstate/streamspendindex.go`, `internal/runstate/streamspendprogress.go`): a finished stream's priced calls kept once, with how many lines of cost evidence could not be read, and a conversation or side thread still going read on from where the last reading stopped.
+
 The same part also has code this description does not yet list as covered, because its paths were not confirmed when it was written: the cost log store and its shares in the run state folder, the summation by kind of cost, pricing, the budget, and the conflict cost and epic cost readings. A developer changing any of those reads the code first, and adds its path and what it does here in the same change.
 
 ## How to test it
