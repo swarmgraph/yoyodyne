@@ -192,9 +192,16 @@ on the docket and the run's record both hold is listed once. A stop the
 development manager has to decide is marked on the run's record as it is
 written, an escalation, a run that died before it took its item, a run she
 stopped herself and a re-run she decided that ended with no blocker always
-among them, and the index of run records names every run keeping such a stop,
-so it is listed even where no line on the docket names it; a stop written before
-that mark existed is listed only through its line. Nothing writes a line on the
+among them, and the index of run records names every run keeping such a stop
+that no decision on the run's record settles for good, so it is listed even
+where no line on the docket names it; a stop written before that mark existed
+is listed only through its line. A stop is settled for good once the harness
+has settled or taken it up itself, once the run has stopped again after her
+decision about it, or, for a document run, once she has retried or retired
+it; a run settled for good leaves the index and the list. A wait never settles
+for good, and nor does her decision about the run's latest stop until the
+harness has acted on it, because the harness finds what it has to carry out on
+the list. Nothing writes a line on the
 docket for a stop of a run that has a record — a stopped or cancelled run, a
 re-run she decided that ended with no blocker, an escalation, or a run that
 died before it took its item — as the run ends or when the docket is built,
@@ -218,7 +225,12 @@ still open, and stops naming either once the record says the publication is
 finished or handed back, so a stuck publication, a disagreement or a stopped
 document run is listed with no line too: one stuck only on its age once that
 age has passed. The docket's build writes no line for a document run; one
-written before that is kept and still read. Each says when it stopped, in your local time with the zone, and
+written before that is kept and still read. Her retry or retirement of a
+document run records the date of the publication it answers, and settles every
+entry of the run dated no later, under whatever kind it is listed, the
+escalation the reviewer raised on the same stop included, and no later
+publication. A retry or retirement recorded before decisions carried that date
+is bound to the run's last stop before it was made. Each says when it stopped, in your local time with the zone, and
 how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why; one
 the index names for a marked stop, an unfinished publication or a document run
