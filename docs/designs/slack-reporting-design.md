@@ -8,25 +8,25 @@ covers:
     - internal/slack
     - internal/cli/slack.go
     - internal/doctor/slack.go
-checked_at: b682de2e608ef26e285b2aabc4cdffb4989ae4a3
+checked_at: 16babd323da3f9078ba8c26219f2692f7fd7dc28
 parent: slack
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T11:06:11.635036Z
-    reason: 'yoyodyne-okuj, placing designs in the document tree: the Slack part description landed at main b682de2e and covers the same three code paths as this design, so the design is placed under it. The section is unchanged except for one added sentence that points to the part. The covers list is restated in full and does not change.'
+    at: 2026-12-23T05:32:09.301028Z
+    reason: The Slack notices fix (yoyodyne-9b2fa) stops sending the template-improvement notice and the returned-claim notice to the operators directly when they ask nothing of anyone; they are posted in the channel and kept on the record. The one-message-sent-once class of direct messages now covers only facts that ask a person to act. Only that bullet changes; the rest of the section is restated as it stands at main 04dac766.
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-08T11:06:11.635036Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5631, for document-5631.1 under the automatic approval policy
+    at: 2026-12-23T05:32:09.301028Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6686, for document-6686.1 under the automatic approval policy
 ---
 # Slack reporting: events out, directives in, one thread per topic
 
-Part of: slack
+Part of: overview > slack
 
 ## Status
 
@@ -86,7 +86,7 @@ Nothing else must land first. The ruling on roles' voices (yoyodyne-ifd.68.25.1)
 **What may arrive as a direct message.** A direct message is admitted only by naming its class, and a state fitting neither class does not DM — that is the rule a developer must not widen silently, stated here rather than in `heartbeat.go`:
 
 - **Degraded** — the system is stopped, stale, or choosing nothing over ready work: something only a human fixes. Which states ship in this class is the operator guide's to list, because the list moves with every state admitted; what does not move is the admitting rule, and a state that fits neither class does not DM.
-- **Advisory-once** — a fact addressed to a person that speaks exactly once per fact, deduplicated durably, never repeated, never urgent in presentation. The bundle-improvement notice is its first member: one DM per newly-available improvement, the dedup key recorded durably so restarts cannot re-announce.
+- **Advisory-once** — a fact that asks a person to act, spoken exactly once per fact, deduplicated durably, never repeated, never urgent in presentation. A notice that asks nothing of anyone is not in this class and is not sent directly: it is posted in the channel once and kept on the record. The bundle-improvement notice and the notice that the harness gave back a claim are posted that way, once per improvement or claim, with the dedup key recorded durably so restarts cannot re-announce; either is sent directly only in the case where it asks a person to act, and the code names that case (the Slack notices fix, yoyodyne-9b2fa). The rule follows the operator's request of November 27, 2026: only something that waits on him reaches him directly.
 
 **6. One vocabulary, two directions.** Outbound events and inbound directives are two halves of one contract, correlated by topic (section: *Addressing*). The inbound half creates **no new directive machinery**: a thread reply is a new *receiver* for the existing directive record — same kinds, same pause semantics, same resolution — so nothing about the channel can weaken directive governance, because the channel does not have its own governance to weaken.
 
