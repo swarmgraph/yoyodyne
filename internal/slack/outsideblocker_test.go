@@ -11,9 +11,9 @@ import (
 )
 
 // The harness's question about an open item outside a named epic that could
-// block a member is said to the operators directly as well as in its thread, once,
-// as information; any other report is said in the channel alone.
-func TestAQuestionAboutAnOutsideBlockerIsSaidToTheOperatorsDirectlyOnce(t *testing.T) {
+// block a member is said in its thread and not to the operators directly: it
+// waits on the Lead Product Manager, and his assistant reads it on her list.
+func TestAQuestionAboutAnOutsideBlockerIsSaidInItsThreadAndNotDirectly(t *testing.T) {
 	t.Parallel()
 
 	harness := newTestHarness(t, time.Time{})
@@ -36,7 +36,7 @@ func TestAQuestionAboutAnOutsideBlockerIsSaidToTheOperatorsDirectlyOnce(t *testi
 			direct[delivery.Notification.Event.Refs.WorkItemID] = delivery.Direct
 		}
 	}
-	if len(direct) != 2 || !direct["yoyodyne-outside"] || direct["yoyodyne-ifd.68.3"] {
-		t.Fatalf("said directly = %v, want only the question about the outside blocker", direct)
+	if _, said := direct["yoyodyne-outside"]; len(direct) != 2 || !said || direct["yoyodyne-outside"] || direct["yoyodyne-ifd.68.3"] {
+		t.Fatalf("said directly = %v, want both said in their threads and neither directly", direct)
 	}
 }

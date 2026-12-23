@@ -222,6 +222,26 @@ said. The comparison itself is read once per `--heartbeat` rather than once per
 poll, so a sink polling every fifteen seconds reads the configuration hourly and
 not four times a minute.
 
+**Questions about an epic's scope** reach you directly only where something
+waits on your answer, and `yoyo status` lists each of those as waiting on you:
+a piece of a named epic that the Lead Product Manager's answer named you for,
+which does not start until you answer, and a document epic mode keeps from
+landing. The question about a document is about no work item, so it is posted at
+the top of the channel in a thread of its own, headed *A question for the
+operator* and the document it is about, and sent to you directly once; the same
+holds for any question the harness sends you directly that names no work item.
+A question that starts nothing and holds nothing up is not sent to you: whether a
+finding the Lead Product Manager admitted belongs in an epic, which the epic
+carries on without, and an item outside an epic that could hold up a member,
+which waits on the Lead Product Manager first. Those stay in their item's thread
+and in the pile she is handed, where your assistant can read them. Once any of
+these questions is answered, its thread says so, with the answer, any words
+given with it, who gave it and when: `yoyo epic add`, `yoyo epic remove`,
+`yoyo epic land` and `yoyo epic keep` are recorded as yours whether you typed them or your
+assistant did for you, and the note says exactly that rather than guessing
+which, and the Lead Product Manager's handling of the question about an item
+outside an epic is said as hers.
+
 All of them need the `im:write` scope the checked-in manifest asks for, and the
 ask needs `im:history` and the `message.im` event beside it to read the reply.
 A workspace that refuses them costs the direct messages and nothing else: the

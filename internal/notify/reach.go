@@ -193,6 +193,9 @@ var reaches = map[Kind]Reach{
 	// A question's receipt is the same shape: addressed by name to whoever asked,
 	// in the thread they asked in, with the answer following it there.
 	KindQuestionHeard: ReachThread,
+	// An answer to a question said in a thread is said in the same thread: it
+	// closes that question, and asks nothing of anybody.
+	KindQuestionAnswered: ReachThread,
 	// The operator's two switches, which are about the whole line and are his own
 	// to lift.
 	KindIntakeHeld:     ReachChannel,
@@ -356,6 +359,12 @@ func reachOf(topic Topic, event Event) Reach {
 	}
 	if event.Kind == KindBlockerRecorded && event.Severity == report.SeverityNote {
 		reach = ReachThread
+	}
+	// A question the harness marked for the operators that has a thread of its
+	// own waits on him, so it is shown at the channel level as well; what is
+	// said under it afterwards, such as its answer, stays in the thread.
+	if topic.Kind == TopicQuestion && event.Kind == KindReportFiled {
+		return ReachChannel
 	}
 	if reach == ReachThread && topic.Kind == TopicProduct {
 		// The digest is the exemption, and it says the channel rather than the
