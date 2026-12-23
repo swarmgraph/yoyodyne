@@ -473,7 +473,32 @@ func (a *activeRun) recoverProvider(ctx context.Context, failure backend.Transie
 	if !recovery.RecoverableDetail(failure.Detail) {
 		return false, nil
 	}
-	return a.recoverFrom(ctx, runstate.RetryProviderInvocation, errors.New(failure.Detail))
+	// The provider's window is its own thirty minutes on the clock from the
+	// series' first wait, not the two hours of waits the forge, the remote and the
+	// tracker get, because every ask here is a full paid invocation
+	// (runstate.ProviderSeries). The last wait is cut to end at the window's edge,
+	// so the provider is asked once more when the thirty minutes are up rather
+	// than given up on a quarter of an hour early because the next step of the
+	// series would overrun it.
+	attempts, left := runstate.ProviderSeries(a.state.Retries, a.pipeline.clock().Now())
+	if left <= 0 {
+		return false, nil
+	}
+	delay := recovery.Interval(attempts + 1)
+	if delay > left {
+		// Waits are recorded in whole seconds, so the cut wait is rounded up: one
+		// rounded down would leave a sliver of window for a further ask.
+		delay = (left + time.Second - 1).Truncate(time.Second)
+	}
+	if err := a.recordRetry(runstate.RetryProviderInvocation, attempts+1, delay, errors.New(failure.Detail)); err != nil {
+		return false, err
+	}
+	if err := a.pipeline.sleep(ctx, delay); err != nil {
+		// The run is over — cancelled, or out of time — so the provider is left as
+		// it failed rather than asked again under a context that has already ended.
+		return false, nil
+	}
+	return true, nil
 }
 
 // recoverFrom records one recoverable failure and waits the interval its place

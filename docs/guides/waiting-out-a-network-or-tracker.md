@@ -64,6 +64,15 @@ one of the boundaries above.
   half hour after that.
 - **Each boundary gets its own two-hour window**, because a network that dropped
   a push says nothing about a merge. Roughly twenty attempts fit in one.
+- **The AI provider gets thirty minutes instead**, on the clock from the first
+  wait, because every ask there is a full paid invocation. The last wait is cut
+  to end when the thirty minutes are up, so the provider is asked once more
+  then; a run still dropping after that stops outside the work, with its change
+  kept and nothing charged, and its blocker names the AI provider, how many
+  times it was asked, and the thirty-minute window. A drop met more than thirty
+  minutes after the last wait ended begins a window of its own. A usage limit,
+  an overloaded provider, and a provider nobody can reach or that is not
+  logged in keep their own waits.
 - **None of it is configured.** The intervals are the harness's and the same for
   every product, exactly as the watching session's retry of an unreadable tracker
   is: what they measure is how long a connection that comes back takes, rather

@@ -5904,21 +5904,44 @@ func (a *activeRun) recordRelaunch() error {
 func (a *activeRun) blockOnSpentRelaunchBudget(ctx context.Context, failure backend.TransientFailure, recorded error) error {
 	limit := a.pipeline.Config.Execution.TransientRelaunchesBeforeBlocking
 	class := runstate.StopRelaunchBudget
-	boundary := runstate.RetryProviderInvocation
-	if recovery.RecoverableDetail(failure.Detail) && a.state.RetryWaited(boundary)+recovery.Interval(a.state.RetryAttempts(boundary)+1) > recovery.Window {
-		class = runstate.StopRecoveryWindow
+	now := a.pipeline.clock().Now()
+	windowSpent := ""
+	if recovery.RecoverableDetail(failure.Detail) {
+		if attempts, left := runstate.ProviderSeries(a.state.Retries, now); left <= 0 {
+			class = runstate.StopRecoveryWindow
+			windowSpent = providerWindowSpent(attempts, recovery.ProviderWindow-left, now)
+		}
 	}
 	blocked := fmt.Errorf("the provider ended this run without judging the work after %d of %d permitted relaunch(es): %s",
 		a.state.TransientRelaunches, limit, failure.Detail)
+	if windowSpent != "" {
+		blocked = fmt.Errorf("%s; %w", windowSpent, blocked)
+	}
 	var reported phaseError
 	if recorded != nil && !errors.As(recorded, &reported) {
 		blocked = errors.Join(blocked, recorded)
 	}
 	cause := error(phaseError{status: failureStatus(ctx, recorded), cause: blocked})
-	if err := a.block(renderRelaunchBlockerNotes(a.outcome, failure, a.state.CheckFailure, a.state.PathRefusal, a.state.ReplayConflict, limit)); err != nil {
+	notes := renderRelaunchBlockerNotes(a.outcome, failure, a.state.CheckFailure, a.state.PathRefusal, a.state.ReplayConflict, limit)
+	if windowSpent != "" {
+		notes = windowSpent + "\n" + notes
+	}
+	if err := a.block(notes); err != nil {
 		return stoppedBy(class, withFailedRecord(cause, fmt.Errorf("record the spent relaunch budget as a blocker: %w", err)))
 	}
 	return stoppedBy(class, cause)
+}
+
+// providerWindowSpent says, in a person's words, that the AI provider kept
+// dropping the connection for the whole of its thirty-minute window: the
+// attempts the series took, how long it lasted from the first wait, and when
+// that was in local time. It opens the run's failure and the item's blocker, so
+// whoever reads either learns the provider is what to look at and that the
+// change was kept and nothing was charged.
+func providerWindowSpent(attempts int, lasted time.Duration, now time.Time) string {
+	first := now.Add(-lasted)
+	return fmt.Sprintf("The AI provider kept dropping the connection: after the reissues in the same session it was asked again %d time(s) from %s, and it was still dropping at %s, when its thirty-minute window for asking again ran out. The AI provider gets thirty minutes rather than the two hours the forge, the remote and the tracker get, because every ask is a full paid invocation. This stop is outside the work: the change is kept and nothing is charged to the item.",
+		attempts, localTime(first), localTime(now))
 }
 
 // account is where this run's invocations are made. It is read off the run's own
