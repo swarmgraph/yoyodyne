@@ -11,17 +11,23 @@ import (
 	"time"
 )
 
-// slowMachine answers every factory at once except the one named slow, whose
-// commands take delay, or run out at the limit they are given where that is
-// shorter, as the process runner ends them. It records the order the
-// factories' commands finished in and the limits they were given.
+// slowMachine answers every factory at once except the one named slow. That
+// one answers only once every other factory has finished and the reader has
+// said at least once that it is still being read, so the test waits on those
+// events rather than on the machine's speed. With pastLimit it then answers
+// as the process runner does for a command that ran out its time. It records
+// the order the factories' commands finished in and the limits they were
+// given.
 type slowMachine struct {
-	mu       sync.Mutex
-	listing  string
-	slow     string
-	delay    time.Duration
-	finished []string
-	limits   []time.Duration
+	mu         sync.Mutex
+	listing    string
+	slow       string
+	others     int
+	pastLimit  bool
+	seen       *stillSeen
+	othersDone chan struct{}
+	finished   []string
+	limits     []time.Duration
 }
 
 func (m *slowMachine) run(ctx context.Context, _ string, args []string, dir string, limit time.Duration) ([]byte, error) {
@@ -33,16 +39,22 @@ func (m *slowMachine) run(ctx context.Context, _ string, args []string, dir stri
 	m.limits = append(m.limits, limit)
 	m.mu.Unlock()
 	if id == m.slow {
-		select {
-		case <-time.After(m.delay):
-		case <-time.After(limit):
+		for _, event := range []chan struct{}{m.othersDone, m.seen.first} {
+			select {
+			case <-event:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		if m.pastLimit {
 			return nil, fmt.Errorf("it did not answer within %s", limit)
-		case <-ctx.Done():
-			return nil, ctx.Err()
 		}
 	}
 	m.mu.Lock()
 	m.finished = append(m.finished, id)
+	if id != m.slow && len(m.finished) == m.others {
+		close(m.othersDone)
+	}
 	m.mu.Unlock()
 	if args[0] == "document" {
 		return []byte(id + "'s tree\n"), nil
@@ -50,12 +62,19 @@ func (m *slowMachine) run(ctx context.Context, _ string, args []string, dir stri
 	return []byte(answer(`{` + supervised + `,"running":[{}],"working":[]}`)), nil
 }
 
+// stillSeen records every time the reader says which factories are still
+// being read, and closes first the first time it does.
 type stillSeen struct {
 	mu    sync.Mutex
 	calls [][]string
+	first chan struct{}
+	once  sync.Once
 }
 
+func newStillSeen() *stillSeen { return &stillSeen{first: make(chan struct{})} }
+
 func (s *stillSeen) still(slow []Slow) {
+	defer s.once.Do(func() { close(s.first) })
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var named []string
@@ -119,9 +138,9 @@ func TestASlowFactoryWithinTheLimitIsWaitedForAndSaidToBeStillBeingRead(t *testi
 	}
 	for name, command := range readCommands {
 		t.Run(name, func(t *testing.T) {
-			machine := &slowMachine{listing: boundListing(t.TempDir(), "", "alpha", "slow", "gamma"), slow: "slow", delay: 300 * time.Millisecond}
-			seen := &stillSeen{}
-			reader := Reader{Self: "/bin/yoyo", Run: machine.run, Still: seen.still, StillAfter: 40 * time.Millisecond}
+			seen := newStillSeen()
+			machine := &slowMachine{listing: boundListing(t.TempDir(), "", "alpha", "slow", "gamma"), slow: "slow", others: 2, seen: seen, othersDone: make(chan struct{})}
+			reader := Reader{Self: "/bin/yoyo", Run: machine.run, Still: seen.still, StillAfter: 20 * time.Millisecond}
 			shown := command(reader)
 			// The slow factory is read in full, never cut short as not
 			// readable before its limit.
@@ -151,9 +170,9 @@ func TestASlowFactoryWithinTheLimitIsWaitedForAndSaidToBeStillBeingRead(t *testi
 func TestASlowFactoryPastTheLimitIsNotReadable(t *testing.T) {
 	for name, command := range readCommands {
 		t.Run(name, func(t *testing.T) {
-			machine := &slowMachine{listing: boundListing(t.TempDir(), "", "alpha", "slow"), slow: "slow", delay: time.Hour}
-			seen := &stillSeen{}
-			reader := Reader{Self: "/bin/yoyo", Run: machine.run, Still: seen.still, StillAfter: 30 * time.Millisecond,
+			seen := newStillSeen()
+			machine := &slowMachine{listing: boundListing(t.TempDir(), "", "alpha", "slow"), slow: "slow", others: 1, pastLimit: true, seen: seen, othersDone: make(chan struct{})}
+			reader := Reader{Self: "/bin/yoyo", Run: machine.run, Still: seen.still, StillAfter: 20 * time.Millisecond,
 				Limit: 200 * time.Millisecond, TreeLimit: 200 * time.Millisecond}
 			shown := command(reader)
 			if !strings.Contains(shown["slow"], "did not answer within 200ms") ||
@@ -238,8 +257,13 @@ func TestTheWatchGoesOnWithoutASlowFactoryAndNeverAlertsOnItForBeingSlow(t *test
 		Tell:   told.tell,
 		Zone:   pacific,
 		Log:    &log,
-		Wait:   50 * time.Millisecond,
+		Wait:   20 * time.Millisecond,
 	}
+	// Each reading waits for every read to finish, however busy the machine,
+	// except slow's while the test holds it back: that one alone is left to
+	// the reading's own wait, which it always outlasts.
+	slowHeld := false
+	watch.waitsWhole = func(id string) bool { return !(slowHeld && id == "slow") }
 	t.Cleanup(watch.Stop)
 	pass := func() []string {
 		t.Helper()
@@ -255,6 +279,7 @@ func TestTheWatchGoesOnWithoutASlowFactoryAndNeverAlertsOnItForBeingSlow(t *test
 	factories.mu.Lock()
 	factories.gates["slow"] = gate
 	factories.mu.Unlock()
+	slowHeld = true
 	// calc is told about on its second reading although slow has not answered.
 	if got := pass(); len(got) != 1 || !strings.HasPrefix(got[0], "calc is Stopped") {
 		t.Fatalf("with slow still being read the watch told %q, want calc's stop", got)
@@ -284,6 +309,7 @@ func TestTheWatchGoesOnWithoutASlowFactoryAndNeverAlertsOnItForBeingSlow(t *test
 	delete(factories.gates, "slow")
 	factories.mu.Unlock()
 	close(gate)
+	slowHeld = false
 	if got := pass(); len(got) != 0 {
 		t.Fatalf("slow's first stopped reading told %q", got)
 	}
@@ -307,8 +333,10 @@ func TestTheWatchCallsAFactoryNotReadableOnlyOnceItsReadRunsPastTheLimit(t *test
 		Load:   LoadConfig,
 		Tell:   told.tell,
 		Zone:   pacific,
-		Wait:   time.Second,
 	}
+	// Each reading waits for slow's read to run out its limit, however busy
+	// the machine.
+	watch.waitsWhole = func(string) bool { return true }
 	t.Cleanup(watch.Stop)
 	for index := range 2 {
 		if err := watch.Pass(context.Background()); err != nil {

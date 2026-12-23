@@ -38,6 +38,10 @@ type Watch struct {
 	Log    io.Writer
 	// Wait is PassWait where left zero.
 	Wait time.Duration
+	// waitsWhole is nil except in a test, which uses it to have a reading wait
+	// for a factory's read to finish however long it takes, so what the test
+	// checks does not depend on how busy the machine is.
+	waitsWhole func(id string) bool
 
 	// reads is each factory's read still running. It is held in this process
 	// only, so that no factory has two reads at once, and is never written
@@ -146,9 +150,16 @@ func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []stri
 	timer := time.NewTimer(w.wait())
 	defer timer.Stop()
 	expired := false
-	for _, read := range pending {
+	for index, read := range pending {
+		if w.waitsWhole != nil && w.waitsWhole(projects[index].ID) {
+			select {
+			case <-read.done:
+			case <-ctx.Done():
+			}
+			continue
+		}
 		if expired {
-			break
+			continue
 		}
 		select {
 		case <-read.done:
