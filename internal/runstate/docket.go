@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -426,11 +427,38 @@ func (s *DocketStore) recordClosure(closure triage.Closure, replaces func(decide
 // does not exist yet is a product where nothing has stopped, which is not a
 // failure to read.
 func (s *DocketStore) List() ([]triage.Entry, error) {
+	var records itemRecords
+	if s.runs != nil {
+		records = itemRecords{runs: s.runs.itemRunsOnce(), claims: claimsOnce(s.runs.Reruns())}
+	}
+	return s.listWith(s.Closures, records)
+}
+
+// ListReading is List with the decision log read through reading, so a caller
+// that goes on to ask reading which decision stands about each stopped run reads
+// docket-closed.jsonl once in all rather than once for the list and once more
+// for the runs. A reading over another product's log, which no caller builds,
+// reads the log itself as List does.
+func (s *DocketStore) ListReading(reading *StopDecisionReading) ([]triage.Entry, error) {
+	if reading == nil || !reading.readsLogOf(s) {
+		return s.List()
+	}
+	records := itemRecords{claims: reading.Claimed}
+	if s.runs != nil {
+		records.runs = s.runs.itemRunsOnce()
+	}
+	return s.listWith(reading.closures, records)
+}
+
+// listWith is the listing with the decision log read through closures and each
+// stopped run's item's runs and re-run claims through records, each of which
+// reads what it needs once for the whole listing rather than once an entry.
+func (s *DocketStore) listWith(closures func() (map[string][]triage.Closure, error), records itemRecords) ([]triage.Entry, error) {
 	recorded, err := s.records()
 	if err != nil {
 		return nil, err
 	}
-	decisions, err := s.Closures()
+	decisions, err := closures()
 	if err != nil {
 		return nil, err
 	}
@@ -517,10 +545,6 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 	listed = append(listed, s.unlinedDocuments(runs, recorded, placed, now)...)
 	listed = append(listed, unreadableStopEntries(s.productID, unreadableListed, recorded)...)
 	listed = joinedByKey(listed, decisions)
-	var reruns *rerunListing
-	if s.runs != nil {
-		reruns = &rerunListing{store: s.runs.Reruns()}
-	}
 	for index := range listed {
 		run := strings.TrimSpace(listed[index].RunID)
 		if run == "" {
@@ -531,7 +555,7 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 		}
 		if state, known := runs[run]; known {
 			closedOnRunRecord(&listed[index], state, s.productID)
-			s.bindAnswer(&listed[index], state, reruns)
+			s.bindAnswer(&listed[index], state, records)
 		}
 	}
 	if len(listed) == 0 {
@@ -545,7 +569,10 @@ func (s *DocketStore) List() ([]triage.Entry, error) {
 // that refuses the others when one is recorded (Store.CheckStopDecision). An
 // entry about a stop a later one replaced is marked so, and offers nothing.
 // A document run is decided through its own two decisions and is left alone.
-func (s *DocketStore) bindAnswer(entry *triage.Entry, state State, reruns *rerunListing) {
+//
+// records answers the item's runs and re-run claims, read once for the whole
+// listing.
+func (s *DocketStore) bindAnswer(entry *triage.Entry, state State, records itemRecords) {
 	if entry.Document != nil || entry.Class == triage.ClassProductDecision {
 		return
 	}
@@ -560,7 +587,7 @@ func (s *DocketStore) bindAnswer(entry *triage.Entry, state State, reruns *rerun
 	var accepted []string
 	var refused map[string]string
 	if s.runs != nil {
-		accepted, refused = s.runs.decisionsAccepted(state, reruns)
+		accepted, refused = s.runs.decisionsAcceptedWith(state, records)
 	} else {
 		accepted, refused = DecisionsAccepted(state)
 	}
@@ -809,14 +836,67 @@ func decisionOver(decisions []triage.Closure, recorded time.Time) (triage.Closur
 	return latest, found
 }
 
+// closureLogCache keeps each decision log as this process last read it, by
+// path, with the file's identity when it was read. The log is only ever added
+// to (append), so every write makes it longer: a log whose path still holds the
+// same file, of the same size and modification time, is the log already read.
+// The same reasoning keeps the run index (runIndexCache) and the re-run records
+// (rerunCache). A sweep over every stopped run reads the log once, and every
+// later reading in the pass reads it again only where somebody wrote to it.
+var closureLogCache = struct {
+	sync.Mutex
+	by    map[string]cachedClosures
+	reads map[string]int
+}{by: make(map[string]cachedClosures), reads: make(map[string]int)}
+
+type cachedClosures struct {
+	info      os.FileInfo
+	productID domain.ProductID
+	closures  map[string][]triage.Closure
+}
+
+// cloneClosures is the decisions with nothing shared with the original, so a
+// reader appending to one key's decisions cannot change the cache's.
+func cloneClosures(closures map[string][]triage.Closure) map[string][]triage.Closure {
+	cloned := make(map[string][]triage.Closure, len(closures))
+	for key, decided := range closures {
+		cloned[key] = slices.Clone(decided)
+	}
+	return cloned
+}
+
+// ClosureLogReads is how many times this process has read the decision log from
+// disk, for a test that has to show a pass reads it once.
+func (s *DocketStore) ClosureLogReads() int {
+	closureLogCache.Lock()
+	defer closureLogCache.Unlock()
+	return closureLogCache.reads[s.ClosurePath()]
+}
+
 // Closures reports the decisions recorded about each key, in the order they were
 // made. There is more than one where a decision lapsed and the entry it held was
 // decided again, and where a key carries a stoppage that happened after an
 // earlier one was settled; which of them stands over the entry a reader is shown
 // is List's question.
+//
+// The log is read from disk only where it changed since this process last read
+// it (closureLogCache); otherwise the decisions read then are given again.
 func (s *DocketStore) Closures() (map[string][]triage.Closure, error) {
+	path := s.ClosurePath()
+	// The file's identity is taken before it is read, so a line appended in
+	// between is kept under the older identity and read again next time, never
+	// kept as current while it is not.
+	before, statErr := os.Stat(path)
+	if statErr == nil {
+		closureLogCache.Lock()
+		known, seen := closureLogCache.by[path]
+		closureLogCache.Unlock()
+		if seen && known.productID == s.productID && sameFileAsRead(known.info, before) {
+			return cloneClosures(known.closures), nil
+		}
+	}
 	closed := make(map[string][]triage.Closure)
-	err := s.eachLine(s.ClosurePath(), "docket closures", func(line []byte) error {
+	err := s.eachLine(path, "docket closures", func(line []byte) error {
 		decoded, err := decodeDocketClosure(line)
 		if err != nil {
 			return err
@@ -829,6 +909,12 @@ func (s *DocketStore) Closures() (map[string][]triage.Closure, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if statErr == nil {
+		closureLogCache.Lock()
+		closureLogCache.by[path] = cachedClosures{info: before, productID: s.productID, closures: cloneClosures(closed)}
+		closureLogCache.reads[path]++
+		closureLogCache.Unlock()
 	}
 	return closed, nil
 }

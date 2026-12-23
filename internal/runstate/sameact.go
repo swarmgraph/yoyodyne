@@ -159,18 +159,25 @@ func SameActRefusal(workItemID string, runs []State, claims []Rerun, action Reco
 // the item's runs and rerun claims read from the store. A run with no stop, or
 // whose item's runs cannot be read, is refused nothing here: the other checks
 // on the decision still apply, and a claim list that cannot be read is read as
-// no claim, as Store.rerunOfStop reads it.
+// no claim, as rerunOfStopIn reads it.
 func (s *Store) SameActRefusal(state State, action RecoveryAction) error {
+	return s.sameActRefusalWith(state, action, itemRecords{})
+}
+
+// sameActRefusalWith is SameActRefusal with the item's runs and re-run claims
+// read through records.
+func (s *Store) sameActRefusalWith(state State, action RecoveryAction, records itemRecords) error {
+	records = records.from(s)
 	stop, stopped := state.LatestStop()
 	item := strings.TrimSpace(state.WorkItemID)
 	if !stopped || stop.WhatFailed == nil || item == "" || !sameActBounded(action) {
 		return nil
 	}
-	runs, err := s.Runs(item)
+	runs, err := records.runs(item)
 	if err != nil {
 		return nil
 	}
-	claims, err := s.Reruns().Claimed(item)
+	claims, err := records.claims(item)
 	if err != nil {
 		claims = nil
 	}

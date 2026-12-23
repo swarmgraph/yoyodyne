@@ -32,6 +32,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -747,7 +748,32 @@ func (s *RerunStore) Claimed(workItemID string) ([]Rerun, error) {
 	return claimedOf(recorded, id), nil
 }
 
-// claimedOf is the re-runs among recorded taken of the item's stoppages.
+// claimsOnce answers RerunStore.Claimed for any item from one listing of the
+// re-run records, taken the first time an item's claims are asked for, for a
+// caller asking about many items at one moment, such as one listing of the
+// docket. A listing that failed answers every item with its error.
+func claimsOnce(reruns *RerunStore) func(workItemID string) ([]Rerun, error) {
+	var recorded []Rerun
+	var problem error
+	listed := false
+	return func(workItemID string) ([]Rerun, error) {
+		id := strings.TrimSpace(workItemID)
+		if id == "" {
+			return nil, errors.New("a work item is required to read the re-runs taken of its stoppages")
+		}
+		if !listed {
+			recorded, problem = reruns.List()
+			listed = true
+		}
+		if problem != nil {
+			return nil, problem
+		}
+		return claimedOf(recorded, id), nil
+	}
+}
+
+// claimedOf is each spent re-run of the item among those recorded, in the
+// order given.
 func claimedOf(recorded []Rerun, workItemID string) []Rerun {
 	var claimed []Rerun
 	for _, rerun := range recorded {
@@ -756,32 +782,6 @@ func claimedOf(recorded []Rerun, workItemID string) []Rerun {
 		}
 	}
 	return claimed
-}
-
-// rerunListing is the re-run records read once, the first time a claim is
-// asked about, and answered from after: what one list of stopped runs reads,
-// rather than every record once for each stop it lists.
-type rerunListing struct {
-	store  *RerunStore
-	read   bool
-	listed []Rerun
-	err    error
-}
-
-// claimed is RerunStore.Claimed answered from the listing.
-func (l *rerunListing) claimed(workItemID string) ([]Rerun, error) {
-	id := strings.TrimSpace(workItemID)
-	if id == "" {
-		return nil, errors.New("a work item is required to read the re-runs taken of its stoppages")
-	}
-	if !l.read {
-		l.listed, l.err = l.store.List()
-		l.read = true
-	}
-	if l.err != nil {
-		return nil, l.err
-	}
-	return claimedOf(l.listed, id), nil
 }
 
 // List reports every re-run recorded for this product, oldest claim first. A
@@ -797,6 +797,7 @@ func (s *RerunStore) List() ([]Rerun, error) {
 		return nil, fmt.Errorf("read the triage re-runs: %w", err)
 	}
 	var claimed []Rerun
+	kept := make(map[string]cachedRerun, len(entries))
 	for _, entry := range entries {
 		// The directory also holds each record's lock file and the temporary files
 		// a replacement is written through. Only the records are read: a lock is
@@ -805,16 +806,101 @@ func (s *RerunStore) List() ([]Rerun, error) {
 		if entry.IsDir() || strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		recorded, err := s.read(filepath.Join(s.root, name))
+		recorded, cached, err := s.readListed(filepath.Join(s.root, name), entry)
 		if err != nil {
 			return nil, err
 		}
+		kept[name] = cached
 		claimed = append(claimed, recorded)
 	}
+	rerunCache.Lock()
+	rerunCache.by[s.root] = kept
+	rerunCache.Unlock()
 	sort.Slice(claimed, func(first, second int) bool {
 		return claimed[first].ClaimedAt.Before(claimed[second].ClaimedAt)
 	})
 	return claimed, nil
+}
+
+// rerunCache keeps each re-run record as it was last decoded, by folder and
+// file name, with the file's identity when it was read, so a listing decodes
+// only the records written since the last one. A record is saved as a new file
+// renamed into place (save), so every write gives the name another file: a
+// record whose name still holds the same file, of the same size and
+// modification time, is the record already decoded. The same reasoning keeps
+// the run index (runIndexCache). Each listing keeps only the records it found,
+// so a record removed from the folder leaves the cache with it.
+var rerunCache = struct {
+	sync.Mutex
+	by    map[string]map[string]cachedRerun
+	reads map[string]int
+}{by: make(map[string]map[string]cachedRerun), reads: make(map[string]int)}
+
+type cachedRerun struct {
+	info  os.FileInfo
+	rerun Rerun
+}
+
+// readListed is one record a listing found, from the cache where its file is
+// the one already decoded and from disk otherwise. A record that cannot be read
+// is never kept, so it is read again, and refused again, by the next listing.
+func (s *RerunStore) readListed(path string, entry os.DirEntry) (Rerun, cachedRerun, error) {
+	info, infoErr := entry.Info()
+	rerunCache.Lock()
+	known, seen := rerunCache.by[s.root][entry.Name()]
+	rerunCache.Unlock()
+	if infoErr == nil && seen && sameFileAsRead(known.info, info) {
+		return known.rerun.clone(), known, nil
+	}
+	// The file's identity is taken before it is read, so a record replaced in
+	// between is kept under the older identity and decoded again next time,
+	// never kept as current while it is not.
+	before, err := os.Stat(path)
+	if err != nil {
+		return Rerun{}, cachedRerun{}, fmt.Errorf("open triage re-run: %w", err)
+	}
+	recorded, err := s.read(path)
+	if err != nil {
+		return Rerun{}, cachedRerun{}, err
+	}
+	rerunCache.Lock()
+	rerunCache.reads[s.root]++
+	rerunCache.Unlock()
+	return recorded, cachedRerun{info: before, rerun: recorded.clone()}, nil
+}
+
+// RecordReads is how many re-run records have been decoded from this store's
+// folder by this process, for a test that has to show a pass decodes each one
+// once.
+func (s *RerunStore) RecordReads() int {
+	rerunCache.Lock()
+	defer rerunCache.Unlock()
+	return rerunCache.reads[s.root]
+}
+
+// sameFileAsRead reports a file that is still the one read: the same file, of
+// the same size and modification time.
+func sameFileAsRead(read, now os.FileInfo) bool {
+	return read != nil && now != nil && os.SameFile(read, now) && read.Size() == now.Size() && read.ModTime().Equal(now.ModTime())
+}
+
+// clone is the record with nothing shared with the original, so a record handed
+// out of the cache cannot be changed through another copy of it.
+func (r Rerun) clone() Rerun {
+	if r.Preserved.RetiredAt != nil {
+		at := *r.Preserved.RetiredAt
+		r.Preserved.RetiredAt = &at
+	}
+	if r.ClaimDecision != nil {
+		decision := *r.ClaimDecision
+		r.ClaimDecision = &decision
+	}
+	if r.GivenBack != nil {
+		given := *r.GivenBack
+		r.GivenBack = &given
+	}
+	r.EarlierGivenBack = slices.Clone(r.EarlierGivenBack)
+	return r
 }
 
 func (s *RerunStore) load(docketKey string) (Rerun, bool, error) {

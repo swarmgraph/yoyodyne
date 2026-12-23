@@ -296,6 +296,63 @@ type CarryOut struct {
 	// the ordinary pacing.
 	GitHub func(ctx context.Context) error
 	Clock  execution.Clock
+
+	// reading is the one reading of decisions a sweep (read) asks about every
+	// stopped run through, set on the sweep's own copy and nowhere else.
+	reading *runstate.StopDecisionReading
+}
+
+// stopDecisionReadings is a run store that starts one reading of decisions for
+// a pass over many runs, which reads the docket's decision log, the re-run
+// records and each item's triage record once however many runs it is asked
+// about (runstate.StopDecisionReading). It is satisfied by *runstate.Store.
+type stopDecisionReadings interface {
+	StopDecisionReading() *runstate.StopDecisionReading
+}
+
+// withOneReading is the carry-out with one reading of decisions started for a
+// sweep, where its run store can start one. The sweep writes nothing, so what
+// the reading kept stays true for the sweep's length; each sweep starts its own,
+// because the pass writes claims and refusals between one sweep and the next.
+func (c CarryOut) withOneReading() CarryOut {
+	if readings, ok := c.Runs.(stopDecisionReadings); ok {
+		c.reading = readings.StopDecisionReading()
+	}
+	return c
+}
+
+// stopDecisions is what a decision about a run is asked of: the sweep's one
+// reading where it has one, and the run store otherwise.
+func (c CarryOut) stopDecisions() StopDecisions {
+	if c.reading != nil {
+		return c.reading
+	}
+	return c.Runs
+}
+
+// claims is what an item's re-run claims are asked of: the sweep's one reading
+// where it reads the same re-run records, the folder named by the re-run
+// store's Root, and the re-run store otherwise.
+func (c CarryOut) claims() CarryOutReruns {
+	if store, ok := c.Reruns.(interface{ Root() string }); ok && c.reading != nil && c.reading.ReadsRerunsAt(store.Root()) {
+		return c.reading
+	}
+	return c.Reruns
+}
+
+// docketReading is a docket that lists itself with its decision log read
+// through a reading of decisions. It is satisfied by *runstate.DocketStore.
+type docketReading interface {
+	ListReading(*runstate.StopDecisionReading) ([]triage.Entry, error)
+}
+
+// listDocket is the docket, with its decision log read through the sweep's one
+// reading where the docket can list itself so.
+func (c CarryOut) listDocket() ([]triage.Entry, error) {
+	if docket, ok := c.Docket.(docketReading); ok && c.reading != nil {
+		return docket.ListReading(c.reading)
+	}
+	return c.Docket.List()
 }
 
 // gitHubIdentityProbeTimeout bounds the one call to GitHub a read of the
@@ -497,7 +554,11 @@ func (c CarryOut) read() (carryOutReading, error) {
 	if err := c.validate(); err != nil {
 		return carryOutReading{}, err
 	}
-	entries, err := c.Docket.List()
+	// Every stopped run and item below is asked about through one reading, so
+	// the sweep reads the decision log and the re-run records once rather than
+	// once a run.
+	c = c.withOneReading()
+	entries, err := c.listDocket()
 	if err != nil {
 		return carryOutReading{}, fmt.Errorf("read the triage docket: %w", err)
 	}
@@ -1070,7 +1131,7 @@ func (c CarryOut) standingReader(at time.Time) func(runID, workItemID string) (r
 		if err != nil || run.RunID != runID || run.WorkItemID != workItemID {
 			run = runstate.State{RunID: runID, WorkItemID: workItemID}
 		}
-		standing, found, err := standingDecision(c.Runs, run, workItemID, at)
+		standing, found, err := standingDecision(c.stopDecisions(), run, workItemID, at)
 		read[key] = answer{standing: standing, found: found, err: err}
 		return standing, found, err
 	}
@@ -1081,7 +1142,7 @@ func (c CarryOut) outstandingFor(workItemID string) outstandingItem {
 	if err != nil {
 		return outstandingItem{problem: fmt.Errorf("read what triage has recorded about %s: %w", workItemID, err)}
 	}
-	claimed, err := c.Reruns.Claimed(workItemID)
+	claimed, err := c.claims().Claimed(workItemID)
 	if err != nil {
 		return outstandingItem{problem: fmt.Errorf("read the re-runs already carried out for %s: %w", workItemID, err)}
 	}
