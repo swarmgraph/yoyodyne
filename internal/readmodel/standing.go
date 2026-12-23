@@ -1860,6 +1860,13 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	} else if problem != "" {
 		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, problem)
 	}
+	// A release tag pushed with no published release leaves the install script
+	// giving the version before it, which nothing else would say.
+	Step(ctx, "reading the release tags with no published release")
+	unpublished, unpublishedProblem := ReadUnpublishedTags(sources)
+	standing.FactoryProblems = append(standing.FactoryProblems, unpublished...)
+	needs = append(needs, unpublished...)
+	standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, unpublishedProblem)
 	// A provider whose CLI will not run what developers, or reviewers and
 	// reading architects, are launched with holds that whole class of work until
 	// a check finds it fixed. It lifts by itself, but while it stands it is said

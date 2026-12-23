@@ -1094,6 +1094,17 @@ func (p *product) releaseCutter(repository string, reports *runstate.ReportStore
 		return nil, err
 	}
 	host, _ := os.Hostname()
+	// The release tags are read only for a repository whose release workflow
+	// publishes them, which is what an unpublished tag is measured against.
+	var forge releasecut.ReleaseForge
+	if _, err := os.Stat(filepath.Join(repository, ".github", "workflows", publish.ReleaseWorkflow)); err == nil {
+		forge = publish.GitHub{
+			Runner:       p.runner,
+			Dir:          repository,
+			Remote:       cfg.Execution.Remote,
+			RedactValues: execution.SensitiveEnvironmentValues(p.environ),
+		}
+	}
 	return &releasecut.Cutter{
 		Product:      cfg.Product.ID,
 		RepositoryID: string(cfg.Product.RepositoryID),
@@ -1110,6 +1121,7 @@ func (p *product) releaseCutter(repository string, reports *runstate.ReportStore
 		Cuts:         cuts,
 		Reports:      reports,
 		Holds:        holds,
+		Forge:        forge,
 		Now:          p.now,
 	}, nil
 }

@@ -42,7 +42,7 @@ sentence about it: its `kind`, from a closed set — `amendment`,
 `human-gate`, `untraced-pass`, `factory-stall`, `tracker-unanswered`, `forge-certificate`,
 `check-could-not-run`, `heavy-check-kept`, `blocked-on-a-human`,
 `document-approval`, `unreadable-run`, `merge-queue-overdue`, `concern`,
-`epic-step-not-taken`, `conversation-turn-too-large` — the `id`
+`epic-step-not-taken`, `conversation-turn-too-large`, `unpublished-release-tag` — the `id`
 of the record it is about (an amendment's, a
 directive's, a run's, a work item's, a service's name, a recurring task's
 name, the name of a step only a person can take, which switch a hold is: `operator`, `intake`, or
@@ -58,7 +58,8 @@ for a `merge-queue-overdue` the queue entry, as `yoyo status` names it, and
 for a `concern` the conversation and the concern's identifier there, as
 `<conversation>/c<turn>.<n>`, and for an `epic-step-not-taken` the key of the
 step's event in the record of epic events, with the member as the work item, and
-for a `conversation-turn-too-large` the conversation), the
+for a `conversation-turn-too-large` the conversation, and for an
+`unpublished-release-tag` the tag), the
 `mover`, who acts next, in the same closed vocabulary the
 page counts by (`operator`, a role such as `architect`,
 `development-manager`, or `program-manager`, `harness`, `forge`, `provider`, `nobody`, or

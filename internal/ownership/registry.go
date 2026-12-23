@@ -102,6 +102,9 @@ type Record struct {
 	// StaleBuild is why the watch session is on an older build than what has
 	// landed, on a stale build.
 	StaleBuild StaleBuildCause
+	// UnpublishedTag is why a release tag has no published release, on an
+	// unpublished tag.
+	UnpublishedTag UnpublishedTagCause
 	// OutageCause is why the provider answers nobody, on an outage or a stall
 	// that is one.
 	OutageCause domain.ProviderOutageCause
@@ -261,6 +264,7 @@ var registry = map[Kind]Rule{
 	KindConcern:                  concernRule,
 	KindEpicStepNotTaken:         epicStepNotTakenRule,
 	KindConversationTurnTooLarge: conversationTurnTooLargeRule,
+	KindUnpublishedTag:           unpublishedTagRule,
 	KindStoppage:                 stoppageRule,
 	KindFollowUp:                 followUpRule,
 	KindEmptySlot:                emptySlotRule,

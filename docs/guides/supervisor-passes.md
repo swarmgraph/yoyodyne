@@ -608,6 +608,53 @@ A release held this way is not cut again under that version.
 leave it there, and `make release` is the cut. A tag you push by hand is
 seen by the next pass, which then leaves that version alone.
 
+#### A pushed release tag that was never published
+
+A tag is only half a release: the release workflow, `.github/workflows/release.yml`,
+builds the archives and creates the release page from it, and until it does
+the install script and the download page go on giving the version before. So
+on every pass, under `human` and `automatic` alike, and for a tag a person
+pushed as much as one the harness pushed, the release step asks GitHub which
+release tags have no published release. It does this only where the
+repository has that workflow file.
+
+- **Which tags.** Every tag on origin shaped `vMAJOR.MINOR.PATCH` that is newer
+  than the newest version with a published release (one that is not a draft),
+  newest first, at most five on one pass. Older tags are never looked at.
+- **When one counts.** A tag with no published release counts as unpublished
+  when its newest release workflow run has ended without publishing, whatever
+  way it ended; when that run has gone on for two hours without ending; or
+  when GitHub holds no release run for it and two hours have passed since the
+  tag was made. A run still going inside two hours is left alone. The two
+  hours is held in code (`releasecut.UnpublishedAfter`).
+- **What the harness does by itself.** Where the run was cancelled, ran past
+  its time limit, or is stuck past two hours, and it was the run's first
+  attempt, the harness asks GitHub to run it again, cancelling it first if it
+  has not ended. GitHub's own attempt number keeps that to once for each tag.
+  It never deletes, moves or pushes a tag because of this, and never creates a
+  release page. While you have paused the harness it asks GitHub for nothing
+  and still shows the tag.
+- **Who acts next.** The harness, while its one run again is due or going. The
+  Lead Product Manager where the run failed, where the run again also ended
+  without publishing, or where GitHub holds no run: she decides on a
+  replacement version, admitting the workflow's fix first where the workflow
+  is what is broken. You, only where GitHub refused the run again because the
+  harness's token may not run workflows on the repository
+  (`repository-setting`): give the token that permission, and the next pass
+  runs the workflow again.
+- **Where it is shown.** What the step found is kept on the release step of
+  the pass's own record, and `yoyo status` and the dashboard show one entry
+  for each tag, labelled `release not published`, naming the tag, when it was
+  pushed, how its release run ended, what the install script still gives, and
+  what the harness asked of GitHub. One warning report is filed when a tag
+  first counts as unpublished, addressed to the Lead Product Manager where she
+  is the one to act, and again when who acts next changes.
+- **How it clears.** It is worked out again on every pass, so it clears by
+  itself once the release is published, once the tag is no longer on origin,
+  or once a newer version has a published release. One note says so, and why.
+  A pass on which GitHub did not answer decides nothing about a tag, and the
+  entry keeps what the last answered pass said.
+
 **Retiring the hand-rolled scripts.** With the launch agent installed and the
 maintenance part on, nothing the operator's two scripts did is left to them.
 `~/.local/yoyodyne/yoyodyne-maintenance.sh` was what the retired

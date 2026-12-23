@@ -163,11 +163,33 @@ type Cutter struct {
 	Cuts    Cuts
 	Reports Reports
 	Holds   Holds
-	Now     func() time.Time
+	// Forge is what the step asks GitHub about the release tags with no
+	// published release (unpublished.go), and nil where nothing is wired, which
+	// reads none.
+	Forge ReleaseForge
+	Now   func() time.Time
 }
 
-// Pass is the release step of one maintenance pass.
+// Pass is the release step of one maintenance pass: the release tags with no
+// published release are read first, under either setting (unpublished.go),
+// and then a decided release is cut, or its cut said to be a person's.
 func (c *Cutter) Pass(ctx context.Context) runstate.SweepStep {
+	reading, said := c.readTags(ctx)
+	step := c.cutPass(ctx)
+	step.ReleaseTags = reading
+	switch {
+	case said == "":
+	case strings.TrimSpace(step.Detail) == "":
+		step.Detail = said
+	default:
+		step.Detail = prefixed(said, step.Detail)
+	}
+	return step
+}
+
+// cutPass cuts a decided release under approvals.releases: automatic, and
+// otherwise closes what a person's cut owes (humanPass).
+func (c *Cutter) cutPass(ctx context.Context) runstate.SweepStep {
 	step := runstate.SweepStep{Name: StepName}
 	if c.Mode != domain.ApprovalAutomatic {
 		return c.humanPass(ctx)

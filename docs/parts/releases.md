@@ -35,11 +35,12 @@ Part of: overview
 
 This part turns work that has landed on the default branch into a published release: a version's notes, a tag on a commit the default branch holds, and a release page with its archives.
 
-It does three things:
+It does four things:
 
 - Drafts one release's notes from the tracker's export rather than from the commit log. Commits in the range are read only to find which work items were touched; an item reaches the notes only where the tracker says it is closed. Each item takes a fixed shape: its title and identifier, the goal it serves, who asked for it where that was a role rather than a person, and its description. Items are placed under key functionality, enhancements and bug fixes by their type, as a starting point the Lead Product Manager edits.
 - Cuts a release: refuses unless the notes are present, the release readiness reading passes and is recorded in the notes on the default branch, the getting-started walkthrough passes, `make check` passes, and the archives build and name the tag. Only then does it tag the commit those checks ran on. A person's cut prints the one push command and stops; the harness's own cut, started with `YOYODYNE_RELEASE_CUT=automatic`, runs the same checks, writes no tag, prints the commit they ran on, and leaves the tag, its push and the record of both to the harness.
 - Publishes: a tag push starts the release workflow, which runs the targets `make check` names (`fmtcheck`, `test`, `race` and `vet`) as jobs side by side, and only once all of them pass checks that it is building the tagged commit, builds and verifies the archives, composes the page body from the version's notes with the install text under them, and creates the release page.
+- Notices a pushed release tag that was never published: on every maintenance pass, under either setting of `approvals.releases`, the harness's release step looks at the release tags on the remote newer than the newest published release, at most five, and asks GitHub how each one's release workflow run ended. A first attempt that was cancelled, timed out or is stuck past two hours is run again once; a tag still unpublished is recorded on the step and shown on `yoyo status` and the dashboard until the release is published or the tag is gone. The design is [a pushed release tag with no published release](../designs/unpublished-release-tags.md).
 
 ## Rules that must hold
 
@@ -61,7 +62,8 @@ It does three things:
 - The Makefile's `check` and `dist-verify` targets.
 - The forge's command line, optional, which the cut uses to ask whether the default branch is protected and to open the readiness pull request.
 - The harness's own release cut, which runs the cut script in its mode, and the releases guide, `docs/releases/README.md`, which says what a release's notes hold.
-- The documents filed under this part: [the alpha releases design](../designs/alpha-releases.md), which says how alpha versions are cut and published, and [the guide to cutting a release](../guides/developing-yoyo/cutting-a-release.md), which walks a person through a cut.
+- GitHub, which the release step asks for the remote's release tags, its published releases, and each tag's release workflow runs, and asks to run a release run again.
+- The documents filed under this part: [the alpha releases design](../designs/alpha-releases.md), which says how alpha versions are cut and published, [a pushed release tag with no published release](../designs/unpublished-release-tags.md), which says how such a tag is found, run again once and shown, and [the guide to cutting a release](../guides/developing-yoyo/cutting-a-release.md), which walks a person through a cut.
 
 ## Where its code is
 
@@ -71,7 +73,9 @@ It does three things:
 - `.github/workflows/release.yml` publishes a release on a tag push.
 - `.github/release-notes-preamble.md` is the install text under every release page's notes.
 
-The same part also has code this description does not yet list as covered, because it was not read when this was written: the harness's own release cut in `internal/releasecut`, and the `yoyo release` command in `internal/cli`. A developer changing either reads the code first, and adds its path and what it does here in the same change.
+- `internal/releasecut/unpublished.go` is the release step's reading of the release tags with no published release, the one run again, and the reports it files; `internal/publish/releasetags.go` is what it asks GitHub; the reading is kept on the step as `runstate.ReleaseTagReading` (`internal/runstate/releasetags.go`); `internal/readmodel/unpublishedtags.go` turns the newest reading into one entry per tag; and who acts next is `internal/ownership/unpublishedtag.go`.
+
+The same part also has code this description does not yet list as covered, because it was not read when this was written: the rest of the harness's own release cut in `internal/releasecut`, and the `yoyo release` command in `internal/cli`. A developer changing either reads the code first, and adds its path and what it does here in the same change.
 
 ## How to test it
 

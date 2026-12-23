@@ -908,6 +908,10 @@ type SweepStep struct {
 	Outcome SweepStepOutcome `json:"outcome"`
 	// Detail is what the step did, or why it was skipped, or how it failed.
 	Detail string `json:"detail,omitempty"`
+	// ReleaseTags is what the release step found of the release tags with no
+	// published release, and nil on every other step and on a release step
+	// that did not read them (releasetags.go).
+	ReleaseTags *ReleaseTagReading `json:"release_tags,omitempty"`
 }
 
 // Validate refuses a step with no name, an outcome this harness does not name,
@@ -925,6 +929,11 @@ func (s SweepStep) Validate() error {
 	}
 	if len(s.Detail) > MaxSweepTextBytes {
 		problems = append(problems, fmt.Errorf("step detail is %d bytes, limit is %d", len(s.Detail), MaxSweepTextBytes))
+	}
+	if s.ReleaseTags != nil {
+		if err := s.ReleaseTags.Validate(); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid step: %w", err)
