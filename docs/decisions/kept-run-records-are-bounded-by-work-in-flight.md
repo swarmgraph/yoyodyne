@@ -8,28 +8,28 @@ covers:
     - internal/runstate/keptreading.go
     - internal/runstate/keptlogs.go
     - internal/readmodel/keptstanding.go
-checked_at: 6d0c22c57ea738b489a3ea70e2b55dae3a91aa73
+checked_at: 5896456cc2d125d5963038c8bc5f075b32ba7f26
 built: partly built
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T13:09:54.945449Z
-    reason: 'The developer on the status speed piece (yoyodyne-wy1zt) asked which fields of closed tracker items a smaller summary of the saved tracker reading may leave out. Adds rules 10 and 11: the summary leaves out no field and saves only decoding, holding each item''s long text undecoded and decoding it only for the items a reader asks for. Rules 1 to 9 are unchanged; still partly built, because rules 6 to 11 are not on main yet.'
+    at: 2026-12-23T15:44:47.096361Z
+    reason: 'The developer on the status speed piece (yoyodyne-wy1zt) reported that the document coverage reading''s one Git question per document is now most of what yoyo status costs, and that keeping those answers between calls needs a ruling. Adds rules 12 to 14: answers about two full commit ids are saved between calls, carried to a new tip only where the old tip is on its line of first parents and no new commit changed the answer''s paths, and status gives the same answer as asking Git for every document. Rules 1 to 11 are unchanged; still partly built.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-23T13:09:54.945449Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6757, for document-6757.1 under the automatic approval policy
+    at: 2026-12-23T15:44:47.096361Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6783, for document-6783.1 under the automatic approval policy
 ---
 # What the dashboard keeps of run records and logs is limited by the runs still in progress, not by age or size
 
 Part of: overview > dashboard
 
-Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009. Rules 10 and 11, on the saved tracker reading in such a command, were added later the same day from the developer's second report on that piece, read from main at commit 6d0c22c5.
+Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009. Rules 10 and 11, on the saved tracker reading in such a command, were added later the same day from the developer's second report on that piece, read from main at commit 6d0c22c5. Rules 12 to 14, on the answers the document coverage reading gets from Git, were added the same day from the developer's third report on that piece, read from main at commit 5896456c.
 
 ## What was found
 
@@ -40,6 +40,8 @@ The ruling that limits saved readings of conversation logs ([kept-log-readings-a
 On December 23, 2026 the status speed piece found a second cost these rules did not reach. `yoyo status` is a command that runs once and ends, so nothing it decodes is kept for its next call, and every call reads and decodes every run record the product has kept: 17,651 records, 125 MB, about 13 of the 32 processor seconds each call uses on this factory (through `Store.Recorded` in the run history, the weekly cost figures at `internal/cli/status.go` and the pricing listings). The director reads every factory's status once a minute, so this is most of what status costs and what keeps it near its ten seconds.
 
 The same piece then found that each call also decodes the whole saved tracker reading, about 93 MB and 1.9 processor seconds, the largest single cost left once the run records are read under rules 6 to 9. The status picture reads the long text of closed items today: the bug citations in `internal/readmodel/delivery.go` search a bug's title, description and notes; the epic joining check takes `TextDigest` in `internal/epicprogress/epicprogress.go` of a piece's title, description and acceptance criteria; the epic code gives the text of the piece a member was split from; and goal attribution reads item text. So leaving long text of closed items out of what status reads would change its answer.
+
+With the tracker summary built, the piece found the largest cost left is the document coverage reading: on every call it asks Git, once for each covered document, which commits since the document's last check changed its covered code (`changesSince` in `internal/doccoverage/git.go`). That is about 1.5 seconds in the process and about 6 seconds in Git processes, most of the 7 to 20 seconds of system time a call uses, and it keeps status at about 8 seconds at a load of 20 and near 10 at a load of 37. The answers are already kept within one call (`gitAnswers` in the same file), but not between calls.
 
 ## Decision
 
@@ -65,6 +67,12 @@ The follow-up also covers every other process that keeps these readings for its 
 10. A smaller summary of the saved tracker reading leaves out no field of any item, open or closed. It saves decoding, not content. Each item's short fields (its id, status, kind, priority, labels, dependencies and dates) are decoded on every call. Its long text (description, design, acceptance criteria and notes) is held undecoded, either in place or in a second file beside the summary, and is decoded only when a reader asks for that item's text. A reader that asks gets exactly the text the full reading holds.
 11. Each reader that needs long text asks for it by item, for the items it needs and no others: the bug citations only for bugs filed within the 48 hours after a merge the picture reports, the joining check only for the pieces it judges, and the text of the piece a member was split from only for that piece. Where the change finds a reader that needs every item's text on every call, it says so in its change and in a note on its work item, and the time that costs is in the timed run. The summary is made from the saved tracker reading and rebuilt when that reading's file changes, written whole under its own lock, and a summary that is missing, cut short, or in a format this build does not read is rebuilt and never trusted. It is a saved reading under rule 9, and rule 4 holds for it: status through the summary gives the same answer as status decoding the whole tracker reading.
 
+### The document coverage reading in a command that runs once
+
+12. What Git says about two commits never changes. The answers the document coverage reading gets from Git, which commits between two commits changed some paths (`ChangesSince`) and whether one commit is in another's history (`OnBranch`), may be kept between calls in one saved file beside the other saved readings, keyed by the full ids of both commits and the exact list of paths asked about. An answer is saved only where both are full commit ids and the repository holds both commits. Anything else, such as a branch name, a short id, or a commit the repository does not hold, is asked of Git on every call and never saved, because a commit missing today may be fetched tomorrow. A shallow checkout saves no answers.
+13. When the target branch has moved since the answers were saved, a saved answer about the old tip is carried to the new tip without asking Git only where both of these hold: the old tip is on the new tip's line of first parents (`FirstParents`), and one listing of the commits between the two tips, each compared against every one of its parents, shows that none of them changed any path the answer is about. That listing is one Git process for all documents, and its file names are matched against each answer's paths by the same rule the covers check uses (`artifact.CoverSpecificity`, with a folder matching every file below it). Every other answer is asked of Git as today. The saved file holds answers about one tip only, the newest, so it grows with the number of documents and never with history.
+14. Rule 4 holds: status through the saved answers gives the same answer as status asking Git for every document. The file is a saved reading under rule 9, written whole under its own lock by whichever reader finds it out of date, and a file that is missing, cut short, or in a format this build does not read is rebuilt from Git and never trusted.
+
 ## How rule 2 was built
 
 Rule 2 first said an ended run is kept as only its price and the fields the picture's lists read. The follow-up (yoyodyne-evor6) keeps instead the whole record less three long text fields (`shownOf` in `internal/runstate/keptreading.go`). That reading was accepted on December 14, 2026. The three fields are most of an ended record's bytes, so what is kept still grows with the runs in progress rather than with every run the product has had. Keeping every other field means no field the picture reads can be left out by mistake, which is what rule 4 needs. Choosing only the fields the lists read would save little more and would have to be kept in step with every change to the picture.
@@ -80,6 +88,8 @@ Rule 2 first said an ended run is kept as only its price and the fields the pict
 - **Showing only recent history in `yoyo status`.** It would change the answer, which rule 4 refuses.
 - **A list of fields closed tracker items may drop from the summary.** The readers named under "What was found" read closed items' text today, so any such list changes the answer, and it would have to be kept in step with every change to the picture, for the reason rule 2's first wording was set aside.
 - **Leaving out closed items older than some age.** It changes the answer, which rule 4 refuses, and a bug citation, or the piece a member was split from, can be an item of any age.
+- **One listing of history from the oldest last checked commit, matched against every document in the process, in place of each document's own question to Git.** When Git lists history for some paths it leaves out commits on side lines a merge brought in where the merge did not change those paths, so matching every listed commit's files in the process can count commits Git does not, and the answer would change. Rule 13 uses such a listing only to show that nothing changed, where the answer is the same either way.
+- **Saving each document's standing and refreshing it after some time.** A standing saved by time can be out of date after a landing, which changes the answer; one keyed by commits cannot be.
 
 ## How it is checked
 
@@ -93,3 +103,7 @@ Rule 2 first said an ended run is kept as only its price and the fields the pict
 - A saved copy that is missing, cut short or in another format is rebuilt, and the answer is the same as with no copy.
 - With many closed items carrying long text, `yoyo status --json` through the tracker summary gives the same answer as one decoding the whole tracker reading, including a bug citation in a closed bug's notes and a member split from a closed piece, and decodes long text only for the items its readers asked for.
 - A tracker summary that is missing, cut short, in another format, or older than the tracker reading is rebuilt, and the answer is the same as with no summary.
+- A second `yoyo status --json` with no landing between the two calls starts no Git process for any document's covered code, and gives the same document standings as the first.
+- After a landing that changed one document's covered code, the next call asks Git again only about the documents whose paths the landing touched, and every standing equals what asking Git for every document gives. The test repository holds a merge whose second parent changed covered code, a merge whose first parent is not the old tip, and a covers pattern.
+- An answer about a commit the repository does not hold is not saved, and once the commit is fetched the next call answers from Git.
+- A saved answers file that is missing, cut short or in another format is rebuilt, and the answer is the same as with no file.
