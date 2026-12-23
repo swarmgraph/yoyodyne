@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/triagedecision.go
-checked_at: 6d0c22c57ea738b489a3ea70e2b55dae3a91aa73
+checked_at: 26e8f856d838668f997c35db439e82eaea914e01
 built: proposed
 parent: stopped-runs-design
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T13:03:16.906383Z
-    reason: 'Settles the developer''s report 245e0bcc on the publication-decisions piece (yoyodyne-ifd.428.99.4.3): point 2 drops a run once its merge is confirmed, while point 3 froze two orchestrator tests that still count that run''s decided stop. The count of decided entries is shown to readers and is not work any harness step does, so it gives way, in those two tests only; every assertion about work stays unchanged.'
+    at: 2026-12-23T14:22:43.203747Z
+    reason: 'Settles the developer''s report eb20d385 on yoyodyne-ifd.428.99.4.3: a role''s decision in the old logs, made after the harness''s closure of a run since settled for good, is no longer read once the run leaves the index. Section 7 now says that is accepted and why, and that no test may expect otherwise. The matching wording of rule 22 in the stopped-runs part follows in the part''s next revision.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-23T13:03:16.906383Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6749, for document-6749.1 under the automatic approval policy
+    at: 2026-12-23T14:22:43.203747Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6766, for document-6766.1 under the automatic approval policy
 ---
 # Stopped-run decisions
 
@@ -121,6 +121,15 @@ Rejected (December 23, 2026, from the developer's report 245e0bcc on the same pi
 ## 7. The last small step
 
 Once nothing is read from the old stop lines and decisions of runs with a run record, the reading of them stops (point 3 of retiring the two logs). It is below the size floor for a work item, so the development manager places it in this slice or the next piece.
+
+**A later decision in the old logs about a run settled for good is not read** (December 23, 2026, from the developer's report eb20d385 on yoyodyne-ifd.428.99.4.3). Until that reading stops, a role's decision kept in the old logs and made after the harness's closure on the run's record is read over that closure only while the run index still names the run. Once the run is settled for good under section 6, point 2, it leaves the index, and nothing reads such a decision again. That is accepted, not mended, for two reasons:
+
+- Every way a run is settled for good is the harness's closure of work that has already ended: a merge confirmed, the change landed by the merge queue, the item found closed, or a stop settled after a stall the harness continued. A decision made after that has nothing left to act on. A repair or rerun carried out on it would be refused as no longer applying.
+- Only decisions written to the old logs in the stretch between the build that moved the harness's closures onto run records and the build that moved the development manager's decisions there can be affected. No new decision can fall into the gap.
+
+Reading those decisions back would mean reading every run's record, which the narrowing of section 6 exists to stop. It could also bring back a stop nobody can act on. No test expects such a decision to put a settled run back on the list. When the reading of the old logs stops, the comments in `internal/runstate/stopdecisionrecord.go` that say a later role decision is read over the harness's closure (the closing of entries, and `laterRoleDecision`) are reworded in the same change, to say this holds only while the index names the run.
+
+Rejected: putting a run back in the index when the old logs hold a role decision later than its closure, because finding one means reading the logs for every run settled for good on every pass; and carrying such a decision out, because the work it answers has already ended.
 
 ## Tests this slice names
 
