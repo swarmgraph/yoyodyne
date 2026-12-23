@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -29,6 +31,29 @@ type Git struct {
 	Directory string
 	// Timeout bounds each command; zero takes DefaultGitTimeout.
 	Timeout time.Duration
+	// answers, where set, is what one reading already asked of the
+	// repository and was told (remembering).
+	answers *gitAnswers
+}
+
+// gitAnswers is what one reading asked Git and was told. A commit never
+// changes, so whether one descends from another, and which commits between
+// two changed some paths, are the same answer however often a reading asks:
+// the documents of one reading share a few last-checked commits, and asking
+// each again started two processes a document.
+type gitAnswers struct {
+	mu       sync.Mutex
+	onBranch map[[2]string]bool
+	changes  map[string][]Commit
+}
+
+// remembering is g keeping, for as long as it is used, what it is told, where
+// it does not already. A reading that ends lets it go.
+func (g Git) remembering() Git {
+	if g.answers == nil {
+		g.answers = &gitAnswers{onBranch: map[[2]string]bool{}, changes: map[string][]Commit{}}
+	}
+	return g
 }
 
 // Commit is one commit on the target branch that changed covered code.
@@ -141,6 +166,25 @@ func (g Git) patternExists(ctx context.Context, commit, pattern string) (bool, e
 // OnBranch reports whether commit is a commit this repository holds that head
 // descends from, which is what being on the target branch means here.
 func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
+	key := [2]string{commit, head}
+	if g.answers != nil {
+		g.answers.mu.Lock()
+		on, asked := g.answers.onBranch[key]
+		g.answers.mu.Unlock()
+		if asked {
+			return on, nil
+		}
+	}
+	on, err := g.onBranch(ctx, commit, head)
+	if err == nil && g.answers != nil {
+		g.answers.mu.Lock()
+		g.answers.onBranch[key] = on
+		g.answers.mu.Unlock()
+	}
+	return on, err
+}
+
+func (g Git) onBranch(ctx context.Context, commit, head string) (bool, error) {
 	if _, err := g.run(ctx, "cat-file", "-e", commit+"^{commit}"); err != nil {
 		return false, nil
 	}
@@ -169,6 +213,25 @@ func (g Git) Shallow(ctx context.Context) (bool, error) {
 // changed any of paths, newest first. A path may be a covers pattern
 // (pathspecs).
 func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) ([]Commit, error) {
+	key := from + "\x00" + to + "\x00" + strings.Join(paths, "\x00")
+	if g.answers != nil {
+		g.answers.mu.Lock()
+		changes, asked := g.answers.changes[key]
+		g.answers.mu.Unlock()
+		if asked {
+			return slices.Clone(changes), nil
+		}
+	}
+	changes, err := g.changesSince(ctx, from, to, paths)
+	if err == nil && g.answers != nil {
+		g.answers.mu.Lock()
+		g.answers.changes[key] = slices.Clone(changes)
+		g.answers.mu.Unlock()
+	}
+	return changes, err
+}
+
+func (g Git) changesSince(ctx context.Context, from, to string, paths []string) ([]Commit, error) {
 	args := append([]string{"log", "--format=%H %ct", from + ".." + to, "--"}, pathspecs(paths)...)
 	out, err := g.run(ctx, args...)
 	if err != nil {

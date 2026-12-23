@@ -19,9 +19,12 @@ package runstate
 // What two roles spent asking each other is money the harness spent, and a
 // total without it is short.
 //
-// It is read-only in the strongest sense: no lease is taken, nothing is
-// adopted, and nothing is written, so a stream another process is appending to
-// is read exactly as a finished one is. That is what lets an operator watch a
+// It is read-only towards the streams: no lease is taken, nothing is adopted,
+// and no record is written, so a stream another process is appending to is
+// read exactly as a finished one is. The one thing a spend report writes is
+// what it keeps of what it read, under the product's spend index
+// (streamspendindex.go, streamspendprogress.go), which the next report reads
+// instead of the logs and which can be deleted without losing anything. That is what lets an operator watch a
 // live run without the watching being an act on it.
 
 import (
@@ -509,6 +512,10 @@ type streamScan struct {
 	// and is empty where all of it could. The invocations above are the ones
 	// that could be read.
 	missing string
+	// unreadable and problem are how many lines of cost evidence could not be
+	// read and why the first could not, which is what missing says in words.
+	unreadable int
+	problem    string
 }
 
 // scanStreamLog reads an event log once. A log that is gone is empty rather than
@@ -624,6 +631,7 @@ func (r *streamScanner) read(line []byte) {
 func (r *streamScanner) done() streamScan {
 	scanned := r.scanned
 	scanned.missing = r.evidence.Missing()
+	scanned.unreadable, scanned.problem = r.evidence.Unreadable(), r.evidence.FirstProblem()
 	return scanned
 }
 
@@ -1028,9 +1036,11 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 				report.reachingDay(LocalDay(header.Earliest))
 			}
 			if window.outside(header) {
+				report.incomplete(entry, header.missing())
 				continue
 			}
 			if invocations, err := s.keptCalls(entry); err == nil {
+				report.incomplete(entry, header.missing())
 				report.take(spendByDay(stream, invocations))
 				report.roll(query.Since, func() []SpendRow {
 					return spendByDay(stream, invocationsFrom(invocations, query.Since))
@@ -1045,15 +1055,10 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 			return SpendReport{}, err
 		}
 		// A stream whose cost evidence could not all be read is reported
-		// incomplete, and is read again by the next report rather than kept:
-		// what is kept holds the calls and not what they were missing.
-		if scanned.missing != "" {
-			report.IncompleteStreams = append(report.IncompleteStreams, entry.id)
-			if report.IncompleteReason == "" {
-				report.IncompleteReason = fmt.Sprintf("%s %s: %s", entry.kind, entry.id, scanned.missing)
-			}
-		}
-		if keepable(stream) && scanned.missing == "" {
+		// incomplete, and is kept with how much it is missing, so the next
+		// report names it the same way.
+		report.incomplete(entry, scanned.missing)
+		if keepable(stream) {
 			if header, err := s.keep(entry, stream, scanned); err == nil {
 				kept.Streams[keptStreamKey(entry.kind, entry.id)] = header
 				keptChanged = true
@@ -1087,6 +1092,18 @@ func (s *StreamStore) Spend(query SpendQuery) (SpendReport, error) {
 	sort.Slice(report.Rows, byMoment(report.Rows))
 	sort.Slice(report.Rolling, byMoment(report.Rolling))
 	return report, nil
+}
+
+// incomplete names a stream whose cost evidence could not all be read, missing
+// saying what it is missing, and does nothing where missing is empty.
+func (r *SpendReport) incomplete(entry streamEntry, missing string) {
+	if missing == "" {
+		return
+	}
+	r.IncompleteStreams = append(r.IncompleteStreams, entry.id)
+	if r.IncompleteReason == "" {
+		r.IncompleteReason = fmt.Sprintf("%s %s: %s", entry.kind, entry.id, missing)
+	}
 }
 
 // roll keeps the rows a rolling window holds, where the query named a moment to

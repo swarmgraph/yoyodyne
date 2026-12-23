@@ -369,6 +369,10 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// A run whose process is gone is settled before anything is read, so the
 	// listing below reads it as what it now is rather than as running.
 	processGone, processGoneFailure := settleRunsWithNoProcess(ctx, *configPath, store, time.Now())
+	// From here the records are only read, so the history, the summaries of
+	// what each run left, and the weekly cost figures share one listing of
+	// them rather than listing every record once each.
+	store = store.OneReading()
 	query := runstate.RunQuery{
 		WorkItemID: workItemID,
 		FailedOnly: *failedOnly,

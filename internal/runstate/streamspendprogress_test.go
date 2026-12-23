@@ -183,3 +183,66 @@ func logSize(t *testing.T, path string) int64 {
 	}
 	return info.Size()
 }
+
+// A log holding a line that may say what a call cost and cannot be read is
+// still read on from where the last report stopped, and still said to be a
+// floor, with the same count and reason a read from the start gives.
+func TestStreamStoreReadsOnFromAnIncompleteLog(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	_, conversations, _ := streamStores(t, root)
+	store := newStreamStore(t, root)
+	current := testConversation(t)
+	if err := conversations.Save(current); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	id := current.ConversationID
+	today := time.Date(2026, 8, 23, 12, 0, 0, 0, time.Local)
+	padConversationLog(t, conversations, id, today.AddDate(0, 0, -3))
+	appendRaw(t, conversationLogPath(t, conversations, id), `{"type":"`+string(execution.EventRunCompleted)+`","payload":{"model_usage":[1]}}`+"\n")
+	appendConversationEvent(t, conversations, id, 100, execution.EventRunCompleted, today, invocationPayload(1.5, 10, 20, 30, 40))
+	query := SpendQuery{Now: today}
+	first := mustSpend(t, store, query)
+	if len(first.IncompleteStreams) != 1 {
+		t.Fatalf("report = %+v, want the conversation named incomplete", first)
+	}
+	kept := readProgress(t, store, id)
+	if kept.Unreadable != 1 || kept.Problem == "" {
+		t.Fatalf("kept progress counts %d unreadable line(s) for %q, want the one", kept.Unreadable, kept.Problem)
+	}
+
+	appendConversationEvent(t, conversations, id, 101, execution.EventRunCompleted, today, invocationPayload(4.0, 1, 2, 3, 4))
+	want := spendFromStart(t, store, query)
+	restoreProgress(t, store, id, kept)
+	if got := mustSpend(t, store, query); !reflect.DeepEqual(got, want) {
+		t.Fatalf("report read on from an incomplete log's progress = %+v, want %+v", got, want)
+	}
+}
+
+// A finished stream whose log holds a line that may say what a call cost and
+// cannot be read is kept with how many such lines there are, so the next
+// report reads what was kept and still names it as a floor, in the same words.
+func TestStreamStoreKeepsAFinishedIncompleteStream(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	_, conversations, _ := streamStores(t, root)
+	store := newStreamStore(t, root)
+	id := mustConversationID(t)
+	today := time.Date(2026, 8, 23, 12, 0, 0, 0, time.Local)
+	appendConversationEvent(t, conversations, id, 1, execution.EventRunCompleted, today, invocationPayload(1.5, 10, 20, 30, 40))
+	appendRaw(t, conversationLogPath(t, conversations, id), `{"type":"`+string(execution.EventRunCompleted)+`","payload":{"model_usage":[1]}}`+"\n")
+	query := SpendQuery{Now: today}
+	first := mustSpend(t, store, query)
+	header, kept := store.keptSpend().Streams[keptStreamKey(StreamConversation, id)]
+	if !kept || header.Unreadable != 1 || len(first.IncompleteStreams) != 1 {
+		t.Fatalf("kept %v with %d unreadable line(s), report %+v; want the ended conversation kept as missing one line", kept, header.Unreadable, first)
+	}
+	if got := mustSpend(t, store, query); !reflect.DeepEqual(got, first) {
+		t.Fatalf("report from what was kept = %+v, want %+v", got, first)
+	}
+	if outside := mustSpend(t, store, SpendQuery{Days: 1, Now: today.AddDate(0, 0, 10)}); len(outside.IncompleteStreams) != 1 || outside.IncompleteReason != first.IncompleteReason {
+		t.Fatalf("report over a window the stream spent nothing in = %+v, want it still named incomplete as %q", outside, first.IncompleteReason)
+	}
+}

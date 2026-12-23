@@ -146,16 +146,21 @@ so the page and the terminal cannot disagree about a number; at
 the run records `yoyo status` derives each run's outcome from; and at
 `/api/spend`, what the harness spent over the last twenty-four hours and the
 last seven local days, with a line for each of the last thirty local days,
-priced by the same reading `yoyo status --spend 30` prints. That third reading
-reads the event log of every stream still going, and of every stream that has
-finished since the last reading; what a finished stream spent is read from its
-log once and kept beside the logs, under `spend-index` in the product's state
-directory, so a later reading opens only the kept spend of the streams that
-spent inside the thirty days or the rolling day, and the rolling day and the
-days around it come off the same pass. The first reading after an upgrade still
-reads every log once, which is seconds of work, and the page asks for it once a
-minute rather than every ten seconds. The kept spend can be deleted at any
-time: the next reading reads the logs again and keeps it afresh.
+priced by the same reading `yoyo status --spend 30` prints. What a finished
+stream spent is read from its log once and kept beside the logs, under
+`spend-index` in the product's state directory, a log with lines whose cost
+could not be read included, with how many there were, so it is still shown as
+"at least"; a later reading opens only the kept spend of the streams that spent
+inside the thirty days or the rolling day, and the rolling day and the days
+around it come off the same pass. A conversation or side thread still going is
+read on from where the last reading stopped, which is kept there too, so only
+what it wrote since is read. The spend ledger's lines of the last five weeks,
+and every line charged to a branch review, are kept there as well
+(`spend-log.json`), and readings of the ledger's recent lines read on from
+them. The first reading after an upgrade still reads every log once, which can
+take tens of seconds on a large product, and the page asks for it once a minute
+rather than every ten seconds. The kept spend can be deleted at any time: the
+next reading reads the logs again and keeps it afresh.
 
 At `/api/accomplishment` it serves what the spend of the current week and the
 three before it accomplished — each role's passes by what they led to, each
