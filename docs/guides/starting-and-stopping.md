@@ -410,6 +410,22 @@ the `failures` the backoff and the five-in-two-minutes bound count — so a day
 of deploys never leaves a part degraded, and a part that dies on its own with
 no deploy behind it is still a death.
 
+**`yoyo update` asks the product to take up its newest build, and says how far
+it has got.** Since the product already moves onto a build installed over it
+by itself, the command records nothing, stops nothing, and builds or installs
+nothing: it reads the supervisor's record, and the binary the launch agent
+names, and says one of four things. *On the newest build* is every part that
+says which build it runs on it. *Moving* names what each part still waits on,
+such as the scheduler winding down. *Not moving while a release is being cut*
+is the supervisor holding its move until the cut has finished, as above. *Cannot
+move* is a product that is not running, with `yoyo start` as what starts it on
+the newest build, or one whose builds cannot be told. The last two exit with
+status 1, and `--json` gives the same as JSON. A part left down after failing
+repeatedly, or one that does not say which build it runs, is noted and holds
+nothing back. `yoyo director update` runs it in every factory on the machine at
+once and follows each
+([reading every factory](reading-every-factory.md#moving-every-factory-onto-its-newest-build-yoyo-director-update)).
+
 **The copy a deploy replaces is gone before its replacement starts.** A
 restart, whether into a deployed build or at a program manager's request, asks
 the part's current process to stop, waits for it to let go of its lease, and

@@ -1332,7 +1332,7 @@ func (p *Pass) takeUpWait() string {
 		}
 	}
 	if p.releasing != nil {
-		return fmt.Sprintf("once the release cut under way since %s has finished", runstate.LocalStamp(p.releasing.started))
+		return fmt.Sprintf("%s%s has finished", runstate.TakeUpWaitRelease, runstate.LocalStamp(p.releasing.started))
 	}
 	if p.released != nil {
 		// A finished cut not yet recorded would be lost from the pass log by a
