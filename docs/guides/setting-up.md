@@ -13,26 +13,26 @@ covers:
     - internal/beads/trackerserver.go
     - internal/supervise/trackerserver.go
     - internal/runstate/homemigrate.go
-checked_at: 4623f8889600829d92dfd079cac049f459b66805
+checked_at: 75556846ddf78f18bb445b3f1c90a8dfcfec30db
 built: built
 parent: supervisor
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T04:30:31Z
-    reason: moved out of docs/operations.md into the guides folder, the first piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+    at: 2026-12-23T19:39:53.013463Z
+    reason: The director setup guide item (yoyodyne-0h8pb) asks that the setting-up guide point to the new director guide, which landed on main by commit 75556846. This adds one paragraph at the end of the setup section saying this guide sets up one factory and linking to the director guide for several; the section's existing text is unchanged.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T20:02:40.185071Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5712, for document-5712.1 under the automatic approval policy
+    at: 2026-12-23T19:39:53.013463Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6819, for document-6819.1 under the automatic approval policy
 ---
 # Setting up, and checking the installation
 
-Part of: supervisor
+Part of: overview > supervisor
 
 This guide is for someone installing the product, or finding out why it cannot run work. It answers what `yoyo setup` does and that running it again is safe; what `yoyo doctor` looks at, how to read its findings, and which of them stop work; where the harness's own dolt and the tracker's server come from; which provider login the harness accepts; and where the harness keeps its state, how to move it, and how to move it into the machine home.
 
@@ -63,6 +63,12 @@ reports the same steps machine-readably, saying what is already true and what
 would still have to be done. `yoyo setup --yes --json` carries a walk out with
 nobody at the terminal, and leaves the keychain step, and only that step, to a
 walk somebody is watching.
+
+This sets up one factory: one harness working on one product. To run several
+factories on one Mac as a set, set each one up this way first, then follow
+[setting up the director](setting-up-the-director.md), which takes a new Mac
+from nothing installed to every factory on one page, and says how to check it
+and how to turn it off.
 
 ## Checking the installation
 
