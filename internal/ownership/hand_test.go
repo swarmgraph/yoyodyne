@@ -85,6 +85,12 @@ func TestARolesDecisionThatNeedsTheOperatorsHandKeepsTheRoleAsOwner(t *testing.T
 		if c.closedBy != "" && !strings.Contains(said, c.closedBy) {
 			t.Errorf("%s: says %q, want the item that ends the need", c.name, said)
 		}
+		if c.need.BySetting() && (hand.Setting == "" || hand.Ends == "") {
+			t.Errorf("%s: hand %+v does not carry the setting and what stops the wait", c.name, hand)
+		}
+		if !c.need.BySetting() && (hand.Setting != "" || hand.Ends != "") {
+			t.Errorf("%s: hand %+v names a setting for a capability the harness lacks", c.name, hand)
+		}
 		if c.need.BySetting() && (strings.Contains(said, "yoyodyne-") || !strings.Contains(said, "approval setting") || !strings.Contains(said, "changing that setting")) {
 			t.Errorf("%s: says %q, want the project's approval setting as the reason and no work item", c.name, said)
 		}

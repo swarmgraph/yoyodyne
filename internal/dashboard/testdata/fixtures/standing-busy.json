@@ -496,7 +496,9 @@
           "who": "operator",
           "need": "document-confirmation",
           "missing": "confirming a document written from a conversation without a person, because this project's approval setting for its kind asks for one",
-          "types": "yoyo agent chat architect --message \"approve document-412.1\""
+          "types": "yoyo agent chat architect --message \"approve document-412.1\"",
+          "setting": "this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator",
+          "ends": "changing that setting so the harness confirms such documents itself is what stops them waiting on you"
         }
       },
       "document_approval": {
@@ -910,8 +912,10 @@
         "ownership": {
           "capability": "yoyo agent chat \u003cagent\u003e --message \"approve \u003cdocument\u003e\" or --message \"decline \u003cdocument\u003e \u003creason\u003e\"",
           "hand": {
+            "ends": "changing that setting so the harness confirms such documents itself is what stops them waiting on you",
             "missing": "confirming a document written from a conversation without a person, because this project's approval setting for its kind asks for one",
             "need": "document-confirmation",
+            "setting": "this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator",
             "types": "yoyo agent chat architect --message \"approve document-412.1\"",
             "who": "operator"
           },

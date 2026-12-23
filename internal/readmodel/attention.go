@@ -453,7 +453,7 @@ func (a Attention) HandEnds() string {
 // the ownership design says, because nothing else would ever take it off his
 // line (orchestrator/missingcapability.go).
 func (a Attention) LacksClosingItem() bool {
-	return a.Ownership.NeedsHand() && a.Ownership.Hand.ClosedBy == "" && !a.Ownership.Hand.Need.BySetting()
+	return a.Ownership.NeedsHand() && a.Ownership.Hand.ClosedBy == "" && a.Ownership.Hand.Setting == ""
 }
 
 // HandKey identifies a role's decision that needs the operator's hand by the

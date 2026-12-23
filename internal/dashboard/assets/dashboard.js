@@ -1697,10 +1697,15 @@ var standingWarningAgeSeconds = 5 * 60;
     facts.appendChild(figureRow("Covers", String(problem.count)));
     facts.appendChild(figureRow("Cost so far", problemCostSays(problem.cost || {})));
     facts.appendChild(figureRow("Who acts next", saidWhose(entry)));
+    // A wait the project's own setting makes has no fix to admit: the read
+    // model's hand says what change to the setting stops it instead.
+    var settingHand = entry.ownership && entry.ownership.hand && entry.ownership.hand.setting ? entry.ownership.hand : null;
     var fix = el("div", "figure-row");
-    fix.appendChild(el("dt", null, "Fixed by"));
+    fix.appendChild(el("dt", null, settingHand ? "What stops the wait" : "Fixed by"));
     var fixedBy = el("dd");
-    if (problem.fixed_by) {
+    if (settingHand) {
+      fixedBy.textContent = settingHand.ends;
+    } else if (problem.fixed_by) {
       fixedBy.appendChild(itemOpener(problem.fixed_by, problem.fixed_by_says || itemName(problem.fixed_by, "")));
     } else {
       fixedBy.textContent = "none admitted yet";
@@ -2759,11 +2764,20 @@ var standingWarningAgeSeconds = 5 * 60;
     add("What that needs", answer.capability || "");
     // A role's decision that needs the operator's hand: what the harness
     // cannot yet do, what he types, and the item whose landing ends the need.
+    // A hand the project's own setting makes instead names that setting and
+    // the change to it that stops the wait, as the read model carries them,
+    // and no work item, because none would end it.
     if (needsHand(entry)) {
       add("Needs your hand", handSays(entry), "card-field-prose");
-      add("What the harness cannot yet do", answer.hand.missing, "card-field-prose");
-      add("What to type", answer.hand.types, "card-field-id");
-      add("Ends once this lands", entry.hand_ends || answer.hand.closed_by || "no work item is admitted yet", "card-field-prose");
+      if (answer.hand.setting) {
+        add("Why it waits on you", answer.hand.setting, "card-field-prose");
+        add("What to type", answer.hand.types, "card-field-id");
+        add("What stops the wait", answer.hand.ends, "card-field-prose");
+      } else {
+        add("What the harness cannot yet do", answer.hand.missing, "card-field-prose");
+        add("What to type", answer.hand.types, "card-field-id");
+        add("Ends once this lands", entry.hand_ends || answer.hand.closed_by || "no work item is admitted yet", "card-field-prose");
+      }
     }
     switch (entry.kind) {
       case "amendment":

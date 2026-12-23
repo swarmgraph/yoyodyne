@@ -70,7 +70,9 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   already confirms such a document by itself where the setting lets it: the
   entry says the setting asks for you, and changing the setting under
   `approvals` in `.yoyodyne/config.yaml` is what stops the wait, so it is not
-  told to the Lead Product Manager as a missing capability), and a document a role
+  told to the Lead Product Manager as a missing capability; on the dashboard
+  its card and its row in the Blocked list say *What stops the wait* where
+  other entries name the item that fixes them), and a document a role
   finished and the harness confirmed that waits only for a person to put it in
   a repository the harness cannot reach, such as a companion intent repository
   missing from its configured path (`document-placement`; no item is admitted
