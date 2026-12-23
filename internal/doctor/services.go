@@ -50,7 +50,7 @@ func (d *diagnosis) checkServices(ctx context.Context, resolved config.Resolved)
 		case config.ServiceSlack:
 			findings = append(findings, d.checkSlackService(ctx, productID))
 		case config.ServiceDashboard:
-			findings = append(findings, d.checkDashboardService(ctx, resolved, productID))
+			findings = append(findings, d.checkDashboardService(ctx, resolved, productID), dashboardServeFinding(resolved))
 		default:
 			// The scheduler and the maintenance pass need nothing beyond the
 			// configuration that already loaded: an agent to run and a repository
@@ -101,6 +101,16 @@ func (d *diagnosis) checkDashboardService(ctx context.Context, resolved config.R
 	const check = "service:dashboard"
 	entry := resolved.Config.Services.Dashboard
 	address := fmt.Sprintf("%s:%d", entry.Bind, entry.Port)
+	// Serving the one dashboard alone, the dashboard the supervisor starts
+	// neither reads nor needs the stored token, so a store without it is
+	// nothing to report (docs/designs/one-dashboard.md, section 5).
+	if entry.EffectiveServe() == config.DashboardServeMachine {
+		summary := "the dashboard service is on and serves the one dashboard alone, with no page of its own, so it needs no shared token"
+		if entry.Token != config.DashboardTokenGenerated {
+			summary = fmt.Sprintf("the dashboard service is on and serves the one dashboard alone, so it neither reads nor needs the token services.dashboard.token keeps in the %s", entry.Token)
+		}
+		return Finding{Check: check, Status: StatusOK, Summary: summary}
+	}
 	switch entry.Token {
 	case config.DashboardTokenKeychain:
 		return d.checkDashboardKeychainToken(ctx, resolved, productID, address)
@@ -204,5 +214,39 @@ func (d *diagnosis) checkDashboardFileToken(productID domain.ProductID, address 
 		Status:  StatusOK,
 		Summary: fmt.Sprintf("the dashboard service is on, at %s, and its token is stored", address),
 		Detail:  file,
+	}
+}
+
+// dashboardServeFinding says whom the factory's dashboard serves, and why:
+// the configuration's own choice, or the default, which is `machine` while
+// the director runs the one dashboard for this machine home and `own`
+// otherwise.
+func dashboardServeFinding(resolved config.Resolved) Finding {
+	const check = "service:dashboard:serve"
+	entry := resolved.Config.Services.Dashboard
+	serve := entry.EffectiveServe()
+	var whom string
+	switch serve {
+	case config.DashboardServeMachine:
+		whom = "the one dashboard alone, with no address of its own a browser is told"
+	case config.DashboardServeBoth:
+		whom = "its own page and the one dashboard"
+	default:
+		whom = "its own page alone"
+	}
+	var why string
+	switch {
+	case entry.ServeStated:
+		why = fmt.Sprintf("as services.dashboard.serve is %q in %s", serve, resolved.Path)
+	case entry.ServeTakenFromDirector():
+		why = "by default, because the director runs the one dashboard for this machine home; state services.dashboard.serve: own to keep its own page"
+	default:
+		why = "by default, because the director does not run the one dashboard for this machine home; `yoyo director start` starts it"
+	}
+	return Finding{
+		Check:   check,
+		Status:  StatusOK,
+		Summary: fmt.Sprintf("the dashboard serves %s (%s)", whom, serve),
+		Detail:  why,
 	}
 }

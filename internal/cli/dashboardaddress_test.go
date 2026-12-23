@@ -122,6 +122,30 @@ func TestDashboardAddressSaysWhyAFactoryServingItsOwnPageAloneIsNotServing(t *te
 	}
 }
 
+// An unstated serve is named as the default it is, and never as a choice the
+// project made: with no director it says the director does not run the one
+// dashboard, and with the director running it says machine is the default
+// and that the supervisor has not yet started a dashboard serving it.
+func TestDashboardAddressNamesAnUnstatedServeAsTheDefault(t *testing.T) {
+	t.Setenv(execution.AgentRoleVariable, "")
+	previous := config.OneDashboardRuns
+	t.Cleanup(func() { config.OneDashboardRuns = previous })
+	for _, tc := range []struct {
+		director bool
+		want     string
+	}{
+		{director: false, want: "services.dashboard.serve is not stated, and the director does not run the one dashboard for this machine home"},
+		{director: true, want: "services.dashboard.serve is not stated, so it is machine by default while the director runs the one dashboard"},
+	} {
+		config.OneDashboardRuns = func() bool { return tc.director }
+		configPath, _ := addressProject(t, "")
+		code, answer, stderr := runAddress(t, configPath)
+		if code != 0 || answer.Serving || !strings.Contains(answer.Why, tc.want) || strings.Contains(answer.Why, `serve is ""`) || strings.Contains(answer.Why, `serve is "own"`) {
+			t.Fatalf("director %t: %d %+v %s", tc.director, code, answer, stderr)
+		}
+	}
+}
+
 func TestDashboardAddressIsRefusedToARolesProcess(t *testing.T) {
 	t.Setenv(execution.AgentRoleVariable, string(domain.RoleDeveloper))
 	configPath, records := addressProject(t, "machine")

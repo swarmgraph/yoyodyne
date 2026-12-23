@@ -133,7 +133,7 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// supervisor starts serves the one dashboard: one started by hand is a
 	// person's own page, and two dashboards publishing one secret would leave
 	// the one dashboard holding the wrong one.
-	serve := resolved.Config.Services.Dashboard.Serves
+	serve := resolved.Config.Services.Dashboard.EffectiveServe()
 	if !supervised {
 		serve = config.DashboardServeOwn
 	}
@@ -159,7 +159,7 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// The token is read before anything is bound, so a store that does not hold
 	// it refuses at the terminal with the command that stores it rather than
 	// serving under a token nobody has.
-	source := resolved.Config.Services.Dashboard.Token
+	source := dashboardTokenSourceFor(resolved.Config.Services.Dashboard.Token, supervised, serve)
 	stores := dashboardTokenStores(stateRoot)
 	server, announcement, err := dashboardServer(ctx, source, productID, stores, reader)
 	if err != nil {
@@ -306,8 +306,11 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if machinePort > 0 {
 		fmt.Fprintf(stdout, "it serves the one dashboard on a loopback port no browser is told, answering only the secret it made at this start, which is in %s; `yoyo dashboard address --json` gives both\n", records.MachineSecretPath())
-	} else if resolved.Config.Services.Dashboard.Serves.ServesMachine() && !supervised {
-		fmt.Fprintf(stdout, "services.dashboard.serve is %q, and only the dashboard the product's supervisor starts serves the one dashboard; this one serves its own page alone\n", resolved.Config.Services.Dashboard.Serves)
+	} else if configured := resolved.Config.Services.Dashboard.EffectiveServe(); configured.ServesMachine() && !supervised {
+		fmt.Fprintf(stdout, "services.dashboard.serve is %q, and only the dashboard the product's supervisor starts serves the one dashboard; this one serves its own page alone\n", configured)
+	}
+	if source != resolved.Config.Services.Dashboard.Token {
+		fmt.Fprintf(stdout, "it serves the one dashboard alone, so it neither reads nor needs the token services.dashboard.token keeps in the %s\n", resolved.Config.Services.Dashboard.Token)
 	}
 	if supervised {
 		// Its output goes to a log, so it says where the token is and never what.
@@ -364,6 +367,21 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	fmt.Fprintln(stdout, "dashboard stopped")
 	return 0
+}
+
+// dashboardTokenSourceFor is where a dashboard's shared token comes from.
+// A dashboard the supervisor starts serving the one dashboard alone has no
+// page of its own and publishes no shared token, so nothing would use a
+// stored one: it neither reads nor requires the token services.dashboard.token
+// names, and makes one of its own that no request is ever asked for, so an
+// empty or missing store cannot stop it starting
+// (docs/designs/one-dashboard.md, section 5). Serving its own page, or both,
+// it reads the configured store exactly as it always has.
+func dashboardTokenSourceFor(configured config.DashboardTokenSource, supervised bool, serve config.DashboardServe) config.DashboardTokenSource {
+	if supervised && !serve.ServesOwn() {
+		return config.DashboardTokenGenerated
+	}
+	return configured
 }
 
 // publishDashboardToken writes a generated token to the token file, which is

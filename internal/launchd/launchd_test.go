@@ -236,3 +236,51 @@ func TestProgramArgumentsReadsWhatRenderWrote(t *testing.T) {
 		t.Fatal("something that is not a property list was read as one")
 	}
 }
+
+// The one dashboard's agent sits beside the watch's under a label of its own,
+// is restarted with `kickstart -k`, says which machine home it runs in, and is
+// removed with its property list.
+func TestTheOneDashboardsAgentSaysWhichHomeItRunsForAndIsRemoved(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	launchctl := &fakeLaunchctl{loaded: true}
+	agent := DirectorDashboardAgent(Controller{Runner: launchctl, UserHomeDir: func() (string, error) { return home, nil }, Getuid: func() int { return 501 }})
+	if agent.Label != DirectorDashboardLabel || agent.Path != filepath.Join(home, "Library", "LaunchAgents", "com.yoyodyne.director.dashboard.plist") {
+		t.Fatalf("agent = %q at %q", agent.Label, agent.Path)
+	}
+	if watch := DirectorAgent(Controller{UserHomeDir: func() (string, error) { return home, nil }}); watch.Path == agent.Path {
+		t.Fatal("the one dashboard's agent is the watch's")
+	}
+	if agent.RunsFor("/machine/home") {
+		t.Fatal("an agent that is not installed runs for a home")
+	}
+	machineHome := "/machine/home & co"
+	if err := agent.Install(Render(Spec{Label: agent.Label, Program: "/bin/yoyo", Args: []string{"director", "dashboard"}, WorkingDirectory: machineHome})); err != nil {
+		t.Fatal(err)
+	}
+	if !agent.RunsFor(machineHome) || agent.RunsFor("/another/home") || agent.RunsFor("") {
+		t.Fatalf("RunsFor did not tell %q from another home", machineHome)
+	}
+	if got := WorkingDirectory([]byte("<plist><dict><key>Label</key><string>x</string></dict></plist>")); got != "" {
+		t.Fatalf("a list naming no working directory reads %q", got)
+	}
+	if err := agent.Restart(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if last := launchctl.commands[len(launchctl.commands)-1]; last != "launchctl kickstart -k gui/501/com.yoyodyne.director.dashboard" {
+		t.Fatalf("restart ran %q", last)
+	}
+	if err := agent.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(agent.Path); !os.IsNotExist(err) {
+		t.Fatalf("the property list is still there: %v", err)
+	}
+	if err := agent.Remove(); err != nil {
+		t.Fatalf("removing an agent already removed = %v", err)
+	}
+	if agent.RunsFor(machineHome) {
+		t.Fatal("a removed agent still runs for its home")
+	}
+}

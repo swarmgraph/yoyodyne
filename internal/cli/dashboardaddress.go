@@ -120,13 +120,22 @@ func readDashboardAddress(records *runstate.DashboardStore, entry config.Dashboa
 	}
 	if latest == nil {
 		why := "no dashboard the product's supervisor started is serving it; `yoyo start` starts the product's, and `yoyo status` says how it stands"
+		// Whom it serves is the effective setting, the default included
+		// (config.DashboardService.EffectiveServe), so an unstated serve is
+		// never named as though the project had chosen it.
+		serve := entry.EffectiveServe()
 		switch {
-		case !entry.Serves.ServesMachine():
-			why = fmt.Sprintf("services.dashboard.serve is %q, so the dashboard serves its own page only; set it to %q or %q to serve the one dashboard", entry.Serves, config.DashboardServeMachine, config.DashboardServeBoth)
+		case !serve.ServesMachine() && entry.ServeStated:
+			why = fmt.Sprintf("services.dashboard.serve is %q, so the dashboard serves its own page only; set it to %q or %q to serve the one dashboard", serve, config.DashboardServeMachine, config.DashboardServeBoth)
+		case !serve.ServesMachine():
+			why = fmt.Sprintf("services.dashboard.serve is not stated, and the director does not run the one dashboard for this machine home, so the dashboard serves its own page only by default; `yoyo director start` starts the one dashboard, or set serve to %q or %q", config.DashboardServeMachine, config.DashboardServeBoth)
 		case err != nil:
 			why = "the dashboard's records could not be read: " + err.Error()
 		case len(started) > 0:
 			why = "the dashboard the supervisor started is a build or a start that does not serve the one dashboard; it serves it once the supervisor starts it again"
+		}
+		if entry.ServeTakenFromDirector() {
+			why += "; services.dashboard.serve is not stated, so it is machine by default while the director runs the one dashboard for this machine home"
 		}
 		return dashboardAddress{Why: why}
 	}

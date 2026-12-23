@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"os"
+	"runtime"
 
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/cli"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/shutdown"
 )
 
@@ -21,6 +23,11 @@ var version = "dev"
 func main() {
 	ctx, stop := shutdown.Answering(context.Background(), os.Stderr)
 	cli.KeepTrackerCalls(os.Args[1:])
+	// Whether the director runs the one dashboard decides a factory's
+	// services.dashboard.serve where the factory states none. It is read off
+	// this machine, so it is set here, for the executable, and never by a
+	// test, which loads every configuration as `own` unless it says otherwise.
+	config.OneDashboardRuns = func() bool { return cli.OneDashboardRuns(os.Getenv, os.UserHomeDir, runtime.GOOS) }
 	code := cli.RunContext(ctx, os.Args[1:], os.Stdout, os.Stderr, buildinfo.Resolve(version))
 	stop()
 	os.Exit(code)

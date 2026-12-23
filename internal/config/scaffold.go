@@ -802,7 +802,9 @@ func renderScaffoldServices(builder *strings.Builder, services Services) {
 # or cursor; the page reads it afresh, so a change needs no restart. serve is
 # whom it serves: its own page (own), only the one dashboard every factory on
 # this machine is shown through (machine), or both; the supervisor replaces
-# the dashboard to apply a change to it.
+# the dashboard to apply a change to it. Left out, as it is here, it is
+# machine while yoyo director start has the one dashboard running for this
+# machine home, and own otherwise; yoyo doctor says which this factory uses.
 #
 # The maintenance pass is the supervisor's own: every "every", it runs
 # yoyo reconcile, which settles what interrupted runs left behind and catches
@@ -834,7 +836,7 @@ services:
     token: %s
     hide_summary: %t
     editor: %s
-    serve: %s
+    # serve: own
   scheduler:
     enabled: %t
   maintenance:
@@ -856,7 +858,6 @@ services:
 		services.Dashboard.Token,
 		services.Dashboard.HideSummary,
 		services.Dashboard.Editor,
-		services.Dashboard.Serves,
 		services.Scheduler.Enabled,
 		services.Maintenance.Enabled,
 		renderScaffoldDuration(services.Maintenance.Every),

@@ -38,6 +38,10 @@ func TestScaffoldedProjectLoadsWithoutTheBundle(t *testing.T) {
 	derived := map[string]string{
 		"product.repository_id":        OriginDerived,
 		"triage.repair_grant_attempts": OriginDerivedRepairGrant,
+		// Left out on purpose: unstated, it follows whether the director runs
+		// the one dashboard on this machine (DashboardService.EffectiveServe),
+		// which a value written into the file would pin.
+		"services.dashboard.serve": OriginDefault,
 	}
 	for key, origin := range resolved.Origins {
 		want := resolved.Path
