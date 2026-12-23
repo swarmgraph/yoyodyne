@@ -41,9 +41,15 @@ import (
 	harnessbuild "github.com/mason-bryant/yoyodyne/internal/buildinfo"
 )
 
+// SavedRunRecordsName is the file name of the saved copy, beside the run
+// index. It is exported for internal/home/hometest, which leaves the copy out
+// of its search for a test's process number: the copy repeats every ended
+// run's record, with the process numbers of many past runs in it.
+const SavedRunRecordsName = ".ended-run-records.json"
+
 const (
 	savedRunRecordsVersion = 1
-	savedRunRecordsName    = ".ended-run-records.json"
+	savedRunRecordsName    = SavedRunRecordsName
 	savedRunRecordsLock    = ".ended-run-records.lock"
 	// maxSavedRunRecordsBytes bounds the copy. An ended record as the memo
 	// keeps it is about ten kilobytes, so this is room for about a hundred
