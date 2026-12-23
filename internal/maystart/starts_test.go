@@ -191,7 +191,7 @@ var starts = map[string]launch{
 	"internal/review/blockcalls.go Reviewer.handBackBlockCalls provider.Run":                            because(insideASession),
 	"internal/review/reviewer.go Reviewer.Review RunRequest{}":                                          because(insideASession),
 	"internal/review/reviewer.go Reviewer.Review provider.Run":                                          because(insideASession),
-	"internal/runrecover/recover.go Recoverer.Recover AdoptRun":                                         because("writes the development manager's request on a run; what then takes the run up asks under its own path"),
+	"internal/runrecover/recover.go Recoverer.RecoverFor AdoptRun":                                      because("writes the development manager's request on a run; what then takes the run up asks under its own path"),
 	"internal/runstate/exchange.go ExchangeStore.Hold TryLeasePath":                                     because("a lease on something other than a run"),
 	"internal/runstate/lease.go TryLeasePathNamingHolder TryLeasePath":                                  because("a lease on something other than a run"),
 	"internal/runstate/homemigrate.go HomeInFlight TryLeasePath":                                        because("looks whether a run is held, and starts nothing"),

@@ -7,14 +7,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runrecover"
 )
 
 // RunRecoverer carries out run.recover for this conversation's product.
-// runrecover.Recoverer is one.
+// runrecover.Recoverer is one. The requester names the conversation and turn, which
+// a request recorded as a decision on a stop keeps, as the triage action's
+// decisions do.
 type RunRecoverer interface {
-	Recover(ctx context.Context, by domain.AgentRole, request runrecover.Request) runrecover.Result
+	RecoverFor(ctx context.Context, requester runrecover.Requester, request runrecover.Request) runrecover.Result
 }
 
 // RecoveryRound is one round of run.recover requests a reply set off, and what
@@ -75,7 +76,7 @@ func (s *Session) performRecoveries(ctx context.Context, requests []runrecover.R
 			if s.options.RunRecoverer == nil {
 				return runrecover.Result{}, errors.New("no run.recover is wired to this conversation")
 			}
-			return s.options.RunRecoverer.Recover(ctx, s.state.Role, request), nil
+			return s.options.RunRecoverer.RecoverFor(ctx, runrecover.Requester{Role: s.state.Role, Conversation: s.state.ConversationID, Turn: s.state.Turns}, request), nil
 		}, func(result runrecover.Result) (int, bool, error) {
 			encoded, err := json.Marshal(result)
 			if err != nil {
