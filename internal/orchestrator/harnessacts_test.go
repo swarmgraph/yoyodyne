@@ -181,13 +181,18 @@ func TestTheHarnessContinuesAStopOutsideTheWorkOnceItsCauseClearsWhileSheIsUnava
 	}
 	h.usage = &harnessActsUsage{refusals: newHarnessActsHome(t).usage.refusals}
 
-	// Unavailable, the limit not reset: nothing yet, and the one act is kept.
+	// Unavailable, the limit not reset: the wait owned by her that keeps the
+	// stop listed, at once, and no second one on the next look.
 	h.unavailable = true
-	if taken, err := h.actor(t).Act(ctx); err != nil || len(taken) != 0 {
-		t.Fatalf("Act() before the reset = %#v, %v; want nothing", taken, err)
+	held, err := h.actor(t).Act(ctx)
+	if err != nil || len(held) != 1 || held[0].Act != runstate.HarnessKeepListed || held[0].Outcome != runrecover.Applied {
+		t.Fatalf("Act() before the reset = %#v, %v; want the hold owned by her", held, err)
 	}
-	if state := h.load(t); len(state.RecoveryRequests) != 0 {
-		t.Fatalf("requests = %#v, want none before the cause clears", state.RecoveryRequests)
+	if state := h.load(t); state.RecoveryHold == nil || state.RecoveryHold.Owner != domain.RoleDevelopmentManager {
+		t.Fatalf("hold = %#v, want one owned by the development manager", state.RecoveryHold)
+	}
+	if again, err := h.actor(t).Act(ctx); err != nil || len(again) != 0 {
+		t.Fatalf("Act() again before the reset = %#v, %v; want nothing more", again, err)
 	}
 
 	// The reset passes: one continue, recorded with the harness and the time.
@@ -204,6 +209,9 @@ func TestTheHarnessContinuesAStopOutsideTheWorkOnceItsCauseClearsWhileSheIsUnava
 	entry, found := state.RecoveryRequest(taken[0].Request)
 	if !found || entry.Harness == nil || !entry.Harness.Since.Equal(h.since) || entry.Harness.Verified == "" {
 		t.Fatalf("entry = %#v, want the harness named, the time she became unavailable and the check's answer", entry)
+	}
+	if state.RecoveryHold != nil {
+		t.Fatalf("hold = %#v, want the harness's continue to have cleared it", state.RecoveryHold)
 	}
 	if asked, outstanding := state.HarnessContinueOutstanding(); !outstanding || asked.ID != entry.ID {
 		t.Fatalf("HarnessContinueOutstanding() = %#v, %v; want the request outstanding", asked, outstanding)
@@ -319,8 +327,9 @@ func (h *harnessActsHome) checkFollowUp(check followup.Check, passed *time.Time)
 }
 
 // A stop whose cause has an environment check of its own is waited on while
-// that check is open, continued once it passed after the stop, and given the
-// hold owned by her at once where no check is recorded for it.
+// that check is open, kept listed by the hold owned by her at once, and
+// continued once the check passed after the stop; where no check is recorded
+// for it, it gets the hold and nothing more.
 func TestTheHarnessReadsAnEnvironmentStopsFollowUpCheck(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -329,8 +338,8 @@ func TestTheHarnessReadsAnEnvironmentStopsFollowUpCheck(t *testing.T) {
 	waiting := newHarnessActsHomeStopped(t, runstate.StopOutside)
 	waiting.unavailable = true
 	waiting.followUps.recorded = []followup.FollowUp{waiting.checkFollowUp(environment, nil)}
-	if taken, err := waiting.actor(t).Act(ctx); err != nil || len(taken) != 0 {
-		t.Fatalf("Act() with the check open = %#v, %v; want nothing yet", taken, err)
+	if taken, err := waiting.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessKeepListed {
+		t.Fatalf("Act() with the check open = %#v, %v; want the hold owned by her", taken, err)
 	}
 	passed := time.Now().UTC().Add(-time.Minute)
 	waiting.followUps.recorded = []followup.FollowUp{waiting.checkFollowUp(environment, &passed)}
@@ -376,5 +385,27 @@ func TestTheHarnessContinuesAnAccountStopOnlyOnAPassedProviderCheck(t *testing.T
 	passing.followUps.recorded = []followup.FollowUp{passing.checkFollowUp(provider, &after)}
 	if taken, err := passing.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessContinue || taken[0].Outcome != runrecover.Applied {
 		t.Fatalf("Act() once the provider check passed = %#v, %v; want one continue", taken, err)
+	}
+}
+
+// A stop the harness could continue gets the hold while its cause stands; if
+// she is available again before the cause clears, the harness takes no
+// further act, and the stop is hers.
+func TestTheHarnessTakesNoFurtherActOnceSheIsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h := newHarnessActsHome(t)
+	h.unavailable = true
+	if taken, err := h.actor(t).Act(ctx); err != nil || len(taken) != 1 || taken[0].Act != runstate.HarnessKeepListed {
+		t.Fatalf("Act() before the reset = %#v, %v; want the hold owned by her", taken, err)
+	}
+	h.unavailable = false
+	past := time.Now().UTC().Add(-time.Minute)
+	h.usage.refusals[0].ResetsAt = &past
+	if taken, err := h.actor(t).Act(ctx); err != nil || len(taken) != 0 {
+		t.Fatalf("Act() once she is back = %#v, %v; want nothing", taken, err)
+	}
+	if _, outstanding := h.load(t).HarnessContinueOutstanding(); outstanding {
+		t.Fatal("no continue is asked for once she is back")
 	}
 }

@@ -201,14 +201,6 @@ func (a HarnessActor) actOn(ctx context.Context, observation HarnessObservation,
 	} else if runstate.HarnessContinuable(state) == "" {
 		cause := a.Causes.Cleared(observation, state, now)
 		in.CauseCleared = cause.Cleared
-		// A stop whose cause something will look at again is left alone while
-		// the cause stands: its one act is kept for the continue, the stop stays
-		// on her list meanwhile, and the next pull looks again. One that nothing
-		// would show clearing goes on to the hold owned by her now
-		// (ChooseHarnessAct keeps a stop whose cause has not cleared listed).
-		if !cause.Cleared && cause.Pending {
-			return nil, nil
-		}
 	}
 	choice := runstate.ChooseHarnessAct(in)
 	if choice.Act == runstate.HarnessNoAct {
@@ -331,11 +323,11 @@ func harnessRequestID(runID string, stop runstate.RunStop, act runstate.HarnessA
 //   - a restart onto a new build, once the observation finds no copy of the
 //     harness on an old build.
 //
-// Where the cause has not cleared, it also says whether something will look at
-// it again: a usage limit still to reset, an outage the harness keeps probing,
-// an open follow-up check on the run, or a copy still to move onto the new
-// build. A stop with one of those is waited on, keeping the harness's one act
-// for the continue; a stop with none gets the hold owned by her at once.
+// Where the cause has not cleared, it says why. A stop whose cause has not
+// cleared gets the hold owned by
+// her at once, which is not the stop's one act (runstate.ChooseHarnessAct), so
+// the continue still follows on a later pull if the cause clears while she is
+// unavailable.
 type HarnessCauses struct {
 	UsageLimits interface {
 		List() ([]runstate.UsageLimitExhaustion, error)
@@ -354,9 +346,6 @@ type HarnessCauses struct {
 // CauseReading is what HarnessCauses found about one stop's cause.
 type CauseReading struct {
 	Cleared bool
-	// Pending says something will look at the cause again, so the stop is
-	// waited on rather than given the hold now.
-	Pending bool
 	Says    string
 }
 
@@ -383,7 +372,7 @@ func (c HarnessCauses) Cleared(observation HarnessObservation, state runstate.St
 		return c.checkPassed(state, stop, environmentCheck, "the stop's environment check is not recorded as passed since the stop")
 	case runstate.StopRedeploy:
 		if !observation.NewBuildRunning {
-			return CauseReading{Pending: true, Says: "a copy of the harness is still on an old build"}
+			return CauseReading{Says: "a copy of the harness is still on an old build"}
 		}
 		return CauseReading{Cleared: true}
 	}
@@ -403,7 +392,7 @@ func (c HarnessCauses) standing(now time.Time) (CauseReading, bool) {
 	}
 	for _, refusal := range refusals {
 		if refusal.WindowClosed(now, c.UnknownResetPause) {
-			return CauseReading{Pending: true, Says: "a usage limit the provider named has not reset yet"}, true
+			return CauseReading{Says: "a usage limit the provider named has not reset yet"}, true
 		}
 	}
 	outage, outaged, err := c.Outages.Standing()
@@ -411,7 +400,7 @@ func (c HarnessCauses) standing(now time.Time) (CauseReading, bool) {
 	case err != nil:
 		return CauseReading{Says: fmt.Sprintf("whether the provider answers could not be read: %v", err)}, true
 	case outaged:
-		return CauseReading{Pending: true, Says: strings.TrimSpace(outage.Says())}, true
+		return CauseReading{Says: strings.TrimSpace(outage.Says())}, true
 	}
 	return CauseReading{}, false
 }
@@ -447,7 +436,7 @@ func (c HarnessCauses) checkPassed(state runstate.State, stop runstate.RunStop, 
 		case recorded.Passed != nil && recorded.Passed.At.After(stop.StoppedAt):
 			return CauseReading{Cleared: true}
 		case recorded.State == followup.StateOpen:
-			reading = CauseReading{Pending: true, Says: "the stop's follow-up check has not passed yet"}
+			reading = CauseReading{Says: "the stop's follow-up check has not passed yet"}
 		}
 	}
 	return reading
