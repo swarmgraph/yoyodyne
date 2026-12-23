@@ -306,7 +306,14 @@ func (s State) StopDecisionOf(stop RunStop) (RecordedStopDecision, bool) {
 // An entry of the run that is about no stop, such as its unfinished
 // publication, is closed by her decision on the run's latest stop
 // (closedByRoleDecision).
+//
+// An entry of a document run is closed by her retry or retirement of the run,
+// recorded on its record, where that decision is bound to the publication the
+// entry is about (closedByDocumentDecision).
 func closedOnRunRecord(entry *triage.Entry, state State, productID domain.ProductID) {
+	if closedByDocumentDecision(entry, state, productID) {
+		return
+	}
 	// An entry about a stop is answered by a decision about that stop. Any other
 	// entry of the run, such as its unfinished publication, is settled on its
 	// own: by the publication, or by a decision of hers about the run.
@@ -354,6 +361,40 @@ func closedByRoleDecision(entry *triage.Entry, state State, productID domain.Pro
 		return
 	}
 	closeEntryBy(entry, decision, state, productID)
+}
+
+// closedByDocumentDecision closes an entry of a document run by the development
+// manager's retry or retirement of the run, where the decision is bound to the
+// publication the entry is dated from (State.DocumentDecisionSettles), and
+// reports whether the decision settles the entry. The entry is joined to the
+// decision by that date and not by its key, so the escalation the reviewer
+// raised on the same stop, which the record lists under a key of its own, is
+// settled with the stopped run's entry rather than coming back as undecided
+// (docs/designs/stopped-runs-decisions.md, section 6, point 3). A closure the
+// decision log already joined to the entry, which is the same decision written
+// there before, is left where it is; so is any later closure there that holds.
+func closedByDocumentDecision(entry *triage.Entry, state State, productID domain.ProductID) bool {
+	if state.Document == nil || state.DocumentDecision == nil || entry.Class == triage.ClassProductDecision {
+		return false
+	}
+	at := entry.RecordedAt
+	if entry.Stop != nil {
+		at = entry.Stop.StoppedAt
+	}
+	if !state.DocumentDecisionSettles(at) {
+		return false
+	}
+	if entry.Closed != nil && !entry.Closed.ClosedAt.Before(state.DocumentDecision.DecidedAt) && entry.Closed.Holds(entry.Closed.ClosedAt) {
+		return true
+	}
+	closed := state.DocumentDecision.closure()
+	closed.SchemaVersion = triage.ClosureSchemaVersion
+	closed.Key = entry.Key
+	closed.ProductID = productID
+	closed.RunID = state.RunID
+	closed.WorkItemID = state.WorkItemID
+	entry.Closed = &closed
+	return true
 }
 
 // closeEntryBy puts a decision kept on the run's record on the entry it closes.

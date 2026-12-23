@@ -95,6 +95,7 @@ func (d DocumentDecider) RetryDocument(ctx context.Context, runID string, decisi
 		return "", errors.New(refusal)
 	}
 	decision.DecidedAt = d.now()
+	decision.PublicationAt = publicationDecided(state, decision.DecidedAt)
 	fresh := state.Document.RetryOf(state.RunID, runstate.DocumentRetried{FromRun: state.RunID, Reason: decision.Reason, DecidedBy: decision.DecidedBy, DecidedAt: decision.DecidedAt})
 	if err := fresh.Validate(); err != nil {
 		return "", fmt.Errorf("the document run %s carries cannot be handed to a fresh run: %w", state.RunID, err)
@@ -205,6 +206,7 @@ func (d DocumentDecider) RetireDocument(ctx context.Context, runID string, decis
 	}
 	defer lease.Release()
 	decision.DecidedAt = d.now()
+	decision.PublicationAt = publicationDecided(state, decision.DecidedAt)
 	d.closeDecided(ctx, &state, &decision, retiredComment(state, decision))
 	if openDocumentPublication(state) {
 		return "", fmt.Errorf("pull request #%d of run %s was not closed, so the retirement was not recorded: %s", state.PullRequest.Number, state.RunID, decision.Problem)
@@ -296,6 +298,18 @@ func (d DocumentDecider) record(state runstate.State, decision runstate.Document
 		return fmt.Errorf("record the %q decision on run %s: %w", decision.Decision, state.RunID, err)
 	}
 	return nil
+}
+
+// publicationDecided is the date of the publication a decision made at a moment
+// answers, as the run's record dates it, and never later than the decision: the
+// decision is bound to it, so it settles that publication's entries on the list
+// and no later one (runstate.State.DocumentDecisionSettles).
+func publicationDecided(state runstate.State, decidedAt time.Time) time.Time {
+	at := runstate.DocumentPublicationAt(state)
+	if at.After(decidedAt) {
+		return decidedAt
+	}
+	return at
 }
 
 func (d DocumentDecider) now() time.Time {

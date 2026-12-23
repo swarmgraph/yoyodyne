@@ -158,6 +158,10 @@ func TestRetiringAStoppedDocumentPublicationClosesItsPullRequestAndRecordsWhy(t 
 	if stopped.DocumentDecision == nil || stopped.DocumentDecision.Decision != runstate.DocumentDecisionRetire || stopped.DocumentDecision.RetriedAs != "" || !strings.Contains(stopped.DocumentDecision.Reason, "newest copy") {
 		t.Fatalf("decision = %+v, want the retirement and its reason", stopped.DocumentDecision)
 	}
+	// It is bound to the publication it answers, dated as her list dated it.
+	if at := stopped.DocumentDecision.PublicationAt; at.IsZero() || !at.Equal(runstate.DocumentPublicationAt(last)) || !stopped.DocumentDecisionSettles(at) || stopped.DocumentDecisionSettles(at.Add(time.Second)) {
+		t.Fatalf("decision bound to %s, want the publication's own date %s, settling it and nothing later", at, runstate.DocumentPublicationAt(last))
+	}
 	closed := forge.ClosedRequests()
 	if len(closed) != 1 || closed[0].Number != 1173 || !strings.Contains(closed[0].Comment, "retired") || !strings.Contains(closed[0].Comment, "newest copy") {
 		t.Fatalf("closed = %+v, want #1173 closed with the reason", closed)
