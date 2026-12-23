@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T22:19:36.269905Z
-    reason: 'Report 0fb5fa2c from the developer of piece 3 (yoyodyne-5lue8): a factory''s main page served at /factories/<name> without the last slash resolves its relative stylesheet, scripts and links one folder too high. Section 2 now says the one dashboard sends that address on to /factories/<name>/ itself, never forwarding it, and that forwarding (build piece 5) carries the test, so the build of piece 5 cannot miss it.'
+    at: 2026-12-23T03:01:25.09279Z
+    reason: Report 781378ac from the developer of piece 4 (yoyodyne-fj54z) asked which header carries the person's name and what Host forwarding sends. Section 3 now names X-Yoyodyne-Person, says forwarding strips any browser copy, and says Host is sent as 127.0.0.1:<port> so the factory's own address check holds.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-22T22:19:36.269905Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6630, for document-6630.1 under the automatic approval policy
+    at: 2026-12-23T03:01:25.09279Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6652, for document-6652.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -68,6 +68,13 @@ The operator signs in to the one dashboard with a token of its own, under the sa
 - **A person's own token** is bound in `director/config.yaml` under `dashboard.people`, by name, kept in the keychain or the services folder and never in the configuration. For now only the operator may be bound, as in each factory.
 
 **An act goes to the factory it is about, and is checked and recorded there.** When the operator approves, declines or asks from a factory's page, the request is forwarded to that factory's dashboard whole, with the name of the person whose own token the one dashboard accepted, in a header only the forwarding sets. The factory's dashboard trusts that name only on a request carrying its own secret, and then checks it against its own operators settings and grants exactly as it checks a person's own token today: a person not bound in that factory is refused there, a decision already taken is refused there, and the act is carried out by the factory's own code and recorded on the factory's own records, naming the person, the `dashboard` namespace and that it came through the one dashboard. The one dashboard decides nothing, takes no act of its own, and keeps no record of acts.
+
+**The headers forwarding sets.** These are fixed here so the forwarding (build piece 5) and the factory's side of it are built to the same names:
+
+- **The person's name** goes in the header `X-Yoyodyne-Person`. Forwarding removes any header of that name the browser sent before it adds its own, so no browser can set it, and leaves it out entirely on a request made with the shared token. A factory's dashboard reads it only on a request whose Authorization header carries that factory's own secret; on any other request it ignores the header, and a request with the secret but no such header is treated as one with the shared token.
+- **Host** is sent as `127.0.0.1:<port>`, the loopback address and port the factory's dashboard listens on for the one dashboard, never the address the browser used. The factory's dashboard keeps its own check that Host names the address it listens on, so the check passes for the one dashboard and still refuses every other name.
+
+The tests for both belong to the forwarding piece: a forwarded request arrives with `X-Yoyodyne-Person` set to the accepted person and Host set to `127.0.0.1:<port>`; a browser's own `X-Yoyodyne-Person` never reaches the factory; and a factory refuses an act whose header names a person on a request without its secret.
 
 A request with the shared token reaches each factory with no person's name, so every act it asks for is refused by the factory, as today.
 
