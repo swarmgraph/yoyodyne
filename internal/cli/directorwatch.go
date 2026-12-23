@@ -185,11 +185,18 @@ func directorStart(ctx context.Context, args []string, stdout, stderr io.Writer)
 			fmt.Fprintf(stdout, "started the director's watch through its launch agent %s%s, logging to %s\n", agent.Label, startedAs(ctx, home, 0), log)
 		}
 		if dashboard := oneDashboardAgent(); dashboard != nil {
-			if err := installOneDashboard(ctx, dashboard, reader.Self, home); err != nil {
+			restarted, err := installOneDashboard(ctx, dashboard, reader.Self, home)
+			if err != nil {
 				fmt.Fprintf(stderr, "director start failed: the director's watch is running, and the one dashboard could not be started: %v\n", err)
 				return 1
 			}
+			if restarted {
+				fmt.Fprintf(stdout, "restarted the one dashboard on the same build through its launch agent %s, so it reads director/config.yaml as it is now, logging to %s; it has a new token, which `yoyo director dashboard token` prints and each open page asks for once\n", dashboard.Label, filepath.Join(home, director.DirectoryName, oneDashboardLogFile))
+				dashboardPeopleSaid(ctx, home, stdout, stderr)
+				return 0
+			}
 			fmt.Fprintf(stdout, "started the one dashboard from the same build through its launch agent %s, logging to %s; `yoyo director dashboard token` prints its token, and every factory here that does not state services.dashboard.serve now serves it alone\n", dashboard.Label, filepath.Join(home, director.DirectoryName, oneDashboardLogFile))
+			dashboardPeopleSaid(ctx, home, stdout, stderr)
 		}
 		return 0
 	}

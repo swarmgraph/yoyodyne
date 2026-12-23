@@ -70,10 +70,12 @@ type Server struct {
 	documents ReadDocuments
 	token     string
 	zone      *time.Location
-	// people is every person bound to a token of their own, and forward
-	// what reaches each factory's dashboard; both are fixed before Serve.
-	people  []Person
-	forward *forwarder
+	// people is every person bound to a token of their own, replaced whole
+	// whenever dashboard.people is read again (FollowPeople), and forward what
+	// reaches each factory's dashboard, fixed before Serve.
+	peopleLock sync.RWMutex
+	people     []Person
+	forward    *forwarder
 
 	listener net.Listener
 	hosts    map[string]bool
@@ -143,8 +145,21 @@ func New(read Read, documents ReadDocuments, token string, zone *time.Location) 
 	return &Server{read: read, documents: documents, token: token, zone: zone, base: context.Background()}, nil
 }
 
-// BindPeople fixes who has a token of their own. It is called before Serve.
-func (s *Server) BindPeople(people []Person) { s.people = append([]Person(nil), people...) }
+// BindPeople replaces, whole, who has a token of their own. It may be called
+// while the server serves; the next request is checked against the new set.
+func (s *Server) BindPeople(people []Person) {
+	bound := append([]Person(nil), people...)
+	s.peopleLock.Lock()
+	s.people = bound
+	s.peopleLock.Unlock()
+}
+
+// boundPeople is who has a token of their own now.
+func (s *Server) boundPeople() []Person {
+	s.peopleLock.RLock()
+	defer s.peopleLock.RUnlock()
+	return s.people
+}
 
 // Reach fixes how each factory's dashboard is found. It is called before
 // Serve; without it no factory's pages are forwarded.
@@ -275,7 +290,7 @@ func (s *Server) signIn(request *http.Request) (string, bool) {
 	presented := []byte(strings.TrimSpace(candidate))
 	signed := subtle.ConstantTimeCompare(presented, []byte(s.token)) == 1
 	person := ""
-	for _, each := range s.people {
+	for _, each := range s.boundPeople() {
 		if subtle.ConstantTimeCompare(presented, []byte(each.token)) == 1 {
 			person, signed = each.Name, true
 		}

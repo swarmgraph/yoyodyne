@@ -131,7 +131,7 @@ and paste it into the page. The one dashboard makes a new shared token every tim
        mason:
          token: keychain   # or: file
    ```
-4. Restart the one dashboard so it reads the binding, which it reads only as it starts: `yoyo director stop`, then `yoyo director start`. Running `yoyo director start` alone, on a build already running, does not restart it.
+4. Wait up to ten seconds: the one dashboard reads `dashboard.people` again every ten seconds while it runs, so the binding and the stored token take effect without a restart, in whichever order you write them. Running `yoyo director start` also restarts it and says whose own token it now accepts, such as `the one dashboard accepts mason's own token`, or, on standard error, why it does not.
 5. On the page, choose to use a different token and paste your own. The page then says who you are signed in as.
 
 A token that is too short, is the shared token, or cannot be read binds nobody, and the one dashboard says why in `director/dashboard.log` in the machine home, with the command that stores a missing keychain item. Your own token does not change when the one dashboard restarts.
@@ -168,7 +168,7 @@ dashboard:
 
 `leave_out`, `slack_webhook`, `model` and `dashboard.people` are the only keys this build takes; a later build may take more, and its own copy of this guide lists them. There is no setting for how hard the AI director thinks, and none for its tools. A key the build does not know makes the whole file refused. The watch goes on running, but every reading then fails and nothing is told to you, and `watch.log` says why each minute, so check the file after every change with `yoyo director status`, which reads it too and shows the error. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`.
 
-When a change takes effect depends on the key. The watch reads `leave_out` and `slack_webhook` afresh at every reading, once a minute. The AI director reads `model` afresh at every turn it takes. The one dashboard reads `dashboard.people` only as it starts, so after changing that run `yoyo director stop` and then `yoyo director start`.
+When a change takes effect depends on the key. The watch reads `leave_out` and `slack_webhook` afresh at every reading, once a minute. The AI director reads `model` afresh at every turn it takes. The one dashboard reads `dashboard.people` again every ten seconds while it runs, so a change to it needs no restart.
 
 The folder also holds what the director keeps for itself, none of which you edit: `alerts.json` (what the watch last told you about each factory), `watch.lease`, `watch.log` and `dashboard.log`, `changes/` for changes that span products, and the AI director's own records, `conversation.jsonl`, `turns.jsonl` and `calls.jsonl`.
 
