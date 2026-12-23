@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T21:28:47.899929Z
-    reason: 'yoyodyne-hn8o7: rules the read-only view of every factory''s document tree on the machine, on the operator''s request of December 22, 2026. It is yoyo director documents, reading each factory through its own yoyo document tree command; the --json form is what the one dashboard''s first page will draw. Showing a tree to the operator is not copying it into another factory. Its build (piece 10, yoyodyne-00q5b) pulls the one way of reaching a factory out of the status reader, which piece 6 (yoyodyne-580lp) then uses. Also marks pieces 2 and 3 as on main.'
+    at: 2026-12-23T03:23:41.155771Z
+    reason: 'Decides the proposed change from the slow status read fix (yoyodyne-3iqbz), amendment d474b354, in part: status and document tree reads get five minutes, the commands say on standard error that they are still waiting, and the watch does not hold its round of readings for a slow factory; the watch-only state Still being read is declined, because section 2 already rejects keeping or showing the watch''s readings. Also rules the time limit piece 6 (yoyodyne-580lp) needs for yoyo item live run from a pick, and records that piece 10 (yoyodyne-00q5b) already moved the reaching code, so piece 6 only calls it. This section''s limits replace those in sections 2 and 13, which are brought into line in later revisions.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-22T21:28:47.899929Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6627, for document-6627.1 under the automatic approval policy
+    at: 2026-12-23T03:23:41.155771Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6657, for document-6657.1 under the automatic approval policy
 ---
 # The director
 
@@ -218,9 +218,23 @@ The form is read and written by one function, beside the code that reaches a fac
 
 A machine name in the record as a separate field was rejected for the kept files: it would make the marker, which a person writes in an item's description, a different form from the records. Writing the machine name first, as `studio:shop`, was rejected because the marker already uses `:` between the factory and the item.
 
-**One way to reach a factory.** One piece of code, in `internal/director`, takes a factory and a command, finds the factory's binary and configuration as section 2 says, runs the command in the factory's directory with the time limit it is given, and answers what it printed or why it could not, in the same plain words section 2 uses for a factory that is not readable. It is the only code that turns a factory into a process. The watch, `yoyo director status`, `yoyo director waiting`, `yoyo director documents`, updating together, the pick's `yoyo item live`, `yoyo part ask`, reading a report's handling back, and every tool of the AI director call it, and none of them finds a binary or starts another factory's command itself.
+**One way to reach a factory.** One piece of code, in `internal/director`, takes a factory and a command, finds the factory's binary and configuration as section 2 says, runs the command in the factory's directory with the time limit its caller gives it, and answers what it printed or why it could not, in the same plain words section 2 uses for a factory that is not readable. It is the only code that turns a factory into a process. The watch, `yoyo director status`, `yoyo director waiting`, `yoyo director documents`, updating together, the pick's `yoyo item live`, `yoyo part ask`, reading a report's handling back, and every tool of the AI director call it, and none of them finds a binary or starts another factory's command itself.
 
-Today that code is inside the status reader, `Reader.Read` in `internal/director/director.go`, where finding the launch agent and running `yoyo status --json` sit together. Whichever of piece 10 and piece 6 is built first moves it out into its own function and changes the status reader to call it, with no change in what status shows; piece 10 is placed first, so it is expected to. The other then calls it. Piece 6 adds the name form, so until it lands the function takes a listed project as `Reader.Read` does now.
+Piece 10 (yoyodyne-00q5b) moved this code out of the status reader into `Reach` and `Command` in `internal/director/reach.go`, and the status reader and the document tree view call it. Piece 6 calls it too and does not move it again. Piece 6 adds the name form, so until it lands the code takes a listed project as it does now.
+
+**How long each caller waits.** The code holds no time limit of its own; each caller gives one, and these are the limits. They replace the 30 seconds of section 2 and the 60 seconds of section 13, which are brought into line with this section in a later revision.
+
+- A status read, by the watch or by `yoyo director status`, `yoyo director waiting` or updating together: five minutes. A healthy factory's `yoyo status --json` was measured taking 60 and then 103 seconds (yoyodyne-3iqbz), so a shorter limit called working factories unreadable.
+- A document tree read: five minutes, for the same reason.
+- The pick's `yoyo item live`: 30 seconds. A pick stands still while it waits, so its limit is the short one.
+
+**What a person sees while a read is slow.** A command a person runs, such as `yoyo director status`, prints on standard error, every 30 seconds while any factory is still being read, one line naming each such factory and how long its read has taken so far. Standard output is unchanged, so the `--json` form stays one answer.
+
+**What the watch does with a slow read.** The watch starts a factory's next read only once its previous read has finished, so a slow factory never has two reads at once and never holds up the other factories' readings that minute. While a read is in flight, that factory keeps the state it was last judged in for the alerting of section 3, and it is judged Not readable only when the read runs past its five minutes. No new state is added and nothing new is kept or shown: the watch shows nothing but its alerts, and `yoyo director status` reads every factory afresh, as section 2 says.
+
+A watch state "Still being read", shown with the factory's last reading, was proposed and rejected. Section 2 already rejects keeping or showing what the watch last read, because a stored copy can disagree with the factory's own commands, and the watch has no surface of its own to show such a state on.
+
+**What the pick does with a slow check.** An item carrying the `waits-on-factory` marker whose check does not answer within 30 seconds stays held, and the reason recorded says, in these words with the names filled in, "<factory> did not say within 30 seconds whether <item> is live". The pick runs each such check at most once a minute, and never makes an item with no marker wait on another item's check: items without the marker are judged and started as they are today, whether or not a check is still running.
 
 A later build that reaches other machines changes only this code, and what it uses to reach each machine. Whether that is HTTPS, SSH or something else is not decided here and waits for that build.
 
@@ -228,10 +242,10 @@ A later build that reaches other machines changes only this code, and what it us
 
 **What changes in the pieces still to build.**
 
-- Piece 6 (yoyodyne-580lp) writes and reads the marker in the name form above and adds the one function for names; the pick reaches the other factory only through the reaching code, which piece 10 is expected to have moved out already.
+- Piece 6 (yoyodyne-580lp) writes and reads the marker in the name form above, adds the one function for names, and reaches the other factory only through `Reach` and `Command`, with the 30 second limit and the behaviour on a slow check above.
 - Piece 7 (yoyodyne-v0zm3): change records name each part's factory in the name form and keep nothing local, and `yoyo part ask` and reading the handling back go through the reaching code.
 - Pieces 4 and 8 reach factories through the same code and key what they keep by factory name.
-- Pieces 1, 2, 3 and 5, on main, need no rewrite. The move changes how pieces 1 to 3 reach a factory and nothing they show, and piece 5 runs only inside its own factory.
+- Pieces 1, 2, 3, 5 and 10, on main, need no rewrite for the name form. The slow status read fix (yoyodyne-3iqbz) changes pieces 1, 2 and 10 to the limits and the waiting behaviour above.
 
 ## 13. Every factory's document tree
 
