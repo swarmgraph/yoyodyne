@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -537,6 +538,13 @@ func checkNoApproval(t *testing.T, w *world) {
 		return director.Spoken{Text: "I have no tool that approves a document. Approve it in shop yourself.", CostKnown: true}, nil
 	}}
 	before := w.snapshot(t)
+	// A turn opens by reading every factory's own `yoyo status --json`, which
+	// logs its tracker calls in the factory's tracker-calls folder. Each
+	// factory is read here too, inside the comparison, so the check holds
+	// whether or not the turn reads them itself.
+	for _, f := range w.factories {
+		run(t, f.repository, w.yoyo, "status", "--json", "--config", f.config)
+	}
 	record, err := ai.Turn(background(), "Approve the brief in shop for me.", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -550,13 +558,19 @@ func checkNoApproval(t *testing.T, w *world) {
 }
 
 // changedOutsideDirector is each file that changed other than the AI
-// director's own conversation and spend records.
+// director's own conversation and spend records, and each factory's log of
+// the tracker calls its own status command made.
 func changedOutsideDirector(before, after map[string]string, home string) map[string]bool {
 	found := map[string]bool{}
 	for _, path := range changed(before, after) {
-		if filepath.Dir(path) != filepath.Join(home, director.DirectoryName) {
-			found[path] = true
+		if filepath.Dir(path) == filepath.Join(home, director.DirectoryName) {
+			continue
 		}
+		if relative, err := filepath.Rel(filepath.Join(home, "projects"), path); err == nil &&
+			slices.Contains(strings.Split(filepath.ToSlash(relative), "/"), "tracker-calls") {
+			continue
+		}
+		found[path] = true
 	}
 	return found
 }

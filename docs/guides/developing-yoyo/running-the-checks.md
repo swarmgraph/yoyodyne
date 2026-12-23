@@ -401,8 +401,15 @@ machine. It runs on macOS only, because the director reads a factory's binary
 from its launch agent only there, and exits non-zero when any check fails. Run
 any other way, the Go test skips, so `make test` keeps it compiling without
 running it. It stays out of `check` because it takes about half a minute and
-vouches for the director only, and CI does not run it yet. Its last recorded
-result was thirteen checks passed.
+vouches for the director only, and CI does not run it yet. Its check of the AI
+director reads every factory's own `yoyo status --json` before comparing the
+files, as a turn reads them when it opens, and leaves out of the comparison
+only each factory's `tracker-calls` folder, where that command logs its tracker
+calls. Its last recorded result, at 13:06 PST on December 23, 2026, on main at
+commit 75556846 with this validation added, was thirteen checks passed and none
+failed; the change that has every AI director turn read the factories first
+(yoyodyne-f2krl) was not yet on main, so its reads were the ones this check
+makes itself.
 
 ## What a document landing runs: `make doccheck`
 
