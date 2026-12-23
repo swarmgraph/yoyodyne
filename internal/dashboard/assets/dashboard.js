@@ -3062,7 +3062,9 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         add("Commit", unpublished.commit, "card-field-id");
         add("Pushed", named(unpublished.pushed_at) ? moment(unpublished.pushed_at) : "not known");
-        add("Release workflow", unpublished.run ? unpublished.run.status + (unpublished.run.conclusion ? ", " + unpublished.run.conclusion : "") + ", attempt " + String(unpublished.run.attempt || 0) : "no run on GitHub");
+        // How the release run ended is said in plain words by the entry's own
+        // sentence, under What above; GitHub's stored codes are not shown.
+        add("Release workflow", unpublished.run ? "attempt " + String(unpublished.run.attempt || 0) : "no run on GitHub");
         add("Install script gives", unpublished.install_gives || "no published release");
         if (unpublished.asked) {
           add("The harness", unpublished.asked + (named(unpublished.asked_at) ? " at " + moment(unpublished.asked_at) : ""), "card-field-prose");
