@@ -8,34 +8,36 @@ covers:
     - internal/runstate/keptreading.go
     - internal/runstate/keptlogs.go
     - internal/readmodel/keptstanding.go
-checked_at: dc2fb8e25531f39e106ddd3744955525ae8c227a
-built: built
+checked_at: 22b160091736df8381ce5e0c3e0dcd3a4541ad52
+built: partly built
 parent: dashboard
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T14:46:54.591449Z
-    reason: 'yoyodyne-evor6: the reviewer asked whether the build''s reading of rule 2 is acceptable. It is: an ended run is kept less the three long text fields no part of the status picture reads, and every other field is kept, which bounds memory by the runs in progress and cannot change the picture. Rule 2 now says that, the record is marked built, and it covers the two files the build changed.'
+    at: 2026-12-23T09:58:37.668671Z
+    reason: 'The developer''s and the reviewer''s reports on the status speed piece (yoyodyne-wy1zt) found that every yoyo status call decodes all 17,651 run records, about 13 of its 32 processor seconds. Adds rules 6 to 9: a reading over a period chooses records through the run index by when they ended, and a reading over all history reads a saved copy of ended records on disk, both giving the same answer. Rules 1 to 5 are unchanged; marked partly built because rules 6 to 9 are not built yet.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-14T14:46:54.591449Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6023, for document-6023.1 under the automatic approval policy
+    at: 2026-12-23T09:58:37.668671Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6736, for document-6736.1 under the automatic approval policy
 ---
 # What the dashboard keeps of run records and logs is limited by the runs still in progress, not by age or size
 
 Part of: overview > dashboard
 
-Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below.
+Decided on December 13, 2026 by the architect, from the reviewer's note on the fix that makes rebuilding the dashboard's status picture cheap (yoyodyne-y5ses). Read from main at commit 7f675f84 and from that fix's change at commit a1310b7c. Rule 2 was restated on December 14, 2026, when the follow-up that builds these rules (yoyodyne-evor6) was reviewed: see "How rule 2 was built" below. Rules 6 to 9, on a command that runs once, such as `yoyo status`, were added on December 23, 2026, from the developer's and the reviewer's reports on the status speed piece (yoyodyne-wy1zt), read from main at commit 22b16009.
 
 ## What was found
 
 The fix keeps, between the dashboard's builds of the status picture, every run record it decoded (`RecordMemo` in `internal/runstate/keptreading.go`), the price of every run of every named epic, and the decoded sweep log and cost log (`KeptReadings` in `internal/readmodel/keptstanding.go`). Each is kept while its file is unchanged, and nothing else limits it. The reviewer puts it at about 450 to 600 MB on the operator's machine, and it grows with every run the product has had, not with the work in progress.
 
 The ruling that limits saved readings of conversation logs ([kept-log-readings-are-bounded](kept-log-readings-are-bounded.md)) covers only conversation logs, so it says nothing about these.
+
+On December 23, 2026 the status speed piece found a second cost these rules did not reach. `yoyo status` is a command that runs once and ends, so nothing it decodes is kept for its next call, and every call reads and decodes every run record the product has kept: 17,651 records, 125 MB, about 13 of the 32 processor seconds each call uses on this factory (through `Store.Recorded` in the run history, the weekly cost figures at `internal/cli/status.go` and the pricing listings). The director reads every factory's status once a minute, so this is most of what status costs and what keeps it near its ten seconds.
 
 ## Decision
 
@@ -49,6 +51,13 @@ The fix lands as it is: a dashboard that keeps a core busy all day and shows a p
 
 The follow-up also covers every other process that keeps these readings for its whole life, under the same rules.
 
+### A command that runs once
+
+6. A reading in a command that runs once, such as `yoyo status`, whose answer covers a period, such as the weekly cost figures' count of changes landed this week, chooses its records through the run index (`internal/runstate/runindex.go`) by when each run ended, which the index already holds, and decodes only those, together with every run the index gives no end for. It never decodes every record to answer a question about one week.
+7. A reading that needs every ended run, such as a total over all history, reads a saved copy of the ended records on disk instead of decoding the records. The copy is one file beside the run index, holding for each ended run its file's stamp and its record less the long text rule 2 leaves out. A record whose stamp still matches is taken from the copy; any other is decoded from its own file and the copy is brought up to date. The copy is written whole under its own lock, by whichever reader finds it out of date, so an interrupted write leaves the earlier copy. A copy that is missing, cut short, or written in a format this build does not read is rebuilt from the records and never trusted.
+8. Rule 4 holds for both: a command answering through the index or the copy gives the same answer as one that decodes every record. The copy only saves decoding; every answer is still about the records, and a run still in progress is always decoded from its own file.
+9. The copy is a saved reading and nothing else. Nothing waits on it and nothing is owed through it, so it adds no waiting record and [the waiting records invariant](invariants/new-waiting-records-need-a-ruling.md) asks nothing of it; deleting it costs one slow call. History is never removed to make it smaller.
+
 ## How rule 2 was built
 
 Rule 2 first said an ended run is kept as only its price and the fields the picture's lists read. The follow-up (yoyodyne-evor6) keeps instead the whole record less three long text fields (`shownOf` in `internal/runstate/keptreading.go`). That reading was accepted on December 14, 2026. The three fields are most of an ended record's bytes, so what is kept still grows with the runs in progress rather than with every run the product has had. Keeping every other field means no field the picture reads can be left out by mistake, which is what rule 4 needs. Choosing only the fields the lists read would save little more and would have to be kept in step with every change to the picture.
@@ -59,6 +68,9 @@ Rule 2 first said an ended run is kept as only its price and the fields the pict
 - **Limiting the number of kept records.** The same problem as a size limit: every record is read on every build.
 - **Keeping nothing.** The dashboard would decode eight thousand run records every ten seconds again.
 - **Keeping only the fields the picture's lists read.** Rule 2's first wording, set aside for the reason under "How rule 2 was built".
+- **Having `yoyo status` ask the running dashboard for its kept reading.** Status would then depend on another process being up, and a status that cannot answer while the dashboard is down is the wrong way round: status is how the operator and the director learn that something is down.
+- **Widening the run index to carry every field status reads.** The index is the small file every scheduler pass and reservation reads; putting prices and landed changes in it would make every one of those reads larger to save one command's work, and the index would have to change with every change to the status picture.
+- **Showing only recent history in `yoyo status`.** It would change the answer, which rule 4 refuses.
 
 ## How it is checked
 
@@ -67,3 +79,6 @@ Rule 2 first said an ended run is kept as only its price and the fields the pict
 - A test over a cost log and a sweep log grown by appending gives the same totals as reading them whole.
 - The line in rule 5 is written at most once an hour.
 - The run index reads each record it indexes from the run store, never through the kept records.
+- With many ended runs, a second `yoyo status --json` decodes only the runs in progress and the records whose files changed, and gives the same answer as one that decodes every record.
+- The weekly figures, read through the index, equal the same figures read from every record, including for a run the index gives no end for.
+- A saved copy that is missing, cut short or in another format is rebuilt, and the answer is the same as with no copy.
