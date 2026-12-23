@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T04:11:31.918879Z
-    reason: 'Section 12 has landed and sets five minutes for a status read. This brings section 2 into line: the 30 seconds becomes five minutes, with a pointer to section 12 for each caller''s limit and for what happens while a read is slow, and the claim that reading afresh costs a few seconds is corrected to the one to two minutes measured under the slow status read fix (yoyodyne-3iqbz). Nothing else in the section changes.'
+    at: 2026-12-23T05:10:47.439179Z
+    reason: Brings section 13's time limit for a document tree read into line with section 12, which replaced the 60 seconds with five minutes after a healthy factory's commands were measured taking 60 and then 103 seconds under the slow status read fix (yoyodyne-3iqbz). Only the time-limit sentence changes, plus a pointer to what a person sees while a read is slow.
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-23T04:11:31.918879Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6666, for document-6666.1 under the automatic approval policy
+    at: 2026-12-23T05:10:47.439179Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6667, for document-6667.1 under the automatic approval policy
 ---
 # The director
 
@@ -255,10 +255,10 @@ This section answers the item asking for one read-only view of every factory's d
 
 The one dashboard that serves every factory on the machine has its own design, and its first page draws this view from the same reading the `--json` form carries, so the view is never built somewhere it later moves from. The command comes first because it needs no answer to the questions only that design settles: which port, how the operator signs in, and how an act reaches the right factory.
 
-**How each tree is read.** Through the one way of reaching a factory (section 12): the factory's own `yoyo document tree` (with `--json` for the JSON form), run with its own binary and configuration path, from its own directory, at most four factories at once. Each read has a time limit of 60 seconds, twice a status read's, because the tree check reads the history folder from Git. The command reads every factory each time it runs; the watch does not read trees, and nothing is kept.
+**How each tree is read.** Through the one way of reaching a factory (section 12): the factory's own `yoyo document tree` (with `--json` for the JSON form), run with its own binary and configuration path, from its own directory, at most four factories at once. Each read has a time limit of five minutes, the same as a status read's, as section 12 says: a healthy factory's commands were measured taking more than a minute (yoyodyne-3iqbz), and the tree check also reads the history folder from Git. While any tree is still being read, the command prints on standard error what section 12 says a person sees while a read is slow, and its standard output is unchanged. The command reads every factory each time it runs; the watch does not read trees, and nothing is kept.
 
 - A factory that cannot be reached, for any reason section 2 gives, is shown with that reason and nothing more.
-- A factory whose command fails, times out or prints something that is not JSON in the `--json` form is shown with the error in plain words, and the others still show. A factory whose build has no `document tree` command fails this way, and the error says so.
+- A factory whose command fails, runs past its five minutes or prints something that is not JSON in the `--json` form is shown with the error in plain words, and the others still show. A factory whose build has no `document tree` command fails this way, and the error says so.
 - A factory bound to no repository has no documents to show and says so in those words.
 
 **Why it does not break the rule against copying.** Section 10 says the director never copies one factory's documents into another, and this view copies nothing into anything: each tree is printed to the operator's own terminal, and is written to no file, handed to no factory, and given to no AI session. He owns every factory and can read each tree in each factory's own dashboard today; this puts them on one screen.

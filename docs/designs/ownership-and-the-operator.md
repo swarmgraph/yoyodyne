@@ -10,21 +10,21 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 927ec92bf1bc94df35e3bef250c3bc9ec96b79ae
+checked_at: d58c524a8906709e424cd4b0be51ff92d455661c
 parent: ownership
 status: active
-revision: 24
+revision: 25
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T04:08:08.192467Z
-    reason: 'The amendment-listing change (yoyodyne-ifd.430.102) is on main at 927ec92b, but nothing outside tests records a landing, so approved changes never leave the list. This section now says how much of it is built: point 3 partly, points 1 and 2 not at all. It also records the one-time repair of past approvals, ruled the same way in the architect-loop design. The rule itself is unchanged.'
+    at: 2026-12-23T05:12:21.944991Z
+    reason: 'Reports bbcc6630 and 586d6457: the fix for the waiting-document note (yoyodyne-ifd.436.28) makes a document waiting on its approval setting name the setting and what stops the wait, with no work item and no missing-capability warning. This section still named yoyodyne-ifd.433.21 and said every hand names an item. It now says what the fix builds, and rules that the head stops calling every entry a missing capability.'
 approved:
     policy: approvals.designs
-    revision: 24
+    revision: 25
     by: harness
-    at: 2026-12-22T04:08:08.192467Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6592, for document-6592.1 under the automatic approval policy
+    at: 2026-12-23T05:12:21.944991Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6681, for document-6681.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -407,16 +407,16 @@ stored name exactly, as the operating rules require.
 
 ## A role's decision that needs the operator's hand
 
-Some remedies are a role's to decide, but the harness cannot yet perform them
-for that role. Such an entry keeps the role as its owner and carries `hand`:
-the operator, the capability that is missing, what the operator types, and the
-item that closes the gap. It never sets the owner to the operator. The
-registry carries a hand for these three cases, and for no other:
+Some remedies are a role's to decide, but the harness cannot carry them out for that role: either it lacks the capability, or the project's own configuration asks for a person. Such an entry keeps the role as its owner and carries `hand`: the operator, what the operator types, and either the item that closes the gap or the setting that makes the wait. It never sets the owner to the operator. The registry carries a hand for these three cases, and for no other:
 
 - **Applying operational configuration**, which waits on configuration
   applied through a run (yoyodyne-ifd.434.8).
-- **Committing a document written from a conversation** where its kind's
-  approval policy is not automatic (yoyodyne-ifd.433.21).
+- **Committing a document written from a conversation** where this project's
+  approval setting for its kind, under `approvals` in `.yoyodyne/config.yaml`,
+  asks for a person. The harness already confirms such a document by itself
+  where the setting lets it, so no work item ends this case: the hand names the
+  setting, and says that changing it so the harness confirms such documents
+  itself is what stops them waiting on the operator (yoyodyne-ifd.436.28).
 - **Deciding a proposed change whose owning role holds no capability to
   decide it.** The owning role decides; the operator types its decision with
   `yoyo amendment approve` or `yoyo amendment decline`.
@@ -430,11 +430,14 @@ and refuses a raise that would take the item past ten in all
 (yoyodyne-ifd.432.25.13). The waiting entry for such a raise names her as the
 one deciding and carries no hand.
 
-A hand names the item that ends the need for it. Where no item is admitted
-yet, the hand says so, and the entry is also shown to the Lead Product Manager
-as a missing capability, which she admits a defect for as the escalation
-ladder below requires. Adding a case to this list is an amendment to this
-section, never a code change on its own.
+A hand for a capability the harness lacks names the item that ends the need
+for it. Where no item is admitted yet, the hand says so, and the entry is also
+shown to the Lead Product Manager as a missing capability, which she admits a
+defect for as the escalation ladder below requires. A hand that the project's
+approval setting makes names no item and is not shown to her as a missing
+capability, because no change to the harness would end it; only changing the
+setting does. Adding a case to this list is an amendment to this section, never
+a code change on its own.
 
 Two roles may record a hand themselves rather than the registry deriving it:
 the Lead Product Manager when she handles a report, and the development
@@ -448,8 +451,14 @@ The needs-a-human line prints two heads from this:
 
 - **Yours to decide**: entries the operator owns, each with its reason.
 - **A role's decision that needs your hand**: entries carrying `hand`, each
-  naming the role that decided, what to type, and the item that ends the need.
-  They are counted as a harness defect, not as the operator's queue.
+  naming the role that decided and what to type, and then either the item that
+  ends the need or, for a document waiting on its approval setting, the setting
+  and that changing it stops the wait. They are counted apart from the
+  operator's own queue. The head says these are decisions that are not his to
+  make, and does not call every entry under it a missing capability of the
+  harness, because a wait made by the approval setting is not one; the words
+  the head prints today, "each the harness's missing capability rather than
+  yours to decide", are to drop "each the harness's missing capability".
 
 ## The escalation ladder
 

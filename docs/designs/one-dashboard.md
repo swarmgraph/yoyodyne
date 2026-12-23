@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T04:15:44.216109Z
-    reason: 'Report db05b28c on the director''s one dashboard work (fj54z): under serve: machine no shared token is published, but the supervisor''s readiness check (internal/cli/dashboardchild.go confirm) needs one, so such a factory could never be confirmed started. Rules that readiness uses the one dashboard secret under machine, with the rejected alternatives, and places it in build piece 4.'
+    at: 2026-12-23T05:17:39.339945Z
+    reason: The developer on the forwarding piece (yoyodyne-kv61i) asked how the bar reaches a factory's page when forwarding never changes the answer. Rules that the factory's own page script draws the bar from the one dashboard's existing view reading, and places that change in piece 5.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-23T04:15:44.216109Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6670, for document-6670.1 under the automatic approval policy
+    at: 2026-12-23T05:17:39.339945Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6688, for document-6688.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -47,7 +47,13 @@ This keeps the operator's suggestion of a menu at the top of the home page, and 
 
 **The document trees page.** The first page the item asks for. It shows every factory's document tree, drawn from `yoyo director documents --json` (section 13 of the director design), read when the page opens and again every five minutes while it is open. Each factory's tree is drawn from that factory's own answer; a factory whose tree could not be read shows the reason. Opening one document goes to that factory's own page for it.
 
-**A factory's pages.** Every page a factory's own dashboard serves today, its main page, backlog, delivery, Design Documents and the page for one document, is shown as that factory draws it, under the address `/factories/<name>/`. The one dashboard changes nothing in it except the bar on top.
+**A factory's pages.** Every page a factory's own dashboard serves today, its main page, backlog, delivery, Design Documents and the page for one document, is shown as that factory draws it, under the address `/factories/<name>/`. The one dashboard changes nothing in it.
+
+**How the bar reaches a factory's page.** The factory's own page draws it. A factory's page served under `/factories/<name>/` knows it is (section 2), and its page script then asks the one dashboard, at the root of the same address, for the reading the one dashboard's own pages already use, `/api/view?page=` followed by the page's own address, sending the token it already holds in the Authorization header. That reading already answers for a factory's address, with the menu, each factory's state and which page is marked. The script draws the bar from it at the top of the page, and adds the factory's own build, which it knows itself (section 4). The request goes to the one dashboard and not the factory, because a factory's own readings sit under `/factories/<name>/` and nothing under the root's `/api/` is forwarded. Served on its own port, as under `own`, the page draws no bar. Where the reading fails, the page draws a bar saying in words that the menu could not be read, with the error, and the factory's page itself still works.
+
+This is a change in `internal/dashboard`'s page scripts, taken up by each factory on its next build, and it is built in build piece 5 (yoyodyne-kv61i) beside forwarding. A factory whose build is older than that change shows its pages without the bar; the operator reaches the menu by going back to All factories.
+
+Two other ways were rejected. Changing the forwarded page to put the bar in breaks the rule that the one dashboard never reads or changes the body of a forwarded answer, which keeps it from deciding anything about a factory's page and keeps it out of each factory's markup. Showing the bar only on the one dashboard's own pages loses the reason the bar is on every page: moving from one factory's page to another's without going home, and seeing a stuck factory without opening it. A frame around the factory's page is not possible, because each factory's page forbids being shown in a frame, and that rule stays.
 
 ## 2. Reaching a factory's own dashboard
 
