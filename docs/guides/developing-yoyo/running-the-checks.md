@@ -522,6 +522,14 @@ the built server, Playwright's results and any screenshot of a failure go to
 `$YOYODYNE_TEST_SCRATCH/dashboard-browser` where the harness sets that folder,
 and to a new temporary folder anywhere else.
 
+One file, `tests/onedashboard.spec.js`, opens the one dashboard's page
+(`internal/machinedash/assets`) rather than a factory's, and needs no sample:
+it serves the page's files from the checkout and answers its readings itself,
+so it can refuse a token or change the token it accepts as a restart would. It
+checks what the page says when it asks for a token on a first visit, after a
+token typed in is refused, and after a kept token stops working because the one
+dashboard restarted.
+
 The saved samples are short, and a list that never shortens looks fine with
 three rows, so the server also offers a `long` sample, built when it starts
 rather than saved (`internal/dashboard/fixtureserver/long.go`). It repeats the
@@ -641,7 +649,8 @@ having run none, or without saying how many ran, as a failure. It holds the
 one-process target alone to starting the tests with
 `DASHBOARD_BROWSER_ONE_PROCESS` set to 1, and holds
 `scripts/dashboard-browser.paths` to choosing the tests for a change to
-`internal/dashboard` or to the list itself and for nothing else.
+`internal/dashboard`, to the one dashboard's page under
+`internal/machinedash/assets`, or to the list itself, and for nothing else.
 
 **A developer may run them as one process, as its own evidence; the harness's
 run decides.** Chromium will not start normally inside the developer's

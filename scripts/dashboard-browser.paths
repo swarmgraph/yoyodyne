@@ -11,5 +11,7 @@
 # The dashboard: its page, its server, the sample data server the tests open,
 # its sample data, and the tests themselves.
 /internal/dashboard/
+# The one dashboard's page, whose sign-in the tests also open.
+/internal/machinedash/assets/
 # This list.
 /scripts/dashboard-browser.paths

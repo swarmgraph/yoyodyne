@@ -12,8 +12,8 @@ import (
 )
 
 // The dashboard browser tests' list chooses them for a change touching the
-// dashboard, its sample data server, its sample data or the tests, and for a
-// change to the list itself, and for nothing else.
+// dashboard, its sample data server, its sample data or the tests, the one
+// dashboard's page, and for a change to the list itself, and for nothing else.
 func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
 	t.Parallel()
 
@@ -32,6 +32,10 @@ func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
 		{changed: "internal/dashboard/testdata/fixtures/standing-busy.json", runs: true},
 		{changed: "internal/dashboard/browser/tests/ready.spec.js", runs: true},
 		{changed: "scripts/dashboard-browser.paths", runs: true},
+		{changed: "internal/machinedash/assets/machinedash.js", runs: true},
+		{changed: "internal/machinedash/assets/page.html", runs: true},
+		{changed: "internal/machinedash/server.go", runs: false},
+		{changed: "internal/machinedash/view.go", runs: false},
 		{changed: "internal/readmodel/standing.go", runs: false},
 		{changed: "internal/cli/status.go", runs: false},
 		{changed: "docs/developing-yoyo.md", runs: false},
