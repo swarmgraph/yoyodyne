@@ -332,7 +332,10 @@ func closedOnRunRecord(entry *triage.Entry, state State, productID domain.Produc
 	// A role's decision the log joined to the entry after the harness's own
 	// closure on the run's record was made is the later word, as it was when both
 	// were in the log: decisions written there before they moved onto run
-	// records are still read.
+	// records are still read. This holds only while the run index names the run:
+	// once the run is settled for good it leaves the index, the listing no longer
+	// reads it, and such a decision is not read again
+	// (docs/designs/stopped-runs-decisions.md, section 7).
 	if decision.Harness && entry.Closed != nil && isRoleWord(entry.Closed.Decision) && entry.Closed.ClosedAt.After(decision.DecidedAt) {
 		return
 	}
@@ -1053,7 +1056,11 @@ func undecidedRule(run State, counters TriageCounters) triage.Standing {
 // harness's closures are written to the run's record while the writers of
 // roles' decisions still write to the older records, so a role deciding after
 // the harness closed the stop is the later word, as it was when both were kept
-// in the older records.
+// in the older records. This holds only while the run index names the run:
+// once the run is settled for good it leaves the index, nothing reads it to
+// list, and such a decision is not read again; every way a run is settled for
+// good ends the work that decision would have answered
+// (docs/designs/stopped-runs-decisions.md, section 7).
 func laterRoleDecision(run State, stop RunStop, counters TriageCounters, closure RecordedStopDecision, logged triage.Closure, fromLog bool, at time.Time) (StandingStopDecision, bool) {
 	standing, found := standingInOlderRecords(run, stop, counters, logged, fromLog, at)
 	if !found || !isRoleWord(standing.Decision.Decision) || !standing.Decision.DecidedAt.After(closure.DecidedAt) {
