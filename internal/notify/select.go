@@ -1261,8 +1261,8 @@ func FromRecurringTaskFailing(failing RecurringTaskFailing, severity report.Seve
 // It is a warning for the reason the stall is. A run that ended badly is already
 // said in this thread and is nobody's surprise; a claim that outlived its run is
 // the harness having been quietly degraded — an item nothing would ever pull
-// again — and that is the one class of thing this surface takes to somebody
-// directly.
+// again — which is why it is shown at the top of the channel as well as in the
+// thread. It waits on nobody, so it is not sent to anybody directly.
 func FromReleasedClaim(released runstate.ReleasedClaim) (Notification, error) {
 	topic, err := topicForItem(released.WorkItemID)
 	if err != nil {

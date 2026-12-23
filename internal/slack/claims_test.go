@@ -36,10 +36,10 @@ func recordedRelease(at time.Time) runstate.ReleasedClaim {
 }
 
 // The night this exists for, from the reporting side: an item that sat claimed
-// with nothing working on it, the harness gave it back, and the operators are
-// told once — directly, because a channel is somewhere somebody chooses to look
-// and an overnight is not.
-func TestAReleasedClaimIsTakenToTheOperatorsOnce(t *testing.T) {
+// with nothing working on it, the harness gave it back, and the channel is told
+// once, at the top as well as in the item's thread. It is not sent to the
+// operators directly, because nothing in it waits on them.
+func TestAReleasedClaimIsSaidInTheChannelOnce(t *testing.T) {
 	t.Parallel()
 
 	harness := newTestHarness(t, time.Time{})
@@ -63,8 +63,11 @@ func TestAReleasedClaimIsTakenToTheOperatorsOnce(t *testing.T) {
 	if said == nil {
 		t.Fatalf("nothing was said about the released claim: %+v", batch.Deliveries)
 	}
-	if !said.Direct {
-		t.Fatal("the release was posted to the channel alone, want the operators told directly")
+	if said.Direct {
+		t.Fatal("the release was sent to the operators directly, want it in the channel alone: it waits on nobody")
+	}
+	if reach := said.Notification.Reach(); reach != notify.ReachChannel {
+		t.Fatalf("reach = %q, want the release shown at the top of the channel as well as in its thread", reach)
 	}
 	if said.Notification.Event.Severity != report.SeverityWarning {
 		t.Fatalf("severity = %q, want a degraded harness rather than a note", said.Notification.Event.Severity)
@@ -127,5 +130,58 @@ func TestASinkWithNoClaimLogSaysEverythingElse(t *testing.T) {
 	}
 	if _, carried := batch.Streams[claimStream]; carried {
 		t.Fatal("a feed with no claim log declared the stream, so its cursor would be kept for a log nobody reads")
+	}
+}
+
+// Neither kind of release waits on a person, so neither is sent to the
+// operators directly. A run the harness ended leaves an item pullable again; a
+// run whose process died without a word leaves one whose run is the
+// development manager's to decide. Both are said in the channel, and both say
+// the next move is nobody's.
+func TestNoReleasedClaimIsSentToTheOperatorsDirectly(t *testing.T) {
+	t.Parallel()
+
+	harness := newTestHarness(t, time.Time{})
+	claims := harness.readsReleasedClaims(t)
+	ended := recordedRelease(moment)
+	ended.Because = "its run run-264 ended at " + moment.Add(-time.Hour).UTC().Format(time.RFC3339) + " with the claim still standing"
+	killed := recordedRelease(moment.Add(time.Second))
+	killed.WorkItemID, killed.RunID = "yoyodyne-ifd.265", "run-265"
+	for _, released := range []runstate.ReleasedClaim{ended, killed} {
+		if err := claims.Append(released); err != nil {
+			t.Fatalf("Append() error = %v", err)
+		}
+	}
+
+	harness.now = moment.Add(time.Minute)
+	batch, err := harness.feed.Poll(t.Context(), harness.start())
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	said := 0
+	for _, delivery := range batch.Deliveries {
+		if delivery.Stream != claimStream || delivery.Silent() {
+			continue
+		}
+		said++
+		if delivery.Direct {
+			t.Fatalf("the release of %s was sent to the operators directly; it asks nothing of them", delivery.Notification.Topic.ID)
+		}
+		if delivery.Tag {
+			t.Fatalf("the release of %s tagged the operators; it asks nothing of them", delivery.Notification.Topic.ID)
+		}
+		if reach := delivery.Notification.Reach(); reach != notify.ReachChannel {
+			t.Fatalf("reach = %q, want the release still posted at the top of the channel", reach)
+		}
+		message, err := notify.Render(delivery.Notification.Topic, delivery.Notification.Speaker, delivery.Notification.Event)
+		if err != nil {
+			t.Fatalf("the release could not be said: %v", err)
+		}
+		if !strings.Contains(message.Body, "nobody's") {
+			t.Fatalf("the release does not say its next move is nobody's, which is why it is not sent directly:\n%s", message.Body)
+		}
+	}
+	if said != 2 {
+		t.Fatalf("said %d releases, want both", said)
 	}
 }

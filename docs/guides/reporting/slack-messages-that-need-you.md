@@ -148,23 +148,16 @@ state fitting neither class does not get one:
   harness having started nothing at all while work was ready, the provider
   holding every role with nothing configured to fail over to, a recurring task
   that has failed before its first turn for two hours (its critical message),
-  an item that
-  sat claimed with nothing working on it until the harness gave it back, the
-  brake having held intake (its trip, once), the brake's hold escalated to
+  the brake having held intake (its trip, once), the brake's hold escalated to
   the Lead Product Manager — by the development manager, or by the harness at
   the bound on its summons-and-probe loop, said to you once for the hold
   whichever it was — and
   **the line choosing
   nothing over ready work**, which is the one state that is
-  asked rather than reported and is below. The released claim is a fix rather
-  than a request, and it is still in this class:
-  the line was quietly degraded for as long as it stood, and a second run for an
-  item with nothing accounting for the first is the kind of thing a person has
-  to be able to read afterwards.
+  asked rather than reported and is below.
 - **Advisory-once** — a fact addressed to a person that speaks exactly once per
-  fact, never repeated and never urgent in presentation. Two states ship in it:
-  **a value the project's template has improved that this project never
-  edited**, and [**a finding that needs your hand**](#a-finding-that-needs-your-hand),
+  fact, never repeated and never urgent in presentation. One state ships in it:
+  [**a finding that needs your hand**](#a-finding-that-needs-your-hand),
   which is urgent in what it says and is still said exactly once, because
   `yoyo status` carries it from then on.
 
@@ -193,34 +186,14 @@ answered as one.
 [`docs/guides/slack/slack-steering.md`](../slack/slack-steering.md#deciding-a-stopped-line-from-a-direct-message)
 has the whole of it.
 
-The last of those is the comparison
-[`yoyo config drift`](../configuration/setup.md#extending-a-built-in-bundle)
-prints and `doctor` and `config validate` say as an aside — every one of which is
-a command somebody has to run. A harness left running for a fortnight runs none
-of them, so a fix the template has since made to a persona sits unheard while the
-project goes on without it. So the sink says the same thing: **one direct message
-per reading that finds something new**. A reading that finds one improvement
-names the setting, what this project holds, and what the template supplies now;
-a reading that finds several — the first one on a project many template
-revisions behind — says them together, how many and the first few by name, with
-`yoyo config drift` holding what each one was and is. That is the bound on the
-class: an operator joining a project a dozen revisions behind is sent one message
-they can read in a sitting, not a dozen. Nothing is adopted for you and nothing
-is waiting on you — the message says the move is nobody's, and it is an offer a
-project is entitled to decline forever.
-
-Once means once. Each improvement is marked in the sink's own durable cursors as
-it is sent — one mark per value, whether it was said alone or among several — so
-a restarted sink, a second sink, and every poll for the rest of the project's
-life stay silent about it, and a later reading that finds one more says that one
-alone. The mark names the value the template
-supplies rather than the setting alone, so a template that improves one setting
-again later is a second improvement and is said again; and a mark is dropped once
-its improvement is no longer offered — adopted, edited, or superseded — which
-keeps the record a statement of what stands rather than a list of everything ever
-said. The comparison itself is read once per `--heartbeat` rather than once per
-poll, so a sink polling every fifteen seconds reads the configuration hourly and
-not four times a minute.
+Two messages that may look as if they belong here are not sent to you
+directly, because neither waits on anybody: a value the project's template has
+improved that this project never edited, and a claim the harness gave back
+because nothing was working on it. Each is said once in the channel, where
+[reading the Slack channel](../slack/slack-channel.md#what-it-posts) describes
+it. The improvement is an offer you may decline forever, and the claim is one
+the harness has already put right; a direct message is kept for a step that
+waits on you.
 
 **Questions about an epic's scope** reach you directly only where something
 waits on your answer, and `yoyo status` lists each of those as waiting on you:
@@ -246,8 +219,7 @@ All of them need the `im:write` scope the checked-in manifest asks for, and the
 ask needs `im:history` and the `message.im` event beside it to read the reply.
 A workspace that refuses them costs the direct messages and nothing else: the
 provider's hold, the provider nobody is logged into or nobody
-can reach, the improvement, the released claim, each finding, and the stopped
-line are in the channel either way, and the stall is in the durable
+can reach, each finding, and the stopped line are in the channel either way, and the stall is in the durable
 record `yoyo status` reads back.
 
 ## Who each message waits on next
