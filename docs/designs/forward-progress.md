@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 37953b9445b4631656b595ccb076b5646df02149
+checked_at: 1a9d27e191ff313837bf7585a41792fa29901183
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 18
+revision: 19
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T20:02:39.686919Z
-    reason: 'Rules on the two questions the developer of yoyodyne-ifd.428.99.6.1 returned on December 23: how the harness continues a run that has ended, when the recovery tool''s continue refuses every ended run (DecisionsAccepted in internal/runstate/stopdecision.go at 37953b94), and which runs it may finish the merge of (finishMergeRefusal in the same file). Only this section changes.'
+    at: 2026-12-23T23:41:06.938152Z
+    reason: 'Rules on the question the reviewer of yoyodyne-ifd.428.99.6.1 raised on December 23: for a stop the harness could continue whose cause has not cleared yet, the wait that keeps the stop listed is recorded first and does not use up the one act allowed on a stop, and the continue follows if the cause clears while the development manager is still unavailable. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 19
     by: harness
-    at: 2026-12-23T20:02:39.686919Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6824, for document-6824.1 under the automatic approval policy
+    at: 2026-12-23T23:41:06.938152Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6849, for document-6849.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -243,7 +243,18 @@ While the development manager is unavailable, the harness takes these acts by fi
 2. **Release a hold whose follow-up check has passed,** as [follow-ups](follow-ups.md) already says. This is the hold re-check (yoyodyne-ifd.432.25.19), and it runs whether or not the development manager is available.
 3. **Finish a merge** by step 8 of stopped run recovery, only for a run the recovery tool's decision to finish a merge already accepts (`finishMergeRefusal` in `internal/runstate/stopdecision.go`): a run that has ended whose change was approved and stopped short of its promotion, or one whose merge the forge accepted and then dropped. No other kind of run is added. The harness reads the target branch in the observation the act is bound to. Where the commit is there, it confirms the merge and completes the steps after it. Where the commit is not there, it never promotes the change or sends it to the forge again; it takes no further act and records a wait that keeps the stop listed for her. A run recorded as merged whose commit is not on the target branch is not finished by the harness: it reaches the development manager through the sweep that finds such runs.
 4. **Release what a finished run with no worker still holds:** its developer slot, the item's claim or its file reservations, by the release action in fresh factory health.
-5. **Record a wait that keeps the stop listed** on every other stop that reaches her list. Its follow-up names her, and its check is that the stop has left the list, which happens only when she decides it. So the stop is on her list with its deadlines the moment she is back.
+5. **Record a wait that keeps the stop listed** on every other stop that reaches her list. Its follow-up names her, and its check is that the stop has left the list, which happens when she decides it, or when the harness continues the run under act 1 as the next paragraph says. So the stop is on her list with its deadlines the moment she is back.
+
+**A stop act 1 could continue, whose cause has not cleared.** Such a stop gets both acts, in this order:
+
+- The harness records the wait that keeps the stop listed at once, as act 5 says, so the stop has its deadlines from the start.
+- While that wait stands and the development manager is still unavailable, the harness checks the cause again on each maintenance pass, with the check act 1 names for that kind of stop.
+- Once that check passes, the harness continues the run under act 1, within the bounds below. The run resuming takes the stop off her list, and that is what answers the wait.
+- Where the cause has not cleared when she is available again, the harness takes no further act on the stop. It is hers to decide, with its wait, like any other stop on her list.
+
+Recording a wait that keeps the stop listed changes nothing about the run, so it is not the one act the bounds allow on a stop; the continue is. The same holds wherever this point says the harness takes no act and records such a wait.
+
+Two other orders were rejected. Taking no act at all on such a stop leaves it with no deadlines while she is away, so if the cause never clears nothing brings it back to anyone. Counting the wait as the stop's one act means a usage limit that resets an hour later is never continued, which is the idle factory this point exists to end.
 
 The harness never, on its own:
 
