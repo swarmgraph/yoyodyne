@@ -269,7 +269,7 @@ func (s *Store) CheckStopDecision(request StopDecisionRequest) (State, error) {
 	} else if request.Binding != nil {
 		return state, StopNotRecordedError{RunID: state.RunID, Binding: *request.Binding}
 	}
-	accepted, refused := s.decisionsAccepted(state, nil)
+	accepted, refused := s.decisionsAccepted(state)
 	if request.ItemOpen != nil && *request.ItemOpen {
 		accepted, refused = withoutKeptChangeClearing(state, accepted, refused)
 	}
@@ -285,13 +285,37 @@ func (s *Store) CheckStopDecision(request StopDecisionRequest) (State, error) {
 // re-run carried out twice already on the same failure of the item is not
 // accepted a third time (Store.SameActRefusal).
 func (s *Store) DecisionsAccepted(state State) (accepted []string, refused map[string]string) {
-	return s.decisionsAccepted(state, nil)
+	return s.decisionsAccepted(state)
 }
 
-// decisionsAccepted is DecisionsAccepted, reading the re-runs taken through
-// reruns where it is set, so a list that asks about many stops reads every
-// re-run record once rather than once a stop.
-func (s *Store) decisionsAccepted(state State, reruns *rerunListing) ([]string, map[string]string) {
+func (s *Store) decisionsAccepted(state State) ([]string, map[string]string) {
+	return s.decisionsAcceptedWith(state, itemRecords{})
+}
+
+// itemRecords is how a check on a stop reads its item's runs and re-run
+// claims. One left out is read from the store as the question is asked; a
+// caller asking about many runs at one moment, such as one listing of the
+// docket, reads each once for all of them (DocketStore.List).
+type itemRecords struct {
+	runs   func(workItemID string) ([]State, error)
+	claims func(workItemID string) ([]Rerun, error)
+}
+
+// from is the records with what was left out read from the store.
+func (r itemRecords) from(s *Store) itemRecords {
+	if r.runs == nil {
+		r.runs = s.Runs
+	}
+	if r.claims == nil {
+		r.claims = s.Reruns().Claimed
+	}
+	return r
+}
+
+// decisionsAcceptedWith is decisionsAccepted with the item's runs and re-run
+// claims read through records.
+func (s *Store) decisionsAcceptedWith(state State, records itemRecords) ([]string, map[string]string) {
+	records = records.from(s)
 	accepted, refused := DecisionsAccepted(state)
 	// A repair or a re-run already carried out twice on this failure of the
 	// item is refused a third time (sameact.go), and the list offers neither.
@@ -299,7 +323,7 @@ func (s *Store) decisionsAccepted(state State, reruns *rerunListing) ([]string, 
 		if _, already := refused[decision]; already {
 			continue
 		}
-		if err := s.SameActRefusal(state, action); err != nil {
+		if err := s.sameActRefusalWith(state, action, records); err != nil {
 			refused[decision] = err.Error()
 			accepted = slices.DeleteFunc(accepted, func(offered string) bool { return offered == decision })
 		}
@@ -307,7 +331,7 @@ func (s *Store) decisionsAccepted(state State, reruns *rerunListing) ([]string, 
 	if _, already := refused[TriageDecisionRerun]; already {
 		return accepted, refused
 	}
-	if fresh, rerun := s.rerunOfStop(state, reruns); rerun {
+	if fresh, rerun := rerunOfStopIn(state, records.claims); rerun {
 		where := "a fresh run the harness has not recorded yet"
 		if fresh != "" {
 			where = "run " + fresh
@@ -318,20 +342,17 @@ func (s *Store) decisionsAccepted(state State, reruns *rerunListing) ([]string, 
 	return accepted, refused
 }
 
-// rerunOfStop reports a re-run the harness started from this run's latest stop,
-// and the fresh run it started where one is recorded: a claim on the run taken
-// at or after that stop and not given back. A claim list that cannot be read
-// is read as no re-run, which leaves the decision to the carry-out's own guard
-// that refuses a second re-run of one stop.
-func (s *Store) rerunOfStop(state State, reruns *rerunListing) (string, bool) {
+// rerunOfStopIn reports a re-run the harness started from this run's latest
+// stop, and the fresh run it started where one is recorded: a claim on the run
+// taken at or after that stop and not given back, read through claimed. A claim
+// list that cannot be read is read as no re-run, which leaves the decision to
+// the carry-out's own guard that refuses a second re-run of one stop.
+func rerunOfStopIn(state State, claimed func(string) ([]Rerun, error)) (string, bool) {
 	stop, found := state.LatestStop()
 	if !found || strings.TrimSpace(state.WorkItemID) == "" {
 		return "", false
 	}
-	if reruns == nil {
-		reruns = &rerunListing{store: s.Reruns()}
-	}
-	claims, err := reruns.claimed(state.WorkItemID)
+	claims, err := claimed(state.WorkItemID)
 	if err != nil {
 		return "", false
 	}

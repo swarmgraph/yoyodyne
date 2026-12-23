@@ -971,6 +971,53 @@ func (s *Store) indexed(label string, choose func(runIndexEntry) bool, uncertain
 	})
 }
 
+// itemRunsOnce answers Runs for any item from one reading of the run index,
+// taken the first time an item's runs are asked for, for a caller asking about
+// many items at one moment, such as one listing of the docket. Runs reads the
+// index again for each item, and checking the index against the folder lists
+// every record each time. Anything the held index cannot answer as Runs would,
+// such as a record it names that will not read, or an unreadable record that
+// may be one of the item's, is asked of Runs, which rebuilds the index and
+// asks again.
+func (s *Store) itemRunsOnce() func(workItemID string) ([]State, error) {
+	var index runIndex
+	var problem error
+	read := false
+	return func(workItemID string) ([]State, error) {
+		id := strings.TrimSpace(workItemID)
+		if id == "" || s.reading != nil {
+			return s.Runs(workItemID)
+		}
+		if !read {
+			index, problem = s.runIndex()
+			read = true
+		}
+		if problem != nil {
+			return s.Runs(id)
+		}
+		for _, left := range index.Unreadable {
+			if left.mayBelongTo(id) {
+				return s.Runs(id)
+			}
+		}
+		states := make([]State, 0)
+		for _, runID := range chosenBy(index, func(entry runIndexEntry) bool { return entry.WorkItemID == id }) {
+			state, err := s.Read(runID)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return s.Runs(id)
+			}
+			if state.WorkItemID == id {
+				states = append(states, state)
+			}
+		}
+		NewestFirst(states)
+		return states, nil
+	}
+}
+
 // indexedReadable reads the records the index chooses as indexed does, except
 // that nothing unreadable refuses the answer: every record the index holds as
 // unreadable is returned beside it, and a chosen record that will not read has
