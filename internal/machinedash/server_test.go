@@ -16,11 +16,16 @@ import (
 
 const testToken = "a-token-for-the-test"
 
-// testServer is a server bound, without a listener, to 127.0.0.1:8760, that
-// counts its readings.
+// testServer is a server bound, without a listener, to 127.0.0.1:8760, whose
+// document trees are those of severalTrees.
 func testServer(t *testing.T, read Read) *Server {
 	t.Helper()
-	server, err := New(read, testToken, time.UTC)
+	return testServerWithTrees(t, read, func(context.Context) (director.DocumentsReport, error) { return severalTrees(), nil })
+}
+
+func testServerWithTrees(t *testing.T, read Read, documents ReadDocuments) *Server {
+	t.Helper()
+	server, err := New(read, documents, testToken, time.UTC)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -56,7 +61,7 @@ func TestTheViewIsReadAfreshForEachRequestAndCarriesTheMenuAndBlocks(t *testing.
 		if err := json.Unmarshal(answer.Body.Bytes(), &view); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
-		if len(view.Menu) != 4 || len(view.Blocks) != 3 || view.Blocks[1].More != StatusCommand {
+		if len(view.Menu) != 5 || len(view.Blocks) != 3 || view.Blocks[1].More != StatusCommand {
 			t.Fatalf("view = %+v", view)
 		}
 		if policy := answer.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "script-src 'self'") {
@@ -85,6 +90,8 @@ func TestEveryRefusalCarriesNothingOfAnyFactory(t *testing.T) {
 		{"a factory not covered", "/api/view?page=/factories/old/", bearer, "", http.StatusNotFound},
 		{"an address that is no page", "/api/view?page=/factories/shop", bearer, "", http.StatusNotFound},
 		{"the shell of a page that is none", "/factories/a/b/", nil, "", http.StatusNotFound},
+		{"the trees without a token", "/api/view?page=/documents", nil, "", http.StatusUnauthorized},
+		{"a document of a factory not covered", "/api/view?page=/factories/old/documents/brief", bearer, "", http.StatusNotFound},
 	}
 	for _, each := range cases {
 		request := httptest.NewRequest(http.MethodGet, each.path, nil)
@@ -132,7 +139,7 @@ func TestTheShellAndItsAssetsAreServedWithoutTheTokenAndHoldNoFactory(t *testing
 		reads.Add(1)
 		return twoFactories(), nil
 	})
-	for _, path := range []string{"/", "/factories/shop/", "/assets/machinedash.js", "/assets/machinedash.css"} {
+	for _, path := range []string{"/", "/documents", "/factories/shop/", "/factories/shop/documents/brief", "/assets/machinedash.js", "/assets/machinedash.css"} {
 		answer := get(server, path, nil)
 		if answer.Code != http.StatusOK {
 			t.Errorf("%s = %d", path, answer.Code)
@@ -151,5 +158,48 @@ func TestListenRefusesAnAddressThatIsNotLoopback(t *testing.T) {
 	server := testServer(t, func(context.Context) (director.Report, error) { return director.Report{}, nil })
 	if _, err := server.Listen("0.0.0.0", 0); err == nil || !strings.Contains(err.Error(), "not a loopback address") {
 		t.Errorf("Listen(0.0.0.0) = %v, want it refused", err)
+	}
+}
+
+func TestTheTreesPageReadsEveryTreeAfreshForEachRequestBesideTheStatus(t *testing.T) {
+	var statuses, trees atomic.Int32
+	server := testServerWithTrees(t, func(context.Context) (director.Report, error) {
+		statuses.Add(1)
+		return twoFactories(), nil
+	}, func(context.Context) (director.DocumentsReport, error) {
+		trees.Add(1)
+		return severalTrees(), nil
+	})
+	for range 2 {
+		answer := get(server, "/api/view?page=/documents", bearer)
+		if answer.Code != http.StatusOK {
+			t.Fatalf("trees = %d %s", answer.Code, answer.Body)
+		}
+		var view View
+		if err := json.Unmarshal(answer.Body.Bytes(), &view); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if view.Title != DocumentTrees || view.Refresh != TreesRefreshSeconds || len(view.Trees) != 4 || len(view.Menu) != 5 {
+			t.Fatalf("view = %+v, want the document trees page with four trees, read again in five minutes", view)
+		}
+	}
+	if statuses.Load() != 2 || trees.Load() != 2 {
+		t.Errorf("read the status %d and the trees %d times for two requests, want each read afresh and nothing kept", statuses.Load(), trees.Load())
+	}
+	get(server, "/api/view?page=/", bearer)
+	if trees.Load() != 2 {
+		t.Errorf("the All factories page read the trees too")
+	}
+}
+
+func TestTheTreesPageShowsNoFactoryWhenTheTreesCannotBeListed(t *testing.T) {
+	server := testServerWithTrees(t, func(context.Context) (director.Report, error) { return twoFactories(), nil },
+		func(context.Context) (director.DocumentsReport, error) {
+			return director.DocumentsReport{}, errors.New("the projects on this machine could not be listed")
+		})
+	answer := get(server, "/api/view?page=/documents", bearer)
+	if answer.Code != http.StatusBadGateway || !strings.Contains(answer.Body.String(), "the document trees could not be read") ||
+		strings.Contains(answer.Body.String(), "shop") {
+		t.Errorf("a failed reading of the trees = %d %s", answer.Code, answer.Body)
 	}
 }

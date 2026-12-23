@@ -5,7 +5,10 @@
 "use strict";
 (function () {
   var key = "yoyo-director-dashboard-token";
-  var every = 30000;
+  // How long to wait before reading again: 30 seconds on most pages, five
+  // minutes on the document trees page, as /api/view says once it answers.
+  var every = window.location.pathname === "/documents" ? 300000 : 30000;
+  var timer = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -69,6 +72,44 @@
     if (factory.command) { content.appendChild(el("p")).appendChild(el("code", factory.command)); }
   }
 
+  function drawNodes(parent, nodes) {
+    var list = el("ul", null, "tree");
+    (nodes || []).forEach(function (node) {
+      var item = el("li");
+      if (node.link) {
+        var link = el("a", node.says);
+        link.href = node.link;
+        item.appendChild(link);
+      } else {
+        item.appendChild(document.createTextNode(node.says));
+      }
+      if (node.children && node.children.length) { drawNodes(item, node.children); }
+      list.appendChild(item);
+    });
+    parent.appendChild(list);
+  }
+
+  function drawTrees(content, trees) {
+    (trees || []).forEach(function (t) {
+      var block = el("section", null, t.unread ? "block state-not_readable" : "block");
+      block.appendChild(el("h2", t.heading));
+      line(block, "p", t.why, "why");
+      line(block, "p", t.read_at, "read-at");
+      line(block, "p", t.from, "read-at");
+      (t.groups || []).forEach(function (group) {
+        line(block, "p", group.heading);
+        if (group.documents && group.documents.length) { drawNodes(block, group.documents); }
+      });
+      line(block, "p", t.check);
+      if (t.findings && t.findings.length) {
+        var findings = el("ul", null, "findings");
+        t.findings.forEach(function (text) { findings.appendChild(el("li", text)); });
+        block.appendChild(findings);
+      }
+      content.appendChild(block);
+    });
+  }
+
   function draw(view) {
     drawMenu(view);
     document.title = view.title + " - every factory on this machine";
@@ -78,11 +119,24 @@
     (view.notes || []).forEach(function (text) { notes.appendChild(el("p", text)); });
     var content = $("content");
     content.textContent = "";
-    if (view.factory) { drawFactory(content, view.factory); } else { drawBlocks(content, view.blocks); }
+    if (view.factory) {
+      drawFactory(content, view.factory);
+    } else if (view.trees) {
+      drawTrees(content, view.trees);
+    } else {
+      drawBlocks(content, view.blocks);
+    }
+    if (view.refresh_seconds > 0) { every = view.refresh_seconds * 1000; }
     say("");
   }
 
+  function again() {
+    if (timer !== null) { window.clearTimeout(timer); }
+    timer = window.setTimeout(load, every);
+  }
+
   function load() {
+    timer = null;
     var token = window.localStorage.getItem(key);
     if (!token) { askToken(); return; }
     var address = "/api/view?page=" + encodeURIComponent(window.location.pathname);
@@ -98,11 +152,12 @@
           return body;
         });
       })
-      .then(function (view) { if (view) { draw(view); } })
+      .then(function (view) { if (view) { draw(view); again(); } })
       .catch(function (error) {
         // Nothing earlier is left on the page: an old reading is never shown.
         ["menu", "this-page", "notes", "content"].forEach(function (id) { $(id).textContent = ""; });
         say("This page could not be read: " + error.message);
+        again();
       });
   }
 
@@ -119,6 +174,5 @@
       load();
     });
     load();
-    window.setInterval(load, every);
   });
 }());

@@ -56,11 +56,16 @@ const shutdownGrace = 5 * time.Second
 // `yoyo director status --json` reads them.
 type Read func(ctx context.Context) (director.Report, error)
 
+// ReadDocuments is one reading of every covered factory's document tree, as
+// `yoyo director documents --json` reads them.
+type ReadDocuments func(ctx context.Context) (director.DocumentsReport, error)
+
 // Server is the one dashboard.
 type Server struct {
-	read  Read
-	token string
-	zone  *time.Location
+	read      Read
+	documents ReadDocuments
+	token     string
+	zone      *time.Location
 
 	listener net.Listener
 	hosts    map[string]bool
@@ -70,28 +75,64 @@ type Server struct {
 	// is under way does not cancel the reading another page shares.
 	base context.Context
 
-	flight   sync.Mutex
-	inFlight *reading
+	statuses shared[director.Report]
+	trees    shared[director.DocumentsReport]
 }
 
-// reading is one reading under way, shared by every request that arrives
-// while it is, and dropped once it is answered: nothing is kept.
-type reading struct {
-	done   chan struct{}
-	report director.Report
-	err    error
+// shared is the reading of one kind under way, joined by every request that
+// arrives while it is, and dropped once it is answered: nothing is kept.
+type shared[T any] struct {
+	lock    sync.Mutex
+	current *reading[T]
 }
 
-// New is a server that reads with read, accepts token, and shows times in
-// zone.
-func New(read Read, token string, zone *time.Location) (*Server, error) {
+type reading[T any] struct {
+	done  chan struct{}
+	value T
+	err   error
+}
+
+// join joins the reading under way, or starts one under base, and waits for
+// it or for ctx to end. The reading runs under the server's lifetime and the
+// director's own time limits, so a page closed while it is under way does not
+// cancel the reading another page shares.
+func (s *shared[T]) join(ctx, base context.Context, read func(context.Context) (T, error)) (T, error) {
+	s.lock.Lock()
+	current := s.current
+	if current == nil {
+		current = &reading[T]{done: make(chan struct{})}
+		s.current = current
+		go func() {
+			current.value, current.err = read(base)
+			s.lock.Lock()
+			s.current = nil
+			s.lock.Unlock()
+			close(current.done)
+		}()
+	}
+	s.lock.Unlock()
+	select {
+	case <-current.done:
+		return current.value, current.err
+	case <-ctx.Done():
+		var none T
+		return none, ctx.Err()
+	}
+}
+
+// New is a server that reads the factories with read and their document trees
+// with documents, accepts token, and shows times in zone.
+func New(read Read, documents ReadDocuments, token string, zone *time.Location) (*Server, error) {
 	if strings.TrimSpace(token) == "" {
 		return nil, errors.New("the one dashboard needs a token")
+	}
+	if read == nil || documents == nil {
+		return nil, errors.New("the one dashboard needs both its readings")
 	}
 	if zone == nil {
 		zone = time.Local
 	}
-	return &Server{read: read, token: token, zone: zone, base: context.Background()}, nil
+	return &Server{read: read, documents: documents, token: token, zone: zone, base: context.Background()}, nil
 }
 
 // LoopbackBind refuses an address that is not on this machine's loopback.
@@ -195,7 +236,7 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 	case path == "/assets/machinedash.css":
 		serveAsset(writer, "assets/machinedash.css", "text/css; charset=utf-8")
 	default:
-		if _, err := PageFactory(path); err != nil {
+		if _, err := ParsePage(path); err != nil {
 			refuse(writer, request, http.StatusNotFound, ErrNoPage.Error())
 			return
 		}
@@ -211,16 +252,38 @@ func (s *Server) presented(request *http.Request) bool {
 
 func (s *Server) serveView(writer http.ResponseWriter, request *http.Request) {
 	page := request.URL.Query().Get("page")
-	if _, err := PageFactory(page); err != nil {
+	parsed, err := ParsePage(page)
+	if err != nil {
 		refuse(writer, request, http.StatusNotFound, ErrNoPage.Error())
 		return
 	}
-	report, err := s.reading(request.Context())
+	var documents director.DocumentsReport
+	var documentsErr error
+	var both sync.WaitGroup
+	if parsed.Trees {
+		// The trees are read beside the status the menu needs, not after it.
+		both.Add(1)
+		go func() {
+			defer both.Done()
+			documents, documentsErr = s.trees.join(request.Context(), s.base, s.documents)
+		}()
+	}
+	report, err := s.statuses.join(request.Context(), s.base, s.read)
+	both.Wait()
 	if err != nil {
 		refuse(writer, request, http.StatusBadGateway, "the factories could not be read: "+err.Error())
 		return
 	}
-	view, err := Build(report, page, s.zone)
+	if documentsErr != nil {
+		refuse(writer, request, http.StatusBadGateway, "the document trees could not be read: "+documentsErr.Error())
+		return
+	}
+	var view View
+	if parsed.Trees {
+		view = BuildTrees(report, documents, s.zone)
+	} else {
+		view, err = Build(report, page, s.zone)
+	}
 	if errors.Is(err, ErrNotCovered) || errors.Is(err, ErrNoPage) {
 		refuse(writer, request, http.StatusNotFound, err.Error())
 		return
@@ -237,32 +300,6 @@ func (s *Server) serveView(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write(body)
-}
-
-// reading joins the reading under way, or starts one, and waits for it or for
-// the request to end. The reading itself runs under the server's lifetime and
-// the director's own time limits, and is dropped once answered.
-func (s *Server) reading(ctx context.Context) (director.Report, error) {
-	s.flight.Lock()
-	current := s.inFlight
-	if current == nil {
-		current = &reading{done: make(chan struct{})}
-		s.inFlight = current
-		go func() {
-			current.report, current.err = s.read(s.base)
-			s.flight.Lock()
-			s.inFlight = nil
-			s.flight.Unlock()
-			close(current.done)
-		}()
-	}
-	s.flight.Unlock()
-	select {
-	case <-current.done:
-		return current.report, current.err
-	case <-ctx.Done():
-		return director.Report{}, ctx.Err()
-	}
 }
 
 func serveAsset(writer http.ResponseWriter, name, contentType string) {

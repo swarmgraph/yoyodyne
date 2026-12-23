@@ -16,7 +16,8 @@ import (
 // address for every factory the director covers (docs/designs/one-dashboard.md,
 // build piece 1), and `yoyo director dashboard token` prints its token for a
 // person. Each reading is the director's own, the one `yoyo director status`
-// makes, taken afresh for each request a page makes.
+// makes, and for the document trees page the one `yoyo director documents
+// --json` makes, taken afresh for each request a page makes.
 
 func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "token" {
@@ -58,7 +59,10 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		return 1
 	}
 	read := func(ctx context.Context) (director.Report, error) { return reader.Status(ctx, director.LoadConfig) }
-	server, err := machinedash.New(read, token, time.Local)
+	documents := func(ctx context.Context) (director.DocumentsReport, error) {
+		return reader.Documents(ctx, director.LoadConfig, true)
+	}
+	server, err := machinedash.New(read, documents, token, time.Local)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -133,8 +137,12 @@ A bar at the top of every page holds one menu: All factories first, then each
 factory with its state as `+"`yoyo director status`"+` judges it. The All factories
 page shows one block per factory: its state, its four status lines in brief as
 it prints them, how many decisions wait on you there, when it was read, and a
-link to its page. Every factory is read afresh each time a page asks, every 30
-seconds while a page is open, and nothing read is kept.
+link to its page. The Document trees page shows every factory's document tree,
+each from that factory's own answer to `+"`yoyo director documents --json`"+`, with
+the reason where one could not be read, and each document links to that
+factory's own page for it. Every factory is read afresh each time a page asks,
+every 30 seconds while a page is open, or every five minutes on the Document
+trees page, and nothing read is kept.
 
 It makes a token at each start, prints it here, and publishes it to
 director-dashboard/token under the machine's services folder, where

@@ -44,6 +44,7 @@ func TestMenuNamesAllFactoriesThenEachFactoryWithItsStateAndMarksThisPageInWords
 	}
 	want := []Entry{
 		{Label: "All factories", Says: "All factories", Href: "/"},
+		{Label: "Document trees", Says: "Document trees", Href: "/documents"},
 		{Label: "shop: Working", Says: "shop: Working", Href: "/factories/shop/"},
 		{Label: "blog: Stopped", Says: "blog: Stopped (this page)", Href: "/factories/blog/", Current: true},
 		{Label: "calc: Not readable", Says: "calc: Not readable", Href: "/factories/calc/"},
@@ -128,7 +129,8 @@ func TestAPageForAFactoryNotCoveredOrAnAddressThatIsNoPageIsRefused(t *testing.T
 	if _, err := Build(twoFactories(), "/factories/old/", time.UTC); !errors.Is(err, ErrNotCovered) {
 		t.Errorf("a factory left out = %v, want ErrNotCovered", err)
 	}
-	for _, page := range []string{"", "/factories/", "/factories/shop", "/factories/a/b/", "/factories/..%2F/", "/other"} {
+	for _, page := range []string{"", "/factories/", "/factories/shop", "/factories/a/b/", "/factories/..%2F/", "/other",
+		"/documents/", "/documents", "/factories/shop/documents/", "/factories/shop/documents/a/b", "/factories/shop/documents/..x"} {
 		if _, err := Build(twoFactories(), page, time.UTC); !errors.Is(err, ErrNoPage) {
 			t.Errorf("Build(%q) = %v, want ErrNoPage", page, err)
 		}
