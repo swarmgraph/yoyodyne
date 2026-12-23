@@ -18,10 +18,15 @@ var version = "dev"
 // A stop signal cancels the command and, where the command does not stop on the
 // cancellation, ends the process anyway. See the shutdown package for why the
 // cancellation on its own turned out not to be enough.
+var exitHook func()
+
 func main() {
 	ctx, stop := shutdown.Answering(context.Background(), os.Stderr)
 	cli.KeepTrackerCalls(os.Args[1:])
 	code := cli.RunContext(ctx, os.Args[1:], os.Stdout, os.Stderr, buildinfo.Resolve(version))
 	stop()
+	if exitHook != nil {
+		exitHook()
+	}
 	os.Exit(code)
 }
