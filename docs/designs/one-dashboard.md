@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T05:17:39.339945Z
-    reason: The developer on the forwarding piece (yoyodyne-kv61i) asked how the bar reaches a factory's page when forwarding never changes the answer. Rules that the factory's own page script draws the bar from the one dashboard's existing view reading, and places that change in piece 5.
+    at: 2026-12-23T09:45:29.108735Z
+    reason: 'The developer on the forwarding piece (yoyodyne-kv61i) reported that a director build from before that piece refuses a director/config.yaml carrying dashboard.people. Rules the order piece 6 moves things in: the watch onto the one dashboard''s build first, both from one binary, and a person bound only after yoyo director start has run on that build.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-23T05:17:39.339945Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6688, for document-6688.1 under the automatic approval policy
+    at: 2026-12-23T09:45:29.108735Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6731, for document-6731.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -109,6 +109,16 @@ Two other ways were rejected. Publishing the shared token anyway under `machine`
 The last build piece makes `machine` the default for a factory in a machine home whose director runs the one dashboard, and `yoyo doctor` says which a factory uses. The factory's own address is then retired: nothing of the factory is lost, because the same code serves the same pages through the one dashboard. A factory may still choose `own`, for example while its build is older than the one dashboard's change.
 
 The one dashboard is started and kept running by a launch agent of its own, installed and removed with the director's watch by `yoyo director start` and `yoyo director stop`, and moves onto a new build the way the watch does. It does not depend on the watch: the watch keeps telling the operator when a factory stops whether or not the one dashboard runs.
+
+**The order piece 6 moves things in.** `director/config.yaml` gains `dashboard.people` in the forwarding piece (yoyodyne-kv61i), and a director build from before that piece refuses a `config.yaml` carrying it, because its loader refuses keys it does not know. A watch still on such a build would then fail to start, and the operator would stop being told when a factory stops. So piece 6 keeps these in order:
+
+1. `yoyo director start` first moves a watch already running onto the build it is run from, and only then installs the one dashboard's launch agent.
+2. The watch and the one dashboard are installed from the same binary, never one without the other, so they always run the same build.
+3. The guide's section on the one dashboard says to bind a person under `dashboard.people` only after `yoyo director start` has run on the one dashboard's build, and says what an older watch does with that key.
+
+Piece 6's test: with a watch installed from an older binary, `yoyo director start` from the new one leaves the watch and the one dashboard on the same build, and with `dashboard.people` then set, the watch starts and keeps alerting.
+
+Making older builds accept the key was rejected, because those builds have already shipped and cannot be changed. Having the new loader write `dashboard.people` somewhere else was rejected too: a person's binding belongs in the director's one configuration file, beside the rest of what the director is told.
 
 ## 6. What it keeps, and what happens on a restart
 
