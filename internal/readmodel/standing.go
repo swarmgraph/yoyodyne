@@ -512,6 +512,11 @@ type Sources struct {
 	// instance was first seen in the loaded configuration, which is what an
 	// instance that has never completed a pass is measured from.
 	ProgramManagers []ProgramManagerInstance
+	// ManagementRoles is each management role whose availability the reading
+	// decides, with the agent and scheduled interval the configuration gives it
+	// (RoleAvailabilityOf). It is optional, and a reading without it says
+	// nothing about whether a role is unavailable.
+	ManagementRoles []ManagedRole
 	// MergeQueues is the product's merge queues; nil reads none.
 	MergeQueues MergeQueues
 	// LandingHolds is the holds a person's script has placed on landing; nil
@@ -1378,6 +1383,11 @@ type Standing struct {
 	// instance is configured and none has asked for anything.
 	ProgramManagers        []ProgramManager `json:"program_managers,omitempty"`
 	ProgramManagersProblem string           `json:"program_managers_problem,omitempty"`
+	// RoleAvailability is whether each management role is unavailable, since
+	// when and why (RoleAvailabilityOf), and RoleAvailabilityProblem a record it
+	// could not read. Both are absent where no role was configured to read.
+	RoleAvailability        []RoleAvailability `json:"role_availability,omitempty"`
+	RoleAvailabilityProblem string             `json:"role_availability_problem,omitempty"`
 
 	// ConversationPasses is each recurring task's last answered pass over the
 	// work waiting in its role's conversation: the item first in its order and
@@ -2065,7 +2075,10 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.SetProblems(fixing)
 	// SetProblems groups the Blocked list as if epic mode were off; the reading
 	// knows the epics, so it groups the list again under them.
-	standing.GroupUnderEpics(epicScopeOf(standing.Epics, sources.Epics, reports, handlings))
+	scope := epicScopeOf(standing.Epics, sources.Epics, reports, handlings)
+	standing.GroupUnderEpics(scope)
+	Step(ctx, "reading whether each management role is unavailable")
+	standing.RoleAvailability, standing.RoleAvailabilityProblem = ReadRoleAvailability(sources, scope, now)
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles
 	}

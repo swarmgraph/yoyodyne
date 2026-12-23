@@ -39,6 +39,7 @@ const (
 	SourceMergeQueues = "the merge queues' records"
 	SourceBuildMoves  = "the watch log's moves onto new builds today"
 	SourceUnended     = "decisions recorded and not carried out"
+	SourceRoles       = "whether each management role is unavailable"
 )
 
 // launchesRoles is the parts that launch a provider's command: the scheduler,
@@ -170,6 +171,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 	o.readServices(r, standing)
 	queues, leftOut := o.readMergeQueues(r, standing)
 	moves := o.readBuildMoves(r)
+	roles := o.readRoles(r, standing)
 	passes := o.readPasses(r)
 	maintenance, since := o.readMaintenance(r, caller, passes)
 
@@ -180,7 +182,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 		Sources: r.sources, Failures: r.failures, Services: r.services, Slots: r.slots,
 		Maintenance: maintenance, MaintenanceSince: since,
 		MergeQueues: queues, QueueEntriesLeftOut: leftOut,
-		BuildMoves: moves,
+		BuildMoves: moves, Roles: roles,
 	}
 	if len(runs) > 0 {
 		observation.RestrictedTo = append([]string(nil), runs...)
@@ -540,6 +542,18 @@ func (o Observer) readFactory(r *reading, standing readmodel.Standing) {
 		r.add(Anomaly{Classification: ClassFactoryProblem, Identity: Identity{Condition: "factory-problem:" + string(entry.Kind) + ":" + entry.ID},
 			WorkItem: entry.WorkItemID, Says: entry.What(), Owner: entry.Mover, Needs: entry.Whose()})
 	}
+}
+
+// readRoles is whether each management role is unavailable, since when and
+// why, exactly as the standing decided it (readmodel.RoleAvailabilityOf). A
+// standing that read no role says nothing and reads no source.
+func (o Observer) readRoles(r *reading, standing readmodel.Standing) []readmodel.RoleAvailability {
+	if len(standing.RoleAvailability) == 0 && standing.RoleAvailabilityProblem == "" {
+		return nil
+	}
+	r.source(SourceRoles, standing.RoleAvailabilityProblem)
+	// A copy, because the observation's redaction rewrites what it carries.
+	return append([]readmodel.RoleAvailability(nil), standing.RoleAvailability...)
 }
 
 // readMergeQueues lists every entry each merge queue has not finished with,
@@ -1085,6 +1099,16 @@ func redact(o *Observation, all []Anomaly, redact func(string) string) {
 	}
 	for i := range o.MergeQueues {
 		o.MergeQueues[i].Title, o.MergeQueues[i].Step = redact(o.MergeQueues[i].Title), redact(o.MergeQueues[i].Step)
+	}
+	for i := range o.Roles {
+		role := &o.Roles[i]
+		role.Says = cut(redact(role.Says), MaxTextBytes)
+		because := make([]readmodel.UnavailableBecause, len(role.Because))
+		for j, each := range role.Because {
+			each.Says = cut(redact(each.Says), MaxTextBytes)
+			because[j] = each
+		}
+		role.Because = because
 	}
 }
 

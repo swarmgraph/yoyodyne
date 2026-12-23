@@ -217,13 +217,18 @@
     <section id="managers" class="panel managers" data-state="loading" aria-labelledby="managers-heading">
       <div class="panel-head">
         <h2 id="managers-heading">Program managers</h2>
-        <p class="panel-note">each instance with its lane and its status, as <code>yoyo status</code> lists them under the four lines; each opens its current lane report</p>
+        <p class="panel-note">each management role that is unavailable, since when and why, and each program manager instance with its lane and its status, as <code>yoyo status</code> lists them under the four lines; each instance opens its current lane report</p>
       </div>
       <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="managers-problem" class="problem"></p><p id="managers-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="managers-empty" class="empty"></p></div>
       <div class="section-ready">
         <ul id="managers-problems" class="degraded"></ul>
+        <div id="managers-unavailable-block" class="folded-list" hidden>
+          <h3 id="managers-unavailable-head" class="list-head"></h3>
+          <ul id="managers-unavailable" class="usage-limits"></ul>
+          <p id="managers-unavailable-more" class="show-all-line" hidden></p>
+        </div>
         <div id="managers-list-block" class="folded-list" hidden>
           <h3 id="managers-list-head" class="list-head"></h3>
           <ul id="managers-list" class="held-list"></ul>
