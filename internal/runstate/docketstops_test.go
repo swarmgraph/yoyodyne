@@ -262,8 +262,8 @@ func TestALaterDecisionOnTheSameStopReplacesTheEarlierOne(t *testing.T) {
 }
 
 // A stop the docket has a line for and the run record keeps is one entry, with
-// the line's account of it and the stop as the record keeps it, however many
-// processes wrote the line.
+// the record's account of it, the line's time, and the stop as the record keeps
+// it, however many processes wrote the line.
 func TestAStopOnALineAndOnTheRunRecordIsListedOnce(t *testing.T) {
 	t.Parallel()
 	run := newListedRun(t)
@@ -281,9 +281,9 @@ func TestAStopOnALineAndOnTheRunRecordIsListedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	stops := stopsOf(run.list(t, stopped.Add(time.Hour)), run.state.RunID)
-	if len(stops) != 1 || stops[0].Blocker != written.Blocker || !stops[0].RecordedAt.Equal(written.RecordedAt) ||
+	if len(stops) != 1 || stops[0].Blocker != run.state.Blocker || !stops[0].RecordedAt.Equal(written.RecordedAt) ||
 		stops[0].Stop == nil || !stops[0].Stop.StoppedAt.Equal(stopped) || stops[0].Stop.Cause != StopCauseWork.Name() {
-		t.Fatalf("stops = %+v, want the one stop with its line's account and its record's stop", stops)
+		t.Fatalf("stops = %+v, want the one stop with its record's account, its line's time and its record's stop", stops)
 	}
 }
 

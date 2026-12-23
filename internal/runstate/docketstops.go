@@ -125,12 +125,21 @@ func runStopEntries(state State, lines []triage.Entry, now time.Time) []triage.E
 		if isCurrent || len(covering[index]) == 0 {
 			recorded = recordedKinds(state, isCurrent)
 		}
+		listedAsStopped := false
 		for _, class := range docketStopKinds {
 			line, lined := covering[index][class]
 			if !lined && !slices.Contains(recorded, class) {
 				continue
 			}
 			entry := stopEntryOf(state, stop, class, line, lined, isCurrent)
+			// A kind the record cannot give is listed as a stopped run, and a stop
+			// is listed as a stopped run once.
+			if entry.Class == triage.ClassStoppedRun {
+				if listedAsStopped {
+					continue
+				}
+				listedAsStopped = true
+			}
 			entry.Stop = docketStopRecord(stop, now)
 			entries = append(entries, entry)
 		}
@@ -157,57 +166,86 @@ func recordedKinds(state State, isCurrent bool) []triage.Class {
 	return []triage.Class{triage.ClassStoppedRun}
 }
 
-// stopEntryOf is one kind of entry for one stop of a run.
+// stopEntryOf is one kind of entry for one stop of a run, always built from
+// the run's record (docs/designs/stopped-runs-decisions.md, section 7, point 1).
 //
-// A stopped run with a line is listed with that line's account. A run that died
-// before it took its item, and an escalation, are built from the record where
-// the record still says the stop is current (UnstartedRunEntry,
-// EscalationEntry); a line written for one keeps only what the record cannot
-// say: when the line was written, which the decisions are joined by, the item's
-// counters as they were read then, and what the repository was found to hold.
-// The stop the run is stopped on now, with no stopped-run line, is built from
-// the record too (currentStopEntry), so it says what the record says of it
-// now, such as an environment's refusal or a continuation the harness
-// declined; an earlier stop with no line is built from what the stop kept
-// (stopEntry). A stop with no line is listed at the moment it was made, which is when its
-// wait began, with its counters marked unread until the docket's build joins
-// them. Where the record cannot give a valid entry of the kind — an escalation
-// whose raiser wrote no reason, say — the line stands, or, with none, the stop
-// is listed as a stopped run, so it is never dropped.
+// The stop the run is stopped on now is built from the record as it stands: a
+// stopped run by currentStopEntry, so it says what the record says of it now,
+// such as an environment's refusal or a continuation the harness declined; a
+// run that died before it took its item, and an escalation, by
+// UnstartedRunEntry and EscalationEntry. An earlier stop is built from what the
+// stop kept (stopEntry), because only the current stop can be told apart as
+// anything but a stopped run (recordedKinds); where its line was written for
+// another kind, the line's kind is kept (earlierKindEntry).
+//
+// A line written for the stop gives only what the record cannot say: when the
+// line was written, which the decisions in the docket's decision log are joined
+// by, the item's counters as they were read then, and what the repository was
+// found to hold. Its account of the stop (failure, check, findings, summary,
+// blocker) is not read, so where the record and the line disagree the entry
+// says what the record says. A stop with no line is listed at the moment it
+// was made, which is when its wait began, with its counters marked unread
+// until the docket's build joins them. Where the record cannot give a valid
+// entry of the kind, such as an escalation whose raiser wrote no reason, the
+// stop is listed as stopEntry builds it, never from the line, so it is never
+// dropped.
 func stopEntryOf(state State, stop RunStop, class triage.Class, line triage.Entry, lined, isCurrent bool) triage.Entry {
 	var entry triage.Entry
 	switch {
-	case class == triage.ClassStoppedRun && lined:
-		return line
 	case class == triage.ClassStoppedRun && isCurrent:
 		entry = currentStopEntry(state, stop)
-	case class == triage.ClassStoppedRun || !isCurrent:
-		if lined {
-			return line
-		}
-		return stopEntry(state, stop)
+	case class == triage.ClassStoppedRun || (!isCurrent && !lined):
+		return withLine(state, stopEntry(state, stop), line, lined)
+	case !isCurrent:
+		entry = earlierKindEntry(state, stop, line)
 	case class == triage.ClassUnstartedRun:
 		entry = UnstartedRunEntry(state, stop.StoppedAt)
 	default:
 		entry = EscalationEntry(state, stop.StoppedAt)
 	}
-	entry.StopClassUnknown = entry.StopClass != "" && !StopClass(entry.StopClass).Valid()
-	if lined {
-		entry.RecordedAt = line.RecordedAt
-		entry.Counters, entry.CountersProblem = line.Counters, line.CountersProblem
-		if class == triage.ClassEscalation {
-			entry.Artifacts.Found = line.Artifacts.Found
-		}
-	} else {
+	if isCurrent {
+		entry.StopClassUnknown = entry.StopClass != "" && !StopClass(entry.StopClass).Valid()
+	}
+	entry = withLine(state, entry, line, lined)
+	if err := entry.Validate(); err != nil {
+		return withLine(state, stopEntry(state, stop), line, lined)
+	}
+	return entry
+}
+
+// earlierKindEntry is an earlier stop whose line was written for a run that
+// died before it took its item, or for an escalation. The record says which
+// kind only of the stop the run is stopped on now, so the line's kind, and the
+// key the decisions in the docket's decision log are joined by, are kept, and
+// so is who raised an escalation and to say what, which the record keeps only
+// for its current stop. Everything else comes from what the stop kept
+// (stopEntry). An escalation carries no findings or check, as EscalationEntry
+// builds one.
+func earlierKindEntry(state State, stop RunStop, line triage.Entry) triage.Entry {
+	entry := stopEntry(state, stop)
+	entry.Class, entry.Key = line.Class, triage.Key(line.Class, state.RunID)
+	entry.StopUnrecorded = ""
+	if line.Class == triage.ClassEscalation {
+		entry.Escalation = line.Escalation
+		entry.Findings, entry.Check, entry.Summary = nil, nil, ""
+	}
+	return entry
+}
+
+// withLine puts on an entry built from the run's record what the stop's line
+// says and the record cannot: when the line was written, the item's counters
+// as they were read then, and what the repository was found to hold. An entry
+// with no line has its counters marked unread until the docket's build joins
+// them.
+func withLine(state State, entry triage.Entry, line triage.Entry, lined bool) triage.Entry {
+	if !lined {
 		entry.Counters = triage.Counters{RepairAttempts: state.RepairAttempts}
 		entry.CountersProblem = stopCountersUnread
+		return entry
 	}
-	if err := entry.Validate(); err != nil {
-		if lined {
-			return line
-		}
-		return stopEntry(state, stop)
-	}
+	entry.RecordedAt = line.RecordedAt
+	entry.Counters, entry.CountersProblem = line.Counters, line.CountersProblem
+	entry.Artifacts.Found = line.Artifacts.Found
 	return entry
 }
 
