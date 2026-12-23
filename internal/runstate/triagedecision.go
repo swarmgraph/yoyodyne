@@ -256,6 +256,11 @@ type TriageDecision struct {
 	// nothing else (TriageStore.settleReplacedRerun); every other decision
 	// carries none.
 	Replaces *TriageReplacement `json:"replaces,omitempty"`
+	// Answer, where the caller supplies it, says the decision answers the stop
+	// of a run that has a run record, and is to be kept on that record rather
+	// than in this one's list of decisions (stopdecisionspend.go). It is never
+	// written to this record.
+	Answer *StopAnswer `json:"-"`
 }
 
 // What became of the re-run allowance a replaced re-run had spent.
@@ -694,27 +699,50 @@ func (s *TriageStore) recordDecisionBeside(ctx context.Context, workItemID strin
 	if err != nil {
 		return TriageCounters{}, err
 	}
-	var replaced *TriageDecision
+	var replaced, kept *TriageDecision
 	counters, err := s.update(ctx, workItemID, when, func(counters *TriageCounters) error {
-		replaced = nil
-		// Asked under the item's lock and of the record as it stands under it,
+		replaced, kept = nil, nil
+		decided := prepared
+		// Asked under the item's lock and of the records as they stand under it,
 		// so the decision found standing is the one the write would replace.
-		if stillToCarryOut != nil {
-			if standing, found := counters.DecisionOf(prepared.RunID); found && stillToCarryOut(standing, *counters) {
-				if prepared.KeepsStanding() {
-					return errNoTriageChange
-				}
-				kept := standing
-				replaced = &kept
-			}
-		}
-		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, &prepared); err != nil {
+		place, err := s.placeOf(workItemID, decided)
+		if err != nil {
 			return err
 		}
-		return counters.recordDecision(prepared)
+		standing, found, toCarryOut, err := s.standingAbout(place, *counters, decided, when)
+		if err != nil {
+			return err
+		}
+		if place == nil && found && stillToCarryOut != nil {
+			toCarryOut = stillToCarryOut(standing, *counters)
+		}
+		// A wait naming nothing over a repair or re-run that is no longer to be
+		// carried out replaces it, as it does on the item's record; the run's
+		// record is told so, since its own rule cannot read whether it was.
+		carriedOut := false
+		if found && (place != nil || stillToCarryOut != nil) {
+			if toCarryOut {
+				if decided.KeepsStanding() {
+					held := standing
+					kept = &held
+					return errNoTriageChange
+				}
+				held := standing
+				replaced = &held
+			} else {
+				carriedOut = standing.Decision == TriageDecisionRepair || standing.Decision == TriageDecisionRerun
+			}
+		}
+		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, standing, found, &decided); err != nil {
+			return err
+		}
+		return s.put(ctx, place, counters, standing, found, decided, carriedOut)
 	})
 	if err == nil {
 		counters.Replaced = replaced
+		if kept != nil {
+			counters.StandingOnRun = kept
+		}
 	}
 	return counters, err
 }
@@ -776,15 +804,7 @@ func (c *TriageCounters) recordDecision(decision TriageDecision) error {
 			standing = append(standing, existing)
 			continue
 		}
-		c.dropCarryOutsAbout(existing)
-		if existing.Decision != TriageDecisionRepair {
-			continue
-		}
-		if decision.Decision == TriageDecisionRepair {
-			decision.Rounds += existing.Rounds
-		} else {
-			c.releaseReservedRounds(existing.Rounds)
-		}
+		c.replaceStanding(existing, &decision)
 	}
 	if len(standing) >= MaxTriageDecisions {
 		return fmt.Errorf(
@@ -840,8 +860,12 @@ func (c *TriageCounters) dropCarryOutsAbout(superseded TriageDecision) {
 // made without one cannot tell, and treats every re-run as started, which
 // leaves the allowance spent: crediting an allowance a run did use would be a
 // budget nothing bounds, where leaving one spent costs at most a cap crossing.
-func (s *TriageStore) settleReplacedRerun(ctx context.Context, workItemID string, counters *TriageCounters, decision *TriageDecision) (carriedOver bool, err error) {
-	standing, found := counters.DecisionOf(decision.RunID)
+//
+// The re-run replaced is the decision standing about the run as the caller read
+// it under the same lock (TriageStore.standingAbout): the item's own record's
+// for a decision kept there, and the one reading of decisions for one kept on
+// the run's record.
+func (s *TriageStore) settleReplacedRerun(ctx context.Context, workItemID string, counters *TriageCounters, standing TriageDecision, found bool, decision *TriageDecision) (carriedOver bool, err error) {
 	if !found || standing.Decision != TriageDecisionRerun || s.rerunStarted == nil || s.rerunStarted(workItemID, standing) {
 		return false, nil
 	}
