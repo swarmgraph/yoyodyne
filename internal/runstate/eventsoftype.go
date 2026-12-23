@@ -35,6 +35,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -67,7 +68,13 @@ func (s *ConversationStore) EventsOfType(conversationID string, types ...executi
 	if err != nil {
 		return nil, nil, err
 	}
-	return keptEvents.eventsOfType(path, conversationID, types)
+	return keptEvents.eventsOfTypeSaved(path, s.savedReadingsDirectory(), conversationID, types)
+}
+
+// savedReadingsDirectory is where this product's conversation log readings are
+// kept on disk between processes (savedeventreadings.go).
+func (s *ConversationStore) savedReadingsDirectory() string {
+	return filepath.Join(filepath.Dir(s.root), "kept-readings", "conversations")
 }
 
 func eventsOfType(path, streamID string, types []execution.EventType) ([]execution.Event, []SkippedLine, error) {
@@ -183,6 +190,9 @@ type keptEventReading struct {
 	// read is how many bytes of the log this reading has taken from disk in
 	// all, which says whether a later reading read only what was appended.
 	read int64
+	// saved is how far into the log the copy kept on disk reaches, zero where
+	// none is known to be kept.
+	saved int64
 
 	// asked is when the reading was last asked for, and size what it last
 	// counted toward the size limit; both are guarded by keptReadings.mu.
@@ -195,6 +205,14 @@ type keptEventReading struct {
 // the same file. A log replaced by another file, or shorter than what was read
 // of it, is read again from its start, and so is one whose reading was dropped.
 func (k *keptReadings) eventsOfType(path, streamID string, types []execution.EventType) ([]execution.Event, []SkippedLine, error) {
+	return k.eventsOfTypeSaved(path, "", streamID, types)
+}
+
+// eventsOfTypeSaved is eventsOfType that also keeps the reading on disk under
+// savedDirectory, and takes it up from there where this process holds none, so
+// a new process reads only what was appended since (savedeventreadings.go).
+// An empty savedDirectory keeps nothing on disk.
+func (k *keptReadings) eventsOfTypeSaved(path, savedDirectory, streamID string, types []execution.EventType) ([]execution.Event, []SkippedLine, error) {
 	key := keptEventsKey(path, types)
 	reading := k.readingOf(key)
 	reading.mu.Lock()
@@ -214,7 +232,14 @@ func (k *keptReadings) eventsOfType(path, streamID string, types []execution.Eve
 		return nil, nil, fmt.Errorf("inspect event log of %s: %w", streamID, err)
 	}
 	if reading.file == nil || !os.SameFile(reading.file, info) || info.Size() < reading.at.offset {
-		reading.file, reading.at, reading.events, reading.skipped, reading.lineBytes = nil, logCursor{}, nil, nil, 0
+		reading.file, reading.at, reading.events, reading.skipped, reading.lineBytes, reading.saved = nil, logCursor{}, nil, nil, 0, 0
+	}
+	saved := ""
+	if savedDirectory != "" {
+		saved = savedReadingPath(savedDirectory, path, key)
+	}
+	if reading.file == nil && saved != "" {
+		reading.takeUpSaved(saved, file, streamID, types)
 	}
 	if info.Size() > reading.at.offset {
 		if _, err := file.Seek(reading.at.offset, io.SeekStart); err != nil {
@@ -231,6 +256,9 @@ func (k *keptReadings) eventsOfType(path, streamID string, types []execution.Eve
 		reading.lineBytes += lineBytes
 	}
 	reading.file = info
+	if saved != "" {
+		reading.save(saved, file, streamID, types)
+	}
 	k.save(key, reading, reading.lineBytes)
 	events, skipped := slices.Clip(reading.events), slices.Clip(reading.skipped)
 	// A last line still being written is not kept: it is read whole by the next

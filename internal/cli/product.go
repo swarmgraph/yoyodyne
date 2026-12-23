@@ -524,6 +524,7 @@ func (p *product) supervise(ctx context.Context, stdout, stderr io.Writer) int {
 	if pass != nil {
 		supervisor.Scheduled = []supervise.Scheduled{pass}
 	}
+	p.keepSummaries(log)
 	err = supervisor.Run(ctx)
 	var takeUp *supervise.TakeUpError
 	switch {
@@ -1680,4 +1681,49 @@ while the product stays up, `+"`yoyo pause`"+` is the verb.
 Options:
   --config <path>   configuration file (default: the nearest .yoyodyne/config.yaml)
   --json            emit machine-readable JSON`)
+}
+
+// summariesWait is the longest the supervisor holds its start for the summaries
+// keepSummaries makes. Making them from nothing on this repository's own
+// factory takes under half a minute; past the bound the supervisor starts the
+// parts anyway, the making carries on beside them, and a reader that arrives
+// meanwhile waits for it as it would have without this.
+const summariesWait = 2 * time.Minute
+
+// keepSummaries makes the summaries every status reading reads on from before
+// any part of the product is started (readmodel.KeepSummaries). A new build
+// that changed how one is kept finds none it can use, and without this the
+// first readers after the upgrade, the dashboard, Slack, the passes and the
+// director among them, would wait for one of them to read the whole cost log
+// and every conversation log. On a build whose summaries are current it reads
+// only what was appended since.
+func (p *product) keepSummaries(log func(string, ...any)) {
+	started := time.Now()
+	done := make(chan []error, 1)
+	go func() {
+		var calls readmodel.SpendCalls
+		if store, err := runstate.NewSpendStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			calls = store
+		}
+		var ledger readmodel.Ledger
+		if store, err := runstate.NewStreamStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			ledger = store
+		}
+		var conversations readmodel.ConcernEvents
+		if store, err := runstate.NewConversationStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			conversations = store
+		}
+		failures := readmodel.KeepSummaries(calls, ledger, conversations, started)
+		runstate.ForgetKeptSummaries()
+		done <- failures
+	}()
+	select {
+	case failures := <-done:
+		for _, failure := range failures {
+			log("a summary status reads could not be made as the build started, so the first reading makes it: %v", failure)
+		}
+		log("made the summaries status reads in %s", time.Since(started).Round(time.Millisecond))
+	case <-time.After(summariesWait):
+		log("the summaries status reads were still being made after %s; starting the parts while that finishes", summariesWait)
+	}
 }
