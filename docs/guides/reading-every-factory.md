@@ -70,13 +70,19 @@ anything. `yoyo director help` says more.
 
 ## Every decision waiting on you: `yoyo director waiting`
 
-`yoyo director waiting` lists, factory by factory, every entry its own status
-puts under `standing.needs_human`: what it is, why it is yours in the
-factory's own words, or which role it waits on, and the command that takes it
-in that factory. A factory whose list could not be read says so. The director
-takes no decision itself. When the decisions a factory lists as yours grow,
-the watch tells you once, such as
-`calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`.
+`yoyo director waiting` lists, factory by factory, the entries its own status
+puts under `standing.needs_human` that wait on you: what each is, why it is
+yours in the factory's own words, and the command that takes it in that
+factory. Each factory's block opens with how many decisions wait on you
+there, and says in one line how many of its other entries are not yours,
+such as `87 other entries are not yours; yoyo director waiting --all lists
+them`. `--all` lists those too, after yours, each with which role it waits
+on. `--json` carries every entry, each marked by `yours`, with each
+factory's counts under `yours` and `others`. A factory whose list could not
+be read says so. The director takes no decision itself. When the decisions a
+factory lists as yours grow, the watch tells you once, such as
+`calc: 3 decisions are waiting on you, up from 1. More: yoyo director waiting`;
+entries that are not yours never count toward it.
 
 ## Every factory's document tree: `yoyo director documents`
 

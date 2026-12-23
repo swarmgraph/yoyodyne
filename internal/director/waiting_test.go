@@ -104,17 +104,17 @@ func TestDirectorWaitingGroupsEveryFactorysListAndTakesNoDecision(t *testing.T) 
 	if err != nil {
 		t.Fatalf("Waiting: %v", err)
 	}
-	if len(report.Factories) != 3 || report.Factories[0].Yours != 1 || len(report.Factories[0].Entries) != 2 || report.Factories[2].Unread == "" {
+	if len(report.Factories) != 3 || report.Factories[0].Yours != 1 || report.Factories[0].Others != 1 || len(report.Factories[0].Entries) != 2 || report.Factories[2].Unread == "" {
 		t.Fatalf("Waiting = %+v, want api with one of two entries yours, calc empty, web unreadable", report)
 	}
-	rendered := report.Render(pacific)
+	rendered := report.Render(pacific, false)
 	for _, want := range []string{
-		"\napi: 1 decision waiting on you, 2 entries listed\n",
+		"\napi: 1 decision waiting on you\n",
 		"  type its commands in /repos/api\n",
+		"  1 other entry is not yours; yoyo director waiting --all lists them\n",
 		"  - [amendment am-1] a change to v1-goals is proposed and undecided (am-1)\n",
 		"    yours, because: " + ownership.OperatorFundamentalIntent.Says() + "\n",
 		"    command: yoyo amendment approve|decline am-1\n",
-		"    not yours: the Lead Product Manager's\n",
 		"\ncalc: nothing waiting\n",
 		"\nweb: its list could not be read\n",
 		"  error: its status command failed",
@@ -126,6 +126,74 @@ func TestDirectorWaitingGroupsEveryFactorysListAndTakesNoDecision(t *testing.T) 
 	// api's block comes before calc's, and calc's before web's.
 	if strings.Index(rendered, "\napi:") > strings.Index(rendered, "\ncalc:") || strings.Index(rendered, "\ncalc:") > strings.Index(rendered, "\nweb:") {
 		t.Fatalf("the factories are out of order:\n%s", rendered)
+	}
+}
+
+// waitingFactory is one factory's list, read from the status answer given.
+func waitingFactory(t *testing.T, id, status string) FactoryWaiting {
+	t.Helper()
+	return Factory{ID: id, Directory: "/repos/" + id, State: Working, ReadAt: start, Status: json.RawMessage(status)}.Waiting()
+}
+
+func TestDirectorWaitingListsOnlyTheOperatorsEntriesAndCountsTheRest(t *testing.T) {
+	onlyOthers := waitingFactory(t, "calc", statusWith(roleEntry, roleEntry, roleEntry))
+	both := waitingFactory(t, "api", statusWith(roleEntry, operatorAmendment(t, "am-1"), handEntry))
+	if onlyOthers.Yours != 0 || onlyOthers.Others != 3 || both.Yours != 2 || both.Others != 1 {
+		t.Fatalf("counts = calc %d/%d, api %d/%d; want calc 0 yours and 3 others, api 2 and 1", onlyOthers.Yours, onlyOthers.Others, both.Yours, both.Others)
+	}
+	report := WaitingReport{Factories: []FactoryWaiting{onlyOthers, both}}
+
+	rendered := report.Render(pacific, false)
+	for _, want := range []string{
+		"\ncalc: 0 decisions waiting on you\n",
+		"  3 other entries are not yours; yoyo director waiting --all lists them\n",
+		"\napi: 2 decisions waiting on you\n",
+		"  1 other entry is not yours; yoyo director waiting --all lists them\n",
+		"  - [amendment am-1] ",
+		"    command: yoyo amendment approve|decline am-1\n",
+		"  - [owed_step run-1] run-1 waits to be merged\n",
+		"    command: yoyo merge run-1\n",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("the waiting list lacks %q:\n%s", want, rendered)
+		}
+	}
+	for _, unwanted := range []string{"not yours:", "3 reports wait", "type its commands in /repos/calc"} {
+		if strings.Contains(rendered, unwanted) {
+			t.Fatalf("the waiting list without --all shows %q, an entry that is not the operator's:\n%s", unwanted, rendered)
+		}
+	}
+
+	all := report.Render(pacific, true)
+	for _, want := range []string{
+		"\ncalc: 0 decisions waiting on you\n",
+		"  type its commands in /repos/calc\n",
+		"  3 other entries are not yours, listed after yours\n",
+		"  - [reports] 3 reports wait\n    not yours: the Lead Product Manager's\n",
+		"  1 other entry is not yours, listed after yours\n",
+	} {
+		if !strings.Contains(all, want) {
+			t.Fatalf("the waiting list with --all lacks %q:\n%s", want, all)
+		}
+	}
+	if strings.Count(all, "  - [reports]") != 4 {
+		t.Fatalf("the waiting list with --all shows %d of the four role entries:\n%s", strings.Count(all, "  - [reports]"), all)
+	}
+	// In api's block the operator's entries come first, then the role's.
+	block := all[strings.Index(all, "\napi:"):]
+	if strings.Index(block, "[reports]") < strings.Index(block, "[owed_step run-1]") {
+		t.Fatalf("api's entry that is not the operator's is listed before his:\n%s", block)
+	}
+}
+
+func TestTheWatchCountsOnlyTheOperatorsDecisions(t *testing.T) {
+	_, messages := Alerts{}.Plan(waitingReading(start, statusWith(roleEntry, roleEntry)), start, pacific)
+	if len(messages) != 0 {
+		t.Fatalf("a list of only a role's entries told %q", lines(messages))
+	}
+	_, messages = Alerts{}.Plan(waitingReading(start, statusWith(roleEntry, operatorAmendment(t, "am-1"), roleEntry)), start, pacific)
+	if got := lines(messages); len(got) != 1 || got[0] != "api: 1 decision is waiting on you. More: yoyo director waiting" {
+		t.Fatalf("a list with one of the operator's entries among a role's told %q", got)
 	}
 }
 
