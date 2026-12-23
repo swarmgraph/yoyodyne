@@ -1,10 +1,13 @@
 // The one dashboard's page. Every word it shows comes from /api/view, made in
 // Go (internal/machinedash/view.go), and is written here as text only. The
 // token is kept in this browser's local storage for this address and sent in
-// the Authorization header, never in an address or a cookie.
+// the Authorization header, never in an address or a cookie. It is kept under
+// the name a factory's own pages keep theirs under, so a factory's pages shown
+// here under /factories/<name>/, on this same address, find the token this
+// page was given and the operator signs in once.
 "use strict";
 (function () {
-  var key = "yoyo-director-dashboard-token";
+  var key = "yoyo-dashboard-token";
   // How long to wait before reading again: 30 seconds on most pages, five
   // minutes on the document trees page, as /api/view says once it answers.
   var every = window.location.pathname === "/documents" ? 300000 : 30000;

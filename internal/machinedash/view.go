@@ -121,13 +121,18 @@ func FactoryPath(id string) string {
 }
 
 // Page is the page an address names: the home page, where every field is
-// empty; the document trees page; a factory's main page; or a factory's own
-// page for one document.
+// empty; the document trees page; a factory's main page; one of a factory's
+// other pages, named by Sub; or a factory's own page for one document.
 type Page struct {
 	Trees    bool
 	Factory  string
+	Sub      string
 	Document string
 }
+
+// factorySubs are a factory's own pages besides its main page and the page
+// for one document, as its dashboard serves them.
+var factorySubs = map[string]bool{"backlog": true, "delivery": true, "documents": true}
 
 // ParsePage says which page an address names. Anything else is ErrNoPage.
 func ParsePage(page string) (Page, error) {
@@ -147,6 +152,9 @@ func ParsePage(page string) (Page, error) {
 	}
 	if document == "" && strings.HasSuffix(rest, "/") {
 		return Page{Factory: id}, nil
+	}
+	if factorySubs[document] {
+		return Page{Factory: id, Sub: document}, nil
 	}
 	document, found = strings.CutPrefix(document, "documents/")
 	if !found || !readmodel.ValidDocumentID(document) {
@@ -191,6 +199,9 @@ func Build(report director.Report, page string, zone *time.Location) (View, erro
 	}
 	if factory != nil {
 		view.Title = factory.ID
+		if parsed.Sub != "" {
+			view.Title += ": " + parsed.Sub
+		}
 		view.Factory = factoryPage(*factory)
 		return view, nil
 	}
@@ -277,11 +288,12 @@ func waitingWords(waiting director.FactoryWaiting) string {
 	return words
 }
 
-// factoryPage is the factory's main page. A factory stopped or not readable
-// shows the director's words for it and the command that shows more; nothing
-// of it is shown from an earlier reading, because none is kept. Its own pages
-// are not yet passed through this dashboard (design, build piece 5), so any
-// other factory's page says where they are opened instead.
+// factoryPage is what the one dashboard says on a factory's page. A factory
+// stopped or not readable shows the director's words for it and the command
+// that shows more; nothing of it is shown from an earlier reading, because
+// none is kept. Any other factory's pages are its own dashboard's, forwarded
+// (forward.go), and the one dashboard draws its own page there only where they
+// cannot be shown, which unservedPage then says why (factorypages.go).
 func factoryPage(factory director.Factory) *FactoryPage {
 	page := &FactoryPage{ID: factory.ID}
 	switch factory.State {
@@ -294,32 +306,14 @@ func factoryPage(factory director.Factory) *FactoryPage {
 	default:
 		page.Lines = []string{
 			factory.ID + " is " + factory.StateSays + ": " + factory.Why + ".",
-			"Its own pages are not shown through this dashboard yet. Open its own dashboard by running this command in " + factory.Directory + ":",
+			"Its own dashboard draws this page; reload it if its pages do not show.",
 		}
-		if factory.Directory == "" {
-			page.Lines[1] = "Its own pages are not shown through this dashboard yet. Open its own dashboard by running this command in its checkout:"
-		}
-		page.Command = "yoyo dashboard"
 	}
 	return page
 }
 
-// documentPage is a factory's own page for one document. Until a factory's
-// pages are passed through this dashboard (design, build piece 5), it says
-// where that page is opened; a factory stopped or not readable shows what its
-// main page shows.
-func documentPage(factory director.Factory, document string) *FactoryPage {
-	page := factoryPage(factory)
-	if page.Command != "yoyo dashboard" {
-		return page
-	}
-	where := "in " + factory.Directory
-	if factory.Directory == "" {
-		where = "in its checkout"
-	}
-	page.Lines = []string{
-		"The page for " + document + " is " + factory.ID + "'s own, and its own pages are not shown through this dashboard yet.",
-		"Open it at /documents/" + url.PathEscape(document) + " on " + factory.ID + "'s own dashboard, which this command opens when run " + where + ":",
-	}
-	return page
+// documentPage is a factory's own page for one document: what its main page
+// says, as its own dashboard draws the page for the document.
+func documentPage(factory director.Factory, _ string) *FactoryPage {
+	return factoryPage(factory)
 }

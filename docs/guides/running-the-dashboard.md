@@ -576,8 +576,27 @@ factory's dashboard, the same pages ask for `/factories/<name>/api/standing`
 and `/factories/<name>/api/documents/<id>`, so each works there unchanged. The
 main page has to be opened at an address ending in `/`, such as
 `/factories/<name>/`: without the last `/`, what it names is looked for one
-folder too high. Each page works out the address it sits under in
+folder too high, so the one dashboard sends a request for `/factories/<name>`
+on to `/factories/<name>/`. Each page works out the address it sits under in
 `internal/dashboard/assets/page-address.js`.
+
+The one dashboard judges each address under `/factories/<name>/` as the
+factory will read it, decoded, and sends on that decoded address written again
+in the standard way, so `/factories/<name>/%61pi/standing` is the reading
+`/api/standing` and needs the token like any reading. Without the token it
+sends on only a page or a file under `assets/`. An address that could name
+another page once decoded or cleaned is refused as a bad request and nothing is
+sent on: one carrying an encoded slash or backslash (`%2F`, `%5C`), a `.` or
+`..` part, or two slashes together.
+
+Shown under `/factories/<name>/`, every page also draws a bar at its top
+(`internal/dashboard/assets/machine-bar.js`): the one dashboard's menu of
+factories, each with its state, with this page marked in words, and the build
+this factory's dashboard runs. It reads the menu from the one dashboard's own
+`/api/view`, with the token the page already holds, which is the one
+dashboard's token because the page is on the one dashboard's address. Where
+that reading fails, the bar says so with the error and the page still works.
+At the dashboard's own address it draws no bar.
 
 ### Serving the one dashboard
 

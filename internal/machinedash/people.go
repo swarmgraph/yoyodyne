@@ -1,0 +1,166 @@
+package machinedash
+
+// A person's own token for the one dashboard (docs/designs/one-dashboard.md,
+// section 3). It is bound by name in the director's configuration, under
+// dashboard.people, whose entry names the store that holds it and never the
+// token: the macOS keychain item yoyo-director-dashboard.<name> under the
+// account yoyo, or the file person.<name>.token in the one dashboard's folder
+// under the machine's services folder, held to the same file rules as the
+// shared token's (token.go). For now only the operator may be bound, as in
+// each factory, so at most one person is.
+//
+// A request with a person's own token reads what the shared token reads, and
+// what it forwards to a factory names that person, so the factory can check
+// them against its own operators settings and grants before any act. The one
+// dashboard decides nothing about the person beyond whose token it is.
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/director"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+)
+
+// The stores a person's own token may be kept in.
+const (
+	StoreKeychain = "keychain"
+	StoreFile     = "file"
+)
+
+// KeychainAccount is the keychain account a person's token is stored under,
+// the one every yoyo secret uses.
+const KeychainAccount = "yoyo"
+
+// minPersonToken is the shortest token a person may be bound to, as in each
+// factory's dashboard.
+const minPersonToken = 64
+
+// SecretReader produces one keychain item by name. The harness's keychain is
+// the one the command passes; a test supplies its own.
+type SecretReader interface {
+	Secret(ctx context.Context, name string) (string, error)
+}
+
+// Person is one person bound to a token of their own.
+type Person struct {
+	Name  string
+	token string
+}
+
+// PersonSecret names a person's token in the keychain.
+func PersonSecret(name string) string { return "yoyo-director-dashboard." + name }
+
+// PersonFileName is a person's token file, in the one dashboard's folder.
+func PersonFileName(name string) string { return "person." + name + ".token" }
+
+// PersonFile is the path of a person's token file under the machine home.
+func PersonFile(home, name string) string {
+	return filepath.Join(home, execution.ServicesDirectoryName, TokenFolder, PersonFileName(name))
+}
+
+// ReadPeople reads every person the configuration binds from the store their
+// entry names. Each one that cannot be bound is left out, with the reason and
+// the command that stores the token among the problems; the shared token and
+// every other person still work.
+func ReadPeople(ctx context.Context, home string, config director.DashboardConfig, keychain SecretReader, shared string) ([]Person, []string) {
+	names := make([]string, 0, len(config.People))
+	for name := range config.People {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	if len(names) > 1 {
+		return nil, []string{fmt.Sprintf("dashboard.people in the director's configuration binds %d people (%s); for now only the operator may be bound, so nobody is, and the one dashboard reads only until one entry is left",
+			len(names), strings.Join(names, ", "))}
+	}
+	var people []Person
+	var problems []string
+	for _, name := range names {
+		token, err := readPerson(ctx, home, name, config.People[name].Token, keychain)
+		if err == nil && len(token) < minPersonToken {
+			err = fmt.Errorf("the token is %d characters, and a person's own token is at least %d", len(token), minPersonToken)
+		}
+		if err == nil && subtle.ConstantTimeCompare([]byte(token), []byte(shared)) == 1 {
+			err = errors.New("the token is the one dashboard's shared token, which acts for nobody")
+		}
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s is not bound to a token of their own, so the one dashboard names nobody for them: %v", name, err))
+			continue
+		}
+		people = append(people, Person{Name: name, token: token})
+	}
+	return people, problems
+}
+
+func readPerson(ctx context.Context, home, name, store string, keychain SecretReader) (string, error) {
+	if err := domain.ValidateIdentifier("person", name); err != nil {
+		return "", err
+	}
+	switch store {
+	case StoreKeychain:
+		if keychain == nil {
+			return "", fmt.Errorf("its entry names %q and this machine has no keychain; name %q and store the token in %s", StoreKeychain, StoreFile, PersonFile(home, name))
+		}
+		value, err := keychain.Secret(ctx, PersonSecret(name))
+		if err != nil {
+			return "", fmt.Errorf("the keychain item %s under the account %s could not be read (%v); store it with: security add-generic-password -s %s -a %s -w",
+				PersonSecret(name), KeychainAccount, err, PersonSecret(name), KeychainAccount)
+		}
+		return oneLine(value)
+	case StoreFile:
+		return readPersonFile(home, name)
+	}
+	return "", fmt.Errorf("its entry names the store %q; the stores are %q and %q", store, StoreKeychain, StoreFile)
+}
+
+// readPersonFile reads a person's token file under the checks the shared
+// token's file is held to.
+func readPersonFile(home, name string) (string, error) {
+	path := PersonFile(home, name)
+	remedy := fmt.Sprintf("store it with: (umask 077 && mkdir -p %s && openssl rand -hex 32 > %s)", filepath.Dir(path), path)
+	directory, err := folder(home, false)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("the file %s is not there; %s", path, remedy)
+	}
+	if err != nil {
+		return "", err
+	}
+	defer directory.Close()
+	info, err := directory.Lstat(PersonFileName(name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("the file %s is not there; %s", path, remedy)
+	}
+	if err == nil {
+		err = safe(info, false)
+	}
+	if err != nil {
+		return "", fmt.Errorf("the file %s %w", path, err)
+	}
+	content, err := directory.ReadFile(PersonFileName(name))
+	if err != nil {
+		return "", fmt.Errorf("the file %s could not be read: %w", path, err)
+	}
+	return oneLine(string(content))
+}
+
+// oneLine is a stored value as a token, refused where it is empty or could not
+// be sent as a header.
+func oneLine(value string) (string, error) {
+	token := strings.TrimSpace(value)
+	if token == "" {
+		return "", errors.New("the store holds no value")
+	}
+	for _, r := range token {
+		if r < 0x20 || r == 0x7f {
+			return "", errors.New("the store holds more than one line, and a token is one line sent as a header")
+		}
+	}
+	return token, nil
+}

@@ -773,7 +773,8 @@ func (s *Server) servePage(writer http.ResponseWriter) {
 	_ = shell.Execute(writer, struct {
 		Product     string
 		HideSummary bool
-	}{Product: s.Product, HideSummary: s.hideSummary})
+		Build       string
+	}{Product: s.Product, HideSummary: s.hideSummary, Build: s.build})
 }
 
 // serveBacklogPage is the backlog page's shell, served without a token for the
@@ -787,7 +788,8 @@ func (s *Server) serveBacklogPage(writer http.ResponseWriter) {
 	_ = backlogShell.Execute(writer, struct {
 		Product      string
 		ChartLibrary bool
-	}{Product: s.Product, ChartLibrary: chartLibraryLoads(s.assetFiles())})
+		Build        string
+	}{Product: s.Product, ChartLibrary: chartLibraryLoads(s.assetFiles()), Build: s.build})
 }
 
 // serveDeliveryPage is the delivery page's shell, served without a token as
@@ -800,7 +802,8 @@ func (s *Server) serveDeliveryPage(writer http.ResponseWriter) {
 	_ = deliveryShell.Execute(writer, struct {
 		Product      string
 		ChartLibrary bool
-	}{Product: s.Product, ChartLibrary: chartLibraryLoads(s.assetFiles())})
+		Build        string
+	}{Product: s.Product, ChartLibrary: chartLibraryLoads(s.assetFiles()), Build: s.build})
 }
 
 // serveDocumentsPage is the Design Documents page's shell, served without a
@@ -809,7 +812,7 @@ func (s *Server) serveDeliveryPage(writer http.ResponseWriter) {
 func (s *Server) serveDocumentsPage(writer http.ResponseWriter) {
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
-	_ = documentsShell.Execute(writer, struct{ Product string }{Product: s.Product})
+	_ = documentsShell.Execute(writer, struct{ Product, Build string }{Product: s.Product, Build: s.build})
 }
 
 // serveDocumentPage is the page for one document, served without a token as
@@ -830,7 +833,8 @@ func (s *Server) serveDocumentPage(writer http.ResponseWriter, request *http.Req
 	_ = documentShell.Execute(writer, struct {
 		Product         string
 		MarkdownLibrary bool
-	}{Product: s.Product, MarkdownLibrary: markdownLibraryLoads(s.assetFiles())})
+		Build           string
+	}{Product: s.Product, MarkdownLibrary: markdownLibraryLoads(s.assetFiles()), Build: s.build})
 }
 
 // serveDocument is one document's header and text as JSON, read at the commit

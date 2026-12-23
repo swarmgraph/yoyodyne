@@ -120,8 +120,12 @@ func TestStoppedAndUnreadableFactoriesShowTheDirectorsWordsAndTheStatusCommand(t
 	if err != nil {
 		t.Fatalf("Build shop: %v", err)
 	}
-	if shop.Factory.Command != "yoyo dashboard" || !strings.Contains(strings.Join(shop.Factory.Lines, " "), "/src/shop") {
-		t.Errorf("shop's page = %+v, want where its own dashboard is opened", shop.Factory)
+	if shop.Factory.Command != "" || !strings.Contains(strings.Join(shop.Factory.Lines, " "), "Its own dashboard draws this page") {
+		t.Errorf("shop's page = %+v, want it said that its own dashboard draws it", shop.Factory)
+	}
+	backlog, err := Build(twoFactories(), "/factories/shop/backlog", time.UTC)
+	if err != nil || backlog.Title != "shop: backlog" || backlog.ThisPage != "shop: Working" {
+		t.Errorf("shop's backlog page = %+v, %v, want the bar's reading for it with shop marked", backlog, err)
 	}
 }
 

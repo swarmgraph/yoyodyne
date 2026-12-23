@@ -139,7 +139,7 @@ func TestTheShellAndItsAssetsAreServedWithoutTheTokenAndHoldNoFactory(t *testing
 		reads.Add(1)
 		return twoFactories(), nil
 	})
-	for _, path := range []string{"/", "/documents", "/factories/shop/", "/factories/shop/documents/brief", "/assets/machinedash.js", "/assets/machinedash.css"} {
+	for _, path := range []string{"/", "/documents", "/assets/machinedash.js", "/assets/machinedash.css"} {
 		answer := get(server, path, nil)
 		if answer.Code != http.StatusOK {
 			t.Errorf("%s = %d", path, answer.Code)
