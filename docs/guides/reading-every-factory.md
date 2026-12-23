@@ -27,7 +27,7 @@ approved:
 
 Part of: overview > status-and-factory-health > reading-where-things-stand
 
-This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, and what `yoyo director documents` shows of each one's document tree. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
+This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, what `yoyo director documents` shows of each one's document tree, and how `yoyo director update` moves every factory onto its newest build. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
 
 ## Every factory on this machine: `yoyo director status`
 
@@ -109,3 +109,31 @@ its name, when it was read, the binary it was read with, and its whole
 
 The command only shows the trees. It changes no document and no factory, and
 copies nothing from one factory into another.
+
+## Moving every factory onto its newest build: `yoyo director update`
+
+`yoyo director update` asks every covered factory at the same time, through
+its own `yoyo update --json`, to take up the newest build installed for it,
+and then asks each one again every 15 seconds while it is still moving. Each
+factory is reached the same way `yoyo director status` reaches it. Each
+factory moves exactly as it does when a build is installed over it
+([starting and stopping](starting-and-stopping.md)): its scheduler starts
+nothing new, lets the runs it has in flight finish within its own limit, and
+moves itself, and its supervisor moves the other parts and then itself. The
+factories wind down on their own clocks, so none waits for another.
+
+Each answer is printed as it changes, with the time, such as
+`09:14:30 PST calc: Moving: moving onto build 3d3d367a1b2c: the scheduler is on build 9f8e7d6c5b4a: winding down`.
+When every factory has finished, the command prints where each ended: On the
+newest build; Refused, for a factory cutting a release, with its own words,
+which is asked nothing more while the others go on moving; Cannot move, such
+as a factory that is not running; Not asked, for one that cannot be reached,
+one on a build from before `yoyo update` existed, or one whose command failed
+three times in a row; or Still moving, for one still moving when `--follow`
+(an hour by default) ran out, with its last answer. It exits with status 1
+unless every factory is on its newest build. `--json` prints the same once at
+the end, with each answer as it changes on standard error.
+
+The director only asks. It stops and signals no process, and builds or
+installs nothing for a factory: for a factory that builds its own binary, the
+newest build is the one it built itself. Nothing it read is kept.

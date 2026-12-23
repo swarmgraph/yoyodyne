@@ -102,6 +102,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return runStart(ctx, args[1:], stdout, stderr)
 	case "stop":
 		return runStop(ctx, args[1:], stdout, stderr)
+	case "update":
+		return runUpdate(args[1:], stdout, stderr)
 	case "triage":
 		return runTriage(ctx, args[1:], stdout, stderr)
 	case "status":
@@ -967,6 +969,7 @@ Commands:
   work              schedule the ready work the harness chooses for itself
   start             start the product: its supervisor, and every enabled part through it
   stop              stop the product: the supervisor, then every part in order
+  update            ask the product to take up its newest installed build, and say how far it has got
   triage            carry out what the development manager decided about stopped work
   status            read what became of recent runs, and why one of them failed
   pause             pause everything the harness would spend on a provider
@@ -997,6 +1000,7 @@ Commands:
   director status   show every factory on this machine, each in one plain state
   director waiting  list the decisions each factory says are waiting on you
   director documents show every factory's document tree, read through its own commands
+  director update   ask every factory at once to take up its newest build, and follow each
   home              move the state earlier builds kept into the machine home
   reads guard       decide one tool call of a reading session (run by its hook)
   version           print version information

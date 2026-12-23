@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/director"
@@ -39,6 +40,8 @@ func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return directorWaiting(ctx, args[1:], stdout, stderr)
 	case "documents":
 		return directorDocuments(ctx, args[1:], stdout, stderr)
+	case "update":
+		return directorUpdate(ctx, args[1:], stdout, stderr)
 	case "start":
 		return directorStart(ctx, args[1:], stdout, stderr)
 	case "stop":
@@ -164,6 +167,73 @@ func directorDocuments(ctx context.Context, args []string, stdout, stderr io.Wri
 	return 0
 }
 
+// directorSleep is how `yoyo director update` waits between asks, a variable
+// so a test can follow the factories without waiting on the clock.
+var directorSleep func(ctx context.Context, wait time.Duration) bool
+
+// directorUpdate asks every factory at once, through its own `yoyo update`,
+// to take up its newest build, and follows each until it is on it, refuses,
+// cannot move, or the follow limit passes. It signals no process and builds
+// or installs nothing (docs/designs/director.md, section 5). Each answer that
+// changes is printed as it comes, on standard output, or on standard error
+// with --json so the JSON stays one answer.
+func directorUpdate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("director update", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON once every factory is settled, with progress on standard error")
+	follow := flags.Duration("follow", director.FollowLimit, "how long to follow a factory still moving before saying so and stopping")
+	positional, err := parseArguments(flags, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) != 0 {
+		fmt.Fprintln(stderr, "director update does not accept positional arguments")
+		return 2
+	}
+	if *follow <= 0 {
+		fmt.Fprintln(stderr, "director update: --follow must be longer than nothing")
+		return 2
+	}
+	reader, err := newDirectorReader()
+	if err != nil {
+		return commandFailure(stdout, stderr, *jsonOutput, err)
+	}
+	progress := stdout
+	if *jsonOutput {
+		progress = stderr
+	}
+	var mu sync.Mutex
+	updater := director.Updater{
+		Reader: reader,
+		Follow: *follow,
+		Sleep:  directorSleep,
+		Progress: func(moved director.Moved) {
+			mu.Lock()
+			defer mu.Unlock()
+			fmt.Fprintln(progress, director.ProgressLine(moved, time.Local))
+		},
+	}
+	if !*jsonOutput {
+		fmt.Fprintln(stdout, "Asking every factory at once to take up its newest build, through its own `yoyo update`. Each finishes its running work first and moves itself; answers follow as they change.")
+	}
+	report, err := updater.Update(ctx, director.LoadConfig)
+	if err != nil {
+		return commandFailure(stdout, stderr, *jsonOutput, err)
+	}
+	code := 0
+	if !report.AllOnNewest() {
+		code = 1
+	}
+	if *jsonOutput {
+		if written := writeJSON(stdout, stderr, report); written != 0 {
+			return written
+		}
+		return code
+	}
+	fmt.Fprint(stdout, report.Render(time.Local))
+	return code
+}
+
 // stillBeingRead says on standard error, while a command waits on a slow
 // factory, which factories are still being read and for how long, so the
 // command does not go quiet for minutes. Standard error keeps the report on
@@ -184,6 +254,7 @@ func printDirectorUsage(writer io.Writer) {
 Usage: yoyo director status [--json]
        yoyo director waiting [--all] [--json]
        yoyo director documents [--json]
+       yoyo director update [--follow duration] [--json]
        yoyo director start [--foreground]
        yoyo director stop
 
@@ -207,6 +278,14 @@ The director shows every factory on this machine in one place: every project
                     `+"`yoyo document tree`"+` prints it; a factory whose tree
                     cannot be read is shown with the reason. It changes no
                     document and copies nothing between factories
+
+  update            ask every factory at once, through its own `+"`yoyo update`"+`, to
+                    take up its newest installed build, and follow each until
+                    it is on it, refuses because it is cutting a release,
+                    cannot move, or is still moving when --follow runs out.
+                    Each factory finishes its running work first and moves
+                    itself; the director stops no process and builds or
+                    installs nothing
 
   start             start the director's watch, which reads every factory once
                     a minute and tells you when one is Not readable, Stopped,
@@ -244,6 +323,12 @@ A factory bound to no repository has no documents to show, and says so. A factor
 read from the repository its worktrees belong to; where nothing names one it
 is shown as Kept in the earlier home, with `+"`yoyo home migrate`"+` to move it,
 and the watch says so once.
+
+update options:
+  --follow          how long to follow a factory still moving, one hour
+                    by default; each is asked again every 15 seconds
+  --json            emit machine-readable JSON once every factory is
+                    settled, with each answer as it changes on standard error
 
 start options:
   --foreground      run the watch in this process, as its launch agent does

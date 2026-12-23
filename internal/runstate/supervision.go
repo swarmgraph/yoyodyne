@@ -238,6 +238,12 @@ type Supervision struct {
 	Children []SupervisedChild `json:"children"`
 }
 
+// TakeUpWaitRelease opens what TakeUpWait says while a release cut is under
+// way, which is the one wait that refuses a request to take up a new build:
+// the supervisor does not re-execute while the cut's checks run beside its
+// passes. The maintenance pass writes it, and `yoyo update` reads it.
+const TakeUpWaitRelease = "once the release cut under way since "
+
 func (s Supervision) Validate() error {
 	var problems []error
 	if s.SchemaVersion != SupervisionSchemaVersion {
