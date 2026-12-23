@@ -17,7 +17,11 @@ package machinedash
 //
 // What is served without the token is the page's shell, its script and its
 // style, static text with nothing of any factory in it, which a browser needs
-// before it can present the token at all.
+// before it can present the token at all. Under /factories/<name>/ the same
+// holds of what is forwarded without it (forward.go): only a page's shell or
+// asset, which the factory's dashboard serves on its own port to anyone;
+// every reading and every act there needs the one dashboard's token, the
+// shared one or a person's own (people.go).
 
 import (
 	"context"
@@ -66,6 +70,10 @@ type Server struct {
 	documents ReadDocuments
 	token     string
 	zone      *time.Location
+	// people is every person bound to a token of their own, and forward
+	// what reaches each factory's dashboard; both are fixed before Serve.
+	people  []Person
+	forward *forwarder
 
 	listener net.Listener
 	hosts    map[string]bool
@@ -134,6 +142,13 @@ func New(read Read, documents ReadDocuments, token string, zone *time.Location) 
 	}
 	return &Server{read: read, documents: documents, token: token, zone: zone, base: context.Background()}, nil
 }
+
+// BindPeople fixes who has a token of their own. It is called before Serve.
+func (s *Server) BindPeople(people []Person) { s.people = append([]Person(nil), people...) }
+
+// Reach fixes how each factory's dashboard is found. It is called before
+// Serve; without it no factory's pages are forwarded.
+func (s *Server) Reach(factories Factories) { s.forward = newForwarder(factories) }
 
 // LoopbackBind refuses an address that is not on this machine's loopback.
 func LoopbackBind(bind string) error {
@@ -219,14 +234,18 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 		refuse(writer, request, http.StatusForbidden, "the one dashboard refuses requests from any other origin")
 		return
 	}
-	if request.Method != http.MethodGet && request.Method != http.MethodHead {
-		refuse(writer, request, http.StatusMethodNotAllowed, "the one dashboard only reads")
+	path := request.URL.Path
+	if strings.HasPrefix(path, FactoriesPrefix) {
+		s.serveFactory(writer, request)
 		return
 	}
-	path := request.URL.Path
+	if request.Method != http.MethodGet && request.Method != http.MethodHead {
+		refuse(writer, request, http.StatusMethodNotAllowed, "the one dashboard only reads; a factory's acts are sent on to that factory")
+		return
+	}
 	switch {
 	case path == ViewPath:
-		if !s.presented(request) {
+		if _, signed := s.signIn(request); !signed {
 			refuse(writer, request, http.StatusUnauthorized, "the one dashboard requires its token, as a bearer token")
 			return
 		}
@@ -244,10 +263,24 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 	}
 }
 
-// presented compares the bearer token in constant time.
-func (s *Server) presented(request *http.Request) bool {
+// signIn says whether the request carries the shared token or a person's own,
+// in the Authorization header only, and whose: the person's name, or empty for
+// the shared token. Every token is compared, each in constant time, so how
+// long it takes says nothing of which one matched.
+func (s *Server) signIn(request *http.Request) (string, bool) {
 	candidate, found := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
-	return found && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(candidate)), []byte(s.token)) == 1
+	if !found {
+		return "", false
+	}
+	presented := []byte(strings.TrimSpace(candidate))
+	signed := subtle.ConstantTimeCompare(presented, []byte(s.token)) == 1
+	person := ""
+	for _, each := range s.people {
+		if subtle.ConstantTimeCompare(presented, []byte(each.token)) == 1 {
+			person, signed = each.Name, true
+		}
+	}
+	return person, signed
 }
 
 func (s *Server) serveView(writer http.ResponseWriter, request *http.Request) {
@@ -283,6 +316,9 @@ func (s *Server) serveView(writer http.ResponseWriter, request *http.Request) {
 		view = BuildTrees(report, documents, s.zone)
 	} else {
 		view, err = Build(report, page, s.zone)
+	}
+	if err == nil && parsed.Factory != "" {
+		s.unserved(request.Context(), report, parsed, &view)
 	}
 	if errors.Is(err, ErrNotCovered) || errors.Is(err, ErrNoPage) {
 		refuse(writer, request, http.StatusNotFound, err.Error())

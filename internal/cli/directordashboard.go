@@ -5,11 +5,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/director"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/machinedash"
+	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
 // `yoyo director dashboard` serves the one dashboard: one page at one local
@@ -17,7 +20,11 @@ import (
 // build piece 1), and `yoyo director dashboard token` prints its token for a
 // person. Each reading is the director's own, the one `yoyo director status`
 // makes, and for the document trees page the one `yoyo director documents
-// --json` makes, taken afresh for each request a page makes.
+// --json` makes, taken afresh for each request a page makes. A factory's own
+// pages, and the operator's acts on them, are forwarded to that factory's own
+// dashboard, found through its own `yoyo dashboard address --json`
+// (build piece 5); a person's own token is bound under dashboard.people in the
+// director's configuration and read as the dashboard starts.
 
 func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "token" {
@@ -67,6 +74,18 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	config, err := director.LoadConfig(home)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	var keychain machinedash.SecretReader
+	if runtime.GOOS == "darwin" {
+		keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
+	}
+	people, problems := machinedash.ReadPeople(ctx, home, config.Dashboard, keychain, token)
+	server.BindPeople(people)
+	server.Reach(machinedash.Reaching{Reader: reader, Load: director.LoadConfig})
 	address, err := server.Listen(*bind, *port)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -84,6 +103,15 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 	}()
 	fmt.Fprintln(stdout, "the one dashboard, for every factory the director covers: "+address)
 	fmt.Fprintln(stdout, "token: "+token)
+	for _, person := range people {
+		fmt.Fprintf(stdout, "%s's own token is bound, and what they ask of a factory carries their name there\n", person.Name)
+	}
+	for _, problem := range problems {
+		fmt.Fprintln(stderr, problem)
+	}
+	if len(people) == 0 {
+		fmt.Fprintln(stdout, "nobody is bound to a token of their own under dashboard.people, so every approve, decline and ask is refused by the factory it reaches")
+	}
 	fmt.Fprintln(stdout, "the page asks for the token once and keeps it in this browser for this address; `yoyo director dashboard token` prints it again")
 	fmt.Fprintln(stdout, "a restarted dashboard makes a new one; stop with ctrl-c")
 	if err := server.Serve(ctx); err != nil {
@@ -144,11 +172,23 @@ factory's own page for it. Every factory is read afresh each time a page asks,
 every 30 seconds while a page is open, or every five minutes on the Document
 trees page, and nothing read is kept.
 
+A factory's own pages open under /factories/<name>/, drawn by that factory's
+own dashboard: each request is sent on to the port its
+`+"`yoyo dashboard address --json`"+` names, with its secret in place of your token
+and, for a person's own token, that person's name. Each has 30 seconds. A
+factory whose build does not know that command, or whose dashboard does not
+serve the one dashboard, has pages saying so and naming `+"`yoyo dashboard`"+`.
+
 It makes a token at each start, prints it here, and publishes it to
 director-dashboard/token under the machine's services folder, where
 `+"`yoyo director dashboard token`"+` reads it; that command is refused to a process
 the harness launched for a role. The page asks for the token once and sends it
-in the Authorization header.
+in the Authorization header. The shared token reads every page and acts on
+none. A person's own token is bound by name under dashboard.people in the
+director's configuration, as `+"`token: keychain`"+` (the item
+yoyo-director-dashboard.<name> under the account yoyo) or `+"`token: file`"+`
+(person.<name>.token in the same folder); for now only the operator may be
+bound.
 
 options:
   --port N          the loopback port to serve on (default 8760; 0 lets the

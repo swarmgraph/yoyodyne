@@ -111,11 +111,14 @@ func TestOpeningADocumentGoesToItsFactorysOwnPageForIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
-	if view.Title != "shop: brief" || view.ThisPage != "shop: Working" || view.Factory == nil || view.Factory.Command != "yoyo dashboard" {
+	if view.Title != "shop: brief" || view.ThisPage != "shop: Working" || view.Factory == nil {
 		t.Fatalf("view = %+v, want shop's page for brief with shop marked in the menu", view)
 	}
-	lines := strings.Join(view.Factory.Lines, " ")
-	if !strings.Contains(lines, "/documents/brief") || !strings.Contains(lines, "/src/shop") {
+	// Where shop's pages cannot be shown here, its page says where its own
+	// page for the document is opened.
+	unserved := unservedPage(twoFactories().Factories[0], "brief", Unserved{Cannot: true, Why: "its build does not know `yoyo dashboard address`"})
+	lines := strings.Join(unserved.Lines, " ")
+	if unserved.Command != OwnDashboardCommand || !strings.Contains(lines, "/documents/brief") || !strings.Contains(lines, "/src/shop") {
 		t.Errorf("lines = %q, want where shop's own page for brief is opened", lines)
 	}
 	blog, err := Build(twoFactories(), "/factories/blog/documents/brief", time.UTC)

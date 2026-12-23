@@ -115,6 +115,21 @@ func (s State) Words() string {
 type Config struct {
 	LeaveOut     []string `yaml:"leave_out" json:"leave_out,omitempty"`
 	SlackWebhook string   `yaml:"slack_webhook" json:"-"`
+	// Dashboard is the one dashboard's settings (internal/machinedash), which
+	// reads them; the director itself reads nothing in it.
+	Dashboard DashboardConfig `yaml:"dashboard" json:"dashboard,omitzero"`
+}
+
+// DashboardConfig is the one dashboard's part of the director's
+// configuration. People binds a person's own token by name: each entry says
+// which store holds the token, `keychain` or `file`, and never the token.
+type DashboardConfig struct {
+	People map[string]DashboardPerson `yaml:"people" json:"people,omitempty"`
+}
+
+// DashboardPerson is one person bound to a token of their own.
+type DashboardPerson struct {
+	Token string `yaml:"token" json:"token"`
 }
 
 // LoadConfig reads the director's configuration from the machine home. A home

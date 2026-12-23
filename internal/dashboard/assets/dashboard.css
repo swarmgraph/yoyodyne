@@ -1868,3 +1868,15 @@ span.tree-caret {
   text-align: left;
   vertical-align: top;
 }
+
+/* The bar a factory's page draws when it is shown through the one dashboard
+   (assets/machine-bar.js): the menu of factories, this page, and the build. */
+.machine-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}

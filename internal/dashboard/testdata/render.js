@@ -703,10 +703,13 @@ function settle() {
 async function run(scenario, shared) {
   // The shell is a Go template: the product's name, and the owner summary
   // kept or left out as services.dashboard.hide_summary says, which a scenario
-  // names as hideSummary. Anything else in braces is a template this driver
-  // does not fill, and is said so rather than drawn as text.
+  // names as hideSummary, and the build the one dashboard's bar names, which
+  // this driver leaves empty, as a dashboard started by hand does. Anything
+  // else in braces is a template this driver does not fill, and is said so
+  // rather than drawn as text.
   const shell = fs.readFileSync(path.join(assets, "shell.html"), "utf8")
     .replace(/\{\{\.Product\}\}/g, "yoyodyne")
+    .replace(/\{\{\.Build\}\}/g, "")
     .replace(/\{\{if not \.HideSummary\}\}([\s\S]*?)\{\{end\}\}/g, (whole, kept) => (scenario.hideSummary ? "" : kept));
   if (shell.includes("{{")) {
     throw new Error(`${scenario.name}: the shell carries a template this driver does not fill`);
