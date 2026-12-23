@@ -7,9 +7,11 @@
 // `yoyo director status --json` and `yoyo director waiting --json` give: the
 // factory's state as the director judges it, its four status lines in brief as
 // the factory printed them, and how many of the decisions its status lists are
-// the operator's. It reads them afresh for each request a page makes, which the
-// page does every 30 seconds while it is open, and keeps nothing it read once
-// the answer is sent. It opens no factory's state directory, tracker or
+// the operator's. Its document trees page shows every factory's document tree,
+// as `yoyo director documents --json` gives it (trees.go). It reads them afresh
+// for each request a page makes, which the page does every 30 seconds while it
+// is open, or every five minutes on the document trees page, and keeps nothing
+// it read once the answer is sent. It opens no factory's state directory, tracker or
 // documents folder: every fact comes through internal/director, which reaches a
 // factory only through that factory's own commands.
 //
@@ -26,6 +28,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
 // HomePath is the All factories page, and FactoriesPrefix the start of the
@@ -93,12 +96,16 @@ type FactoryPage struct {
 
 // View is everything one page draws.
 type View struct {
-	Title    string       `json:"title"`
-	Menu     []Entry      `json:"menu"`
-	ThisPage string       `json:"this_page"`
-	Notes    []string     `json:"notes,omitempty"`
-	Blocks   []Block      `json:"blocks,omitempty"`
-	Factory  *FactoryPage `json:"factory,omitempty"`
+	Title    string   `json:"title"`
+	Menu     []Entry  `json:"menu"`
+	ThisPage string   `json:"this_page"`
+	Notes    []string `json:"notes,omitempty"`
+	// Refresh is how many seconds the page waits before it reads again.
+	Refresh int          `json:"refresh_seconds"`
+	Blocks  []Block      `json:"blocks,omitempty"`
+	Factory *FactoryPage `json:"factory,omitempty"`
+	// Trees is every factory's document tree, on the document trees page.
+	Trees []Tree `json:"trees,omitempty"`
 }
 
 // ErrNotCovered is a page for a factory the director does not cover. Its
@@ -113,30 +120,53 @@ func FactoryPath(id string) string {
 	return FactoriesPrefix + url.PathEscape(id) + "/"
 }
 
-// PageFactory says which page an address names: the home page, where id is
-// empty, or a factory's main page. Anything else is ErrNoPage.
-func PageFactory(page string) (string, error) {
-	if page == HomePath {
-		return "", nil
-	}
-	rest, found := strings.CutPrefix(page, FactoriesPrefix)
-	id, last := strings.CutSuffix(rest, "/")
-	if !found || !last || strings.Contains(id, "/") {
-		return "", ErrNoPage
-	}
-	if err := domain.ValidateIdentifier("factory", id); err != nil {
-		return "", ErrNoPage
-	}
-	return id, nil
+// Page is the page an address names: the home page, where every field is
+// empty; the document trees page; a factory's main page; or a factory's own
+// page for one document.
+type Page struct {
+	Trees    bool
+	Factory  string
+	Document string
 }
 
-// Build is the view of the page at the address given, from one reading of the
+// ParsePage says which page an address names. Anything else is ErrNoPage.
+func ParsePage(page string) (Page, error) {
+	switch page {
+	case HomePath:
+		return Page{}, nil
+	case TreesPath:
+		return Page{Trees: true}, nil
+	}
+	rest, found := strings.CutPrefix(page, FactoriesPrefix)
+	if !found {
+		return Page{}, ErrNoPage
+	}
+	id, document, _ := strings.Cut(rest, "/")
+	if err := domain.ValidateIdentifier("factory", id); err != nil {
+		return Page{}, ErrNoPage
+	}
+	if document == "" && strings.HasSuffix(rest, "/") {
+		return Page{Factory: id}, nil
+	}
+	document, found = strings.CutPrefix(document, "documents/")
+	if !found || !readmodel.ValidDocumentID(document) {
+		return Page{}, ErrNoPage
+	}
+	return Page{Factory: id, Document: document}, nil
+}
+
+// Build is the view of the page at the address given, other than the
+// document trees page, which BuildTrees draws, from one reading of the
 // director, with times in the zone given.
 func Build(report director.Report, page string, zone *time.Location) (View, error) {
-	id, err := PageFactory(page)
+	parsed, err := ParsePage(page)
 	if err != nil {
 		return View{}, err
 	}
+	if parsed.Trees {
+		return View{}, ErrNoPage
+	}
+	id := parsed.Factory
 	var factory *director.Factory
 	if id != "" {
 		for index := range report.Factories {
@@ -148,11 +178,16 @@ func Build(report director.Report, page string, zone *time.Location) (View, erro
 			return View{}, ErrNotCovered
 		}
 	}
-	view := View{Menu: menu(report, page)}
+	view := View{Menu: menu(report, page), Refresh: RefreshSeconds}
 	for _, entry := range view.Menu {
 		if entry.Current {
 			view.ThisPage = entry.Label
 		}
+	}
+	if factory != nil && parsed.Document != "" {
+		view.Title = factory.ID + ": " + parsed.Document
+		view.Factory = documentPage(*factory, parsed.Document)
+		return view, nil
 	}
 	if factory != nil {
 		view.Title = factory.ID
@@ -172,16 +207,18 @@ func Build(report director.Report, page string, zone *time.Location) (View, erro
 	return view, nil
 }
 
-// menu is All factories, then one entry per factory in the order the director
-// read them, which is the order `yoyo project list --json` gives.
+// menu is All factories, Document trees, then one entry per factory in the
+// order the director read them, which is the order `yoyo project list --json`
+// gives. A factory's entry is marked on every page of that factory.
 func menu(report director.Report, page string) []Entry {
-	entries := []Entry{{Label: AllFactories, Href: HomePath}}
+	entries := []Entry{{Label: AllFactories, Href: HomePath}, {Label: DocumentTrees, Href: TreesPath}}
 	for _, factory := range report.Factories {
 		entries = append(entries, Entry{Label: factory.ID + ": " + factory.StateSays, Href: FactoryPath(factory.ID)})
 	}
 	for index := range entries {
 		entries[index].Says = entries[index].Label
-		if entries[index].Href == page {
+		href := entries[index].Href
+		if href == page || (strings.HasPrefix(href, FactoriesPrefix) && strings.HasPrefix(page, href)) {
 			entries[index].Current = true
 			entries[index].Says += ThisPage
 		}
@@ -263,6 +300,26 @@ func factoryPage(factory director.Factory) *FactoryPage {
 			page.Lines[1] = "Its own pages are not shown through this dashboard yet. Open its own dashboard by running this command in its checkout:"
 		}
 		page.Command = "yoyo dashboard"
+	}
+	return page
+}
+
+// documentPage is a factory's own page for one document. Until a factory's
+// pages are passed through this dashboard (design, build piece 5), it says
+// where that page is opened; a factory stopped or not readable shows what its
+// main page shows.
+func documentPage(factory director.Factory, document string) *FactoryPage {
+	page := factoryPage(factory)
+	if page.Command != "yoyo dashboard" {
+		return page
+	}
+	where := "in " + factory.Directory
+	if factory.Directory == "" {
+		where = "in its checkout"
+	}
+	page.Lines = []string{
+		"The page for " + document + " is " + factory.ID + "'s own, and its own pages are not shown through this dashboard yet.",
+		"Open it at /documents/" + url.PathEscape(document) + " on " + factory.ID + "'s own dashboard, which this command opens when run " + where + ":",
 	}
 	return page
 }
