@@ -13,6 +13,11 @@ package machinedash
 // what it forwards to a factory names that person, so the factory can check
 // them against its own operators settings and grants before any act. The one
 // dashboard decides nothing about the person beyond whose token it is.
+//
+// Who is bound is read as the dashboard starts and again every PeopleInterval
+// while it serves (FollowPeople), so a person added to dashboard.people, or a
+// token stored after the entry was written, is accepted without anybody having
+// to restart the dashboard.
 
 import (
 	"context"
@@ -23,6 +28,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -163,4 +169,91 @@ func oneLine(value string) (string, error) {
 		}
 	}
 	return token, nil
+}
+
+// PeopleInterval is how often a serving one dashboard reads dashboard.people
+// again, as each factory's dashboard reads who it accepts.
+const PeopleInterval = 10 * time.Second
+
+// ReadBound loads the director's configuration in home and reads every person
+// it binds, as ReadPeople does. An error is a configuration that could not be
+// loaded, on which the people already bound are kept.
+func ReadBound(ctx context.Context, home string, keychain SecretReader, shared string) ([]Person, []string, error) {
+	config, err := director.LoadConfig(home)
+	if err != nil {
+		return nil, nil, err
+	}
+	people, problems := ReadPeople(ctx, home, config.Dashboard, keychain, shared)
+	return people, problems, nil
+}
+
+// FollowPeople reads who is bound with read every interval until ctx ends, and
+// binds each set whole, so a request after a reading is checked against it.
+// A reading whose configuration could not be loaded keeps the people already
+// bound. told is given one line for each change: a person now accepted or no
+// longer accepted, a person's token replaced, and each problem or load error
+// that was not there on the reading before, with problem true for those; known
+// is the problems already said as the dashboard started.
+func (s *Server) FollowPeople(ctx context.Context, interval time.Duration, read func(context.Context) ([]Person, []string, error), known []string, told func(line string, problem bool)) {
+	said := map[string]bool{}
+	for _, problem := range known {
+		said[problem] = true
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		said = s.readPeopleOnce(ctx, read, said, told)
+	}
+}
+
+// readPeopleOnce is one reading of FollowPeople: it binds what read returns,
+// tells each change, and returns the problems this reading found.
+func (s *Server) readPeopleOnce(ctx context.Context, read func(context.Context) ([]Person, []string, error), said map[string]bool, told func(string, bool)) map[string]bool {
+	people, problems, err := read(ctx)
+	if err != nil {
+		problem := fmt.Sprintf("dashboard.people could not be read again, so the one dashboard keeps accepting whom it accepted: %v", err)
+		if !said[problem] {
+			told(problem, true)
+		}
+		return map[string]bool{problem: true}
+	}
+	before := map[string]string{}
+	for _, person := range s.boundPeople() {
+		before[person.Name] = person.token
+	}
+	s.BindPeople(people)
+	after := map[string]bool{}
+	for _, person := range people {
+		after[person.Name] = true
+		earlier, found := before[person.Name]
+		switch {
+		case !found:
+			told(fmt.Sprintf("%s's own token is now bound, and what they ask of a factory carries their name there", person.Name), false)
+		case subtle.ConstantTimeCompare([]byte(earlier), []byte(person.token)) != 1:
+			told(fmt.Sprintf("%s's own token was replaced in its store; the new one is accepted and the earlier one no longer is", person.Name), false)
+		}
+	}
+	names := make([]string, 0, len(before))
+	for name := range before {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if !after[name] {
+			told(fmt.Sprintf("%s's own token is no longer accepted: dashboard.people no longer binds them, or their token could not be read, which is said here when it is first found", name), false)
+		}
+	}
+	now := map[string]bool{}
+	for _, problem := range problems {
+		now[problem] = true
+		if !said[problem] {
+			told(problem, true)
+		}
+	}
+	return now
 }
