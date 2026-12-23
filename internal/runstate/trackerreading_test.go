@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -278,5 +280,67 @@ func TestATrackerReadingSaysWhenEachListingItCarriesWasTaken(t *testing.T) {
 	// taken when it began.
 	if at, ok := (TrackerReading{StartedAt: good}).CarriesEvery(); !ok || !at.Equal(good) {
 		t.Fatalf("a reading with no every_at is carried as taken at %s (%v); want %s", at, ok, good)
+	}
+}
+
+// The document keeps an item's notes once and a ready item once: the plain
+// notes are derived from the framed ones and the ready listing from the
+// listing of every item when it is read, and what is read back is what was
+// kept. A ready item that differs from its copy among every item is kept whole,
+// and a document written before this, which keeps both whole, still reads.
+func TestASharedTrackerReadingKeepsNotesAndReadyItemsOnce(t *testing.T) {
+	t.Parallel()
+	store := newTrackerReadingStore(t)
+	framed := beads.FrameNote("Goal served: something") + beads.FrameNote("a second note")
+	first := beads.WorkItem{ID: "yoyodyne-1", Status: "open", Notes: beads.PlainNotes(framed), FramedNotes: framed, Labels: []string{"a"}}
+	second := beads.WorkItem{ID: "yoyodyne-2", Status: "open", Notes: "plain notes only"}
+	closed := beads.WorkItem{ID: "yoyodyne-3", Status: "closed", Notes: beads.PlainNotes(framed), FramedNotes: framed}
+	readings := []TrackerReading{
+		{Every: []beads.WorkItem{first, second, closed}, Ready: []beads.WorkItem{second, first}},
+		{Every: []beads.WorkItem{first, second}, Ready: []beads.WorkItem{{ID: "yoyodyne-2", Status: "open", Notes: "as ready lists it"}}},
+	}
+	if err := os.MkdirAll(filepath.Dir(store.Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, reading := range readings {
+		reading.SchemaVersion, reading.ProductID = TrackerReadingSchemaVersion, "yoyodyne"
+		if err := store.write(reading); err != nil {
+			t.Fatal(err)
+		}
+		kept, err := store.read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, pair := range map[string][2][]beads.WorkItem{"every": {kept.Every, reading.Every}, "ready": {kept.Ready, reading.Ready}} {
+			got, _ := json.Marshal(pair[0])
+			want, _ := json.Marshal(pair[1])
+			if string(got) != string(want) {
+				t.Fatalf("%s read back as %s\nwant %s", name, got, want)
+			}
+		}
+	}
+	encoded, err := os.ReadFile(store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored TrackerReading
+	if err := json.Unmarshal(encoded, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored.Every[0].Notes != "" || stored.Every[0].FramedNotes != framed || len(stored.Ready) != 1 || len(stored.ReadyIDs) != 0 {
+		t.Fatalf("stored = %+v", stored)
+	}
+
+	whole := TrackerReading{SchemaVersion: 1, ProductID: "yoyodyne", Every: []beads.WorkItem{first}, Ready: []beads.WorkItem{first}}
+	old, err := json.Marshal(whole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.Path(), old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := store.read()
+	if err != nil || len(kept.Ready) != 1 || kept.Ready[0].Notes != first.Notes || kept.SchemaVersion != TrackerReadingSchemaVersion {
+		t.Fatalf("a document of version 1 read as %+v, %v", kept, err)
 	}
 }

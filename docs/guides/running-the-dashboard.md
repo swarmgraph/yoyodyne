@@ -157,15 +157,29 @@ read on from where the last reading stopped, which is kept there too, so only
 what it wrote since is read. The spend ledger's lines of the last five weeks,
 and every line charged to a branch review, are kept there as well
 (`spend-log.json`), and readings of the ledger's recent lines read on from
-them. Where nothing usable is kept, such as on the first reading after an
-upgrade that changes how it is kept, every log is read once, eight at a time,
-which on a product of twenty thousand runs adds a few seconds to that reading.
-One process at a time does that: the dashboard, `yoyo status` and the
-scheduler reading at the same moment wait for the one reading the logs, then
-read on from what it kept, rather than each reading every log. None waits
-longer than 45 seconds; one that would builds what it needs itself. The page asks for it once a minute rather than every ten
+them. Where nothing usable is kept, such as after an upgrade that changes how
+it is kept, every log is read once, eight at a time. `yoyo start` does that as
+the new build starts, before it starts the dashboard, Slack or the scheduler,
+so the first readings after an upgrade read on from what it kept like any
+other; on this repository's own factory that takes about five seconds, and the
+supervisor's log says how long it took. A reading made while nothing is kept,
+because the summaries were deleted or the product was not started through
+`yoyo start`, reads the logs itself, one process at a time: the dashboard,
+`yoyo status` and the scheduler reading at the same moment wait for the one
+reading the logs, then read on from what it kept, rather than each reading
+every log. None waits longer than 45 seconds; one that would builds what it
+needs itself. The page asks for it once a minute rather than every ten
 seconds. The kept spend can be deleted at any time: the next reading reads the
 logs again and keeps it afresh.
+
+The epic lines read every conversation's log for the documents and the
+questions put to you, and what each log held of those is kept too, under
+`kept-readings/conversations` in the product's state directory, so a reading
+reads only what each log gained since; `yoyo start` makes these as well. The
+shared reading of the tracker every status reading is handed,
+`tracker-reading.json`, keeps each item's notes once and the ready items as
+identifiers of the items in its listing of every item. Both can be deleted at
+any time, at the cost of one longer reading.
 
 At `/api/accomplishment` it serves what the spend of the current week and the
 three before it accomplished — each role's passes by what they led to, each

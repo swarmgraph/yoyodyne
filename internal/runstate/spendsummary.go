@@ -105,6 +105,16 @@ var keptSummaries = struct {
 	logs map[string]*keptSummary
 }{logs: map[string]*keptSummary{}}
 
+// ForgetKeptSummaries drops every cost log summary this process holds in
+// memory, so a long-lived process that made them for others, as the supervisor
+// does as a build starts, does not go on holding them. A later reading in the
+// process reads the copy on disk again.
+func ForgetKeptSummaries() {
+	keptSummaries.mu.Lock()
+	defer keptSummaries.mu.Unlock()
+	keptSummaries.logs = map[string]*keptSummary{}
+}
+
 type keptSummary struct {
 	summary spendSummary
 	written int64
