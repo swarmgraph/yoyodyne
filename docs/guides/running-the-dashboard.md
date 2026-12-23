@@ -189,7 +189,10 @@ open item's text, a tenth of the whole, is read every time. A reader takes the
 summary where its stamp is the reading's. Otherwise it reads the reading
 itself and writes the summary again, and so does `yoyo start` as a new build
 starts, so the first status after an upgrade does not read the whole reading.
-Within one process a reading that has not changed is read only once. Each
+Within one process a reading that has not changed is read only once. What Git
+said about the code each document covers is kept the same way, in
+`kept-readings/document-git-answers.json`
+([keeping documents true](documents/keeping-documents-true.md)). Each
 `yoyo status` also
 takes every run that has ended from one saved copy beside the run index,
 `runs/.ended-run-records.json`, holding each ended run's record without its
