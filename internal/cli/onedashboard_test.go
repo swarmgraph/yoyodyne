@@ -1,0 +1,201 @@
+package cli
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/director"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/launchd"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
+
+// fakeLaunchd answers launchctl for any job as a machine would: a job is
+// loaded once bootstrapped and until booted out, and every command is kept.
+type fakeLaunchd struct {
+	loaded   map[string]bool
+	commands []string
+}
+
+func (f *fakeLaunchd) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
+	joined := command.Name + " " + strings.Join(command.Args, " ")
+	f.commands = append(f.commands, joined)
+	target := command.Args[len(command.Args)-1]
+	label := filepath.Base(target)
+	label = strings.TrimSuffix(label, ".plist")
+	switch command.Args[0] {
+	case "print":
+		if !f.loaded[label] {
+			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 113}, nil
+		}
+	case "bootstrap":
+		f.loaded[label] = true
+	case "bootout":
+		f.loaded[label] = false
+	}
+	return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
+}
+
+// withFakeLaunchAgents puts the watch's agent and the one dashboard's under a
+// home of the test's own, driven by one fake launchd.
+func withFakeLaunchAgents(t *testing.T) (*fakeLaunchd, *launchd.Agent, *launchd.Agent) {
+	t.Helper()
+	withDirectorWatchFakes(t)
+	userHome := t.TempDir()
+	fake := &fakeLaunchd{loaded: map[string]bool{}}
+	controller := launchd.Controller{Runner: fake, UserHomeDir: func() (string, error) { return userHome, nil }, Getuid: func() int { return 501 }}
+	watch, dashboard := launchd.DirectorAgent(controller), launchd.DirectorDashboardAgent(controller)
+	directorAgent = func() *launchd.Agent { return watch }
+	oneDashboardAgent = func() *launchd.Agent { return dashboard }
+	return fake, watch, dashboard
+}
+
+func programOf(t *testing.T, agent *launchd.Agent) string {
+	t.Helper()
+	content, found, err := agent.Installed()
+	if err != nil || !found {
+		t.Fatalf("%s is not installed (%v)", agent.Label, err)
+	}
+	args, err := launchd.ProgramArguments(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(args, " ")
+}
+
+// `yoyo director start` installs the watch's agent and the one dashboard's
+// from the same binary, the one dashboard running in the machine home it
+// covers and printing no token; `yoyo director stop` stops both and removes
+// the one dashboard's, so a factory there serves its own page again.
+func TestDirectorStartInstallsTheOneDashboardWithTheWatchAndStopRemovesIt(t *testing.T) {
+	home := t.TempDir()
+	fake, watch, dashboard := withFakeLaunchAgents(t)
+	withDirectorReader(t, listingOnly(home))
+
+	stdout, stderr, code := runCLI(t, "director", "start")
+	if code != 0 || !strings.Contains(stdout, "started the director's watch through its launch agent com.yoyodyne.director") || !strings.Contains(stdout, "started the one dashboard from the same build through its launch agent com.yoyodyne.director.dashboard") {
+		t.Fatalf("director start = %d, %q, %q", code, stdout, stderr)
+	}
+	if got := programOf(t, watch); got != "/bin/yoyo director start --foreground" {
+		t.Errorf("the watch's agent runs %q", got)
+	}
+	if got := programOf(t, dashboard); got != "/bin/yoyo director dashboard --launched" {
+		t.Errorf("the one dashboard's agent runs %q", got)
+	}
+	if !dashboard.RunsFor(home) || !fake.loaded[launchd.DirectorDashboardLabel] || !fake.loaded[launchd.DirectorLabel] {
+		t.Fatalf("after start: runs for the home %t, loaded %v", dashboard.RunsFor(home), fake.loaded)
+	}
+
+	stdout, stderr, code = runCLI(t, "director", "stop")
+	if code != 0 || !strings.Contains(stdout, "the one dashboard is stopped and its launch agent com.yoyodyne.director.dashboard removed") {
+		t.Fatalf("director stop = %d, %q, %q", code, stdout, stderr)
+	}
+	if _, found, _ := dashboard.Installed(); found || fake.loaded[launchd.DirectorDashboardLabel] || fake.loaded[launchd.DirectorLabel] {
+		t.Fatalf("after stop: one dashboard installed %t, loaded %v", found, fake.loaded)
+	}
+}
+
+// A watch its launch agent runs from an older binary is moved onto the
+// binary `yoyo director start` runs from before the one dashboard is
+// installed, so both run one build; and that build's watch starts, and keeps
+// reading, with a person bound under dashboard.people, which an older build's
+// loader would refuse.
+func TestDirectorStartMovesAnOlderWatchOntoItsBuildBeforeTheOneDashboard(t *testing.T) {
+	home := t.TempDir()
+	fake, watch, dashboard := withFakeLaunchAgents(t)
+	withDirectorReader(t, listingOnly(home))
+	if err := watch.Install(launchd.Render(launchd.Spec{Label: watch.Label, Program: "/old/yoyo", Args: []string{"director", "start", "--foreground"}, WorkingDirectory: home})); err != nil {
+		t.Fatal(err)
+	}
+	fake.loaded[launchd.DirectorLabel] = true
+	lease, held, err := runstate.TryLeasePathNamingHolder(filepath.Join(home, director.DirectoryName, director.LeaseFile), "older watch")
+	if err != nil || !held {
+		t.Fatalf("take the watch's lease: %v, %v", held, err)
+	}
+	defer lease.Release()
+
+	stdout, stderr, code := runCLI(t, "director", "start")
+	if code != 0 || !strings.Contains(stdout, "moved the director's watch, which was running as pid") || strings.Contains(stdout, "refused") {
+		t.Fatalf("director start over a running watch = %d, %q, %q", code, stdout, stderr)
+	}
+	if watchRuns, dashboardRuns := programOf(t, watch), programOf(t, dashboard); !strings.HasPrefix(watchRuns, "/bin/yoyo ") || !strings.HasPrefix(dashboardRuns, "/bin/yoyo ") {
+		t.Fatalf("the watch runs %q and the one dashboard %q, want one build", watchRuns, dashboardRuns)
+	}
+	moved, installed := -1, -1
+	for i, command := range fake.commands {
+		if strings.HasPrefix(command, "launchctl bootstrap gui/501 ") && strings.HasSuffix(command, launchd.DirectorLabel+".plist") && moved < 0 {
+			moved = i
+		}
+		if strings.HasPrefix(command, "launchctl bootstrap gui/501 ") && strings.HasSuffix(command, launchd.DirectorDashboardLabel+".plist") {
+			installed = i
+		}
+	}
+	if moved < 0 || installed < 0 || moved > installed {
+		t.Fatalf("the watch was not moved before the one dashboard was installed:\n%s", strings.Join(fake.commands, "\n"))
+	}
+	lease.Release()
+
+	if err := os.WriteFile(filepath.Join(home, director.DirectoryName, "config.yaml"), []byte("dashboard:\n  people:\n    mason:\n      token: file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	listing := listingOnly(home)
+	reads := 0
+	reader := director.Reader{Self: "/bin/yoyo", Run: func(ctx context.Context, name string, args []string, dir string, limit time.Duration) ([]byte, error) {
+		if args[0] == "status" {
+			if reads++; reads == 3 {
+				cancel()
+			}
+		}
+		return listing(ctx, name, args, dir, limit)
+	}}
+	var out, errs strings.Builder
+	if code := runDirectorWatch(ctx, reader, home, &out, &errs); code != 0 || strings.Contains(errs.String(), "this reading failed") {
+		t.Fatalf("the watch on this build exited %d with dashboard.people set: %s", code, errs.String())
+	}
+	alerts, err := director.LoadAlerts(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry := alerts.Factories["calc"]; entry.Seen != director.Stopped || entry.SeenReadings < 2 {
+		t.Fatalf("alerts.json holds %+v, want calc read stopped more than once", entry)
+	}
+}
+
+// Whether the director runs the one dashboard is read off its agent's
+// property list: installed for this machine home, yes; for another, or not
+// installed, or off macOS, no.
+func TestOneDashboardRunsOnlyForTheMachineHomeItsAgentNames(t *testing.T) {
+	userHome, machineHome := t.TempDir(), t.TempDir()
+	getenv := func(name string) string {
+		if name == "YOYODYNE_STATE_HOME" {
+			return machineHome
+		}
+		return ""
+	}
+	homeDir := func() (string, error) { return userHome, nil }
+	if OneDashboardRuns(getenv, homeDir, "darwin") {
+		t.Fatal("the one dashboard runs with no agent installed")
+	}
+	agent := launchd.DirectorDashboardAgent(launchd.Controller{UserHomeDir: homeDir})
+	if err := agent.Install(oneDashboardSpec(agent, "/bin/yoyo", machineHome)); err != nil {
+		t.Fatal(err)
+	}
+	if !OneDashboardRuns(getenv, homeDir, "darwin") {
+		t.Fatal("the one dashboard does not run with its agent installed for this home")
+	}
+	if OneDashboardRuns(getenv, homeDir, "linux") {
+		t.Fatal("the one dashboard runs off macOS")
+	}
+	if err := agent.Install(oneDashboardSpec(agent, "/bin/yoyo", t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	if OneDashboardRuns(getenv, homeDir, "darwin") {
+		t.Fatal("the one dashboard runs for a home its agent does not name")
+	}
+}

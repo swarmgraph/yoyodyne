@@ -2228,3 +2228,37 @@ func TestTheDoctorSaysTheBuildMoveIntervalNoLongerDoesAnything(t *testing.T) {
 		t.Fatal("Diagnose() named a retired setting for a configuration that names none")
 	}
 }
+
+// Doctor says whom the factory's dashboard serves and why: a stated choice,
+// or the default, which is machine while the director runs the one dashboard.
+// Serving the one dashboard alone, a missing stored token is not reported,
+// because nothing reads it.
+func TestDoctorSaysWhomTheDashboardServesAndNeedsNoTokenUnderMachine(t *testing.T) {
+	// Not parallel: whether the director runs the one dashboard is set here.
+	previous := config.OneDashboardRuns
+	t.Cleanup(func() { config.OneDashboardRuns = previous })
+	for _, tc := range []struct {
+		name, services, summary, detail string
+		director                        bool
+	}{
+		{name: "the default without the director", services: "dashboard:\n    enabled: true\n", summary: "serves its own page alone (own)", detail: "does not run the one dashboard"},
+		{name: "the default under the director", services: "dashboard:\n    enabled: true\n    token: file\n", director: true, summary: "serves the one dashboard alone, with no address of its own a browser is told (machine)", detail: "because the director runs the one dashboard"},
+		{name: "own stated under the director", services: "dashboard:\n    enabled: true\n    serve: own\n", director: true, summary: "(own)", detail: `services.dashboard.serve is "own"`},
+		{name: "both stated", services: "dashboard:\n    enabled: true\n    serve: both\n", summary: "its own page and the one dashboard (both)", detail: `services.dashboard.serve is "both"`},
+	} {
+		config.OneDashboardRuns = func() bool { return tc.director }
+		world := newWorld(t)
+		world.configuration = servicesConfig(tc.services)
+		report := world.diagnose()
+		finding, found := findingFor(report, "service:dashboard:serve")
+		if !found || finding.Status != StatusOK || !strings.Contains(finding.Summary, tc.summary) || !strings.Contains(finding.Detail, tc.detail) {
+			t.Errorf("%s: service:dashboard:serve = %v %s %q (%q)", tc.name, found, finding.Status, finding.Summary, finding.Detail)
+		}
+		if tc.director && !strings.Contains(tc.services, "serve") {
+			token, _ := findingFor(report, "service:dashboard")
+			if token.Status != StatusOK || !strings.Contains(token.Summary, "neither reads nor needs the token services.dashboard.token keeps in the file") {
+				t.Errorf("%s: service:dashboard = %s %q, want ok without the missing file", tc.name, token.Status, token.Summary)
+			}
+		}
+	}
+}

@@ -600,12 +600,22 @@ At the dashboard's own address it draws no bar.
 
 ### Serving the one dashboard
 
-`services.dashboard.serve` says whom the product's dashboard serves: `own`, the
-default, is its own page on `services.dashboard.port` and nothing more;
-`machine` is only the one dashboard, with no page of its own; `both` is the two
-at once, for the change from one to the other. Only the dashboard the
+`services.dashboard.serve` says whom the product's dashboard serves: `own` is
+its own page on `services.dashboard.port` and nothing more; `machine` is only
+the one dashboard, with no page of its own; `both` is the two at once, for the
+change from one to the other. Left out, it is `machine` while
+`yoyo director start` has the one dashboard running for this machine home, and
+`own` otherwise; `yoyo doctor` says which the factory uses, under
+`service:dashboard:serve`, and the supervisor replaces the dashboard when the
+answer changes, as it does for a changed setting. Only the dashboard the
 supervisor starts serves the one dashboard. One started by hand serves its own
 page whatever the setting says, and says so as it starts.
+
+Under `machine` the dashboard the supervisor starts neither reads nor needs
+the token `services.dashboard.token` names: it has no page of its own and
+publishes no shared token, so a keychain item or token file that is empty or
+missing does not stop it starting, and `yoyo doctor` does not ask for one.
+Under `own` and `both` the stored token is read and required as always.
 
 Serving it, the dashboard listens on a second port on `127.0.0.1` that the
 operating system chooses and no browser is told. That port answers only a

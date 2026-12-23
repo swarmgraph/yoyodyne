@@ -384,3 +384,84 @@ func waitForFirstStanding(t *testing.T, printed, token string) {
 		}
 	}
 }
+
+// A dashboard the supervisor starts serving the one dashboard alone neither
+// reads nor requires the token services.dashboard.token names: with that
+// store empty it starts, says it does not need the token, and publishes no
+// shared token. That holds where machine is stated and where it is the
+// default because the director runs the one dashboard. Serving its own page,
+// or both, it reads the store as always (the test below, and
+// TestDashboardReadsTheTokenFromTheConfiguredSource for an empty store).
+func TestADashboardServingTheOneDashboardStartsWithAnEmptyTokenStore(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		services string
+		director bool
+	}{
+		{name: "stated", services: "services:\n  dashboard:\n    serve: machine\n    token: file\n"},
+		{name: "the default", services: "services:\n  dashboard:\n    token: file\n", director: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Not parallel: the state root and whether the director runs the one
+			// dashboard are set here.
+			stateRoot := t.TempDir()
+			t.Setenv("YOYODYNE_STATE_HOME", stateRoot)
+			previous := config.OneDashboardRuns
+			config.OneDashboardRuns = func() bool { return tc.director }
+			t.Cleanup(func() { config.OneDashboardRuns = previous })
+			configPath := writeConfig(t, validConfig+tc.services)
+			startID, err := runstate.NewDashboardStartID()
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			stdout := newAnnouncingBuffer("who it accepts is read again")
+			var stderr guardedBuffer
+			done := make(chan int, 1)
+			go func() {
+				done <- RunContext(ctx, []string{"dashboard", "--config", configPath, "--port", "8765", "--start-id", startID}, stdout, &stderr, "test")
+			}()
+			select {
+			case <-stdout.announced:
+			case code := <-done:
+				if strings.Contains(stderr.String(), "operation not permitted") {
+					t.Skipf("this environment grants no listener: %s", strings.TrimSpace(stderr.String()))
+				}
+				t.Fatalf("the dashboard exited %d with an empty token store: stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+			}
+			printed := stdout.String()
+			if !strings.Contains(printed, "serving the one dashboard alone") || !strings.Contains(printed, "it neither reads nor needs the token services.dashboard.token keeps in the file") {
+				t.Fatalf("stdout = %q, want it serving the one dashboard without the stored token", printed)
+			}
+			if strings.Contains(printed, "serving at") || strings.Contains(printed, "the token is in") {
+				t.Fatalf("stdout = %q, want no page of its own and no shared token", printed)
+			}
+			cancel()
+			if code := <-done; code != 0 {
+				t.Fatalf("stop: code = %d, stderr = %q", code, stderr.String())
+			}
+		})
+	}
+
+}
+
+// Whom a dashboard serves decides whether it reads the stored token: only the
+// supervisor's dashboard serving the one dashboard alone does not.
+func TestOnlyTheOneDashboardAloneLeavesTheStoredTokenUnread(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		serve      config.DashboardServe
+		supervised bool
+		want       config.DashboardTokenSource
+	}{
+		{config.DashboardServeMachine, true, config.DashboardTokenGenerated},
+		{config.DashboardServeBoth, true, config.DashboardTokenKeychain},
+		{config.DashboardServeOwn, true, config.DashboardTokenKeychain},
+		{config.DashboardServeOwn, false, config.DashboardTokenKeychain},
+	} {
+		if got := dashboardTokenSourceFor(config.DashboardTokenKeychain, tc.supervised, tc.serve); got != tc.want {
+			t.Errorf("serve %q, supervised %t: the token comes from %q, want %q", tc.serve, tc.supervised, got, tc.want)
+		}
+	}
+}

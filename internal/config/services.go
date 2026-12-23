@@ -255,6 +255,41 @@ type DashboardService struct {
 	// dashboard's own page does not already hold. Only a dashboard the
 	// supervisor starts serves the one dashboard.
 	Serves DashboardServe `yaml:"serve" json:"serve"`
+	// ServeStated is whether any layer of the configuration states serve. It
+	// is not part of the configuration's serialized form, so it changes no
+	// revision: it only says whether Serves is the project's answer or the
+	// default, which EffectiveServe needs to know.
+	ServeStated bool `yaml:"-" json:"-"`
+}
+
+// OneDashboardRuns reports whether the director on this machine runs the one
+// dashboard for this machine home, which is what makes `machine` the default
+// for a factory that states no serve (docs/designs/one-dashboard.md, section
+// 5). The executable sets it as it starts (cmd/yoyo), to whether the one
+// dashboard's launch agent is installed for the machine home this process
+// resolves; nil, as in every test that does not set it, reads as no, so a
+// configuration loaded anywhere else gets `own` exactly as before.
+var OneDashboardRuns func() bool
+
+// EffectiveServe is whom the dashboard serves: what the configuration states,
+// and where it states nothing, `machine` while the director runs the one
+// dashboard and `own` otherwise. Every reader of the setting asks this, so
+// the dashboard, the supervisor comparing what it started with, and
+// `yoyo doctor` give one answer.
+func (d DashboardService) EffectiveServe() DashboardServe {
+	if d.ServeTakenFromDirector() {
+		return DashboardServeMachine
+	}
+	if d.Serves == "" {
+		return DashboardServeOwn
+	}
+	return d.Serves
+}
+
+// ServeTakenFromDirector reports whether EffectiveServe is `machine` because
+// the configuration states no serve and the director runs the one dashboard.
+func (d DashboardService) ServeTakenFromDirector() bool {
+	return !d.ServeStated && (d.Serves == "" || d.Serves == DashboardServeOwn) && OneDashboardRuns != nil && OneDashboardRuns()
 }
 
 // DashboardServe is whom a factory's dashboard serves.
@@ -439,7 +474,7 @@ func (s Services) StartSettings(name ServiceName) map[string]string {
 			SettingDashboardBind:        strings.TrimSpace(s.Dashboard.Bind),
 			SettingDashboardToken:       string(s.Dashboard.Token),
 			SettingDashboardHideSummary: strconv.FormatBool(s.Dashboard.HideSummary),
-			SettingDashboardServe:       string(s.Dashboard.Serves),
+			SettingDashboardServe:       string(s.Dashboard.EffectiveServe()),
 		}
 	}
 	return nil

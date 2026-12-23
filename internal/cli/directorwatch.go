@@ -164,16 +164,33 @@ func directorStart(ctx context.Context, args []string, stdout, stderr io.Writer)
 		fmt.Fprintf(stderr, "director start failed: %v\n", err)
 		return 1
 	}
-	if pid != 0 {
+	agent := directorAgent()
+	// A watch its launch agent runs is moved onto the binary this start is run
+	// from, before the one dashboard is installed from that same binary: a
+	// watch left on an older build could refuse a director configuration the
+	// one dashboard's build writes keys into (docs/designs/one-dashboard.md,
+	// section 5). A watch running any other way is never a second one to start.
+	if pid != 0 && (agent == nil || !directorAgentLoaded(ctx, agent)) {
 		return refusedSecondWatch(stdout, pid)
 	}
 	log := filepath.Join(home, director.DirectoryName, director.LogFile)
-	if agent := directorAgent(); agent != nil {
-		if err := startDirectorAgent(ctx, agent, reader.Self, home, log); err != nil {
+	if agent != nil {
+		if err := startDirectorAgent(ctx, agent, reader.Self, home, log, pid != 0); err != nil {
 			fmt.Fprintf(stderr, "director start failed: %v\n", err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "started the director's watch through its launch agent %s%s, logging to %s\n", agent.Label, startedAs(ctx, home), log)
+		if pid != 0 {
+			fmt.Fprintf(stdout, "moved the director's watch, which was running as pid %d, onto the build at %s through its launch agent %s%s, logging to %s\n", pid, reader.Self, agent.Label, startedAs(ctx, home, pid), log)
+		} else {
+			fmt.Fprintf(stdout, "started the director's watch through its launch agent %s%s, logging to %s\n", agent.Label, startedAs(ctx, home, 0), log)
+		}
+		if dashboard := oneDashboardAgent(); dashboard != nil {
+			if err := installOneDashboard(ctx, dashboard, reader.Self, home); err != nil {
+				fmt.Fprintf(stderr, "director start failed: the director's watch is running, and the one dashboard could not be started: %v\n", err)
+				return 1
+			}
+			fmt.Fprintf(stdout, "started the one dashboard from the same build through its launch agent %s, logging to %s; `yoyo director dashboard token` prints its token, and every factory here that does not state services.dashboard.serve now serves it alone\n", dashboard.Label, filepath.Join(home, director.DirectoryName, oneDashboardLogFile))
+		}
 		return 0
 	}
 	if _, err := directorLauncher.Launch(slack.Launch{
@@ -187,13 +204,22 @@ func directorStart(ctx context.Context, args []string, stdout, stderr io.Writer)
 		fmt.Fprintf(stderr, "director start failed: start the director's watch: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "started the director's watch%s, logging to %s\n", startedAs(ctx, home), log)
+	fmt.Fprintf(stdout, "started the director's watch%s, logging to %s\n", startedAs(ctx, home, 0), log)
 	return 0
 }
 
+// directorAgentLoaded reports whether launchd holds the watch's job; a
+// question launchctl cannot answer reads as no.
+func directorAgentLoaded(ctx context.Context, agent *launchd.Agent) bool {
+	loaded, err := agent.Loaded(ctx)
+	return err == nil && loaded
+}
+
 // startDirectorAgent installs the watch's launch agent where it is missing or
-// different, and has launchd start it.
-func startDirectorAgent(ctx context.Context, agent *launchd.Agent, self, home, log string) error {
+// different, and has launchd start it. With restart, a watch already running
+// from an unchanged property list is stopped and started again, so it runs the
+// binary as it now is.
+func startDirectorAgent(ctx context.Context, agent *launchd.Agent, self, home, log string, restart bool) error {
 	wanted := launchd.Render(launchd.Spec{
 		Label:            agent.Label,
 		Program:          self,
@@ -221,6 +247,9 @@ func startDirectorAgent(ctx context.Context, agent *launchd.Agent, self, home, l
 			return err
 		}
 	}
+	if loaded && restart {
+		return agent.Restart(ctx)
+	}
 	if loaded {
 		return agent.Kickstart(ctx)
 	}
@@ -228,11 +257,12 @@ func startDirectorAgent(ctx context.Context, agent *launchd.Agent, self, home, l
 }
 
 // startedAs waits, bounded, for the watch just started to take its lease, and
-// says which process it is.
-func startedAs(ctx context.Context, home string) string {
+// says which process it is. A watch that was running as previous is waited
+// out, so the process named is the one that replaced it.
+func startedAs(ctx context.Context, home string, previous int) string {
 	deadline := time.Now().Add(directorStartWait)
 	for time.Now().Before(deadline) && ctx.Err() == nil {
-		if pid, _, err := directorWatchHolder(home); err == nil && pid > 0 {
+		if pid, _, err := directorWatchHolder(home); err == nil && pid > 0 && pid != previous {
 			return fmt.Sprintf(" as pid %d", pid)
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -315,6 +345,16 @@ func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if err != nil {
 		fmt.Fprintf(stderr, "director stop failed: %v\n", err)
 		return 1
+	}
+	// The one dashboard is stopped and its agent removed first, so the
+	// factories here go back to serving their own page by default whatever
+	// becomes of the watch.
+	if dashboard := oneDashboardAgent(); dashboard != nil {
+		if err := removeOneDashboard(ctx, dashboard); err != nil {
+			fmt.Fprintf(stderr, "director stop failed: the one dashboard could not be stopped: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "the one dashboard is stopped and its launch agent %s removed, so every factory here that does not state services.dashboard.serve serves its own page again\n", dashboard.Label)
 	}
 	if agent := directorAgent(); agent != nil {
 		if loaded, err := agent.Loaded(ctx); err == nil && loaded {

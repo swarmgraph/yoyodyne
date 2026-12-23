@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/machinedash"
+	"github.com/mason-bryant/yoyodyne/internal/redeploy"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
@@ -35,6 +37,7 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 	flags.Usage = func() { printDirectorDashboardUsage(stderr) }
 	port := flags.Int("port", machinedash.DefaultPort, "the loopback port to serve on; 0 lets the operating system choose")
 	bind := flags.String("bind", machinedash.DefaultBind, "the loopback address to serve on")
+	launched := flags.Bool("launched", false, "started by its launch agent: print no token, and move onto a new build by exiting for the agent to start it again")
 	positional, err := parseArguments(flags, args)
 	if err != nil {
 		return 2
@@ -102,7 +105,13 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		}
 	}()
 	fmt.Fprintln(stdout, "the one dashboard, for every factory the director covers: "+address)
-	fmt.Fprintln(stdout, "token: "+token)
+	// Started by its launch agent, its output goes to a log in the machine
+	// home, which is outside the services folder, so the token is not printed.
+	if *launched {
+		fmt.Fprintf(stdout, "started by its launch agent; the token is in %s and is not printed, and `yoyo director dashboard token` prints it for a person\n", machinedash.TokenPath(home))
+	} else {
+		fmt.Fprintln(stdout, "token: "+token)
+	}
 	for _, person := range people {
 		fmt.Fprintf(stdout, "%s's own token is bound, and what they ask of a factory carries their name there\n", person.Name)
 	}
@@ -114,11 +123,54 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 	}
 	fmt.Fprintln(stdout, "the page asks for the token once and keeps it in this browser for this address; `yoyo director dashboard token` prints it again")
 	fmt.Fprintln(stdout, "a restarted dashboard makes a new one; stop with ctrl-c")
-	if err := server.Serve(ctx); err != nil {
+	serving, stopServing := context.WithCancel(ctx)
+	defer stopServing()
+	moved := make(chan struct{})
+	if *launched {
+		go followNewBuild(serving, stopServing, moved, stderr)
+	}
+	if err := server.Serve(serving); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	select {
+	case <-moved:
+		// Exits unsuccessfully, which is what has its launch agent start it
+		// again, from the binary written over this one.
+		fmt.Fprintln(stderr, "the one dashboard stopped to take up the build written over it; its launch agent starts it again")
+		return 1
+	default:
+	}
 	return 0
+}
+
+// followNewBuild is how a launched one dashboard moves onto a new build the
+// way the watch does: it reads, as often as the watch reads, whether the
+// binary it runs from has been written over, and when it has, closes moved
+// and stops the serving. Where which binary this is cannot be read, it says so
+// once and stays on its build.
+func followNewBuild(ctx context.Context, stop context.CancelFunc, moved chan<- struct{}, stderr io.Writer) {
+	self, err := directorRunning()
+	if err != nil {
+		if !errors.Is(err, redeploy.ErrUnsupported) {
+			fmt.Fprintf(stderr, "which binary the one dashboard runs from could not be read, so it will not move onto a new build by itself: %v\n", err)
+		}
+		return
+	}
+	ticker := time.NewTicker(directorInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		if replaced, err := self.Replaced(); err == nil && replaced {
+			close(moved)
+			stop()
+			return
+		}
+	}
 }
 
 func directorDashboardToken(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -157,7 +209,7 @@ func directorDashboardToken(ctx context.Context, args []string, stdout, stderr i
 
 func printDirectorDashboardUsage(writer io.Writer) {
 	fmt.Fprintln(writer, strings.TrimSpace(`
-Usage: yoyo director dashboard [--port N] [--bind ADDRESS]
+Usage: yoyo director dashboard [--port N] [--bind ADDRESS] [--launched]
        yoyo director dashboard token
 
 Serves one page, on this machine only, for every factory the director covers.
@@ -194,5 +246,12 @@ options:
   --port N          the loopback port to serve on (default 8760; 0 lets the
                     operating system choose)
   --bind ADDRESS    the loopback address to serve on (default 127.0.0.1); any
-                    address that is not loopback is refused`))
+                    address that is not loopback is refused
+  --launched        how its launch agent starts it: no token is printed, and
+                    it exits to be started again when its binary is written
+                    over
+
+On macOS `+"`yoyo director start`"+` keeps it running through a launch agent of its
+own, from the same binary as the director's watch, and `+"`yoyo director stop`"+`
+stops it and removes that agent.`))
 }

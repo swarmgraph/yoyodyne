@@ -174,6 +174,9 @@ func withDirectorWatchFakes(t *testing.T) *recordedLaunches {
 	directorTeller = func() director.Teller { return director.Teller{} }
 	directorStartWait = 50 * time.Millisecond
 	directorAgent = func() *launchd.Agent { return nil }
+	previousDashboardAgent := oneDashboardAgent
+	oneDashboardAgent = func() *launchd.Agent { return nil }
+	t.Cleanup(func() { oneDashboardAgent = previousDashboardAgent })
 	directorLauncher = launches
 	directorInterval = 5 * time.Millisecond
 	directorRunning = func() (*redeploy.Binary, error) { return nil, redeploy.ErrUnsupported }

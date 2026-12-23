@@ -425,3 +425,89 @@ func DirectorAgent(controller Controller) *Agent {
 	}
 	return agent
 }
+
+// DirectorDashboardLabel is the job that keeps the one dashboard running: one
+// per user, installed and removed with the director's watch by `yoyo director
+// start` and `yoyo director stop` (docs/designs/one-dashboard.md, section 5).
+// It is a job of its own rather than part of the watch, so the watch keeps
+// telling the operator when a factory stops whether or not the one dashboard
+// runs.
+const DirectorDashboardLabel = "com.yoyodyne.director.dashboard"
+
+// DirectorDashboardAgent names the one dashboard's agent on this machine,
+// driven as the watch's is.
+func DirectorDashboardAgent(controller Controller) *Agent {
+	agent := DirectorAgent(controller)
+	agent.Label = DirectorDashboardLabel
+	if agent.home != "" {
+		agent.Path = filepath.Join(agent.home, filepath.FromSlash(agentsDirectory), agent.Label+".plist")
+	}
+	return agent
+}
+
+// Remove deletes the property list, confined to the user's home directory as
+// Install's write is. Removing one that is not there is a removal already made.
+func (a *Agent) Remove() error {
+	if a.Path == "" {
+		return errors.New("the home directory could not be resolved, so where the launch agent would be is not known")
+	}
+	root, err := repowrite.NewRoot(a.home)
+	if err != nil {
+		return err
+	}
+	_, err = root.RemoveFile(agentsDirectory + "/" + a.Label + ".plist")
+	return err
+}
+
+// Restart has launchd stop the job's process, where one runs, and start it
+// again from the property list as it now is.
+func (a *Agent) Restart(ctx context.Context) error {
+	return a.expectSuccess(ctx, "kickstart", "-k", a.target())
+}
+
+// WorkingDirectory reads the working directory out of a property list Render
+// wrote, and is empty where it names none or cannot be read.
+func WorkingDirectory(content []byte) string {
+	decoder := xml.NewDecoder(bytes.NewReader(content))
+	lastKey := ""
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return ""
+		}
+		element, ok := token.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		var value string
+		switch element.Name.Local {
+		case "key":
+			if err := decoder.DecodeElement(&value, &element); err != nil {
+				return ""
+			}
+			lastKey = strings.TrimSpace(value)
+		case "string":
+			if err := decoder.DecodeElement(&value, &element); err != nil {
+				return ""
+			}
+			if lastKey == "WorkingDirectory" {
+				return value
+			}
+		default:
+			lastKey = ""
+		}
+	}
+}
+
+// RunsFor reports whether the agent's property list is installed with the
+// given machine home as its working directory, which is how the one
+// dashboard's agent says which machine home it serves: `yoyo director start`
+// runs it in the home it covers. A list that cannot be read is no.
+func (a *Agent) RunsFor(machineHome string) bool {
+	content, found, err := a.Installed()
+	if err != nil || !found || machineHome == "" {
+		return false
+	}
+	directory := WorkingDirectory(content)
+	return directory != "" && filepath.Clean(directory) == filepath.Clean(machineHome)
+}
