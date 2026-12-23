@@ -1,0 +1,201 @@
+---
+id: setting-up-the-director
+kind: guide
+title: Setting up the director on a new Mac, from nothing installed to every factory on one page
+covers:
+    - internal/cli/directorwatch.go
+    - internal/cli/onedashboard.go
+    - internal/cli/directordashboard.go
+    - internal/machinedash/people.go
+checked_at: 6ca94672c5efbc0877da6002e3bb611507fd56b8
+built: built
+parent: director-and-watch
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-23T18:17:03.530275Z
+    reason: 'The operator wants to set up the director on another Mac today, and no guide lets a person do that from nothing (yoyodyne-0h8pb). This guide covers the item''s seven points from the code on main at commit 6ca94672: building from source until a release carries the director, setting up each factory and checking yoyo project list, what yoyo director start changes, the shared token and a person''s own, director/config.yaml whole, checking and turning off, and what differs away from macOS. It sits under the director part description. The links from the setting-up guide and the overview are my next revisions, and the readme line is not mine to write.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-23T18:17:03.530275Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6802, for document-6802.1 under the automatic approval policy
+---
+# Setting up the director on a new Mac, from nothing installed to every factory on one page
+
+Part of: overview > director-and-watch
+
+This guide is for someone who wants to run several factories on one Mac as a set: each factory is a Yoyodyne harness working on its own product, and the director reads all of them, tells you when one stops, lists the decisions waiting on you across them, and serves one dashboard page for all of them. It starts from a Mac with nothing installed and ends with the director running, and it says how to check it and how to turn it off. What each director command shows once it runs is in [reading every factory on this machine](reading-every-factory.md); setting up one factory on its own is in [setting up](setting-up.md).
+
+Follow the steps in order. Each one ends with a command that tells you whether it worked.
+
+## 1. Get a build that has the director
+
+No release carries the director yet. The install script and the release downloads in the [readme](../../README.md#install) give a build without it, so until a release does, build `yoyo` from source. Once a release carries it, the install script is enough and you can skip to step 2.
+
+What a new Mac needs first:
+
+- Git and `make`, which come with Apple's command line tools: `xcode-select --install`.
+- Go 1.25 or newer, from [go.dev/dl](https://go.dev/dl/).
+- [Beads](https://github.com/gastownhall/beads) (`bd`), the tracker every factory uses.
+- [Claude Code](https://code.claude.com/docs), installed and signed in, which every factory's roles run on.
+
+Then build and install one copy of `yoyo` at a fixed place, and use that copy for every factory and for the director:
+
+```sh
+git clone https://github.com/swarmgraph/yoyodyne
+cd yoyodyne
+make build                                   # writes ./bin/yoyo
+mkdir -p ~/.local/bin
+install -m 0755 bin/yoyo ~/.local/bin/yoyo   # or /usr/local/bin if you can write there
+```
+
+Put that directory on your `PATH` if it is not already, and open a new terminal. Check it:
+
+```sh
+yoyo version
+yoyo director help    # prints the director's commands; a build without the director does not
+```
+
+One fixed copy matters because each factory's launch agent, and the director's own, name the binary they were started from. To take up a newer build later, build again and install over the same file; `yoyo director update` then asks every factory to move onto it.
+
+## 2. Set up each factory
+
+Set up every product as a factory of its own, exactly as for a single one. In each product's repository:
+
+```sh
+cd path/to/product
+bd init        # only where the repository has no tracker yet
+yoyo setup     # asks before each step; accept the launch agent, so the factory starts with the machine
+yoyo status
+```
+
+If `yoyo status` says the factory is not running, start it with `yoyo start`. Each factory needs its own product id; a second repository under an id already bound is refused by `yoyo setup` and `yoyo start`, which name `yoyo project rename`.
+
+When every factory is set up, check that the machine knows all of them:
+
+```sh
+yoyo project list
+```
+
+It names every project on the machine, the repository each is bound to, and whether that repository is still there. The director covers every project this list names, less any its configuration leaves out (step 5). A factory missing from the list is one the director will not see; go back and set it up. A project shown as kept in the earlier home is moved with `yoyo home migrate`, run from its checkout, as [setting up](setting-up.md#moving-into-the-machine-home) describes.
+
+## 3. Start the director
+
+From any directory:
+
+```sh
+yoyo director start
+```
+
+On macOS this changes three things.
+
+- **The watch's launch agent.** It installs `~/Library/LaunchAgents/com.yoyodyne.director.plist`, which runs the director's watch now and again each time you log in, and starts it again if it crashes. The watch reads every factory once a minute and tells you when one stops, pauses, gets stuck or cannot be read. It needs no AI provider, so you are still told when every factory's provider login has lapsed.
+- **The one dashboard's launch agent.** It then installs `~/Library/LaunchAgents/com.yoyodyne.director.dashboard.plist` from the same binary, which serves one page for every factory at `http://127.0.0.1:8760/`, on this machine only.
+- **Each factory's own page gives way to the one dashboard.** Every factory whose configuration does not state `services.dashboard.serve` stops serving a page of its own address, and serves its pages only through the one dashboard, under `/factories/<name>/`. Its supervisor makes that move by itself when the one dashboard starts, and moves back when `yoyo director stop` removes it. A factory that should keep its own page states `serve: own` under `services.dashboard` in its configuration. `yoyo doctor`, run in a factory, says which it does and why.
+
+Run `yoyo director start` again whenever you install a newer build: it moves the watch, and then the one dashboard, onto the binary you ran it from, rather than starting a second watch.
+
+## 4. Sign in to the one dashboard
+
+The page asks for a token once, and keeps it in that browser for that address.
+
+**The shared token reads everything and acts on nothing.** Print it with:
+
+```sh
+yoyo director dashboard token
+```
+
+and paste it into the page. The one dashboard makes a new shared token every time it starts: after a machine restart, after `yoyo director start` moves it onto a new build, and after a crash. When the page asks again, print the token again. With the shared token you can read every factory, but every approve, decline or question you send from the page is refused, because the shared token stands for nobody.
+
+**Your own token lets you act.** For now only the operator may be bound to one, and the name you bind must be the same name every factory lists you under in its own `operators` settings, holding the grants the act needs, such as `own-intent` ([the operators setting](configuration/agents.md#operators)). Each factory checks that name against its own settings before it acts, so a factory that does not list you refuses what you send it. From start to finish:
+
+1. Make sure `yoyo director start` has run on this build (step 3). An older watch refuses a configuration with keys it does not know, and would stop telling you about factories.
+2. Make a token of at least 64 characters and store it, in either place.
+   - In the macOS keychain, with your name in place of `mason`. The command asks for the value; paste the token from the first line:
+     ```sh
+     openssl rand -hex 32
+     security add-generic-password -s yoyo-director-dashboard.mason -a yoyo -w
+     ```
+   - Or in a file only you can read, under the machine home (`~/.yoyodyne` by default; `yoyo project list --json` names it as `home`):
+     ```sh
+     (umask 077 && mkdir -p ~/.yoyodyne/services/director-dashboard && openssl rand -hex 32 > ~/.yoyodyne/services/director-dashboard/person.mason.token)
+     ```
+3. Bind it by name in the director's configuration (step 5), naming which store holds it and never the token itself:
+   ```yaml
+   dashboard:
+     people:
+       mason:
+         token: keychain   # or: file
+   ```
+4. Restart the one dashboard so it reads the binding, which it reads only as it starts: `yoyo director stop`, then `yoyo director start`. Running `yoyo director start` alone, on a build already running, does not restart it.
+5. On the page, choose to use a different token and paste your own. The page then says who you are signed in as.
+
+A token that is too short, is the shared token, or cannot be read binds nobody, and the one dashboard says why in `director/dashboard.log` in the machine home, with the command that stores a missing keychain item. Your own token does not change when the one dashboard restarts.
+
+## 5. The director's configuration: `director/config.yaml`
+
+The director's configuration is one file, `director/config.yaml` in the machine home, which is `~/.yoyodyne/director/config.yaml` by default. It is optional: with no file, the director covers every project `yoyo project list` names, tells you by desktop notification only, and binds nobody to a token of their own. Create the folder and the file yourself; nothing writes it for you.
+
+The whole file, with every key it takes:
+
+```yaml
+# Projects the director leaves out, by product id. Every other project
+# `yoyo project list` names is covered.
+leave_out:
+  - scratch
+
+# A Slack incoming webhook; every message the watch shows as a desktop
+# notification is also posted here. It is your credential: it is kept only
+# in this file and never shown or logged.
+slack_webhook: https://hooks.slack.com/services/T000/B000/XXXXXXXX
+
+# The person bound to a token of their own for the one dashboard (step 4).
+# For now at most one entry, the operator's.
+dashboard:
+  people:
+    mason:
+      token: keychain   # or: file
+```
+
+`leave_out`, `slack_webhook` and `dashboard.people` are the only keys. A key the build does not know makes the whole file refused, and the watch then fails to start, so check the file after every change with `yoyo director status`, which reads it too. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`. The watch and the one dashboard read the file as they start, so after a change run `yoyo director stop` and `yoyo director start`.
+
+The folder also holds what the director keeps for itself, none of which you edit: `alerts.json` (what the watch last told you about each factory), `watch.lease`, `watch.log` and `dashboard.log`, and `changes/` for changes that span products.
+
+## 6. Check that it all works, and turn it off
+
+**Check it:**
+
+```sh
+yoyo director status     # the first line says whether the watch is running; then each factory's state
+yoyo director waiting    # the decisions waiting on you, factory by factory
+```
+
+Every factory should show as Working or Idle. One shown as Not readable gives the reason: most often its launch agent names a binary that is not there, which `yoyo setup --launch-agent` in that factory writes again. Then open `http://127.0.0.1:8760/` and sign in (step 4): the All factories page should show one block per factory, and each factory's page should open under it. A factory whose page says it does not serve the one dashboard is either set to `serve: own` or on a build without it; `yoyo doctor` in that factory says which. If something does not start, read `watch.log` and `dashboard.log` in the director's folder.
+
+**Turn it off:**
+
+```sh
+yoyo director stop
+```
+
+This stops the one dashboard and removes its launch agent, so every factory goes back to its own page, and then stops the watch. It leaves the watch's launch agent file in place, so the watch starts again the next time you log in. To turn the director off for good, remove that file too:
+
+```sh
+rm ~/Library/LaunchAgents/com.yoyodyne.director.plist
+```
+
+Neither stops a factory. Each goes on running under its own launch agent, and `yoyo stop` in its repository stops it.
+
+## 7. Away from macOS
+
+The director runs elsewhere too, but nothing keeps it running, and it can only tell you through Slack.
+
+- `yoyo director start` starts the watch in the background with no launch agent, so nothing starts it again if it ends or the machine restarts. Start it again yourself, or run `yoyo director start --foreground` under whatever keeps programs running on that machine.
+- Nothing starts the one dashboard. Run `yoyo director dashboard` yourself, in a terminal of its own; it prints its shared token as it starts, and `yoyo director help` gives its options. While it runs, a factory that does not state `services.dashboard.serve` still serves its own page, because the move onto the one dashboard follows its launch agent, which exists only on macOS.
+- There are no desktop notifications: a factory stopping is told only to the Slack webhook in `slack_webhook`, so set one, or nothing tells you.
+- There is no keychain: bind your own token with `token: file` (step 4).
+- `yoyo director stop` stops the watch; stop a one dashboard you started by hand yourself.
