@@ -372,7 +372,43 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// From here the records are only read, so the history, the summaries of
 	// what each run left, and the weekly cost figures share one listing of
 	// them rather than listing every record once each.
-	store = store.OneReading()
+	//
+	// The picture of where the harness stands reads the same records through
+	// a keeper that lives for this one reading, as the dashboard's lives
+	// across its builds, so a record the picture and the history both read is
+	// decoded once; and it is begun now, beside the history, because nothing
+	// below it reads what the picture reads.
+	kept := new(readmodel.KeptReadings)
+	store = kept.RememberingRuns(store).OneReading()
+	var standingRead chan readmodel.Standing
+	type documentsReading struct {
+		documents *readmodel.DesignDocuments
+		failure   string
+	}
+	var documentsRead chan documentsReading
+	if workItemID == "" {
+		// The documents due read the repository and the documents' records,
+		// none of what the picture reads, and asking Git about every document
+		// is most of their time, so they are worked out beside it too.
+		documentsRead = make(chan documentsReading, 1)
+		go func() {
+			documents, failure := statusDocumentsDue(ctx, *configPath)
+			documentsRead <- documentsReading{documents, failure}
+		}()
+		standingRead = make(chan readmodel.Standing, 1)
+		go func() {
+			// A status is one of the loads that records when each program
+			// manager instance was first seen, so a scheduler that never woke a
+			// new one is still caught; the reading then measures from that
+			// record.
+			if resolved, err := loadConfiguration(*configPath); err == nil {
+				if stateRoot, err := productStateRoot(resolved); err == nil {
+					observeProgramManagers(resolved.Config, stateRoot, time.Now())
+				}
+			}
+			standingRead <- readmodel.ReadStanding(context.Background(), kept.Over(standingSources(*configPath)))
+		}()
+	}
 	query := runstate.RunQuery{
 		WorkItemID: workItemID,
 		FailedOnly: *failedOnly,
@@ -442,26 +478,15 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	var stalls []runstate.StallEvent
 	var stallFailure string
 	if workItemID == "" {
-		// A status is one of the loads that records when each program manager
-		// instance was first seen, so a scheduler that never woke a new one is
-		// still caught; the reading below then measures from that record.
-		if resolved, err := loadConfiguration(*configPath); err == nil {
-			if stateRoot, err := productStateRoot(resolved); err == nil {
-				observeProgramManagers(resolved.Config, stateRoot, time.Now())
-			}
-		}
-		// Read through a keeper that lives for this one reading, as the
-		// dashboard's lives across its builds, so a record the picture reads in
-		// several places — the run records, the sweep log, the docket, the cost
-		// log for each named epic — is decoded once rather than once a place.
-		read := readmodel.ReadStanding(context.Background(), new(readmodel.KeptReadings).Over(standingSources(*configPath)))
+		read := <-standingRead
 		standing = &read
 		summary = statusSummary(ctx, *configPath, standing, period)
 		// Every run record, read here where the history beside it already reads
 		// them, for the weekly cost figures' count of code changes landed.
 		runs, runsErr := store.Recorded()
 		weekly = statusWeeklyCost(ctx, *configPath, runs, runsErr)
-		documentsDue, documentsDueFailure = statusDocumentsDue(ctx, *configPath)
+		due := <-documentsRead
+		documentsDue, documentsDueFailure = due.documents, due.failure
 		// What the product recorded about having gone quiet, read for the whole
 		// product for the reason the four lines are: a stall is a fact about the
 		// line rather than about any item, and the item that was not started during

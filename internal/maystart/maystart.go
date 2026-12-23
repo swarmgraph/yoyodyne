@@ -336,17 +336,40 @@ func byBudget(view epicprogress.View, item string, cost func(epicscope.Epic) (ep
 // mode is on, what is kept of each epic's progress.
 func read(stateRoot string, product domain.ProductID) (epicprogress.View, error) {
 	record, err := epicscope.Read(stateRoot, product)
-	if err != nil {
-		return epicprogress.View{}, fmt.Errorf("the record of the epics the operator named could not be read (%v)", err)
+	return ViewOf(record, err, func() (epicprogress.View, error) { return epicprogress.Read(stateRoot, product, record) })
+}
+
+// ViewOf is what a decision rests on, from a reading of the record of named
+// epics the caller already made and, while epic mode is on, its progress,
+// which progress reads only then. It is read's answer, for a caller that
+// reads the records once and asks many decisions of them (DecideOn).
+func ViewOf(record epicscope.Record, recordErr error, progress func() (epicprogress.View, error)) (epicprogress.View, error) {
+	if recordErr != nil {
+		return epicprogress.View{}, fmt.Errorf("the record of the epics the operator named could not be read (%v)", recordErr)
 	}
 	if !record.On() {
 		return epicprogress.View{Record: record}, nil
 	}
-	view, err := epicprogress.Read(stateRoot, product, record)
+	view, err := progress()
 	if err != nil {
 		return epicprogress.View{}, fmt.Errorf("what is kept of the named epics' progress could not be read (%v)", err)
 	}
 	return view, nil
+}
+
+// DecideOn is Decide's answer over a reading ViewOf made, with what an epic
+// has spent read by cost, for a caller that asks many decisions of one reading
+// of the records: the read model's status reading, which asks one for every
+// entry on its Blocked list. Nothing it decides is kept in the record of
+// refused starts.
+func DecideOn(view epicprogress.View, readErr error, start Start, cost func(epicscope.Epic) (epiccost.Standing, error)) Decision {
+	if start.what == operatorConversation || start.what == roleQuestion {
+		return Decision{Answer: May}
+	}
+	if readErr != nil {
+		return couldNotTell("%v", readErr)
+	}
+	return decideRead(view, start, cost)
 }
 
 // decide is the answer the files that were read give.

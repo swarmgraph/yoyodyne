@@ -33,6 +33,7 @@ package runstate
 // between its readings, so the four readers of one status read the file once.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -177,6 +178,21 @@ func (s *SpendStore) readOnLocked(since time.Time) (spendSummary, *spendTail, er
 	held := summary.Version == spendSummaryVersion && !since.Before(summary.Horizon) &&
 		(summary.Bytes == 0 || streamProgress{Bytes: summary.Bytes, Head: summary.Head, Tail: summary.Tail}.holds(file))
 	if !held {
+		// A summary to build from the whole log is built by one process at a
+		// time: the first reading after a new build, or after the summary was
+		// lost, finds none, and every part of the product reads the log at
+		// once then. The one holding the lock builds and writes it; each one
+		// queued behind it reads what it wrote and reads on from there.
+		if unlock, err := s.lockSummaryBuild(); err == nil {
+			defer unlock()
+			var stored spendSummary
+			if readBoundedSummary(s.summaryPath(), &stored) == nil && stored.Version == spendSummaryVersion && !since.Before(stored.Horizon) &&
+				(stored.Bytes == 0 || streamProgress{Bytes: stored.Bytes, Head: stored.Head, Tail: stored.Tail}.holds(file)) {
+				summary, kept.written, held = stored, stored.Bytes, true
+			}
+		}
+	}
+	if !held {
 		summary = spendSummary{Version: spendSummaryVersion, Horizon: horizon}
 		kept.written = -1
 	} else if summary.Horizon.Before(horizon.AddDate(0, 0, -spendSummarySlack)) {
@@ -234,6 +250,43 @@ func (s *SpendStore) readOnLocked(since time.Time) (spendSummary, *spendTail, er
 	}
 	return summary, tail, nil
 }
+
+// lockSummaryBuild serializes building the summary from the whole log across
+// processes.
+func (s *SpendStore) lockSummaryBuild() (func(), error) {
+	return lockBuilding(s.summaryPath(), "the spend log summary")
+}
+
+// lockBuilding takes the lock beside a kept summary at path, held while one
+// process builds it from everything it is made from, so that the processes
+// that find none at the same moment, as every part of the product does on the
+// first reading after a new build, build it once between them. The lock is
+// dropped by the operating system if its holder dies.
+func lockBuilding(path, label string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, fmt.Errorf("create the directory for %s: %w", label, err)
+	}
+	lock, err := os.OpenFile(path+".lock", os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open the lock of %s: %w", label, err)
+	}
+	// A holder that has hung without dying would otherwise hold every reader
+	// behind it, so the wait is bounded: a reader that waited this long builds
+	// what it needs itself, as it would with no lock at all.
+	waiting, stop := context.WithTimeout(context.Background(), buildLockWait)
+	defer stop()
+	if err := lockStateFile(waiting, lock); err != nil {
+		lock.Close()
+		return nil, fmt.Errorf("lock %s: %w", label, err)
+	}
+	return func() { _ = releaseStateFile(lock) }, nil
+}
+
+// buildLockWait is the longest a reader waits for another process building a
+// kept summary: past the time a build takes on a large product, which is under
+// twenty seconds on one of twenty thousand runs, and short enough that a
+// holder that hung costs a reader less than building it itself would twice.
+var buildLockWait = 45 * time.Second
 
 // spendTail is a last line with no newline yet: the spend it records, or why
 // it could not be read.

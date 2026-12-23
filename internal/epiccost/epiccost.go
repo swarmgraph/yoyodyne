@@ -213,7 +213,14 @@ func ReadFrom(stateRoot string, product domain.ProductID, store *runstate.Store,
 	if err != nil {
 		return Standing{}, err
 	}
-	return standingOf(Of(view, epic, NewSpendPrices(store, log.Lines)).WithPasses(wakes, epicprogress.Of(epic)), epic.Budget, len(log.Unreadable)), nil
+	return ReadFromWakes(store, log, wakes, view, epic), nil
+}
+
+// ReadFromWakes is ReadFrom over a reading of the record of epic passes the
+// caller already holds, for a caller reading the cost of every open epic at
+// once, which then reads that record once rather than once an epic.
+func ReadFromWakes(store *runstate.Store, log runstate.SpendLog, wakes epicwake.Record, view epicprogress.View, epic epicscope.Epic) Standing {
+	return standingOf(Of(view, epic, NewSpendPrices(store, log.Lines)).WithPasses(wakes, epicprogress.Of(epic)), epic.Budget, len(log.Unreadable))
 }
 
 // standingOf is the spend beside its limit, with the cost log's skipped lines

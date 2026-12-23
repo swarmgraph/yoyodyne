@@ -45,13 +45,29 @@ type gitAnswers struct {
 	mu       sync.Mutex
 	onBranch map[[2]string]bool
 	changes  map[string][]Commit
+	// graph is the history of the first commit OnBranch was asked to descend
+	// from, listed once with each commit's parents (historyGraph), and
+	// ancestors each descendant's history worked out from it.
+	graph     *historyGraph
+	ancestors map[string]map[string]bool
+}
+
+// historyGraph is one commit's history as one `git rev-list --parents` lists
+// it: every commit it holds, with its parents. Each document has a commit its
+// review last read, and asking Git whether each of those is on the branch
+// took two processes a document, several hundred on this repository; one
+// listing answers all of them.
+type historyGraph struct {
+	tip     string
+	parents map[string][]string
+	err     error
 }
 
 // remembering is g keeping, for as long as it is used, what it is told, where
 // it does not already. A reading that ends lets it go.
 func (g Git) remembering() Git {
 	if g.answers == nil {
-		g.answers = &gitAnswers{onBranch: map[[2]string]bool{}, changes: map[string][]Commit{}}
+		g.answers = &gitAnswers{onBranch: map[[2]string]bool{}, changes: map[string][]Commit{}, ancestors: map[string]map[string]bool{}}
 	}
 	return g
 }
@@ -175,6 +191,12 @@ func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
 			return on, nil
 		}
 	}
+	if on, answered := g.fromGraph(ctx, commit, head); answered {
+		g.answers.mu.Lock()
+		g.answers.onBranch[key] = on
+		g.answers.mu.Unlock()
+		return on, nil
+	}
 	on, err := g.onBranch(ctx, commit, head)
 	if err == nil && g.answers != nil {
 		g.answers.mu.Lock()
@@ -182,6 +204,102 @@ func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
 		g.answers.mu.Unlock()
 	}
 	return on, err
+}
+
+// fromGraph answers OnBranch from the reading's one listing of history, made
+// the first time it is asked, of the head it was first asked about. It does
+// not answer, so the caller asks Git itself, where nothing remembers answers,
+// where either commit is not a full id, where the listing failed, or where
+// head is not in the listed history: the answer would not be the one Git
+// gives for that pair.
+func (g Git) fromGraph(ctx context.Context, commit, head string) (bool, bool) {
+	if g.answers == nil || !fullCommitID(commit) || !fullCommitID(head) {
+		return false, false
+	}
+	g.answers.mu.Lock()
+	defer g.answers.mu.Unlock()
+	if g.answers.graph == nil {
+		g.answers.graph = g.listHistory(ctx, head)
+	}
+	graph := g.answers.graph
+	if graph.err != nil {
+		return false, false
+	}
+	if _, held := graph.parents[head]; !held {
+		return false, false
+	}
+	ancestors, worked := g.answers.ancestors[head]
+	if !worked {
+		ancestors = graph.ancestorsOf(head)
+		g.answers.ancestors[head] = ancestors
+	}
+	return ancestors[commit], true
+}
+
+// listHistory is tip's history, each commit with its parents, in one command.
+func (g Git) listHistory(ctx context.Context, tip string) *historyGraph {
+	out, err := g.run(ctx, "rev-list", "--parents", tip)
+	if err != nil {
+		return &historyGraph{tip: tip, err: err}
+	}
+	graph := &historyGraph{tip: tip, parents: map[string][]string{}}
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		if !fullCommitID(fields[0]) {
+			// Not a commit Git listed, such as the note an output cut short
+			// ends with: a listing missing commits would answer no for them.
+			return &historyGraph{tip: tip, err: fmt.Errorf("git rev-list for %s printed %q, not a commit", tip, singleField(line))}
+		}
+		graph.parents[fields[0]] = fields[1:]
+	}
+	if len(graph.parents) == 0 {
+		graph.err = fmt.Errorf("git rev-list listed no history for %s", tip)
+	}
+	return graph
+}
+
+// ancestorsOf is every commit in from's history, from itself included, as the
+// graph holds it, which is what merge-base --is-ancestor answers yes for.
+func (h *historyGraph) ancestorsOf(from string) map[string]bool {
+	seen := map[string]bool{from: true}
+	pending := []string{from}
+	for len(pending) > 0 {
+		commit := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		for _, parent := range h.parents[commit] {
+			if !seen[parent] {
+				seen[parent] = true
+				pending = append(pending, parent)
+			}
+		}
+	}
+	return seen
+}
+
+// singleField is the first 80 bytes of a line, for saying what was printed.
+func singleField(line string) string {
+	if len(line) > 80 {
+		return line[:80]
+	}
+	return line
+}
+
+// fullCommitID reports a full SHA-1 or SHA-256 object id in lower case, the
+// form rev-list prints. Anything else, such as an abbreviation or a branch
+// name, is asked of Git.
+func fullCommitID(id string) bool {
+	if len(id) != 40 && len(id) != 64 {
+		return false
+	}
+	for _, c := range id {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func (g Git) onBranch(ctx context.Context, commit, head string) (bool, error) {

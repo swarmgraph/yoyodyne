@@ -3,6 +3,7 @@ package doccoverage
 import (
 	"context"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -51,5 +52,51 @@ func TestAReadingAsksGitEachQuestionOnce(t *testing.T) {
 	}
 	if other, _ := git.ChangesSince(ctx, first, head, []string{"internal/elsewhere"}); len(other) != 0 || runs.Load() == asked {
 		t.Fatalf("a different question was answered %v without asking Git", other)
+	}
+}
+
+// However many documents a reading asks about, each with a commit of its own,
+// whether each is on the branch is answered from one listing of the branch's
+// history, not two Git commands a commit; and the answers are Git's own.
+func TestOneListingAnswersWhetherEveryCommitIsOnTheBranch(t *testing.T) {
+	t.Parallel()
+
+	r := newRepository(t)
+	var commits []string
+	for index := range 12 {
+		commits = append(commits, r.commit(day.Add(time.Duration(index)*time.Hour), map[string]string{"internal/queue/order.go": strings.Repeat("x", index+1)}))
+	}
+	head := r.git("rev-parse", "HEAD")
+	r.git("checkout", "-q", "-b", "aside", commits[3])
+	aside := r.commit(day.Add(20*time.Hour), map[string]string{"internal/aside.go": "aside"})
+	r.git("checkout", "-q", "-")
+	runs := &atomic.Int64{}
+	git := Git{Process: countingRunner{runs: runs}, Directory: r.dir}.remembering()
+
+	ctx := context.Background()
+	for _, commit := range commits {
+		if on, err := git.OnBranch(ctx, commit, head); err != nil || !on {
+			t.Fatalf("OnBranch(%s) = %v, %v, want on the branch", commit, on, err)
+		}
+	}
+	for _, commit := range []string{aside, strings.Repeat("a", 40)} {
+		if on, err := git.OnBranch(ctx, commit, head); err != nil || on {
+			t.Fatalf("OnBranch(%s) = %v, %v, want not on the branch", commit, on, err)
+		}
+	}
+	// A later commit asked against an earlier one is answered from the same
+	// listing, as merge-base would answer it.
+	if on, err := git.OnBranch(ctx, commits[5], commits[2]); err != nil || on {
+		t.Fatalf("OnBranch(later, earlier) = %v, %v, want false", on, err)
+	}
+	if on, err := git.OnBranch(ctx, commits[2], commits[5]); err != nil || !on {
+		t.Fatalf("OnBranch(earlier, later) = %v, %v, want true", on, err)
+	}
+	if runs.Load() != 1 {
+		t.Fatalf("%d commits were checked with %d Git commands, want one", len(commits)+4, runs.Load())
+	}
+	// A commit outside the listed history, as a head, is asked of Git itself.
+	if on, err := git.OnBranch(ctx, commits[3], aside); err != nil || !on {
+		t.Fatalf("OnBranch(%s, aside) = %v, %v, want true", commits[3], on, err)
 	}
 }

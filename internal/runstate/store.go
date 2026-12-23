@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -1408,6 +1409,9 @@ func (s *Store) scan(label string, keep func(State) bool) ([]State, error) {
 	return states, err
 }
 
+// recordReadsAtOnce is how many run records a scan reads at once.
+const recordReadsAtOnce = 8
+
 func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]State, []Unreadable, error) {
 	entries, err := os.ReadDir(s.root)
 	if errors.Is(err, os.ErrNotExist) {
@@ -1416,9 +1420,8 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 	if err != nil {
 		return nil, nil, fmt.Errorf("read run state directory: %w", err)
 	}
-	states := make([]State, 0)
-	var unreadable []Unreadable
 	listed := make(map[string]bool, len(entries))
+	var runIDs []string
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
@@ -1431,7 +1434,37 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 			continue
 		}
 		listed[runID] = true
-		state, err := s.Read(runID)
+		runIDs = append(runIDs, runID)
+	}
+	// Every record is read, a few at once, because a product keeps many
+	// thousand of them and reading them one after another was the longest
+	// single part of a status reading. What is kept, read past, or refused is
+	// decided afterwards in the folder's order, as reading them in turn would.
+	type read struct {
+		state State
+		err   error
+	}
+	reads := make([]read, len(runIDs))
+	next := make(chan int)
+	var reading sync.WaitGroup
+	for range min(recordReadsAtOnce, len(runIDs)) {
+		reading.Add(1)
+		go func() {
+			defer reading.Done()
+			for index := range next {
+				reads[index].state, reads[index].err = s.Read(runIDs[index])
+			}
+		}()
+	}
+	for index := range runIDs {
+		next <- index
+	}
+	close(next)
+	reading.Wait()
+	states := make([]State, 0)
+	var unreadable []Unreadable
+	for index, runID := range runIDs {
+		state, err := reads[index].state, reads[index].err
 		if err != nil && readPast {
 			unreadable = append(unreadable, s.unreadableAt(runID, err))
 			continue

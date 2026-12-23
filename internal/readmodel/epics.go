@@ -68,6 +68,10 @@ type epicRecords struct {
 	// stamps stamps each file once for the build the records were wired for,
 	// for checking the prices kept (runstate.FileStamps).
 	stamps *runstate.FileStamps
+	// reading, where set, is what one status reading has read of these
+	// records, so that it reads each file once however many members, entries
+	// and epics ask of it (epicreading.go).
+	reading *epicReading
 }
 
 // NewEpicRecords reads one product's records under a state root.
@@ -76,23 +80,45 @@ func NewEpicRecords(stateRoot string, product domain.ProductID) EpicRecords {
 }
 
 func (e epicRecords) Named() (epicscope.Record, error) {
+	if e.reading != nil {
+		return e.reading.named(e)
+	}
 	return epicscope.Read(e.stateRoot, e.product)
 }
 
 func (e epicRecords) NotStarted() (maystart.Refusals, error) {
+	if e.reading != nil {
+		return e.reading.notStarted(e)
+	}
 	return maystart.ReadRefusals(e.stateRoot, e.product)
 }
 
 func (e epicRecords) MayStart(start maystart.Start) maystart.Decision {
+	if e.reading != nil {
+		return e.reading.mayStart(e, start)
+	}
 	return maystart.Decide(e.stateRoot, e.product, start)
 }
 
 func (e epicRecords) Progress(record epicscope.Record) (epicprogress.View, string, error) {
+	if e.reading != nil {
+		view, err := e.reading.progress(e, record)
+		return view, epicprogress.Files(e.stateRoot, e.product), err
+	}
 	view, err := epicprogress.Read(e.stateRoot, e.product, record)
 	return view, epicprogress.Files(e.stateRoot, e.product), err
 }
 
 func (e epicRecords) Cost(view epicprogress.View, epic epicscope.Epic) (epiccost.Standing, error) {
+	if e.reading != nil {
+		return e.reading.cost(e, view, epic)
+	}
+	return e.readCost(view, epic)
+}
+
+// readCost reads what one epic has cost, through what the surface keeps where
+// it keeps anything.
+func (e epicRecords) readCost(view epicprogress.View, epic epicscope.Epic) (epiccost.Standing, error) {
 	if e.kept != nil {
 		return e.kept.cost(e, view, epic)
 	}
@@ -107,7 +133,7 @@ type EpicWakesRaised interface {
 }
 
 func (e epicRecords) Raised() ([]epicwake.Kept, error) {
-	record, err := epicwake.Read(e.stateRoot, e.product)
+	record, err := e.wakes()
 	return record.Raised(), err
 }
 
@@ -121,8 +147,16 @@ type EpicWakesPaced interface {
 }
 
 func (e epicRecords) Paced() ([]epicwake.Kept, error) {
-	record, err := epicwake.Read(e.stateRoot, e.product)
+	record, err := e.wakes()
 	return record.Events, err
+}
+
+// wakes is the record of the epics' passes, read once for a reading.
+func (e epicRecords) wakes() (epicwake.Record, error) {
+	if e.reading != nil {
+		return e.reading.wakes(e)
+	}
+	return epicwake.Read(e.stateRoot, e.product)
 }
 
 // Epics is the mode and the named epics as of one reading.

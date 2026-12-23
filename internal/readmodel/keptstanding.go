@@ -125,6 +125,16 @@ func (k *KeptReadings) SpendBytesDecoded() int64 {
 	return k.spend.DecodedBytes()
 }
 
+// RememberingRuns is store reading its run records through what k keeps, for
+// a caller that reads them beside a standing built through k, such as the
+// history `yoyo status` lists, so each record is decoded once between them.
+func (k *KeptReadings) RememberingRuns(store *runstate.Store) *runstate.Store {
+	if k == nil || store == nil {
+		return store
+	}
+	return store.Remembering(&k.runs)
+}
+
 // Over is sources reading through what k keeps: the run store's records, the
 // sweep log, and, for the cost of each named epic, the run records and the
 // cost log. Every source it does not recognise is left as it is.
@@ -308,5 +318,9 @@ func (k *KeptReadings) cost(e epicRecords, view epicprogress.View, epic epicscop
 	if err != nil {
 		return epiccost.Standing{}, fmt.Errorf("read the cost log: %w", err)
 	}
-	return epiccost.ReadFrom(e.stateRoot, e.product, store.Remembering(&k.runs).StampingWith(e.stamps), log, view, epic)
+	wakes, err := e.wakes()
+	if err != nil {
+		return epiccost.Standing{}, err
+	}
+	return epiccost.ReadFromWakes(store.Remembering(&k.runs).StampingWith(e.stamps), log, wakes, view, epic), nil
 }

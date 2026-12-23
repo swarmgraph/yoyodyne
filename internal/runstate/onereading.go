@@ -89,6 +89,15 @@ type oneReading struct {
 	incomplete         rememberedListing
 	outstanding        rememberedListing
 	incompleteReadable rememberedReadable
+
+	// names is the folder of run records listed once for the reading: every
+	// choice made through the run index checks the index against it, and a
+	// reading asking about each member of several epics listed a folder of
+	// many thousand records once a member.
+	namesLock sync.Mutex
+	namesRead bool
+	names     []string
+	namesErr  error
 }
 
 // rememberedReadable is a listing that reads past what it cannot read, made

@@ -119,7 +119,7 @@ func (s *StreamStore) keptCallsPath(kind StreamKind, id string) string {
 func (s *StreamStore) keptSpend() keptStreams {
 	kept := keptStreams{Version: streamSpendIndexVersion, Streams: map[string]keptStream{}}
 	var read keptStreams
-	if readBoundedJSON(filepath.Join(s.streamSpendRoot(), streamSpendHeaderName), &read) != nil ||
+	if readBoundedJSON(s.keptSpendPath(), &read) != nil ||
 		read.Version != streamSpendIndexVersion || read.Streams == nil {
 		return kept
 	}
@@ -127,7 +127,12 @@ func (s *StreamStore) keptSpend() keptStreams {
 }
 
 func (s *StreamStore) writeKeptSpend(kept keptStreams) error {
-	return replaceIndexFile(s.streamSpendRoot(), filepath.Join(s.streamSpendRoot(), streamSpendHeaderName), "spend index", kept, maxEncodedStreamSpendBytes, false)
+	return replaceIndexFile(s.streamSpendRoot(), s.keptSpendPath(), "spend index", kept, maxEncodedStreamSpendBytes, false)
+}
+
+// keptSpendPath is the header naming every stream whose spend is kept.
+func (s *StreamStore) keptSpendPath() string {
+	return filepath.Join(s.streamSpendRoot(), streamSpendHeaderName)
 }
 
 // keptCalls reads one finished stream's priced calls.

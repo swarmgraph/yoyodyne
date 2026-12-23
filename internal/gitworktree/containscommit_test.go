@@ -34,3 +34,35 @@ func TestContainsCommitReadsTheLocalTargetBranch(t *testing.T) {
 		t.Fatalf("for a commit the repository lacks ContainsCommit() = %v, %v, want false", contained, err)
 	}
 }
+
+// A branch's history, listed in one command, holds exactly the commits
+// ContainsCommit says are on it.
+func TestBranchHistoryHoldsWhatContainsCommitSaysIsOnTheBranch(t *testing.T) {
+	t.Parallel()
+	repository := newRepository(t)
+	manager := newManager(t, repository, t.TempDir())
+	base := strings.TrimSpace(gitOutput(t, repository, "rev-parse", "HEAD"))
+	runGit(t, repository, "checkout", "-b", "work")
+	writeFile(t, repository, "work.txt", "work\n")
+	runGit(t, repository, "add", "work.txt")
+	runGit(t, repository, "commit", "-m", "work")
+	head := strings.TrimSpace(gitOutput(t, repository, "rev-parse", "HEAD"))
+	runGit(t, repository, "checkout", "main")
+
+	history, err := manager.BranchHistory(context.Background(), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, commit := range []string{base, head} {
+		contained, err := manager.ContainsCommit(context.Background(), commit, "main")
+		if err != nil || contained != history[commit] {
+			t.Fatalf("for %s ContainsCommit() = %v, %v and the history holds it = %v", commit, contained, err, history[commit])
+		}
+	}
+	if !history[base] || history[head] {
+		t.Fatalf("the history of main holds base = %v and the unmerged head = %v", history[base], history[head])
+	}
+	if _, err := manager.BranchHistory(context.Background(), "-not-a-branch"); err == nil {
+		t.Fatal("BranchHistory() accepted a branch name that is not one")
+	}
+}

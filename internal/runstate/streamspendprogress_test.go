@@ -246,3 +246,44 @@ func TestStreamStoreKeepsAFinishedIncompleteStream(t *testing.T) {
 		t.Fatalf("report over a window the stream spent nothing in = %+v, want it still named incomplete as %q", outside, first.IncompleteReason)
 	}
 }
+
+// With nothing kept yet, as on the first reading after a new build, a report
+// waits while another process holds the building of what is kept, so the logs
+// are read whole once between them, and then answers as it would have.
+func TestAReportWithNothingKeptWaitsForTheOneBuildingIt(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	_, conversations, _ := streamStores(t, root)
+	store := newStreamStore(t, root)
+	current := testConversation(t)
+	if err := conversations.Save(current); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	today := time.Date(2026, 8, 23, 12, 0, 0, 0, time.Local)
+	appendConversationEvent(t, conversations, current.ConversationID, 100, execution.EventRunCompleted, today.AddDate(0, 0, -2), invocationPayload(1.5, 10, 20, 30, 40))
+	query := SpendQuery{Days: 30, Since: today.Add(-24 * time.Hour), Now: today}
+	want := spendFromStart(t, store, query)
+
+	unlock, err := lockBuilding(store.keptSpendPath(), "the spend index")
+	if err != nil {
+		t.Fatalf("lockBuilding() error = %v", err)
+	}
+	answered := make(chan SpendReport, 1)
+	go func() {
+		got, err := store.Spend(query)
+		if err != nil {
+			t.Errorf("Spend() error = %v", err)
+		}
+		answered <- got
+	}()
+	select {
+	case <-answered:
+		t.Fatal("a report with nothing kept went ahead while another process was building it")
+	case <-time.After(200 * time.Millisecond):
+	}
+	unlock()
+	if got := <-answered; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Spend() = %+v, want %+v", got, want)
+	}
+}
