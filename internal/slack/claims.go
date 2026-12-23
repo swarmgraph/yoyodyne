@@ -13,8 +13,8 @@ package slack
 // Nothing here notices anything, which is the difference from the stall stream.
 // The audit runs in the watch loop, because giving a claim back is directing work
 // and a reporting surface does not direct work; what is left here is what this
-// surface has always done — reading a durable log, and deciding that this
-// particular message is worth somebody's phone.
+// surface has always done — reading a durable log, and saying each release once
+// in the item's thread and at the top of the channel.
 
 import (
 	"time"
@@ -39,29 +39,21 @@ func (f *HarnessFeed) claimDeliveries(cursor Cursor, since time.Time, streams ma
 	if err != nil {
 		return nil, err
 	}
-	deliveries, err := f.logDeliveries(claimStream, "released claims", cursor, len(released), skipped, since,
+	// Every release is said in the item's thread and at the top of the channel,
+	// and never to the operators directly: a direct message is for a step that
+	// waits on a person, and a release waits on nobody. The harness has already
+	// put the item back in the queue and ended the run that left it, so what
+	// follows is the item being pulled again in its turn, or the development
+	// manager's decision about that run, and neither is the operator's; the
+	// message's own next clause says the move is nobody's. That is every case a
+	// release can be, so none sets Direct. A release that one day waits on the
+	// operator is the one case that would, and it would be decided by asking the
+	// ownership registry, as the provider outage beside this is.
+	return f.logDeliveries(claimStream, "released claims", cursor, len(released), skipped, since,
 		func(index int) (time.Time, notify.Notification, error) {
 			notification, err := notify.FromReleasedClaim(released[index])
 			return released[index].ReleasedAt, notification, err
 		})
-	if err != nil {
-		return nil, err
-	}
-	for index := range deliveries {
-		// It goes to the operators as well as to the channel. A claim that outlived
-		// its run is the harness having been degraded in the quietest way there is —
-		// an item nothing would ever pull again, on a line that reads as busy — and a
-		// channel is somewhere somebody chooses to look, which is exactly what an
-		// overnight does not include. A cursor advance with nothing to say is left
-		// alone: reading past a release older than this sink is not news. Nor is
-		// a line of the log the reader could not decode, which is said the way
-		// every log's is and is the operator's to look at rather than to be woken
-		// for.
-		if deliveries[index].Notification.Event.Kind == notify.KindClaimReleased {
-			deliveries[index].Direct = true
-		}
-	}
-	return deliveries, nil
 }
 
 // ReleasedClaims is where the claims the harness gave back are read from. It is

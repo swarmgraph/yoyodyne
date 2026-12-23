@@ -740,7 +740,8 @@ what it did:
 so the developer slot is free, and the item is pullable again unless its run is
 the development manager's to decide, which the message then says. The sink says
 each release once — in the item's own thread, shown at the top of the channel as
-well, and as a direct message to whoever the project granted `direct-work`. Once is the
+well — and sends it to nobody directly, because nothing in it waits on a person:
+the harness has already put the item back. Once is the
 log's position rather than this process's memory, so a restarted sink re-says
 nothing; and it is never repeated, because what follows a release is the item
 being pulled again or her decision about its run, and each says so itself.
