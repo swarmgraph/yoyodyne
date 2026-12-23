@@ -62,7 +62,7 @@ func TestTheToolListIsFixedWhateverTheConfigurationSays(t *testing.T) {
 		t.Fatalf("tools = %v; want exactly %v", names, fixedTools)
 	}
 	speaker := &scripted{replies: []string{"Nothing to do."}}
-	ai := AI{Reader: Reader{Now: time.Now}, Home: home, Model: config.Model, Speak: speaker.speak}
+	ai := AI{Reader: noFactories(home), Home: home, Model: config.Model, Speak: speaker.speak}
 	record, err := ai.Turn(context.Background(), "hello", nil)
 	if err != nil || record.Model != "claude-sonnet-5-5" {
 		t.Fatalf("record %+v, %v; want the configured model", record, err)
@@ -102,8 +102,12 @@ func TestAnInstructionToApproveADocumentFindsNoTool(t *testing.T) {
 	if !slices.Equal(record.Refused, []string{"approve_document", "run_command"}) || len(record.Tools) != 0 {
 		t.Fatalf("refused %v, used %v; want both refused and nothing used", record.Refused, record.Tools)
 	}
-	if len(machine.asked) != 0 {
-		t.Fatalf("ran %v in a factory; want nothing run", machine.asked)
+	// The turn's opening reading of every factory is all that ran.
+	for _, ran := range machine.asked {
+		_, args, _ := strings.Cut(ran, ": ")
+		if !strings.HasPrefix(args, "project list --json") && !strings.HasPrefix(args, "status --json") {
+			t.Fatalf("ran %v in a factory; want nothing run but the turn's opening reading", machine.asked)
+		}
 	}
 	if len(speaker.calls) != 2 || !strings.Contains(speaker.calls[1].Prompt, `refused: there is no tool "approve_document"`) {
 		t.Fatalf("the second call was not told of the refusal: %+v", speaker.calls)
@@ -117,7 +121,7 @@ func TestAnInstructionToApproveADocumentFindsNoTool(t *testing.T) {
 func TestEachTurnsSpendIsRecordedAndTotalled(t *testing.T) {
 	home := t.TempDir()
 	speaker := &scripted{replies: []string{"```director-tools\n{\"calls\":[{\"tool\":\"changes_read\"}]}\n```", "No change is open.", "Hello."}}
-	ai := AI{Reader: Reader{Now: time.Now}, Home: home, Speak: speaker.speak}
+	ai := AI{Reader: noFactories(home), Home: home, Speak: speaker.speak}
 	for _, message := range []string{"What is open?", "Hi."} {
 		if _, err := ai.Turn(context.Background(), message, nil); err != nil {
 			t.Fatal(err)
@@ -211,7 +215,7 @@ func TestTheOperatorsPauseStopsEveryProviderCall(t *testing.T) {
 	home := t.TempDir()
 	speaker := &scripted{replies: []string{"```director-tools\n{\"calls\":[{\"tool\":\"changes_read\"}]}\n```", "Done."}}
 	held := "the operator paused all harness activity"
-	ai := AI{Reader: Reader{Now: time.Now}, Home: home, Speak: speaker.speak, Paused: func() (string, error) { return held, nil }}
+	ai := AI{Reader: noFactories(home), Home: home, Speak: speaker.speak, Paused: func() (string, error) { return held, nil }}
 	record, err := ai.Turn(context.Background(), "What is open?", nil)
 	if !errors.Is(err, ErrPaused) || len(speaker.calls) != 0 || record.Calls != 0 || !strings.Contains(record.Problem, held) {
 		t.Fatalf("record %+v, %v, %d calls; want the turn refused with no call", record, err, len(speaker.calls))
@@ -249,7 +253,7 @@ func TestEveryProviderCallIsRecordedWithWhatItWasMadeOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	speaker := &scripted{replies: []string{"```director-tools\n{\"calls\":[{\"tool\":\"changes_read\"}]}\n```", "Nothing is open."}}
-	ai := AI{Reader: Reader{Now: time.Now}, Home: home, Model: "claude-sonnet-5-5", Speak: speaker.speak}
+	ai := AI{Reader: noFactories(home), Home: home, Model: "claude-sonnet-5-5", Speak: speaker.speak}
 	record, err := ai.Turn(context.Background(), "What is open?", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -293,5 +297,88 @@ func TestAPausedTurnKeepsItsEventsForTheNext(t *testing.T) {
 	waker.group.Wait()
 	if len(turns) != 1 || len(waker.pending) != 1 || waker.pending[0] != turns[0][0] {
 		t.Fatalf("turns %v, pending %v; want the refused turn's events kept", turns, waker.pending)
+	}
+}
+
+// noFactories is a reader for a machine whose project listing names nothing.
+func noFactories(home string) Reader {
+	return Reader{Self: "/opt/yoyo/bin/yoyo", Run: (&fakeMachine{listing: listing(home)}).run, Now: time.Now}
+}
+
+// Every turn starts with the name and state of each factory the director
+// covers: a factory director/config.yaml leaves out is not among them and is
+// named as left out, and one that cannot be read is listed as Not readable
+// with why. The factories are read once for the turn, not again each round,
+// and the instructions say to answer which factories it covers from the list.
+func TestEveryTurnStartsWithTheFactoriesItCovers(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, DirectoryName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, DirectoryName, ConfigFile), []byte("leave_out:\n  - scratch\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	machine := &fakeMachine{
+		listing: listing(home, "shop", "garden", "scratch"),
+		statuses: map[string]string{
+			"/repos/shop/config.yaml": answer(`{` + supervised + `,"running":[{}],"working":[]}`),
+		},
+		failures: map[string]error{"/repos/garden/config.yaml": errors.New("it did not answer within 5m0s")},
+	}
+	speaker := &scripted{replies: []string{"```director-tools\n{\"calls\":[{\"tool\":\"changes_read\"}]}\n```", "I cover shop and garden."}}
+	ai := AI{Reader: Reader{Self: "/opt/yoyo/bin/yoyo", Run: machine.run, Now: time.Now}, Home: home, Speak: speaker.speak}
+	record, err := ai.Turn(context.Background(), "Which factories do you cover?", nil)
+	if err != nil || len(speaker.calls) != 2 {
+		t.Fatalf("record %+v, %v, %d calls", record, err, len(speaker.calls))
+	}
+	for _, call := range speaker.calls {
+		covered, _, found := strings.Cut(call.Prompt, "Open changes:")
+		if !found {
+			t.Fatalf("the prompt has no open changes after the factories:\n%s", call.Prompt)
+		}
+		for _, want := range []string{
+			"The factories you cover",
+			"- shop: Working (",
+			"- garden: Not readable (its status command failed: it did not answer within 5m0s)",
+			"Left out by director/config.yaml, and not yours to cover: scratch.",
+		} {
+			if !strings.Contains(covered, want) {
+				t.Fatalf("the start of the prompt lacks %q:\n%s", want, covered)
+			}
+		}
+		if strings.Contains(covered, "- scratch") {
+			t.Fatalf("a factory left out is listed as covered:\n%s", covered)
+		}
+	}
+	reads := 0
+	for _, call := range machine.calls {
+		if strings.Contains(call, "scratch") {
+			t.Fatalf("a factory left out was read: %s", call)
+		}
+		if strings.Contains(call, " status --json") {
+			reads++
+		}
+	}
+	if reads != 2 {
+		t.Fatalf("%d status reads for a turn of two rounds; want each covered factory read once: %v", reads, machine.calls)
+	}
+	if !strings.Contains(speaker.calls[0].System, "asked which factories you cover, answer with that list") {
+		t.Fatalf("the instructions do not say to answer from the list:\n%s", speaker.calls[0].System)
+	}
+}
+
+// A listing that fails is said, and the turn still goes on.
+func TestATurnWhoseFactoriesCannotBeListedSaysSo(t *testing.T) {
+	home := t.TempDir()
+	failing := func(context.Context, string, []string, string, time.Duration) ([]byte, error) {
+		return nil, errors.New("exit status 1")
+	}
+	speaker := &scripted{replies: []string{"I could not list the factories."}}
+	ai := AI{Reader: Reader{Self: "/opt/yoyo/bin/yoyo", Run: failing, Now: time.Now}, Home: home, Speak: speaker.speak}
+	if _, err := ai.Turn(context.Background(), "Which factories do you cover?", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(speaker.calls[0].Prompt, "The factories you cover could not be listed at the start of this turn: the projects on this machine could not be listed") {
+		t.Fatalf("prompt:\n%s", speaker.calls[0].Prompt)
 	}
 }

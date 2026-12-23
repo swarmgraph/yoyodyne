@@ -228,9 +228,16 @@ It runs on the model `model:` in `director/config.yaml` names, and on
 factory uses, on this machine's own provider account. Each provider call is a
 fresh session with no tools of the provider's own, started in an empty folder
 under `director/sessions/` that is removed when it ends. A turn starts from
-the open change records and the conversation's last 30 entries, kept in
-`director/conversation.jsonl`, and may make up to four calls: one, and one
-more each time it asks for tools and is handed their results.
+the factories it covers, the open change records and the conversation's last
+30 entries, kept in `director/conversation.jsonl`, and may make up to four
+calls: one, and one more each time it asks for tools and is handed their
+results. The factories it covers are the ones `yoyo director status` shows,
+read the same way once at the start of each turn: each by name with its state
+and why, such as `garden: Not readable` with the error for one that cannot be
+read, and the projects `leave_out:` names listed apart as not its to cover.
+Asked which factories it covers, it answers from that list. A turn therefore
+waits for those reads first, up to five minutes for a slow factory, as
+`yoyo director status` does.
 
 What it can do is a fixed list, and nothing in `director/config.yaml` changes
 it: a file naming tools is refused when it is read.
