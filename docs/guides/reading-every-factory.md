@@ -86,7 +86,10 @@ dashboard is installed from that same binary, so the two always run one
 build. It moves onto a new build as the watch does: when its binary is
 written over, it stops and its launch agent starts it again from the new one.
 Started this way it prints no token into its log; `yoyo director dashboard
-token` prints it. The watch does not depend on it: you are told when a
+token` prints it. Run again while the one dashboard is running,
+`yoyo director start` restarts it, so the process left running has read
+`director/config.yaml` as it is now; a restarted one dashboard has a new
+token, which each open page asks for once. The watch does not depend on it: you are told when a
 factory stops whether or not the one dashboard runs. `yoyo director stop`
 stops the one dashboard and removes its launch agent, along with stopping
 the watch. Elsewhere than macOS nothing starts it, and `yoyo director
@@ -101,12 +104,44 @@ own page, for example while its build is older than the one dashboard.
 `yoyo doctor` in a factory says which it uses, and why
 ([serving the one dashboard](running-the-dashboard.md#serving-the-one-dashboard)).
 
-Bind a person to a token of their own under `dashboard.people` in
-`director/config.yaml` only after `yoyo director start` has run on the one
-dashboard's build. A watch still on a build from before that key existed
-refuses the whole file, because it refuses keys it does not know, and so
-fails to start, and you stop being told when a factory stops; running
-`yoyo director start` first moves the watch onto a build that reads it.
+A person's own token is what lets the page approve, decline and ask in a
+factory in that person's name; the token `yoyo director dashboard token`
+prints reads every page and acts on none. For now only you may be bound.
+Binding yourself takes three steps:
+
+1. Run `yoyo director start` on the one dashboard's build first. A watch
+   still on a build from before `dashboard.people` existed refuses the whole
+   file, because it refuses keys it does not know, and so fails to start,
+   and you stop being told when a factory stops; running
+   `yoyo director start` first moves the watch onto a build that reads it.
+2. Store the token, at least 64 characters, in one of two places. In the
+   macOS keychain, as the item `yoyo-director-dashboard.<name>` under the
+   account `yoyo`:
+   `security add-generic-password -s yoyo-director-dashboard.<name> -a yoyo -w`,
+   which asks for the token. Or in the file
+   `person.<name>.token` in `services/director-dashboard/` under the machine
+   home, readable only by you:
+   `(umask 077 && openssl rand -hex 32 > <that file>)`.
+3. Name yourself and the store in `director/config.yaml`, never the token:
+
+   ```yaml
+   dashboard:
+     people:
+       <name>:
+         token: keychain   # or: file
+   ```
+
+The one dashboard reads `dashboard.people` again every ten seconds while it
+runs, so the entry and the token take effect without a restart, in whichever
+order you write them. `yoyo director start` also restarts it and says whose
+own token it now accepts, such as
+`the one dashboard accepts mason's own token`, or, on standard error, why it
+does not, with the command that stores the token. The one dashboard's log,
+`director/dashboard.log`, says the same each time what it accepts changes.
+To use it, give the page your own token when it asks for one. It asks
+whenever the token it holds is refused, as the shared token is after a
+restart; where it still holds a token that works, clear this address's site
+data in the browser so it asks again.
 
 ## Every decision waiting on you: `yoyo director waiting`
 

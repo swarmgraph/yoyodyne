@@ -26,7 +26,8 @@ import (
 // pages, and the operator's acts on them, are forwarded to that factory's own
 // dashboard, found through its own `yoyo dashboard address --json`
 // (build piece 5); a person's own token is bound under dashboard.people in the
-// director's configuration and read as the dashboard starts.
+// director's configuration, read as the dashboard starts and again every ten
+// seconds while it serves (machinedash.FollowPeople).
 
 func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "token" {
@@ -82,10 +83,7 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	var keychain machinedash.SecretReader
-	if runtime.GOOS == "darwin" {
-		keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
-	}
+	keychain := directorKeychain()
 	people, problems := machinedash.ReadPeople(ctx, home, config.Dashboard, keychain, token)
 	server.BindPeople(people)
 	server.Reach(machinedash.Reaching{Reader: reader, Load: director.LoadConfig})
@@ -121,10 +119,30 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 	if len(people) == 0 {
 		fmt.Fprintln(stdout, "nobody is bound to a token of their own under dashboard.people, so every approve, decline and ask is refused by the factory it reaches")
 	}
+	fmt.Fprintln(stdout, "dashboard.people is read again every ten seconds, so a person bound there later, or a token stored later, is accepted without a restart")
 	fmt.Fprintln(stdout, "the page asks for the token once and keeps it in this browser for this address; `yoyo director dashboard token` prints it again")
 	fmt.Fprintln(stdout, "a restarted dashboard makes a new one; stop with ctrl-c")
 	serving, stopServing := context.WithCancel(ctx)
 	defer stopServing()
+	// It ends with the serving, and is waited for so nothing it says comes
+	// after the command has returned.
+	followed := make(chan struct{})
+	defer func() {
+		stopServing()
+		<-followed
+	}()
+	go func() {
+		defer close(followed)
+		server.FollowPeople(serving, machinedash.PeopleInterval, func(ctx context.Context) ([]machinedash.Person, []string, error) {
+			return machinedash.ReadBound(ctx, home, keychain, token)
+		}, problems, func(line string, problem bool) {
+			if problem {
+				fmt.Fprintln(stderr, line)
+				return
+			}
+			fmt.Fprintln(stdout, line)
+		})
+	}()
 	moved := make(chan struct{})
 	if *launched {
 		go followNewBuild(serving, stopServing, moved, stderr)
@@ -142,6 +160,15 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 	default:
 	}
 	return 0
+}
+
+// directorKeychain is the keychain a person's own token for the one dashboard
+// is read from, nil off macOS. A variable so a test can put its own in place.
+var directorKeychain = func() machinedash.SecretReader {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	return slack.Keychain{Runner: execution.OSProcessRunner{}}
 }
 
 // followNewBuild is how a launched one dashboard moves onto a new build the
@@ -240,7 +267,8 @@ none. A person's own token is bound by name under dashboard.people in the
 director's configuration, as `+"`token: keychain`"+` (the item
 yoyo-director-dashboard.<name> under the account yoyo) or `+"`token: file`"+`
 (person.<name>.token in the same folder); for now only the operator may be
-bound.
+bound. It reads dashboard.people again every ten seconds while it serves, so
+a person bound later, or a token stored later, is accepted without a restart.
 
 options:
   --port N          the loopback port to serve on (default 8760; 0 lets the
