@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -313,5 +314,47 @@ func TestAGiveBackOfARerunAFreshRunWorkedOnIsRefused(t *testing.T) {
 				t.Fatalf("claimed = %d, want the re-run still spent", len(claimed))
 			}
 		})
+	}
+}
+
+// A re-run refused because the stopped run's change is already on the target
+// branch keeps holding its item, though that run left no branch or worktree:
+// releasing it would let an ordinary pull start the finished work again. The
+// refusal names finishing the merge, not a fresh pull.
+func TestACarryOutRefusedAsMergeLandedReleasesNoHold(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	harness := newRerunHarness(t, recordedAsMerged())
+	carrying := harness.carryOut()
+	rerunner := harness.rerunner()
+	rerunner.Target = &targetAnswer{found: recordedAsMerged().Integration.TargetCommit}
+	carrying.Rerunner = rerunner
+	task := theOneOutstanding(t, carrying)
+	carried, _, err := carrying.Carry(ctx, task)
+	if err != nil {
+		t.Fatalf("Carry() error = %v", err)
+	}
+	if carried.Carried || len(harness.started) != 0 || carried.Cause != triage.CarryOutMergeLanded {
+		t.Fatalf("carried = %#v, want the re-run refused as merge-landed", carried)
+	}
+	if carried.ReleasedHold {
+		t.Fatalf("carried = %#v, want no hold released for a change already landed", carried)
+	}
+	counters, err := harness.runs.Triage().Counters(docketedItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range counters.PendingCarryOutNotes {
+		if strings.Contains(note, "next pull may start it") || strings.Contains(note, "records a re-run") {
+			t.Fatalf("note = %q, want no fresh pull offered for finished work", note)
+		}
+	}
+	held, err := readmodel.HeldForAPerson(ctx, harness.runs, harness.runs.Triage(), nil, nil)
+	if err != nil {
+		t.Fatalf("HeldForAPerson() error = %v", err)
+	}
+	if _, isHeld := held.Reason(docketedItem); !isHeld {
+		t.Fatal("the item was released for a fresh pull although its change is on the target branch")
 	}
 }

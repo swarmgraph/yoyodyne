@@ -1379,6 +1379,17 @@ func (c CarryOutCause) ClearsSayDecision() bool {
 	return c == CarryOutItemClosed || c == CarryOutRunGone || c == CarryOutStoppageMissing
 }
 
+// KeepsRerunHold reports a cause whose refused re-run goes on holding its item
+// even where the stopped run left no branch or worktree. A change already on the
+// target branch is finished rather than to be started again, so a pull must not
+// start it; and a claim the tracker keeps refusing would have every ordinary
+// pull start a short run that loses it again, which the limit on give-backs is
+// there to stop. Each holds the item for the development manager's next
+// decision instead.
+func (c CarryOutCause) KeepsRerunHold() bool {
+	return c == CarryOutMergeLanded || c == CarryOutClaimLostRepeatedly
+}
+
 func (c CarryOutCause) Valid() bool {
 	return slices.Contains(CarryOutCauses(), c)
 }

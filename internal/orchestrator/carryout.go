@@ -1618,7 +1618,7 @@ func (c CarryOut) rerun(ctx context.Context, task CarryOutTask, carried CarriedO
 		}
 		gate, clears := carryOutGate(runErr)
 		carried.Cause = carryOutCause(runErr)
-		carried.ReleasedHold = carried.Cause != "" && carried.Cause != triage.CarryOutItemClosed && result.Preserved.Disposition == runstate.PreservedGone
+		carried.ReleasedHold = carried.Cause != "" && carried.Cause != triage.CarryOutItemClosed && !carried.Cause.KeepsRerunHold() && result.Preserved.Disposition == runstate.PreservedGone
 		return c.stopped(ctx, task, carried, gate, false, refusalText(runErr), clears), Outcome{}, nil
 	}
 	carried.Carried = true
@@ -2154,7 +2154,7 @@ func (c CarryOut) stopped(ctx context.Context, task CarryOutTask, carried Carrie
 	case carried.ReleasedHold:
 		clears += fmt.Sprintf("; this condition will not clear on its own, so no later pull retries this decision. Run %s left no branch or worktree, so a fresh run of %s would start from the target branch exactly as this re-run would have: the hold this decision placed on the item is released, and the next pull may start it like any other ready item",
 			task.RunID, task.WorkItemID)
-	case carried.Cause.ClearsSayDecision():
+	case carried.Cause.ClearsSayDecision(), carried.Cause.KeepsRerunHold():
 		clears += "; this condition will not clear on its own, so no later pull retries this decision"
 	case carried.Cause != "":
 		clears += "; this condition will not clear on its own, so no later pull retries this decision. The development manager records a re-run or an escalation instead; a missing decision must be recorded again, with an override where the budget requires it"
