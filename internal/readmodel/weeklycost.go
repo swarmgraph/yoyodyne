@@ -50,11 +50,12 @@ const weeklyCostWeeks = 4
 type WeeklyCostSources struct {
 	Spend        AccomplishmentSpend
 	SpendProblem string
-	// Runs is every run record, as its caller has already read them: the
-	// reading does not read every record itself, because a routine reader that
-	// does so is one more over the whole run history, and its callers each read
-	// them already for an answer of their own (`yoyo status`'s history, and what
-	// the spend accomplished). RunsRead says they were read, and RunsProblem,
+	// Runs is the run records, as its caller has already read them: every
+	// record, or at least every run that may have ended since WeeklyCostFrom,
+	// since a run is counted only in the week it ended. The reading does not
+	// read the records itself, because its callers each read them already for
+	// an answer of their own (`yoyo status` through the run index, and what the
+	// spend accomplished). RunsRead says they were read, and RunsProblem,
 	// in a sentence naming the run records, why they could not be where they
 	// were not.
 	Runs        []runstate.State
@@ -150,6 +151,19 @@ type WeeklyCost struct {
 	Problem string `json:"problem,omitempty"`
 }
 
+// WeeklyCostFrom is the first moment the figures read at now cover: the
+// Monday that starts the oldest of their weeks, in zone, or DeliveryZone where
+// zone is nil. A caller that reads the run records for them reads only the
+// runs that may have ended since (runstate.Store.RunsEndedOrStartedSince).
+func WeeklyCostFrom(now time.Time, zone *time.Location) time.Time {
+	if zone == nil {
+		zone = DeliveryZone()
+	}
+	local := now.In(zone)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone)
+	return weekStart(today).AddDate(0, 0, -7*(weeklyCostWeeks-1))
+}
+
 // ReadWeeklyCost reads the spend log, the run records, and the tracker once
 // each and makes the figures for the current week and the three before it.
 func ReadWeeklyCost(ctx context.Context, sources WeeklyCostSources) WeeklyCost {
@@ -163,7 +177,7 @@ func ReadWeeklyCost(ctx context.Context, sources WeeklyCostSources) WeeklyCost {
 	}
 	local := now.In(zone)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone)
-	first := weekStart(today).AddDate(0, 0, -7*(weeklyCostWeeks-1))
+	first := WeeklyCostFrom(now, zone)
 
 	var log runstate.SpendLog
 	problem := ""

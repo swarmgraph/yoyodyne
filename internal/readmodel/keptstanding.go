@@ -135,6 +135,28 @@ func (k *KeptReadings) RememberingRuns(store *runstate.Store) *runstate.Store {
 	return store.Remembering(&k.runs)
 }
 
+// TakeUpSavedRuns fills what k keeps of the run records with the ended runs
+// the store's saved copy holds (runstate/savedrunrecords.go), for a command
+// that runs once and so has kept nothing yet, such as `yoyo status`. A record
+// whose file has changed since is still decoded from its file. It reports how
+// many it took, and why it took none where the copy could not be used.
+func (k *KeptReadings) TakeUpSavedRuns(store *runstate.Store) (int, error) {
+	if k == nil {
+		return 0, nil
+	}
+	return k.runs.TakeUpSaved(store)
+}
+
+// SaveRuns writes the ended runs k keeps to the store's saved copy where they
+// changed since it was taken up, so the next command decodes only what changed
+// after this one. It is called once the readings through k are done.
+func (k *KeptReadings) SaveRuns(store *runstate.Store) (bool, error) {
+	if k == nil {
+		return false, nil
+	}
+	return k.runs.SaveTo(store)
+}
+
 // Over is sources reading through what k keeps: the run store's records, the
 // sweep log, and, for the cost of each named epic, the run records and the
 // cost log. Every source it does not recognise is left as it is.
@@ -262,6 +284,20 @@ type keptSessions struct {
 func (s keptSessions) List() ([]runstate.WatchTransition, error) {
 	transitions, err := s.kept.sessions.read([]string{s.log.Path()}, s.log.List)
 	return slices.Clone(transitions), err
+}
+
+// Sessions is the watch log as k keeps it, read whole only where it changed
+// since a reading through k last read it, for a caller beside a standing built
+// through k, such as the line `yoyo status` writes about the session choosing
+// work. A nil k reads the log.
+func (k *KeptReadings) Sessions(log *runstate.WatchStore) ([]runstate.WatchTransition, error) {
+	if k == nil || log == nil {
+		if log == nil {
+			return nil, nil
+		}
+		return log.List()
+	}
+	return keptSessions{log, k}.List()
 }
 
 // keptDocket is the triage docket, its entries and the decisions that closed
