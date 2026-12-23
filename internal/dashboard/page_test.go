@@ -1524,8 +1524,22 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	if yours < 0 || hand < yours || handEntry < hand {
 		t.Errorf("the attention render does not put the hand entry under its own head after the operator's")
 	}
-	if !strings.Contains(page("attention-hand"), "(P1) Confirm a conversation's document as its kind's approval setting says (yoyodyne-ifd.433.21)") || !strings.Contains(page("attention-hand"), "What to type") {
-		t.Errorf("the hand entry's card does not say what to type and the item that ends the need")
+	// The document waits because the project's approval setting for its kind
+	// asks for a person, so its card names that setting and no work item.
+	handCard := strings.Join(strings.Fields(page("attention-hand")), " ")
+	if !strings.Contains(handCard, "<dt>Why it waits on you</dt>") || !strings.Contains(handCard, "approval setting for that kind of document") || !strings.Contains(handCard, "<dt>What stops the wait</dt>") || !strings.Contains(handCard, "What to type") {
+		t.Errorf("the hand entry's card does not say what to type, the approval setting it waits on, and what stops the wait")
+	}
+	// The Blocked list says the same of it: what stops the wait, not a fix to
+	// come.
+	blocked := strings.Join(strings.Fields(page("busy")), " ")
+	if !strings.Contains(blocked, "<dt>What stops the wait</dt> <dd>changing that setting") {
+		t.Errorf("the Blocked list's row for a document waiting on its approval setting does not say what stops the wait")
+	}
+	for _, false_ := range []string{"yoyodyne-ifd.433.21", "no work item is admitted yet", "Ends once this lands", "What the harness cannot yet do"} {
+		if strings.Contains(handCard, false_) {
+			t.Errorf("the card of a document waiting on its approval setting says %q, as if a fix were still to come", false_)
+		}
 	}
 	// A finished document to be put in place says where it goes, and waits since
 	// it waited for that rather than since it was written.
