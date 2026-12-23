@@ -112,7 +112,9 @@ func (s *Session) refuseToolBlocks(answer string, parsed parsedReply, alreadyPer
 		}
 	}
 	for _, action := range parsed.Actions {
-		add(s.trackerTool(action.Action), 1)
+		if action.Action != actionDropUnsent {
+			add(s.trackerTool(action.Action), 1)
+		}
 	}
 	for _, read := range parsed.Reads {
 		add(repositoryTool(read.Action), 1)

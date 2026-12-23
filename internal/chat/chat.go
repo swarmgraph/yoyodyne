@@ -876,6 +876,9 @@ type Session struct {
 	// handed back in the turn being taken; see blockcalls.go.
 	blockCallsMade       []blockCallInvocation
 	blockCallsHandedBack []blockCallInvocation
+	// unsentShown are the kept block calls the turn being taken was shown,
+	// which a block its reply writes settles (unsentcalls.go).
+	unsentShown []string
 	// pass names the recurring-task firing whose turns this session is taking,
 	// where one is, so a lane report it writes is stamped with it. It is empty on
 	// an operator's own conversation.
@@ -2004,12 +2007,18 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 		reply.FailoverProblem = appendProblem(reply.FailoverProblem, s.failoverProblem)
 		reply.Evidence = s.Evidence()
 		if err != nil {
+			s.unsentShown = nil
 			err = errors.Join(err, s.settleUnhandedBlockCalls("the turn it was made in failed"))
 			reply.Text = appendProse(reply.Text, answer)
 			reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(parsedReply{Prose: answer}))
 			return reply, err
 		}
 		parsed, err := splitReply(s.state.Role, answer)
+		// A kept block call is settled by the reply writing its block, as the
+		// harness read it, before anything decides what the block asked for.
+		if settleErr := s.settleWrittenUnsent(answer, parsed); settleErr != nil {
+			return reply, settleErr
+		}
 		reply.Text = appendProse(reply.Text, parsed.Prose)
 		reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(parsed))
 		// What was reported is collected before anything else is decided about
@@ -2692,7 +2701,7 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 			return reply, err
 		}
 		permit = decision.Permission
-		prompt = continuation
+		prompt = s.renderUnsentBlockCalls() + continuation
 		if permit.Closing() {
 			prompt += closingTurnNotice
 		}
@@ -5928,6 +5937,9 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// the turn rather than stated in the contract because which sources exist is
 	// this project's own, and it moves.
 	prompt.WriteString(s.renderResearchSources())
+	// The blocks the role sent as tool calls and has not written open what is
+	// owed to it, outside the picture, so fitting the turn never shortens them.
+	prompt.WriteString(s.renderUnsentBlockCalls())
 	prompt.WriteString(s.state.PendingTrackerResults)
 	prompt.WriteString("# Operator message\n\n")
 	if s.messageTurn != nil && (s.typing || s.personVia != "") {

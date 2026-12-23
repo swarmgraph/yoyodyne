@@ -551,7 +551,20 @@ func (s *Session) authorize(parsed parsedReply) error {
 	if err := refuseUnauthorizedAsk(authority, parsed); err != nil {
 		return err
 	}
-	if len(parsed.Actions) == 0 {
+	// A drop-unsent action is held by every role whose conversation hands back
+	// block calls, whatever else it holds, because it changes only that
+	// conversation's own record (unsentcalls.go).
+	trackerActions := slices.DeleteFunc(slices.Clone(parsed.Actions), func(action TrackerAction) bool {
+		return action.Action == actionDropUnsent
+	})
+	if len(trackerActions) < len(parsed.Actions) && !s.handsBackBlockCalls() {
+		return &AuthorityError{
+			Role:    authority.Role,
+			Refused: fmt.Sprintf("the %q tracker action", actionDropUnsent),
+			Reason:  "this conversation keeps no block calls sent as tool calls, so there is none to drop",
+		}
+	}
+	if len(trackerActions) == 0 {
 		return nil
 	}
 	if len(authority.Actions()) == 0 {
@@ -565,7 +578,7 @@ func (s *Session) authorize(parsed parsedReply) error {
 	// unreadable block already behaves: a block is one request, and carrying out
 	// the half of it that was permitted would leave the tracker in a state
 	// nobody asked for.
-	for _, action := range parsed.Actions {
+	for _, action := range trackerActions {
 		if !authority.MayAct(action.Action) {
 			return &AuthorityError{
 				Role:    authority.Role,
