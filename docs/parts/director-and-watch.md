@@ -32,10 +32,11 @@ Part of: overview
 
 This part reads every factory on the machine, each a Yoyodyne harness working on its own product, and says in one place how each stands and which decisions wait on the operator in each. It serves [the director goals](../product/director-goals.md), and [the director design](../designs/director.md) says how the whole of it is meant to work.
 
-Today it does three things:
+Today it does four things:
 
 - `yoyo director status` lists every project the machine home names, reads each factory through that factory's own `yoyo status --json`, and shows each in one state: not readable, kept in the earlier home, stopped, paused, stuck, working or idle, judged in that order. It shows what each state was judged from and the factory's four status lines as the factory printed them. `--json` gives the same as JSON.
 - `yoyo director waiting` reads every factory the same way and lists each one's entries that its own status says need a person. For each entry it shows what it is, whether it is the operator's to take and why, or who has to act on it otherwise, and the command that takes it in that factory and the directory to type it in. It takes none of them.
+- `yoyo director documents` reaches every factory the same way and shows each one's document tree byte for byte as that factory's own `yoyo document tree` prints it, with a 60-second limit for each read. A factory whose tree cannot be read is shown with the reason in plain words and the others still show; one bound to no repository says it has no documents to show. `--json` carries each factory's whole `yoyo document tree --json` answer. It changes no document and copies nothing between factories.
 - The watch, which `yoyo director start` starts in the background (or in the terminal with `--foreground`) and `yoyo director stop` ends, reads every factory once a minute. It tells the operator when a factory stops, pauses, gets stuck or cannot be read, when it starts working again, and when the count of decisions waiting on him in a factory grows. It tells him by a desktop notification on macOS and by posting to a Slack incoming webhook where the director's configuration gives one.
 
 The director's own files sit in `director/` at the top of the machine home: `config.yaml` (projects to leave out, and the Slack webhook), `alerts.json` (what the watch last told the operator about each factory), `watch.lease` (the one watch on the machine) and `watch.log` (what the watch did).
@@ -57,27 +58,29 @@ The director's own files sit in `director/` at the top of the machine home: `con
 ## What it connects to
 
 - The machine home and `yoyo project list --json`, which say which projects are on the machine and where each is bound.
-- Each factory's `yoyo status --json` and its read model, which every fact the director shows comes from; the ownership package's types decide who has to act on each entry.
+- Each factory's `yoyo status --json` and its read model, and its `yoyo document tree`, which every fact the director shows comes from; the ownership package's types decide who has to act on each entry.
 - Each factory's macOS launch agent, which names its binary and configuration.
-- The harness's process runner, which ends a status command's whole process group when its time runs out, and the confined writer that writes `alerts.json`.
-- [The guide to reading where things stand](../guides/reading-where-things-stand.md), which describes the two director commands today.
+- The harness's process runner, which ends a factory command's whole process group when its time runs out, and the confined writer that writes `alerts.json`.
+- [The guide to reading every factory on this machine](../guides/reading-every-factory.md), which describes the director commands.
 
 ## Where its code is
 
-- `internal/director/director.go` lists and reads the factories and holds the states and the configuration.
+- `internal/director/director.go` lists the factories, reads each one's status, and holds the states and the configuration.
+- `internal/director/reach.go` is the one way a factory is reached: `Reach` works out the binary, configuration and directory a factory's commands run with, from its launch agent or the director's own binary, and `Command` runs one of them under the time limit it is given. Every director command run in a factory goes through them.
+- `internal/director/documents.go` reads and prints every factory's document tree.
 - `internal/director/judge.go` decides a factory's state from its status answer.
 - `internal/director/waiting.go` reads and prints the list of decisions waiting on the operator.
 - `internal/director/alerts.go` decides what the watch tells and keeps `alerts.json`; `internal/director/tell.go` sends each message; `internal/director/watch.go` is one reading.
-- `internal/director/process.go` runs a factory's commands and finds its launch agent.
+- `internal/director/process.go` starts a command through the process runner and finds a factory's launch agent.
 - `internal/cli/director.go` and `internal/cli/directorwatch.go` are the commands.
 
 ## How to test it
 
-Run `go test ./internal/director/... ./internal/cli/ -run Director`; `make check` runs both. A change to how a state is judged needs a test that an unreadable answer is still not readable. A change to the watch needs a test that one bad reading tells nobody, that a provider pause names every factory paused that way in one message, and that an undelivered message is tried again.
+Run `go test ./internal/director/... ./internal/cli/ -run Director`; `make check` runs both. A change to how a state is judged needs a test that an unreadable answer is still not readable. A change that runs a new command in a factory goes through `Command`: a test parses this package's source and fails if any other code runs a command directly, and another holds status and documents to reaching a factory the same way. A change to the watch needs a test that one bad reading tells nobody, that a provider pause names every factory paused that way in one message, and that an undelivered message is tried again.
 
 ## Not built yet
 
-Updating and restarting every factory together, coordinating one change across several products, and the view of every factory's document tree are in the director design and not in this code.
+Updating and restarting every factory together, and coordinating one change across several products are in the director design and not in this code.
 
 ## Known traps
 
