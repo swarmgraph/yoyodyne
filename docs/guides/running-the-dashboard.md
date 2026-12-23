@@ -669,8 +669,12 @@ it is refused from a process the harness started for a role, as
 `ready` is false until the supervisor has confirmed the dashboard, before which
 it answers nothing but its health. Where the dashboard is not serving the one
 dashboard, `serving` is false and `why` says why: `services.dashboard.serve` is
-`own`, no dashboard the supervisor started is running, or the running one was
-started before the setting or by a build without it. Without `--json` the
+stated as `own`, or is not stated while the director does not run the one
+dashboard here; no dashboard the supervisor started is running; or the running
+one was started before the setting or by a build without it. Where the setting
+is not stated and the director runs the one dashboard, it says `machine` is the
+default here, so a dashboard the supervisor has not yet replaced is not mistaken
+for a choice to edit. Without `--json` the
 command says the same in a sentence and names the secret's file rather than
 printing the secret.
 
