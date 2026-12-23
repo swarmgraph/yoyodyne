@@ -524,9 +524,30 @@ fallback or a merge queue comparison review. A turn the call was handed back in 
 the call is recorded as not handed back, with the failure as the reason. The
 event log records the hand-back
 as `block_call.handed_back` and what came of it as `block_call.settled`, and the
-report on the call is filed only then: an error saying the block was not resent,
-or why it could not be handed back, or a warning beginning
-`Unexpected tool use, corrected by the role.` where it was resent. Anywhere else,
+report on the call is filed only then: a warning beginning
+`Unexpected tool use, corrected by the role.` where it was resent, and, in a
+review, an error saying the block was not resent or why it could not be handed
+back.
+
+In a conversation, a call whose block did not arrive as text — the reply after
+the hand-back left it out, the turn that made the call failed, or the message
+ended or ran out of budget before it could be handed back — is kept on the
+conversation's record instead: what the call carried, its block, the turn it
+was made in, the time, and a short identifier such as `unsent-12.1`. Its report
+is a warning beginning `Unexpected tool use, kept until the role writes it.`,
+saying nothing is lost yet. Every later turn of the conversation, typed or
+recurring, opens with a section showing each kept call whole, outside the
+picture, so fitting the turn to its size never shortens it. A kept call is
+settled when a later reply writes its block as text and the harness reads it —
+for a document block, a document with the id the kept call names — or when the
+role drops it with `{"action":"drop-unsent","unsent":"unsent-12.1","reason":"why"}`
+in a tracker block; the reason is required, and dropping applies nothing.
+Neither files a new report. At most four calls are kept: a fifth replaces the
+oldest, which is lost and reported as critical, naming its block, its turn and
+its first line, as is a call the harness could not save to the record. The
+conversation's log records each as `block_call.kept`, `block_call.written`,
+`block_call.dropped` with the reason, and `block_call.replaced`, naming the
+block and the turn and saying what happened in plain words. Anywhere else,
 such as a developer run, the call is reported at once as any other unexpected
 call is, described as a block rather than a tool.
 

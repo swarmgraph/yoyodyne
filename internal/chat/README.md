@@ -118,7 +118,12 @@ a defect after landing on a run of the cheaper-model trial) →
 of the harness's blocks is handed back ahead of the rest (`blockcalls.go`: the
 turn's tool-use observer is wrapped to keep such calls, the next turn's reply
 settles whether the block was resent, and `Send` settles whatever the message
-leaves unsettled). Whatever came back is carried into the next
+leaves unsettled). A call whose block never arrived as text is kept on the
+record (`unsentcalls.go`: `keepUnsentCall`, `runstate.UnsentBlockCall`), shown
+at the start of every later turn by `renderUnsentBlockCalls`, settled by a
+reply writing it (`settleWrittenUnsent`, right after `splitReply`) or by a
+`drop-unsent` tracker action (`dropUnsent`), which `authorize` allows any role
+whose turns hand calls back. Whatever came back is carried into the next
 turn's prompt; the loop ends when a round asks for nothing more, or when
 `budget.Decide` (`internal/budget`) refuses the next turn. `takeTurn` requires
 the `budget.Permission` that decision grants. Each tool's round counter reports
@@ -330,6 +335,8 @@ provider's executable that cannot run) is `internal/modelfailover`.
 `carryResults` stores them on the record (`PendingTrackerResults`) so a
 later process can deliver them; `turnPrompt` includes them; `takeTurn`
 removes them from the record once a turn has delivered them.
+Kept block calls (`UnsentBlockCalls`) are rendered just before them, and leave
+the record only when written or dropped (`unsentcalls.go`).
 
 ### How does the operator's answer to a concern reach the role?
 `Answer` carries it the same way, with `carryResults`: the concern whole

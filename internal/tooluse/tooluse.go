@@ -40,6 +40,12 @@ const ErrorLabel = "ERROR: unexpected tool use."
 // a warning rather than an error: nothing was lost.
 const ResentLabel = "Unexpected tool use, corrected by the role."
 
+// KeptLabel opens the report on a call to a tool named after one of the
+// harness's blocks whose block the role has not sent yet, and whose content is
+// kept and shown to it at every later turn: a warning, because nothing is lost
+// yet.
+const KeptLabel = "Unexpected tool use, kept until the role writes it."
+
 // GapLabel opens every report of tool use the harness could not fully see.
 const GapLabel = "Tool use not fully observed."
 
@@ -69,7 +75,8 @@ type Watch struct {
 	// Show, where set, is where each report is also printed, one line, as soon
 	// as it is filed, so a person watching the command that made the
 	// invocation sees it there and not only in the pile. The line is the
-	// report's own text, which opens with ErrorLabel, ResentLabel or GapLabel.
+	// report's own text, which opens with ErrorLabel, ResentLabel, KeptLabel or
+	// GapLabel.
 	Show io.Writer
 }
 
@@ -231,10 +238,11 @@ func (w Watch) observeBlockCalls(attribution spend.Attribution, request backend.
 		}
 		filed[key] = true
 		severity := report.SeverityCritical
-		if outcome.Resent {
-			// Nothing was lost: the role sent the block it meant to. The call is
-			// still worth knowing about, because a role that keeps making it is
-			// spending turns on it.
+		if outcome.Resent || outcome.Kept != "" {
+			// Nothing was lost: the role sent the block it meant to, or what the
+			// call carried is kept and shown to it until it writes or drops it.
+			// The call is still worth knowing about, because a role that keeps
+			// making it is spending turns on it.
 			severity = report.SeverityWarning
 		}
 		entries = append(entries, pending{key: key, severity: severity, message: blockCallMessage(request, outcome, invocation)})
@@ -270,11 +278,34 @@ func blockCallMessage(request backend.RunRequest, outcome backend.BlockCallOutco
 		consequence = fmt.Sprintf("The harness applied nothing from the call and could not hand it back to the %s, because %s, so what the call carried was not acted on.", speakerWords(request), strings.TrimSuffix(why, "."))
 	}
 	label := ErrorLabel
-	if outcome.Resent {
+	switch {
+	case outcome.Resent:
 		label = ResentLabel
+	case outcome.Kept != "":
+		label = KeptLabel
+		consequence = keptConsequence(request, outcome)
 	}
 	return fmt.Sprintf("%s The %s called a tool named %q on %s%s, but %s is a block the %s writes as text in its reply, not a tool. %s",
 		label, speakerWords(request), call.Tool, invocation, identity, block, speakerWords(request), consequence)
+}
+
+// keptConsequence is what became of a call kept on its conversation's record
+// for a later turn: not yet written, and not lost.
+func keptConsequence(request backend.RunRequest, outcome backend.BlockCallOutcome) string {
+	block, _ := backend.BlockName(outcome.Call.Tool)
+	speaker := speakerWords(request)
+	var notYet string
+	if outcome.HandedBack {
+		notYet = fmt.Sprintf("handed its content back to the %s in the same turn, and the %s did not send a %s block afterwards", speaker, speaker, block)
+	} else {
+		why := strings.TrimSuffix(strings.TrimSpace(outcome.Why), ".")
+		if why == "" {
+			why = "no further turn could be taken"
+		}
+		notYet = fmt.Sprintf("could not hand it back in the same message, because %s", why)
+	}
+	return fmt.Sprintf("The harness applied nothing from the call and %s, so it kept what the call carried on the conversation's record as %s, and shows it to the %s at every later turn until the %s writes the block or drops it; nothing is lost yet.",
+		notYet, outcome.Kept, speaker, speaker)
 }
 
 // file files each entry as the harness's own report, keyed by the call or the

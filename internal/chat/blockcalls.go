@@ -2,6 +2,7 @@ package chat
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -27,6 +28,8 @@ type blockCallInvocation struct {
 	request     backend.RunRequest
 	result      backend.RunResult
 	calls       []backend.ToolCall
+	// turn is the turn of the conversation the calls were made in.
+	turn int
 }
 
 // blockCallCapture is the tool-use observer a conversation turn is metered
@@ -45,7 +48,7 @@ func (c blockCallCapture) ObserveToolUse(attribution spend.Attribution, request 
 		return
 	}
 	if calls := backend.BlockCalls(result.ToolCalls); len(calls) > 0 {
-		c.session.blockCallsMade = append(c.session.blockCallsMade, blockCallInvocation{attribution: attribution, request: request, result: result, calls: calls})
+		c.session.blockCallsMade = append(c.session.blockCallsMade, blockCallInvocation{attribution: attribution, request: request, result: result, calls: calls, turn: c.session.state.Turns + 1})
 	}
 }
 
@@ -175,15 +178,30 @@ func (s *Session) settleBlockCalls(invocations []blockCallInvocation, outcome fu
 	}
 	reporter, _ := spend.ReportsBlockCalls(s.options.ToolUse)
 	var all []backend.BlockCallOutcome
+	var problems []error
 	for _, made := range invocations {
 		outcomes := make([]backend.BlockCallOutcome, 0, len(made.calls))
 		for _, call := range made.calls {
-			outcomes = append(outcomes, outcome(call))
+			settled := outcome(call)
+			// A call the role did not send as text is kept for its later turns
+			// rather than lost; one that cannot be kept is lost, and its report
+			// says so at the severity a lost write takes.
+			if !settled.Resent {
+				kept, err := s.keepUnsentCall(call, made.turn)
+				if kept == "" && err != nil {
+					settled.Why = strings.TrimSpace(strings.TrimSuffix(settled.Why, ".") + "; the harness could not keep it on the conversation's record: " + oneline.Bound(err.Error(), maxHandBackFailureBytes))
+					settled.Why = strings.TrimPrefix(settled.Why, "; ")
+				}
+				settled.Kept = kept
+				problems = append(problems, err)
+			}
+			outcomes = append(outcomes, settled)
 		}
 		all = append(all, outcomes...)
 		if reporter != nil {
 			reporter.ObserveBlockCalls(made.attribution, made.request, made.result, outcomes)
 		}
 	}
-	return s.emit(execution.EventBlockCallSettled, map[string]any{"calls": backend.BlockCallOutcomesRecord(all)})
+	problems = append(problems, s.emit(execution.EventBlockCallSettled, map[string]any{"calls": backend.BlockCallOutcomesRecord(all)}))
+	return errors.Join(problems...)
 }
