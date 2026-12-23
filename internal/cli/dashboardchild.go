@@ -27,7 +27,9 @@ package cli
 // supervisor keeps that dashboard, and with it its token; only a new
 // dashboard process makes a new one. The token is read here to make the
 // readiness request and for nothing else: it is never logged, recorded, or
-// put in an error.
+// put in an error. A dashboard serving the one dashboard alone publishes no
+// token, and is confirmed with the one dashboard's secret on that port
+// instead, under the same rules (confirm).
 
 import (
 	"context"
@@ -151,8 +153,8 @@ func (c dashboardChild) Serving(context.Context) supervise.Serving {
 	}
 	serving := supervise.Serving{URL: instance.URL}
 	switch {
-	case instance.TokenProblem != "":
-		serving.Health = "not ready: " + instance.TokenProblem
+	case instance.Unsafe() != "":
+		serving.Health = "not ready: " + instance.Unsafe()
 	case instance.ReadyAt.IsZero():
 		serving.Health = "not ready yet"
 	default:
@@ -357,10 +359,11 @@ func (c dashboardChild) waitReady(ctx context.Context, startID string, pid int) 
 		switch {
 		case err != nil:
 			last = err.Error()
-		case found && look.Instance.TokenProblem != "":
-			// A token that cannot be published safely is the file's owner's to
-			// settle, not something a retry changes.
-			return dashboardUnsafeToken{problem: look.Instance.TokenProblem}
+		case found && look.Instance.Unsafe() != "":
+			// A token, or the one dashboard's secret, that cannot be published
+			// safely is the file's owner's to settle, not something a retry
+			// changes.
+			return dashboardUnsafeToken{problem: look.Instance.Unsafe(), secret: look.Instance.TokenProblem == ""}
 		case found && look.Instance.ReadyURL != "":
 			confirmed, why := c.confirm(ctx, look.Instance)
 			if confirmed {
@@ -386,9 +389,18 @@ func (c dashboardChild) waitReady(ctx context.Context, startID string, pid int) 
 }
 
 // confirm makes the readiness request. It reports why it was not accepted in
-// words that never carry the token.
+// words that never carry the token or the secret. A dashboard that records it
+// is confirmed by the one dashboard's secret is serving the one dashboard
+// alone, has published no shared token, and is asked on its one dashboard
+// port with the secret it published (docs/designs/one-dashboard.md, section 5).
 func (c dashboardChild) confirm(ctx context.Context, instance runstate.DashboardInstance) (bool, string) {
-	token, err := c.token(ctx)
+	var token string
+	var err error
+	if instance.ReadyBySecret {
+		token, err = c.store.ReadMachineSecret()
+	} else {
+		token, err = c.token(ctx)
+	}
 	if err != nil {
 		return false, err.Error()
 	}
@@ -628,11 +640,18 @@ func (c dashboardChild) pollEvery() time.Duration {
 	return 250 * time.Millisecond
 }
 
-// dashboardUnsafeToken is a dashboard whose generated token could not be
-// written safely, which the supervisor leaves down at once with the reason.
-type dashboardUnsafeToken struct{ problem string }
+// dashboardUnsafeToken is a dashboard whose generated token, or whose secret
+// for the one dashboard, could not be written safely, which the supervisor
+// leaves down at once with the reason.
+type dashboardUnsafeToken struct {
+	problem string
+	secret  bool
+}
 
 func (e dashboardUnsafeToken) Error() string {
+	if e.secret {
+		return "its secret for the one dashboard could not be published safely, so it serves nothing and is left down: " + e.problem
+	}
 	return "its token could not be published safely, so it serves nothing and is left down: " + e.problem
 }
 
