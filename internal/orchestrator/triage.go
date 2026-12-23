@@ -298,7 +298,12 @@ type DocketBuild struct {
 	// Closed is how many of the docket's entries have been decided and are
 	// therefore not among Entries; the waits in Waiting are counted in it. It is reported rather than dropped because a docket
 	// that silently shows a subset is one a reader takes for the whole: the number
-	// says the rest were settled rather than never noticed.
+	// says the rest were settled rather than never noticed. No harness step reads
+	// it to find work. It counts the decided entries of the runs the run index
+	// still names: a run whose stops are all settled for good has left the index
+	// and the list entirely, and is not counted, because counting it would mean
+	// reading it, which the narrowing exists to stop
+	// (docs/designs/stopped-runs-decisions.md, section 6, point 4).
 	Closed int `json:"closed"`
 	// Folded is how many open entries are listed beneath a later docketing of the
 	// same run rather than beside it, which is what one live entry per stopped run

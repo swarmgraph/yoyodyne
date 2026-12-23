@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,11 +225,54 @@ func (d *StoreDocket) Decision(key string) (triage.Closure, bool) {
 	if latest != nil {
 		return *latest, true
 	}
+	// A run whose stops are all settled for good has left the run index, so the
+	// listing no longer reads it (docs/designs/stopped-runs-decisions.md,
+	// section 6); what settled it is on its record, and is the latest decision
+	// about the key wherever it is later than the log's.
+	var found triage.Closure
 	recorded := d.Decisions()[key]
-	if len(recorded) == 0 {
+	if len(recorded) > 0 {
+		found = recorded[len(recorded)-1]
+	}
+	if onRecord, ok := d.recordedDecision(key); ok && (len(recorded) == 0 || onRecord.ClosedAt.After(found.ClosedAt)) {
+		return onRecord, true
+	}
+	return found, len(recorded) > 0
+}
+
+// recordedDecision is the decision the record of the key's run keeps about its
+// latest stop, for a key that names a run with a record.
+func (d *StoreDocket) recordedDecision(key string) (triage.Closure, bool) {
+	at := strings.LastIndex(key, ":")
+	if at < 0 || d.runs == nil {
 		return triage.Closure{}, false
 	}
-	return recorded[len(recorded)-1], true
+	state, err := d.runs.Load(key[at+1:])
+	if err != nil {
+		return triage.Closure{}, false
+	}
+	stop, stopped := state.LatestStop()
+	if !stopped {
+		return triage.Closure{}, false
+	}
+	decided, ok := state.StopDecisionOf(stop)
+	if !ok {
+		return triage.Closure{}, false
+	}
+	return triage.Closure{
+		SchemaVersion: triage.ClosureSchemaVersion,
+		Key:           key,
+		ProductID:     DocketProduct,
+		RunID:         state.RunID,
+		WorkItemID:    state.WorkItemID,
+		Decision:      decided.Decision,
+		Reason:        decided.Reason,
+		DecidedBy:     decided.DecidedBy,
+		ClosedAt:      decided.DecidedAt,
+		RevisitAfter:  decided.RevisitAfter,
+		WaitsOn:       decided.WaitsOn,
+		Landed:        decided.Landed,
+	}, true
 }
 
 // Decisions is every decision recorded, by key, in the order they were made.

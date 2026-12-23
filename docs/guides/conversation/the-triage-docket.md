@@ -229,6 +229,12 @@ how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why; one
 the index names for a marked stop, an unfinished publication or a document run
 with no line is listed once, saying only that its record could not be read.
+The index stops naming a run for its marked stops once nothing is left for
+anyone to do about any of them: each is closed by the harness in a way that ends
+it, by a merge it confirmed, the item found closed, or a stop left by a stall it
+continued. Such a run is not read for the list at all, so the count of decided
+entries leaves it out. A wait, an escalation, a decision still being carried out,
+or the harness taking the run on keeps it named, and a later stop names it again.
 Listing the docket writes nothing, to the docket or to any run's record.
 **A decision to `wait` is the one that lapses rather than
 settling anything**: it says nothing is to be done yet — the forge still has the

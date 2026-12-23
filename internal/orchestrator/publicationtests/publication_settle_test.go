@@ -127,8 +127,11 @@ func TestReconcileFinishesADroppedMergeSomebodyMadeByHand(t *testing.T) {
 	}
 	// The stoppage's line is closed as settled. The publication was listed from
 	// the run's record with no line, so it leaves the list once the record says
-	// the publication finished.
-	if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
+	// the publication finished. Confirming the merge settled the run's stop for
+	// good, so the run left the run index and its decided stop is no longer
+	// read or counted in Closed (docs/designs/stopped-runs-decisions.md,
+	// section 6, point 4).
+	if len(rebuilt.Entries) != 0 || rebuilt.Closed != 0 || rebuilt.Added != 0 {
 		t.Errorf("docket after the settlement = %#v, want the stoppage closed and the publication off the list", rebuilt)
 	}
 	if local, remote := testharness.PublishedCommit(t, fixture.Repository, "main"), testharness.PublishedCommit(t, fixture.Remote, "main"); local != remote {
