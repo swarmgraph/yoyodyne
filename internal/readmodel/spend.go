@@ -214,11 +214,7 @@ func ReadSpend(ctx context.Context, sources SpendSources) Spend {
 		reading.Problem = absent("the spend", sources.LedgerProblem)
 	default:
 		Step(ctx, "pricing every event log of the last thirty days")
-		priced, err := sources.Ledger.Spend(runstate.SpendQuery{
-			Days:  listedSpendDays,
-			Since: now.Add(-rollingSpendWindow),
-			Now:   now,
-		})
+		priced, err := sources.Ledger.Spend(spendQuery(now))
 		if err != nil {
 			reading.Problem = fmt.Sprintf("the spend could not be read: %v", err)
 		} else {
@@ -397,4 +393,10 @@ func kindShares(totals runstate.SpendTotals) []KindSpend {
 		shares = append(shares, part)
 	}
 	return shares
+}
+
+// spendQuery is what a status reading asks of the spend: the listed days, and
+// the rolling window counted back from now.
+func spendQuery(now time.Time) runstate.SpendQuery {
+	return runstate.SpendQuery{Days: listedSpendDays, Since: now.Add(-rollingSpendWindow), Now: now}
 }

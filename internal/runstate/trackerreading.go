@@ -27,6 +27,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -34,8 +35,12 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/home"
 )
 
-// TrackerReadingSchemaVersion is 1 and has never changed.
-const TrackerReadingSchemaVersion = 1
+// TrackerReadingSchemaVersion is 2 from when the document is kept smaller
+// (compactTrackerReading): an item's plain notes are left out where its framed
+// notes say them, and a listing of what is ready whose every item is the same
+// item in the listing of every item is kept as those items' identifiers. A
+// document of version 1, which keeps both whole, is still read.
+const TrackerReadingSchemaVersion = 2
 
 // maxTrackerReadingBytes bounds the document: the two listings it carries are
 // each bounded by what the tracker client keeps of one bd answer.
@@ -76,6 +81,10 @@ type TrackerReading struct {
 	// StartedAt, and zero beside a failure is no listing carried at all.
 	EveryAt time.Time `json:"every_at,omitzero"`
 	ReadyAt time.Time `json:"ready_at,omitzero"`
+	// ReadyIDs is, in a document as kept, the listing of what is ready as the
+	// identifiers of the items in Every it is; read back, Ready holds them
+	// again and ReadyIDs is empty.
+	ReadyIDs []string `json:"ready_ids,omitempty"`
 }
 
 // CarriesEvery reports whether the reading carries a listing of every item,
@@ -186,17 +195,108 @@ func (s *TrackerReadingStore) read() (TrackerReading, error) {
 	if err := json.Unmarshal(encoded, &reading); err != nil {
 		return TrackerReading{}, fmt.Errorf("decode the shared tracker reading: %w", err)
 	}
-	if reading.SchemaVersion != TrackerReadingSchemaVersion {
+	if reading.SchemaVersion != TrackerReadingSchemaVersion && reading.SchemaVersion != 1 {
 		return TrackerReading{}, fmt.Errorf("shared tracker reading schema version %d is not supported", reading.SchemaVersion)
 	}
 	if reading.ProductID != s.productID {
 		return TrackerReading{}, fmt.Errorf("shared tracker reading belongs to product %q, not %q", reading.ProductID, s.productID)
 	}
+	if err := expandTrackerReading(&reading); err != nil {
+		return TrackerReading{}, err
+	}
+	reading.SchemaVersion = TrackerReadingSchemaVersion
 	return reading, nil
 }
 
+// The document is decoded whole by every status reading on the machine, which
+// on this repository's own factory is a call a minute from the director alone,
+// and on that factory it reached 93 MB: most of it the items' notes, kept twice,
+// once with the boundaries between appends (FramedNotes) and once without
+// (Notes), and a second copy of every ready item. Both copies are derived from
+// what the document keeps once, so it keeps that and derives the rest when it
+// is read, which is cheaper than decoding them.
+
+// compactTrackerReading is reading as it is kept: an item's Notes left out
+// where FramedNotes is set, since Notes is beads.PlainNotes of it, and Ready
+// kept as identifiers where every ready item is the item of that identifier in
+// Every. It shares nothing reading's callers change.
+func compactTrackerReading(reading TrackerReading) TrackerReading {
+	compact := func(items []beads.WorkItem) []beads.WorkItem {
+		if items == nil {
+			return nil
+		}
+		kept := make([]beads.WorkItem, len(items))
+		for at, item := range items {
+			if item.FramedNotes != "" {
+				item.Notes = ""
+			}
+			kept[at] = item
+		}
+		return kept
+	}
+	if ids, ok := readyAsIdentifiers(reading.Ready, reading.Every); ok {
+		reading.Ready, reading.ReadyIDs = nil, ids
+	}
+	reading.Every, reading.Ready, reading.Closed = compact(reading.Every), compact(reading.Ready), compact(reading.Closed)
+	return reading
+}
+
+// readyAsIdentifiers is the identifiers of ready, where each of its items is
+// the item of the same identifier in every, unchanged in every field.
+func readyAsIdentifiers(ready, every []beads.WorkItem) ([]string, bool) {
+	if len(ready) == 0 {
+		return nil, false
+	}
+	byID := make(map[string]int, len(every))
+	for at, item := range every {
+		byID[item.ID] = at
+	}
+	ids := make([]string, len(ready))
+	for at, item := range ready {
+		in, found := byID[item.ID]
+		if !found || !reflect.DeepEqual(every[in], item) {
+			return nil, false
+		}
+		ids[at] = item.ID
+	}
+	return ids, true
+}
+
+// expandTrackerReading undoes compactTrackerReading on a reading as it was
+// kept. A document naming a ready item its listing of every item lacks is
+// refused, as one that will not decode is.
+func expandTrackerReading(reading *TrackerReading) error {
+	expand := func(items []beads.WorkItem) {
+		for at := range items {
+			if items[at].FramedNotes != "" && items[at].Notes == "" {
+				items[at].Notes = beads.PlainNotes(items[at].FramedNotes)
+			}
+		}
+	}
+	expand(reading.Every)
+	expand(reading.Ready)
+	expand(reading.Closed)
+	if len(reading.ReadyIDs) == 0 {
+		return nil
+	}
+	byID := make(map[string]int, len(reading.Every))
+	for at, item := range reading.Every {
+		byID[item.ID] = at
+	}
+	ready := make([]beads.WorkItem, len(reading.ReadyIDs))
+	for at, id := range reading.ReadyIDs {
+		in, found := byID[id]
+		if !found {
+			return fmt.Errorf("the shared tracker reading lists %s as ready and not among every item", id)
+		}
+		ready[at] = reading.Every[in]
+	}
+	reading.Ready, reading.ReadyIDs = ready, nil
+	return nil
+}
+
 func (s *TrackerReadingStore) write(reading TrackerReading) error {
-	encoded, err := json.Marshal(reading)
+	encoded, err := json.Marshal(compactTrackerReading(reading))
 	if err != nil {
 		return fmt.Errorf("encode the shared tracker reading: %w", err)
 	}
