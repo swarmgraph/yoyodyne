@@ -330,8 +330,9 @@ func runDirectorWatch(ctx context.Context, reader director.Reader, home string, 
 }
 
 // directorStop ends the watch: through its launch agent where launchd holds
-// it, which stops it until the next `yoyo director start` or the next login,
-// and otherwise by asking the process holding its lease to stop.
+// it, removing that agent's property list so nothing starts the watch again
+// until the next `yoyo director start`, and otherwise by asking the process
+// holding its lease to stop.
 func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("director stop", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -363,12 +364,26 @@ func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		}
 		fmt.Fprintf(stdout, "the one dashboard is stopped and its launch agent %s removed, so every factory here that does not state services.dashboard.serve serves its own page again\n", dashboard.Label)
 	}
+	// The watch's launch agent is booted out and its property list removed, so
+	// launchd does not start the watch again at the next login; `yoyo director
+	// start` installs it again where it is missing (startDirectorAgent).
 	if agent := directorAgent(); agent != nil {
 		if loaded, err := agent.Loaded(ctx); err == nil && loaded {
 			if err := agent.Bootout(ctx); err != nil {
 				fmt.Fprintf(stderr, "director stop failed: %v\n", err)
 				return 1
 			}
+		}
+		_, installed, err := agent.Installed()
+		if err == nil && installed {
+			err = agent.Remove()
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "director stop failed: the director's watch's launch agent %s could not be removed, so it would start the watch again at the next login: %v\n", agent.Label, err)
+			return 1
+		}
+		if installed {
+			fmt.Fprintf(stdout, "the director's watch's launch agent %s is removed, so it does not start the watch at the next login\n", agent.Label)
 		}
 	}
 	pid, _, err := directorWatchHolder(home)
@@ -390,7 +405,12 @@ func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	for {
 		holder, _, err := directorWatchHolder(home)
 		if err == nil && holder == 0 {
-			fmt.Fprintln(stdout, "the director's watch is not running")
+			if pid > 0 {
+				fmt.Fprintf(stdout, "the director's watch, which was running as pid %d, is stopped\n", pid)
+			} else {
+				fmt.Fprintln(stdout, "the director's watch was not running")
+			}
+			fmt.Fprintln(stdout, "nothing starts the director's watch or the one dashboard again, at login or otherwise, until `yoyo director start` is run")
 			return 0
 		}
 		if time.Now().After(deadline) || ctx.Err() != nil {

@@ -160,6 +160,53 @@ func TestDirectorStartRestartsARunningOneDashboardAndSaysWhomItAccepts(t *testin
 	}
 }
 
+// `yoyo director stop` leaves nothing installed that would start the watch or
+// the one dashboard at the next login, says so, and says so again run a
+// second time; `yoyo director start` then puts both launch agents back.
+func TestDirectorStopLeavesNothingToStartAtLoginAndStartPutsItBack(t *testing.T) {
+	home := t.TempDir()
+	fake, watch, dashboard := withFakeLaunchAgents(t)
+	withDirectorReader(t, listingOnly(home))
+
+	if stdout, stderr, code := runCLI(t, "director", "start"); code != 0 {
+		t.Fatalf("director start = %d, %q, %q", code, stdout, stderr)
+	}
+	until := "nothing starts the director's watch or the one dashboard again, at login or otherwise, until `yoyo director start` is run"
+	for round := 1; round <= 2; round++ {
+		stdout, stderr, code := runCLI(t, "director", "stop")
+		if code != 0 || !strings.Contains(stdout, until) {
+			t.Fatalf("director stop, round %d = %d, %q, %q", round, code, stdout, stderr)
+		}
+		removed := strings.Contains(stdout, "the director's watch's launch agent com.yoyodyne.director is removed, so it does not start the watch at the next login")
+		if removed != (round == 1) {
+			t.Errorf("director stop, round %d, says the watch's agent was removed: %t, in %q", round, removed, stdout)
+		}
+		if _, found, _ := watch.Installed(); found {
+			t.Fatalf("after stop, round %d: the watch's launch agent is still installed", round)
+		}
+		if _, found, _ := dashboard.Installed(); found {
+			t.Fatalf("after stop, round %d: the one dashboard's launch agent is still installed", round)
+		}
+		if fake.loaded[launchd.DirectorLabel] || fake.loaded[launchd.DirectorDashboardLabel] {
+			t.Fatalf("after stop, round %d: loaded %v", round, fake.loaded)
+		}
+	}
+
+	stdout, stderr, code := runCLI(t, "director", "start")
+	if code != 0 || !strings.Contains(stdout, "started the director's watch through its launch agent com.yoyodyne.director") {
+		t.Fatalf("director start after stop = %d, %q, %q", code, stdout, stderr)
+	}
+	if got := programOf(t, watch); got != "/bin/yoyo director start --foreground" {
+		t.Errorf("after start again, the watch's agent runs %q", got)
+	}
+	if got := programOf(t, dashboard); got != "/bin/yoyo director dashboard --launched" {
+		t.Errorf("after start again, the one dashboard's agent runs %q", got)
+	}
+	if !fake.loaded[launchd.DirectorLabel] || !fake.loaded[launchd.DirectorDashboardLabel] {
+		t.Fatalf("after start again: loaded %v", fake.loaded)
+	}
+}
+
 // A watch its launch agent runs from an older binary is moved onto the
 // binary `yoyo director start` runs from before the one dashboard is
 // installed, so both run one build; and that build's watch starts, and keeps
