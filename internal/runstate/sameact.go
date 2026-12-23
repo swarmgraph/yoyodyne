@@ -16,8 +16,9 @@ package runstate
 //     the harness made itself (ByHarness); one still waiting for the pipeline
 //     to accept it (DispatchPending) has not been carried out yet;
 //   - a continue through run.recover is a request on the run whose outcome is
-//     applied. One left pending, which is the recovery tool's unknown, does not
-//     count, and a refused one is never recorded.
+//     applied, the harness's own where the request says so (Harness). One left
+//     pending, which is the recovery tool's unknown, does not count, and a
+//     refused one is never recorded.
 //
 // None of these says which stop it answered, so each is taken to answer the
 // run's latest stop recorded at or before the act. A decision refused before it
@@ -119,7 +120,7 @@ func ActsOnStops(runs []State, claims []Rerun) []ActOnStop {
 		}
 		for _, request := range run.RecoveryRequests {
 			if request.Action == RecoverContinue && request.Outcome == RecoveryApplied {
-				add(run, RecoverContinue, request.RequestedAt, false)
+				add(run, RecoverContinue, request.RequestedAt, request.Harness != nil)
 			}
 		}
 	}
