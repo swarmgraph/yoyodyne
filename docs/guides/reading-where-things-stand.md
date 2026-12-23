@@ -15,16 +15,22 @@ covers:
     - internal/orchestrator/passedover.go
     - internal/orchestrator/repeatleave.go
     - internal/orchestrator/standingrulings.go
-checked_at: 180fbebeceb73cb540126a27e59bc37e33f09f4a
+checked_at: a43d56d5c2655444dce2d6fd10a0662e2bd50b49
 built: built
 parent: status-and-factory-health
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-13T18:00:00Z
-    reason: "moved out of docs/operations.md into the guides folder, a piece of splitting the operations guide by reader; the section 'Where things stand, in five answers: the summary', and of 'Where the harness stands: the four lines' its opening, its example, the paragraph on how work items are named, and the whole Running line, are moved as they were, with only their relative links fixed for the new folder and this opening paragraph added."
+    at: 2026-12-22T23:33:02.783692Z
+    reason: The guide to reading every factory on this machine has landed at docs/guides/reading-every-factory.md and carries this section word for word, so the section here becomes a pointer with a real link down to it. This frees about 2 KB of a guide that sits at its size limit, so the view of every factory's document tree (yoyodyne-00q5b) has room, and it gives this parent guide its line to its new child. The earlier revision was refused because it pointed to that guide before it existed on main; it exists now. The heading is kept. The section on director waiting is cut the same way in the next revision.
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-22T23:33:02.783692Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6640, for document-6640.1 under the automatic approval policy
 ---
 # Reading where things stand: the summary and the running line
 
@@ -830,33 +836,7 @@ rather than rendering its fields with code of its own. It is absent where
 
 ## Every factory on this machine: `yoyo director status`
 
-Where one machine runs several factories, `yoyo director status` shows each
-project `yoyo project list` names, less any `director/config.yaml` in the
-machine home leaves out under `leave_out:`. It reads each through its own
-`yoyo status --json`, run with the binary and configuration its launch agent
-names, or with this binary where it has none, and never opens a factory's
-state or tracker. Each factory is in one state, judged in this order: Not
-readable (its read failed, took over 30 seconds, or its launch agent names a
-missing binary or no configuration), Stopped, Paused, Stuck, then Working or
-Idle. Its block gives the state, when it was read, why, and its four lines in
-brief as it printed them (`standing_brief` above). The first line says
-whether the director's watch is running. A project still kept in the
-earlier home, under `products/`, is read from the repository its worktrees
-belong to; where nothing names one, it is shown as Kept in the earlier home,
-not Not readable, with `yoyo home migrate`.
-
-`yoyo director start` starts the watch, kept running by the launch agent
-`com.yoyodyne.director` on macOS; one runs per machine, and a second start is
-refused naming its process. `yoyo director stop` stops it. Each minute it
-reads every factory, and tells you in one line, such as
-`calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
-when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
-again when it is Working or Idle, and every four hours at most while it stays
-that way. Factories paused on their provider together share one message. A
-factory shown as Kept in the earlier home is told once, never reminded. It
-is a desktop notification, also posted to the Slack webhook
-`slack_webhook:` gives, which is never shown. No AI provider is asked
-anything. `yoyo director help` says more.
+Where one machine runs several factories, `yoyo director status` shows the state of each one, and `yoyo director start` and `yoyo director stop` run the watch that tells you when one stops and when it is working again. They are described in full, with `yoyo director waiting`, which lists the decisions waiting on you across every factory, in [reading every factory on this machine](reading-every-factory.md).
 
 ## Every decision waiting on you: `yoyo director waiting`
 
