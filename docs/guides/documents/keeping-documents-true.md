@@ -155,6 +155,17 @@ be worked now and how many are held until epic mode ends, pointing to
 `yoyo document due` and the Design Documents page for which, and how many code
 files no part description covers.
 
+Working out where each document stands means asking Git, for each one, which
+commits since its last check changed the code it covers. What Git answered is
+kept for the next reading in `kept-readings/document-git-answers.json` in the
+product's state directory, so a second `yoyo status` with nothing landed asks
+Git nothing about covered code. After a landing, an answer is reused only where
+the old head of the target branch is on the new head's line of first parents
+and none of the commits landed since touched the document's covered paths;
+every other document is asked again. Only answers about commits the repository
+holds are kept, nothing is kept in a shallow checkout, and `yoyo start` makes
+the file as a new build starts. Deleting it costs one slower reading.
+
 ### The quick check after each landing
 
 When a change lands on the target branch, the supervisor checks each document

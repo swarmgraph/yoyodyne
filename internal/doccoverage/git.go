@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,10 @@ type Git struct {
 	Directory string
 	// Timeout bounds each command; zero takes DefaultGitTimeout.
 	Timeout time.Duration
+	// SavedIn, where set, is the folder the answers a reading was told are
+	// kept in between readings (savedanswers.go): the product's folder under
+	// the harness's state folder.
+	SavedIn string
 	// answers, where set, is what one reading already asked of the
 	// repository and was told (remembering).
 	answers *gitAnswers
@@ -45,6 +50,11 @@ type gitAnswers struct {
 	mu       sync.Mutex
 	onBranch map[[2]string]bool
 	changes  map[string][]Commit
+	// questions is what each key of changes asked, so the answers can be
+	// saved, and asked counts the questions Git itself was asked, so a reading
+	// answered wholly from saved answers writes nothing.
+	questions map[string]changeQuestion
+	asked     int
 	// graph is the history of the first commit OnBranch was asked to descend
 	// from, listed once with each commit's parents (historyGraph), and
 	// ancestors each descendant's history worked out from it.
@@ -67,7 +77,7 @@ type historyGraph struct {
 // it does not already. A reading that ends lets it go.
 func (g Git) remembering() Git {
 	if g.answers == nil {
-		g.answers = &gitAnswers{onBranch: map[[2]string]bool{}, changes: map[string][]Commit{}, ancestors: map[string]map[string]bool{}}
+		g.answers = &gitAnswers{onBranch: map[[2]string]bool{}, changes: map[string][]Commit{}, questions: map[string]changeQuestion{}, ancestors: map[string]map[string]bool{}}
 	}
 	return g
 }
@@ -82,6 +92,11 @@ type Commit struct {
 var errNotFound = errors.New("not found")
 
 func (g Git) run(ctx context.Context, args ...string) (string, error) {
+	return g.runWith(ctx, nil, args...)
+}
+
+// runWith is run with input on the command's standard input.
+func (g Git) runWith(ctx context.Context, input io.Reader, args ...string) (string, error) {
 	if g.Process == nil {
 		return "", errors.New("the map has no way to run Git")
 	}
@@ -94,6 +109,7 @@ func (g Git) run(ctx context.Context, args ...string) (string, error) {
 		Args:           args,
 		Dir:            g.Directory,
 		Env:            execution.GitEnvironment(nil),
+		Stdin:          input,
 		Timeout:        timeout,
 		MaxOutputBytes: maxGitOutput,
 	}, nil)
@@ -193,6 +209,7 @@ func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
 	}
 	if on, answered := g.fromGraph(ctx, commit, head); answered {
 		g.answers.mu.Lock()
+		g.answers.asked++
 		g.answers.onBranch[key] = on
 		g.answers.mu.Unlock()
 		return on, nil
@@ -200,6 +217,7 @@ func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
 	on, err := g.onBranch(ctx, commit, head)
 	if err == nil && g.answers != nil {
 		g.answers.mu.Lock()
+		g.answers.asked++
 		g.answers.onBranch[key] = on
 		g.answers.mu.Unlock()
 	}
@@ -331,7 +349,7 @@ func (g Git) Shallow(ctx context.Context) (bool, error) {
 // changed any of paths, newest first. A path may be a covers pattern
 // (pathspecs).
 func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) ([]Commit, error) {
-	key := from + "\x00" + to + "\x00" + strings.Join(paths, "\x00")
+	key := changeKey(from, to, paths)
 	if g.answers != nil {
 		g.answers.mu.Lock()
 		changes, asked := g.answers.changes[key]
@@ -343,7 +361,9 @@ func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) 
 	changes, err := g.changesSince(ctx, from, to, paths)
 	if err == nil && g.answers != nil {
 		g.answers.mu.Lock()
+		g.answers.asked++
 		g.answers.changes[key] = slices.Clone(changes)
+		g.answers.questions[key] = changeQuestion{From: from, To: to, Paths: slices.Clone(paths)}
 		g.answers.mu.Unlock()
 	}
 	return changes, err

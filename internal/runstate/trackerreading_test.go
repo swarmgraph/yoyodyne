@@ -311,6 +311,7 @@ func TestASharedTrackerReadingKeepsNotesAndReadyItemsOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		kept = wholeReading(kept)
 		for name, pair := range map[string][2][]beads.WorkItem{"every": {kept.Every, reading.Every}, "ready": {kept.Ready, reading.Ready}} {
 			got, _ := json.Marshal(pair[0])
 			want, _ := json.Marshal(pair[1])

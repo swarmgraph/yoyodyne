@@ -88,6 +88,7 @@ var strictSites = map[string]strictSite{
 
 	// Reads that precede a write.
 	"internal/runstate/workflowinstance.go:(*Store).LoadWorkflowInstance": {strictWriter, "an instance is only ever read to be advanced and saved back"},
+	"internal/doccoverage/savedanswers.go:(Git).readSaved":                {strictWriter, "the saved Git answers are taken up and written back whole by the same reading; a file with a field this build does not know is in another format, which is passed over, asked of Git and rewritten rather than trusted (docs/decisions/kept-run-records-are-bounded-by-work-in-flight.md, rule 14)"},
 	"internal/runstate/escalation.go:(*EscalationStore).read":             {strictWriter, "the escalation docket is claimed, advanced, and rewritten under its lease"},
 	"internal/runstate/rerun.go:(*RerunStore).read":                       {strictWriter, "the rerun docket is claimed, settled, and withdrawn under its lease"},
 	"internal/runstate/sweep.go:(*SweepStore).load":                       {strictWriter, "a recurring task's claim is read to be taken or released"},

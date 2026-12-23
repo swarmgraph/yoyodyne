@@ -39,6 +39,23 @@ func decodedFromJSON(t *testing.T, store *TrackerReadingStore) string {
 	return string(again)
 }
 
+// wholeReading is reading with every item's long text in its fields, as a
+// reader asking for each item's text is handed it.
+func wholeReading(reading TrackerReading) TrackerReading {
+	whole := func(items []beads.WorkItem) []beads.WorkItem {
+		if items == nil {
+			return nil
+		}
+		filled := make([]beads.WorkItem, len(items))
+		for at, item := range items {
+			filled[at] = item.WithText()
+		}
+		return filled
+	}
+	reading.Every, reading.Ready, reading.Closed = whole(reading.Every), whole(reading.Ready), whole(reading.Closed)
+	return reading
+}
+
 func trackerReadingsDecoded() (fromJSON, fromCopy int64) {
 	return trackerReadingDecodes.Load(), trackerReadingCopiesRead.Load()
 }
@@ -76,7 +93,7 @@ func TestAnUnchangedSharedTrackerReadingIsNotDecodedAgain(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read() error = %v", err)
 		}
-		got, _ := json.Marshal(reading)
+		got, _ := json.Marshal(wholeReading(reading))
 		return string(got)
 	}
 
@@ -140,7 +157,7 @@ func TestASharedTrackerReadingCopyThatWillNotReadIsPassedOver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read() error = %v", err)
 	}
-	got, _ := json.Marshal(reading)
+	got, _ := json.Marshal(wholeReading(reading))
 	if want := decodedFromJSON(t, store); string(got) != want {
 		t.Fatalf("read() over a spoiled copy = %s, want %s", got, want)
 	}

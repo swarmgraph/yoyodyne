@@ -789,6 +789,7 @@ func (f epicFacts) sharedWithMembers(id string) string {
 // writable is the files an item's run could change, as the scheduler reads them.
 // The texts are the ones a grant is honoured from (orchestrator's grantEvidence).
 func (f epicFacts) writable(item beads.WorkItem) []string {
+	item = item.WithText()
 	named := surface.Of(item)
 	if len(named) == 0 {
 		return nil

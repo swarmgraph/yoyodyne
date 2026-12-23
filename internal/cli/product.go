@@ -1696,8 +1696,10 @@ const summariesWait = 2 * time.Minute
 // first readers after the upgrade, the dashboard, Slack, the passes and the
 // director among them, would wait for one of them to read the whole cost log
 // and every conversation log, and the first status would decode every run
-// record (readmodel.KeepSavedRuns). On a build whose summaries are current it
-// reads only what was appended since.
+// record (readmodel.KeepSavedRuns) and decode the whole saved tracker reading
+// (runstate.TrackerReadingStore.KeepSummary), and would ask Git about every
+// document's covered code (doccoverage, savedanswers.go). On a build whose summaries are
+// current it reads only what was appended since.
 func (p *product) keepSummaries(log func(string, ...any)) {
 	started := time.Now()
 	done := make(chan []error, 1)
@@ -1719,6 +1721,19 @@ func (p *product) keepSummaries(log func(string, ...any)) {
 			if err := readmodel.KeepSavedRuns(store); err != nil {
 				failures = append(failures, err)
 			}
+		}
+		if store, err := runstate.NewTrackerReadingStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			waiting, cancel := context.WithTimeout(context.Background(), summariesWait)
+			if err := store.KeepSummary(waiting); err != nil {
+				failures = append(failures, fmt.Errorf("the summary of the shared tracker reading: %w", err))
+			}
+			cancel()
+		}
+		// The documents' standing as status reads it, so the answers Git gave
+		// about each document's covered code are saved for the tip the parts
+		// start on (doccoverage, savedanswers.go).
+		if _, failure := statusDocumentsDue(context.Background(), p.resolved.Path); failure != "" {
+			failures = append(failures, errors.New(failure))
 		}
 		runstate.ForgetKeptSummaries()
 		done <- failures

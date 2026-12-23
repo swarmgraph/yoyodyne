@@ -343,6 +343,7 @@ var buildsOn = regexp.MustCompile(`(?i)\bbuilds? on (the parent|[a-z0-9][a-z0-9.
 // be this one.
 func BuildsOnParent(item beads.WorkItem, parent string) bool {
 	parent = strings.TrimSpace(parent)
+	item = item.WithText()
 	for _, text := range []string{item.Title, item.Description, item.Design, item.AcceptanceCriteria} {
 		for _, match := range buildsOn.FindAllStringSubmatch(text, -1) {
 			named := match[1]

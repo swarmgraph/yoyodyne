@@ -28,6 +28,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/governeddoc"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/invariant"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
@@ -181,15 +182,22 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 			return documentMap{}, fmt.Errorf("read the invariants in %s: %w", product.Invariants, err)
 		}
 	}
-	checks, err := latestDocumentChecks(resolved)
+	stateRoot, stateErr := productStateRoot(resolved)
+	checks, err := latestDocumentChecks(resolved, stateRoot, stateErr)
 	if err != nil {
 		return documentMap{}, err
+	}
+	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository}
+	if stateErr == nil {
+		// What Git said about the documents' covered code is kept for the next
+		// reading in the product's folder (doccoverage, savedanswers.go).
+		git.SavedIn = home.ProductDirectory(stateRoot, string(product.ID))
 	}
 	return documentMap{
 		documents:   doccoverage.Documents(artifacts, invariants),
 		homes:       readHomes(artifacts.Homes, product),
 		codeFolders: product.CodeFolders,
-		git:         doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
+		git:         git,
 		checks:      checks,
 		budget:      statusUpkeepBudget(resolved),
 		upkeepRoom:  upkeepRoomFor(resolved),
@@ -203,9 +211,8 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 // latestDocumentChecks reads the record of document checks in the product's
 // state folder. A state folder that cannot be named has no record to read,
 // which leaves every document where its header puts it.
-func latestDocumentChecks(resolved config.Resolved) (map[string]doccoverage.CheckResult, error) {
-	stateRoot, err := productStateRoot(resolved)
-	if err != nil {
+func latestDocumentChecks(resolved config.Resolved, stateRoot string, stateErr error) (map[string]doccoverage.CheckResult, error) {
+	if stateErr != nil {
 		return nil, nil
 	}
 	record, err := doccheck.NewRecord(stateRoot, resolved.Config.Product.ID)
