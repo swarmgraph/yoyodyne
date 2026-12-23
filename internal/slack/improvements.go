@@ -12,11 +12,10 @@ package slack
 // already printed by `yoyo config drift` and said as an aside by the commands an
 // operator runs by hand — but a harness left running for a fortnight runs none of
 // them, so a fix the template has made to a persona sits unheard for as long as
-// nobody types anything. The operator asked for it to arrive instead, and the
-// architect's ruling of 2026-09-03 admitted it to the direct-message tier as the
-// first member of the advisory-once class: a fact addressed to a person that
-// speaks exactly once per fact, deduplicated durably, never repeated, never
-// urgent in presentation.
+// nobody types anything. So the sink says it in the channel, exactly once per
+// fact, deduplicated durably, never repeated, never urgent in presentation. It
+// is not sent to the operators directly, because nothing in it waits on them:
+// a direct message is kept for a step that does.
 //
 // Exactly once is most of the class, and most of what this file is careful
 // about. The dedup is a mark per improvement in the sink's own durable cursor —
@@ -59,9 +58,8 @@ type Improvements interface {
 // The bound is the other half of the class. Once per fact keeps a message from
 // repeating; it says nothing about how many facts one reading can find, and the
 // first reading on a project several template revisions behind finds all of
-// them at once. Said one message each, that is a burst of direct messages at the
-// one channel that reaches a person as a notification — the wall the
-// communication rule is against — so a pass that finds one says it whole, with
+// them at once. Said one message each, that is a burst at the top of the
+// channel — the wall the communication rule is against — so a pass that finds one says it whole, with
 // both its values, and a pass that finds several says them together, counted and
 // the first few named, with `yoyo config drift` holding the rest. Every value a
 // batch names is marked as said on its own, so the dedup is still per fact and a
@@ -143,12 +141,11 @@ func (f *HarnessFeed) improvementDeliveries(ctx context.Context, cursor Cursor, 
 	return []Delivery{{
 		Stream: improvementStream,
 		Cursor: advanced,
-		// It goes to the operators as well as to the channel, which is what the
-		// operator asked for and what the ruling admitted. It is the quietest
-		// thing that tier carries: a note, said once, with no move in it for
-		// anybody — and a channel is somewhere somebody chooses to look, which
-		// is exactly what an unattended fortnight does not include.
-		Direct:       true,
+		// It is said in the channel and never to the operators directly. A direct
+		// message is for a step that waits on a person, and this waits on nobody:
+		// the message says so in its own words, and adopting a value is an offer
+		// a project may decline forever. There is no case of it that asks anybody
+		// to act, so Direct is never set.
 		Notification: notification,
 	}}, nil
 }

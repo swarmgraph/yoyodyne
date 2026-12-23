@@ -13,10 +13,10 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
-// The thing the operator asked for: an improvement nobody would otherwise hear
-// about arrives, once, as a message they are sent rather than one they have to
-// go and look for.
-func TestEachNewlyAvailableImprovementIsSaidToTheOperatorsOnce(t *testing.T) {
+// An improvement nobody would otherwise hear about is said once, in the
+// channel. It is not sent to the operators directly: nothing in it waits on
+// anybody, and a direct message is kept for a step that waits on a person.
+func TestEachNewlyAvailableImprovementIsSaidInTheChannelOnce(t *testing.T) {
 	t.Parallel()
 
 	harness := newTestHarness(t, time.Time{})
@@ -30,8 +30,17 @@ func TestEachNewlyAvailableImprovementIsSaidToTheOperatorsOnce(t *testing.T) {
 		t.Fatalf("said %d messages, want the pass's improvements said in one", len(said))
 	}
 	for _, delivery := range said {
-		if !delivery.Direct {
-			t.Fatal("the improvements were said in the channel alone; the operator asked to be sent them")
+		if delivery.Direct {
+			t.Fatal("the improvements were sent to the operators directly; they ask nothing of anybody")
+		}
+		if delivery.Tag {
+			t.Fatal("the improvements tagged the operators; they ask nothing of anybody")
+		}
+		if reach := delivery.Notification.Reach(); reach != notify.ReachChannel {
+			t.Fatalf("reach = %q, want the improvements still posted in the channel", reach)
+		}
+		if body := harness.rendered(t, delivery); !strings.Contains(body, "nothing is waiting on anybody") {
+			t.Fatalf("body %q does not say nothing waits on anybody, which is why it is not sent directly", body)
 		}
 		if severity := delivery.Notification.Event.Severity; severity != report.SeverityNote {
 			t.Fatalf("severity = %q, want a note: nothing is degraded and nobody is waiting", severity)
@@ -58,9 +67,9 @@ func TestEachNewlyAvailableImprovementIsSaidToTheOperatorsOnce(t *testing.T) {
 }
 
 // The bound on the class. A project several template revisions behind offers a
-// dozen values on the first reading, and what the operator is sent is one
-// message naming how many and the first few — not a dozen direct messages, which
-// is the wall aimed at the one channel that reaches them as a notification.
+// dozen values on the first reading, and what the channel is told is one
+// message naming how many and the first few — not a dozen messages at the top
+// of the channel, which is the wall the communication rule is against.
 func TestAProjectManyRevisionsBehindIsSentOneMessageRatherThanABurst(t *testing.T) {
 	t.Parallel()
 
@@ -75,8 +84,8 @@ func TestAProjectManyRevisionsBehindIsSentOneMessageRatherThanABurst(t *testing.
 	if len(said) != 1 {
 		t.Fatalf("said %d messages for %d improvements, want one", len(said), len(values))
 	}
-	if !said[0].Direct {
-		t.Fatal("the batch was said in the channel alone; it is the one message the operator is sent")
+	if said[0].Direct {
+		t.Fatal("the batch was sent to the operators directly; it asks nothing of anybody")
 	}
 	body := harness.rendered(t, said[0])
 	for _, fact := range []string{"12 values", "agents.role00.model", "agents.role04.model", "and 7 more", "yoyo config drift", "nobody's"} {

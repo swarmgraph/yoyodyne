@@ -159,8 +159,6 @@ to whoever step 4 grants `direct-work`. The first is **the harness reporting
 itself degraded**: the harness having started nothing at all while work was ready,
 [the provider holding every role](../reporting/reporting-into-slack.md#the-provider-holding-every-role)
 with nothing configured to fail over to,
-[an item that sat claimed with nothing working on it](../reporting/reporting-into-slack.md#an-item-claimed-with-nothing-working-on-it)
-until the harness gave it back,
 [a provider nobody is logged into or nobody can reach](../reporting/reporting-into-slack.md#a-provider-nobody-can-reach),
 and a line that has stopped over ready work —
 which is the one of them that is *asked* rather than reported, with the answers
@@ -172,18 +170,18 @@ the first time; it is sent directly again at most once an hour while it
 stands, and a short direct note says when the provider answers again. A
 provider nobody can reach is not yours to act on, so it is said once in the
 channel and sent to nobody directly. The second is **advisory-once** — a
-fact said exactly once and never repeated: a value the project's template has
-improved that this project never edited, and
+fact said exactly once and never repeated:
 [a finding that needs your hand](../reporting/slack-messages-that-need-you.md#a-finding-that-needs-your-hand)
 — a report the Lead Product Manager handled as yours, or the architect or the
 development manager did where it was addressed to that role, a stopped run the
 development manager escalated to you, or the batch
 of recommendations an owning role argued on a recurring pass over the changes
 proposed to its documents — which is
-tagged to you by member id as well, since it is yours to act on. The
-released claim, the improvement, and each finding are sent once rather than
-repeated, and at
-most one improvement message goes per reading however many the reading found;
+tagged to you by member id as well, since it is yours to act on. Each finding
+is sent once rather than repeated;
+[a claim the harness gave back](../reporting/reporting-into-slack.md#an-item-claimed-with-nothing-working-on-it)
+and a value the project's template has improved are said in the channel and
+sent to nobody directly, because neither waits on anybody;
 a session left on an older build is said in the channel and sent to nobody
 directly, because the ownership registry gives none of its causes to you
 ([the reporting guide](../reporting/README.md) says when it is said at all);
@@ -202,9 +200,9 @@ in the channel; the brake's trip is sent directly the once, the moment it is rec
 the runs it counted and `yoyo release`; and either escalation — hers or the
 harness's — is also sent directly the once, the moment it is recorded, so you
 are told and may release it. Removing the scope costs those direct
-messages and nothing else: the stale-build message, the hold, the released
-claim, the stopped line, the provider nobody is logged into or nobody can reach,
-the improvement, and each finding are in the channel either way, the
+messages and nothing else: the stale-build message, the hold, the stopped
+line, the provider nobody is logged into or nobody can reach, and each finding
+are in the channel either way, the
 stall and the brake hold are still tagged there, and the stall is in the durable
 record `yoyo status` reads back.
 
@@ -504,7 +502,7 @@ the command that ends it.
 | `slack refused chat.postMessage: missing_scope` | The app was installed before the manifest's scopes were complete. Reinstall it from *OAuth & Permissions*. |
 | `a reply could not be marked as <mark>` | The same missing scope, on a reply rather than on a thread's opener: the answer in the thread said what happened and the reaction saying where the directive stands could not go on. Reinstall from *OAuth & Permissions*. A mark that is missed is not set later — what carries the account is the thread. |
 | `the reply that asked for this could not be marked as settled` | The outcome was said in the thread and tagged to whoever asked; only the mark on their own message could not be moved. Same remedy, same reason it costs nothing else. |
-| `a direct conversation with <member> could not be opened` | Usually `conversations.open: missing_scope` on an app installed before the manifest asked for `im:write`, or a member id that is not in this workspace. The messages this affects are the ones that report the harness itself degraded — a stale session build, the harness having started nothing at all, the provider holding every role, the brake having held intake, a brake hold escalated to the Lead Product Manager by the development manager or by the harness at the bound on its summons-and-probe loop, which you are told of once, a claim the harness gave back, and a provider nobody is logged into or nobody can reach, with its hourly repeats and its note that the provider answers again — and the findings that need the operator's hand; all of them are recorded either way; reinstall from *OAuth & Permissions* and the next one reaches them. |
+| `a direct conversation with <member> could not be opened` | Usually `conversations.open: missing_scope` on an app installed before the manifest asked for `im:write`, or a member id that is not in this workspace. The messages this affects are the ones that report the harness itself degraded — a stale session build, the harness having started nothing at all, the provider holding every role, the brake having held intake, a brake hold escalated to the Lead Product Manager by the development manager or by the harness at the bound on its summons-and-probe loop, which you are told of once, and a provider nobody is logged into or nobody can reach, with its hourly repeats and its note that the provider answers again — and the findings that need the operator's hand; all of them are recorded either way; reinstall from *OAuth & Permissions* and the next one reaches them. |
 | `the stopped line could not be put to <member>` | The same refusal on the ask: usually `conversations.open: missing_scope` on an app installed before the manifest asked for `im:write`. Reinstall from *OAuth & Permissions* and the next heartbeat asks. Reporting into the channel is unaffected, and until it is fixed the stopped line is said there and nobody is asked. |
 | A decision reply that is never answered | The app can open the direct message but cannot read the reply: `im:history` and the `message.im` event are what carry it back. Reinstall from the current manifest. Nothing was recorded, so answer again once it is. |
 | `the watch session's build <sha> is not a revision this product's repository holds` | Said once per build, and not a fault. How old a `yoyo work --watch` session is is measured by counting what has landed in the repository since its binary was built, and that only means anything where the product this sink reports on is Yoyodyne's own source. For any other product the comparison is not this sink's to make, so it says so once and stays quiet. |

@@ -155,10 +155,11 @@ Into the work item's thread, as they happen:
   argument it made for it
 - the item having sat claimed with nothing working on it until the harness gave
   it back — a run killed with its claim still standing — said once as a
-  `warning`, shown at the top of the channel as well as in the thread, and sent
-  to whoever you grant `direct-work` too, because the item had left the ready
-  queue and nothing else in the record says the line was idle behind it. What
-  follows it is the run that starts again, which says so itself. See
+  `warning`, shown at the top of the channel as well as in the thread, because
+  the item had left the ready queue and nothing else in the record says the
+  line was idle behind it. It is not sent to anybody directly: the harness has
+  already put it right and nothing waits on you. What follows it is the run
+  that starts again, which says so itself. See
   [claims with nothing working on them](../why-work-is-not-starting.md#claims-with-nothing-working-on-them)
 
 At the top level of the channel, unthreaded, goes what is about the whole line
@@ -466,8 +467,9 @@ every value the template has improved since that this project never edited.
 `doctor` and `config validate` say the same thing as an aside — but all three are
 commands somebody runs, and a harness left running for a fortnight runs none of
 them, so a fix the template has since made to a persona sits unheard. So the sink
-says it: one message per reading that finds something new, in the channel and as
-a direct message to whoever you grant `direct-work`. A reading that finds one
+says it: one message per reading that finds something new, in the channel only,
+since nothing in it waits on anybody and a direct message is kept for a step
+that waits on you. A reading that finds one
 improvement says it with both its values:
 
 > builtin:v1 has improved agents.developer.model, a value this project has not
