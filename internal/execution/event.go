@@ -314,6 +314,16 @@ const (
 	// carried the block, or why the call could not be handed back.
 	EventBlockCallHandedBack EventType = "block_call.handed_back"
 	EventBlockCallSettled    EventType = "block_call.settled"
+	// A block-named call a conversation did not see written is kept on its
+	// record and shown at every later turn: kept says it was, written that a
+	// later reply wrote the block, dropped that the role dropped it with the
+	// reason it gave, and replaced that a newer kept call pushed it out past the
+	// limit, losing it. Each names the block and the turn the call was made in,
+	// and says what happened in plain words under "said".
+	EventBlockCallKept     EventType = "block_call.kept"
+	EventBlockCallWritten  EventType = "block_call.written"
+	EventBlockCallDropped  EventType = "block_call.dropped"
+	EventBlockCallReplaced EventType = "block_call.replaced"
 	// The clean checkout of the target branch a message of the architect's
 	// conversation reads: where it is, the commit it stood at for the whole
 	// message, the commit it was moved from, why it was rebuilt, and whether

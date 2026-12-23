@@ -180,6 +180,11 @@ type Conversation struct {
 	// scheduled pass reads this count rather than the text: a handoff moves it,
 	// and the agent's own results do not (internal/cli/passchanges.go).
 	Told uint64 `json:"told,omitempty"`
+	// UnsentBlockCalls are the blocks the role sent as tool calls and has not
+	// yet written as text or dropped, oldest first, at most
+	// MaxUnsentBlockCalls. Every turn of the conversation is shown them until
+	// each is settled (unsentcalls.go; internal/chat/unsentcalls.go).
+	UnsentBlockCalls []UnsentBlockCall `json:"unsent_block_calls,omitempty"`
 	// PassCarriedForward is the account the last recurring turn of this
 	// conversation gave, as its reply's prose, and PassCarriedForwardFrom the
 	// pass that gave it. Every recurring turn starts a provider session of its
@@ -1117,6 +1122,7 @@ func (c Conversation) Validate() error {
 		problems = append(problems, fmt.Errorf("pending tracker results are %d bytes, limit is %d",
 			len(c.PendingTrackerResults), MaxPendingTrackerResultBytes))
 	}
+	problems = append(problems, validateUnsentBlockCalls(c.UnsentBlockCalls)...)
 	if len(c.PassCarriedForward) > MaxPassCarriedForwardBytes {
 		problems = append(problems, fmt.Errorf("the account carried forward from the last pass is %d bytes, limit is %d",
 			len(c.PassCarriedForward), MaxPassCarriedForwardBytes))

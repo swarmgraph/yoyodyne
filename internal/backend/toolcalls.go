@@ -299,12 +299,16 @@ func HandBackPrompt(calls []ToolCall, what string) string {
 // whether the harness handed it back to the role in the same turn, and whether
 // the role then sent the block as text. Resent without HandedBack is a reply
 // that carried the block as text beside the call, so nothing was handed back.
-// Why is said where it could not be handed back.
+// Why is said where it could not be handed back. Kept names the identifier a
+// call that was not resent is kept under on its conversation's record, to be
+// shown at every later turn until written or dropped; it is empty where
+// nothing keeps it, such as in a review, or where keeping it failed.
 type BlockCallOutcome struct {
 	Call       ToolCall
 	HandedBack bool
 	Resent     bool
 	Why        string
+	Kept       string
 }
 
 // BlockCallsRecord is what an event log keeps of block-named calls: which
@@ -328,6 +332,9 @@ func BlockCallOutcomesRecord(outcomes []BlockCallOutcome) []map[string]any {
 		entry := map[string]any{"tool_use_id": outcome.Call.ID, "tool": outcome.Call.Tool, "block": block, "handed_back": outcome.HandedBack, "resent": outcome.Resent}
 		if outcome.Why != "" {
 			entry["why"] = outcome.Why
+		}
+		if outcome.Kept != "" {
+			entry["kept"] = outcome.Kept
 		}
 		record = append(record, entry)
 	}

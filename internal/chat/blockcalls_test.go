@@ -110,7 +110,8 @@ func TestABlockCalledAsAToolIsHandedBackAndResent(t *testing.T) {
 }
 
 // Handed back and not resent: what the call carried is still not acted on,
-// and the record and the report on the call say the block never came.
+// and the record says the block never came. The call is kept for a later turn
+// (unsentcalls_test.go), so its report is a warning that nothing is lost yet.
 func TestABlockCalledAsAToolAndNotResentIsNeverApplied(t *testing.T) {
 	t.Parallel()
 
@@ -136,8 +137,8 @@ func TestABlockCalledAsAToolAndNotResentIsNeverApplied(t *testing.T) {
 		t.Fatalf("tool-use reports = %#v, want exactly one on the call", toolUse.reports)
 	}
 	filed := toolUse.reports[0]
-	if filed.Severity != report.SeverityCritical || !strings.HasPrefix(filed.Message, tooluse.ErrorLabel) || !strings.Contains(filed.Message, "did not send a yoyodyne-report block afterwards") {
-		t.Fatalf("tool-use report = %s %q, want a critical report saying the block was not resent", filed.Severity, filed.Message)
+	if filed.Severity != report.SeverityWarning || !strings.HasPrefix(filed.Message, tooluse.KeptLabel) || !strings.Contains(filed.Message, "did not send a yoyodyne-report block afterwards") || !strings.Contains(filed.Message, "kept what the call carried") {
+		t.Fatalf("tool-use report = %s %q, want a warning saying the block was not resent and is kept", filed.Severity, filed.Message)
 	}
 }
 
@@ -231,7 +232,7 @@ func TestABlockCallWhoseHandBackTurnFailsWasNotHandedBack(t *testing.T) {
 	if settled := onlyEventPayload(t, root, session, execution.EventBlockCallSettled); !strings.Contains(settled, `"handed_back":false`) || !strings.Contains(settled, "the provider went away") {
 		t.Fatalf("settled = %s, want the call recorded as not handed back, with the failure", settled)
 	}
-	if len(toolUse.reports) != 1 || !strings.Contains(toolUse.reports[0].Message, "could not hand it back to the architect, because the turn it was handed back in failed") {
+	if len(toolUse.reports) != 1 || !strings.Contains(toolUse.reports[0].Message, "could not hand it back in the same message, because the turn it was handed back in failed") {
 		t.Fatalf("tool-use reports = %#v", toolUse.reports)
 	}
 }

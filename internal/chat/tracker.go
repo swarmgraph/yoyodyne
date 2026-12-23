@@ -359,6 +359,7 @@ var trackerActionArguments = map[string][]string{
 	actionSendBack:       {},
 	actionIntakeTest:     {"message", "question"},
 	actionIntakeAnswer:   {"message", "decision", "rule"},
+	actionDropUnsent:     {"unsent"},
 }
 
 // trackerCapabilities is which authority each operation belongs to. It is the
@@ -667,6 +668,9 @@ type TrackerAction struct {
 	// whole id or a prefix of it that names exactly one, and is taken by that
 	// action and by nothing else.
 	Amendment string `json:"amendment,omitempty"`
+	// Unsent names the kept block call a "drop-unsent" action drops, by the
+	// identifier the turn showed it under, and is taken by nothing else.
+	Unsent string `json:"unsent,omitempty"`
 	// Revision names the revision of the document an "agree" action says agrees
 	// with its item: its number in the document's own revision log, counting from
 	// zero as an approval counts, or the identifier of a revision waiting to be
@@ -1328,6 +1332,15 @@ func (a TrackerAction) validateSubject() error {
 			return errors.New("directive does not take an id; it names the directive it ends in \"directive\", and a directive is not a work item")
 		}
 		return nil
+	case a.Action == actionDropUnsent:
+		// A kept block call belongs to the conversation, not to a work item.
+		if id != "" {
+			return fmt.Errorf("%s does not take an id; it names the kept block call it drops in \"unsent\", and a kept call is not a work item", a.Action)
+		}
+		if strings.TrimSpace(a.Unsent) == "" {
+			return fmt.Errorf("%s requires \"unsent\", the identifier the kept block call was shown under", a.Action)
+		}
+		return nil
 	case a.Action == actionAmendment:
 		// A proposed change is to a document, not to a work item.
 		if id != "" {
@@ -1378,7 +1391,7 @@ func (a TrackerAction) actsOnExistingItem() bool {
 	}
 	switch a.Action {
 	case actionCreate, actionSurvey, actionHandle, actionBrake, actionWithdraw, actionDirective, actionAmendment, actionHeldDocument,
-		actionIntakeTest, actionIntakeAnswer:
+		actionIntakeTest, actionIntakeAnswer, actionDropUnsent:
 		return false
 	default:
 		return true
@@ -1811,6 +1824,9 @@ func (a TrackerAction) arguments() []string {
 	if strings.TrimSpace(a.Amendment) != "" {
 		carried = append(carried, "amendment")
 	}
+	if strings.TrimSpace(a.Unsent) != "" {
+		carried = append(carried, "unsent")
+	}
 	if a.Revision != nil {
 		carried = append(carried, "revision")
 	}
@@ -1972,6 +1988,13 @@ func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAc
 			outcomes = append(outcomes, outcome)
 			continue
 		}
+		// Dropping a kept block call is held through no tool of the catalog,
+		// so there is no tool use of it to audit; its record is the action's.
+		if action.Action == actionDropUnsent {
+			s.applyTrackerAction(ctx, &outcome)
+			outcomes = append(outcomes, outcome)
+			continue
+		}
 		_, auditErr := auditTool(ctx, s, s.trackerTool(action.Action), map[string]any{"action": action.Action}, 1, func() (struct{}, error) {
 			s.applyTrackerAction(ctx, &outcome)
 			return struct{}{}, nil
@@ -2071,6 +2094,11 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 	// nothing in the tracker, so a conversation without one can still make it.
 	if outcome.Action.Action == actionAmendment {
 		s.decideAmendment(outcome)
+		return
+	}
+	// Dropping a kept block call changes only the conversation's own record.
+	if outcome.Action.Action == actionDropUnsent {
+		s.dropUnsent(outcome)
 		return
 	}
 	if s.options.Tracker == nil {
