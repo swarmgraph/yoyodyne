@@ -1695,8 +1695,9 @@ const summariesWait = 2 * time.Minute
 // that changed how one is kept finds none it can use, and without this the
 // first readers after the upgrade, the dashboard, Slack, the passes and the
 // director among them, would wait for one of them to read the whole cost log
-// and every conversation log. On a build whose summaries are current it reads
-// only what was appended since.
+// and every conversation log, and the first status would decode every run
+// record (readmodel.KeepSavedRuns). On a build whose summaries are current it
+// reads only what was appended since.
 func (p *product) keepSummaries(log func(string, ...any)) {
 	started := time.Now()
 	done := make(chan []error, 1)
@@ -1714,6 +1715,11 @@ func (p *product) keepSummaries(log func(string, ...any)) {
 			conversations = store
 		}
 		failures := readmodel.KeepSummaries(calls, ledger, conversations, started)
+		if store, err := runstate.NewStore(p.stateRoot, p.resolved.Config.Product.ID); err == nil {
+			if err := readmodel.KeepSavedRuns(store); err != nil {
+				failures = append(failures, err)
+			}
+		}
 		runstate.ForgetKeptSummaries()
 		done <- failures
 	}()

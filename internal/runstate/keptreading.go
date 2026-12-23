@@ -26,6 +26,9 @@ import (
 // replaced by a rename is a different file, and one appended to is larger.
 type FileStamp struct {
 	info os.FileInfo
+	// saved is a stamp taken by another process and kept on disk with the
+	// saved copy of ended run records (savedrunrecords.go), where info is nil.
+	saved *savedStamp
 }
 
 // StampFile stamps the file at path, reporting false where there is none.
@@ -43,10 +46,30 @@ func StampFile(path string) (FileStamp, bool, error) {
 // Same reports two stamps of one unchanged file. A zero stamp is the same as
 // nothing, so a reading that never stamped a file is never taken for current.
 func (s FileStamp) Same(other FileStamp) bool {
-	if s.info == nil || other.info == nil {
-		return false
+	if s.info != nil && other.info != nil {
+		return os.SameFile(s.info, other.info) && s.info.Size() == other.info.Size() && s.info.ModTime().Equal(other.info.ModTime())
 	}
-	return os.SameFile(s.info, other.info) && s.info.Size() == other.info.Size() && s.info.ModTime().Equal(other.info.ModTime())
+	// A stamp kept on disk is compared on what os.SameFile compares, the file's
+	// device and number, beside its size and when it last changed.
+	mine, ok := s.identity()
+	theirs, theirsOK := other.identity()
+	return ok && theirsOK && mine == theirs
+}
+
+// identity is the stamp as it is kept on disk, reporting false where there is
+// no stamp or the platform gives no file number.
+func (s FileStamp) identity() (savedStamp, bool) {
+	if s.saved != nil {
+		return *s.saved, true
+	}
+	if s.info == nil {
+		return savedStamp{}, false
+	}
+	device, inode, ok := identityOf(s.info)
+	if !ok {
+		return savedStamp{}, false
+	}
+	return savedStamp{Device: device, Inode: inode, Size: s.info.Size(), Modified: s.info.ModTime().UnixNano()}, true
 }
 
 // KeptRecords is what a kept listing of the run records decoded, so that the
@@ -239,6 +262,10 @@ type RecordMemo struct {
 	// decoded is how many records readings through the memo have read from
 	// disk since it was made.
 	decoded int
+	// changed says what the memo holds of ended runs has changed since it was
+	// taken up from, or last saved to, the saved copy on disk
+	// (savedrunrecords.go), so the copy is out of date.
+	changed bool
 }
 
 // Remembering is a store over the same records whose Read takes each record
@@ -338,19 +365,31 @@ func (m *RecordMemo) read(s *Store, runID string) (State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err != nil {
-		delete(m.kept, runID)
+		m.forget(runID)
 		return state, err
 	}
 	state = shownOf(state)
 	if !stamped {
-		delete(m.kept, runID)
+		m.forget(runID)
 		return state, nil
 	}
 	if m.kept == nil {
 		m.kept = map[string]keptRecord{}
 	}
-	m.kept[runID] = keptRecord{stamp: stamp, state: state, shown: state.Status.Terminal()}
+	shown := state.Status.Terminal()
+	if previous, held := m.kept[runID]; shown || (held && previous.shown) {
+		m.changed = true
+	}
+	m.kept[runID] = keptRecord{stamp: stamp, state: state, shown: shown}
 	return state, nil
+}
+
+// forget drops what the memo keeps of one run, under the memo's lock.
+func (m *RecordMemo) forget(runID string) {
+	if previous, held := m.kept[runID]; held && previous.shown {
+		m.changed = true
+	}
+	delete(m.kept, runID)
 }
 
 // keepOnly forgets every record a listing of the whole directory did not find,
@@ -363,7 +402,7 @@ func (m *RecordMemo) keepOnly(listed map[string]bool) {
 	defer m.mu.Unlock()
 	for runID := range m.kept {
 		if !listed[runID] {
-			delete(m.kept, runID)
+			m.forget(runID)
 		}
 	}
 }
@@ -526,6 +565,11 @@ func (m *RecordMemo) keepPrice(s *Store, state State, price RunPrice, queueFiles
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.priced++
+	if _, had := m.prices[state.RunID]; had || state.Status.Terminal() {
+		// An ended run's price is saved with the ended run records
+		// (savedrunrecords.go), so the saved copy is out of date.
+		m.changed = true
+	}
 	delete(m.prices, state.RunID)
 	if err != nil || len(queueFiles) != queued {
 		return

@@ -3,6 +3,8 @@ package readmodel
 import (
 	"fmt"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // KeepSummaries makes every summary a status reading reads on from, the way a
@@ -41,4 +43,24 @@ func KeepSummaries(calls SpendCalls, ledger Ledger, conversations ConcernEvents,
 		}
 	}
 	return failures
+}
+
+// KeepSavedRuns brings the store's saved copy of ended run records up to date
+// (runstate/savedrunrecords.go), decoding only the records whose files changed
+// since it was saved, or every record where the copy was written by another
+// build. The supervisor calls it beside KeepSummaries as a new build starts,
+// so the first `yoyo status` on the new build does not decode every record.
+func KeepSavedRuns(store *runstate.Store) error {
+	if store == nil {
+		return nil
+	}
+	var kept KeptReadings
+	_, _ = kept.TakeUpSavedRuns(store)
+	if _, _, err := kept.RememberingRuns(store).RecordedReadable(); err != nil {
+		return fmt.Errorf("the saved copy of ended run records: %w", err)
+	}
+	if _, err := kept.SaveRuns(store); err != nil {
+		return fmt.Errorf("the saved copy of ended run records: %w", err)
+	}
+	return nil
 }
