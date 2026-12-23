@@ -138,7 +138,10 @@ hands back a run that had already ended failed or cancelled, with a blocker,
 and the stop it ended on is not on her list, a fresh stop carrying the blocker
 is recorded, dated then, so the store marks it; the earlier stop keeps its own
 time, and the run keeps the status it recorded. The index of run records names every run keeping
-a marked stop; every run whose record says its publication is unfinished or
+a marked stop that is not settled for good, and a later stop names the run
+again (a stop is settled for good once the harness has closed it in a way that
+ends it: a merge it confirmed, the item found closed, or the stop left by a
+stall it continued); every run whose record says its publication is unfinished or
 carries a merge disagreement; and every document run handed to her, or whose
 pull request is still open, until its publication finishes or is handed back
 to its owner. Her list reads those runs as well as the runs its lines name, so

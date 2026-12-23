@@ -193,8 +193,8 @@ on the docket and the run's record both hold is listed once. A stop the
 development manager has to decide is marked on the run's record as it is
 written, an escalation, a run that died before it took its item, a run she
 stopped herself and a re-run she decided that ended with no blocker always
-among them, and the index of run records names every run keeping such a stop,
-so it is listed even where no line on the docket names it; a stop written before
+among them, and the index of run records names every run keeping such a stop
+that is not settled for good, so it is listed even where no line on the docket names it; a stop written before
 that mark existed is listed only through its line. Nothing writes a line on the
 docket for a stop of a run that has a record — a stopped or cancelled run, a
 re-run she decided that ended with no blocker, an escalation, or a run that
@@ -229,6 +229,12 @@ how long it has waited since. A run whose record cannot be read is still listed
 from the docket's own line, saying its record could not be read and why; one
 the index names for a marked stop, an unfinished publication or a document run
 with no line is listed once, saying only that its record could not be read.
+The index stops naming a run for its marked stops once nothing is left for
+anyone to do about any of them: each is closed by the harness in a way that ends
+it, by a merge it confirmed, the item found closed, or a stop left by a stall it
+continued. Such a run is not read for the list at all, so the count of decided
+entries leaves it out. A wait, an escalation, a decision still being carried out,
+or the harness taking the run on keeps it named, and a later stop names it again.
 Listing the docket writes nothing, to the docket or to any run's record.
 **A decision to `wait` is the one that lapses rather than
 settling anything**: it says nothing is to be done yet — the forge still has the

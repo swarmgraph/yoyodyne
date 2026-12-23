@@ -76,7 +76,11 @@ const (
 	// DocumentListed flag and each document run's write (DocumentWrite) for the
 	// same reason: an older index never flagged the document runs the list finds
 	// from the record, nor said which run is the latest of a document's writes.
-	runIndexVersion = 16
+	// Format 17 narrowed ListedStops to the runs keeping a marked stop that is
+	// not settled for good (State.keepsUnsettledListedStop): an older index names
+	// every run that ever kept a marked stop, so the development manager's list
+	// went on reading runs nothing is left to do about.
+	runIndexVersion = 17
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -148,11 +152,14 @@ type runIndexEntry struct {
 	// zero never leaves a run out (RunsEndedOrStartedSince). Format 12 did not
 	// hold it.
 	EndedAt time.Time `json:"ended_at,omitzero"`
-	// ListedStops is a run whose record keeps at least one stop carrying the
-	// mark that it is listed from the record (RunStop.Listed), which the
+	// ListedStops is a run whose record keeps a stop carrying the mark that it
+	// is listed from the record (RunStop.Listed), with a stop from that one on
+	// that is not settled for good (State.keepsUnsettledListedStop), which the
 	// development manager's list reads to find runs no docket line names
-	// (Store.RunsWithListedStops). A recorded stop is never changed or dropped
-	// but past MaxRunStops, so once set it stays set. Format 13 did not hold it.
+	// (Store.runsForTheDocket). It clears once every such stop carries a closure
+	// by the harness that ends it, and a later stop sets it again, so it is kept
+	// as InFlight and Outstanding are: wider than the record during a write,
+	// exact after it. Format 13 did not hold it, and format 16 did not clear it.
 	ListedStops bool `json:"listed_stops,omitempty"`
 	// Publication is a run whose record alone says its publication may be on the
 	// development manager's list (publicationMayBeListed), which the list reads
@@ -227,7 +234,7 @@ func runIndexEntryOf(state State) runIndexEntry {
 		DesignPieces:  state.DesignPiecesWaiting(),
 		Answers:       answersOf(state),
 		EndedAt:       endedAtOf(state),
-		ListedStops:   state.earliestListedStop() >= 0,
+		ListedStops:   state.keepsUnsettledListedStop(),
 		Publication:   publicationMayBeListed(state),
 		// The one rule for both is DocumentMayBeListed.
 		DocumentListed: DocumentMayBeListed(state),

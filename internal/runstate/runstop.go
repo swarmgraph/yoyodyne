@@ -143,7 +143,8 @@ type RunStop struct {
 	Evidence     StopEvidence `json:"evidence"`
 	// Listed says the development manager's list finds this stop from the run's
 	// record, whether or not a line on the docket names it: the run index names
-	// every run keeping such a stop (runIndexEntry.ListedStops), and the listing
+	// every run keeping such a stop until it is settled for good
+	// (runIndexEntry.ListedStops), and the listing
 	// starts the run's stops at its earliest one (runStopEntries). It is set only
 	// on a stop the development manager has to decide (State.StopGoesOnTheList),
 	// only where the store appends the stop (withStopRecorded) and, like the rest of a

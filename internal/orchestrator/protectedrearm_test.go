@@ -194,12 +194,15 @@ func TestARearmOnAProtectedTargetLandsThroughTheForgeAndReconcileClosesTheItem(t
 
 		// The stoppage is closed as settled, and the publication, listed from the
 		// run's record with no line, is off the list once the record says it
-		// finished. Nothing is re-derived.
+		// finished. Nothing is re-derived. Confirming the merge settled the
+		// run's stop for good, so the run left the run index and its decided
+		// stop is no longer read or counted in Closed
+		// (docs/designs/stopped-runs-decisions.md, section 6, point 4).
 		rebuilt, err := run.docketer.Build()
 		if err != nil {
 			t.Fatalf("Build() after the settlement error = %v", err)
 		}
-		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 1 || rebuilt.Added != 0 {
+		if len(rebuilt.Entries) != 0 || rebuilt.Closed != 0 || rebuilt.Added != 0 {
 			t.Errorf("docket after the settlement = %#v, want the stoppage closed and the publication off the list", rebuilt)
 		}
 		if _, listed := run.docket.Entry(run.key); listed {
