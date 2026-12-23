@@ -309,7 +309,11 @@ that says nothing of the mode leaves the line out.
    last 24 hours" in another is a page with two cost figures a reader has to
    reconcile, and with the money moved out this section needs no pricing at all,
    which is what keeps the page at one read of the event logs rather than two.
-11. **Program managers** — each [program manager](../designs/program-manager.md)
+11. **Program managers** — first, under **Management roles unavailable**, each
+   management role `standing.role_availability` marks unavailable, in the read
+   model's sentence that says since when and why, the list `yoyo status` prints
+   [under the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines);
+   a role that is available is not listed. Then each [program manager](../designs/program-manager.md)
    instance `standing.program_managers` carries, which is the list `yoyo
    status` prints [under the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines),
    by name, opening with the three lists its lane report opens with —

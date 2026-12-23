@@ -412,6 +412,29 @@
       "restart_requests": []
     }
   ],
+  "role_availability": [
+    {
+      "role": "development-manager",
+      "agent": "development-manager",
+      "unavailable": true,
+      "since": "2026-09-19T12:02:00Z",
+      "reason": "passes-not-completing",
+      "because": [
+        {
+          "reason": "passes-not-completing",
+          "since": "2026-09-19T12:02:00Z",
+          "says": "its last 3 passes each ended without completing, the first at 2026-09-19 03:00 PDT"
+        }
+      ],
+      "says": "the development manager has been unavailable since 2026-09-19 05:02 PDT: its last 3 passes each ended without completing, the first at 2026-09-19 03:00 PDT"
+    },
+    {
+      "role": "architect",
+      "agent": "architect",
+      "unavailable": false,
+      "says": "the architect is available"
+    }
+  ],
   "problems": [
     {
       "cost": {

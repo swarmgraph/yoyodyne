@@ -92,6 +92,7 @@ var longExempt = map[string]string{
 	"batch_pull_request_says":     "one sentence for each target branch, and a project has one or two",
 	"team_branch_update_says":     "one sentence for each target branch, and a project has one or two",
 	"waiting_for_team_merge_says": "one sentence for each target branch, and a project has one or two",
+	"role_availability":           "one entry for each management role and program manager instance the project configures, a handful, and only the unavailable ones are drawn",
 }
 
 // The fixtures the long sample is built from: the busy sample, and the lists
