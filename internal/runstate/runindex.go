@@ -576,7 +576,7 @@ func (s *Store) heldRunIndex() (runIndex, error) {
 // no index to read. A record that will not decode is named as unreadable and
 // reported rather than refusing the index.
 func (s *Store) buildRunIndex() (runIndex, error) {
-	names, err := s.recordNames()
+	names, err := s.listRecordNames()
 	if err != nil {
 		return runIndex{}, err
 	}
@@ -690,6 +690,20 @@ func (s *Store) whatIsLeft(runID string, refused error) unreadableRun {
 // reads the directory's names only, which is what lets a reader notice a
 // record the index does not name without decoding the ones it does.
 func (s *Store) recordNames() ([]string, error) {
+	if s.reading == nil {
+		return s.listRecordNames()
+	}
+	s.reading.namesLock.Lock()
+	defer s.reading.namesLock.Unlock()
+	if !s.reading.namesRead {
+		s.reading.names, s.reading.namesErr = s.listRecordNames()
+		s.reading.namesRead = s.reading.namesErr == nil
+	}
+	return slices.Clone(s.reading.names), s.reading.namesErr
+}
+
+// listRecordNames lists the folder of run records.
+func (s *Store) listRecordNames() ([]string, error) {
 	entries, err := os.ReadDir(s.root)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -729,6 +743,13 @@ func (s *Store) runIndex() (runIndex, error) {
 	}
 	if ok && index.names(names) && !s.anyUnreadableStale(index) {
 		return index, nil
+	}
+	// The listing a reading remembers may be older than a run started since;
+	// the index is brought up to date only against the folder as it stands.
+	if s.reading != nil {
+		if names, err = s.listRecordNames(); err != nil {
+			return runIndex{}, err
+		}
 	}
 	unlock, err := s.lockRunIndex()
 	if err != nil {

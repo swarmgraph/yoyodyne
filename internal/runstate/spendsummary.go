@@ -33,6 +33,7 @@ package runstate
 // between its readings, so the four readers of one status read the file once.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -177,6 +178,21 @@ func (s *SpendStore) readOnLocked(since time.Time) (spendSummary, *spendTail, er
 	held := summary.Version == spendSummaryVersion && !since.Before(summary.Horizon) &&
 		(summary.Bytes == 0 || streamProgress{Bytes: summary.Bytes, Head: summary.Head, Tail: summary.Tail}.holds(file))
 	if !held {
+		// A summary to build from the whole log is built by one process at a
+		// time: the first reading after a new build, or after the summary was
+		// lost, finds none, and every part of the product reads the log at
+		// once then. The one holding the lock builds and writes it; each one
+		// queued behind it reads what it wrote and reads on from there.
+		if unlock, err := s.lockSummaryBuild(); err == nil {
+			defer unlock()
+			var stored spendSummary
+			if readBoundedSummary(s.summaryPath(), &stored) == nil && stored.Version == spendSummaryVersion && !since.Before(stored.Horizon) &&
+				(stored.Bytes == 0 || streamProgress{Bytes: stored.Bytes, Head: stored.Head, Tail: stored.Tail}.holds(file)) {
+				summary, kept.written, held = stored, stored.Bytes, true
+			}
+		}
+	}
+	if !held {
 		summary = spendSummary{Version: spendSummaryVersion, Horizon: horizon}
 		kept.written = -1
 	} else if summary.Horizon.Before(horizon.AddDate(0, 0, -spendSummarySlack)) {
@@ -233,6 +249,24 @@ func (s *SpendStore) readOnLocked(since time.Time) (spendSummary, *spendTail, er
 		}
 	}
 	return summary, tail, nil
+}
+
+// lockSummaryBuild serializes building the summary from the whole log across
+// processes. The lock is dropped by the operating system if its holder dies.
+func (s *SpendStore) lockSummaryBuild() (func(), error) {
+	directory := filepath.Dir(s.summaryPath())
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return nil, fmt.Errorf("create the directory for the spend log summary: %w", err)
+	}
+	lock, err := os.OpenFile(s.summaryPath()+".lock", os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open the spend log summary's lock: %w", err)
+	}
+	if err := lockStateFile(context.Background(), lock); err != nil {
+		lock.Close()
+		return nil, fmt.Errorf("lock the spend log summary: %w", err)
+	}
+	return func() { _ = releaseStateFile(lock) }, nil
 }
 
 // spendTail is a last line with no newline yet: the spend it records, or why

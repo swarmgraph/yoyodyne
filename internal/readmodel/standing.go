@@ -3645,6 +3645,11 @@ func (s Sources) oneRunReading() Sources {
 	if s.Sessions != nil {
 		s.Sessions = &sessionsOnce{Sessions: s.Sessions, holding: s.WatchHolding}
 	}
+	// The epic records are asked of for every member, entry and epic, so the
+	// reading reads each of them once (epicreading.go).
+	if records, ok := s.Epics.(epicRecords); ok && records.reading == nil {
+		s.Epics = records.oneReading()
+	}
 	return s
 }
 
