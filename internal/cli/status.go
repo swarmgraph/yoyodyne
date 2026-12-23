@@ -378,7 +378,14 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// across its builds, so a record the picture and the history both read is
 	// decoded once; and it is begun now, beside the history, because nothing
 	// below it reads what the picture reads.
+	//
+	// This command ends after one reading, so the keeper starts from the saved
+	// copy of ended run records a previous one left, and an ended run whose
+	// file is unchanged is not decoded at all (runstate/savedrunrecords.go).
+	// What it decoded is saved back once the answer has been written.
 	kept := new(readmodel.KeptReadings)
+	_, _ = kept.TakeUpSavedRuns(store)
+	defer func(records *runstate.Store) { _, _ = kept.SaveRuns(records) }(store)
 	store = kept.RememberingRuns(store).OneReading()
 	var standingRead chan readmodel.Standing
 	type documentsReading struct {
@@ -464,7 +471,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// a session is about the queue, and the question it answers — is anything
 	// still choosing work — is the one an operator asks before any question
 	// about a particular run.
-	watched, watchFailure := latestWatch(*configPath)
+	watched, watchFailure := latestWatch(*configPath, kept)
 
 	// Where the harness stands is read only when nothing was named, because the
 	// four lines are about the product: an operator asking about one item is
@@ -481,9 +488,10 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 		read := <-standingRead
 		standing = &read
 		summary = statusSummary(ctx, *configPath, standing, period)
-		// Every run record, read here where the history beside it already reads
-		// them, for the weekly cost figures' count of code changes landed.
-		runs, runsErr := store.Recorded()
+		// The weekly cost figures count code changes landed in their weeks, so
+		// they read only the runs the run index says may have ended inside them
+		// (weeklyCostRuns), never every record.
+		runs, runsErr := weeklyCostRuns(store, time.Now())
 		weekly = statusWeeklyCost(ctx, *configPath, runs, runsErr)
 		due := <-documentsRead
 		documentsDue, documentsDueFailure = due.documents, due.failure
@@ -703,6 +711,25 @@ func statusSummary(ctx context.Context, configPath string, standing *readmodel.S
 // status already read and the same spend log and tracker the dashboard's reading of what the spend
 // accomplished reads them from. A state root that cannot be resolved is said
 // inside the reading rather than costing the status.
+// weeklyCostRuns is the runs the weekly cost figures read at now may count:
+// every run the run index says started or ended since their first week began,
+// is not yet ended, or ended at a moment it does not hold. A run is counted in
+// the week it ended, and a conflict it was handed back for falls before that,
+// so the figures from these runs are the figures from every record
+// (docs/decisions/kept-run-records-are-bounded-by-work-in-flight.md, rule 6).
+// A record among them that will not read fails the reading, as a listing of
+// every record would.
+func weeklyCostRuns(store *runstate.Store, now time.Time) ([]runstate.State, error) {
+	runs, unreadable, err := store.RunsEndedOrStartedSince(readmodel.WeeklyCostFrom(now, nil))
+	if err != nil {
+		return nil, err
+	}
+	if len(unreadable) > 0 {
+		return nil, errors.New(unreadable[0].Says())
+	}
+	return runs, nil
+}
+
 func statusWeeklyCost(ctx context.Context, configPath string, runs []runstate.State, runsErr error) *readmodel.WeeklyCost {
 	roots, err := statusStateRoots(configPath)
 	if err != nil {
@@ -1382,7 +1409,10 @@ func (t unreadableTracker) Ready(context.Context) ([]beads.WorkItem, error) {
 // It resolves its own store for the reason the run records do: reading what a
 // session said needs no repository and no worktree, and a verb reached for when
 // something looks wrong must not refuse over where a checkout happens to sit.
-func latestWatch(configPath string) (*runstate.WatchTransition, string) {
+//
+// The log is read through kept, the keeper the picture of where the harness
+// stands reads it through, so one status call decodes it once.
+func latestWatch(configPath string, kept *readmodel.KeptReadings) (*runstate.WatchTransition, string) {
 	resolved, err := loadConfiguration(configPath)
 	if err != nil {
 		return nil, fmt.Sprintf("what the harness is watching could not be read: %v", err)
@@ -1395,7 +1425,7 @@ func latestWatch(configPath string) (*runstate.WatchTransition, string) {
 	if err != nil {
 		return nil, fmt.Sprintf("what the harness is watching could not be read: %v", err)
 	}
-	sessions, err := store.List()
+	sessions, err := kept.Sessions(store)
 	if err != nil {
 		return nil, fmt.Sprintf("what the harness is watching could not be read: %v", err)
 	}
