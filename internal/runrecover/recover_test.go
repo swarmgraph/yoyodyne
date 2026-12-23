@@ -320,7 +320,8 @@ func TestAContinuationIsRecordedForTheWorkSession(t *testing.T) {
 	}
 }
 
-// The actions stopped-run recovery builds are refused as not yet built, the
+// The actions stopped-run recovery has still to build are refused as not yet
+// built, a repair or re-run of a run still in flight is refused, the
 // release of a run that has ended names why nothing is released, and a role
 // without the grant is refused.
 func TestWhatIsNotBuiltOrNotAllowedIsRefused(t *testing.T) {
@@ -329,7 +330,13 @@ func TestWhatIsNotBuiltOrNotAllowedIsRefused(t *testing.T) {
 	state := h.preserved()
 	observation := h.observe(time.Minute)
 	recoverer := h.recoverer(h.store)
-	for _, action := range []runstate.RecoveryAction{runstate.RecoverRepair, runstate.RecoverRerun, runstate.RecoverGiveBack, runstate.RecoverAsk} {
+	for _, action := range []runstate.RecoveryAction{runstate.RecoverRepair, runstate.RecoverRerun} {
+		request := Request{ID: "dm-in-flight-" + string(action), Run: state.RunID, Observation: observation, ExpectStatus: state.Status, ExpectPhase: state.Phase, Action: action, Reason: "try it"}
+		if result := recoverer.Recover(context.Background(), domain.RoleDevelopmentManager, request); result.Outcome != Refused || result.Refusal != RefusedNotAllowed {
+			t.Errorf("Recover(%s) naming no stop = %+v, want refused: it answers a stop on the list", action, result)
+		}
+	}
+	for _, action := range []runstate.RecoveryAction{runstate.RecoverGiveBack, runstate.RecoverAsk} {
 		request := Request{ID: "dm-" + strings.ReplaceAll(string(action), " ", "-"), Run: state.RunID, Observation: observation, ExpectStatus: state.Status, ExpectPhase: state.Phase, Action: action, Reason: "try it"}
 		if result := recoverer.Recover(context.Background(), domain.RoleDevelopmentManager, request); result.Outcome != Refused || result.Refusal != RefusedNotBuilt || !strings.Contains(result.Says, "yoyodyne-ifd.428.99") {
 			t.Errorf("Recover(%s) = %+v, want refused as not yet built, naming the work that builds it", action, result)

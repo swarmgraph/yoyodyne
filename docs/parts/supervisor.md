@@ -39,7 +39,7 @@ This describes how the supervisor part works now. It was written on December 8, 
 
 The design it builds is [management and supervision](../designs/management-and-supervision.md).
 
-- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. Its status view across the factories, its watch, which tells the operator when one stops or when a factory's list of decisions waiting on him grows, its list of those decisions (`yoyo director waiting`), and its view of every factory's document tree (`yoyo director documents`) are built in `internal/director`, each reaching a factory the one way `reach.go` holds, and the first two pieces of [the one dashboard](../designs/one-dashboard.md), its All factories page, its menu of factories and its Document trees page, drawn from `yoyo director documents --json` (`yoyo director dashboard`), in `internal/machinedash`; the rest is designed and not yet built.
+- [The director](../designs/director.md): the layer above every factory's supervisor on one machine. It shows all the factories in one place, alerts when one stops, lists the decisions waiting on the operator, updates the factories together, and coordinates one change across several products. It acts on a factory only through that factory's own commands. Its status view across the factories, its watch, which tells the operator when one stops or when a factory's list of decisions waiting on him grows, its list of those decisions (`yoyo director waiting`), and its view of every factory's document tree (`yoyo director documents`) are built in `internal/director`, each reaching a factory the one way `reach.go` holds, and so is its asking every factory at once to take up its newest build (`yoyo director update`, through each factory's own `yoyo update`); so are the first two pieces of [the one dashboard](../designs/one-dashboard.md), its All factories page, its menu of factories and its Document trees page, drawn from `yoyo director documents --json` (`yoyo director dashboard`), in `internal/machinedash`; the rest is designed and not yet built.
 
 ## What the part does
 
@@ -47,7 +47,7 @@ Each product has one supervisor: one long-running process, started by `yoyo star
 
 Beyond starting and stopping, it does four things.
 
-- **It moves the parts onto a new build.** It watches the binary the parts are started from. When that file is replaced, it moves each part onto the new build, then re-executes itself into the new build.
+- **It moves the parts onto a new build.** It watches the binary the parts are started from. When that file is replaced, it moves each part onto the new build, then re-executes itself into the new build. `yoyo update` says how far that move has got, from the supervisor's record; it records and stops nothing, because the move needs no asking.
 - **It rebuilds the binary.** In a harness developing itself, the binary is built from the checkout it develops. It is built again when main lands a change under `cmd`, `internal`, `go.mod` or `go.sum`. A change that touches only documents builds nothing.
 - **It runs the maintenance pass.** This is a pass the supervisor takes itself, by default every ten minutes. Each pass is written down with every step it took and every step it skipped, and why.
 - **It notices when the harness has gone quiet.** The stall reading is taken by plain code reading the records, which keeps running whatever else stops.
@@ -98,7 +98,7 @@ Beyond starting and stopping, it does four things.
 
 ## Where its code is
 
-- `internal/supervise`: the supervisor, its restart limits, moving parts onto a new build, rebuilding the binary, stopping earlier copies, why it started, the tracker's server, reading the machine's sleep history on macOS, and what a part whose settings changed under it needs.
+- `internal/supervise`: the supervisor, its restart limits, moving parts onto a new build and saying how far a move has got for `yoyo update` (`update.go`), rebuilding the binary, stopping earlier copies, why it started, the tracker's server, reading the machine's sleep history on macOS, and what a part whose settings changed under it needs.
 - `internal/maintain`: the maintenance pass and its steps.
 - `internal/maintenancejob`: finding and removing the operator's old maintenance job.
 - `internal/launchd`: the macOS launch agent.

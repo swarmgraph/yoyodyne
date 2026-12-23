@@ -69,9 +69,12 @@ func (a RecoveryAction) Known() bool {
 // letting one go loses nothing a repeat could still have been told.
 const MaxRecoveryRequests = 16
 
-// RecoveryOutcome is what a recorded request came to. A request is recorded
-// only when it reaches its write, so a refusal is never one of these: it
-// changed nothing, including this record.
+// RecoveryOutcome is what a recorded request came to. A request a
+// conversation sends is recorded only when it reaches its write, so a refusal
+// of one is never recorded: it changed nothing, including this record. A
+// decision from the list that the harness carries out is recorded before its
+// act and its result after (runrecover's carry.go), so that one is recorded
+// carrying, and then applied or refused.
 type RecoveryOutcome string
 
 const (
@@ -80,6 +83,13 @@ const (
 	// one write; what is not known is only whether the caller was told.
 	RecoveryPending RecoveryOutcome = ""
 	RecoveryApplied RecoveryOutcome = "applied"
+	// RecoveryCarrying is a decision the harness recorded before carrying it
+	// out, whose result is not yet written. One left so by a process that died
+	// is settled from the run's records by the next carry-out of it.
+	RecoveryCarrying RecoveryOutcome = "carrying"
+	// RecoveryRefused is a carried decision whose act was not taken: nothing
+	// changed, so the same decision may be carried again.
+	RecoveryRefused RecoveryOutcome = "refused"
 )
 
 // RecoveryRequest is one run.recover request as the run recorded it.
@@ -98,6 +108,14 @@ type RecoveryRequest struct {
 	RequestedAt time.Time        `json:"requested_at"`
 	Outcome     RecoveryOutcome  `json:"outcome,omitempty"`
 	SettledAt   *time.Time       `json:"settled_at,omitempty"`
+	// Carried says the harness carried this out from a decision on the
+	// development manager's list, rather than a conversation asking. Such an
+	// entry rests on her decision, not on a health observation, so it names
+	// none; By is still her role, because the decision is hers.
+	Carried bool `json:"carried,omitempty"`
+	// Result is what the carried act came to, in a sentence a person reads,
+	// written after the act.
+	Result string `json:"result,omitempty"`
 }
 
 func (r RecoveryRequest) Validate() error {
@@ -111,7 +129,7 @@ func (r RecoveryRequest) Validate() error {
 	if !r.Action.Known() {
 		problems = append(problems, fmt.Errorf("action %q is not one of the recovery actions", r.Action))
 	}
-	if !ValidHealthObservationID(r.Observation) {
+	if !r.Carried && !ValidHealthObservationID(r.Observation) {
 		problems = append(problems, errors.New("observation must name a health observation"))
 	}
 	if !r.By.Valid() {
@@ -128,6 +146,13 @@ func (r RecoveryRequest) Validate() error {
 	case RecoveryApplied:
 		if r.SettledAt == nil {
 			problems = append(problems, errors.New("an applied request records when it was read back"))
+		}
+	case RecoveryCarrying, RecoveryRefused:
+		if !r.Carried {
+			problems = append(problems, fmt.Errorf("only a decision the harness carries out is recorded %s", r.Outcome))
+		}
+		if (r.Outcome == RecoveryRefused) != (r.SettledAt != nil) {
+			problems = append(problems, errors.New("a refused carry-out records when its result was written, and one still carrying does not"))
 		}
 	default:
 		problems = append(problems, fmt.Errorf("outcome %q is not one a recorded request can have", r.Outcome))
@@ -358,4 +383,42 @@ func (s State) validateRecovery() []error {
 		}
 	}
 	return problems
+}
+
+// RecordCarriedRecovery writes the entry of a decision the harness carries out
+// through run.recover onto the run's recorded requests, in place of any earlier
+// entry under its identifier, keeping at most MaxRecoveryRequests with the
+// oldest let go first. It is a narrow update (Store.Update), so it changes no
+// other field of the run: the carry-out records itself before its act and its
+// result after, beside whatever the act itself wrote. Only a carried entry is
+// written this way; a conversation's request is written with its effect.
+type RecordCarriedRecovery struct {
+	Entry RecoveryRequest
+}
+
+func (u RecordCarriedRecovery) apply(state *State) (bool, error) {
+	if !u.Entry.Carried {
+		return false, errors.New("only a decision the harness carries out is recorded by this update")
+	}
+	if err := u.Entry.Validate(); err != nil {
+		return false, err
+	}
+	if existing, found := state.RecoveryRequest(u.Entry.ID); found && existing.Digest == u.Entry.Digest && existing.Outcome == u.Entry.Outcome &&
+		existing.Result == u.Entry.Result && existing.RequestedAt.Equal(u.Entry.RequestedAt) {
+		return false, nil
+	}
+	requests := make([]RecoveryRequest, 0, len(state.RecoveryRequests)+1)
+	for _, request := range state.RecoveryRequests {
+		if request.ID != u.Entry.ID {
+			requests = append(requests, request)
+		}
+	}
+	if len(requests) >= MaxRecoveryRequests {
+		requests = requests[len(requests)-MaxRecoveryRequests+1:]
+	}
+	state.RecoveryRequests = append(requests, u.Entry)
+	if u.Entry.RequestedAt.After(state.UpdatedAt) {
+		state.UpdatedAt = u.Entry.RequestedAt
+	}
+	return true, nil
 }

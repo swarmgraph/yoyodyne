@@ -41,6 +41,7 @@ func commandHelp() string {
 		printWorkUsage,
 		printStartUsage,
 		printStopUsage,
+		printUpdateUsage,
 		printTriageUsage,
 		printStatusUsage,
 		printPauseUsage,
