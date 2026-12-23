@@ -198,8 +198,9 @@ type Delivery struct {
 	// class of message that is about the harness itself being degraded rather than
 	// about any work, because a channel is a place somebody chooses to look and a
 	// degraded harness is exactly what they will not think to look for. It is also
-	// set on the question about an open item outside a named epic that could block
-	// a member, which the design has said to them once, as information.
+	// set on a question about an epic's scope that a step waits on his answer to
+	// (waitsOnTheOperator), and never on one that starts nothing and holds nothing
+	// up.
 	//
 	// It names nobody. Who the operators are is the surface's — the same member
 	// ids a reply is authorized against — and a feed that named them would be a
@@ -560,23 +561,24 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	if err != nil {
 		return Batch{}, err
 	}
-	// The question about an open item outside a named epic that could block a
-	// member is said to the operators directly as well, once, as information: it
-	// names the add only he can make (docs/designs/epic-mode-design.md, section 5,
-	// "An item outside the epic that could block a member").
-	// So is the one question the harness puts to the operator about a piece of a
-	// named epic once the Lead Product Manager's answer named him ("What records
-	// the answer on scope", point 6), and the one it puts to him about a finding
-	// admitted naming an epic that did not join ("A finding admitted while epic
-	// mode is on", point 6), and the one it puts to him about a document epic
-	// mode keeps waiting (docs/designs/design-document-upkeep.md, section 7).
+	// A question about an epic's scope reaches the operators directly only where
+	// a step waits on his answer (waitsOnTheOperator); the rest stay in their
+	// thread and on the lists his assistant reads.
 	for at := range reported {
-		if runID := reported[at].Notification.Event.Refs.RunID; strings.HasPrefix(runID, report.OutsideEpicBlockerRun) || strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) ||
-			strings.HasPrefix(runID, report.FindingOperatorQuestionRun) || strings.HasPrefix(runID, report.HeldDocumentQuestionRun) {
+		if waitsOnTheOperator(reported[at].Notification.Event.Refs.RunID) {
 			reported[at].Direct = true
 		}
 	}
 	batch.Deliveries = append(batch.Deliveries, reported...)
+
+	// What became of each question about an epic's scope is said in the thread
+	// the question was said in, after it, so the thread does not go on reading
+	// as though the question still waits.
+	answered, err := f.answeredDeliveries(cursors.Streams[answeredStream], filed, since, batch.Streams)
+	if err != nil {
+		return Batch{}, err
+	}
+	batch.Deliveries = append(batch.Deliveries, answered...)
 
 	// What in the pile needs the operator's own hand, from the same reading of
 	// the reports the stream above was read from and from what became of them.

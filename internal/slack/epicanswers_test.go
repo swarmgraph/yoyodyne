@@ -1,0 +1,151 @@
+package slack
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/notify"
+	"github.com/mason-bryant/yoyodyne/internal/report"
+)
+
+// recordedEpics is a record of named epics holding what a test put in it.
+type recordedEpics struct{ record epicscope.Record }
+
+func (r *recordedEpics) Named() (epicscope.Record, error) { return r.record, nil }
+
+func (h *testHarness) fileQuestion(t *testing.T, id, runID, item string, at time.Time) {
+	t.Helper()
+	if err := h.reports.Append(report.Report{
+		SchemaVersion: report.SchemaVersion, ID: id, Role: report.HarnessReporter, RunID: runID,
+		WorkItemID: item, DuringEpic: "yoyodyne-ep", ProductID: "yoyodyne", RepositoryID: "yoyodyne",
+		Severity: report.SeverityWarning, For: domain.RoleProductManager,
+		Message: "A question for the operator about the scope of epic yoyodyne-ep", RecordedAt: at,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A question that starts nothing and holds nothing up is kept out of the
+// operator's direct messages, and one a step waits on his answer to still
+// reaches him.
+func TestOnlyAnEpicQuestionAStepWaitsOnIsSaidToTheOperatorDirectly(t *testing.T) {
+	t.Parallel()
+
+	harness := newTestHarness(t, time.Time{})
+	harness.feed.Epics = &recordedEpics{record: epicscope.Record{Mode: epicscope.ModeEpic}}
+	finding, blocker, piece := "report-0123456789abcdef0123456789abcd01", "report-0123456789abcdef0123456789abcd02", "report-0123456789abcdef0123456789abcd03"
+	harness.fileQuestion(t, finding, report.FindingOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-qde68", moment)
+	harness.fileQuestion(t, blocker, report.OutsideEpicBlockerRun+"yoyodyne-ep", "yoyodyne-outside", moment)
+	harness.fileQuestion(t, piece, report.ScopeOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-ep.1", moment)
+
+	batch, err := harness.feed.Poll(context.Background(), harness.start())
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	direct := map[string]bool{}
+	for _, delivery := range batch.Deliveries {
+		if delivery.Posts() && delivery.Notification.Event.Kind == notify.KindReportFiled {
+			direct[delivery.Notification.Event.Refs.WorkItemID] = delivery.Direct
+		}
+	}
+	want := map[string]bool{"yoyodyne-qde68": false, "yoyodyne-outside": false, "yoyodyne-ep.1": true}
+	if len(direct) != len(want) {
+		t.Fatalf("said = %v, want each question in its thread: %v", direct, want)
+	}
+	for item, said := range want {
+		if direct[item] != said {
+			t.Fatalf("the question about %s said directly = %v, want %v (all: %v)", item, direct[item], said, direct)
+		}
+	}
+}
+
+// Once a question is answered its thread says so, with the answer and who gave
+// it, once.
+func TestAnAnsweredEpicQuestionSaysSoInItsThread(t *testing.T) {
+	t.Parallel()
+
+	harness := newTestHarness(t, time.Time{})
+	epics := &recordedEpics{record: epicscope.Record{Mode: epicscope.ModeEpic}}
+	harness.feed.Epics = epics
+	finding, blocker := "report-0123456789abcdef0123456789abcd11", "report-0123456789abcdef0123456789abcd12"
+	harness.fileQuestion(t, finding, report.FindingOperatorQuestionRun+"yoyodyne-ep", "yoyodyne-qde68", moment)
+	harness.fileQuestion(t, blocker, report.OutsideEpicBlockerRun+"yoyodyne-ep", "yoyodyne-outside", moment)
+
+	cursors := harness.start()
+	first, err := harness.feed.Poll(context.Background(), cursors)
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	if said := answersSaid(first); len(said) != 0 {
+		t.Fatalf("answers said before any was given: %v", said)
+	}
+	cursors = advanceAll(cursors, first)
+
+	epics.record.Epics = []epicscope.Epic{{
+		WorkItemID: "yoyodyne-ep", NamedAt: moment.Add(-time.Hour), Description: "stopped-run recovery",
+		Removed: []epicscope.Removal{{WorkItemID: "yoyodyne-qde68", RemovedAt: moment.Add(time.Minute), Words: "a separate piece of work", KeptOut: true}},
+	}}
+	harness.handleFor(t, blocker, "asked the development manager to rewrite the member so it no longer needs it", false, "", moment.Add(2*time.Minute))
+
+	second, err := harness.feed.Poll(context.Background(), cursors)
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	said := answersSaid(second)
+	if len(said) != 2 {
+		t.Fatalf("answers said = %v, want one for each question", said)
+	}
+	kept := said["yoyodyne-qde68"]
+	for _, want := range []string{"keep it out of the epic", `"a separate piece of work"`, "by the operator", "his assistant"} {
+		if !strings.Contains(kept.Notification.Event.Text, want) {
+			t.Fatalf("the answer about the finding says %q, want %q in it", kept.Notification.Event.Text, want)
+		}
+	}
+	handled := said["yoyodyne-outside"]
+	for _, want := range []string{"by the Lead Product Manager", "rewrite the member"} {
+		if !strings.Contains(handled.Notification.Event.Text, want) {
+			t.Fatalf("the answer about the item outside says %q, want %q in it", handled.Notification.Event.Text, want)
+		}
+	}
+	for item, delivery := range said {
+		if delivery.Direct || delivery.Tag {
+			t.Fatalf("the answer about %s is said to the operator directly", item)
+		}
+		if delivery.Notification.Reach() != notify.ReachThread || delivery.Notification.Topic.Kind != notify.TopicWorkItem {
+			t.Fatalf("the answer about %s reaches %s on %v, want the item's thread", item, delivery.Notification.Reach(), delivery.Notification.Topic)
+		}
+	}
+
+	third, err := harness.feed.Poll(context.Background(), advanceAll(cursors, second))
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	if again := answersSaid(third); len(again) != 0 {
+		t.Fatalf("answers said again: %v", again)
+	}
+}
+
+func answersSaid(batch Batch) map[string]Delivery {
+	said := map[string]Delivery{}
+	for _, delivery := range batch.Deliveries {
+		if delivery.Posts() && delivery.Notification.Event.Kind == notify.KindQuestionAnswered {
+			said[delivery.Notification.Event.Refs.WorkItemID] = delivery
+		}
+	}
+	return said
+}
+
+func advanceAll(cursors Cursors, batch Batch) Cursors {
+	next := Cursors{SchemaVersion: cursors.SchemaVersion, Since: cursors.Since, Streams: map[string]Cursor{}}
+	for stream, cursor := range cursors.Streams {
+		next.Streams[stream] = cursor
+	}
+	for _, delivery := range batch.Deliveries {
+		next.Streams[delivery.Stream] = delivery.Cursor
+	}
+	return next
+}

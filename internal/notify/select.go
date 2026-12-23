@@ -489,6 +489,43 @@ func FromReport(reported report.Report) (Notification, error) {
 	}, nil
 }
 
+// QuestionAnswer is what became of one question the harness filed about an
+// epic's scope: the report that asked it, and the answer in the words a person
+// reads, naming who gave it and when.
+type QuestionAnswer struct {
+	// Question is the report that asked it; its item is the thread the answer
+	// is said in.
+	Question report.Report
+	// Says is the answer and who gave it.
+	Says string
+	// At is when the answer was recorded.
+	At time.Time
+}
+
+// FromQuestionAnswered says, in the thread its question was said in, that a
+// question the harness filed has been answered. It is the harness's account,
+// because the answer is a record the harness read rather than any persona's
+// work, and a note, because it asks nothing of anybody.
+func FromQuestionAnswered(answer QuestionAnswer) (Notification, error) {
+	topic, err := topicForItem(answer.Question.WorkItemID)
+	if err != nil {
+		return Notification{}, fmt.Errorf("address the answer to report %s: %w", answer.Question.ID, err)
+	}
+	if strings.TrimSpace(answer.Says) == "" {
+		return Notification{}, fmt.Errorf("the answer to report %s says nothing", answer.Question.ID)
+	}
+	return Notification{
+		Topic: topic,
+		Event: Event{
+			Kind:     KindQuestionAnswered,
+			At:       answer.At,
+			Severity: report.SeverityNote,
+			Refs:     Refs{RunID: answer.Question.RunID, WorkItemID: answer.Question.WorkItemID},
+			Text:     answer.Says,
+		},
+	}, nil
+}
+
 // FromUsageLimit says that a provider refused the harness for want of capacity
 // somewhere that is not a run. A run says the same thing by parking, and this is
 // how every other process says it: the conversation turn or the review that was

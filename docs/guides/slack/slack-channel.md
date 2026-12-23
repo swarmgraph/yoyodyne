@@ -151,6 +151,10 @@ Into the work item's thread, as they happen:
   preserved, work removed, or no artifacts recorded — because the attempt being
   over says nothing about whether the work is
 - every report an agent filed against that item, as the agent wrote it
+- a question the harness filed about whether that item belongs in an epic, or
+  about it holding up a member of one from outside, being answered: the answer,
+  any words given with it, who gave it and when, as a note, so the thread no
+  longer reads as though the question waits
 - every change an agent proposed to a document it does not own, with the
   argument it made for it
 - the item having sat claimed with nothing working on it until the harness gave

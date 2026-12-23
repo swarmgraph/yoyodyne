@@ -193,6 +193,9 @@ var reaches = map[Kind]Reach{
 	// A question's receipt is the same shape: addressed by name to whoever asked,
 	// in the thread they asked in, with the answer following it there.
 	KindQuestionHeard: ReachThread,
+	// An answer to a question said in a thread is said in the same thread: it
+	// closes that question, and asks nothing of anybody.
+	KindQuestionAnswered: ReachThread,
 	// The operator's two switches, which are about the whole line and are his own
 	// to lift.
 	KindIntakeHeld:     ReachChannel,

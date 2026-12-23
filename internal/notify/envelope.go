@@ -227,6 +227,12 @@ const (
 	// meantime, and it is its own kind rather than a refusal because nothing was
 	// refused: the question was heard, and the answer is on its way.
 	KindQuestionHeard Kind = "question.heard"
+	// A question the harness put to the operator about an epic's scope, or to the
+	// Lead Product Manager about an item outside an epic that could hold up a
+	// member, has been answered. It is said in the thread the question was said
+	// in, with the answer and who gave it, so a reader of the thread is not left
+	// thinking the question still waits.
+	KindQuestionAnswered Kind = "question.answered"
 	// The operator's two switches. They are about the whole line rather than any
 	// one item, which is why they are addressed to the product rather than
 	// buried in a thread that would misfile them.
@@ -494,6 +500,7 @@ func Kinds() []Kind {
 		KindDirectiveRefused,
 		KindDirectiveWithdrawn,
 		KindQuestionHeard,
+		KindQuestionAnswered,
 		KindIntakeHeld,
 		KindIntakeReleased,
 		KindIntakeEscalated,
@@ -542,7 +549,7 @@ func (k Kind) Valid() bool {
 		KindModelSubstituted,
 		KindReportFiled, KindProposalRaised, KindAmendmentDecided, KindExchangeTurn, KindExchangeClosed,
 		KindDirectiveRecorded, KindDirectiveResolved, KindDirectiveCarriedOut, KindDirectiveRefused,
-		KindDirectiveWithdrawn, KindQuestionHeard,
+		KindDirectiveWithdrawn, KindQuestionHeard, KindQuestionAnswered,
 		KindIntakeHeld, KindIntakeReleased, KindIntakeEscalated, KindHoldPlaced, KindHoldLifted, KindOperatorAction,
 		KindInterventionRecorded,
 		KindWatchStarted, KindWatchIdle, KindWatchBraked, KindWatchBlocked, KindWatchResumed, KindWatchStopped,
