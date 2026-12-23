@@ -526,8 +526,8 @@ type SessionState struct {
 	// that wait. It is beside the state rather than a state because draining is
 	// about the runs the session hosts and not about what it is otherwise doing:
 	// a draining session polls, pulls into free seats, and fires its recurring
-	// tasks exactly as it did, and each of those lines is owed the drain beside
-	// it.
+	// tasks as it did until its bound is less than one poll away, and each of
+	// those lines is owed the drain beside it.
 	Draining *runstate.WatchDrain
 }
 
@@ -1751,6 +1751,65 @@ type ScheduleDrain struct {
 	// otherwise indistinguishable from one it found nothing for.
 	Skipped int    `json:"skipped,omitempty"`
 	Problem string `json:"problem,omitempty"`
+	// PassesHeld reports the session having stopped starting recurring passes
+	// because the bound was too close, or past, for one to finish before the
+	// restart (redeployDrain.declinesPasses); the session that comes back takes
+	// any that fell due. PassesStopped names the recurring passes still taking their turns
+	// when the session stopped them for the restart; each is taken again first
+	// by the session that comes back.
+	PassesHeld    bool     `json:"passes_held,omitempty"`
+	PassesStopped []string `json:"passes_stopped,omitempty"`
+	// Promotions names the work items whose runs were at their promotion past
+	// the bound, and Documents those of the document landing runs the session
+	// hosted then; PassDocuments is the most document landing runs its
+	// recurring passes had going at one look past the bound. The restart waits
+	// for each of them to end, because none is stopped part-way.
+	Promotions    []string `json:"promotions,omitempty"`
+	Documents     []string `json:"documents,omitempty"`
+	PassDocuments int      `json:"pass_documents,omitempty"`
+	// RestartedAt is when the session restarted, so a restart that came after
+	// its bound can say how long after and why (LateSays).
+	RestartedAt time.Time `json:"restarted_at,omitzero"`
+}
+
+// LateSays is why a restart came after its bound ran out, in plain words, and
+// empty for one that came inside it: how long after, and each thing the
+// session waited for on purpose past the bound. Where nothing it waits for on
+// purpose was recorded, it says so, because then the time past the bound is
+// not the restart's ordinary timing and somebody should look at it.
+func (d ScheduleDrain) LateSays() string {
+	if d.RestartedAt.IsZero() || d.Bound <= 0 {
+		return ""
+	}
+	end := d.Since.Add(d.Bound)
+	late := d.RestartedAt.Sub(end).Round(time.Second)
+	if late < time.Second {
+		return ""
+	}
+	said := fmt.Sprintf("the restart came at %s, %s after its limit of %s ran out at %s", runstate.LocalStamp(d.RestartedAt), late, d.Bound, runstate.LocalStamp(end))
+	var waits []string
+	if len(d.Promotions) > 0 {
+		waits = append(waits, fmt.Sprintf("%d run(s) at their promotion, which is never stopped part-way: %s", len(d.Promotions), strings.Join(d.Promotions, ", ")))
+	}
+	if documents := len(d.Documents) + d.PassDocuments; documents > 0 {
+		waits = append(waits, fmt.Sprintf("%d document landing run(s), which are never stopped part-way", documents))
+	}
+	if len(d.QueueChecksWaited) > 0 {
+		waits = append(waits, fmt.Sprintf("the running checks of the merge queue candidate for %s, which are never cut off", strings.Join(d.QueueChecksWaited, ", ")))
+	}
+	if len(d.ChecksWaited) > 0 {
+		waits = append(waits, fmt.Sprintf("a check already running in %d run(s), so it was not started over on the new build: %s", len(d.ChecksWaited), strings.Join(d.ChecksWaited, ", ")))
+	}
+	if len(d.PassesStopped) > 0 {
+		waits = append(waits, fmt.Sprintf("%d recurring pass(es) to record that the restart stopped them: %s", len(d.PassesStopped), strings.Join(d.PassesStopped, ", ")))
+	}
+	if len(d.Stopped) > 0 {
+		waits = append(waits, fmt.Sprintf("%d stopped run(s) to record where they got to", len(d.Stopped)))
+	}
+	if len(waits) == 0 {
+		return said + ", and nothing the session waits for on purpose was recorded as holding it, so the delay is not the restart's ordinary timing: the session was busy with other work between its looks at the limit, or there is a fault, and it is worth looking into"
+	}
+	return said + ", because it waited for " + strings.Join(waits, "; and for ")
 }
 
 // Chosen is how many runs this pass chose and began, which is what a `--limit`
@@ -2101,6 +2160,37 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	var pullRecurring ScheduleRecurringConcurrent
 	var firingsChecked time.Time
 	waitsSaid := ""
+	// pullPoll is the poll interval the latest pull read, which the drain's test
+	// for starting a recurring pass is made against (passesHeld), and passesHeldSaid
+	// whether the session has said yet that it holds passes back for the restart.
+	var pullPoll time.Duration
+	passesHeldSaid := false
+	// passesHeld reports a session draining to restart that starts no new
+	// recurring pass now: one that hosts no run, so the restart is not put off by
+	// one, which is work held back for the move; or one whose bound is too close
+	// or past for a pass started now to finish before it
+	// (redeployDrain.declinesPasses), which is said once. The second is not
+	// counted as work held back, because nothing here knows whether any pass was
+	// due, and a move is reckoned from the first moment it held work back.
+	passesHeld := func() bool {
+		if !drain.active {
+			return false
+		}
+		if running == 0 {
+			drain.paused(s.now())
+			return true
+		}
+		boundIn, declined := drain.declinesPasses(pullPoll, s.now())
+		if !declined {
+			return false
+		}
+		schedule.Drain.PassesHeld = true
+		if !passesHeldSaid {
+			passesHeldSaid = true
+			session.note(passesHeldSays(boundIn, drain.boundReached || !s.now().Before(drain.deadline())), running)
+		}
+		return true
+	}
 	fireBeside := func() {
 		firingsChecked = s.now()
 		cadence.hold(s.startFirings(ctx, &schedule, pullRecurring, firings, &cadence))
@@ -2112,9 +2202,9 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 			return
 		}
 		s.collectFirings(&schedule, firings, &cadence, false)
-		// A session draining to restart that hosts no run starts no new firing,
-		// as at the pull's own firing.
-		if drain.active && running == 0 {
+		// A session draining to restart starts a new firing only where it could
+		// expect to finish before the restart, as at the pull's own firing.
+		if passesHeld() {
 			return
 		}
 		fireBeside()
@@ -2784,7 +2874,7 @@ pulling:
 			}
 			if running == 0 && drain.expired(s.now()) && publications.active() == 0 {
 				drain.paused(s.now())
-				firings.cancel(RedeployDrain{At: s.now(), Bound: drain.limit, SessionID: s.SessionID})
+				stopPassesForRestart(&schedule, firings, RedeployDrain{At: s.now(), Bound: drain.limit, Since: drain.since, SessionID: s.SessionID})
 				// A merge queue pass in its candidate's checks is let finish them
 				// rather than having every check in the stage run again on the new
 				// build; every other pass is stopped (queueCheckStages).
@@ -2801,8 +2891,10 @@ pulling:
 			// A document landing run is the third, waited for at any step. A stage
 			// that has just ended gets a brief grace to record its verdict — see
 			// stopHosted. Every such wait is the session's ordinary loop,
-			// not a silence: the pull below is still opened, its recurring tasks
-			// still fire on their cadence, and only new starts are declined. A
+			// not a silence: the pull below is still opened, and its recurring
+			// tasks fire on their cadence while the restart waits on a promotion,
+			// a document landing or a merge queue check, which nothing started
+			// then can make longer (passesHeld); only new starts are declined. A
 			// forge outage can hold a promotion for hours, and a session that
 			// stopped everything to wait on it would be the 07:35Z silence again
 			// with a different run at the bottom of it.
@@ -2886,6 +2978,7 @@ pulling:
 		brake, summons, cooldown, cycleBound = pull.Brake, pull.Summons, pull.BrakeCooldown, pull.BrakeEscalationCycles
 		runs = pull.Runs
 		poll = pull.Poll
+		pullPoll = pull.Poll
 		// Before anything counts the slots, every run counting against them with
 		// no live worker behind it lets its slot go. It is the first thing each
 		// pull does, so it is also the first thing a scheduler does as it starts:
@@ -2943,17 +3036,19 @@ pulling:
 		// and none holds the pull — the queue below is read and started from
 		// while they run. A schedule that cannot is fired in place, one firing
 		// per pass, as it always was. A session draining to restart that hosts
-		// no run starts no new firing, so the restart is not put off by one.
+		// no run starts no new firing, so the restart is not put off by one, and
+		// one that hosts runs starts a firing only on the test developer work is
+		// held to: not with the bound less than one poll away, nor past it unless
+		// the restart is waiting on something it cannot stop (passesHeld). A pass
+		// started then would only be cut off part-way and taken again.
 		s.missed(ctx, &schedule, pull, &cadence)
 		pullRecurring = nil
 		if concurrent, beside := pull.Recurring.(ScheduleRecurringConcurrent); beside {
 			pullRecurring = concurrent
-			if !drain.active || running > 0 {
+			if !passesHeld() {
 				fireBeside()
-			} else {
-				drain.paused(s.now())
 			}
-		} else {
+		} else if !passesHeld() {
 			cadence.hold(s.fire(session.passing(ctx), &schedule, pull))
 		}
 		// The merge queues are worked here for the reason the schedule is fired
@@ -4901,7 +4996,7 @@ collecting:
 	// step fails on the cancellation, and that failure says nothing about the
 	// queue.
 	if schedule.Stopped == ScheduleRedeployed && drain.boundReached {
-		firings.cancel(RedeployDrain{At: s.now(), Bound: drain.limit, SessionID: s.SessionID})
+		stopPassesForRestart(&schedule, firings, RedeployDrain{At: s.now(), Bound: drain.limit, Since: drain.since, SessionID: s.SessionID})
 		queuePasses.checks.close()
 		s.endQueuePasses(&schedule, queuePasses, s.queueGrace())
 	}
@@ -4917,6 +5012,9 @@ collecting:
 	// landing run it started; that run is never cut off for a restart.
 	collectDocumentOffers(&schedule, offers, true)
 	drain.stop()
+	if schedule.Stopped == ScheduleRedeployed && schedule.Drain != nil {
+		schedule.Drain.RestartedAt = s.now()
+	}
 	// The last line, and whether it is an ending. A session stopping to be
 	// restarted into the build deployed over it is waiting on nothing and nobody,
 	// and a reader told otherwise is being handed the chore this exists to end.
@@ -4952,9 +5050,13 @@ func stopping(schedule Schedule) string {
 		case len(schedule.Drain.Stopped) > 0:
 			said = fmt.Sprintf("%s; the drain bound of %s ran out with %d run(s) still going, which were stopped and preserved for the session that comes back: %s",
 				said, schedule.Drain.Bound, len(schedule.Drain.Stopped), strings.Join(schedule.Drain.Stopped, ", "))
-		case len(schedule.Drain.Landings) == 0 && len(schedule.Drain.ChecksWaited) == 0 && len(schedule.Drain.QueueChecksWaited) == 0:
-			return fmt.Sprintf("%s; the drain bound of %s ran out with only a run at its promotion still going, which was waited out rather than stopped",
+		case len(schedule.Drain.Landings) == 0 && len(schedule.Drain.ChecksWaited) == 0 && len(schedule.Drain.QueueChecksWaited) == 0 && len(schedule.Drain.PassesStopped) == 0:
+			said = fmt.Sprintf("%s; the drain bound of %s ran out with only a run at its promotion still going, which was waited out rather than stopped",
 				said, schedule.Drain.Bound)
+			if late := schedule.Drain.LateSays(); late != "" {
+				said += "; " + late
+			}
+			return said
 		default:
 			said = fmt.Sprintf("%s; the drain bound of %s ran out", said, schedule.Drain.Bound)
 		}
@@ -4977,6 +5079,13 @@ func stopping(schedule Schedule) string {
 		if len(schedule.Drain.Unreported) > 0 {
 			said += fmt.Sprintf("; %d stopped run(s) had not reported back in the time a stop takes to record and were not waited for, so the session that comes back reads what each one's own record says: %s",
 				len(schedule.Drain.Unreported), strings.Join(schedule.Drain.Unreported, ", "))
+		}
+		if len(schedule.Drain.PassesStopped) > 0 {
+			said += fmt.Sprintf("; %d recurring pass(es) were stopped part-way and are taken again first by the session that comes back: %s",
+				len(schedule.Drain.PassesStopped), strings.Join(schedule.Drain.PassesStopped, ", "))
+		}
+		if late := schedule.Drain.LateSays(); late != "" {
+			said += "; " + late
 		}
 		return said
 	}
@@ -8375,6 +8484,48 @@ func (d redeployDrain) declinesDeveloperStarts(poll time.Duration, now time.Time
 	return d.declinesStarts(poll, now)
 }
 
+// declinesPasses reports a session draining to restart that starts no new
+// recurring pass, and how far off the bound is. It is the test developer work
+// is held to (declinesDeveloperStarts): a pass started with the bound less
+// than one poll away, or past it, would only be cut off part-way by the
+// restart and have to be taken again on the new build. Past the bound it
+// declines nothing while the restart waits on a promotion, a document landing
+// or a merge queue candidate's check, because the restart is not coming at the
+// next look whatever is started.
+func (d redeployDrain) declinesPasses(poll time.Duration, now time.Time) (time.Duration, bool) {
+	if !d.active {
+		return 0, false
+	}
+	return d.declinesDeveloperStarts(poll, now)
+}
+
+// stopPassesForRestart stops every recurring pass a session restarting past its
+// drain bound still has taking its turns, and names each on the restart's
+// record, so what held the restart past its limit can be read off it
+// (ScheduleDrain.LateSays). Each pass records its own stop as it ends
+// (Trigger.run).
+func stopPassesForRestart(schedule *Schedule, firings *recurringFirings, stop RedeployDrain) {
+	if schedule.Drain != nil {
+		for _, task := range firings.passes() {
+			if !slices.Contains(schedule.Drain.PassesStopped, task) {
+				schedule.Drain.PassesStopped = append(schedule.Drain.PassesStopped, task)
+			}
+		}
+		slices.Sort(schedule.Drain.PassesStopped)
+	}
+	firings.cancel(stop)
+}
+
+// passesHeldSays is what a session says the first time it holds a recurring
+// pass back for the restart.
+func passesHeldSays(boundIn time.Duration, reached bool) string {
+	if reached {
+		return "no new recurring pass is started: the limit for the restart onto the new build has run out, so a pass started now would only be cut off part-way; the session that comes back takes every pass that falls due meanwhile"
+	}
+	return fmt.Sprintf("no new recurring pass is started: the limit for the restart onto the new build runs out within %s, sooner than the next poll, so a pass started now would only be cut off part-way; the session that comes back takes every pass that falls due meanwhile",
+		max(boundIn, time.Second).Round(time.Second))
+}
+
 // stepDownSays is what a pull declining starts for the move says of a
 // decision it leaves standing.
 func (d redeployDrain) stepDownSays() string {
@@ -8596,6 +8747,7 @@ func (s Scheduler) stopGrace() time.Duration {
 func (s Scheduler) stopHosted(schedule *Schedule, drain *redeployDrain, hosted map[int]context.CancelCauseFunc, landings *hostedLandings, mine map[string]int, runs ScheduleRuns, passPublishing int, queueChecking bool) int {
 	drain.reached()
 	schedule.Drain.BoundReached = true
+	schedule.Drain.PassDocuments = max(schedule.Drain.PassDocuments, passPublishing)
 	drain.keptGoing, drain.unready = 0, 0
 	if runs == nil {
 		return 0
@@ -8652,10 +8804,16 @@ func (s Scheduler) stopHosted(schedule *Schedule, drain *redeployDrain, hosted m
 		// that never landed.
 		if state.HarnessAuthored() {
 			drain.publishing++
+			if !slices.Contains(schedule.Drain.Documents, id) {
+				schedule.Drain.Documents = append(schedule.Drain.Documents, id)
+			}
 			continue
 		}
 		if atPromotion(state) {
 			promoting++
+			if !slices.Contains(schedule.Drain.Promotions, id) {
+				schedule.Drain.Promotions = append(schedule.Drain.Promotions, id)
+			}
 			continue
 		}
 		switch state.Phase {
@@ -8697,6 +8855,8 @@ func (s Scheduler) stopHosted(schedule *Schedule, drain *redeployDrain, hosted m
 	slices.Sort(schedule.Drain.Stopped)
 	slices.Sort(schedule.Drain.Landings)
 	slices.Sort(schedule.Drain.ChecksWaited)
+	slices.Sort(schedule.Drain.Promotions)
+	slices.Sort(schedule.Drain.Documents)
 	drain.unready = unstopped
 	drain.stopping = 0
 	for _, index := range mine {
@@ -10294,6 +10454,16 @@ func (s Schedule) Render() string {
 		}
 		if s.Drain.Skipped > 0 {
 			fmt.Fprintf(&rendered, "%d poll(s) pulled nothing into a free seat because the bound was less than one poll away\n", s.Drain.Skipped)
+		}
+		if s.Drain.PassesHeld {
+			rendered.WriteString("no new recurring pass was started once the bound was less than one poll away, because one would only have been cut off part-way; any that fell due are left for the session that comes back\n")
+		}
+		if len(s.Drain.PassesStopped) > 0 {
+			fmt.Fprintf(&rendered, "%d recurring pass(es) were stopped part-way for the restart and are taken again first by the session that comes back: %s\n",
+				len(s.Drain.PassesStopped), strings.Join(s.Drain.PassesStopped, ", "))
+		}
+		if late := s.Drain.LateSays(); late != "" {
+			fmt.Fprintf(&rendered, "%s\n", late)
 		}
 		if s.Drain.Problem != "" {
 			fmt.Fprintf(&rendered, "%s\n", s.Drain.Problem)
