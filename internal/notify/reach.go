@@ -360,6 +360,12 @@ func reachOf(topic Topic, event Event) Reach {
 	if event.Kind == KindBlockerRecorded && event.Severity == report.SeverityNote {
 		reach = ReachThread
 	}
+	// A question the harness marked for the operators that has a thread of its
+	// own waits on him, so it is shown at the channel level as well; what is
+	// said under it afterwards, such as its answer, stays in the thread.
+	if topic.Kind == TopicQuestion && event.Kind == KindReportFiled {
+		return ReachChannel
+	}
 	if reach == ReachThread && topic.Kind == TopicProduct {
 		// The digest is the exemption, and it says the channel rather than the
 		// thread it asked for: a message addressed to the product is posted

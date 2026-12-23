@@ -1273,6 +1273,12 @@ func icon(avatar string) (emoji, url string) {
 // identifier alone, exactly as every thread was before titles were carried.
 func header(topic notify.Topic) string {
 	named := label(topic)
+	// A question that names no work item is headed in words: no reply in its
+	// thread is read against its identifier, so the identifier would be one more
+	// thing for a reader to resolve.
+	if topic.Kind == notify.TopicQuestion {
+		named = "A question for the operator"
+	}
 	if topic.Title == "" {
 		return named
 	}
@@ -1286,6 +1292,8 @@ func label(topic notify.Topic) string {
 	switch topic.Kind {
 	case notify.TopicExchange:
 		return "exchange " + topic.ID
+	case notify.TopicQuestion:
+		return "the question in " + topic.ID
 	case notify.TopicProduct:
 		return "this product"
 	default:

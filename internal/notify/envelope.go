@@ -563,14 +563,21 @@ func (k Kind) Valid() bool {
 	}
 }
 
-// TopicKind is what a thread is about. The three are the whole set: an item of
-// work, an ask exchange that concerns no item, and the product line itself.
+// TopicKind is what a thread is about. The four are the whole set: an item of
+// work, an ask exchange that concerns no item, a question the harness put to the
+// operator that concerns no item, and the product line itself.
 type TopicKind string
 
 const (
 	TopicWorkItem TopicKind = "work-item"
 	TopicExchange TopicKind = "exchange"
 	TopicProduct  TopicKind = "product"
+	// TopicQuestion is one report the harness marked to be sent to the operators
+	// directly that names no work item, keyed by the report. It has a thread of
+	// its own so the question is posted rather than kept to the record, and so
+	// its answer can be said under it (docs/designs/design-document-upkeep.md,
+	// section 7, "Where the question appears").
+	TopicQuestion TopicKind = "question"
 )
 
 // MaxTopicIDBytes bounds the identifier half of a topic key. A key is a map key
@@ -617,6 +624,13 @@ func WorkItem(id string) (Topic, error) {
 // exchange that does concern one belongs in that item's thread instead.
 func Exchange(id string) (Topic, error) {
 	topic := Topic{Kind: TopicExchange, ID: strings.TrimSpace(id)}
+	return topic, topic.Validate()
+}
+
+// Question addresses a topic to one report the harness marked to be sent to the
+// operators directly that names no work item.
+func Question(reportID string) (Topic, error) {
+	topic := Topic{Kind: TopicQuestion, ID: strings.TrimSpace(reportID)}
 	return topic, topic.Validate()
 }
 
@@ -696,7 +710,7 @@ func (t Topic) Validate() error {
 		if t.ID != "" {
 			problems = append(problems, errors.New("the product topic names no identifier"))
 		}
-	case TopicWorkItem, TopicExchange:
+	case TopicWorkItem, TopicExchange, TopicQuestion:
 		switch {
 		case strings.TrimSpace(t.ID) == "":
 			problems = append(problems, fmt.Errorf("a %s topic requires an identifier", t.Kind))
@@ -706,8 +720,8 @@ func (t Topic) Validate() error {
 			problems = append(problems, fmt.Errorf("topic identifier %q must not contain a separator or whitespace", t.ID))
 		}
 	default:
-		problems = append(problems, fmt.Errorf("topic kind %q must be %q, %q, or %q",
-			t.Kind, TopicWorkItem, TopicExchange, TopicProduct))
+		problems = append(problems, fmt.Errorf("topic kind %q must be %q, %q, %q, or %q",
+			t.Kind, TopicWorkItem, TopicExchange, TopicQuestion, TopicProduct))
 	}
 	return errors.Join(problems...)
 }

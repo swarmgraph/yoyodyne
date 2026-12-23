@@ -1557,6 +1557,11 @@ func stated(value, absence string) string {
 // Nothing addressed that way is rendered today, and leaving the reference
 // unsaid there would be a message about no item at all rather than a tidier one.
 func itemOf(refs Refs, topic Topic, detail Detail) string {
+	// A question that names no work item is what its own thread is about, and
+	// is called by what its thread is called.
+	if topic.Kind == TopicQuestion {
+		return stated(topic.Title, "this question")
+	}
 	itsOwnThread := topic.Kind == TopicWorkItem
 	if itsOwnThread {
 		if named := strings.TrimSpace(topic.Title); named != "" {

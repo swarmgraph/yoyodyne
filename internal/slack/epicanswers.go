@@ -14,11 +14,15 @@ package slack
 // epic carries on without his answer, and an open item outside an epic that
 // could hold up a member, which waits on the Lead Product Manager first.
 //
+// The question about a document names no work item, so it is posted in a
+// thread of its own, keyed by its report, rather than kept to the record.
+//
 // Once a question is answered its thread says so, with the answer and who gave
 // it. The answer is read from the records that hold it: the record of named
-// epics, which `yoyo epic add` and `yoyo epic remove` write, and, for the
-// question about an item outside an epic, the Lead Product Manager's handling of
-// the report. A command at the terminal is recorded as the operator's whether
+// epics, which `yoyo epic add` and `yoyo epic remove` write and to which the
+// answers about documents kept waiting are attached, and, for the question
+// about an item outside an epic, the Lead Product Manager's handling of the
+// report. A command at the terminal is recorded as the operator's whether
 // he typed it or his assistant did for him, and the note says so rather than
 // guessing which.
 
@@ -51,22 +55,29 @@ const maxAnswerWords = 600
 
 // waitsOnTheOperator reports a question about an epic's scope that a step
 // waits on the operator's answer to, which is said to him directly as well as
-// where it is filed.
+// where it is filed. One that names no work item, the question about a document
+// kept waiting, is posted in a thread of its own (notify.FromQuestionReport).
 func waitsOnTheOperator(runID string) bool {
 	return strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) || strings.HasPrefix(runID, report.HeldDocumentQuestionRun)
 }
 
-// scopeQuestion is the epic a report asks a question about and the run prefix
-// that says which question it is, for the three questions about an item that are
-// said in that item's thread. A question about a document has no item, so no
-// thread, and is not one of them.
-func scopeQuestion(reported report.Report) (epic, kind string, ok bool) {
-	if reported.Role != report.HarnessReporter || strings.TrimSpace(reported.WorkItemID) == "" {
+// scopeQuestion is what a report asks a question about and the run prefix that
+// says which question it is: for the three questions about an item, the epic,
+// and for the question about a document kept waiting, the document.
+func scopeQuestion(reported report.Report) (about, kind string, ok bool) {
+	if reported.Role != report.HarnessReporter {
+		return "", "", false
+	}
+	if strings.HasPrefix(reported.RunID, report.HeldDocumentQuestionRun) {
+		document := strings.TrimPrefix(reported.RunID, report.HeldDocumentQuestionRun)
+		return document, report.HeldDocumentQuestionRun, document != ""
+	}
+	if strings.TrimSpace(reported.WorkItemID) == "" {
 		return "", "", false
 	}
 	for _, prefix := range []string{report.ScopeOperatorQuestionRun, report.FindingOperatorQuestionRun, report.OutsideEpicBlockerRun} {
 		if strings.HasPrefix(reported.RunID, prefix) {
-			epic = strings.TrimSpace(reported.DuringEpic)
+			epic := strings.TrimSpace(reported.DuringEpic)
 			if epic == "" {
 				epic = strings.TrimPrefix(reported.RunID, prefix)
 			}
@@ -74,6 +85,15 @@ func scopeQuestion(reported report.Report) (epic, kind string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// questionTitle is what the thread of its own a question that names no work
+// item is called: for the question about a document kept waiting, the document.
+func questionTitle(reported report.Report) string {
+	if document, kind, ok := scopeQuestion(reported); ok && kind == report.HeldDocumentQuestionRun {
+		return "the document " + document + " kept waiting for the epics"
+	}
+	return ""
 }
 
 // questionAnswer is one question's answer as it is to be said.
@@ -142,7 +162,7 @@ func (f *HarnessFeed) answeredDeliveries(cursor Cursor, filed []report.Report, s
 			deliveries = append(deliveries, delivery)
 			continue
 		}
-		notification, err := notify.FromQuestionAnswered(notify.QuestionAnswer{Question: answer.question, Says: answer.says, At: answer.at})
+		notification, err := notify.FromQuestionAnswered(notify.QuestionAnswer{Question: answer.question, Title: questionTitle(answer.question), Says: answer.says, At: answer.at})
 		if err != nil {
 			f.say("the answer to a question about an epic's scope could not be addressed and was not said: %v", err)
 			deliveries = append(deliveries, delivery)
@@ -172,6 +192,20 @@ func answerTo(question report.Report, epic, kind string, record epicscope.Record
 			return
 		}
 		best, found = questionAnswer{question: question, says: says, at: at}, true
+	}
+	if kind == report.HeldDocumentQuestionRun {
+		for _, given := range record.Documents {
+			if given.DocumentID != epic {
+				continue
+			}
+			said := fmt.Sprintf("The question about whether this document should land now or wait until epic mode ends was answered at %s by %s, from %s, whether he gave it himself or his assistant did for him: %s",
+				localMoment(given.At), given.By, given.From, given.Says())
+			if words := oneline.Fold(strings.Join(strings.Fields(given.Words), " "), maxAnswerWords); words != "" {
+				said += fmt.Sprintf(", with the words %q", words)
+			}
+			consider(given.At, said+".")
+		}
+		return best, found
 	}
 	about := "whether this item belongs in the epic"
 	if kind == report.OutsideEpicBlockerRun {

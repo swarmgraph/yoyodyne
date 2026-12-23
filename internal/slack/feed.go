@@ -555,6 +555,12 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	}
 	reported, err := f.logDeliveries(reportStream, "reports", cursors.Streams[reportStream], len(filed), tornReports, since,
 		func(index int) (time.Time, notify.Notification, error) {
+			// A question a step waits on the operator's answer to is posted in a
+			// thread of its own where it names no work item (epicanswers.go).
+			if waitsOnTheOperator(filed[index].RunID) {
+				notification, err := notify.FromQuestionReport(filed[index], questionTitle(filed[index]))
+				return filed[index].RecordedAt, notification, err
+			}
 			notification, err := notify.FromReport(filed[index])
 			return filed[index].RecordedAt, notification, err
 		})

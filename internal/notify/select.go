@@ -496,6 +496,9 @@ type QuestionAnswer struct {
 	// Question is the report that asked it; its item is the thread the answer
 	// is said in.
 	Question report.Report
+	// Title is what the question's own thread is called, for a question that
+	// names no work item; it is not used for one that does.
+	Title string
 	// Says is the answer and who gave it.
 	Says string
 	// At is when the answer was recorded.
@@ -507,7 +510,7 @@ type QuestionAnswer struct {
 // because the answer is a record the harness read rather than any persona's
 // work, and a note, because it asks nothing of anybody.
 func FromQuestionAnswered(answer QuestionAnswer) (Notification, error) {
-	topic, err := topicForItem(answer.Question.WorkItemID)
+	topic, err := questionTopic(answer.Question, answer.Title)
 	if err != nil {
 		return Notification{}, fmt.Errorf("address the answer to report %s: %w", answer.Question.ID, err)
 	}
@@ -524,6 +527,39 @@ func FromQuestionAnswered(answer QuestionAnswer) (Notification, error) {
 			Text:     answer.Says,
 		},
 	}, nil
+}
+
+// FromQuestionReport says a report the harness marked to be sent to the
+// operators directly. It is said as FromReport says any report, except that one
+// naming no work item is given a thread of its own, called by title, rather
+// than addressed to the product, where a report would be kept to the record
+// and the direct message marked for it would never go out
+// (docs/designs/design-document-upkeep.md, section 7, "Where the question
+// appears").
+func FromQuestionReport(reported report.Report, title string) (Notification, error) {
+	notification, err := FromReport(reported)
+	if err != nil {
+		return Notification{}, err
+	}
+	topic, err := questionTopic(reported, title)
+	if err != nil {
+		return Notification{}, fmt.Errorf("address report %s: %w", reported.ID, err)
+	}
+	notification.Topic = topic
+	return notification, nil
+}
+
+// questionTopic is the thread a question the harness filed is said in: its
+// item's, or, where it names none, a thread of its own keyed by the report.
+func questionTopic(question report.Report, title string) (Topic, error) {
+	if strings.TrimSpace(question.WorkItemID) != "" {
+		return WorkItem(question.WorkItemID)
+	}
+	topic, err := Question(question.ID)
+	if err != nil {
+		return Topic{}, err
+	}
+	return topic.WithTitle(title), nil
 }
 
 // FromUsageLimit says that a provider refused the harness for want of capacity

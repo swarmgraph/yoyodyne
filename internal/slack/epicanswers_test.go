@@ -149,3 +149,90 @@ func advanceAll(cursors Cursors, batch Batch) Cursors {
 	}
 	return next
 }
+
+// The question about a document kept waiting names no work item, and still
+// waits on the operator: it is posted in a thread of its own, shown at the top
+// of the channel, said to him directly, and its answer is said in that thread.
+func TestTheQuestionAboutAKeptDocumentIsPostedInItsOwnThreadWithItsAnswer(t *testing.T) {
+	t.Parallel()
+
+	harness := newTestHarness(t, time.Time{})
+	epics := &recordedEpics{record: epicscope.Record{Mode: epicscope.ModeEpic}}
+	harness.feed.Epics = epics
+	question := "report-0123456789abcdef0123456789abcd21"
+	if err := harness.reports.Append(report.Report{
+		SchemaVersion: report.SchemaVersion, ID: question, Role: report.HarnessReporter, RunID: report.HeldDocumentQuestionRun + "slack-channel",
+		ProductID: "yoyodyne", RepositoryID: "yoyodyne", Severity: report.SeverityWarning, For: domain.RoleProductManager,
+		Message: "A question for the operator about a document kept waiting for the epics", RecordedAt: moment,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	cursors := harness.start()
+	first, err := harness.feed.Poll(context.Background(), cursors)
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	var asked *Delivery
+	for at, delivery := range first.Deliveries {
+		if delivery.Notification.Event.Kind == notify.KindReportFiled {
+			asked = &first.Deliveries[at]
+		}
+	}
+	if asked == nil || !asked.Posts() || !asked.Direct {
+		t.Fatalf("the question about the document = %+v, want it posted and said to the operator directly", asked)
+	}
+	topic := asked.Notification.Topic
+	if topic.Kind != notify.TopicQuestion || topic.ID != question || !strings.Contains(topic.Title, "slack-channel") {
+		t.Fatalf("the question about the document is said on %+v, want a thread of its own named for the document", topic)
+	}
+	if asked.Notification.Reach() != notify.ReachChannel {
+		t.Fatalf("the question about the document reaches %s, want the channel", asked.Notification.Reach())
+	}
+	cursors = advanceAll(cursors, first)
+
+	epics.record.Documents = []epicscope.DocumentAnswer{{
+		DocumentID: "slack-channel", WriteID: "document-1.1", Choice: epicscope.DocumentLand,
+		By: epicscope.AnsweredBy, From: "the command line", At: moment.Add(time.Minute), Words: "it only fixes a link",
+	}}
+	second, err := harness.feed.Poll(context.Background(), cursors)
+	if err != nil {
+		t.Fatalf("Poll() error = %v", err)
+	}
+	var answered []Delivery
+	for _, delivery := range second.Deliveries {
+		if delivery.Posts() && delivery.Notification.Event.Kind == notify.KindQuestionAnswered {
+			answered = append(answered, delivery)
+		}
+	}
+	if len(answered) != 1 {
+		t.Fatalf("answers said = %d, want one", len(answered))
+	}
+	note := answered[0]
+	if note.Notification.Topic.Key() != topic.Key() || note.Notification.Reach() != notify.ReachThread || note.Direct {
+		t.Fatalf("the answer is said on %s reaching %s (direct %v), want the question's own thread", note.Notification.Topic.Key(), note.Notification.Reach(), note.Direct)
+	}
+	for _, want := range []string{"let it land now", `"it only fixes a link"`, "by the operator", "from the command line"} {
+		if !strings.Contains(note.Notification.Event.Text, want) {
+			t.Fatalf("the answer says %q, want %q in it", note.Notification.Event.Text, want)
+		}
+	}
+}
+
+// A question's own thread is headed in words, with what it is about.
+func TestAQuestionsOwnThreadIsHeadedInWords(t *testing.T) {
+	t.Parallel()
+
+	topic, err := notify.Question("report-0123456789abcdef0123456789abcd21")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := header(topic.WithTitle("the document slack-channel kept waiting for the epics"))
+	if want := "A question for the operator — the document slack-channel kept waiting for the epics"; got != want {
+		t.Fatalf("header = %q, want %q", got, want)
+	}
+	parsed, err := notify.ParseTopic(topic.Key())
+	if err != nil || parsed.Kind != notify.TopicQuestion || parsed.ID != topic.ID {
+		t.Fatalf("ParseTopic(%q) = %+v, %v, want the same question", topic.Key(), parsed, err)
+	}
+}
