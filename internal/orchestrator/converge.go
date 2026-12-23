@@ -735,7 +735,19 @@ func (r Reconciler) pruneRegistrations(ctx context.Context) RegistrationSweep {
 // catch-up and a promotion never read the same branch and then both move it.
 // The lease is the harness's own and this is the harness's own process; nothing
 // an agent can reach acquires it, and nothing here performs a promotion.
+//
+// A sweep finishing a merge under that lease already (finishingUnderLease)
+// catches up within it rather than asking for a second turn, which it would
+// wait the whole bound for behind itself.
 func (r Reconciler) catchUp(ctx context.Context, targetBranch string) gitworktree.Catchup {
+	if r.holdsPromotion(targetBranch) {
+		catchup, err := r.Worktrees.CatchUpTarget(ctx, targetBranch)
+		if err != nil {
+			catchup.TargetBranch = targetBranch
+			catchup.Held = err.Error()
+		}
+		return catchup
+	}
 	lease, err := r.Store.LeasePromotion(ctx, targetBranch)
 	if err != nil {
 		return gitworktree.Catchup{

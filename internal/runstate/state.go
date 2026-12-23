@@ -3912,6 +3912,11 @@ type Retry struct {
 	// words rather than a class the harness assigned, because which of them it
 	// was is exactly what somebody reading a run afterwards wants.
 	Failure string `json:"failure"`
+	// LeaseGivenBack says the wait was taken with the target branch's promotion
+	// lease given back, because waiting it holding the lease would have taken the
+	// promotion's waits under the lease past their fifteen-minute bound; the lease
+	// was taken again before the boundary was asked again.
+	LeaseGivenBack bool `json:"lease_given_back,omitempty"`
 }
 
 // Delay is the recorded wait as a duration.

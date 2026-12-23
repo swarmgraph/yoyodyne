@@ -276,26 +276,30 @@ close, the item is read for being closed. What the check finds is the write's
 answer, reported as applied. A check that cannot be read leaves the write
 failed rather than asked again.
 
-**One consequence is worth knowing before you raise
-`execution.max_concurrent_developers`, and it is not free.** Five of these
-boundaries run under the target branch's promotion lease, which is what keeps
-promotions serial: re-reading the remote target, the merge, confirming it,
-deleting the merged remote branch, and catching the local branch up. A run
-waiting a forge out holds that lease while it waits, and each of those boundaries
-has a two-hour window of its own — so the worst case is not two hours but the sum
-of them, and a forge that is down for a day holds the lease for as long as the
-windows last rather than for an hour.
+**Waits taken holding the promotion lease stop at fifteen minutes.** Five of
+these boundaries run under the target branch's promotion lease, which is what
+keeps promotions serial: re-reading the remote target, the merge, confirming it,
+deleting the merged remote branch, and catching the local branch up. The same
+holds where `yoyo reconcile` finishes a merge the forge made after its run
+ended: confirming it on the target branch, catching the local branch up,
+settling the item and deleting the merged remote branch are all done under the
+lease. Each boundary still has its two-hour window, but the waits one promotion,
+or one finished merge, takes while holding the lease are counted together across
+every boundary, and none takes that count past fifteen minutes. A wait that would
+is taken with the lease given back, so another run can promote into the branch
+meanwhile; it is recorded on the run's retry as `lease_given_back` before it is
+slept, and the lease is taken again, in the same turn every promotion waits for,
+before the boundary is asked again. Every later wait of the same promotion gives
+the lease back too. A GitHub that cannot be reached at all gives the lease back
+for every wait, as it always did, so it does not count toward the fifteen
+minutes.
 
-**Other runs promoting into that branch do not wait it out.** The promotion queue
-is bounded at fifteen minutes, so a run that reaches integration while the lease
-is held waits that long and then stops, saying that another promotion held the
-lease for the whole wait. Before these waits existed the holder failed fast and
-the queue drained behind it; now a forge outage longer than fifteen minutes can
-stop the runs queued behind the one that is waiting. The trade is deliberate at
-one developer, where there is no queue at all — waiting is what stops reviewed
-work being recorded as failed — but above one it converts a long outage into
-stopped runs on the branch rather than one slow one, and the fix while it lasts
-is `yoyo pause` rather than waiting for the windows to run out.
+**Other runs promoting into that branch are not held up past their own
+patience.** The promotion queue is bounded at fifteen minutes, the same as the
+waits a holder may take, so a run that reaches integration while another run
+waits out a slow forge gets its turn once the holder's waits under the lease
+are spent, rather than stopping because another promotion held the lease for
+the whole wait.
 
 ### Tracker export snapshots and abandoned temporary files
 
