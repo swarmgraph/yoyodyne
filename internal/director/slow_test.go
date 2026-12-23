@@ -13,8 +13,8 @@ import (
 
 // slowMachine answers every factory at once except the one named slow. That
 // one answers only once every other factory has finished and the reader has
-// said at least once that it is still being read, so the test waits on those
-// events rather than on the machine's speed. With pastLimit it then answers
+// said that it alone is still being read, so the test waits on those events
+// rather than on the machine's speed. With pastLimit it then answers
 // as the process runner does for a command that ran out its time. It records
 // the order the factories' commands finished in and the limits they were
 // given.
@@ -39,9 +39,14 @@ func (m *slowMachine) run(ctx context.Context, _ string, args []string, dir stri
 	m.limits = append(m.limits, limit)
 	m.mu.Unlock()
 	if id == m.slow {
-		for _, event := range []chan struct{}{m.othersDone, m.seen.first} {
+		// The deadline is reached only when the code under test is broken, so
+		// a broken reader fails the test rather than hanging it.
+		deadline := time.After(30 * time.Second)
+		for _, event := range []chan struct{}{m.othersDone, m.seen.alone} {
 			select {
 			case <-event:
+			case <-deadline:
+				return nil, fmt.Errorf("the test's slow factory was never waited for as the only one still being read")
 			case <-ctx.Done():
 				return nil, ctx.Err()
 			}
@@ -63,18 +68,21 @@ func (m *slowMachine) run(ctx context.Context, _ string, args []string, dir stri
 }
 
 // stillSeen records every time the reader says which factories are still
-// being read, and closes first the first time it does.
+// being read, and closes alone the first time a line names only slow. Lines
+// printed while the other factories' reads are finishing may name them too:
+// how long those reads take is the machine's, so the tests do not judge those
+// lines, only that the line naming slow alone comes.
 type stillSeen struct {
 	mu    sync.Mutex
+	slow  string
 	calls [][]string
-	first chan struct{}
+	alone chan struct{}
 	once  sync.Once
 }
 
-func newStillSeen() *stillSeen { return &stillSeen{first: make(chan struct{})} }
+func newStillSeen(slow string) *stillSeen { return &stillSeen{slow: slow, alone: make(chan struct{})} }
 
 func (s *stillSeen) still(slow []Slow) {
-	defer s.once.Do(func() { close(s.first) })
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var named []string
@@ -82,20 +90,22 @@ func (s *stillSeen) still(slow []Slow) {
 		named = append(named, item.ID)
 	}
 	s.calls = append(s.calls, named)
+	if len(named) == 1 && named[0] == s.slow {
+		s.once.Do(func() { close(s.alone) })
+	}
 }
 
-func (s *stillSeen) only(t *testing.T, id string) {
+// namedAlone fails unless a line named the slow factory and nothing else.
+func (s *stillSeen) namedAlone(t *testing.T) {
 	t.Helper()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.calls) == 0 {
-		t.Fatalf("nothing was said to be still being read, want %s", id)
-	}
 	for _, call := range s.calls {
-		if len(call) != 1 || call[0] != id {
-			t.Fatalf("said to be still being read: %v, want only %s", s.calls, id)
+		if len(call) == 1 && call[0] == s.slow {
+			return
 		}
 	}
+	t.Fatalf("said to be still being read: %v, want a line naming only %s", s.calls, s.slow)
 }
 
 // read is one of the two commands that reach every factory, as the test
@@ -138,7 +148,7 @@ func TestASlowFactoryWithinTheLimitIsWaitedForAndSaidToBeStillBeingRead(t *testi
 	}
 	for name, command := range readCommands {
 		t.Run(name, func(t *testing.T) {
-			seen := newStillSeen()
+			seen := newStillSeen("slow")
 			machine := &slowMachine{listing: boundListing(t.TempDir(), "", "alpha", "slow", "gamma"), slow: "slow", others: 2, seen: seen, othersDone: make(chan struct{})}
 			reader := Reader{Self: "/bin/yoyo", Run: machine.run, Still: seen.still, StillAfter: 20 * time.Millisecond}
 			shown := command(reader)
@@ -150,8 +160,8 @@ func TestASlowFactoryWithinTheLimitIsWaitedForAndSaidToBeStillBeingRead(t *testi
 			if name == "documents" && shown["slow"] != "read slow's tree\n" {
 				t.Fatalf("slow's tree was shown as %q, want it read", shown["slow"])
 			}
-			// While it was slow it was said to be still being read, and only it.
-			seen.only(t, "slow")
+			// While it was slow a line said it alone was still being read.
+			seen.namedAlone(t)
 			// The others were read meanwhile, before it finished.
 			machine.mu.Lock()
 			defer machine.mu.Unlock()
@@ -170,7 +180,7 @@ func TestASlowFactoryWithinTheLimitIsWaitedForAndSaidToBeStillBeingRead(t *testi
 func TestASlowFactoryPastTheLimitIsNotReadable(t *testing.T) {
 	for name, command := range readCommands {
 		t.Run(name, func(t *testing.T) {
-			seen := newStillSeen()
+			seen := newStillSeen("slow")
 			machine := &slowMachine{listing: boundListing(t.TempDir(), "", "alpha", "slow"), slow: "slow", others: 1, pastLimit: true, seen: seen, othersDone: make(chan struct{})}
 			reader := Reader{Self: "/bin/yoyo", Run: machine.run, Still: seen.still, StillAfter: 20 * time.Millisecond,
 				Limit: 200 * time.Millisecond, TreeLimit: 200 * time.Millisecond}
@@ -183,7 +193,7 @@ func TestASlowFactoryPastTheLimitIsNotReadable(t *testing.T) {
 			if strings.Contains(shown["alpha"], "Not readable") || strings.HasPrefix(shown["alpha"], "unread") {
 				t.Fatalf("alpha was shown as %q, want it read", shown["alpha"])
 			}
-			seen.only(t, "slow")
+			seen.namedAlone(t)
 		})
 	}
 }
