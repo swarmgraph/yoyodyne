@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 5896456cc2d125d5963038c8bc5f075b32ba7f26
+checked_at: 37953b9445b4631656b595ccb076b5646df02149
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T15:29:55.655928Z
-    reason: 'Rules on the open question in yoyodyne-ifd.428.99.6.2 (working out when each management role is unavailable): while epic mode is on, passes start on events, so the overdue test counts from the oldest event owed to the role since its last completed pass, not from the last pass. Only this section changes.'
+    at: 2026-12-23T20:02:39.686919Z
+    reason: 'Rules on the two questions the developer of yoyodyne-ifd.428.99.6.1 returned on December 23: how the harness continues a run that has ended, when the recovery tool''s continue refuses every ended run (DecisionsAccepted in internal/runstate/stopdecision.go at 37953b94), and which runs it may finish the merge of (finishMergeRefusal in the same file). Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-23T15:29:55.655928Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6781, for document-6781.1 under the automatic approval policy
+    at: 2026-12-23T20:02:39.686919Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6824, for document-6824.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -232,8 +232,16 @@ While the development manager is unavailable, the harness takes these acts by fi
    - a restart onto a new build that the watch session could not pick up, once the new build is running.
 
    Never for a check stopped by its time limit whose reruns are spent, for a failure that also fails on the base commit, for a merge the forge refused, or for any stop about the work.
+
+   Every stop on the development manager's list belongs to a run that has ended, and the recovery tool's continue refuses a run that has ended (`DecisionsAccepted` in `internal/runstate/stopdecision.go`). The continue therefore accepts a run that has ended in one case only, and all of these must hold:
+   - the harness is the one acting, under the rules in this point;
+   - the run's stop is one of the kinds listed above;
+   - the cause's check passed in the observation the act is bound to;
+   - the run record still keeps its change and the step it stopped at.
+
+   It is carried out as the harness's continue of a run whose AI session went silent is: the run resumes at the step on record, with its change, and no repair attempt is spent or granted. It goes through the one function that resumes a run. Where that function refuses, the harness takes no act and records a wait that keeps the stop listed for her. The development manager's own continue of a run that has ended stays refused: she repairs or reruns it, as now. Letting the harness repair instead was rejected, because a repair spends the item's attempts and is a judgment about the change.
 2. **Release a hold whose follow-up check has passed,** as [follow-ups](follow-ups.md) already says. This is the hold re-check (yoyodyne-ifd.432.25.19), and it runs whether or not the development manager is available.
-3. **Finish a merge** for a run recorded as merged, or whose merge is uncertain, by step 8 of stopped run recovery. That means reading the target branch, confirming the merge when the commit is there, and completing the steps after it. Where the commit is not there, the harness takes no further act and records a wait that keeps the stop listed for her.
+3. **Finish a merge** by step 8 of stopped run recovery, only for a run the recovery tool's decision to finish a merge already accepts (`finishMergeRefusal` in `internal/runstate/stopdecision.go`): a run that has ended whose change was approved and stopped short of its promotion, or one whose merge the forge accepted and then dropped. No other kind of run is added. The harness reads the target branch in the observation the act is bound to. Where the commit is there, it confirms the merge and completes the steps after it. Where the commit is not there, it never promotes the change or sends it to the forge again; it takes no further act and records a wait that keeps the stop listed for her. A run recorded as merged whose commit is not on the target branch is not finished by the harness: it reaches the development manager through the sweep that finds such runs.
 4. **Release what a finished run with no worker still holds:** its developer slot, the item's claim or its file reservations, by the release action in fresh factory health.
 5. **Record a wait that keeps the stop listed** on every other stop that reaches her list. Its follow-up names her, and its check is that the stop has left the list, which happens only when she decides it. So the stop is on her list with its deadlines the moment she is back.
 
