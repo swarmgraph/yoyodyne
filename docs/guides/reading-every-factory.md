@@ -27,7 +27,7 @@ approved:
 
 Part of: overview > status-and-factory-health > reading-where-things-stand
 
-This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, what `yoyo director documents` shows of each one's document tree, how `yoyo director update` moves every factory onto its newest build, and what `yoyo director changes` shows of a change that spans products. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
+This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, what `yoyo director documents` shows of each one's document tree, how `yoyo director update` moves every factory onto its newest build, what `yoyo director changes` shows of a change that spans products, and how `yoyo director chat` talks to the AI director that coordinates such a change, and what it spends. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
 
 ## Every factory on this machine: `yoyo director status`
 
@@ -69,8 +69,11 @@ again when it is Working or Idle, and every four hours at most while it stays
 that way. Factories paused on their provider together share one message. A
 factory shown as Kept in the earlier home is told once, never reminded. It
 is a desktop notification, also posted to the Slack webhook
-`slack_webhook:` gives, which is never shown. No AI provider is asked
-anything. `yoyo director help` says more.
+`slack_webhook:` gives, which is never shown. Reading the factories and
+telling you asks no AI provider anything, so you are still told when every
+factory's provider login has lapsed; the one thing the watch does that asks a
+provider is wake the AI director for an open change, below. `yoyo director
+help` says more.
 
 ## One dashboard for every factory: `yoyo director dashboard`
 
@@ -204,5 +207,64 @@ item comes after has an item of its own, it reads the item with
 report in that factory naming the lines to add. `--json` carries each change
 record with the parts' states.
 
-Nothing yet opens a change or asks for a part from the command line; the AI
-director, still to be built, does both.
+The AI director, below, opens a change and asks for each part; nothing else
+does from the command line.
+
+## Talking to the AI director: `yoyo director chat`
+
+`yoyo director chat --message "..."` puts what you say to the AI director and
+prints what it says back, then how many provider calls the turn made, on which
+model, and what they cost. `--json` carries what it said and the turn's
+record. The turn runs in the command itself, and waits for any turn already
+running, so two never run at once.
+
+While your `yoyo pause` stands, no turn makes a provider call: the command
+says the pause stands and that `yoyo resume` lifts it, and a pause placed
+during a turn stops its next call. A turn the watch wakes waits the same way,
+and keeps its events for the first turn after the pause is lifted.
+
+It runs on the model `model:` in `director/config.yaml` names, and on
+`claude-opus-5-5` where it names none, through the Claude Code adapter every
+factory uses, on this machine's own provider account. Each provider call is a
+fresh session with no tools of the provider's own, started in an empty folder
+under `director/sessions/` that is removed when it ends. A turn starts from
+the open change records and the conversation's last 30 entries, kept in
+`director/conversation.jsonl`, and may make up to four calls: one, and one
+more each time it asks for tools and is handed their results.
+
+What it can do is a fixed list, and nothing in `director/config.yaml` changes
+it: a file naming tools is refused when it is read.
+
+- read a factory's state and four status lines, an item, or a report and what
+  became of it, through that factory's own `yoyo status --json`,
+  `yoyo item show --json` and `yoyo reports --json`;
+- read the open change records, open one, or close one saying why;
+- ask a factory for its part through its own `yoyo part ask`, and follow each
+  part, which records what its Lead Product Manager made of the request and
+  files the further report where an admitted item lacks its
+  `waits-on-factory` lines;
+- say something to you in the conversation.
+
+It has no way to approve anything, change a document or goal, run an epic
+command, deploy, start or stop a factory, or write a factory's tracker. Asked
+to, it is told there is no such tool, and the turn records what it asked for.
+When a factory declines its part, it tells you which factory and why, and
+leaves whether the change goes on without it to you.
+
+The watch wakes it too, and only for a change that is open: when a part is
+admitted, declined, landed, live, or its live check failed, and when a factory
+holding a part is alerted on or recovers. Whatever happens within ten minutes
+of the first of these is put to it in one turn. With no change open, only your
+message wakes it. What the watch last saw of each part is held in its memory,
+so after the watch restarts it wakes on what changes from then on.
+
+`yoyo director status` ends with what the AI director has spent: how many
+turns it has taken and their cost in all, then each of the latest ten, with
+when, what woke it, its model, its provider calls and their cost, and any
+problem, such as an account out of usage or your pause. Each turn's line is
+kept in `director/turns.jsonl`, and `--json` carries them under
+`ai_director`. Each provider call also has a line of its own in
+`director/calls.jsonl`, written as soon as the call returns: its turn, the
+provider, the account it was charged to, the model asked for and the model
+the provider said it served, its cost and whether the provider priced it,
+and which version of `director/config.yaml` it was made under.

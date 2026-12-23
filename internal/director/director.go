@@ -115,6 +115,10 @@ func (s State) Words() string {
 type Config struct {
 	LeaveOut     []string `yaml:"leave_out" json:"leave_out,omitempty"`
 	SlackWebhook string   `yaml:"slack_webhook" json:"-"`
+	// Model is the model the AI director runs on, and DefaultModel where it
+	// is left out. It chooses a model and nothing else: no key here names a
+	// tool, so the AI director's tools are the same whatever this file says.
+	Model string `yaml:"model" json:"model,omitempty"`
 	// Dashboard is the one dashboard's settings (internal/machinedash), which
 	// reads them; the director itself reads nothing in it.
 	Dashboard DashboardConfig `yaml:"dashboard" json:"dashboard,omitzero"`
@@ -304,6 +308,9 @@ type Report struct {
 	// LeftOut is each listed project the configuration leaves out.
 	LeftOut   []string  `json:"left_out,omitempty"`
 	Factories []Factory `json:"factories"`
+	// AIDirector is what the AI director's turns spent, each of the latest
+	// and in total, where it could be read.
+	AIDirector *Spend `json:"ai_director,omitempty"`
 }
 
 // WatchNotRunning is what the report says where the director's watch is not
