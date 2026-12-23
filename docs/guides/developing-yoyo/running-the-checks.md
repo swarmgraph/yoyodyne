@@ -376,6 +376,34 @@ a minute to two minutes, depending on the machine's load, and vouches for the
 work on the team's branch only, and CI does not run it yet. Its last recorded
 result was eighteen steps passed.
 
+`scripts/director/validate.sh` is the validation for the director
+([the design](../../designs/director.md#what-a-reviewer-can-check), piece 9).
+[The script](../../../scripts/director/validate.sh) builds `yoyo` from the
+checkout and sets up two throwaway factories, `shop` and `mill`, in a machine
+home inside a temporary root it removes on exit, with `HOME` pointed there so
+the real `~/.yoyodyne` and `~/Library/LaunchAgents` are never read or written.
+Each factory is a real project bound to a Git repository of its own and run by
+that build, and each has a launch agent naming a stand-in for its binary: the
+stand-in passes every command to the build unless a check has told it to
+answer one differently, such as a running supervisor, a provider nobody is signed in
+to, a command that never answers or a release being cut, and every wait in it ends by
+itself. The checks are the Go test in
+[`scripts/director`](../../../scripts/director/director_test.go), which runs the
+director's own commands and code against those factories and prints each of the
+thirteen lines under "What a reviewer can check" by number as it passes or
+fails. Two of them drive code rather than a factory: `yoyo item live`'s answers
+under each release setting are judged by the harness's own judging code, with a
+real live check script and the landing and a person's record given to it, since
+neither factory has landed anything; and the Lead Product Manager's handling of
+the director's request is recorded through the factory's own report store, as
+her conversation records it. No provider is called and nothing leaves the
+machine. It runs on macOS only, because the director reads a factory's binary
+from its launch agent only there, and exits non-zero when any check fails. Run
+any other way, the Go test skips, so `make test` keeps it compiling without
+running it. It stays out of `check` because it takes about half a minute and
+vouches for the director only, and CI does not run it yet. Its last recorded
+result was thirteen checks passed.
+
 ## What a document landing runs: `make doccheck`
 
 A design, a decision, or the goals a role writes in conversation lands through a

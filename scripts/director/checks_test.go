@@ -430,7 +430,7 @@ func checkPartAsk(t *testing.T, w *world) {
 	}
 	// Her handling, recorded through shop's own report store as her
 	// conversation records it.
-	store, err := runstate.NewReportStore(filepath.Join(w.home, "projects", "shop", "state"), "shop")
+	store, err := runstate.NewReportStore(w.home, "shop")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,8 +450,20 @@ func checkPartAsk(t *testing.T, w *world) {
 	}
 }
 
-// localPath is a path on this machine, or a field holding a process id.
-var localPath = regexp.MustCompile(`(^|[\s"'(=])/[^\s"')]+|"pid"`)
+// local is the first thing in text that belongs to this machine rather than
+// to a factory's name: the validation's root, which holds every factory's
+// checkout, binary, launch agent and configuration, the home folder, a path
+// under one of the system's own top-level folders, or a process id field.
+func (w *world) local(text string) string {
+	for _, mark := range []string{w.root, os.Getenv("HOME"), `"pid"`, `"process_id"`} {
+		if strings.Contains(text, mark) {
+			return mark
+		}
+	}
+	return systemPath.FindString(text)
+}
+
+var systemPath = regexp.MustCompile(`/(Users|private|var|tmp|opt|Library|Applications|System)/[^\s"')]*`)
 
 func checkNothingLocalKept(t *testing.T, w *world) {
 	w.factories["mill"].answer(t, "status", "json", status(t, false, "Running: nothing\n", nil))
@@ -499,11 +511,11 @@ func checkNothingLocalKept(t *testing.T, w *world) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if found := localPath.FindString(string(content)); found != "" {
+		if found := w.local(string(content)); found != "" {
 			t.Fatalf("%s holds %q", filepath.Base(path), found)
 		}
 	}
-	if found := localPath.FindString(director.MarkerRequest(change, *shopPart, missing)); found != "" || strings.Contains(marker, "/") {
+	if found := w.local(director.MarkerRequest(change, *shopPart, missing)); found != "" || strings.Contains(marker, "/") {
 		t.Fatalf("the marker request holds %q", found)
 	}
 }

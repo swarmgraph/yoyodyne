@@ -14,8 +14,8 @@
 # the yoyo binary this script builds from the checkout, and the director's own
 # commands are that binary too. Each factory's launch agent names a stand-in
 # for its binary, which passes every command on to it unless a check tells it
-# to answer one differently: a running supervisor, a logged-out provider, a
-# command that never answers, a release being cut. No provider is called and
+# to answer one differently: a running supervisor, a provider nobody is signed
+# in to, a command that never answers, a release being cut. No provider is called and
 # no request leaves the machine.
 #
 # Everything is made under one temporary root, which is removed on exit however
@@ -101,7 +101,9 @@ done < <(grep -E '^ +--- (PASS|FAIL): TestDirector/' "$log")
 
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 
-if [ "$((passed + failed))" -eq 0 ] || { [ "$code" -ne 0 ] && [ "$failed" -eq 0 ]; }; then
+# A test that panicked stops before it reports the checks after it, so it is
+# shown whole rather than counted.
+if [ "$((passed + failed))" -eq 0 ] || { [ "$code" -ne 0 ] && [ "$failed" -eq 0 ]; } || grep -q '^panic: ' "$log"; then
   printf 'the checks could not be built or run; go test said:\n' >&2
   tail -40 "$log" >&2
   exit 2

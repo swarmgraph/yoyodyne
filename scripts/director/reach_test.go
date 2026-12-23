@@ -33,11 +33,7 @@ func calls(t *testing.T, paths ...string) map[string]map[string]bool {
 			}
 			name := function.Name.Name
 			if function.Recv != nil {
-				receiver := function.Recv.List[0].Type
-				if star, ok := receiver.(*ast.StarExpr); ok {
-					receiver = star.X
-				}
-				name = receiver.(*ast.Ident).Name + "." + name
+				name = receiverName(function.Recv.List[0].Type) + "." + name
 			}
 			called := map[string]bool{}
 			ast.Inspect(function.Body, func(node ast.Node) bool {
@@ -65,6 +61,22 @@ func calls(t *testing.T, paths ...string) map[string]map[string]bool {
 		}
 	}
 	return found
+}
+
+// receiverName is a method receiver's type name, with any pointer and type
+// parameters taken off.
+func receiverName(receiver ast.Expr) string {
+	switch receiver := receiver.(type) {
+	case *ast.StarExpr:
+		return receiverName(receiver.X)
+	case *ast.IndexExpr:
+		return receiverName(receiver.X)
+	case *ast.IndexListExpr:
+		return receiverName(receiver.X)
+	case *ast.Ident:
+		return receiver.Name
+	}
+	return "?"
 }
 
 func withCall(functions map[string]map[string]bool, name string) []string {
