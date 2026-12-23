@@ -3,18 +3,18 @@ id: overview
 kind: overview
 title: 'Yoyodyne: what it is, who it serves, and its parts'
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-13T09:55:02.626813Z
-    reason: 'Splitting the documents part description (yoyodyne-hqe8), step 3 of 3: the new part description for the tree check and the link check landed on main at fe5e632f, and the overview, its parent, gains the one line linking down to it. The other two lines of the section are unchanged.'
+    at: 2026-12-23T19:36:07.106752Z
+    reason: The director setup guide (yoyodyne-0h8pb) asks for links to the new guide from the overview. Checking main at 75556846 also showed that the director part description names the overview as its parent, but the overview had no line linking down to it, and the goals paragraph left out the director goals. This revision adds a section linking down to the director part, names the director goals beside the other goals beyond the first version, and adds a line for the setup guide under Getting started. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-13T09:55:02.626813Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5950, for document-5950.1 under the automatic approval policy
+    at: 2026-12-23T19:36:07.106752Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6817, for document-6817.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -40,7 +40,7 @@ How these roles, the records they keep and the boundaries between them were desi
 
 [The v1 goals](product/goals/v1-goals.md) are what the first version is built to reach: every change traces back to intent somebody approved; only the owner of a document changes what it intends; nothing lands without review by someone other than its author; development runs nearly unattended; the harness reads in plain words; the operator sees what it spends; it works in any language; a newcomer can start from the readme alone; and a team can share one repository. Two of them, plain words and running nearly unattended, apply to everything every role writes and decides.
 
-[The milestone goals](product/milestone-goals.md) measure the product by useful software delivered per hour of the owner's attention. [The operations goals](product/goals/operations-goals.md) and [the project groups goals](product/project-groups-goals.md) say where it goes after the first version, and [the v1 non-goals](product/goals/v1-non-goals.md) say where the first version stops.
+[The milestone goals](product/milestone-goals.md) measure the product by useful software delivered per hour of the owner's attention. [The operations goals](product/goals/operations-goals.md), [the project groups goals](product/project-groups-goals.md) and [the director goals](product/director-goals.md) say where it goes after the first version, the last of them for one person running several separate factories on one machine as a set, and [the v1 non-goals](product/goals/v1-non-goals.md) say where the first version stops.
 
 ## The parts
 
@@ -86,6 +86,10 @@ Each part below has a description saying how that part of the code works now, an
 - [The supervisor](parts/supervisor.md) is the one process that starts Slack, the dashboard and the scheduler, keeps them running, moves them onto a new build together, and takes the regular maintenance pass. `yoyo doctor`, which says whether work can run on this machine, belongs to it too.
 - [Configuration](parts/configuration.md) loads, checks and fills in a project's settings. Roles, policies and providers are the operator's to change; the limits that keep agents inside the harness are not.
 
+### Running several factories on one machine
+
+- [The director](parts/director-and-watch.md) reads every factory on the machine, each a Yoyodyne harness working on its own product, through that factory's own commands. It shows how each stands and which decisions wait on the operator in each, tells him when one stops, asks them all to move onto a new build, and coordinates a change that spans several products. Each factory keeps its own intent, roles, tracker and approvals.
+
 ## Getting started
 
-The [readme](../README.md) takes a newcomer from installing Yoyo to a first run on their own repository. The guides for using and running it are in `docs/guides`.
+The [readme](../README.md) takes a newcomer from installing Yoyo to a first run on their own repository. To run several factories on one Mac as a set, [setting up the director](guides/setting-up-the-director.md) goes from a Mac with nothing installed to every factory on one page. The guides for using and running it are in `docs/guides`.
