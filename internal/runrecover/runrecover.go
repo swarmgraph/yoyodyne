@@ -29,14 +29,18 @@
 // and a hold is recorded as her wait on it by the triage action's own
 // recording, so either way writes one record (recover.go).
 //
-// Four actions on the list are built on top of this by stopped-run recovery
-// (repair, rerun, giving the item back, and asking the Lead Product Manager),
-// and are refused as not yet built until then. Two of the five built here are
-// carried out by the work session rather than by the conversation that asked,
-// because each is a run of the pipeline: continuing the same run, which its next
-// pull takes up (internal/orchestrator's schedule.go), and finishing the merge of
-// an approved change, which its carry-out of recorded decisions takes up
-// (carryout.go). The other three are writes to the run and take effect at once.
+// Two actions on the list are built on top of this by stopped-run recovery
+// (giving the item back, and asking the Lead Product Manager), and are refused
+// as not yet built until then. Four of the seven built here are carried out by
+// the work session rather than by the conversation that asked, because each is
+// a run of the pipeline: continuing the same run, which its next pull takes up
+// (internal/orchestrator's schedule.go); finishing the merge of an approved
+// change; and a repair and a re-run, which answer a stop on the list and are
+// recorded as her decision on it, and which the work session's carry-out of
+// recorded decisions carries out through this package's CarryOut (carry.go),
+// recorded on the run before the act and after it. That carry-out is the only
+// way any decision on the list is repaired or re-run. The other three are
+// writes to the run and take effect at once.
 package runrecover
 
 import (
@@ -70,6 +74,9 @@ const (
 	MaxBytesPerReply    = 2 * MaxResultBytes
 	// MaxTextBytes bounds every sentence a request carries.
 	MaxTextBytes = 600
+	// MaxRepairAttempts bounds what one repair may state it grants, as the
+	// triage action bounds it.
+	MaxRepairAttempts = 16
 )
 
 // WaitOnDependencies is the one kind of wait this build records: a wait whose
@@ -111,6 +118,8 @@ type Request struct {
 	Reason       string                  `json:"reason"`
 	Hold         *HoldRequest            `json:"hold,omitempty"`
 	Wait         *WaitRequest            `json:"wait,omitempty"`
+	// Attempts is what a repair grants; left out, the configured grant.
+	Attempts int `json:"attempts,omitempty"`
 }
 
 // Tool is the capability the request is for.
@@ -177,6 +186,15 @@ func (r Request) Validate() error {
 	if (r.Action == runstate.RecoverWait) != (r.Wait != nil) {
 		return errors.New("a wait, and only a wait, carries wait: what it waits on")
 	}
+	if r.Attempts != 0 && r.Action != runstate.RecoverRepair {
+		return fmt.Errorf("only a repair names attempts, and this request is %q", r.Action)
+	}
+	if r.Attempts < 0 || r.Attempts > MaxRepairAttempts {
+		return fmt.Errorf("a repair grants from 1 to %d attempts, and this one states %d", MaxRepairAttempts, r.Attempts)
+	}
+	if (r.Action == runstate.RecoverRepair || r.Action == runstate.RecoverRerun) && r.Stop == nil {
+		return fmt.Errorf("a %s answers a stop on the list of stopped runs, so it names that stop", r.Action)
+	}
 	if r.Wait != nil && r.Wait.On != WaitOnDependencies {
 		return fmt.Errorf("a wait waits on %q, the run's item's dependencies closing; record an unresolved hold for anything else", WaitOnDependencies)
 	}
@@ -238,7 +256,7 @@ func Descriptor() action.Tool {
 		Parameters: `JSON such as {"requests":[{"request":"dm-0412-1","run":"run-1a2b3c4d","observation":"health-…","expect_status":"running","expect_phase":"developing","action":"continue","reason":"…"}]}. ` +
 			`request is an identifier you make up and never reuse; observation is the health.observe result the decision rests on, at most fifteen minutes old; expect_status and expect_phase are what you expect the run's record to say; stop, optionally, is {"attempt":N,"at":"…"} for the stop you are answering; ` +
 			`for a run that has ended, copy it exactly as the list of stopped runs shows it, because a hold naming it is also recorded as your wait on that stop, checked and kept as the same wait through the triage action is. ` +
-			`action is one of: ` + actionList() + `. A hold also carries "hold":{"owner":"development-manager","next_action":"…","follow_up":"…"}, and a wait carries "wait":{"on":"dependencies"}. ` +
+			`action is one of: ` + actionList() + `. A repair and a rerun answer a stop on the list and name it; a repair may carry "attempts", what it grants. Each is recorded as your decision on that stop and spent against the item's budget as the triage action spends it, and the work session carries it out through this tool, recorded on the run before and after, and checks it. A hold also carries "hold":{"owner":"development-manager","next_action":"…","follow_up":"…"}, and a wait carries "wait":{"on":"dependencies"}. ` +
 			`It answers applied, refused or unknown. Applied means the change was written and read back, not that the run recovered: check the effect with run.verify, using the expected state the answer names. Refused means nothing changed, and says why. Unknown means the write could not be read back: do not act on that run again until a later request has read it back. A repeat with the same request identifier and content is answered from the record without acting again. Unknown fields and invalid requests refuse the whole block.`,
 		Bounds: action.ToolBounds{RequestsPerReply: MaxRequestsPerReply, RoundsPerMessage: MaxRoundsPerMessage, BytesPerRequest: MaxResultBytes, BytesPerReply: MaxBytesPerReply},
 		Scope:  "one run of this product, named by its run id; the harness takes the run's lease and acts only if no other process holds it",
@@ -273,6 +291,8 @@ const (
 	// RefusedSameActTwice is a continue already carried out twice on the same
 	// failure of the run's item (runstate.SameActRefusal).
 	RefusedSameActTwice Refusal = "the same act twice already on this failure"
+	// RefusedOverBudget is a repair or re-run the item's budget refused.
+	RefusedOverBudget Refusal = "more than the budget holds"
 )
 
 // Result is what one request handed back.

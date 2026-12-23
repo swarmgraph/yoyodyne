@@ -165,3 +165,65 @@ func describeContinuation(c Continuation) string {
 	}
 	return text
 }
+
+// CarriedAct is what a carried repair or re-run is checked against: how many
+// repairs the run named before the act, and the fresh run a re-run reports it
+// started. The harness carries both out while it waits, so by the time the check
+// is made the repaired run or the fresh run may already have ended; what is
+// checked is that the act took effect on the record, not that a run is still
+// going.
+type CarriedAct struct {
+	RepairsBefore int
+	// PendingBefore says the run's latest repair was recorded and not yet taken
+	// up before the act, so the act was taking that one up.
+	PendingBefore bool
+	FreshRun      string
+}
+
+// VerifyCarried checks a repair or a re-run the harness has just carried out:
+// repair started is a repair the run names beyond those it named before, taken
+// up by the pipeline; rerun holds the item is the fresh run's own record naming
+// the item, in flight or ended since. Every other expected state is Verify's.
+func (i Inspector) VerifyCarried(ctx context.Context, runID string, expect Expected, act CarriedAct) Verification {
+	if expect != ExpectRepairStarted && expect != ExpectRerunHoldsItem {
+		return i.Verify(ctx, runID, expect)
+	}
+	verification := Verification{Expect: expect, Verdict: Unknown, ObservedAt: i.now()}
+	answer := func(verdict Verdict, evidence ...string) Verification {
+		verification.Verdict = verdict
+		redactor := execution.NewRedactor(i.RedactValues...)
+		for _, line := range evidence {
+			verification.Evidence = append(verification.Evidence, redactor.Redact(line))
+		}
+		return verification
+	}
+	state, err := i.Runs.Read(runID)
+	if err != nil {
+		return answer(Unknown, fmt.Sprintf("the run record could not be read: %v", err))
+	}
+	if expect == ExpectRepairStarted {
+		if len(state.RepairContinuations) <= act.RepairsBefore && !act.PendingBefore || len(state.RepairContinuations) == 0 {
+			return answer(NotMet, fmt.Sprintf("the record names %d repair(s), as many as before the act", len(state.RepairContinuations)))
+		}
+		repair := state.RepairContinuations[len(state.RepairContinuations)-1]
+		if repair.DispatchPending && !state.Status.Terminal() {
+			return answer(Unknown, fmt.Sprintf("a repair of %d attempt(s) was recorded at %s and the pipeline has not yet confirmed taking it up",
+				repair.GrantedAttempts, repair.ContinuedAt.UTC().Format(time.RFC3339)))
+		}
+		return answer(Met, fmt.Sprintf("a repair of %d attempt(s) was taken up at %s; the run is now %s", repair.GrantedAttempts, repair.ContinuedAt.UTC().Format(time.RFC3339), state.Status))
+	}
+	if act.FreshRun == "" || act.FreshRun == runID {
+		return answer(NotMet, "the re-run named no fresh run")
+	}
+	fresh, err := i.Runs.Read(act.FreshRun)
+	if err != nil {
+		return answer(Unknown, fmt.Sprintf("the fresh run %s could not be read: %v", act.FreshRun, err))
+	}
+	if fresh.WorkItemID != state.WorkItemID {
+		return answer(NotMet, fmt.Sprintf("the fresh run %s is on %s, not %s", fresh.RunID, fresh.WorkItemID, state.WorkItemID))
+	}
+	if fresh.Status.InFlight() {
+		return answer(Met, fmt.Sprintf("run %s, started at %s, is in flight on %s", fresh.RunID, fresh.StartedAt.UTC().Format(time.RFC3339), fresh.WorkItemID))
+	}
+	return answer(Met, fmt.Sprintf("run %s, started at %s, held %s and has since ended %s", fresh.RunID, fresh.StartedAt.UTC().Format(time.RFC3339), fresh.WorkItemID, fresh.Status))
+}

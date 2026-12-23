@@ -386,6 +386,14 @@ func (d recoveryStopDecisions) RecordDecision(ctx context.Context, workItemID st
 	return d.budgets.RecordDecision(ctx, workItemID, decision)
 }
 
+func (d recoveryStopDecisions) GrantRepair(ctx context.Context, workItemID string, decision runstate.TriageDecision, attempts int) (runstate.RepairGrant, error) {
+	return d.budgets.GrantRepair(ctx, workItemID, decision, attempts)
+}
+
+func (d recoveryStopDecisions) RecordRerun(ctx context.Context, workItemID string, decision runstate.TriageDecision) (runstate.TriageCounters, error) {
+	return d.budgets.RecordRerun(ctx, workItemID, decision)
+}
+
 func remainsOf(parts components) readmodel.Remains {
 	if parts.worktrees == nil {
 		return nil
