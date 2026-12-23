@@ -338,9 +338,9 @@ const HarnessReporter domain.AgentRole = "harness"
 
 // OutsideEpicBlockerRun opens the run identifier of the question the harness
 // files when an open item outside a named epic could block one of its members
-// (internal/epicjoin). The design has it said once to the operators directly, as
-// information, as well as to the Lead Product Manager it is for, and this is what
-// a surface knows it by.
+// (internal/epicjoin). It waits on the Lead Product Manager it is for, so it is
+// said in its item's thread and not to the operators directly
+// (internal/slack/epicanswers.go), and this is what a surface knows it by.
 const OutsideEpicBlockerRun = "epic-outside-blocker:"
 
 // ScopeQuestionRun opens the run identifier of the question about scope the
@@ -359,16 +359,17 @@ const ScopeOperatorQuestionRun = "epic-operator-question:"
 
 // FindingOperatorQuestionRun opens the run identifier of the one question the
 // harness puts to the operator about a finding the Lead Product Manager admitted
-// naming an open epic, where it did not join. It is said to the operators
-// directly, once, as the question above is (docs/designs/epic-mode-design.md,
-// section 5, "A finding admitted while epic mode is on").
+// naming an open epic, where it did not join (docs/designs/epic-mode-design.md,
+// section 5, "A finding admitted while epic mode is on"). Nothing waits on his
+// answer, so it is said in its item's thread and not to the operators directly
+// (internal/slack/epicanswers.go).
 const FindingOperatorQuestionRun = "epic-finding-question:"
 
 // HeldDocumentQuestionRun opens the run identifier of the one question the
 // harness puts to the operator about a document epic mode keeps waiting because
 // it serves none of the open epics, once its writer's pass after being woken
 // about it ended with it still waiting. It is said to the operators directly,
-// once, as the questions above are (docs/designs/design-document-upkeep.md,
+// once, as the question about a piece is (docs/designs/design-document-upkeep.md,
 // section 7, "A document already confirmed and kept waiting").
 const HeldDocumentQuestionRun = "epic-document-question:"
 

@@ -204,6 +204,7 @@ var harnessVoice = voice{
 		KindDirectiveRefused:         "Nothing was recorded from that reply: {why}",
 		KindDirectiveWithdrawn:       "That was withdrawn, and no longer applies: {text}",
 		KindQuestionHeard:            "Heard as a question rather than an instruction, so nothing was recorded against this item; the Lead Product Manager's answer follows here.",
+		KindQuestionAnswered:         "Answered, about {item}: {text}",
 		KindIntakeHeld:               "Intake is held for this product: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is released for this product, {released}.",
 		KindIntakeEscalated:          "The brake's hold on intake is escalated to the Lead Product Manager by the harness, and you are told: {why}",
@@ -289,6 +290,7 @@ var developerVoice = voice{
 		KindDirectiveRefused:         "That reply changed nothing about what I'm building: {why}",
 		KindDirectiveWithdrawn:       "That was taken back, so I'm no longer building under it and nothing about this item waits on it: {text}",
 		KindQuestionHeard:            "That was a question rather than direction, so nothing about what I'm building changed by it; the Lead Product Manager answers it here.",
+		KindQuestionAnswered:         "The question about {item} I was working beside has its answer: {text}",
 		KindIntakeHeld:               "Intake is held, so nothing new reaches me: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is open again, {released}; I'll take what I'm given.",
 		KindIntakeEscalated:          "The harness has stopped probing the line with runs like mine and handed the hold to the Lead Product Manager, and the operator is told: {why}",
@@ -374,6 +376,7 @@ var reviewerVoice = voice{
 		KindDirectiveRefused:         "Nothing in that reply reaches what I judge this against: {why}",
 		KindDirectiveWithdrawn:       "That was taken back, so I no longer judge the change against it; what I judged while it stood was judged against it: {text}",
 		KindQuestionHeard:            "That was a question rather than something I judge the change against, so nothing was recorded; the Lead Product Manager answers it here.",
+		KindQuestionAnswered:         "The question about {item} has been answered, which is not something I judge: {text}",
 		KindIntakeHeld:               "Intake is held, so nothing new will arrive for review: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is open, {released}; work will reach me again.",
 		KindIntakeEscalated:          "The harness has handed the brake's hold to the Lead Product Manager rather than probe the line again, and the operator is told; nothing new reaches me until it is released: {why}",
@@ -458,6 +461,7 @@ var developmentManagerVoice = voice{
 		KindDirectiveRefused:         "That reply is not direction anything can act on, so nothing about this item moved: {why}",
 		KindDirectiveWithdrawn:       "That was taken back, so it is no longer direction this item is under and anything it was holding moves again: {text}",
 		KindQuestionHeard:            "That was a question rather than direction, so nothing about this item moved; the Lead Product Manager answers it here.",
+		KindQuestionAnswered:         "The question about {item} is settled, so nothing in the queue waits on it: {text}",
 		KindIntakeHeld:               "Intake is held, so I pull nothing new until it lifts: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is released, {released}; I'm pulling from the top of the backlog again.",
 		KindIntakeEscalated:          "The harness escalated the brake's hold to the Lead Product Manager over my head — I was asked every cycle and did not — so no further probe starts and the queue waits on her decision, with the operator told: {why}",
@@ -543,6 +547,7 @@ var productManagerVoice = voice{
 		KindDirectiveRefused:         "The operator said something here the harness would not record as a directive rather than guess at it: {why}",
 		KindDirectiveWithdrawn:       "The operator took that back, so it no longer applies; what was directed while it stood stays on the record: {text}",
 		KindQuestionHeard:            "I read that as a question rather than an instruction, so nothing was recorded against this item; my answer follows here.",
+		KindQuestionAnswered:         "The question about {item} has its answer, recorded here: {text}",
 		KindIntakeHeld:               "Intake is held, so nothing new is chosen until somebody lifts it: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is released, {released}; the backlog is being pulled from again.",
 		KindIntakeEscalated:          "The brake's hold on intake is now mine to decide, and the operator is told: the harness stopped asking the development manager and escalated it itself, so nothing I admit is chosen until somebody releases it: {why}",
@@ -628,6 +633,7 @@ var architectVoice = voice{
 		KindDirectiveRefused:         "The channel refused that reply rather than inferring a directive from it: {why}",
 		KindDirectiveWithdrawn:       "That was taken back and kept rather than deleted, so what was done while it stood stays explicable: {text}",
 		KindQuestionHeard:            "That was a question rather than a directive, so the record holds nothing from it; the Lead Product Manager answers it here.",
+		KindQuestionAnswered:         "The question about the shape of {item} has been answered: {text}",
 		KindIntakeHeld:               "Intake is held, which stops selection and nothing already running: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is released, {released}; selection resumes.",
 		KindIntakeEscalated:          "The brake's summons-and-probe loop reached its bound and the harness escalated the hold to the Lead Product Manager, with the operator told, which is the loop working as designed rather than standing silent: {why}",
@@ -714,6 +720,7 @@ var programManagerVoice = voice{
 		KindDirectiveRefused:         "That reply was not taken as a directive, rather than one being guessed from it: {why}",
 		KindDirectiveWithdrawn:       "Withdrawn, and kept on the record, so what happened while it stood still makes sense: {text}",
 		KindQuestionHeard:            "That was a question, not a directive, so nothing is recorded from it; the Lead Product Manager answers it here.",
+		KindQuestionAnswered:         "A question about {item} the line was carrying is answered: {text}",
 		KindIntakeHeld:               "Intake is held: nothing new is chosen, and what is running carries on. How long the line stays held is part of what I watch: {why}{stops}{lifts}",
 		KindIntakeReleased:           "Intake is released, {released}, and the line can choose work again.",
 		KindIntakeEscalated:          "The brake went round its summons-and-probe loop to the bound, and the harness put the hold in front of the Lead Product Manager, with the operator told, as it is built to: {why}",
@@ -910,6 +917,9 @@ var nextMoves = map[Kind]string{
 	// posted, and her reply lands in the same thread. Nothing about the work
 	// waits on it, and the person who asked has nothing to do but read.
 	KindQuestionHeard: "the Lead Product Manager's — the answer follows in this thread.",
+	// An answered question waits on nobody: the answer is recorded where the
+	// question's own answer is kept, and what it decided is carried out from there.
+	KindQuestionAnswered: "nobody's — the question is answered, and nothing waits on it any more.",
 	// The operator's switches and the session that chooses work. These are about
 	// the whole line rather than one item, and every one of them is waiting on
 	// somebody by name.
@@ -1547,6 +1557,11 @@ func stated(value, absence string) string {
 // Nothing addressed that way is rendered today, and leaving the reference
 // unsaid there would be a message about no item at all rather than a tidier one.
 func itemOf(refs Refs, topic Topic, detail Detail) string {
+	// A question that names no work item is what its own thread is about, and
+	// is called by what its thread is called.
+	if topic.Kind == TopicQuestion {
+		return stated(topic.Title, "this question")
+	}
 	itsOwnThread := topic.Kind == TopicWorkItem
 	if itsOwnThread {
 		if named := strings.TrimSpace(topic.Title); named != "" {
