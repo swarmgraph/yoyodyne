@@ -71,6 +71,8 @@ func runItem(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "live":
 		return itemLive(ctx, args[1:], stdout, stderr)
+	case "show":
+		return itemShow(ctx, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown yoyo item command %q\n\n", args[0])
 		printItemUsage(stderr)
@@ -161,8 +163,13 @@ func releaseWords(release config.Release) string {
 
 func printItemUsage(writer io.Writer) {
 	fmt.Fprintln(writer, `Usage: yoyo item live <item> [--json] [--config <path>]
+       yoyo item show <item> [--json] [--config <path>]
 
-Says whether a work item's change is live, in one of four answers: not
+show prints one work item's title, status and description as this factory's
+tracker holds it. The director reads it to see that an item admitted for a
+part of a change is held behind the parts that come first.
+
+live says whether a work item's change is live, in one of four answers: not
 landed, landed and not live, live, or the live check failed. It names the
 landed commit and when the answer was judged.
 
@@ -190,4 +197,62 @@ seen once the kept answer is that old.
 Options:
   --config <path>   configuration file (default: the nearest .yoyodyne/config.yaml)
   --json            emit machine-readable JSON`)
+}
+
+// itemShowOutput is what `yoyo item show --json` carries.
+type itemShowOutput struct {
+	WorkItemID  string `json:"work_item_id,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Status      string `json:"status,omitempty"`
+	Description string `json:"description,omitempty"`
+	Error       string `json:"error,omitempty"`
+}
+
+// itemShow prints one work item, read through the harness's tracker client.
+func itemShow(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("item show", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
+	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
+	positional, err := parseArguments(flags, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) != 1 || strings.TrimSpace(positional[0]) == "" {
+		fmt.Fprintln(stderr, "yoyo item show takes exactly one work item")
+		printItemUsage(stderr)
+		return 2
+	}
+	id := strings.TrimSpace(positional[0])
+	fail := func(err error) int {
+		if *jsonOutput {
+			if code := writeJSON(stdout, stderr, itemShowOutput{WorkItemID: id, Error: err.Error()}); code != 0 {
+				return code
+			}
+			return 1
+		}
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	parts, err := buildComponents(*configPath)
+	if err != nil {
+		return fail(err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, itemLiveTimeout)
+	defer cancel()
+	item, err := itemShowRead(ctx, parts, id)
+	if err != nil {
+		return fail(err)
+	}
+	if *jsonOutput {
+		return writeJSON(stdout, stderr, itemShowOutput{WorkItemID: item.ID, Title: item.Title, Status: item.Status, Description: item.Description})
+	}
+	fmt.Fprintf(stdout, "%s: %s\n    status: %s\n\n%s\n", item.ID, item.Title, item.Status, strings.TrimSpace(item.Description))
+	return 0
+}
+
+// itemShowRead reads the item. It is a variable so a test can stand in for the
+// tracker.
+var itemShowRead = func(ctx context.Context, parts components, id string) (beads.WorkItem, error) {
+	return parts.tracker().Show(ctx, id)
 }

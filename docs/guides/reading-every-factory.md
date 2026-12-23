@@ -27,7 +27,7 @@ approved:
 
 Part of: overview > status-and-factory-health > reading-where-things-stand
 
-This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, what `yoyo director documents` shows of each one's document tree, and how `yoyo director update` moves every factory onto its newest build. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
+This guide is for an operator who runs several factories on one machine and wants to see them as a set. It answers what `yoyo director status` shows for each factory, what the director's watch tells you and when, what `yoyo director waiting` lists of the decisions waiting on you across them, what `yoyo director documents` shows of each one's document tree, how `yoyo director update` moves every factory onto its newest build, and what `yoyo director changes` shows of a change that spans products. What one factory's own `yoyo status` says is in [reading where things stand](reading-where-things-stand.md).
 
 ## Every factory on this machine: `yoyo director status`
 
@@ -137,3 +137,35 @@ the end, with each answer as it changes on standard error.
 The director only asks. It stops and signals no process, and builds or
 installs nothing for a factory: for a factory that builds its own binary, the
 newest build is the one it built itself. Nothing it read is kept.
+
+## A change that spans products: `yoyo director changes`
+
+The director keeps one record for each change that spans several products, as
+a file in `director/changes/` in the machine home. It holds the purpose, the
+interface the products agreed (at most 8 KiB), one part per factory, named by
+its project id, with what that part must do, which parts must be done before
+it starts, the item the factory admitted for it or why it was declined, and
+when and why the record changed. It keeps no copy of how a part is getting
+on, and no path, binary, configuration or process of any factory: those are
+read from the factory each time.
+
+The director asks a factory for its part through that factory's own
+`yoyo part ask`, which files the request as a report for its Lead Product
+Manager. The request says it comes from the director and carries the purpose,
+this factory's part, the interface it needs and the parts that come first. It
+is at most 4 KiB; a longer one is refused before anything is run in the
+factory. She admits an item or declines, as she handles any report, and
+records which with the request's `admitted` or `declined`.
+
+`yoyo director changes` lists every open change. For each part it reads her
+answer back with the factory's own `yoyo reports --json` and records it, and
+shows the part's state as the factory's `yoyo item live` says it: not landed,
+landed and not live, live, or the check failed. Once every part an admitted
+item comes after has an item of its own, it reads the item with
+`yoyo item show --json`, and where the item's description lacks a
+`waits-on-factory: <factory>:<item>` line for one of them, it files one more
+report in that factory naming the lines to add. `--json` carries each change
+record with the parts' states.
+
+Nothing yet opens a change or asks for a part from the command line; the AI
+director, still to be built, does both.
