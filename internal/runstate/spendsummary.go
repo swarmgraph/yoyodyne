@@ -283,8 +283,10 @@ func lockBuilding(path, label string) (func(), error) {
 }
 
 // buildLockWait is the longest a reader waits for another process building a
-// kept summary, well past the time a build takes on a large product.
-var buildLockWait = 2 * time.Minute
+// kept summary: past the time a build takes on a large product, which is under
+// twenty seconds on one of twenty thousand runs, and short enough that a
+// holder that hung costs a reader less than building it itself would twice.
+var buildLockWait = 45 * time.Second
 
 // spendTail is a last line with no newline yet: the spend it records, or why
 // it could not be read.

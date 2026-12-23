@@ -1121,7 +1121,7 @@ type describedStream struct {
 }
 
 // streamReadsAtOnce is how many stream logs a report reads at once.
-const streamReadsAtOnce = 4
+const streamReadsAtOnce = 8
 
 // describeAhead reads, streamReadsAtOnce at a time, the log of every stream
 // the report cannot take from what is kept: a stream not finished, or one with

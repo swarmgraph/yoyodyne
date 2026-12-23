@@ -158,11 +158,12 @@ what it wrote since is read. The spend ledger's lines of the last five weeks,
 and every line charged to a branch review, are kept there as well
 (`spend-log.json`), and readings of the ledger's recent lines read on from
 them. Where nothing usable is kept, such as on the first reading after an
-upgrade that changes how it is kept, every log is read once, which can take
-tens of seconds on a large product. One process at a time does that: the
-dashboard, `yoyo status` and the scheduler reading at the same moment wait for
-the one reading the logs, then read on from what it kept, rather than each
-reading every log. The page asks for it once a minute rather than every ten
+upgrade that changes how it is kept, every log is read once, eight at a time,
+which on a product of twenty thousand runs adds a few seconds to that reading.
+One process at a time does that: the dashboard, `yoyo status` and the
+scheduler reading at the same moment wait for the one reading the logs, then
+read on from what it kept, rather than each reading every log. None waits
+longer than 45 seconds; one that would builds what it needs itself. The page asks for it once a minute rather than every ten
 seconds. The kept spend can be deleted at any time: the next reading reads the
 logs again and keeps it afresh.
 
