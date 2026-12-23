@@ -56,7 +56,10 @@ beside it. One watch runs per machine. Run again while its launch agent runs
 it, `yoyo director start` moves it onto the build the command is run from,
 naming the process it replaced, rather than starting a second; a watch running
 any other way, such as `--foreground` in a terminal, or any watch where there
-is no launchd, is refused naming its process. `yoyo director stop` stops it. Each minute it
+is no launchd, is refused naming its process. `yoyo director stop` stops it
+and removes its launch agent, so it does not start again at the next login,
+and says that nothing starts it again until `yoyo director start` is run,
+which installs the launch agent again. Each minute it
 reads every factory, waiting 30 seconds for their answers, and goes on
 without a factory whose read is still running. That read goes on, up to its
 five minutes, and no second read of the factory starts while it runs. The

@@ -182,13 +182,9 @@ Every factory should show as Working or Idle. One shown as Not readable gives th
 yoyo director stop
 ```
 
-This stops the one dashboard and removes its launch agent, so every factory goes back to its own page, and then stops the watch. It leaves the watch's launch agent file in place, so the watch starts again the next time you log in. To turn the director off for good, remove that file too:
+This stops the one dashboard and removes its launch agent, so every factory goes back to its own page, and then stops the watch and removes its launch agent, `~/Library/LaunchAgents/com.yoyodyne.director.plist`, too. It says what it stopped, and that nothing starts the watch or the one dashboard again, at login or otherwise, until you run `yoyo director start`, which puts both launch agents back. Running `yoyo director stop` again when the director is already stopped does no harm and says the same.
 
-```sh
-rm ~/Library/LaunchAgents/com.yoyodyne.director.plist
-```
-
-Neither stops a factory. Each goes on running under its own launch agent, and `yoyo stop` in its repository stops it.
+It does not stop a factory. Each goes on running under its own launch agent, and `yoyo stop` in its repository stops it.
 
 ## 7. Away from macOS
 
