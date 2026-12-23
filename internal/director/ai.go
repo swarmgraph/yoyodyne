@@ -64,7 +64,7 @@ const (
 // goal, runs an epic command, deploys, starts or stops a factory, or writes a
 // factory's tracker.
 var Tools = []Tool{
-	{"factory_status", "factory", "read a factory's state and its four status lines, through its own `yoyo status --json`"},
+	{"factory_status", "factory", "read a factory's state, its four status lines, and what it is working on: each run in progress and each approved change waiting to land, by title with its item's id, through its own `yoyo status --json`"},
 	{"item_show", "factory, item", "read one item in a factory, through its own `yoyo item show --json`"},
 	{"report_read", "factory, report", "read one report in a factory and what became of it, through its own `yoyo reports --json`"},
 	{"changes_read", "", "read every open change record"},
@@ -449,7 +449,11 @@ func (a AI) factoryStatus(ctx context.Context, factory string) string {
 	for _, project := range listing.Projects {
 		if project.ID == projectID {
 			read := a.Reader.Read(ctx, project)
-			return withoutPaths(fmt.Sprintf("%s is %s; %s", factory, read.StateSays, read.Why)) + "\n" + read.Brief
+			said := withoutPaths(fmt.Sprintf("%s is %s; %s", factory, read.StateSays, read.Why)) + "\n" + read.Brief
+			if len(read.Status) > 0 && read.State != NotReadable {
+				said += WorkOf(read.Status)
+			}
+			return said
 		}
 	}
 	return fmt.Sprintf("failed: `yoyo project list` names no project %s on this machine", projectID)
@@ -530,7 +534,7 @@ func systemPrompt() string {
 	}
 	text.WriteString("\nTo use tools, end your reply with one block:\n```" + ToolsBlock + "\n{\"calls\":[{\"tool\":\"factory_status\",\"factory\":\"shop\"}]}\n```\n")
 	fmt.Fprintf(&text, "You are handed the results and may ask again, %d replies in all. A reply with no block ends the turn, and its words are said to the operator. ", MaxRounds)
-	text.WriteString("Every turn starts with the factories you cover and the state each was in when the turn began; asked which factories you cover, answer with that list, and use those names in your tools. Write in plain words.")
+	text.WriteString("Every turn starts with the factories you cover and the state each was in when the turn began; asked which factories you cover, answer with that list, and use those names in your tools. Asked what a factory is working on, read it with factory_status and name each run in progress and each approved change waiting to land by its title with its id. Write in plain words.")
 	return text.String()
 }
 

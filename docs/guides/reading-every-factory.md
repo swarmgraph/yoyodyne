@@ -282,7 +282,12 @@ it: a file naming tools is refused when it is read.
 
 - read a factory's state and four status lines, an item, or a report and what
   became of it, through that factory's own `yoyo status --json`,
-  `yoyo item show --json` and `yoyo reports --json`;
+  `yoyo item show --json` and `yoyo reports --json`. Reading a factory's
+  state also says what it is working on, from the same status answer: each
+  run in progress, with its step, and each run paused, and each approved
+  change waiting to land, in the merge queue or as a pull request waiting for
+  a person to merge it, each by its item's title with the item's id, or
+  "none". Asked what a factory is working on, it names them that way;
 - read the open change records, open one, or close one saying why;
 - ask a factory for its part through its own `yoyo part ask`, and follow each
   part, which records what its Lead Product Manager made of the request and
