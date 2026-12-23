@@ -256,7 +256,7 @@ func runDirectorWatch(ctx context.Context, reader director.Reader, home string, 
 	}
 	defer lease.Release()
 	self, selfErr := directorRunning()
-	watch := &director.Watch{Reader: reader, Load: director.LoadConfig, Tell: directorTeller().Tell, Zone: time.Local, Log: stderr}
+	watch := &director.Watch{Reader: reader, Load: director.LoadConfig, Tell: directorTeller().Tell, Zone: time.Local, Log: stderr, Wake: directorWaker(reader, home, stderr)}
 	// A slow factory's read runs on past a reading, so the watch ends those
 	// still running whenever it stops, leaving no factory command behind.
 	defer watch.Stop()

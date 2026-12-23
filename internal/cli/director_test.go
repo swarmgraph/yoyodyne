@@ -340,3 +340,39 @@ func TestADirectorCommandSaysWhichFactoriesAreStillBeingRead(t *testing.T) {
 		}
 	}
 }
+
+// `yoyo director chat` puts the operator's message to the AI director, prints
+// what it said, and what the turn spent is then shown by `yoyo director
+// status`, per turn and in total.
+func TestDirectorChatTakesATurnAndStatusShowsWhatItSpent(t *testing.T) {
+	home := t.TempDir()
+	withDirectorReader(t, func(_ context.Context, _ string, args []string, _ string, _ time.Duration) ([]byte, error) {
+		if args[0] == "project" {
+			return []byte(`{"home":` + strconvQuote(home) + `,"projects":[]}`), nil
+		}
+		return nil, errors.New("no factory is read in this test")
+	})
+	previous := newDirectorSpeak
+	var asked []director.Call
+	newDirectorSpeak = func(string) director.Speak {
+		return func(_ context.Context, call director.Call) (director.Spoken, error) {
+			asked = append(asked, call)
+			return director.Spoken{Text: "No change that spans products is open.", CostUSD: 1.5, CostKnown: true}, nil
+		}
+	}
+	t.Cleanup(func() { newDirectorSpeak = previous })
+	stdout, stderr, code := runCLI(t, "director", "chat", "--message", "What is open?")
+	if code != 0 {
+		t.Fatalf("director chat = %d, stderr %q", code, stderr)
+	}
+	if len(asked) != 1 || asked[0].Model != director.DefaultModel || !strings.Contains(asked[0].Prompt, "The operator says now: What is open?") {
+		t.Fatalf("asked %+v; want one call on the default model carrying the message", asked)
+	}
+	if !strings.Contains(stdout, "No change that spans products is open.\n") || !strings.Contains(stdout, "1 provider call on claude-opus-5-5, costing $1.50") {
+		t.Fatalf("director chat printed %q", stdout)
+	}
+	stdout, stderr, code = runCLI(t, "director", "status")
+	if code != 0 || !strings.Contains(stdout, "The AI director has taken 1 turn, costing $1.50 in all") || !strings.Contains(stdout, "woken by message, claude-opus-5-5: 1 provider call, $1.50") {
+		t.Fatalf("director status = %d, %q, stderr %q", code, stdout, stderr)
+	}
+}

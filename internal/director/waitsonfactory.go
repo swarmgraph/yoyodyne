@@ -64,6 +64,9 @@ func WaitsOnFactory(description string) []FactoryWait {
 type Live struct {
 	Live bool
 	Why  string
+	// Answer is the factory's own answer, such as not_landed or live, and
+	// empty where it gave none that could be read.
+	Answer string
 }
 
 // SlowLiveReason is the reason an item is held for when the factory it waits on
@@ -138,7 +141,7 @@ func (r Reader) AskLive(ctx context.Context, factory, item string) Live {
 		return held("%s could not say whether %s is live: its `yoyo item live --json` answer could not be read: %v", factory, item, decodeErr)
 	}
 	if answer.Answer == "live" {
-		return Live{Live: true, Why: withoutPaths(fmt.Sprintf("%s says %s is live", factory, item))}
+		return Live{Live: true, Answer: answer.Answer, Why: withoutPaths(fmt.Sprintf("%s says %s is live", factory, item))}
 	}
 	words := answer.Words
 	if words == "" {
@@ -151,7 +154,9 @@ func (r Reader) AskLive(ctx context.Context, factory, item string) Live {
 	if detail := strings.TrimSpace(answer.Detail); detail != "" {
 		said += ": " + detail
 	}
-	return held("%s", said)
+	live := held("%s", said)
+	live.Answer = answer.Answer
+	return live
 }
 
 // limitWords is a time limit as a person reads it.
