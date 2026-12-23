@@ -28,8 +28,8 @@ const PassWait = 30 * time.Second
 
 // Watch is the director's watch: plain code that reads every factory and
 // tells the operator when one stops or starts again, and when the decisions
-// a factory lists as waiting on him grow. Nothing in it asks a provider
-// anything.
+// a factory lists as waiting on him grow. Nothing in a reading asks a provider
+// anything; the AI director's turns it wakes (Wake) run beside the readings.
 type Watch struct {
 	Reader Reader
 	Load   func(home string) (Config, error)

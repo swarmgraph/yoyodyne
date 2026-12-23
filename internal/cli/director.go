@@ -372,7 +372,7 @@ the same line to a Slack incoming webhook where the configuration gives one.
 It tells you again every four hours while a factory stays that way, and names
 every factory paused on its provider in one message. When the decisions a
 factory lists as yours grow, it tells you once, naming the factory, how many
-wait, and `+"`yoyo director waiting`"+`. It asks no AI provider anything. Its log is director/watch.log in the machine home.
+wait, and `+"`yoyo director waiting`"+`. Its readings and alerts ask no AI provider anything; only a turn of the AI director it wakes for an open change does, and none while `+"`yoyo pause`"+` stands. Its log is director/watch.log in the machine home.
 
 The director's configuration is director/config.yaml in the machine home. It
 may leave projects out by id, give the Slack webhook, which is never shown,

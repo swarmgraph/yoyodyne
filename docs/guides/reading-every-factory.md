@@ -65,8 +65,11 @@ again when it is Working or Idle, and every four hours at most while it stays
 that way. Factories paused on their provider together share one message. A
 factory shown as Kept in the earlier home is told once, never reminded. It
 is a desktop notification, also posted to the Slack webhook
-`slack_webhook:` gives, which is never shown. No AI provider is asked
-anything. `yoyo director help` says more.
+`slack_webhook:` gives, which is never shown. Reading the factories and
+telling you asks no AI provider anything, so you are still told when every
+factory's provider login has lapsed; the one thing the watch does that asks a
+provider is wake the AI director for an open change, below. `yoyo director
+help` says more.
 
 ## Every decision waiting on you: `yoyo director waiting`
 
@@ -178,6 +181,11 @@ model, and what they cost. `--json` carries what it said and the turn's
 record. The turn runs in the command itself, and waits for any turn already
 running, so two never run at once.
 
+While your `yoyo pause` stands, no turn makes a provider call: the command
+says the pause stands and that `yoyo resume` lifts it, and a pause placed
+during a turn stops its next call. A turn the watch wakes waits the same way,
+and keeps its events for the first turn after the pause is lifted.
+
 It runs on the model `model:` in `director/config.yaml` names, and on
 `claude-opus-5-5` where it names none, through the Claude Code adapter every
 factory uses, on this machine's own provider account. Each provider call is a
@@ -216,5 +224,10 @@ so after the watch restarts it wakes on what changes from then on.
 `yoyo director status` ends with what the AI director has spent: how many
 turns it has taken and their cost in all, then each of the latest ten, with
 when, what woke it, its model, its provider calls and their cost, and any
-problem, such as an account out of usage. Each turn's line is kept in
-`director/turns.jsonl`, and `--json` carries them under `ai_director`.
+problem, such as an account out of usage or your pause. Each turn's line is
+kept in `director/turns.jsonl`, and `--json` carries them under
+`ai_director`. Each provider call also has a line of its own in
+`director/calls.jsonl`, written as soon as the call returns: its turn, the
+provider, the account it was charged to, the model asked for and the model
+the provider said it served, its cost and whether the provider priced it,
+and which version of `director/config.yaml` it was made under.

@@ -113,8 +113,32 @@ func directorTurn(ctx context.Context, reader director.Reader, home, message str
 		return director.TurnRecord{}, err
 	}
 	defer lease.Release()
-	ai := director.AI{Reader: reader, Home: home, Model: config.Model, Speak: newDirectorSpeak(home)}
+	ai := director.AI{Reader: reader, Home: home, Model: config.Model, Speak: newDirectorSpeak(home), Paused: directorPaused(home)}
 	return ai.Turn(ctx, message, events)
+}
+
+// directorAccount is the account alias the AI director's calls are made and
+// recorded under: the machine's own provider home, which a configuration
+// names no budget for.
+const directorAccount = "default"
+
+// directorPaused reads the operator's pause, kept at the top of the machine
+// home as every factory's provider calls read it, and answers the budget's
+// words for it while it stands. It is asked before every provider call of a
+// turn, so a pause placed during a turn stops the turn's next call.
+func directorPaused(home string) func() (string, error) {
+	return func() (string, error) {
+		store, err := runstate.NewOperatorHoldStore(home)
+		if err != nil {
+			return "", err
+		}
+		hold, held, err := store.Held()
+		if err != nil || !held {
+			return "", err
+		}
+		permit := budget.AskFor(nil)(directorAccount)
+		return permit.Attempt(budget.Pause{Held: true, Since: hold.HeldAt.In(time.Local)}).Stop, nil
+	}
 }
 
 func directorTurnHold(ctx context.Context, home string) (*runstate.Lease, error) {
@@ -143,13 +167,18 @@ func directorWaker(reader director.Reader, home string, log io.Writer) *director
 	}
 	return &director.Waker{
 		Log: logf,
-		Turn: func(ctx context.Context, events []string) {
+		Turn: func(ctx context.Context, events []string) error {
 			record, err := directorTurn(ctx, reader, home, "", events)
+			if errors.Is(err, director.ErrPaused) {
+				logf("the AI director's turn for %s waits for the operator's pause to be lifted: %v", director.Calls(len(events), "event"), err)
+				return err
+			}
 			if err != nil {
 				logf("the AI director's turn for %s failed: %v", director.Calls(len(events), "event"), err)
-				return
+				return err
 			}
 			logf("the AI director took a turn for %s: %s, $%.2f", director.Calls(len(events), "event"), director.Calls(record.Calls, "provider call"), record.CostUSD)
+			return nil
 		},
 	}
 }
@@ -187,7 +216,7 @@ func directorSpeak(home string) director.Speak {
 			Provider:    adapter,
 			ToolUse:     watched,
 			Recorded:    func(recorded runstate.Spend) { line = &recorded },
-			Attribution: spend.Attribution{Backend: domain.BackendClaudeCode, AccountAlias: "default"},
+			Attribution: spend.Attribution{Backend: domain.BackendClaudeCode, AccountAlias: directorAccount},
 		}
 		result, err := metered.Run(ctx, backend.RunRequest{
 			RunID:            call.ID,
@@ -198,13 +227,14 @@ func directorSpeak(home string) director.Speak {
 			Model:            call.Model,
 			Timeout:          directorCallLimit,
 			IdleTimeout:      directorCallLimit,
-			AccountAlias:     "default",
+			AccountAlias:     directorAccount,
 			// No account budget is configured for the director, so the budget
 			// is asked with none; it still refuses a call it was not asked about.
 			AskBudget: budget.AskFor(nil),
 			EventSink: func(execution.Event) error { return nil },
 		})
-		spoken := director.Spoken{Text: result.FinalText, ProviderTools: watched.tools}
+		spoken := director.Spoken{Text: result.FinalText, ProviderTools: watched.tools,
+			Backend: string(domain.BackendClaudeCode), Account: directorAccount, ServedModel: result.ResolvedModel}
 		if line != nil && line.Known() {
 			spoken.CostUSD, spoken.CostKnown = line.AmountUSD, true
 		}

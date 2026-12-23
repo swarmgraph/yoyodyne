@@ -376,3 +376,39 @@ func TestDirectorChatTakesATurnAndStatusShowsWhatItSpent(t *testing.T) {
 		t.Fatalf("director status = %d, %q, stderr %q", code, stdout, stderr)
 	}
 }
+
+// `yoyo director chat` under the operator's pause makes no provider call and
+// says why, and records the refused turn.
+func TestDirectorChatMakesNoCallWhileTheOperatorsPauseStands(t *testing.T) {
+	home := t.TempDir()
+	withDirectorReader(t, func(_ context.Context, _ string, args []string, _ string, _ time.Duration) ([]byte, error) {
+		if args[0] == "project" {
+			return []byte(`{"home":` + strconvQuote(home) + `,"projects":[]}`), nil
+		}
+		return nil, errors.New("no factory is read in this test")
+	})
+	store, err := runstate.NewOperatorHoldStore(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Hold(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	previous := newDirectorSpeak
+	calls := 0
+	newDirectorSpeak = func(string) director.Speak {
+		return func(context.Context, director.Call) (director.Spoken, error) {
+			calls++
+			return director.Spoken{}, nil
+		}
+	}
+	t.Cleanup(func() { newDirectorSpeak = previous })
+	_, stderr, code := runCLI(t, "director", "chat", "--message", "What is open?")
+	if code == 0 || calls != 0 || !strings.Contains(stderr, "yoyo resume") {
+		t.Fatalf("director chat = %d with %d calls, stderr %q; want it refused, naming yoyo resume", code, calls, stderr)
+	}
+	spent, err := director.LoadSpend(home)
+	if err != nil || spent.TotalTurns != 1 || !strings.Contains(spent.Turns[0].Problem, "paused") {
+		t.Fatalf("spend = %+v, %v; want the refused turn recorded", spent, err)
+	}
+}

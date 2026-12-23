@@ -36,8 +36,9 @@ const WakeWindow = 10 * time.Minute
 // time and never in the watch's reading itself, so a slow turn or a slow part
 // read holds back nothing the watch tells.
 type Waker struct {
-	// Turn runs one turn for the events gathered.
-	Turn   func(ctx context.Context, events []string)
+	// Turn runs one turn for the events gathered. A turn the operator's pause
+	// refused (ErrPaused) has its events kept for the next.
+	Turn   func(ctx context.Context, events []string) error
 	Window time.Duration
 	Log    func(format string, args ...any)
 
@@ -73,8 +74,15 @@ func (w *Waker) Notice(ctx context.Context, reader Reader, home string, alerts A
 	go func() {
 		defer w.group.Done()
 		events, due := w.look(ctx, reader, home, told)
-		if due && w.Turn != nil {
-			w.Turn(ctx, events)
+		if due && w.Turn != nil && errors.Is(w.Turn(ctx, events), ErrPaused) {
+			// Kept for the turn after the pause is lifted, ahead of anything
+			// gathered since.
+			w.mu.Lock()
+			if len(w.pending) == 0 {
+				w.first = reader.now()
+			}
+			w.pending = append(events, w.pending...)
+			w.mu.Unlock()
 		}
 		w.mu.Lock()
 		w.busy = false

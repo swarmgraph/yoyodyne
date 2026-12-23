@@ -2,6 +2,7 @@ package director
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,7 +24,7 @@ func (s *scripted) speak(_ context.Context, call Call) (Spoken, error) {
 	if len(s.replies) > 0 {
 		reply, s.replies = s.replies[0], s.replies[1:]
 	}
-	return Spoken{Text: reply, CostUSD: 0.25, CostKnown: true}, nil
+	return Spoken{Text: reply, CostUSD: 0.25, CostKnown: true, Backend: "claude-code", Account: "default", ServedModel: call.Model + "-20261201"}, nil
 }
 
 var fixedTools = []string{"factory_status", "item_show", "report_read", "changes_read", "change_open", "change_close", "part_ask", "change_follow", "say"}
@@ -200,5 +201,97 @@ func TestADeclinedPartWakesTheDirectorAndNoOpenChangeNeverDoes(t *testing.T) {
 	}
 	if _, due := waker.look(context.Background(), reader, home, map[string]State{"shop": Working, "garden": Stopped}); due {
 		t.Fatal("woken once no change is open")
+	}
+}
+
+// While the operator's pause stands no provider call is made: a turn it
+// refuses records only its own line, and a pause placed during a turn stops
+// the turn's next call.
+func TestTheOperatorsPauseStopsEveryProviderCall(t *testing.T) {
+	home := t.TempDir()
+	speaker := &scripted{replies: []string{"```director-tools\n{\"calls\":[{\"tool\":\"changes_read\"}]}\n```", "Done."}}
+	held := "the operator paused all harness activity"
+	ai := AI{Reader: Reader{Now: time.Now}, Home: home, Speak: speaker.speak, Paused: func() (string, error) { return held, nil }}
+	record, err := ai.Turn(context.Background(), "What is open?", nil)
+	if !errors.Is(err, ErrPaused) || len(speaker.calls) != 0 || record.Calls != 0 || !strings.Contains(record.Problem, held) {
+		t.Fatalf("record %+v, %v, %d calls; want the turn refused with no call", record, err, len(speaker.calls))
+	}
+	if said, _ := LoadConversation(home); len(said) != 0 {
+		t.Fatalf("a refused turn recorded %v in the conversation", said)
+	}
+	if spent, _ := LoadSpend(home); spent.TotalTurns != 1 || spent.Turns[0].Problem == "" {
+		t.Fatalf("spend = %+v; want the refused turn's own line", spent)
+	}
+
+	asked := 0
+	ai.Paused = func() (string, error) {
+		asked++
+		if asked > 1 {
+			return held, nil
+		}
+		return "", nil
+	}
+	record, err = ai.Turn(context.Background(), "What is open?", nil)
+	if !errors.Is(err, ErrPaused) || len(speaker.calls) != 1 || record.Calls != 1 {
+		t.Fatalf("record %+v, %v, %d calls; want the pause placed during the turn to stop its second call", record, err, len(speaker.calls))
+	}
+}
+
+// Every provider call is recorded as it returns, pinned to its backend, its
+// account, the model asked for and the model served, and the revision of the
+// director's configuration it was made under.
+func TestEveryProviderCallIsRecordedWithWhatItWasMadeOn(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, DirectoryName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, DirectoryName, ConfigFile), []byte("model: claude-sonnet-5-5\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	speaker := &scripted{replies: []string{"```director-tools\n{\"calls\":[{\"tool\":\"changes_read\"}]}\n```", "Nothing is open."}}
+	ai := AI{Reader: Reader{Now: time.Now}, Home: home, Model: "claude-sonnet-5-5", Speak: speaker.speak}
+	record, err := ai.Turn(context.Background(), "What is open?", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls, err := readLines[CallRecord](home, CallsFile)
+	if err != nil || len(calls) != 2 {
+		t.Fatalf("calls = %+v, %v; want both provider calls recorded", calls, err)
+	}
+	revision := ConfigRevision(home)
+	if !strings.HasPrefix(revision, "dircfg-") || revision == "dircfg-none" || record.ConfigRevision != revision {
+		t.Fatalf("revision %q, turn's %q", revision, record.ConfigRevision)
+	}
+	for index, call := range calls {
+		if call.Turn != record.ID || call.Call != speaker.calls[index].ID || call.Backend != "claude-code" || call.Account != "default" ||
+			call.Model != "claude-sonnet-5-5" || call.ServedModel != "claude-sonnet-5-5-20261201" || call.ConfigRevision != revision || !call.Priced || call.CostUSD != 0.25 {
+			t.Fatalf("call %d = %+v; want it pinned to what it was made on", index, call)
+		}
+	}
+}
+
+// A turn the watch wakes that the pause refuses keeps its events for the
+// turn after the pause is lifted.
+func TestAPausedTurnKeepsItsEventsForTheNext(t *testing.T) {
+	home := t.TempDir()
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	machine := &partMachine{listing: boundListing(home, "", "shop", "garden"), handlings: map[string]string{}}
+	reader := Reader{Self: "/opt/yoyo/bin/yoyo", Run: machine.run, Now: func() time.Time { return now }}
+	change := twoPartChange(t, now)
+	if err := SaveChange(home, change); err != nil {
+		t.Fatal(err)
+	}
+	var turns [][]string
+	waker := &Waker{Turn: func(_ context.Context, events []string) error {
+		turns = append(turns, events)
+		return ErrPaused
+	}}
+	waker.seen = map[string]string{change.ID + "/shop": "not asked", change.ID + "/garden": "not asked"}
+	waker.alerted = map[string]bool{"shop": false}
+	waker.pending, waker.first = []string{"change " + change.ID + ": garden's part is now live"}, now.Add(-WakeWindow)
+	waker.Notice(context.Background(), reader, home, Alerts{Factories: map[string]Entry{"shop": {Told: Working}}})
+	waker.group.Wait()
+	if len(turns) != 1 || len(waker.pending) != 1 || waker.pending[0] != turns[0][0] {
+		t.Fatalf("turns %v, pending %v; want the refused turn's events kept", turns, waker.pending)
 	}
 }

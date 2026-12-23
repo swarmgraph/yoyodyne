@@ -17,7 +17,7 @@ const (
 	roleAsks          = "a question asked inside a turn that was allowed to start, which always may start"
 	opensConversation = "opens a conversation for a caller listed here, and takes no turn in it"
 	writesTheRecord   = "holds the run while its record, its pull request or what it left is settled; no session, check or developer slot"
-	directorTurn      = "a turn of the AI director over every factory, which is no product's work, so no product's epic mode judges it; only the operator's message or a change that spans products wakes it (docs/designs/director.md, section 9)"
+	aiDirector        = "the AI director over every factory, which is no product's work, so no product's epic mode judges it. What bounds it instead is section 9 of the director design: a turn starts only on the operator's message, a part of an open change changing state, or a factory holding such a part entering or leaving an alerted state, never on a clock, and every turn and provider call it makes is recorded in director/ (turns.jsonl, calls.jsonl); this also names its turn lease and its stopping, which start nothing more"
 )
 
 // starts is every place in the module that starts a provider's session or takes
@@ -121,12 +121,12 @@ var starts = map[string]launch{
 	"internal/cli/chat.go preparedChat.open conversationRepositoryAsk":                                  because(roleAsks),
 	"internal/cli/chat.go runChatMessage Send":                                                          because(operatorTalks),
 	"internal/cli/dashboard.go serveDashboard Serve":                                                    because("serves the dashboard's pages"),
-	"internal/cli/directorchat.go directorSpeak RunRequest{}":                                           because(directorTurn),
-	"internal/cli/directorchat.go directorTurnHold TryLeasePath":                                        because("holds the AI director's lease on its own turn, so two turns never run at once; it holds no run"),
-	"internal/director/watch.go Watch.Pass Wake":                                                        because(directorTurn),
-	"internal/director/watch.go Watch.Pass Wake (2)":                                                    because(directorTurn),
-	"internal/director/watch.go Watch.Stop Wake":                                                        because("ends the AI director's look and turn still running, and starts nothing"),
-	"internal/director/watch.go Watch.Stop Wake (2)":                                                    because("ends the AI director's look and turn still running, and starts nothing"),
+	"internal/cli/directorchat.go directorSpeak RunRequest{}":                                           because(aiDirector),
+	"internal/cli/directorchat.go directorTurnHold TryLeasePath":                                        because(aiDirector),
+	"internal/director/watch.go Watch.Pass Wake":                                                        because(aiDirector),
+	"internal/director/watch.go Watch.Pass Wake (2)":                                                    because(aiDirector),
+	"internal/director/watch.go Watch.Stop Wake":                                                        because(aiDirector),
+	"internal/director/watch.go Watch.Stop Wake (2)":                                                    because(aiDirector),
 	"internal/cli/directordashboard.go directorDashboard Serve":                                         because("serves the one dashboard's pages, read from each factory's own status command; it starts no session"),
 	"internal/cli/dashboardacts.go decideInConversation conversation open":                              because("the operator's own decision, recorded in the conversation it is about; a document it publishes asks as a document"),
 	"internal/cli/dashboardacts.go decideInConversation prepareChat":                                    because("the operator's own decision, recorded in the conversation it is about; a document it publishes asks as a document"),

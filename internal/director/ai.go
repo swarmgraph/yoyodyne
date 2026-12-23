@@ -3,10 +3,13 @@ package director
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -98,7 +101,39 @@ type Spoken struct {
 	// ProviderTools names each tool call the provider's session showed. The
 	// session is launched with none, so any is unexpected.
 	ProviderTools []string
+	// Backend, Account and ServedModel say what the call was made on: the
+	// provider, the account alias it was charged to, and the model the
+	// provider reported serving, empty where it reported none.
+	Backend     string
+	Account     string
+	ServedModel string
 }
+
+// CallRecord is one provider call of a turn, appended to CallsFile as soon as
+// the call returns, so a turn cut off after it still leaves it recorded. It
+// pins the call to its backend, account, the model asked for and the model
+// served, and the revision of director/config.yaml it was made under.
+type CallRecord struct {
+	At             time.Time `json:"at"`
+	Turn           string    `json:"turn"`
+	Call           string    `json:"call"`
+	Backend        string    `json:"backend"`
+	Account        string    `json:"account_alias"`
+	Model          string    `json:"model"`
+	ServedModel    string    `json:"served_model,omitempty"`
+	ConfigRevision string    `json:"config_revision"`
+	CostUSD        float64   `json:"cost_usd"`
+	Priced         bool      `json:"priced"`
+	Problem        string    `json:"problem,omitempty"`
+}
+
+// CallsFile holds a CallRecord for every provider call, under DirectoryName.
+const CallsFile = "calls.jsonl"
+
+// ErrPaused is a turn not started, or ended before its next call, because the
+// operator's pause stands. The watch keeps the turn's events for the turn after
+// the pause is lifted.
+var ErrPaused = errors.New("the operator's pause stands")
 
 // Speak makes one provider call. The command line supplies it, through the
 // provider adapter, the budget and the cost reading every factory's calls use.
@@ -110,6 +145,10 @@ type AI struct {
 	Home   string
 	Model  string
 	Speak  Speak
+	// Paused is read before every provider call, and answers why no call may
+	// be made now, or empty where one may: the operator's pause over
+	// everything the harness spends. The command line supplies it.
+	Paused func() (string, error)
 }
 
 // Said is one entry of the conversation.
@@ -121,10 +160,14 @@ type Said struct {
 
 // TurnRecord is what one turn did and spent.
 type TurnRecord struct {
+	ID      string    `json:"id"`
 	At      time.Time `json:"at"`
 	WokenBy string    `json:"woken_by"`
 	Events  []string  `json:"events,omitempty"`
 	Model   string    `json:"model"`
+	// ConfigRevision is the revision of director/config.yaml the turn ran
+	// under (ConfigRevision).
+	ConfigRevision string `json:"config_revision"`
 	// Calls is how many provider calls the turn made, CostUSD what those the
 	// provider priced cost, and Unpriced how many it did not price.
 	Calls    int      `json:"calls"`
@@ -160,7 +203,7 @@ type ToolCall struct {
 // watch gathered. It records what it spent whatever became of it.
 func (a AI) Turn(ctx context.Context, message string, events []string) (TurnRecord, error) {
 	now := a.Reader.now()
-	record := TurnRecord{At: now.UTC(), WokenBy: "events", Events: events, Model: a.model()}
+	record := TurnRecord{ID: turnID(), At: now.UTC(), WokenBy: "events", Events: events, Model: a.model(), ConfigRevision: ConfigRevision(a.Home)}
 	if strings.TrimSpace(message) != "" {
 		record.WokenBy = "message"
 	}
@@ -175,6 +218,11 @@ func (a AI) Turn(ctx context.Context, message string, events []string) (TurnReco
 }
 
 func (a AI) turn(ctx context.Context, message string, record *TurnRecord) error {
+	// A turn the pause refuses records nothing but its own line, as a
+	// conversation turn refused by the pause is taken again once it is lifted.
+	if err := a.paused(); err != nil {
+		return err
+	}
 	history, err := LoadConversation(a.Home)
 	if err != nil {
 		return err
@@ -193,7 +241,21 @@ func (a AI) turn(ctx context.Context, message string, record *TurnRecord) error 
 		if err != nil {
 			return err
 		}
-		spoken, err := a.Speak(ctx, Call{ID: turnID(), System: systemPrompt(), Prompt: prompt, Model: record.Model})
+		if round > 1 {
+			if err := a.paused(); err != nil {
+				return err
+			}
+		}
+		call := Call{ID: turnID(), System: systemPrompt(), Prompt: prompt, Model: record.Model}
+		spoken, err := a.Speak(ctx, call)
+		line := CallRecord{At: a.Reader.now().UTC(), Turn: record.ID, Call: call.ID, Backend: spoken.Backend, Account: spoken.Account,
+			Model: call.Model, ServedModel: spoken.ServedModel, ConfigRevision: record.ConfigRevision, CostUSD: spoken.CostUSD, Priced: spoken.CostKnown}
+		if err != nil {
+			line.Problem = err.Error()
+		}
+		if saveErr := appendLine(a.Home, CallsFile, line); saveErr != nil {
+			return errors.Join(err, fmt.Errorf("the provider call could not be recorded: %w", saveErr))
+		}
 		record.Calls++
 		record.ProviderTools = append(record.ProviderTools, spoken.ProviderTools...)
 		if spoken.CostKnown {
@@ -238,6 +300,34 @@ func (a AI) turn(ctx context.Context, message string, record *TurnRecord) error 
 		}
 	}
 	return nil
+}
+
+// paused answers ErrPaused, with why, while the operator's pause stands.
+func (a AI) paused() error {
+	if a.Paused == nil {
+		return nil
+	}
+	why, err := a.Paused()
+	if err != nil {
+		return fmt.Errorf("whether the operator's pause stands could not be read, so no provider call was made: %w", err)
+	}
+	if why != "" {
+		return fmt.Errorf("%w: %s", ErrPaused, why)
+	}
+	return nil
+}
+
+// ConfigRevision names the content of director/config.yaml, so a provider
+// call records which configuration it was made under without carrying any of
+// it: "dircfg-" and the opening of its SHA-256, or "dircfg-none" where there
+// is no file.
+func ConfigRevision(home string) string {
+	content, err := os.ReadFile(filepath.Join(home, DirectoryName, ConfigFile))
+	if err != nil {
+		return "dircfg-none"
+	}
+	sum := sha256.Sum256(content)
+	return "dircfg-" + hex.EncodeToString(sum[:8])
 }
 
 func (a AI) model() string {
