@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runinspect"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -280,7 +281,7 @@ func (r Recoverer) verifyCarried(ctx context.Context, runID string, expect runin
 
 // settled is the entry with its outcome and result written.
 func settled(entry runstate.RecoveryRequest, outcome runstate.RecoveryOutcome, says string, at time.Time) runstate.RecoveryRequest {
-	entry.Outcome, entry.Result, entry.SettledAt = outcome, truncate(says, MaxTextBytes), &at
+	entry.Outcome, entry.Result, entry.SettledAt = outcome, oneline.Bound(says, MaxTextBytes), &at
 	return entry
 }
 
@@ -336,11 +337,4 @@ func nonEmptySays(says, otherwise string) string {
 		return otherwise
 	}
 	return says
-}
-
-func truncate(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	return text[:limit]
 }
