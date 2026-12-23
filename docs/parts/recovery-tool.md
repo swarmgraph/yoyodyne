@@ -32,6 +32,8 @@ Part of: overview > stopped-runs
 
 The recovery tool is how the development manager acts on one run directly, rather than through a decision on her list of stopped work. It continues a run still in flight, finishes the merge of a run's approved change, makes a run wait for the work its item depends on, or records a hold naming who acts next. Each request is checked as the harness acts, recorded on the run in the same write as its effect, and read back.
 
+A request that names a stop the run's record keeps, which for a run that has ended is a stop on her list, is also her decision on that stop. It passes the one check on decisions about a stop before anything is written, and once the request's own entry is written and read back it is recorded on the run's record by the triage action's own recording, so it writes the same record as the same decision made that way. A hold is recorded as a wait, which keeps the stop listed and puts it to her again once the wait lapses. Continuing and finishing the merge are recorded under their own names, `continue` and `finish-merge`, which the triage action does not offer or accept; the run's continuation still carries what the harness needs to carry them out. A finish is accepted only for a change that is approved and stopped short of its promotion, or whose merge the forge accepted and then dropped, and a continue only for a run still in flight. Either takes the stop off her list as soon as it is recorded. When the harness then resumes the merge, its own closure is recorded after her decision, and a merge that fails again is a new stop of its own. Where her same decision already stands on the stop, it is left as it is. A request the check refuses writes nothing and says why. Any other stop of a run still in flight, such as a redeploy putting it down, is compared with the request's own expectations as before.
+
 Why a run stops, the list of stopped work and the decisions recorded on it are in [the stopped runs part](stopped-runs.md). These rules were rules 7 to 17 of that part until December 21, 2026, when they moved here because that part had reached its size limit. Their wording is unchanged.
 
 ## Rules that must hold
@@ -57,17 +59,20 @@ All eleven rules are enforced in code with a refusal.
 - The tracker, read as the harness acts, for what the run's item still waits on.
 - Health observations, which every request names, and run inspection, whose expected states are named in each answer as the way to check the effect.
 - The ownership registry, which says who may own a hold.
+- The run state folder's one check on decisions about a stop (`CheckStopDecision`) and the triage record's recording of one (`RecordTriageDecision`), through which a request answering a stop on her list is recorded as her decision, by the same hand the triage action uses.
 
 ## Where its code is
 
-The recovery tool is in the run recovery folder, `internal/runrecover`, in `recover.go` and `runrecover.go`.
+The recovery tool is in the run recovery folder, `internal/runrecover`, in `recover.go` and `runrecover.go`. Its decisions on stops are made in `recover.go` (`answersListedStop`, `checkStop`, `recordStopDecision`), and the conversation wires them in `internal/cli/ground.go` (`conversationRunRecoverer`).
 
 ## How to test it
 
-Run the project's Go tests for the run recovery folder. A change to the recovery tool needs a test where another process holds the run, and one where the write cannot be read back.
+Run the project's Go tests for the run recovery folder. A change to the recovery tool needs a test where another process holds the run, and one where the write cannot be read back. A change to how a request answering a stop is recorded needs a test that it writes the same record as the same decision through the triage action, and that one the check refuses writes nothing (`recoverstop_test.go`).
 
 ## Known traps
 
 - **Applied is not recovered.** An applied answer says the record changed. Whether the run then recovered is checked with the expected state the answer names.
 - **Do not make release say applied.** It is refused on purpose. Giving back an item's claim is giving the item back, which is not built yet.
+- **The decision is recorded after the request's entry.** A decision that could not be recorded then leaves the stop on her list beside a request the harness still carries out, and the answer says so; recording it first would leave a stop settled with nothing to carry it out.
+- **A stop on her list is checked exactly.** The request's own comparison allows a second's difference in the stop time; the one check on decisions about a stop does not, so a request answering a stop on her list copies the stop as the list shows it.
 - **A wait clears an outstanding continuation.** Otherwise the work session would take up a run that is meant to be waiting.

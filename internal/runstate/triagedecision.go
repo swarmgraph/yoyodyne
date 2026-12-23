@@ -318,7 +318,13 @@ func (d TriageDecision) EscalatesToOperator() bool {
 // Validate reports every contract violation in the decision at once.
 func (d TriageDecision) Validate() error {
 	var problems []error
-	if err := validTriageDecision(d.Decision); err != nil {
+	if IsRecoveryStopDecision(d.Decision) {
+		// run.recover's continue and finish-merge are recorded only on the run's
+		// own record, as a decision on the stop they answer.
+		if d.Answer == nil {
+			problems = append(problems, fmt.Errorf("%q is a run.recover action, recorded only on the run's own record as a decision on the stop it answers", d.Decision))
+		}
+	} else if err := validTriageDecision(d.Decision); err != nil {
 		problems = append(problems, err)
 	}
 	switch run := strings.TrimSpace(d.RunID); {
