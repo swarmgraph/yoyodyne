@@ -177,16 +177,19 @@ local time (`passed_over` in `--json`):
 > recorded neither a decision about it nor that they left it, the latest
 > starting <date> 18:07 PST
 
-The architect or the development manager, when a report is addressed to it,
-records that handling itself once it has acted on the report or decided
-nothing is to be done, with the same `handle` action the Lead Product Manager
-uses and the same mapping of each request to
+The architect, the development manager, or a program manager, when a report
+is addressed to its role, records that handling itself once it has acted on the
+report or decided nothing is to be done, with the same `handle` action the Lead
+Product Manager uses and the same mapping of each request to
 the item that covers it, an admission, or a reason it is declined. The handling
 names the role that recorded it, and the report is then offered neither to that
-role nor to the Lead Product Manager again. A role other than hers may handle
-only a report addressed to it by name: one addressed to another role, or to
-none, is refused and nothing is recorded. A report addressed to the program
-manager is still handled by the Lead Product Manager.
+role nor to the Lead Product Manager again. A program manager records its own
+handlings as the development manager and the architect do: any instance may
+handle a report addressed to the program manager role, whichever lane the item
+it names is in, because a report is addressed to the role and not to a lane,
+and the handling also names the instance that recorded it. A role other than
+hers may handle only a report addressed to it by name: one addressed to another
+role, or to none, is refused and nothing is recorded.
 
 A report is never addressed to you, and a critical report is never shown to you
 as needing your hand. A critical one still reaches the channel, so you see it,
@@ -384,10 +387,10 @@ on that conversation's ordinary turns; it comes back at the start of the
 conversation's next recurring pass, and to any new conversation. Each turn's
 closing lines count the reports the conversation has not been shown yet apart
 from those it was shown and left undecided, and name the second kind, so a
-pass is told it has more only when its next turn will carry some. The architect
-and the development manager have the action too, but only for the reports
-addressed to them by name (see [whom a report is for](#whom-a-report-is-for));
-neither of them is shown the pile.
+pass is told it has more only when its next turn will carry some. The architect,
+the development manager, and the program manager have the action too, but only
+for the reports addressed to them by name (see
+[whom a report is for](#whom-a-report-is-for)); none of them is shown the pile.
 
 What is recorded is a second file beside the pile rather than a change to it. The
 report stays exactly as its author wrote it — that is what makes the pile evidence

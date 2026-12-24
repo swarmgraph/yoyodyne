@@ -142,6 +142,16 @@ func TestARestartedSchedulerTakesUpARunWaitingOnGitHubWhoseProgramEnded(t *testi
 // how runs on slot 2 sat for hours on November 20. The store moves it and
 // switches it to slot 1's own endpoints (runstate's takeUpSlot); the scheduler
 // starts it there and says so.
+//
+// Nothing here holds the continuation's dispatch back, so on an idle machine it
+// reaches its start before the next pull and on a loaded one it may not. Either
+// way the pull counts slot 1 as taken from the moment the session starts the
+// continuation, because the session counts it under its run until the dispatch
+// adopts it (Schedule's continuedFrom, stillPausedAsContinued). Without that
+// count this test fails whenever the dispatch is slow, with the fresh item
+// started first. TestAContinuationNotYetInItsSlotKeepsTheSlotFromNewWork holds
+// the dispatch back on purpose, so that case is checked on every run rather
+// than only on a busy one.
 func TestARunKeepingSlotTwosPairTakesTheFirstFreedSlotBeforeNewWork(t *testing.T) {
 	t.Parallel()
 

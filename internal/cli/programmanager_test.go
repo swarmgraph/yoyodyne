@@ -64,6 +64,9 @@ func TestConfigAcceptsAProgramManagerAndShowsItsSetExactly(t *testing.T) {
 		"agent-context.mutate", "lane-report.write", "stop-cause.record", "log.read",
 		"report.file", "amendment.propose", "exchange.ask", "exchange.answer",
 		"service.request-restart",
+		// Handling the reports addressed to the program manager role, held by
+		// the role and not scoped to a lane.
+		"report.handle-addressed",
 		"run.inspect", "run.verify", "health.observe", "health.follow",
 		"mcp.read",
 		"repository.ask",

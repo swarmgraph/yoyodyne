@@ -49,7 +49,6 @@ func TestTheProgramManagerIsRefusedWhatItsDesignExcludes(t *testing.T) {
 		{"close", TrackerAction{Action: actionClose, ID: "yoyodyne-ifd.1", Reason: "done"}},
 		{"retire", TrackerAction{Action: actionRetire, ID: "yoyodyne-ifd.1", Reason: "not wanted"}},
 		{"a repair of stale state", TrackerAction{Action: actionRepair, ID: "yoyodyne-ifd.1", Reason: "stale"}},
-		{"handling a report", TrackerAction{Action: actionHandle, Reason: "read"}},
 		{"a brake decision", TrackerAction{Action: actionBrake, Reason: "release"}},
 		{"a repair decision", triage("repair")},
 		{"a re-run decision", triage("rerun")},
@@ -67,6 +66,13 @@ func TestTheProgramManagerIsRefusedWhatItsDesignExcludes(t *testing.T) {
 		if !errors.As(err, &refusal) {
 			t.Errorf("authorize() of %s = %v, want an authority refusal", refused.what, err)
 		}
+	}
+
+	// Its design grants it the handling of a report addressed to the program
+	// manager role and of no other: never the whole pile, which is the Lead
+	// Product Manager's (TestAProgramManagerRecordsWhatBecameOfAReportAddressedToItsRole).
+	if !authority.MayAct(actionHandle) || !authority.AddressedOnly(actionHandle) || slices.Contains(authority.TrackerActions, actionHandle) {
+		t.Errorf("the program manager's handling = may %v, addressed only %v; want it held only over reports addressed to its role", authority.MayAct(actionHandle), authority.AddressedOnly(actionHandle))
 	}
 
 	// Everything upstream of the lane is somebody else's, and none of it is

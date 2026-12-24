@@ -103,6 +103,9 @@ func TestWhatTellsTheRolesApart(t *testing.T) {
 		// the program manager watches the line through, so the one grant is held by
 		// both and by nobody else.
 		{"reading the product's records of its own running, the pass record among them", capability.LogRead, []domain.AgentRole{domain.RoleDevelopmentManager, domain.RoleProgramManager}},
+		// The Lead Product Manager handles any report under backlog.admit; the
+		// other managing roles each handle only the reports addressed to them.
+		{"recording what became of a report addressed to the role by name", capability.ReportHandleAddressed, []domain.AgentRole{domain.RoleArchitect, domain.RoleDevelopmentManager, domain.RoleProgramManager}},
 	}
 	for _, expected := range cases {
 		if holding := registry.RolesHolding(expected.who); !slices.Equal(holding, expected.holds) {
@@ -178,6 +181,10 @@ func TestTheProgramManagerHoldsItsDesignsSetExactly(t *testing.T) {
 		"agent-context.mutate", "lane-report.write", "stop-cause.record",
 		"report.file", "amendment.propose", "exchange.ask", "exchange.answer",
 		"service.request-restart",
+		// Handling the reports addressed to the program manager role, held by
+		// the role and not scoped to a lane ("Reports addressed to the role" in
+		// docs/designs/program-manager.md).
+		"report.handle-addressed",
 		"run.inspect", "run.verify", "health.observe", "health.follow",
 		// MCP read tools on its own list, given by section 1 of
 		// docs/designs/mcp-tools-through-the-harness.md; never an act tool.
