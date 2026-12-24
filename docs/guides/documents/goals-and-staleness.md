@@ -152,6 +152,26 @@ wiring the same command as a `PreToolUse` hook on `Bash` in
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"yoyo goals guard"}]}]}}
 ```
 
+That command runs whichever `yoyo` is first on the PATH, and a build from
+before the guard existed answers it with its list of commands, which Claude
+Code takes as a refusal of every shell command without saying why. In a
+checkout of Yoyodyne itself, point the hook at `scripts/goals-guard-hook.sh`
+instead:
+
+```json
+{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/scripts/goals-guard-hook.sh"}]}]}}
+```
+
+It asks the checkout's own yoyo first, the one `make build` writes into its
+bin folder, and the `yoyo` on the PATH only when that one is missing or cannot
+run the guard.
+When neither can, it still refuses the command, and its reason names each
+`yoyo` it tried by its path and version, says which is too old, and says to
+run `make build` in the checkout from a terminal outside the session, or to
+remove or replace the old copy. Another project can copy the script into its
+own `scripts` folder; it looks for bin/yoyo one folder above wherever the
+script sits.
+
 The audit reads as far as the sweep does. `yoyo goals attribution` walks every
 status the tracker holds — `open`, `in_progress`, `blocked`, and `closed` —
 because nine of the twelve recorded losses were on closed items, and an audit
