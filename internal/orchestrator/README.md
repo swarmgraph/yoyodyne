@@ -493,7 +493,13 @@ manager decided a repair (`repaircontinue.go`) or a check-stage continuation
 (`checkstagecontinue.go`), and when the integration resumer promotes, asks
 `resumeFrom` too, and `RecoveryContinuable` reads the same list of shapes,
 so no resuming path decides for itself; `resumable_test.go` checks that the
-paths reach the same step for the same record.
+paths reach the same step for the same record. An approved change recorded at
+its checks after its merge candidate passed the whole-module check, such as one
+the merge queue held, goes back to `ResumeAtPromotion`
+(`runstate.State.CheckedWholeSinceApproval`, which `ApprovedAwaitingIntegration`
+also reads, so the integration resumer takes a held one up). An ended run that
+kept its change is not resumed, but `Run`'s next fresh start of the item lifts
+that change (`keptChangeToStartFrom`, then `liftPreserved`).
 
 ### Where are the content fingerprint and "checks passed" bound together?
 `verify` records `ChecksPassed` with `Worktrees.ContentIdentity`, and with

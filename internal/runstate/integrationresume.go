@@ -476,7 +476,32 @@ func (s State) ApprovedAwaitingIntegration() bool {
 	if s.Integration != nil {
 		return false
 	}
-	return s.Phase == PhaseReviewing || s.Phase == PhaseIntegrating
+	return s.Phase == PhaseReviewing || s.Phase == PhaseIntegrating || s.CheckedWholeSinceApproval()
+}
+
+// CheckedWholeSinceApproval reports a run recorded at its checks only because
+// its approved change was being checked over the whole module before its
+// promotion, and that check passed: the approval and the whole-module evidence
+// are both bound to the commit the run holds, on the attempt it is on. Such a
+// run stands at its approved step, the promotion, whatever its phase says. A
+// run whose change has moved since it was approved — a replay onto a newer
+// target, another attempt — holds another commit, so it is not this, and earns
+// its checks and review again.
+//
+// The whole-module check leaves the phase at checking, so every stop after it
+// on the way to the promotion, such as the merge queue holding the change, is
+// recorded at the checks. This is what reads such a run as approved and
+// waiting at its promotion, rather than as a run whose checks never finished.
+func (s State) CheckedWholeSinceApproval() bool {
+	if s.Phase != PhaseChecking || s.ReviewDecision != ReviewApprove || strings.TrimSpace(s.ReviewSessionID) == "" || s.Integration != nil {
+		return false
+	}
+	commit := strings.TrimSpace(s.HarnessCommit)
+	passed := s.ChecksPassed
+	if commit == "" || passed == nil || strings.TrimSpace(passed.Narrowed) != "" {
+		return false
+	}
+	return passed.Commit == commit && passed.Attempt == s.RepairAttempts && strings.TrimSpace(s.ReviewHeadCommit) == commit
 }
 
 // ReleasedByMergeQueue is the run put back at its promotion, stopped there

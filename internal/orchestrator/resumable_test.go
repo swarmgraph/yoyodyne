@@ -334,26 +334,34 @@ func resumeStepsWanted() (map[string]runstate.State, map[string]ResumeStep) {
 	reviewing.RedeployStop = &runstate.RedeployStop{Phase: runstate.PhaseReviewing, At: at}
 	reviewing.ChecksPassed = &runstate.ChecksPassed{Content: "content-1", Commands: []string{"make test"}, At: at}
 	runs["stopped at its review with its checks passed"] = reviewing
+	// An approved change whose merge candidate passed its whole-module check
+	// before a restart stopped it there goes back to its approved step.
+	checkedWhole := approved(preservedRun(runstate.PhaseChecking))
+	checkedWhole.HarnessCommit, checkedWhole.ReviewHeadCommit = "def456", "def456"
+	checkedWhole.ChecksPassed = &runstate.ChecksPassed{Content: "content-1", Commit: "def456", Commands: []string{"make test"}, At: at}
+	checkedWhole.RedeployStop = &runstate.RedeployStop{Phase: runstate.PhaseChecking, At: at}
+	runs["approved and checked whole, stopped at its checks"] = checkedWhole
 
 	wanted := map[string]ResumeStep{
-		"pausedForUsageLimit":                          ResumeAtDevelopment,
-		"pausedForDirective":                           ResumeAtDevelopment,
-		"pausedForDependency":                          ResumeAtDevelopment,
-		"pausedForEpic":                                ResumeAtChecks,
-		"pausedForReadingGuard":                        ResumeAtChecks,
-		"pausedForCIWait":                              ResumeAtChecks,
-		"pausedForTracker":                             ResumeAtChecks,
-		"pausedForOperatorHold":                        ResumeAtChecks,
-		"stoppedProviderIsResumable":                   ResumeAtChecks,
-		"stoppedForRedeployIsResumable":                ResumeAtChecks,
-		"launchInterruptedIsResumable":                 ResumeAtDevelopment,
-		"continuedAtCheckStage":                        ResumeAtChecks,
-		"resumableRepair":                              ResumeAtChecks,
-		"recoveryContinuationDue":                      ResumeAtDevelopment,
-		"updateLostItsHost":                            ResumeAtChecks,
-		"resumableIntegration":                         ResumeAtPromotion,
-		"redeployStoppedAtPromotion":                   ResumeAtPromotion,
-		"stopped at its review with its checks passed": ResumeAtChecks,
+		"pausedForUsageLimit":                               ResumeAtDevelopment,
+		"pausedForDirective":                                ResumeAtDevelopment,
+		"pausedForDependency":                               ResumeAtDevelopment,
+		"pausedForEpic":                                     ResumeAtChecks,
+		"pausedForReadingGuard":                             ResumeAtChecks,
+		"pausedForCIWait":                                   ResumeAtChecks,
+		"pausedForTracker":                                  ResumeAtChecks,
+		"pausedForOperatorHold":                             ResumeAtChecks,
+		"stoppedProviderIsResumable":                        ResumeAtChecks,
+		"stoppedForRedeployIsResumable":                     ResumeAtChecks,
+		"launchInterruptedIsResumable":                      ResumeAtDevelopment,
+		"continuedAtCheckStage":                             ResumeAtChecks,
+		"resumableRepair":                                   ResumeAtChecks,
+		"recoveryContinuationDue":                           ResumeAtDevelopment,
+		"updateLostItsHost":                                 ResumeAtChecks,
+		"resumableIntegration":                              ResumeAtPromotion,
+		"redeployStoppedAtPromotion":                        ResumeAtPromotion,
+		"stopped at its review with its checks passed":      ResumeAtChecks,
+		"approved and checked whole, stopped at its checks": ResumeAtPromotion,
 	}
 	return runs, wanted
 }

@@ -1629,6 +1629,13 @@ func (p Pipeline) Run(ctx context.Context, workItemID string) (Outcome, error) {
 	if err := p.refuseFreshOverKeptApproval(ctx, workItemID); err != nil {
 		return Outcome{}, err
 	}
+	// And an item whose last run ended with its change kept is started from that
+	// change rather than from the target alone (keptChangeToStartFrom).
+	if p.Selection.Lift == nil && p.Selection.Environments == nil {
+		if latest, err := p.Store.Latest(workItemID); err == nil {
+			p.Selection.Lift = keptChangeToStartFrom(latest)
+		}
+	}
 	if err := validateReadyItem(p.releaseTeamMerged(ctx, item, ""), workItemID); err != nil {
 		return Outcome{}, err
 	}
@@ -4637,6 +4644,10 @@ func (a *activeRun) checkCandidateWhole(ctx context.Context, limit int) (bool, e
 		}
 		err = a.verifyCandidate(ctx)
 		if err == nil {
+			// The check leaves the run recorded at its checks. It passed, so a
+			// stop from here — the merge queue holding the change, a restart — is
+			// read as standing at the approved step and resumed at its promotion
+			// (runstate.State.CheckedWholeSinceApproval).
 			if lateErr := a.honorStop(); lateErr != nil {
 				return false, lateErr
 			}

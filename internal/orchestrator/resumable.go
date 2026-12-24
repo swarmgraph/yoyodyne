@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -104,9 +105,15 @@ func resumeFrom(state runstate.State) (ResumeStep, bool) {
 // where its approved change stood there, its developer attempt where it was
 // owed one, and its checks otherwise — a run stopped at its checks, at its
 // review, or at a review that never started.
+//
+// An approved change recorded at its checks only because its merge candidate
+// had been checked over the whole module, and passed, before it was held or
+// stopped stands at its promotion too (CheckedWholeSinceApproval): its checks
+// and its review are done on the commit it holds, so it goes back to that
+// step rather than through them again.
 func resumeStepOf(state runstate.State) ResumeStep {
 	switch {
-	case resumableIntegration(state) || redeployStoppedAtPromotion(state):
+	case resumableIntegration(state) || redeployStoppedAtPromotion(state) || state.CheckedWholeSinceApproval():
 		return ResumeAtPromotion
 	case state.Phase == runstate.PhaseDeveloping:
 		return ResumeAtDevelopment
@@ -153,4 +160,41 @@ func matchesShape(state runstate.State, except ...func(runstate.State) bool) boo
 		}
 	}
 	return false
+}
+
+// keptChangeToStartFrom is the change an item's last run kept that a fresh run
+// of the item goes on from, or nil where there is none: the run that had it
+// has ended without its change landing, and its branch is still recorded as
+// kept. It is the other half of the decision resumeFrom makes. A run still in
+// flight is taken up again where it stopped; one that ended and was given back
+// with its change kept is not taken up, but the run that starts the item next
+// starts from that change rather than writing it again (liftPreserved), as a
+// re-run the development manager decides does (liftOf).
+//
+// An ended run that owes a repair, or that holds an approved change waiting at
+// its promotion, never reaches here: a fresh start over either is refused
+// before this is asked (refuseSubstitutedHandback, refuseFreshOverKeptApproval).
+// A run whose change landed, whose kept change was retired, or whose branch
+// the clean-up removed leaves nothing to start from, and neither does a
+// document, an outside file, a header landing or a team branch's conflict,
+// which are not an item's change. A branch found gone when the run starts, or
+// already on the target, starts the run from the target, saying so on the run
+// and the item (FallBackToTarget, recordLiftSkipped).
+func keptChangeToStartFrom(latest runstate.State) *runstate.Lift {
+	if !latest.Status.Terminal() || latest.Status == runstate.StatusSucceeded || latest.Integration != nil {
+		return nil
+	}
+	if latest.PullRequest != nil && latest.PullRequest.Merged {
+		return nil
+	}
+	if latest.Document != nil || latest.OutsideFile != nil || latest.Headers != nil || latest.TeamConflict != nil {
+		return nil
+	}
+	if latest.Retirement != nil || strings.TrimSpace(latest.ArtifactsRetiredBy) != "" || latest.BranchRemoved {
+		return nil
+	}
+	if strings.TrimSpace(latest.Branch) == "" || strings.TrimSpace(latest.HarnessCommit) == "" {
+		return nil
+	}
+	return &runstate.Lift{RunID: latest.RunID, Branch: latest.Branch, FallBackToTarget: true}
 }
