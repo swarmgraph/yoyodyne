@@ -27,7 +27,7 @@ approved:
 ---
 # Letting the harness choose the work
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 This guide is for an operator who lets `yoyo work` pick the next item rather than naming one, and wants to know why it picked what it did: which items it reads as ready, how it claims one whose status says blocked, what holds an item back and what releases it, how free developer slots are filled, and what it records about each choice. [Carrying out decisions and keeping a session watching](decisions-and-watching.md) carries on from here with what a pass does besides choosing, and [how a run carries an approved item](running-an-item.md) is what happens to the item once it is chosen.
 

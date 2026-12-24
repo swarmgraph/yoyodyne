@@ -18,7 +18,7 @@ changed:
 ---
 # Watching and waiting: why ready work has not started, watching the queue, and pull requests waiting for a person or the team
 
-Part of: configuration > runs
+Part of: overview > configuration > runs
 
 This guide is for an operator who leaves the harness watching the queue, or
 whose landed work waits on a person or on the team's branch. It answers how

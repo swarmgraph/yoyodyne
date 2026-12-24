@@ -26,7 +26,7 @@ approved:
 ---
 # Cutting a release of yoyo
 
-Part of: releases
+Part of: overview > releases
 
 For whoever cuts a release of yoyo by hand, and for someone changing how a
 release is cut. It answers what `make release` checks and refuses, how a

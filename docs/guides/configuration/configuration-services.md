@@ -6,7 +6,7 @@ covers:
     - internal/config
     - internal/supervise
     - internal/dashboard
-checked_at: c4201cd3573f74716c13f74ae8fac7b8e86329ed
+checked_at: 1691a89cdd40716791955e803b179efebbb8d579
 built: built
 parent: setup
 status: active

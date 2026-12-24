@@ -10,7 +10,7 @@ covers:
     - internal/repositoryread/search.go
     - internal/chat/tool.go
     - internal/chat/toolhandlers.go
-checked_at: 5a142ff6a21c451d1e9088b6000826c6e1f0a56e
+checked_at: 351e80af94644166c482b32e0e2f06a3486ae023
 built: partly built
 parent: conversations
 status: active
@@ -29,7 +29,7 @@ approved:
 ---
 # Tools: one interface for what the harness does on a role's behalf
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 

@@ -5,7 +5,7 @@ title: An item that asked a design question does not close before the revision e
 covers:
     - internal/chat/sendinghold.go
     - internal/orchestrator/standingrulings.go
-checked_at: 1692b5321ec1fd1a238d410a8a6d4a12f443055d
+checked_at: 5c26fbff2c58ab6a45c62aac6ee4782296a97936
 built: built
 parent: documents
 status: active
@@ -24,7 +24,7 @@ approved:
 ---
 # An item that asked a design question does not close before the revision exists
 
-Part of: documents
+Part of: overview > documents
 
 **Decision.** A work item whose deliverable is a design ruling closes only when the revision exists in the governed document. The ruling stated in a conversation or a tracker note is a decision *made*, not a decision *delivered*: a developer run cannot open the tracker and a reviewer is shown only the diff, so a ruling that stops there is invisible to both audiences by construction. The closing condition is the landed revision, verified the way any revision is — in the document, in its log.
 

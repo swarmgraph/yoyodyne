@@ -11,7 +11,7 @@ covers:
     - internal/conformance
     - internal/workflow
     - internal/invariant
-checked_at: 5f5f02590be855bda561ccbd92000fea65b3cc61
+checked_at: 856b4d1aa971f984c840b17558dd613b50ad3c07
 built: built
 parent: configuration
 status: active
@@ -30,7 +30,7 @@ approved:
 ---
 # Configuring admission, attribution, and staleness
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml` and the product's documents, how work comes to be done

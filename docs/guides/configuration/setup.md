@@ -8,7 +8,7 @@ covers:
     - internal/home
     - internal/supervise
     - internal/dashboard
-checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: built
 parent: configuration
 status: active
@@ -27,7 +27,7 @@ approved:
 ---
 # Writing a project configuration
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator giving a project its own configuration, or
 changing the one it already has, in `.yoyodyne/config.yaml`. It says what

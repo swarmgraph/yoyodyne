@@ -19,7 +19,7 @@ covers:
     - internal/dashboard/browser
     - internal/dashboard/fixtureserver
     - internal/execution/gocache.go
-checked_at: 711ea4090c7c8f768fa3ff3c30d7b3da82a56f8e
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: built
 parent: checks
 status: active

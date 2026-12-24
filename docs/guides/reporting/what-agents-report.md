@@ -24,7 +24,7 @@ approved:
 ---
 # What agents report, and what they propose changing
 
-Part of: reports-and-asks
+Part of: overview > reports-and-asks
 
 For an operator, or a role, asking what the agents noticed while their work
 succeeded and what became of it: the report pile, whom each report is for,

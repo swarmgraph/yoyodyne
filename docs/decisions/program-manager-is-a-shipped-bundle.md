@@ -23,7 +23,7 @@ approved:
 ---
 # The program manager ships as a Go role bundle, not as the first operator-defined bundle
 
-Part of: configuration
+Part of: overview > configuration
 
 **Decision.** The program manager is a sixth shipped role in the role-capability registry, with its bundle written in Go beside the five, and its instances are agents filling that role. It is not the first protected operator-defined bundle.
 

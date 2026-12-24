@@ -11,7 +11,7 @@ covers:
     - internal/config/scaffold.go
     - internal/cli/cli.go
     - internal/cli/doctor.go
-checked_at: 3979ee45b1865c239276c97f803dce93b667a944
+checked_at: f3b000b9bb5a76e8dc4b3167edc919a29093e90b
 built: partly built
 parent: configuration
 status: active
@@ -30,7 +30,7 @@ approved:
 ---
 # Portable agent configuration
 
-Part of: configuration
+Part of: overview > configuration
 
 It serves the goal "Keep roles, policies, and provider selection configurable
 without making safety invariants optional."

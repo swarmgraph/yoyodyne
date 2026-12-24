@@ -15,7 +15,7 @@ covers:
     - internal/runstate/spend.go
     - internal/runstate/price.go
     - internal/runstate/shipped.go
-checked_at: d622d7998ee61291df2265fdf142bbfff2eb3015
+checked_at: 26e8f856d838668f997c35db439e82eaea914e01
 built: built
 parent: developer-runs
 status: active
@@ -28,7 +28,7 @@ changed:
 ---
 # Following a run: what became of it, and what it was sent
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for an operator looking back at the runs the harness made, one item's or all of them. It answers what `yoyo status` says each run came to — the word for what became of the work, the cause that stopped it, what remains of its branch and checkout, why it was chosen, what it ran under, and what it cost — what a named item has spent of its review rounds, repair grants, re-runs, and merge re-arms, how to read back, with `yoyo invocations`, the exact text every developer and reviewer invocation of a run was sent, how to follow a run, a conversation, or a branch review as it works and list what was recorded lately, what `yoyo status --spend` says the runs, conversations, reviews, side threads, and exchanges cost, and what `yoyo status --shipped` says the items that shipped lately cost and took.
 

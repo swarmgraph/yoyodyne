@@ -16,7 +16,7 @@ covers:
     - internal/review/mcpcalls.go
     - internal/readmodel/mcpcalls.go
     - internal/backend/conformance/mcp_test.go
-checked_at: 27c62a6eb713f509758cbb5ba867018fda3ac99f
+checked_at: ad04fef81e7bce6e6b7069d8bca3776d7b1d287e
 built: partly built
 parent: conversations
 status: active
@@ -35,7 +35,7 @@ approved:
 ---
 # MCP tools through the harness
 
-Part of: conversations
+Part of: overview > conversations
 
 ## What this is for
 

@@ -11,7 +11,7 @@ covers:
     - internal/director/ai.go
     - internal/director/ai_test.go
     - internal/director/aiwake.go
-checked_at: 37953b9445b4631656b595ccb076b5646df02149
+checked_at: 79b8f3287646146a522679e8aff38838d1271334
 built: built
 parent: director-and-watch
 status: active

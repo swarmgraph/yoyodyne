@@ -24,7 +24,7 @@ approved:
 ---
 # Authority is enforced as capabilities in Go; role names become data only after parity
 
-Part of: configuration
+Part of: overview > configuration
 
 **Status:** Accepted. Refines the fixed-roles ruling (recorded via amendment e43b8198) rather than reversing it.
 

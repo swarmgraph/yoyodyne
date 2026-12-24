@@ -7,7 +7,7 @@ covers:
     - internal/cli
     - internal/research
     - internal/beads
-checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: built
 parent: conversations
 status: active
@@ -27,7 +27,7 @@ approved:
 
 # The conversation
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who talks to the Lead Product Manager in `yoyo chat`. It answers
 what that role reads, what it may change in the tracker and how, and how to

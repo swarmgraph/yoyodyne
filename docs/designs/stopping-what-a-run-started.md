@@ -34,7 +34,7 @@ approved:
 ---
 # Stopping every process a run started when the run ends
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This design answers the item on stopping every process a run started (yoyodyne-ifd.428.218). It serves the goal that implementation tasks are isolated in worktrees the harness manages: a run's work must not outlive the run and reach into later runs. Decision 6, on a process that something still alive is using, answers the item on the helper check (yoyodyne-ifd.428.233).
 

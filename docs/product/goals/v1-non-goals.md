@@ -21,7 +21,7 @@ approved:
 ---
 # V1 non-goals
 
-Part of: brief
+Part of: overview > brief
 
 These are the things Yoyodyne's first version deliberately does not do. They
 bound [the v1 goals](v1-goals.md): a non-goal is a decision about where v1 stops

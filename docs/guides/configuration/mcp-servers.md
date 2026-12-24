@@ -16,7 +16,7 @@ changed:
 ---
 # Using MCP servers
 
-Part of: configuration
+Part of: overview > configuration
 
 MCP, the Model Context Protocol, is a way for a program, called an MCP server,
 to offer named tools: search a mailbox, list open tickets, send a message. This

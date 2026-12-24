@@ -8,7 +8,7 @@ covers:
     - internal/chat/blockcalls.go
     - internal/backend/toolcalls.go
     - internal/tooluse/tooluse.go
-checked_at: 45fd7813a11b821eb254ce916d7c8ff64ef507d3
+checked_at: 351e80af94644166c482b32e0e2f06a3486ae023
 built: proposed
 parent: conversations
 status: active

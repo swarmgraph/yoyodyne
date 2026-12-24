@@ -6,7 +6,7 @@ covers:
     - internal/chat
     - internal/contextbundle
     - internal/backend
-checked_at: 05873d5efb9b8eb2d99bc251f31bb0408c57d626
+checked_at: 75556846ddf78f18bb445b3f1c90a8dfcfec30db
 built: built
 parent: conversations
 status: active
@@ -25,7 +25,7 @@ approved:
 ---
 # How fresh the conversation's picture is, and how to refresh it
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who wonders whether a conversation knows about what landed since
 it opened. It answers how old the picture a role reasons from may be, when the

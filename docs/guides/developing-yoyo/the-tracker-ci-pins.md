@@ -24,7 +24,7 @@ approved:
 ---
 # The tracker version CI pins, and the times the tracker records
 
-Part of: tracker
+Part of: overview > tracker
 
 For someone changing yoyo itself who has to move the tracker version CI
 installs, or who reads when a dependency between work items was added. It

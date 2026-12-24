@@ -4,7 +4,7 @@ kind: guide
 title: Role definitions and program manager instances in a project configuration
 covers:
     - internal/config
-checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: built
 parent: setup
 status: active

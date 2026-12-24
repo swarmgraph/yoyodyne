@@ -27,7 +27,7 @@ approved:
 ---
 # How a run carries an approved item
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for an operator who has approved a work item and wants to know what happens to it next: how a run claims the item and cuts its worktree, what it reads the item as waiting on, which checks the change has to pass before a reviewer sees it, what a repair round costs, and what an item may ask of a run. [What the reviewer is shown](what-the-reviewer-is-shown.md), [how a run ends](how-a-run-ends.md) and [landing an approved change](landing-a-change.md) carry on from where it stops.
 

@@ -25,7 +25,7 @@ approved:
 ---
 # A role changes a setting it owns through the typed configuration write
 
-Part of: configuration
+Part of: overview > configuration
 
 Ruled by the architect on November 22, 2026, at the operator's request through his assistant at 7:37 PM PST. The case that raised it: the trial of a cheaper model for the program manager watching the flow of work (yoyodyne-ifd.435.87) needed one line of `.yoyodyne/config.yaml` changed, and no role action can change it, so the development manager planned a developer run for one line. It serves the goal that roles, policies and provider selection stay configurable without making safety rules optional, and the goal of running development nearly autonomously.
 

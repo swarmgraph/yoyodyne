@@ -7,7 +7,7 @@ covers:
     - internal/teamclaim
     - internal/teamrecords
     - internal/orchestrator/trackershare.go
-checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+checked_at: 6cfaac9c2b2459eb9d1409473d2e37765c6cf292
 built: partly built
 parent: tracker
 status: active
@@ -26,7 +26,7 @@ approved:
 ---
 # Beads is the durable workflow store
 
-Part of: tracker
+Part of: overview > tracker
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was

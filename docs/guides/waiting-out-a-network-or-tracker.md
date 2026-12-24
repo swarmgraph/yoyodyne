@@ -13,7 +13,7 @@ covers:
     - internal/runstate/trackerlisting.go
     - internal/runstate/trackerslowcall.go
     - internal/runstate/trackercalllog.go
-checked_at: 6a3d9c8a46bfca828993c7849b7fd82f064c6d13
+checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
 built: built
 parent: waiting-out-a-provider-or-network
 status: active
@@ -26,7 +26,7 @@ changed:
 ---
 # Waiting out a network or a tracker
 
-Part of: waiting-out-a-provider-or-network
+Part of: overview > provider-adapters > waiting-out-a-provider-or-network
 
 This guide is for the operator. It answers how a run, the merge queue, a dispatch and a watching session wait out a network or a tracker that dropped or did not answer, and what the harness keeps and shows while it does. It sits under [waiting out a provider or a network](waiting-out-a-provider-or-network.md), the guide for a provider that refuses work, dies mid-run or cannot be reached.
 

@@ -34,7 +34,7 @@ approved:
 ---
 # The supervisor's maintenance pass, and its checks
 
-Part of: supervisor
+Part of: overview > supervisor
 
 This guide is for someone reading what the supervisor's maintenance pass and its checks did. It answers what each step of the maintenance pass does and what it records; how a release the Lead Product Manager decided is cut, by you or by the pass; what three failed passes in a row tell the roles; how the supervisor runs the checks on main and reads the forge on schedules of its own; how the harness confirms that what a pull request landed is what was reviewed and checked; and how, with team mode on, the tracker is merged between machines.
 

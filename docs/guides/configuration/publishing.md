@@ -30,7 +30,7 @@ approved:
 ---
 # Configuring publishing, branches, and promotion
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, how a finished change leaves this machine and lands.

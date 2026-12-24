@@ -13,7 +13,7 @@ covers:
     - internal/slack/presence.go
     - internal/slack/socketmode.go
     - internal/slack/supervise.go
-checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
+checked_at: 6cfaac9c2b2459eb9d1409473d2e37765c6cf292
 built: built
 parent: slack
 status: active
@@ -32,7 +32,7 @@ approved:
 ---
 # Reporting into Slack: setting it up
 
-Part of: slack
+Part of: overview > slack
 
 This guide is for the person setting up Slack reporting for a project: creating
 the app, storing its two tokens, starting the process that posts, and checking

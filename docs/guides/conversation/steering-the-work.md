@@ -27,7 +27,7 @@ approved:
 
 # Steering the work, and directives
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator steering work from inside `yoyo chat`. It answers what each
 slash command does, how a run started or stopped from the conversation behaves,

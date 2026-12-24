@@ -24,7 +24,7 @@ approved:
 ---
 # Developer run scratch folders live in the state directory, outside the repository's .git directory
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 **Status:** Accepted.
 

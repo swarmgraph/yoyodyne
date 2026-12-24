@@ -25,7 +25,7 @@ approved:
 ---
 # Causes outside the work, and refused decisions
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 This guide is for a development manager deciding what to do about a stopped
 run, and for an operator reading why a stop charged nothing or why a decision

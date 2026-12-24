@@ -12,7 +12,7 @@ covers:
     - internal/cli/partask.go
     - internal/cli/partask_test.go
     - internal/cli/directorchanges.go
-checked_at: 44e51e938008f1d10c96cd8f72191b995244cb8e
+checked_at: db6885e39152e4e6289f7db82e79d2745457652d
 built: built
 parent: overview
 status: active

@@ -12,7 +12,7 @@ covers:
     - internal/repositoryread
     - internal/slack
     - internal/sweep
-checked_at: be3a44b283cc100c914173623223d37aa4cc9e91
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: built
 parent: configuration
 status: active
@@ -31,7 +31,7 @@ approved:
 ---
 # Configuring the agents, operators, personas, and reporting
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing how the agents and the
 people of a project are configured in `.yoyodyne/config.yaml`. It answers which

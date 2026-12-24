@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: built
 parent: overview
 status: active

@@ -11,7 +11,7 @@ covers:
     - internal/slack/failingtasks.go
     - internal/slack/claims.go
     - internal/slack/launch.go
-checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
+checked_at: b174bebef8dbfa87cd6f3d7d170be1475550c27d
 built: built
 parent: slack
 status: active
@@ -30,7 +30,7 @@ approved:
 ---
 # Reporting into Slack
 
-Part of: slack
+Part of: overview > slack
 
 For an operator who wants the account of the work in a Slack channel while
 they are away from the terminal: how to start the Slack sink, what each

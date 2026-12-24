@@ -31,7 +31,7 @@ approved:
 ---
 # What yoyo's checks hold a change to, besides its own code
 
-Part of: checks
+Part of: overview > checks
 
 For someone changing yoyo itself who is writing a test, adding output an
 operator reads, or has a check failing on something other than the Go code. It

@@ -26,7 +26,7 @@ approved:
 ---
 # Slack review threads for pull requests a person merges
 
-Part of: slack
+Part of: overview > slack
 
 ## What this is for
 

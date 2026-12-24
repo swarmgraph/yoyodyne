@@ -11,7 +11,7 @@ covers:
     - scripts/cut-release-test.sh
     - scripts/release-body.sh
     - Makefile
-checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: proposed
 parent: releases
 status: active

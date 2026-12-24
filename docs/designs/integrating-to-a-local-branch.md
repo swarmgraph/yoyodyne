@@ -15,7 +15,7 @@ covers:
     - internal/orchestrator/teammergesettle.go
     - internal/orchestrator/teampullrequest.go
     - internal/orchestrator/teampullrequestfeedback.go
-checked_at: 0f45a3e32847b21b13c686c5a2af54335af213c7
+checked_at: 6e7d083f00a1e108ec275419d628398cb1cbb413
 built: partly built
 parent: merge-queue
 status: active
@@ -34,7 +34,7 @@ approved:
 ---
 # Integrating to a local branch and handing landed work to the team
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
 Serves the team goal: a team can run Yoyodyne against one shared repository, with collaborators each running their own harness without losing work, splitting the tracker, or weakening any safety invariant. It answers the design item for integrating to a branch that is not the team's main (yoyodyne-ifd.429.127), from a user's setup the operator passed on on November 7, 2026, and the item revising it for batch pull requests the harness opens itself (yoyodyne-ifd.429.127.1), and stays inside [the team-mode scope](../guides/team-mode/team-mode-scope.md).
 

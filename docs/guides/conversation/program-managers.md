@@ -8,7 +8,7 @@ covers:
     - internal/runinspect
     - internal/health
     - internal/runrecover
-checked_at: 05873d5efb9b8eb2d99bc251f31bb0408c57d626
+checked_at: 7f87f2fe0ad1a0cc94f5a02ff5ff56e037b3daac
 built: built
 parent: conversations
 status: active
@@ -28,7 +28,7 @@ approved:
 
 # Program managers
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator who runs program managers. It answers what a program manager's
 lane is, which tools it holds for reading logs, runs and the factory's health,

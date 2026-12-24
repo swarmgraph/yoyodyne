@@ -29,7 +29,7 @@ approved:
 ---
 # Clearing leftovers of finished work
 
-Part of: status-and-factory-health
+Part of: overview > status-and-factory-health
 
 ## What this is for
 

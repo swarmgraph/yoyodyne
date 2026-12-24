@@ -29,7 +29,7 @@ approved:
 ---
 # Talking to the harness from Slack
 
-Part of: slack
+Part of: overview > slack
 
 This guide is for a person who wants to steer the work from Slack rather than
 from a terminal: replying in a work item's thread to give an instruction or ask

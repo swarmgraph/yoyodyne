@@ -7,7 +7,7 @@ covers:
     - internal/artifact
     - internal/artifacthome
     - internal/contextbundle
-checked_at: 795c5ccbd0c7c4a6457ac76a0a90cc6400a4aaf9
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: built
 parent: configuration
 status: active

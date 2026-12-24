@@ -25,7 +25,7 @@ approved:
 ---
 # Staleness is derived, never marked
 
-Part of: documents
+Part of: overview > documents
 
 What a change upstream leaves unanswered downstream is computed, every time it
 is asked for, from the artifacts' own revision logs and the tracker's admission

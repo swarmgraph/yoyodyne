@@ -23,7 +23,7 @@ approved:
 ---
 # One safe-write primitive proving physical containment; lexical checks rejected
 
-Part of: documents
+Part of: overview > documents
 
 **Status:** Accepted.
 

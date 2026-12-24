@@ -7,7 +7,7 @@ covers:
     - internal/chat
     - internal/orchestrator
     - internal/cli
-checked_at: b0ffac9be8c6ef25d3d514e9a2a6fc421cd4133f
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: built
 parent: stopped-runs
 status: active
@@ -26,7 +26,7 @@ approved:
 ---
 # Deciding what becomes of stopped work
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 For an operator who reads the development manager's decisions about stopped
 work, or carries one out by hand. It answers what each decision means, what

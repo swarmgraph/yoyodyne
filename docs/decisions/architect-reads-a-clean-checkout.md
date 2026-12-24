@@ -30,7 +30,7 @@ approved:
 ---
 # The architect's conversation reads one clean checkout of main, with the reviewer's access and no more
 
-Part of: conversations
+Part of: overview > conversations
 
 ## Context
 

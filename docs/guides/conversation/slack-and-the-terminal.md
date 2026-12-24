@@ -26,7 +26,7 @@ approved:
 
 # The conversation from Slack and on a terminal
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator typing in `yoyo chat` or talking to the Lead Product Manager
 from Slack. It answers which keys do what, how a long paste and a reply as it is

@@ -8,7 +8,7 @@ covers:
     - internal/backlog/backlog.go
     - internal/beads
     - internal/chat/placement.go
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+checked_at: 6cfaac9c2b2459eb9d1409473d2e37765c6cf292
 built: built
 parent: backlog-order-and-scheduler
 status: active
@@ -27,7 +27,7 @@ approved:
 ---
 # Placing an item first among work of its own priority
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 ## What this is for
 

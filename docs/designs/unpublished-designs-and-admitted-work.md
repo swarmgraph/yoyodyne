@@ -27,7 +27,7 @@ approved:
 ---
 # A design not yet published is checked against the admitted work it touches
 
-Part of: writing-and-publishing-documents
+Part of: overview > writing-and-publishing-documents
 
 Serves the goal that configurable roles collaborate without a downstream role silently redefining upstream intent, and the goal of a traceable chain from goals through designs to work. It answers the item asking how a design or ruling waiting to be copied into a companion intent repository is checked against admitted work, and who is told when they disagree (yoyodyne-ifd.78.8).
 

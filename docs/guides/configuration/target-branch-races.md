@@ -20,7 +20,7 @@ changed:
 ---
 # Losing a race for the target branch
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, what a run does when another change lands on its

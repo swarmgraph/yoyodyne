@@ -11,7 +11,7 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/cli/document.go
-checked_at: ff7ee5c6299366be2dc243ac7ba190a43fa32a2f
+checked_at: 4aa77ce44eba87a070e624abcc72e09ec6a00f62
 built: partly built
 parent: documents-pass
 status: active

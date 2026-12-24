@@ -21,7 +21,7 @@ approved:
 ---
 # Operating rules
 
-Part of: brief
+Part of: overview > brief
 
 These are standing rules the operator gave as directives and the Lead Product
 Manager recorded here, so every role reads them as product intent. A rule here

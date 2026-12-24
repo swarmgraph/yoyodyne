@@ -15,7 +15,7 @@ covers:
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
     - internal/runstate/store.go
-checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
+checked_at: 0f8eb2f39ea5a75281fc44ceeb4cc092ed9df1e9
 built: built
 parent: writing-and-publishing-documents
 status: active
@@ -34,7 +34,7 @@ approved:
 ---
 # A route of its own for landing confirmed documents
 
-Part of: writing-and-publishing-documents
+Part of: overview > writing-and-publishing-documents
 
 ## What this is for
 

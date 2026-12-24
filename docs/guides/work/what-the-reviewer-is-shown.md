@@ -24,7 +24,7 @@ approved:
 ---
 # What the reviewer is shown, and how its verdict is read
 
-Part of: independent-review
+Part of: overview > independent-review
 
 This guide is for an operator who wants to know what a change's independent reviewer judges and why a verdict came out as it did: the evidence it is handed beside the patch, how the patch is bounded and what it says about the files it leaves out, how its reply is read as a verdict, how a whole branch is reviewed with `yoyo review`, and how one reviewer is measured against another. What follows a verdict is in [how a run carries an approved item](running-an-item.md) and [landing an approved change](landing-a-change.md).
 

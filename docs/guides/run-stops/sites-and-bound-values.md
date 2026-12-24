@@ -35,7 +35,7 @@ approved:
 ---
 # Sites that do not end a run, and the source of every bound
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for a developer or reviewer whose change touches code that looks
 like a run's ending but is not one, or changes a default or a limit held in

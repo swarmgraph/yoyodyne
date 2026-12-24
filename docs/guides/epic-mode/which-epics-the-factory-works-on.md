@@ -27,7 +27,7 @@ changed:
 ---
 # Which epics the factory works on, and where a named epic stands
 
-Part of: epic-mode
+Part of: overview > epic-mode
 
 This guide is for an operator who has named epics and wants to know what the factory does while epic mode is on, and how to read where each named epic stands. It answers which ways of starting work ask about the named epics and what happens to a start that is refused; how the roles are woken by an epic's events rather than by the clock; what becomes of a document written while epic mode is on; and what `yoyo status` and `yoyo epic list` say about each epic. [Working on one epic](working-on-one-epic.md) is the short guide from naming an epic to its delivery, and [choosing what the factory works on](../choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name) has the commands that name and change them.
 

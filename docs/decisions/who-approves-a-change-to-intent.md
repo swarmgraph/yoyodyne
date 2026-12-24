@@ -7,7 +7,7 @@ covers:
     - internal/artifact/rewording.go
     - internal/artifact/publication.go
     - internal/artifact/goalchange.go
-checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+checked_at: 0dab1434f8b5fb796d3134ada94a2a4393ea37bf
 built: built
 parent: documents
 status: active
@@ -26,7 +26,7 @@ approved:
 ---
 # Fundamental intent is the operator's; everything consistent with it is delegated, on one test
 
-Part of: documents
+Part of: overview > documents
 
 **The operator's decision, 2026-09-26, in his words:** "If this is about who approves changes to the fundamental goals of the system, those should come from me. Anything else, as long as it remains consistent with those goals, can be delegated to the Lead PM or, if it's in their lane, the program managers." It bounds his standing rule of the same day that an approval routed to him is a defect: a change to what the product is for still comes from him, and everything else does not.
 

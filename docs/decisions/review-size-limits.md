@@ -28,7 +28,7 @@ approved:
 ---
 # The limits on how large a change the reviewer is shown
 
-Part of: independent-review
+Part of: overview > independent-review
 
 It serves the goal "Every change is reviewed against the intent it claims to serve, by a role that did not write it, before it is integrated", and must not break "Keep roles, policies, and provider selection configurable without making safety invariants optional" or "Run development nearly autonomously".
 

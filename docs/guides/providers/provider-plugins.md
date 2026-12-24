@@ -4,7 +4,7 @@ kind: guide
 title: 'Provider plugins: running a provider and declaring a variant of one'
 covers:
     - internal/backend
-checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+checked_at: 351e80af94644166c482b32e0e2f06a3486ae023
 built: built
 parent: provider-adapters
 status: active

@@ -13,7 +13,7 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 19e9498c9256558182d08f7ad90739160c87c3dc
+checked_at: a47656884c834cc4435e763a8c57d21ed56357b7
 parent: checks
 status: active
 revision: 29

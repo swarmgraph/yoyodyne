@@ -21,7 +21,7 @@ approved:
 ---
 # Milestone goals: useful delivery for little of the owner's attention
 
-Part of: brief
+Part of: overview > brief
 
 These goals set the next milestone for Yoyodyne and how it is measured. They add to the goals already recorded and narrow none of them. They come from the product leadership review the owner agreed with on October 24, 2026.
 

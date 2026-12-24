@@ -8,7 +8,7 @@ covers:
     - internal/modelfailover
     - internal/usage
     - internal/execution
-checked_at: 9b420e3d927995925e54f87d5f476d2915aee9f3
+checked_at: 351e80af94644166c482b32e0e2f06a3486ae023
 built: built
 parent: configuration
 status: active
@@ -28,7 +28,7 @@ since: 1
 ---
 # Configuring provider waits
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, what the harness does when work stops for a reason

@@ -29,7 +29,7 @@ approved:
 ---
 # Checking a run's environment before implementation starts
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 Serves the goal that Yoyodyne supports development in any language: verification is whatever commands the project declares, and no language, build system or test framework is built into the harness. It answers the item asking that the harness check, before implementation starts, that the environment a work item's criteria need is available to the run (yoyodyne-ifd.429.314).
 

@@ -7,7 +7,7 @@ covers:
     - internal/orchestrator/schedule.go
     - internal/cli/schedule.go
     - internal/redeploy
-checked_at: 61f186400cd67284ab485b002388fddbc39e8434
+checked_at: 6b2cb0599b1fe4e727215e3756082c725b5ecf54
 built: built
 parent: starting-and-stopping
 status: active

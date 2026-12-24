@@ -16,7 +16,7 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: ad04fef81e7bce6e6b7069d8bca3776d7b1d287e
+checked_at: 26e8f856d838668f997c35db439e82eaea914e01
 built: partly built
 parent: documents
 status: active

@@ -9,7 +9,7 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 77cd7e10e75e7534f521d682a97b83fb8dd83b01
+checked_at: 11af8a890a220656a00ea8b11ecd9c9855364edb
 built: partly built
 parent: configuration
 status: active

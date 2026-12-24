@@ -29,7 +29,7 @@ changed:
 ---
 # Steps only you can take
 
-Part of: ownership
+Part of: overview > ownership
 
 This guide is for the operator. It answers which steps are yours, the ones only a person can take, and how you are told of each: which findings the harness names you for and for what reasons, which of them are a role's decision that only your keyboard can carry out, what is never yours however urgent it looks, where each finding reaches you and what ends it, which verbs are a person's and refused to a process an agent started, and why a hold the failure-storm brake placed never asks you for anything. It also says how you activate a role definition and read its history, how you record a step only you can take so the work that waits on it can start, and how every step you take by hand is counted.
 

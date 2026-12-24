@@ -26,7 +26,7 @@ approved:
 ---
 # Reading the providers' published prices
 
-Part of: cost
+Part of: overview > cost
 
 ## What this is for
 

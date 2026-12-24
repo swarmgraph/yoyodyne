@@ -24,7 +24,7 @@ changed:
 ---
 # When a provider stalls or runs out of budget
 
-Part of: waiting-out-a-provider-or-network
+Part of: overview > provider-adapters > waiting-out-a-provider-or-network
 
 This guide is for the operator. It answers what happens when a provider invocation goes silent or runs past its total time budget, and when a short Git command runs out of time — why the run is left in flight rather than failed, how long it stays that way before it is settled, what a stall at the developer or at the review is owed, and when the harness carries a stalled run on by itself. It sits under [waiting out a provider or a network](waiting-out-a-provider-or-network.md), the guide for a provider that refuses work or a network that fails.
 

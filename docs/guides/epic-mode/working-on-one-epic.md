@@ -20,7 +20,7 @@ changed:
 ---
 # Working on one epic: a short guide
 
-Part of: epic-mode
+Part of: overview > epic-mode
 
 An epic is a work item that holds other work items below it. Naming an epic tells
 the factory to work on that epic's items and nothing else until you say otherwise.

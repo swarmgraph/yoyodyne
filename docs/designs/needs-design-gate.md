@@ -19,7 +19,7 @@ covers:
     - internal/readmodel/designwait.go
     - internal/readmodel/passedover.go
     - internal/chat/designhold.go
-checked_at: 80e84103583c10237568e9f3c70d6705514b794c
+checked_at: 5e36bdbf203c6b38cb00a86e68321e57d84f13ab
 built: partly built
 parent: backlog-order-and-scheduler
 status: active
@@ -38,7 +38,7 @@ approved:
 ---
 # Holding an item until its design is readable
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 ## What this is for
 

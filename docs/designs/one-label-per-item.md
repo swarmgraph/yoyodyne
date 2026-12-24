@@ -11,7 +11,7 @@ covers:
     - internal/domain/label.go
     - internal/config/config.go
     - internal/config/lane.go
-checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: partly built
 parent: tracker
 status: active

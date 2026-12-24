@@ -26,7 +26,7 @@ approved:
 ---
 # Drawing a project's workflows on request
 
-Part of: configuration
+Part of: overview > configuration
 
 ## What this is for
 

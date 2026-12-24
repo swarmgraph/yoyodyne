@@ -36,7 +36,7 @@ approved:
 ---
 # Reading the Slack channel
 
-Part of: slack
+Part of: overview > slack
 
 This guide is for the person reading the channel a project reports into: what
 the harness posts there, in which thread or at the top, at what severity, what

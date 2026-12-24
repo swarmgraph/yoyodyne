@@ -7,7 +7,7 @@ covers:
     - internal/orchestrator/reviewbound.go
     - internal/orchestrator/checkstagecontinue.go
     - internal/orchestrator/pipeline.go
-checked_at: 64397ec2cb18ab90ea96b5de54484b0f236292c0
+checked_at: 5e36bdbf203c6b38cb00a86e68321e57d84f13ab
 built: built
 parent: developer-runs
 status: active
@@ -20,7 +20,7 @@ changed:
 ---
 # Checks and review limits
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 This guide is for the operator. It answers what the harness does when a run's output is larger than it keeps, when a change is too large for the reviewer to be shown whole, and when a run's checks take longer than they may — how each limit is measured, what a run that meets one comes to, what the harness carries on by itself and what goes to the development manager — and where the whole test suite runs: once on the merge candidate, and once per landing. The first section's "those two" bounds are the stall and total-time bounds in [when a provider stalls or runs out of budget](when-a-provider-stalls.md).
 

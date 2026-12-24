@@ -9,7 +9,7 @@ covers:
     - internal/developerslot/slot.go
     - internal/config/config.go
     - internal/orchestrator/scheduleslots.go
-checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: partly built
 parent: backlog-order-and-scheduler
 status: active
@@ -28,7 +28,7 @@ approved:
 ---
 # A developer slot that prefers a label takes that label's work first
 
-Part of: backlog-order-and-scheduler
+Part of: overview > backlog-order-and-scheduler
 
 This record answers three things the operator asked. On October 28, 2026 he asked for a developer slot that works on the `team-development` label (yoyodyne-jsml). On November 21, 2026 he asked that the rule letting any ready priority 0 item go ahead of a labelled slot's own work be removed outright (yoyodyne-ifd.428.189). Later that day he declined the bounded wait this record first added for priority 0 work no slot prefers, and asked instead that the Lead Product Manager tell him when such work is not moving and she thinks it should. It also records the order among work on a change a run has already written, which the Lead Product Manager decided for runs whose checks have passed (yoyodyne-ifd.428.188) and which until now existed only in code. It serves the goal that development runs nearly autonomously, and the goal that spend follows the work. It keeps whole the goal on configuration that leaves the safety rules in place, the goal on plain language, and the milestone goal that no hour passes with ready work waiting and a developer slot idle.
 

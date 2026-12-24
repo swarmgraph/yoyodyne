@@ -6,7 +6,7 @@ covers:
     - internal/config
     - internal/cli
     - internal/home
-checked_at: cb643b7468cdcbaae60a499aa27726559b9fbd41
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: built
 parent: setup
 status: active

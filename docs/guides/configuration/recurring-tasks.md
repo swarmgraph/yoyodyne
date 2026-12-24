@@ -17,7 +17,7 @@ changed:
 ---
 # Configuring the roles' recurring tasks
 
-Part of: configuration > agents
+Part of: overview > configuration > agents
 
 This guide is for an operator deciding which roles the harness wakes on a
 schedule, in `.yoyodyne/config.yaml`, and what those passes cost and hand the

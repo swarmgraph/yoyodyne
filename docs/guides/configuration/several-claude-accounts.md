@@ -16,7 +16,7 @@ changed:
 ---
 # Running on several Claude accounts: quick start
 
-Part of: configuration
+Part of: overview > configuration
 
 One Claude subscription has usage limits, and a project that runs steadily will
 meet them. Pooling spreads the runs across two or more accounts, one account per

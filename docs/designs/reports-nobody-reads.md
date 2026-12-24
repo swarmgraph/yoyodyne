@@ -25,7 +25,7 @@ approved:
 ---
 # Reports in a project no role pass reads
 
-Part of: reports-and-asks
+Part of: overview > reports-and-asks
 
 ## What this is for
 

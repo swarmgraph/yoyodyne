@@ -26,7 +26,7 @@ approved:
 
 # Proposals, and keeping the backlog true
 
-Part of: conversations
+Part of: overview > conversations
 
 For an operator deciding what the Lead Product Manager proposes. It answers how
 a proposal reaches you and how you decide it, how backlog state that stopped

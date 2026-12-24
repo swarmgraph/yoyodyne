@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/health
-checked_at: a0aa0d331fcb8fe80dbe4593fd96c13ce6c481ef
+checked_at: 7f87f2fe0ad1a0cc94f5a02ff5ff56e037b3daac
 parent: overview
 status: active
 revision: 2

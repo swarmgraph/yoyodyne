@@ -29,7 +29,7 @@ approved:
 ---
 # The Slack messages that need you
 
-Part of: slack
+Part of: overview > slack
 
 For an operator asking which Slack messages are addressed to them and what to do
 with each: findings only a person can act on, the brake's trip, the direct

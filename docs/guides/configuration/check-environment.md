@@ -7,7 +7,7 @@ covers:
     - internal/execution
     - internal/backend
     - internal/config
-checked_at: 89d49d65825bacbe782aec0f7abe861956a26dbc
+checked_at: 2df84767e4ba5b30a1fed831e8621b6054096441
 built: built
 parent: runs
 status: active
@@ -20,7 +20,7 @@ changed:
 ---
 # The environment a check runs in, the dependencies it needs, and the environments a work item asks for
 
-Part of: configuration > runs
+Part of: overview > configuration > runs
 
 This guide is for an operator whose checks need something a fresh worktree
 does not give them, or who wants to know what a check can see and reach. It
