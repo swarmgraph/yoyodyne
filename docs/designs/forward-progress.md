@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 1a9d27e191ff313837bf7585a41792fa29901183
+checked_at: 00f7f47603a8faa7cb37ec7947a5052be9e03524
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T23:41:06.938152Z
-    reason: 'Rules on the question the reviewer of yoyodyne-ifd.428.99.6.1 raised on December 23: for a stop the harness could continue whose cause has not cleared yet, the wait that keeps the stop listed is recorded first and does not use up the one act allowed on a stop, and the continue follows if the cause clears while the development manager is still unavailable. Only this section changes.'
+    at: 2026-12-24T03:45:29.512141Z
+    reason: 'The merge queue reviewer returned the previous revision because a second landing of the harness''s own acts on a stop (yoyodyne-ifd.428.99.6.1, commit 2795744c) built what piece 7 said was missing. Piece 7 is rewritten from the code at commit 00f7f476: the acts run on each pull, her next pass lists them, and a recorded wait no longer uses the stop''s one act. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-23T23:41:06.938152Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6849, for document-6849.1 under the automatic approval policy
+    at: 2026-12-24T03:45:29.512141Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6852, for document-6852.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -328,7 +328,7 @@ No invariant is added. Every rule here goes through the read model, the schedule
 
 These are the pieces; turning them into work items is the development manager's.
 
-The points above say what this design asks for, and most of it is not built. Each piece below says what is built and what remains. The empty slot causes, the report of an empty slot, the release of a hold by a follow-up check, the recovery tool and the harness's continue of a silent run were read in the code at commit d09aba1e586b on November 23, 2026, after the list under "What it rests on, and what was not read" was written. The rest is taken from the comparison of this design with the code at commit 848d86190, in [its second reading](../history/diagnoses/yoyodyne-ifd-437-84-2b.md), and was not read again. A developer building a piece still reads its code first.
+The points above say what this design asks for, and most of it is not built. Each piece below says what is built and what remains. The empty slot causes, the report of an empty slot, the release of a hold by a follow-up check, the recovery tool and the harness's continue of a silent run were read in the code at commit d09aba1e586b on November 23, 2026, after the list under "What it rests on, and what was not read" was written. Piece 7 was read in the code at commit 00f7f47603a8 on December 23, 2026. The rest is taken from the comparison of this design with the code at commit 848d86190, in [its second reading](../history/diagnoses/yoyodyne-ifd-437-84-2b.md), and was not read again. A developer building a piece still reads its code first.
 
 1. **Each item's state, and the problem of an item in none.** The read model works out the state of every admitted item. `health.observe` reports an item in no state, with the counts on `yoyo status` and on the dashboard. Items done by a conversation get their follow-up when admitted. Depends on piece 1 of [follow-ups](follow-ups.md). Not built.
 2. **Why ready work was not started.** The closed list of reasons, recorded at each pull, the problem of a slot empty beside ready work, and the bug filed or noted. Depends on nothing new. Built in part: the scheduler records one cause for an empty slot beside ready work, `yoyo status` and the health observation show it with its age and its owner, and it names items it passed over with why. Not built: a reason from the closed list for every ready item not started, `execution.idle_slot_after`, and the bug.
@@ -336,20 +336,28 @@ The points above say what this design asks for, and most of it is not built. Eac
 4. **A run waiting only to land holds no developer slot,** and takes one again ahead of fresh work if sent back to its developer. The developer reads the scheduler first. If the build already releases the slot, this piece is the test alone. Depends on nothing new. Built in part: a run waiting on GitHub's checks, on a forge that cannot be reached, or in the merge queue holds no slot. A run at the landing step itself still holds one.
 5. **What failed, recorded on each stop, and the limit on repeating an act.** The four things recorded, the refusal of a third use of the same act on the same failure, and the problem of the same failure across items. Depends on slices 1 and 3 of stopped run recovery. Not built. The program manager's count of stops by cause, side and step is a different thing: it names no item and no failing check, and nothing is refused by it.
 6. **When a management role is unavailable.** Worked out from pass records and endpoint state, shown for each role. Depends on nothing new. Not built.
-7. **The harness's own acts.** The five acts and their bounds, the recovery tool accepting the harness as the one who acts, every wait the harness records keeping the stop listed, and the hand back at the next completed pass. Depends on pieces 5 and 6, on slice 3 of fresh factory health, and on piece 2 of follow-ups. Built in part: act 2. The recovery tool takes requests from the development manager alone, and its release action refuses every request, because a run that has ended holds no developer slot and no file reservation to release.
+7. **The harness's own acts.** The five acts and their bounds, the recovery tool accepting the harness as the one who acts, every wait the harness records keeping the stop listed, and the hand back at the next completed pass. Depends on pieces 5 and 6, on slice 3 of fresh factory health, and on piece 2 of follow-ups. Built, by the harness's own acts on a stop (yoyodyne-ifd.428.99.6.1), apart from what is listed after this:
+   - On every pull of the work session, where the development manager's latest pass did not complete or her last completed pass ended an hour or more ago, the harness takes a health observation. Only where that observation finds her unavailable does it look at the stops on her list (`HarnessActor` in `internal/orchestrator/harnessacts.go`).
+   - For each stop on her list that she has not decided, it chooses at most one act (`runstate.ChooseHarnessAct` in `internal/runstate/harnessact.go`): act 1, act 3, or act 5. The bounds are built: no act on a failure shown on several items, one act on a stop with the wait not counted as that act, no second continue after the same failure, and at most `execution.harness_recovery_per_hour` continues in the hour across the product, four unless the project sets another number from 1 to 30.
+   - Whether a stop's cause has cleared is read from the harness's own records (`HarnessCauses`): no usage limit or provider outage still standing, a check of the provider or of the environment recorded on the run's follow-ups that passed after the stop, or no copy of the harness left on an old build. A stop whose cause has not cleared gets the wait at once, and the cause is read again on later pulls.
+   - Each act goes through the recovery tool with the harness named as the one acting and the time she became unavailable, bound to the observation, and is checked with `run.verify`. A continue is carried out as the harness's continue of a silent run is (`internal/orchestrator/stallcontinue.go`).
+   - Her next pass opens with every act the harness took since her last completed pass (`health.HarnessActsSection`, `internal/cli/health.go`).
+
+   Act 2 is built apart from this piece, by the scheduler, as "Where the code and the points above differ" says. Act 4 is not built: the recovery tool's release action refuses every request, as that list also says. Not read: whether the Lead Product Manager's summary and the operator's regular summary show how long the development manager was unavailable and how many acts the harness took, as "Handing back" asks. Pieces 5 and 6 were not read again: this piece brought its own reading of whether she is unavailable and its own limit on repeating an act after the same failure, which may have built part of them.
 8. **The landing that has waited more than one hour,** shown with what it waits behind and who owns that. Depends on nothing new. Whether any of it is built was not established.
 
-Pieces 2, 3, 4, 6 and 8 can start at once. Piece 1 waits on the follow-up store, piece 5 on the stopped run recovery slices it names, and piece 7 comes last.
+Pieces 2, 3, 4, 6 and 8 can start at once. Piece 1 waits on the follow-up store, and piece 5 on the stopped run recovery slices it names. Piece 7 is built.
 
 ### Where the code and the points above differ
 
-These were decided on November 23, 2026. The list of causes was brought up to date with the code on December 19, 2026, after the fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178) landed.
+These were decided on November 23, 2026. The list of causes was brought up to date with the code on December 19, 2026, after the fix to how the health check reads an empty developer slot (yoyodyne-ifd.428.178) landed. The last item was added on December 23, 2026.
 
 - **Two lists, for two questions.** The code's causes answer why a slot is empty: a hold on new work, a rule keeping work out, a slot still counted as taken, no eligible item, a pull still running, a free slot the scheduler has not reported, and not known (`internal/ownership/emptyslot.go`). The closed list in point 2 answers why one item was not started. Both are kept, and neither replaces the other. Runs waiting on GitHub's checks are no longer a cause: such a run holds no developer slot, as piece 4 says, so naming it sent whoever read the cause after the wrong thing.
 - **Which causes file the bug.** Once piece 2 is complete, the causes not known, a slot still counted as taken, a pull still running, and a free slot the scheduler has not reported file the bug after `execution.idle_slot_after`, because in each the pull's reasons do not account for that slot. A hold on new work, a rule keeping work out, and no eligible item do not, where the pull recorded a reason for each ready item that applies to the slot. A pull still running is shown only once the pull has run far longer than a pull takes, and that delay stays.
 - **Continues the harness already makes.** The harness continues a run once itself when its AI session went silent or used its whole time. It also continues a check stage stopped by its time limit, within the limits for the checks and the review in section 2 of [stopped runs](stopped-runs-design.md). It does both whether or not the development manager is available. They stay: they are owed to the run and judge nothing. They are not acts under point 4, so they are not counted in its four an hour and do not go through the recovery tool. They do count as the one act of the harness's own on that stop, and toward the refusal of a third use of the same act on the same failure.
 - **Act 2 is not a recovery tool action.** The scheduler runs the follow-up checks and releases the hold itself when the check passes, as fresh factory health says. The sentence in point 4 that counts every act as already on the recovery tool's list, and the bound that every act goes through it, are true of the other four only.
 - **Act 4 has only a claim left to release.** A run that has ended holds no developer slot and no file reservation. What can remain is the item's claim, and giving that back is giving the item back, which the harness never does on its own. Piece 7 therefore builds no release act unless the code it reads shows something else a finished run still holds.
+- **The cause is read again on each pull.** Point 4 says the harness checks a stop's cause again on each maintenance pass. The code reads it again on each pull of the work session, which runs at least as often, so that is kept and point 4 is read that way.
 
 Built apart from any piece: an unreadable run record is listed as unreadable and the rest are read, as point 3 asks.
 
