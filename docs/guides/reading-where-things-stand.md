@@ -459,9 +459,22 @@ has the rule.
   waiting on GitHub's checks says the watching session continues it once
   GitHub has answered; one that GitHub had already answered and that was taken
   up again and let go of says the sweep settles it once its record has not
-  moved for the grace, as it does every other park. Every other run says the
-  sweep settles it. Where the last sweep tried to settle the run and could not,
-  the line adds why, in the sweep's own words.
+  moved for the grace, as it does every other park. A run that blocked its own
+  item just before a restart stopped it says the next watching session takes
+  it up and claims the item again, and that `yoyo run` does the same sooner.
+  Every other run says the sweep settles it. Where the last sweep tried to
+  settle the run and could not, the line adds why, in the sweep's own words.
+
+  None of these names a step the harness would refuse. A run is taken up again
+  only while its item reads open or in progress, or blocked by the run's own
+  blocker from before a restart, so where the tracker says its item is closed,
+  or reads blocked or anything else for a reason that is not the run's own, the
+  line names neither a watching session nor `yoyo run` as what continues it. It
+  says what the item reads, that it goes on once whoever set that status clears
+  it, and that what becomes of the run meanwhile is the development manager's to
+  decide. The health observation her passes carry says the same, from the same
+  reading. Where the tracker could not be read, the line says what it would
+  without it.
 
   Whether a process is behind a run is observed rather than taken, the way the
   Working line below observes a conversation: a process that takes a run's

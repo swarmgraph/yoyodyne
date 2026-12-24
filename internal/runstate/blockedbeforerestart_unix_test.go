@@ -4,6 +4,7 @@ package runstate
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,5 +64,63 @@ func TestARunStoppedForARestartOverItsOwnBlockerHoldsNoSlotWhileNoProcessIsBehin
 	}
 	if stored.RedeployStop == nil || stored.Blocker == "" {
 		t.Fatalf("the release changed the stop or the blocker: %#v, %q; want both kept for the take-up", stored.RedeployStop, stored.Blocker)
+	}
+}
+
+// What status and the health observation say ends a run stopped for a restart
+// agrees with what the take-up would accept. Over the run's own blocker, the
+// item is claimed again, so a watching session and `yoyo run` are both named;
+// over a status somebody else set, or a closed item, the take-up is refused,
+// so neither is.
+func TestTheRemedyForARunStoppedForARestartNamesOnlyAStepTheTakeUpAccepts(t *testing.T) {
+	t.Parallel()
+	grace := 30 * time.Minute
+	stopped := testState(t, StatusRunning)
+	stopped.WorkItemID = "yoyodyne-5wdx4"
+	stopped.Phase = PhaseReviewing
+	stopped.RedeployStop = &RedeployStop{At: time.Now().Add(-time.Hour), Phase: PhaseReviewing, BoundSeconds: 900, SessionID: "watch-before"}
+
+	own := stopped
+	own.Blocker = "The merge queue is switched on (execution.merge_queue), and this approved change is held rather than admitted to the queue for main."
+	for _, status := range []string{"", "blocked", "in_progress"} {
+		says := DeadRunRemedyFor(own, grace, status)
+		for _, want := range []string{"the run's own", "claims the item again", "`yoyo run yoyodyne-5wdx4`", "holds no developer slot"} {
+			if !strings.Contains(says, want) {
+				t.Fatalf("remedy over the run's own blocker with the item reading %q = %q, want it to say %q", status, says, want)
+			}
+		}
+		if strings.Contains(says, "still claimed") {
+			t.Fatalf("remedy over the run's own blocker = %q, want no claim that the item is still claimed", says)
+		}
+	}
+
+	for _, refused := range []struct {
+		state  State
+		status string
+		want   string
+	}{
+		{stopped, "blocked", "reads blocked, and not by this run's own blocker"},
+		{own, "closed", "is closed"},
+		{stopped, "closed", "is closed"},
+		{stopped, "deferred", "reads deferred"},
+	} {
+		says := DeadRunRemedyFor(refused.state, grace, refused.status)
+		if strings.Contains(says, "`yoyo run") && !strings.Contains(says, "nor `yoyo run` continues") {
+			t.Fatalf("remedy with the item reading %q = %q, want no `yoyo run` step offered, because the take-up would refuse it", refused.status, says)
+		}
+		if !strings.Contains(says, refused.want) || !strings.Contains(says, "development manager") {
+			t.Fatalf("remedy with the item reading %q = %q, want it to say %q and who decides", refused.status, says, refused.want)
+		}
+	}
+
+	// A status nobody could read leaves the remedy as it was.
+	if DeadRunRemedyFor(stopped, grace, "") != DeadRunRemedy(stopped, grace) {
+		t.Fatal("an unread status changed the remedy")
+	}
+	// A wait the watching session ends is not a take-up the status refuses.
+	waiting := stopped
+	waiting.DependencyPause = &DependencyPause{}
+	if DeadRunRemedyFor(waiting, grace, "blocked") != DeadRunRemedy(waiting, grace) {
+		t.Fatal("a run paused on its item's dependencies was told its take-up is refused")
 	}
 }

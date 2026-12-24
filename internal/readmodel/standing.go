@@ -1482,7 +1482,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 
 	Step(ctx, "reading the runs in flight")
-	running, paused, unreadableRuns, runningProblem := readRunning(sources, now)
+	running, paused, unreadableRuns, runningProblem := readRunning(ctx, sources, now)
 	standing.Running, standing.PausedRuns, standing.RunningProblem = running, paused, runningProblem
 	standing.LeftProcesses, standing.LeftProcessesProblem = readLeftProcesses(sources)
 	standing.Dispatching, standing.DispatchingProblem = readDispatching(sources, now)
@@ -2161,7 +2161,7 @@ func (s Standing) namedItems() []string {
 //
 // A run record that will not read is read past and returned as the third list
 // rather than failing every run in flight with it (unreadableruns.go).
-func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []UnreadableRun, string) {
+func readRunning(ctx context.Context, sources Sources, now time.Time) ([]RunningRun, []RunningRun, []UnreadableRun, string) {
 	if sources.Runs == nil {
 		return nil, nil, nil, "nothing was wired to read the runs in flight"
 	}
@@ -2171,6 +2171,10 @@ func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []
 	}
 	running := make([]RunningRun, 0, len(states))
 	var paused []RunningRun
+	// The remedy for a run with no process behind it depends on whether its
+	// item's status lets the run be taken up, so the tracker is asked, once and
+	// only where some run needs it (ItemStatuses).
+	statusOf := sources.ItemStatuses(ctx)
 	for _, state := range states {
 		if !state.Status.InFlight() {
 			continue
@@ -2208,14 +2212,14 @@ func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []
 			// strength of a stamp nobody could read.
 			if found, err := presence.Presence(state, DefaultDeadClaimThreshold, now); err == nil && !found.Found {
 				run.NoProcess = found.Says
-				run.NoProcessRemedy = runstate.DeadRunRemedy(state, DefaultDeadClaimThreshold)
+				run.NoProcessRemedy = runstate.DeadRunRemedyFor(state, DefaultDeadClaimThreshold, statusOf(state.WorkItemID))
 			} else if err == nil && state.RedeployStop != nil && state.RedeployStop.ForProcessStop() {
 				// A run an operator's stop put down has no process behind it from
 				// the moment it stopped, and is said so at once rather than after
 				// the quiet a dead process is given: a run picked up again clears
 				// the stop as it is taken.
 				run.NoProcess = "no process is carrying it since it was stopped for a restart"
-				run.NoProcessRemedy = runstate.DeadRunRemedy(state, DefaultDeadClaimThreshold)
+				run.NoProcessRemedy = runstate.DeadRunRemedyFor(state, DefaultDeadClaimThreshold, statusOf(state.WorkItemID))
 			}
 		}
 		// A stop that cannot be read is left off the line rather than failing the
@@ -3597,6 +3601,31 @@ func pausedBy(pausing []directive.Directive, workItemID string) *directive.Direc
 		}
 	}
 	return nil
+}
+
+// ItemStatuses is a reader of the status each work item reads in the tracker,
+// for the remedies said beside runs (runstate.DeadRunRemedyFor). The tracker is
+// listed the first time it is asked and not again, through the same listing a
+// standing shares (sharedlisting.go) where the sources carry one. Where no
+// tracker is wired, or the listing fails, every item reads as not known, and the
+// remedy is said as it would be without the status.
+func (s Sources) ItemStatuses(ctx context.Context) func(workItemID string) string {
+	var statuses map[string]string
+	read := false
+	return func(workItemID string) string {
+		if !read {
+			read = true
+			if s.Tracker != nil {
+				if items, err := s.list(ctx, ""); err == nil {
+					statuses = make(map[string]string, len(items))
+					for _, item := range items {
+						statuses[item.ID] = item.Status
+					}
+				}
+			}
+		}
+		return statuses[workItemID]
+	}
 }
 
 func (s Sources) list(ctx context.Context, status string) ([]beads.WorkItem, error) {

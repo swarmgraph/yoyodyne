@@ -132,12 +132,23 @@ func TestAReadingOfTheProtectionCutOffByARestartHoldsNothingAndTheNextReadingAdm
 	}
 }
 
-// A run left at its promotion by a restart, with its item blocked by its own
-// hold, as a build before this one left run-21769202: the continuation the
-// development manager recorded takes it up, claims the item again, and admits
-// the change at that reading.
+// A run left stopped by a restart, with its item blocked by its own hold, as a
+// build before this one left run-21769202: the continuation the development
+// manager recorded takes it up, and so does `yoyo run` on the item with no
+// request recorded, which is Pipeline.Run; either claims the item again and
+// admits the change at that reading.
 func TestARecordedContinueTakesUpARunWhoseOwnHoldBlockedItsItemBeforeARestart(t *testing.T) {
 	t.Parallel()
+	takeUpHeldRun(t, true)
+}
+
+func TestYoyoRunTakesUpARunWhoseOwnHoldBlockedItsItemBeforeARestart(t *testing.T) {
+	t.Parallel()
+	takeUpHeldRun(t, false)
+}
+
+func takeUpHeldRun(t *testing.T, asked bool) {
+	t.Helper()
 	ctx, stop := context.WithCancelCause(context.Background())
 	defer stop(nil)
 	r := newCutOffReadingRun(t, stop)
@@ -149,7 +160,9 @@ func TestARecordedContinueTakesUpARunWhoseOwnHoldBlockedItsItemBeforeARestart(t 
 	}
 	says := "The merge queue is switched on (execution.merge_queue), and this approved change is held rather than admitted to the queue for main: The protection of main could not be read."
 	held.Blocker = runstate.RecordBlocker(says)
-	held.RecoveryContinuation = &runstate.RecoveryContinuation{RequestID: "dm-1220-0001", Action: runstate.RecoverContinue, Reason: "continue the approved change", RequestedAt: time.Now()}
+	if asked {
+		held.RecoveryContinuation = &runstate.RecoveryContinuation{RequestID: "dm-1220-0001", Action: runstate.RecoverContinue, Reason: "continue the approved change", RequestedAt: time.Now()}
+	}
 	if err := r.runs.Save(held); err != nil {
 		t.Fatal(err)
 	}
@@ -157,8 +170,8 @@ func TestARecordedContinueTakesUpARunWhoseOwnHoldBlockedItsItemBeforeARestart(t 
 		t.Fatal(err)
 	}
 	r.tracker.Item.Status = "blocked"
-	if stored, err := r.runs.Load(paused.RunID); err != nil || !stored.BlockedBeforeRestart() || !recoveryContinuationDue(stored) {
-		t.Fatalf("run = %#v, %v; want it blocked before the restart with the continuation due", stored, err)
+	if stored, err := r.runs.Load(paused.RunID); err != nil || !stored.BlockedBeforeRestart() || recoveryContinuationDue(stored) != asked {
+		t.Fatalf("run = %#v, %v; want it blocked before the restart, with a continuation due only where one was asked for", stored, err)
 	}
 
 	admitted, err := r.pipeline.Run(context.Background(), r.tracker.Item.ID)
@@ -175,7 +188,10 @@ func TestARecordedContinueTakesUpARunWhoseOwnHoldBlockedItsItemBeforeARestart(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settled.Blocker != "" || settled.RecoveryContinuation == nil || settled.RecoveryContinuation.TakenUpAt == nil {
-		t.Fatalf("run = blocker %q, continuation %#v; want the blocker gone and the request taken up", settled.Blocker, settled.RecoveryContinuation)
+	if settled.Blocker != "" {
+		t.Fatalf("run blocker = %q, want it gone once the run went on", settled.Blocker)
+	}
+	if asked && (settled.RecoveryContinuation == nil || settled.RecoveryContinuation.TakenUpAt == nil) {
+		t.Fatalf("continuation = %#v, want the development manager's request taken up", settled.RecoveryContinuation)
 	}
 }
