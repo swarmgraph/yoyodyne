@@ -12,6 +12,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/forgecheck"
 	"github.com/mason-bryant/yoyodyne/internal/maintain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/shutdown"
 )
 
 const readLine = "forge check: read and acted on; hosting what it started"
@@ -28,6 +29,8 @@ type machine struct {
 	failText    string
 	holdCheck   chan struct{}
 	releaseMain chan struct{}
+	// graces is the stop grace each forge check was started with.
+	graces []time.Duration
 }
 
 func (m *machine) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
@@ -44,6 +47,7 @@ func (m *machine) Run(ctx context.Context, command execution.Command, observer e
 	case "forge-check":
 		m.mu.Lock()
 		m.checks++
+		m.graces = append(m.graces, command.StopGrace)
 		fail, hold, text := m.failCheck, m.holdCheck, m.failText
 		m.mu.Unlock()
 		if fail {
@@ -173,6 +177,24 @@ func TestAFailedForgeCheckIsTriedAgainAtTheNextInterval(t *testing.T) {
 	}
 	if checks, _ := m.counts(); checks != 2 || len(logged) != 2 {
 		t.Fatalf("checks = %d, log lines = %d; want the failure and the next check each said", checks, len(logged))
+	}
+}
+
+// A forge check hosts runs as a maintenance pass's reconcile does, so it is
+// asked to stop at its limit rather than killed, and the developer sessions its
+// runs started are ended and recorded rather than left running unread.
+func TestAForgeCheckIsAskedToStopBeforeItIsKilled(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m := &machine{}
+	check := newCheck(m)
+	check.Look(ctx, time.Date(2026, 11, 3, 16, 0, 0, 0, time.UTC))
+	check.Wait(ctx)
+	m.mu.Lock()
+	graces := append([]time.Duration(nil), m.graces...)
+	m.mu.Unlock()
+	if len(graces) != 1 || graces[0] != shutdown.KillAfter {
+		t.Fatalf("the forge check was given stop graces %v, want one of %s", graces, shutdown.KillAfter)
 	}
 }
 

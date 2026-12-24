@@ -317,6 +317,18 @@ const (
 	//
 	// It ends the round unjudged for CauseCheckStageBound's reason.
 	CauseGitLockHeld EnvironmentalCause = "git-lock-held"
+	// CauseEarlierAttemptRunning is a developer or review attempt of the run,
+	// started by a process that no longer holds the run, that the harness could
+	// not show had stopped, after trying to end it and waiting two minutes, so no
+	// attempt was started beside it. Nothing is reading what such an attempt does,
+	// so the harness ends it when the run is taken up again; this cause is what
+	// is left when that did not work: a process it could not stop, or one on
+	// another machine.
+	//
+	// It is not one of the causes that end the round unjudged: the site says
+	// itself whether anything of the round ran, because only it knows whether the
+	// attempt left running was this round's or an earlier one's.
+	CauseEarlierAttemptRunning EnvironmentalCause = "earlier-attempt-running"
 )
 
 // Valid reports a cause this harness recognizes. A record naming anything else
@@ -330,7 +342,7 @@ func EnvironmentalCauses() []EnvironmentalCause {
 		CauseRemoteAuthRefused, CauseQueuedHeadBehind, CausePersonMergeBehind, CauseMergeQueueBehind, CauseCheckStageBound,
 		CauseDeveloperSettingsNotApplied, CauseCheckTimeLimit, CauseMergeQueueHeld, CauseMergeQueueReleased,
 		CauseMergeQueueFull, CauseNoCheckRan, CauseInstallUnavailable, CauseInstallNeverWorked, CauseGitLockHeld,
-		CauseEnvironmentsMissing,
+		CauseEnvironmentsMissing, CauseEarlierAttemptRunning,
 	}
 }
 
@@ -450,6 +462,8 @@ func (c EnvironmentalCause) Title() string {
 		return "none of the environments the work item names was usable by the run, so no developer turn was spent"
 	case CauseGitLockHeld:
 		return "a Git lock file in the run's checkout was in use by a live process, or could not be shown to be left over, so the harness left it alone"
+	case CauseEarlierAttemptRunning:
+		return "an earlier developer or review attempt of the run, started by a process that no longer holds the run, could not be shown to have stopped, so no attempt was started beside it"
 	default:
 		return string(c)
 	}

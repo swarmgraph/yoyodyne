@@ -11,6 +11,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/shutdown"
 )
 
 // recordingRunner answers every command it is given and remembers each one,
@@ -19,6 +20,7 @@ type recordingRunner struct {
 	mu       sync.Mutex
 	commands [][]string
 	environs [][]string
+	graces   []time.Duration
 	result   execution.ProcessResult
 }
 
@@ -27,6 +29,7 @@ func (r *recordingRunner) Run(_ context.Context, command execution.Command, _ ex
 	defer r.mu.Unlock()
 	r.commands = append(r.commands, append([]string{command.Name}, command.Args...))
 	r.environs = append(r.environs, append([]string(nil), command.Env...))
+	r.graces = append(r.graces, command.StopGrace)
 	return r.result, nil
 }
 
@@ -197,6 +200,23 @@ func onlyReconcile(t *testing.T, runner *recordingRunner) {
 		if command[0] != "/opt/calc/bin/yoyo" || len(command) < 2 || command[1] != "reconcile" {
 			t.Errorf("the pass ran %q, and the only command it runs is yoyo reconcile", strings.Join(command, " "))
 		}
+	}
+}
+
+// The reconcile a pass starts hosts runs, and each developer session one of
+// those runs starts is a process group of its own. Killed outright at its limit,
+// the reconcile would leave those sessions running with nothing reading them, so
+// it is asked to stop first and given the time it gives itself to do it.
+func TestThePassAsksReconcileToStopBeforeKillingIt(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	f.pass1(t)
+	f.runner.mu.Lock()
+	graces := append([]time.Duration(nil), f.runner.graces...)
+	f.runner.mu.Unlock()
+	if len(graces) != 1 || graces[0] != shutdown.KillAfter {
+		t.Fatalf("the reconcile was given stop graces %v, want one of %s", graces, shutdown.KillAfter)
 	}
 }
 

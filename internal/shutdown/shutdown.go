@@ -51,6 +51,12 @@ import (
 // needs.
 const Grace = 2 * time.Minute
 
+// KillAfter is how long a yoyo process another one asks to stop is given
+// before it is killed (execution.Command.StopGrace): the Grace it gives itself,
+// and a little more, so a process that cannot stop on its own still ends by its
+// own exit rather than by the kill.
+const KillAfter = Grace + 15*time.Second
+
 // ExitNotStopped is what a process exits with when the grace ran out and it
 // ended itself. It is a failure rather than a clean return: the command never
 // finished, and whatever started this process is being told to start another

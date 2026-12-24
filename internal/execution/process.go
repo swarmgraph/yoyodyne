@@ -134,6 +134,17 @@ type Command struct {
 	// owndeadline.go. A command with no Timeout starts without a watcher, as
 	// there is no limit for it to carry; it cannot be combined with Gate.
 	EndsOnItsOwn bool
+	// StopGrace, when set, has the runner ask the command's process group to stop
+	// (SIGTERM) wherever it would otherwise kill it — at its Timeout, its idle
+	// bound, after its reply, or when its context ends — and kill the group only
+	// once StopGrace has passed with the command still running. It is for a yoyo
+	// command that hosts runs: each developer or reviewer session such a command
+	// starts leads a process group of its own, which no kill of the command's
+	// group reaches, so a command killed outright leaves those sessions running
+	// with nothing reading them. Asked first, the command cancels its own work,
+	// which ends those sessions and records how they ended (internal/shutdown).
+	// Zero kills at once, as every other command is ended.
+	StopGrace time.Duration
 	// Permission is the budget's leave for a provider call (budget.Decide),
 	// asked immediately before the call with the account it will be charged
 	// to, and Account is that account's alias. A provider call is a command
@@ -328,6 +339,13 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 
 	process := exec.CommandContext(processCtx, command.Name, command.Args...)
 	configureProcessTree(process)
+	if command.StopGrace > 0 {
+		// Closed once Run has reaped the command, so a kill still waiting out the
+		// grace does not reach a group that is already gone.
+		reaped := make(chan struct{})
+		defer close(reaped)
+		configureStopGrace(process, command.StopGrace, reaped)
+	}
 	process.Dir = command.Dir
 	process.Stdin = command.Stdin
 	// Every process this runner starts carries the Git maintenance fence, and no

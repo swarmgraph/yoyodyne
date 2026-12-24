@@ -730,9 +730,13 @@ func updatingQueuedHead(state runstate.State) bool {
 //
 // Such a run is hosted by the process that put it back (ContinueUpdates), not
 // by a watching session, so a restart onto a new build never asks it to stop:
-// the process is ended with the rest of the old build, or by its own time limit
-// (forgecheck.CheckTimeout, maintain.ReconcileTimeout), and the run is left at
-// whatever step it had reached with no stop recorded. updatingQueuedHead no
+// the process is ended with the rest of the old build, or at its own time limit
+// (forgecheck.CheckTimeout, maintain.ReconcileTimeout). At its limit it is
+// asked to stop first (execution.Command.StopGrace), which records a stop for a
+// restart that a watching session takes up; a process killed outright leaves
+// the run at whatever step it had reached with no stop recorded, and a
+// developer attempt it had launched still running, which the next process to
+// take the run up ends (endUnsupervisedAttempt). updatingQueuedHead no
 // longer matches it, because it is no longer at its promotion, and before this
 // nothing else did either: it sat in flight with no process until the claim
 // audit gave its item back as abandoned an hour later. ContinueUpdates now

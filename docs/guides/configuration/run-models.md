@@ -148,9 +148,17 @@ pair records nothing more and runs exactly as it would in a project with none.
   it can recover from without starting a second provider beside the first.
   After a restart the harness first settles the last attempt: one that never
   began is launched again under its own identity, one that stopped without a
-  result is recorded as interrupted, and one that may still be running is
-  waited for, for up to two minutes, after which the run stops with the reason,
-  its work kept, rather than launching beside it. A run whose harness was
+  result is recorded as interrupted, and one still running is ended, with
+  everything it started, and then recorded as interrupted. Such an attempt was
+  launched by a process that no longer holds the run, so nothing is reading it
+  and its result can never be collected; what it changed in the worktree and
+  its provider session are kept, and the run's events say it was ended. One
+  that still cannot be shown to have stopped, such as a process the harness
+  may not signal or one on another machine, is waited for, for up to two
+  minutes, after which the run stops as `earlier-attempt-running`, its work
+  kept, rather than launching beside it; where the attempt left running was an
+  earlier round's, the stop gives back what that round was charged, so a
+  decided repair that could not start spends none of its grant. A run whose harness was
   killed partway through a launch is taken up again by `yoyo run <item>`, or
   by a watching `yoyo work` session once the development manager decides to
   continue it. Whichever takes it up does this settling before anything else,
