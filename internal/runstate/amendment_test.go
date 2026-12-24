@@ -342,3 +342,92 @@ func TestALandingNamingAnApprovedChangeTakesItOffTheUnwrittenList(t *testing.T) 
 		t.Fatalf("Unlanded() = %#v, want only %s", unlanded, other.ID)
 	}
 }
+
+// A carriage is kept across processes beside the proposal it names, is refused
+// for a change that is not approved, and leaves the change owed until it lands.
+func TestACarriageIsKeptAndRefusedForAChangeThatIsNotApproved(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store := newTestAmendmentStore(t, root)
+	approved := testProposal("amendment-0123456789abcdef0123456789abcdef")
+	undecided := testProposal("amendment-fedcba9876543210fedcba9876543210")
+	for _, proposal := range []amendment.Proposal{approved, undecided} {
+		if err := store.Append(proposal); err != nil {
+			t.Fatalf("Append() error = %v", err)
+		}
+	}
+	decision, err := approved.Decide(amendment.VerdictApproved, amendment.DeciderOperator, "", time.Now())
+	if err != nil {
+		t.Fatalf("Decide() error = %v", err)
+	}
+	if err := store.Decide(decision); err != nil {
+		t.Fatalf("Decide() error = %v", err)
+	}
+	carriage := amendment.Carriage{
+		SchemaVersion: amendment.SchemaVersion,
+		ProposalID:    approved.ID,
+		Artifact:      approved.Artifact,
+		Revision:      3,
+		Run:           "run-publishing",
+		CarriedAt:     time.Now(),
+	}
+	if err := store.Carry(carriage); err != nil {
+		t.Fatalf("Carry() error = %v", err)
+	}
+	refused := carriage
+	refused.ProposalID = undecided.ID
+	if err := store.Carry(refused); err == nil || !strings.Contains(err.Error(), "not decided yet") {
+		t.Fatalf("Carry() of an undecided change = %v, want a refusal", err)
+	}
+
+	records, err := newTestAmendmentStore(t, root).List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if got := amendment.CarriagesOn(records, approved.ID); len(got) != 1 || got[0].Run != "run-publishing" || got[0].Revision != 3 {
+		t.Fatalf("CarriagesOn() = %#v", got)
+	}
+	if unlanded := amendment.Unlanded(records); len(unlanded) != 1 || len(unlanded[0].Carried) != 1 {
+		t.Fatalf("Unlanded() = %#v, want the carried change still owed with its carriage", unlanded)
+	}
+}
+
+// A line carrying only a kind of entry this build does not know, as a newer
+// build may write, is read past rather than failing the log, so an older copy
+// still running while the product moves onto a new build keeps reading its
+// proposals. A line naming a known kind that does not decode still fails it.
+func TestAnEntryOfANewerKindIsReadPastAndABrokenKnownOneIsNot(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store := newTestAmendmentStore(t, root)
+	proposal := testProposal("amendment-0123456789abcdef0123456789abcdef")
+	if err := store.Append(proposal); err != nil {
+		t.Fatalf("Append() error = %v", err)
+	}
+	appendLine := func(line string) {
+		t.Helper()
+		file, err := os.OpenFile(store.Path(), os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			t.Fatalf("open log: %v", err)
+		}
+		defer file.Close()
+		if _, err := file.WriteString(line + "\n"); err != nil {
+			t.Fatalf("append: %v", err)
+		}
+	}
+	appendLine(`{"withdrawal":{"proposal_id":"amendment-0123456789abcdef0123456789abcdef"}}`)
+	records, err := store.List()
+	if err != nil {
+		t.Fatalf("List() with a newer kind of entry = %v, want it read past", err)
+	}
+	if len(records) != 1 || records[0].Proposal == nil {
+		t.Fatalf("List() = %#v, want only the proposal", records)
+	}
+
+	appendLine(`{"carriage":{"proposal_id":"amendment-0123456789abcdef0123456789abcdef"}}`)
+	if _, err := store.List(); err == nil {
+		t.Fatal("List() read past a carriage that does not decode, want the log refused")
+	}
+}

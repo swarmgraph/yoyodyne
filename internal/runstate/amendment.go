@@ -124,6 +124,22 @@ func (s *AmendmentStore) Land(landing amendment.Landing) error {
 	return s.write(amendment.Record{Landing: &landing})
 }
 
+// Carry records that a revision in a started publishing run carries an approved
+// proposal. It is refused on the terms a document write naming the proposal is
+// (amendment.MayCarry), so no path records a carriage of a change that is not
+// approved, is against another document, or has already landed. It takes
+// nothing off the list of approved changes not yet written; Land does.
+func (s *AmendmentStore) Carry(carriage amendment.Carriage) error {
+	records, err := s.List()
+	if err != nil {
+		return err
+	}
+	if err := amendment.MayCarry(records, carriage.ProposalID, carriage.Artifact); err != nil {
+		return err
+	}
+	return s.write(amendment.Record{Carriage: &carriage})
+}
+
 // List returns every record in the order it was written. A log that does not
 // exist yet is a product nobody has proposed anything about, which is not a
 // failure to read. A line that will not decode is, for the reason it is on the
@@ -159,6 +175,9 @@ func (s *AmendmentStore) Scan() ([]amendment.Record, []SkippedLine, error) {
 	var records []amendment.Record
 	skipped, err := scanLog(file, maxEncodedAmendmentBytes, func(line []byte) error {
 		decoded, err := decodeAmendmentRecord(line)
+		if errors.Is(err, errNewerAmendmentKind) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -225,10 +244,36 @@ func (s *AmendmentStore) write(record amendment.Record) error {
 	return nil
 }
 
+// errNewerAmendmentKind is a line that carries only kinds of entry this build
+// does not know. A build one behind the build that wrote it reads past it
+// rather than failing the whole log, so adding a kind of entry never stops an
+// older copy of the harness, still running while the product moves onto a new
+// build, from reading its proposals and decisions. Every kind such a line could
+// be adds to a proposal's record; none is a proposal or a decision, whose
+// kinds every build knows.
+var errNewerAmendmentKind = errors.New("amendment record of a kind this build does not know")
+
+// knownAmendmentKinds are the keys of amendment.Record.
+var knownAmendmentKinds = []string{"proposal", "decision", "landing", "carriage"}
+
 func decodeAmendmentRecord(data []byte) (amendment.Record, error) {
 	var decoded amendment.Record
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return amendment.Record{}, err
+	}
+	if decoded.Proposal == nil && decoded.Decision == nil && decoded.Landing == nil && decoded.Carriage == nil {
+		var keys map[string]json.RawMessage
+		if err := json.Unmarshal(data, &keys); err == nil && len(keys) > 0 {
+			known := false
+			for _, kind := range knownAmendmentKinds {
+				if _, present := keys[kind]; present {
+					known = true
+				}
+			}
+			if !known {
+				return amendment.Record{}, errNewerAmendmentKind
+			}
+		}
 	}
 	if err := decoded.Validate(); err != nil {
 		return amendment.Record{}, err

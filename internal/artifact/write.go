@@ -165,6 +165,15 @@ type Write struct {
 	// makes it repository-wide.
 	EstablishedBy []string  `json:"established_by,omitempty"`
 	Scope         *[]string `json:"scope,omitempty"`
+	// Carries names, by whole id, the approved proposed changes this revision
+	// writes into the document. Each one has to be an approved proposal against
+	// this same document that has not landed; the conversation refuses the write
+	// otherwise, before anybody is asked about it. Once the revision's
+	// publishing run has started, and again when it lands, the amendment log
+	// records it against each proposal named, and only the landing takes an
+	// approved change off its owner's list. It is refused on a creation, which no
+	// proposal can name.
+	Carries []string `json:"carries,omitempty"`
 }
 
 // SendingHold is what an owning role puts on sending one finished document:
@@ -178,6 +187,14 @@ type SendingHold struct {
 
 // MaxWriteAnswers bounds the work items one document says it answers.
 const MaxWriteAnswers = 10
+
+// MaxWriteCarries bounds the approved changes one revision names as carried.
+const MaxWriteCarries = 10
+
+// maxCarriedReferenceBytes bounds one proposal id a write names. The shape of
+// a proposal id is the amendment package's, which is above this one; this
+// refuses only what could never be one.
+const maxCarriedReferenceBytes = 64
 
 // maxWorkItemReferenceBytes bounds one work item identifier a write names. The
 // tracker's own rule for an identifier is the conversation's to apply, because
@@ -260,6 +277,25 @@ func (w Write) Validate() error {
 	for index, item := range w.Answers {
 		if err := workItemReference(fmt.Sprintf("answers[%d]", index), item); err != nil {
 			problems = append(problems, err)
+		}
+	}
+	if len(w.Carries) > MaxWriteCarries {
+		problems = append(problems, fmt.Errorf("carries names %d proposed changes, limit is %d", len(w.Carries), MaxWriteCarries))
+	}
+	if w.Action == WriteCreate && len(w.Carries) > 0 {
+		problems = append(problems, errors.New("carries is refused on a creation; a proposed change names a document that already exists, and only a revision or a retire of it carries the change"))
+	}
+	carried := map[string]bool{}
+	for index, id := range w.Carries {
+		switch trimmed := strings.TrimSpace(id); {
+		case trimmed == "":
+			problems = append(problems, fmt.Errorf("carries[%d] names no proposed change", index))
+		case len(trimmed) > maxCarriedReferenceBytes || strings.ContainsFunc(trimmed, unicode.IsSpace):
+			problems = append(problems, fmt.Errorf("carries[%d] %q is not one proposed change's id", index, trimmed))
+		case carried[trimmed]:
+			problems = append(problems, fmt.Errorf("carries names %s twice", trimmed))
+		default:
+			carried[trimmed] = true
 		}
 	}
 	if w.Hold != nil {
@@ -1046,6 +1082,8 @@ Automatic publication leaves no uncommitted document in the primary checkout. If
 Each document keeps one waiting revision, and you keep at most ` + fmt.Sprintf("%d", MaxWaitingDocuments) + ` waiting documents. One written beyond that is not refused: the harness keeps it, counted with the documents held for sending, at most ` + fmt.Sprintf("%d", MaxHeldDocuments) + ` of both together, and sends it once a waiting place frees, so it does not need writing again. Only a document beyond both limits is refused, with the reason. A new revision of a document whose run has not started replaces the one waiting, and the harness says which it replaced. A new revision of a document whose run is going waits behind that run and is sent once it ends. A revision a run handed back to you — refused by the review, failing a check, or ended without landing — no longer waits, so your next revision of it opens a fresh run at once, unless automatic publication of it has stopped. Every document you write is answered by your next turn: confirmed, refused with the reason, or waiting with the reason. To see your waiting documents and where each stands, put ` + "`" + `"list":true` + "`" + ` in the block; to take one back whose run has not started, or one a run handed back, put ` + "`" + `"withdraw":[{"write":"document-12.1","reason":"why"}]` + "`" + ` in it, naming the write as the harness named it. Either may stand in the block without a document. A document whose run is going cannot be withdrawn, and neither can another role's. A document the operator approves lands the same way, through its own reviewed run with the operator's approval recorded in it, wherever the project integrates automatically from its own repository. Never claim that a document landed until the harness reports it.
 
 Where a document is the design or ruling for work items, name them: ` + "`" + `"answers":["work-item-id"]` + "`" + `, at most ` + fmt.Sprintf("%d", MaxWriteAnswers) + `. The harness writes the document into each item's notes as soon as it is written, so a developer can start from it before it is published. Where sending a document has to wait — for a fix to publication itself, say — finish the document anyway and put the wait on it: ` + "`" + `"hold":{"until_closed":"work-item-id","reason":"why sending waits for it"}` + "`" + `. A hold delays only the sending. The harness keeps the document ready to send, tells you it is held and why, and sends it at the first message after that work item closes; you do not write it again. Never hold back the design or ruling itself because sending is held, and never report an item as ruled while its document is unfinished: an item whose finished document is held is held for sending, not ruled.
+
+Where a revision or a retire writes an approved proposed change into the document, name each change it carries by its whole id: ` + "`" + `"carries":["amendment-0123456789abcdef0123456789abcdef"]` + "`" + `, at most ` + fmt.Sprintf("%d", MaxWriteCarries) + `. Each one must be an approved change to this same document that has not landed; anything else refuses the document back to you. The harness records the revision and each run that starts to publish it against each change, and the commit once it lands, and only that takes an approved change off your list of changes not yet written. Name only the changes the revision actually makes.
 
 ` + EpicModeRule + ` To tie one, put ` + "`" + `"tie":[{"write":"document-12.1","answers":["item-id"],"reason":"why"}]` + "`" + ` in the block, naming the write as the harness named it; each item it names must be an open epic or an open member of one, and the document lands as it was confirmed, without being confirmed or checked again.
 

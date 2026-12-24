@@ -282,6 +282,9 @@ type DocumentDelivery struct {
 	// because the project's integration is not automatic: neither hands the
 	// document back to its owner.
 	Passed bool `json:"passed,omitempty"`
+	// Commit is the commit on the target branch the run landed the document in,
+	// set beside Landed and empty on every other delivery.
+	Commit string `json:"commit,omitempty"`
 	// Retrying is what an unsettled delivery tells the owning role: that a run
 	// stopped without judging the document and the next attempt is waiting or
 	// will start at the next message. Empty for every other unsettled delivery.

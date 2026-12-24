@@ -601,6 +601,9 @@ type PendingWrite struct {
 	// EstablishedBy and Scope are an invariant's own fields; see artifact.Write.
 	EstablishedBy []string  `json:"established_by,omitempty"`
 	Scope         *[]string `json:"scope,omitempty"`
+	// Carries are the approved proposed changes the write names as carried;
+	// see artifact.Write.Carries.
+	Carries []string `json:"carries,omitempty"`
 	// Unanswered says the harness recorded this write and has not yet told its
 	// owning role where it stands. Every write is answered by the end of the
 	// role's next turn — confirmed, refused with the reason, or waiting with

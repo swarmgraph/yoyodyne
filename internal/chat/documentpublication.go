@@ -171,6 +171,9 @@ func (s *Session) PublishDocuments(ctx context.Context) error {
 		delivery, err := publisher.PublishDocument(publishing, *record.pending.Publication)
 		release()
 		record.awaitPlacement(err, s.options.clock().Now())
+		if err == nil {
+			s.recordStartedRun(record)
+		}
 		var revised *runstate.DocumentLinksRevisedError
 		if errors.As(err, &revised) {
 			// No run was opened. A document it links to changed after it was
