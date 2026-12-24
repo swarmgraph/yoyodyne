@@ -35,6 +35,10 @@ type Store struct {
 	stateRoot string
 	product   domain.ProductID
 	now       func() time.Time
+	// ended says whether the tracker holds an item closed, or holds none under
+	// the identifier. Nil asks nothing, and a correcting piece once written is
+	// then never replaced.
+	ended func(id string) (bool, error)
 }
 
 // Open opens the two files for the harness's writes.
@@ -55,6 +59,70 @@ func (s *Store) WithClock(now func() time.Time) *Store {
 	clocked := *s
 	clocked.now = now
 	return &clocked
+}
+
+// WithEnded is the same store asking ended whether the piece a correction
+// already names was closed, or left the tracker, before it joined, so that the
+// development manager may write another piece in its place. A nil ended leaves
+// the store as it is.
+func (s *Store) WithEnded(ended func(id string) (bool, error)) *Store {
+	if ended == nil {
+		return s
+	}
+	asking := *s
+	asking.ended = ended
+	return &asking
+}
+
+// endedPiece is the piece the correction written(entry) names where it was
+// closed, or left the tracker, before it joined, and empty where there is none
+// or nothing is wired to ask. It asks the tracker, so it is read before the lock
+// is taken, and the write under the lock accepts a new piece only in place of
+// this same one.
+func (s *Store) endedPiece(epic string, written func(Entry) *Correction) (string, error) {
+	if s.ended == nil {
+		return "", nil
+	}
+	record, err := epicscope.Read(s.stateRoot, s.product)
+	if err != nil {
+		return "", err
+	}
+	view, named, err := s.openNamed(record, epic)
+	if err != nil {
+		return "", err
+	}
+	entry, _ := view.Entry(Of(named))
+	owed := written(entry)
+	if owed == nil || owed.Piece == "" || entry.Has(owed.Piece) {
+		return "", nil
+	}
+	ended, err := s.ended(owed.Piece)
+	if err != nil {
+		return "", fmt.Errorf("whether %s, the piece already written for this correction, was closed could not be read: %w", owed.Piece, err)
+	}
+	if !ended {
+		return "", nil
+	}
+	return owed.Piece, nil
+}
+
+// checkCorrection is the correction owed for a check of the entry, where one is.
+func checkCorrection(checkID string) func(Entry) *Correction {
+	return func(entry Entry) *Correction {
+		if at := slices.IndexFunc(entry.Checks, func(check Check) bool { return check.ID == checkID }); at >= 0 {
+			return entry.Checks[at].Owed
+		}
+		return nil
+	}
+}
+
+// commentCorrection is the correction owed for a review comment of the entry,
+// where one is.
+func commentCorrection(commentID string) func(Entry) *Correction {
+	return func(entry Entry) *Correction {
+		comment, _ := entry.Comment(commentID)
+		return comment.Owed
+	}
 }
 
 // Begin writes a naming's empty entry and lists it, before the harness first
@@ -506,8 +574,8 @@ func (s *Store) DeliveredCommentFiled(naming Naming, id, item string) error {
 
 // commentOwedFor is why a piece may not be written for a review comment of an
 // open epic, and nil where a correction is owed for it that names no piece, or
-// names this one.
-func commentOwedFor(view View, epic epicscope.Epic, commentID, piece string) error {
+// names this one, or names ended, a piece closed before it joined.
+func commentOwedFor(view View, epic epicscope.Epic, commentID, piece, ended string) error {
 	entry, _ := view.Entry(Of(epic))
 	comment, found := entry.Comment(commentID)
 	switch {
@@ -515,16 +583,23 @@ func commentOwedFor(view View, epic epicscope.Epic, commentID, piece string) err
 		return fmt.Errorf("epic %s has read no review comment %s", epic.WorkItemID, commentID)
 	case comment.Owed == nil:
 		return fmt.Errorf("no correction is owed for the review comment %s of epic %s", commentID, epic.WorkItemID)
-	case comment.Owed.Piece != "" && comment.Owed.Piece != piece:
+	case comment.Owed.Piece != "" && comment.Owed.Piece != piece && (comment.Owed.Piece != ended || entry.Has(ended)):
 		return fmt.Errorf("the correction owed for the review comment %s of epic %s has already been written, as %s", commentID, epic.WorkItemID, comment.Owed.Piece)
+	case slices.Contains(comment.Owed.Closed, piece):
+		return fmt.Errorf("%s was closed before it joined epic %s, so it cannot be written for the review comment %s again", piece, epic.WorkItemID, commentID)
 	}
 	return nil
 }
 
 // MayCorrectComment is why a piece correcting a review comment of the epic may not
 // be written, and nil where it may: the epic is open and a correction is owed for
-// the comment that no piece has been written for.
+// the comment that no piece has been written for, or whose piece was closed
+// before it joined.
 func (s *Store) MayCorrectComment(epic, commentID string) error {
+	ended, err := s.endedPiece(epic, commentCorrection(commentID))
+	if err != nil {
+		return err
+	}
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil {
 		return err
@@ -533,19 +608,25 @@ func (s *Store) MayCorrectComment(epic, commentID string) error {
 	if err != nil {
 		return err
 	}
-	return commentOwedFor(view, named, commentID, "")
+	return commentOwedFor(view, named, commentID, "", ended)
 }
 
 // CorrectingComment writes the piece written for a review comment's owed
 // correction into that correction, and answers the note of fixed form to write on
-// the piece after it. Writing the same piece again changes nothing.
+// the piece after it. Writing the same piece again changes nothing. A piece
+// written in place of one closed before it joined keeps that one in the
+// correction's Closed.
 func (s *Store) CorrectingComment(epic, commentID, piece string) (note string, err error) {
+	ended, err := s.endedPiece(epic, commentCorrection(commentID))
+	if err != nil {
+		return "", err
+	}
 	err = epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
 		view, named, err := s.openNamed(record, epic)
 		if err != nil {
 			return err
 		}
-		if err := commentOwedFor(view, named, commentID, piece); err != nil {
+		if err := commentOwedFor(view, named, commentID, piece, ended); err != nil {
 			return err
 		}
 		if holders := view.Holders(piece); len(holders) > 0 {
@@ -556,7 +637,7 @@ func (s *Store) CorrectingComment(epic, commentID, piece string) (note string, e
 			if comment.Owed.Piece == piece {
 				return errUnchanged
 			}
-			comment.Owed.Piece = piece
+			comment.Owed.replace(piece)
 			return nil
 		})
 	})
@@ -999,8 +1080,9 @@ func (e *Entry) check(id string) (*Check, error) {
 }
 
 // owedFor is why a piece may not be written for the check of an open epic, and nil
-// where a correction is owed for it that names no piece, or names this one.
-func owedFor(view View, epic epicscope.Epic, checkID, piece string) error {
+// where a correction is owed for it that names no piece, names this one, or
+// names ended, a piece closed before it joined.
+func owedFor(view View, epic epicscope.Epic, checkID, piece, ended string) error {
 	entry, _ := view.Entry(Of(epic))
 	at := slices.IndexFunc(entry.Checks, func(check Check) bool { return check.ID == checkID })
 	switch {
@@ -1008,8 +1090,10 @@ func owedFor(view View, epic epicscope.Epic, checkID, piece string) error {
 		return fmt.Errorf("epic %s has no check %s", epic.WorkItemID, checkID)
 	case entry.Checks[at].Owed == nil:
 		return fmt.Errorf("no correction is owed for the check %s of epic %s", checkID, epic.WorkItemID)
-	case entry.Checks[at].Owed.Piece != "" && entry.Checks[at].Owed.Piece != piece:
+	case entry.Checks[at].Owed.Piece != "" && entry.Checks[at].Owed.Piece != piece && (entry.Checks[at].Owed.Piece != ended || entry.Has(ended)):
 		return fmt.Errorf("the correction owed for the check %s of epic %s has already been written, as %s", checkID, epic.WorkItemID, entry.Checks[at].Owed.Piece)
+	case slices.Contains(entry.Checks[at].Owed.Closed, piece):
+		return fmt.Errorf("%s was closed before it joined epic %s, so it cannot be written for the check %s again", piece, epic.WorkItemID, checkID)
 	}
 	return nil
 }
@@ -1026,8 +1110,12 @@ func (s *Store) openNamed(record epicscope.Record, epic string) (View, epicscope
 
 // MayCorrect is why a piece correcting a check of the epic may not be written, and
 // nil where it may: the epic is open and a correction is owed for the check that
-// no piece has been written for.
+// no piece has been written for, or whose piece was closed before it joined.
 func (s *Store) MayCorrect(epic, checkID string) error {
+	ended, err := s.endedPiece(epic, checkCorrection(checkID))
+	if err != nil {
+		return err
+	}
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil {
 		return err
@@ -1036,19 +1124,24 @@ func (s *Store) MayCorrect(epic, checkID string) error {
 	if err != nil {
 		return err
 	}
-	return owedFor(view, named, checkID, "")
+	return owedFor(view, named, checkID, "", ended)
 }
 
 // Correcting writes the piece written for a check's owed correction into that
 // correction, and answers the note of fixed form to write on the piece after it.
-// Writing the same piece again changes nothing.
+// Writing the same piece again changes nothing. A piece written in place of one
+// closed before it joined keeps that one in the correction's Closed.
 func (s *Store) Correcting(epic, checkID, piece string) (note string, err error) {
+	ended, err := s.endedPiece(epic, checkCorrection(checkID))
+	if err != nil {
+		return "", err
+	}
 	err = epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
 		view, named, err := s.openNamed(record, epic)
 		if err != nil {
 			return err
 		}
-		if err := owedFor(view, named, checkID, piece); err != nil {
+		if err := owedFor(view, named, checkID, piece, ended); err != nil {
 			return err
 		}
 		if holders := view.Holders(piece); len(holders) > 0 {
@@ -1063,7 +1156,7 @@ func (s *Store) Correcting(epic, checkID, piece string) (note string, err error)
 			if check.Owed.Piece == piece {
 				return errUnchanged
 			}
-			check.Owed.Piece = piece
+			check.Owed.replace(piece)
 			return nil
 		})
 	})

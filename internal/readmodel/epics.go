@@ -671,6 +671,10 @@ func (f epicFacts) gone(id string) bool {
 	return f.readable && !held
 }
 
+// closedOrGone is an item closed, or one a tracker that was read does not hold: a
+// piece that ended so asks nothing more of anyone.
+func (f epicFacts) closedOrGone(id string) bool { return f.done(id) || f.gone(id) }
+
 func (f epicFacts) count(epic epicscope.Epic) OpenEpic {
 	counted := OpenEpic{WorkItemID: epic.WorkItemID, Title: f.title(epic.WorkItemID, "")}
 	for _, id := range f.view.Items(epic) {

@@ -606,11 +606,27 @@ type Correction struct {
 	// piece. A stop between the two writes leaves it false, and the note is
 	// written at the next reading.
 	Noted bool `json:"noted,omitempty"`
+	// Closed is each piece written for this correction that was closed, or left
+	// the tracker, before it joined, oldest first. Such a piece gives nothing the
+	// correction owes, so the development manager may write another in its place,
+	// and the one it replaced is kept here (Store.Correcting).
+	Closed []string `json:"closed,omitempty"`
 }
 
 func (c *Correction) valid(epic string) bool {
 	return c == nil || strings.TrimSpace(c.Missing) != "" && !c.At.IsZero() &&
-		(c.Piece == "" && !c.Noted || beads.ValidIssueID(c.Piece) && c.Piece != epic)
+		(c.Piece == "" && !c.Noted || beads.ValidIssueID(c.Piece) && c.Piece != epic) &&
+		!slices.ContainsFunc(c.Closed, func(id string) bool { return !beads.ValidIssueID(id) || id == epic || id == c.Piece })
+}
+
+// replace writes piece into the correction in place of the one it names, which
+// was closed before it joined, and keeps that one in Closed. The note naming the
+// check or comment is then owed on the new piece.
+func (c *Correction) replace(piece string) {
+	if c.Piece != "" && c.Piece != piece {
+		c.Closed = append(c.Closed, c.Piece)
+	}
+	c.Piece, c.Noted = piece, false
 }
 
 // Asking is the last check of the naming where it could not tell and owes no

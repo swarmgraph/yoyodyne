@@ -300,7 +300,11 @@ heading is how a design comes to authorize its own work.
 The `Goals` heading is the heading whose **whole text** is `Goals`, at any
 level. A title that merely opens with the word — `# Goals for V1` — is a title,
 and a document with no such heading states no goals and is reported as stating
-none. The exactness is load-bearing rather than pedantic: a title read as the
+none. Writing such a goals document through the harness, or one whose `Goals`
+section has no goal under it, is refused when it is written, before anybody is
+asked to approve it. A goals document that was retired or superseded is not
+reported for stating none, because nothing can be attributed to it either way
+and nobody revises it again. The exactness is load-bearing rather than pedantic: a title read as the
 section opens the goals at the document's top level, and nothing written below
 it can then end them by level, so everything in the file becomes something work
 may be admitted under.

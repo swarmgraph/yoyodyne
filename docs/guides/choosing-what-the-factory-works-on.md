@@ -469,7 +469,10 @@ already written for it. It writes the piece's identifier into the comment's entr
 first and then a note of fixed form on the piece, and the piece joins the epic only
 once a reviewer session that did not write it, given the epic's description, the member
 and the comment, judges it inside. Judged outside, or where the session cannot tell, it
-is a question about scope for the Lead Product Manager.
+is a question about scope for the Lead Product Manager. Once that piece is closed, or
+is no longer in the tracker, before it joined, it asks her nothing more: status names
+a piece in its place as the development manager's step, and the harness lets her
+write one, keeping the closed piece's identifier in the comment's entry.
 
 A comment read once the epic is delivered, integrated or handed over, becomes one
 parked work item that starts nothing, for the Lead Product Manager. The comment is

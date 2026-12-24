@@ -564,7 +564,12 @@ every other run does. `yoyo init` writes `document_checks` as
 `yoyo artifact check` for a project that names none: it reads every governed
 document and the document tree under the overview and exits non-zero on a
 defect, in a project in any language, because the harness runs it with its own
-`yoyo` in the candidate's checkout. It is not added to `checks`, because a
+`yoyo` in the candidate's checkout. Run inside a worktree of the repository the
+configuration names, it reads that worktree, whether the configuration names
+the repository by a relative or a full path, so a run is judged on its own
+change. What the shared checkout, the target branch as this machine holds it,
+already fails is listed apart, as defects the change did not add, and fails
+nothing; only what the change adds fails it. It is not added to `checks`, because a
 developer's change may not touch these documents. `yoyo doctor` reports, under
 `document-checks`, a project whose `document_checks` does not run it, naming the
 line to add; a project that keeps its documents in a companion intent

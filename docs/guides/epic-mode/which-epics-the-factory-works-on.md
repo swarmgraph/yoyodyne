@@ -477,7 +477,12 @@ the item naming the epic, the check and the commit it read. Only that link in
 `epic-progress.json` makes a piece a correction: a note in the same words that no
 owed correction names makes nothing join. The piece then joins only once a reviewer
 session that did not write it judges it inside the epic's description, and the check
-is owed again once it lands. Two rounds of correction start this way. A third answer
+is owed again once it lands. A piece that is closed, or is no longer in the tracker,
+before it joined gives nothing the correction owes, so it is no longer a question
+about scope for anyone: status says the development manager owes a piece in its
+place, for the same missing thing or evidence, and wakes nobody else for it. The
+harness then lets her write one, keeps the closed piece's identifier in the
+correction, and never takes that closed piece for it again. Two rounds of correction start this way. A third answer
 of not met owes no correction: it waits on the Lead Product Manager, who decides on
 one more round or asks you about scope. What status says she owes names that check,
 the commit it read and what it found missing. The pass that wakes her for it is given,
