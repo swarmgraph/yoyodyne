@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/runrecover/recover.go
     - internal/runrecover/runrecover.go
-checked_at: 22b160091736df8381ce5e0c3e0dcd3a4541ad52
+checked_at: 00f7f47603a8faa7cb37ec7947a5052be9e03524
 built: built
 parent: stopped-runs
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T09:34:39.421476Z
-    reason: 'Reviewer''s report 9259339c on slice 4a of stopped-run recovery (yoyodyne-ifd.428.99.5.3): rule 7 still says repair and re-run are refused as not yet built, but that change builds both. Rule 7 now says what the change''s recover.go accepts: a repair or re-run naming a listed stop of an ended run, spent against the budget first, carried out and checked through the tool. Only giving the item back and asking the Lead Product Manager remain refused. Held until the item closes so the rule lands with its code; no other rule changes.'
+    at: 2026-12-24T03:37:55.841468Z
+    reason: 'Reviewer''s report 2361528d on the harness''s own acts on a stop (yoyodyne-ifd.428.99.6.1): the change at f37b634d lets the harness, while the development manager is unavailable, send the recovery tool a continue, a finish of the merge, or a hold owned by her (internal/runrecover/harness.go, harnessRefusal), and accepts the harness''s continue of a run that has ended where runstate.HarnessContinuable allows it (recover.go; runstate/harnessact.go). Rule 1 now names the harness and its three acts; rule 8 names the one continue of an ended run that is accepted. Rules 2 to 7 and 9 to 11 are unchanged from main at 79b8f328. Held until the item closes so the rules land with their code.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-23T09:34:39.421476Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6721, for document-6721.1 under the automatic approval policy
+    at: 2026-12-24T03:37:55.841468Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6840, for document-6840.1 under the automatic approval policy
 ---
 # The recovery tool: the development manager's requests on one run
 
@@ -42,14 +42,14 @@ Why a run stops, the list of stopped work and the decisions recorded on it are i
 
 ## Rules that must hold
 
-1. Only the development manager may use the recovery tool. Every other role is refused for having no grant.
+1. Only the development manager may use the recovery tool, and the harness itself while she is unavailable, for three acts only: a continue, a finish of the merge, and a hold owned by her that keeps the stop on her list. Every other role is refused for having no grant, and so is a request from the harness that names any other act, a hold owned by anybody else, or no time she became unavailable (`harnessRefusal`, `harness.go`).
 2. A request names the run, the health observation the decision rests on, the status and phase the caller expects, optionally the stop it answers, one action and a reason. Each text it carries is at most 600 bytes. A wait carries what it waits on, and only a wait does. A hold carries its owner, next action and when it is looked at again, and only a hold does.
 3. Every check is made as the harness acts, against the run's record read while the harness alone holds the run: what the caller expected, the observation's age (asked before taking the run and again just before acting), whether the item still waits on unfinished work, and whether another process holds the run.
 4. A run another process holds is never acted on, so a live worker, or one whose state is uncertain, refuses every action.
 5. A request is recorded on the run in the same write as its effect, then read back. Applied means written and read back, not that the run recovered. Unknown means the write could not be read back, and the next request on that run settles it before doing anything else.
 6. A request whose identifier has been used before is answered from the record without acting again. A used identifier with other content is refused.
 7. A repair or a re-run is accepted only for a run that has ended, and only when the request names the run's stop exactly as the list of stopped work shows it; any other is refused. A repair may state how many attempts it grants, from 1 to 16, and only a repair states one. Each is recorded as her decision on that stop, and spent against the item's repair budget as the same decision through the triage action is, before the request's own entry is written, so one the budget refuses writes nothing. The work session then carries it out through the tool's carrying of a decision, recorded on the run before the act and after it, and checks it; that is the only way any repair or re-run is carried out. Giving the item back and asking the Lead Product Manager are still refused as not yet built, each refusal naming the work that builds it.
-8. Continuing is for a run still in flight that the pipeline can take up from its record. It is refused while the item still waits on unfinished work, because a continued run would only stop again. The work session's next pull takes it up.
+8. Continuing is for a run still in flight that the pipeline can take up from its record, with one exception: the harness's own continue of a run that has ended. That is accepted only on the stop her list shows, where the run's latest stop is outside the work, of a kind the harness continues once its cause clears, and the record still keeps the change and the step it stopped at (`runstate.HarnessContinuable`). Her own continue of a run that has ended is refused. Either continue is refused while the item still waits on unfinished work, because a continued run would only stop again. The work session's next pull takes up her continue; the harness takes up its own as it takes up a run whose AI session went silent, spending no repair attempt.
 9. A wait is only on the run's item's dependencies closing. A wait on anything else has nothing that would look at it again, so it is refused and recorded as a hold instead. A wait is refused on a run that lands a document, a run that brings an outside file in, and a run whose integration has begun or finished. A wait keeps the run's phase, branch, worktree and session, and gives back its developer slot until that work closes.
 10. A hold's owner is one of the managing roles.
 11. Releasing what a run holds is refused, in flight or ended: an ended run holds no developer slot and no files, since both are counted only from runs in flight, so saying it applied would claim a change nobody made.
