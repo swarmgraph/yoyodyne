@@ -6,26 +6,26 @@ supports:
     - v1-goals
 covers:
     - internal/report
-checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: built
 parent: reports-and-asks
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T02:19:02.269637Z
-    reason: 'Reporting guide move (yoyodyne-85pi): this section linked to docs/reporting.md, which the move cuts down to a pointer. The design quotes the guide as it stood at commit 75cfaf65cdf9, so it now names the guide and that commit in plain words with no link, and stays right wherever the guide moves. Nothing the design says changes.'
+    at: 2026-12-24T22:21:22.839841Z
+    reason: 'Upkeep: Decision 3 said a report is refused only for a long message, a bad severity, or an addressee that is not a role. The code (internal/report/epiccommand.go, called from Entry.problems) also refuses a report whose epic step for the operator is malformed, names another epic, lacks one of its two fields, or is addressed to a role. Decision 3 and the reviewer test list now say so.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-07T13:23:15.603224Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5397, for document-5397.1 under the automatic approval policy
+    at: 2026-12-24T22:21:22.839841Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 51, for document-51.1 under the automatic approval policy
 ---
 # Reports in a project no role pass reads
 
-Part of: reports-and-asks
+Part of: overview > reports-and-asks
 
 ## What this is for
 
@@ -157,10 +157,19 @@ The addressee a run named is kept as written, so the counts in Decision 1 still 
 
 ### No report is refused for lack of a reader
 
-A report is accepted whether or not any pass will read it. A refusal is kept only for a report the harness cannot accept as written: a message past the length limit, a severity not on the list, or an addressee that is not a role. Each such refusal:
+A report is accepted whether or not any pass will read it. A refusal is kept only for a report the harness cannot accept as written:
+
+- a message past the length limit;
+- a severity not on the list;
+- an addressee that is not a role;
+- a step for the operator that cannot be put to him. A report may carry `"epic"` with `"epic_command"`, the `yoyo epic add` or `yoyo epic remove` a role asks the operator to run for a member of a named epic (the epic mode design, section 9). It is refused when only one of the two fields is given, when the command is not an add or a remove, leaves a placeholder in it, a quote open, or a flag the command does not take, when the command names a different epic from the report's, or when the report is also addressed to a role or is a digest, because the step it records is the operator's alone. The check is made as the report is filed, so a command that would not run is never put to him.
+
+Each such refusal:
 
 - says in the run's closing lines what was wrong and that the fact is kept in the run's summary;
 - copies the message the run gave, cut to the report length limit with the cut said, into what the run prints when it ends and into the work item's notes.
+
+A refusal falls on the one entry alone: the other reports in the same block are still filed.
 
 So a fact a run noticed reaches the item's record even when its report is refused.
 
@@ -200,3 +209,4 @@ Pieces 2 and 3 share the test of which pass reads an addressee's reports; whiche
 - A test with a recurring task only for the Lead Product Manager's agent files a report for the development manager and finds it in her pass's listing, marked as addressed to a role no pass reads here.
 - A test with no recurring task files a report for the development manager and finds it named at once on the line of things needing a person, and printed whole in what the run prints when it ends and in the item's notes.
 - A test files a report whose addressee is not a role and finds no report, the refusal on the run's closing lines, and the message in what the run prints when it ends and in the item's notes.
+- A test files a block of two reports carrying an epic and a command for the operator, one whose command names a different epic and one whose command is right, and finds the right one filed and addressed to no role, and the other refused alone with the reason named. Further tests find a report refused when the command is not an add or a remove, still holds a placeholder, lacks the epic or the command, or is also addressed to a role.
