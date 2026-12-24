@@ -1,6 +1,7 @@
 package runstate
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -65,5 +66,78 @@ func TestCheckRerunsCountOnlyAgainstTheirCandidate(t *testing.T) {
 	state.CheckStageContinuations = []CheckStageContinuation{legacy, legacy}
 	if len(state.CheckReruns()) != 2 || state.HarnessContinuesCheckStage() {
 		t.Fatalf("CheckReruns() = %#v, want unnamed reruns counted against this candidate", state.CheckReruns())
+	}
+}
+
+// A restart neither resets a check's reruns nor its time allowance: both are on
+// the run's record, which the session that comes back reads as it was saved,
+// and taking the run up again clears its stop and nothing else.
+func TestARestartResetsNeitherACheckRerunsNorItsAllowance(t *testing.T) {
+	t.Parallel()
+	state := unfinishedAtItsLimit(1800, 1800)
+	stop, _ := state.UnfinishedCheck()
+	stop.ContinuedAt, stop.Reason = time.Now().UTC(), "rerun"
+	state.CheckStageContinuations = []CheckStageContinuation{stop, stop}
+	state.Status = StatusRunning
+	state.RedeployStop = &RedeployStop{Phase: PhaseChecking, At: time.Now().UTC()}
+
+	saved, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restarted State
+	if err := json.Unmarshal(saved, &restarted); err != nil {
+		t.Fatal(err)
+	}
+	// What taking the run up again does to the stop (the pipeline's resumeRun).
+	readopted := *restarted.RedeployStop
+	restarted.Readopted, restarted.RedeployStop = &readopted, nil
+	restarted.Status = StatusTimedOut
+	if reruns := len(restarted.CheckReruns()); reruns != 2 {
+		t.Fatalf("CheckReruns() after a restart = %d, want the 2 recorded before it", reruns)
+	}
+	if spent := restarted.CheckRerunSpent(); !strings.Contains(spent, "run again 2 times on this candidate") {
+		t.Fatalf("CheckRerunSpent() after a restart = %q, want the bound still spent", spent)
+	}
+	if restarted.HarnessContinuesCheckStage() {
+		t.Fatal("a restart gave a check whose reruns were spent another one")
+	}
+}
+
+// An approved change whose merge candidate was checked over the whole module,
+// and passed, before the merge queue held it stands at its approved step,
+// even recorded at its checks: its approval and that evidence are both bound
+// to the commit it holds. A narrowed pass, another commit or another attempt is
+// not that, and earns its checks and review again.
+func TestAnApprovedChangeCheckedWholeBeforeTheQueueHeldItStandsAtItsPromotion(t *testing.T) {
+	t.Parallel()
+	held := State{
+		RunID: "run-" + strings.Repeat("b", 32), WorkItemID: "yoyodyne-task", Status: StatusFailed, Phase: PhaseChecking,
+		WorktreePath: "/tmp/w", Branch: "b", BaseCommit: "c", TargetBranch: "main", ProviderSessionID: "session",
+		HarnessCommit: "abc", RepairAttempts: 1,
+		ReviewDecision: ReviewApprove, ReviewSessionID: "reviewer", ReviewHeadCommit: "abc",
+		ChecksPassed:    &ChecksPassed{Content: "content", Attempt: 1, Commit: "abc", Commands: []string{"make test"}, At: time.Now().UTC()},
+		IntegrationStop: &IntegrationStop{Cause: CauseMergeQueueHeld, Phase: PhaseChecking, RecordedAt: time.Now().UTC()},
+	}
+	if !held.CheckedWholeSinceApproval() || !held.ApprovedAwaitingIntegration() || !held.ResumableIntegration() {
+		t.Fatalf("a held change checked whole since its approval: checked whole %t, approved awaiting %t, resumable %t; want all true",
+			held.CheckedWholeSinceApproval(), held.ApprovedAwaitingIntegration(), held.ResumableIntegration())
+	}
+	for name, change := range map[string]func(*State){
+		"narrowed evidence":           func(s *State) { s.ChecksPassed.Narrowed = "the packages the change touches" },
+		"evidence for a commit since": func(s *State) { s.HarnessCommit = "def" },
+		"an approval of another head": func(s *State) { s.ReviewHeadCommit = "old" },
+		"evidence on another attempt": func(s *State) { s.ChecksPassed.Attempt = 0 },
+		"no approval":                 func(s *State) { s.ReviewDecision = "" },
+		"no evidence":                 func(s *State) { s.ChecksPassed = nil },
+		"a landed change":             func(s *State) { s.Integration = &Integration{} },
+	} {
+		run := held
+		passed := *held.ChecksPassed
+		run.ChecksPassed = &passed
+		change(&run)
+		if run.CheckedWholeSinceApproval() || run.ApprovedAwaitingIntegration() {
+			t.Errorf("%s: checked whole %t, approved awaiting %t; want neither", name, run.CheckedWholeSinceApproval(), run.ApprovedAwaitingIntegration())
+		}
 	}
 }

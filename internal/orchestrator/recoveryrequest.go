@@ -47,7 +47,7 @@ func BlockingDependencies(item beads.WorkItem) []string {
 // flight at its developer attempt, its checks or its review with no stop
 // recorded at all, which is what a process that died outright leaves. That is
 // the shape a redeploy stop is resumed from (stoppedForRedeployIsResumable), and
-// resumeRun picks the step to resume at from the record whichever it is.
+// resumeRun goes on from the step resumeStepOf names, whichever it is.
 func RecoveryContinuable(state runstate.State) error {
 	if !state.Status.InFlight() {
 		return fmt.Errorf("it has ended %s", state.Status)
@@ -58,9 +58,13 @@ func RecoveryContinuable(state runstate.State) error {
 	if state.OutsideFile != nil {
 		return errors.New("it brings an outside file in, which the scheduler continues at its next look at the record")
 	}
-	if pausedForEpic(state) || pausedForUsageLimit(state) || pausedForDirective(state) || pausedForDependency(state) || pausedForCIWait(state) || pausedForTracker(state) ||
-		pausedForOperatorHold(state) || stoppedProviderIsResumable(state) || stoppedForRedeployIsResumable(state) ||
-		continuedAtCheckStage(state) || resumableRepair(state) {
+	// The shapes are resumeFrom's own list, short of the two that ask this
+	// function themselves: the request itself (recoveryContinuationDue), and an
+	// update whose host was lost, which is not that while a request is due
+	// (updateLostItsHost). A run of the second is accepted below all the same,
+	// being in flight before its integration. The step the run goes on from is
+	// resumeFrom's too, once the request makes it one of those shapes.
+	if matchesShape(state, recoveryContinuationDue, updateLostItsHost) {
 		return nil
 	}
 	switch state.Phase {

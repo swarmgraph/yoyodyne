@@ -404,10 +404,10 @@ func TestARepairContinuesAFirstAttemptStalledInItsReviewAtTheReview(t *testing.T
 	}
 }
 
-// The checks-phase companion: a first attempt stopped at its checks with
-// nothing handed back is continued at the checks, which run again on the
-// change the attempt left in the preserved worktree before the review is asked,
-// with no developer invoked. The sweep settles a provider stop only from the
+// The checks-phase companion: a first attempt stopped with nothing handed back
+// is continued at the checks, on the change the attempt left in the preserved
+// worktree, before the review is asked, with no developer invoked; a check that
+// already passed on that change keeps its result. The sweep settles a provider stop only from the
 // developing or reviewing phase, because nothing else invokes a provider, so the
 // settled record is moved to the checking phase by hand; what is under test is
 // what the docket says of it and what the carry-out does with it.
@@ -514,14 +514,15 @@ func TestARepairContinuesAFirstAttemptStalledAtItsChecksAtTheChecks(t *testing.T
 	if reviews := continuing.RequestsForRole(domain.RoleReviewer); len(reviews) != 1 {
 		t.Fatalf("review invocations = %d, want the review asked once after the checks", len(reviews))
 	}
-	// Once in the first attempt, and once more on the continuation over the
-	// attempt's change — the check only passes where feature.txt is.
+	// Once, in the first attempt: the check passed on the attempt's change
+	// before the review stalled, and the continuation is on that same change, so
+	// the check keeps its result rather than running again.
 	ran, err := os.ReadFile(checksLog)
 	if err != nil {
 		t.Fatalf("ReadFile(checks log) error = %v", err)
 	}
-	if runs := strings.Count(string(ran), "ran\n"); runs != 2 {
-		t.Fatalf("checks ran %d time(s), want the continuation to run them again on the attempt's change", runs)
+	if runs := strings.Count(string(ran), "ran\n"); runs != 1 {
+		t.Fatalf("checks ran %d time(s), want the check that passed before the review stalled to keep its result", runs)
 	}
 	landed, err := store.Load(paused.RunID)
 	if err != nil {

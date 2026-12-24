@@ -182,10 +182,13 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     work (`machineChecksHold`, same file): where `followups.go` recognises the
     cause it waits on a follow-up whose check the check runner
     (`internal/followup/checkrun`) re-checks at the top of every poll
-    (`followUpRound`), and otherwise until a probe run. Which checks a stage runs after a restart
-    onto a new build stopped the run at its checks is `keepChecks` in
-    `keptchecks.go`: checks that already passed on the same change keep their
-    results, and `keepPassed` records each check as it passes. The evidence a
+    (`followUpRound`), and otherwise until a probe run. Which checks a stage runs for a run
+    taken up again at its checks (`ResumeAtChecks`), whatever stopped it, at
+    its checks or at its review, is `keepChecks` in `keptchecks.go`: checks
+    that already passed on the same change keep their results, from
+    `runstate.KeptChecks` where the stage was stopped part-way and from
+    `runstate.ChecksPassed` where it had passed whole (`passedStageAsKept`),
+    and `keepPassed` records each check as it passes. The evidence a
     passing stage writes keeps each check as it ended, with the closing lines
     of what it printed (`recordChecks` in
     `reviewedchecks.go`, onto `runstate.ChecksPassed.Ran`), and a review made
@@ -480,10 +483,23 @@ shape (`pausedForUsageLimit`, `pausedForDirective`, ...,
 continued through `run.recover`, and `updateLostItsHost`). A new pause kind is
 added there; `resumable_test.go` fails on a pause field of `runstate.State` or a
 `pausedFor…` predicate the list does not account for. Anything else is
-`ExistingRunError`. `resumeRun` then picks the step.
-`Pipeline.Continue` is the narrower door used when the development manager
-decided a repair (`repaircontinue.go`) or a check-stage continuation
-(`checkstagecontinue.go`).
+`ExistingRunError`. `resumable` is `resumeFrom`, the one decision of whether
+a run resumes and from which step (`ResumeAtDevelopment`, `ResumeAtChecks`,
+`ResumeAtPromotion`, named by `resumeStepOf`): it takes up the shapes above
+and an approved change the integration resumer made live again at its
+promotion (`resumableIntegration`). `resumeRun` goes on from the step
+`resumeStepOf` names. `Pipeline.Continue`, the door used when the development
+manager decided a repair (`repaircontinue.go`) or a check-stage continuation
+(`checkstagecontinue.go`), and when the integration resumer promotes, asks
+`resumeFrom` too, and `RecoveryContinuable` reads the same list of shapes,
+so no resuming path decides for itself; `resumable_test.go` checks that the
+paths reach the same step for the same record. An approved change recorded at
+its checks after its merge candidate passed the whole-module check, such as one
+the merge queue held, goes back to `ResumeAtPromotion`
+(`runstate.State.CheckedWholeSinceApproval`, which `ApprovedAwaitingIntegration`
+also reads, so the integration resumer takes a held one up). An ended run that
+kept its change is not resumed, but `Run`'s next fresh start of the item lifts
+that change (`keptChangeToStartFrom`, then `liftPreserved`).
 
 ### Where are the content fingerprint and "checks passed" bound together?
 `verify` records `ChecksPassed` with `Worktrees.ContentIdentity`, and with
