@@ -37,7 +37,8 @@ what its lane report and post-mortems hold, and how to ask one for a pass.
 ## A program manager's lane
 
 A [program manager](../../designs/program-manager.md) instance owns one tracker label,
-its `lane`, and every tracker write it holds is confined to it. The confinement
+its `lane`, and every tracker write it holds is confined to it but one, the
+handling of a report addressed to its role, described last below. The confinement
 is in the harness's authority table rather than in anything the role is sent,
 and it is read from the tracker as each action runs.
 
@@ -55,6 +56,13 @@ and it is read from the tracker as each action runs.
   lane to wait on a lane item is refused.
 - **A reparent needs the item and its new parent both in the lane.**
 - **Priority inside the lane is the instance's to set freely.**
+- **Recording what became of a report addressed to the program manager role is
+  the one write not held to the lane.** A report is addressed to the role, not
+  to a lane, so any instance may record a `handle` of one, whatever item it
+  names, with the note it leaves on each item it names as covering a request.
+  The handling names the instance that recorded it, and the report is then
+  offered neither to any instance nor to the Lead Product Manager again. A
+  handling of a report addressed to another role, or to none, is refused.
 
 A lane admission is an admission, so it goes through
 [`approvals.work_items`](../configuration/goals.md#what-reaches-the-queue) exactly as the
@@ -67,7 +75,7 @@ admitted against a goal you approved, through the same duplicate-admission guard
 and the same done-condition check. A goal whose document nobody approved puts it
 to you as a proposal instead. Close and retire are refused everywhere. An
 instance configured with no lane has nothing inside one, so every one of its
-tracker writes is refused.
+tracker writes is refused but the handling of a report addressed to its role.
 
 ## Tools and the program manager's log reads
 

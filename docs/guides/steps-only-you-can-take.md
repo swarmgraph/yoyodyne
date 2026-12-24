@@ -94,8 +94,8 @@ the restart checks, and a request whose files fail is dropped from it when the
 next `yoyo reconcile` or status reading records that.
 
 - **A role handling a report as yours.** The Lead Product Manager may handle any
-  report; the architect and the development manager may handle only a report
-  addressed to that role by name. The `handle` action takes
+  report; the architect, the development manager, and the program manager may
+  handle only a report addressed to that role by name. The `handle` action takes
   `"needs": "operator"` for a report whose answer is yours for a reason on your
   closed list, named in `"operator_reason"` or by a `person_only` remedy, with
   the reason saying what you have to do. A handling that names you without one
