@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,14 +13,18 @@ import (
 
 // earlierMachine answers the listing, and each status by the directory it was
 // run from, since a factory kept in the earlier home is read from its
-// repository with no --config.
+// repository with no --config. Status reads every factory at once, so run
+// holds mu while it records and answers a call.
 type earlierMachine struct {
+	mu      sync.Mutex
 	listing string
 	byDir   map[string]string
 	calls   []string
 }
 
 func (m *earlierMachine) run(_ context.Context, _ string, args []string, dir string, _ time.Duration) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if args[0] == "project" {
 		return []byte(m.listing), nil
 	}
