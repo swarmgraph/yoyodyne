@@ -11,26 +11,26 @@ covers:
     - internal/config/scaffold.go
     - internal/cli/cli.go
     - internal/cli/doctor.go
-checked_at: 3979ee45b1865c239276c97f803dce93b667a944
+checked_at: fd6614dfb908113a9b25dcef2e889d8c7706f2f7
 built: partly built
 parent: configuration
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T22:09:14.342473Z
-    reason: 'yoyodyne-lssw: the setup guide moved to docs/guides/configuration/setup.md under yoyodyne-fxc0.10 (landed at 306161386d). The five links that pointed at sections of docs/configuration.md, which now keeps only headings that point on to the new guide, go straight to the same headings in the setup guide, and ''the configuration guide linked above'' becomes ''the setup guide linked above''. Read at main 3979ee45b1. Nothing else changes.'
+    at: 2026-12-24T23:14:03.91417Z
+    reason: 'yoyodyne-ifd.434.54.3: run 3cdfd36f found section 6 contradicting section 4 (the value and its lock entry landing together, against the rule that the baseline never records a value the project wrote) and no ruling on where a role-applied value''s applier is recorded. Rules that the landing run changes only .yoyodyne/config.yaml, and that who applied a value is read from lines in the commit that carried it. Read at main fd6614df; the rest of the section is copied as it stood, apart from the race-check grant, which no longer names a lock entry.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-07T22:09:14.342473Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5504, for document-5504.1 under the automatic approval policy
+    at: 2026-12-24T23:14:03.91417Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6903, for document-6903.1 under the automatic approval policy
 ---
 # Portable agent configuration
 
-Part of: configuration
+Part of: overview > configuration
 
 It serves the goal "Keep roles, policies, and provider selection configurable
 without making safety invariants optional."
@@ -429,7 +429,9 @@ A role applies a value with one typed action that names the key, the new value,
 the reason, and a digest of the value the role saw when it decided. Nothing is
 written if the key is refused, if the value does not validate as configuration,
 or if the effective configuration it would produce fails to load. The action is
-recorded, with who made it and why, whether it lands or not.
+recorded, with who made it and why, whether it lands or not, in the record the
+harness already keeps of every typed write a role makes; this section adds no
+store for it.
 
 ### How the value reaches the committed file
 
@@ -444,15 +446,23 @@ other path:
   harness compares the file's current value with the expected one; if they
   differ, the change is refused and returned to the deciding role with both
   values, never merged over a newer edit.
-- **Written safely.** The file and its lock are written through the shared
-  safe-write primitive: each is written in full to a new file that refuses an
-  occupied name, flushed, and renamed into place, with the directory flushed
-  after, so no reader ever sees half of either.
-- **The value and its baseline move together.** The value and its entry in
-  `.yoyodyne/config.lock` are one change, published together or not at all, so
-  drift never sees one without the other.
+- **Written safely.** The file is written through the shared safe-write
+  primitive: written in full to a new file that refuses an occupied name,
+  flushed, and renamed into place, with the directory flushed after, so no
+  reader ever sees half of it.
+- **Only the configuration file changes.** The run changes
+  `.yoyodyne/config.yaml` and no other file. `.yoyodyne/config.lock` is never
+  touched by a role's write. The baseline records what the template supplied,
+  and section 4's rule is that it never records a value the project wrote; a
+  value a role applied is the project's own. Left alone, the baseline still
+  holds the template's value, so the comparison reads the applied value as
+  yours, or as unchanged where the role adopted the template's value, which is
+  what both should read as. Rejected: writing the applied value into the lock
+  beside it, which an earlier revision of this section asked for, because the
+  comparison would then read the role's value as the template's and report it
+  unchanged, hiding the change from the drift report it exists for.
 - **Reviewed like any change.** The harness opens a run that carries exactly that
-  change and may change only those two files, with no developer rewriting it.
+  change and may change only that one file, with no developer rewriting it.
   The run is checked and independently reviewed and lands through the normal
   integration path. A run that does not land goes back to the deciding role with
   the findings, the failing check, or the conflicting paths.
@@ -469,6 +479,38 @@ and adds who applied it, when, and the change that carried it. `yoyo doctor`
 lists the values roles applied in the last week with the same three facts. An
 available improvement from the bundle is put to the development manager to
 decide; it is not put to the operator.
+
+**Where those facts are kept: in the commit that carries the value.** The
+harness-owned commit the run makes for the write carries, below the lines every
+run's commit already carries (`Run:`, `Branch:`, `Base:`), four more, one each:
+
+- `Configuration key:` the key, written the way `yoyo config show --origins`
+  writes it;
+- `Applied by:` the role that decided it;
+- `Write:` the identifier of the typed write;
+- `Reason:` the write's reason on one line, cut at 200 bytes with the cut said.
+
+Drift and doctor read the target branch's history of `.yoyodyne/config.yaml`,
+newest first and at most the last 200 commits that changed it, and take the
+newest commit carrying a `Configuration key:` line for each key. Who applied it
+is that commit's `Applied by:` line; when is the date of the commit on the
+target branch's first-parent line that brought it in; the change is that
+commit, with its pull request where landing went through one. A value is
+reported as applied by a role only while the file still holds the value that
+commit wrote; once anyone has changed it since, it reads as yours with no
+applier named. A key with no such commit in the window reads as yours with no
+applier named, and nothing is guessed. Parsing these lines lives once, beside
+the drift classification in `internal/config/drift.go`, and every surface
+prints what it returns.
+
+This is a reading of committed history, not a record of waiting work: it holds
+nothing back and owes nothing, so the rule on new waiting records does not
+reach it. Rejected: a record in the harness's state folder, because it lives on
+one machine and tells a collaborator's checkout nothing, which is the reason
+decision 2 below put the baseline in a committed file, and because it would be
+one more store to keep and prune; entries in `.yoyodyne/config.lock`, for the
+reason given above; and a note on the work item, because a write need not have
+one and the tracker is not something drift reads.
 
 ### Narrowing the race check
 
@@ -488,9 +530,8 @@ under these conditions and no others:
   each bound to the configuration revision, so a narrowed check is never read as
   a full one.
 
-The implementation needs a grant limited to the one scope key and its lock
-entry, and the reviewed path above; it does not wait for the rest of this
-section to be built.
+The implementation needs a grant limited to the one scope key, and the reviewed
+path above; it does not wait for the rest of this section to be built.
 
 ## What this design deliberately does not decide
 
