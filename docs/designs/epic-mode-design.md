@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: b174bebef8dbfa87cd6f3d7d170be1475550c27d
+checked_at: 4a94b9fc33c7979a152b0f4f811a79a53115bd65
 built: partly built
 parent: epic-mode
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T04:21:48.755372Z
-    reason: 'The fix to which epic questions reach the operator directly (yoyodyne-dx0i5) landed on main as 630e6745: a question about a finding that did not join, and one about an outside item that could hold up a member, are no longer sent to him directly, and an answered question is noted in its thread (internal/slack/epicanswers.go, internal/epicjoin/finding.go). Section 5 still said both went to him directly. This says what the code does, at main b174bebe.'
+    at: 2026-12-24T19:01:15.666583Z
+    reason: The change for retired correcting pieces (yoyodyne-aept1, approved at d1561f15, in the merge queue) lets the development manager write a new correcting piece in place of one closed before it joined, keeping the closed one in the correction's closed list. Section 6 still says any second piece is refused. Held until that change lands, so the design never says more than main does. Raised by the reviewer's report 384b9932.
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-23T04:21:48.755372Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6675, for document-6675.1 under the automatic approval policy
+    at: 2026-12-24T19:01:15.666583Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6863, for document-6863.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -263,7 +263,9 @@ For each thing the description asks it answers met, with where it looked; taken 
 
 Running checks is part of the check: reserved before it starts, looked up after a restart, charged to the epic, and made past its budget.
 
-**How a correcting piece names its check.** On not met, the harness writes in the progress entry that one correction is owed for that check, naming what is missing. On cannot be told with no step reserved for a person, it files a report to the Lead Product Manager, its identifier written first; her recorded handling is the answer. A handling naming the operator for a reason on his list makes the epic wait on him; any other owes one correction naming her reason. The development manager writes the piece naming the epic as parent and the check in an optional field, refused where no correction is owed or one is already written. The harness writes the piece's identifier into the owed correction, then a note of one fixed form on the item. Only an owed correction naming the piece makes it a correction; a note alone makes nothing join.
+**How a correcting piece names its check.** On not met, the harness writes in the progress entry that one correction is owed for that check, naming what is missing. On cannot be told with no step reserved for a person, it files a report to the Lead Product Manager, its identifier written first; her recorded handling is the answer. A handling naming the operator for a reason on his list makes the epic wait on him; any other owes one correction naming her reason. The development manager writes the piece naming the epic as parent and the check in an optional field. It is refused where no correction is owed, or where a piece is already written for the correction, with one exception: where that earlier piece was closed, or is no longer in the tracker, before it joined the epic, the new piece is written in its place. The earlier piece is then kept in the correction's list of closed pieces, oldest first, and a piece on that list is refused if it is written for the same correction again. The harness asks the tracker whether the earlier piece was closed before it decides, and makes the replacement only in place of that same piece. The harness writes the piece's identifier into the owed correction, then a note of one fixed form on the item; after a replacement the note is owed on the new piece. Only an owed correction naming the piece makes it a correction; a note alone makes nothing join. A piece correcting a review comment (section 7) is written and replaced the same way.
+
+Refusing every second piece was rejected: once the only piece written for a correction was retired before it joined, nothing could ever settle that correction, and it woke the Lead Product Manager every hour (yoyodyne-aept1). Reopening the retired piece was rejected too, because it was retired for a reason the Lead Product Manager recorded, and undoing that is hers rather than the harness's.
 
 ## 7. Review comments and questions about scope: piece 11
 
