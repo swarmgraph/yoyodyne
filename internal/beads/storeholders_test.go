@@ -144,6 +144,9 @@ func TestAWriteThatWaitedOutItsLockNamesTheHolder(t *testing.T) {
 	}
 	defer release()
 
+	// The lock is held until the test ends, so the queued write's wait can only
+	// end at its bound: a loaded machine makes it end later, never sooner, and
+	// the bound is short only so the test is quick.
 	var asked []string
 	holder := otherProcess(4242)
 	queued := Client{Dir: project, Timeout: 100 * time.Millisecond, Holders: fixedHolders{holders: []StoreHolder{{PID: holder, Command: "yoyo work --watch"}}, asked: &asked}}
@@ -201,15 +204,16 @@ func (s scriptedLookups) Run(_ context.Context, command execution.Command, _ exe
 func TestAHolderSaysWhyItsStartIsNotKnown(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	lsof := execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "p812\ncbd\n"}
+	pid := strconv.Itoa(otherProcess(812))
+	lsof := execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "p" + pid + "\ncbd\n"}
 	refused, err := OSHolderFinder{Runner: scriptedLookups{lsof: lsof, ps: execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "ps: operation not permitted"}}}.Holders(context.Background(), dir)
 	if err != nil || len(refused) != 1 {
 		t.Fatalf("Holders() = %+v, %v, want the one holder", refused, err)
 	}
-	if said := refused[0].Says(); said != "process 812 (bd), since when could not be read: ps did not answer: ps: operation not permitted" {
+	if said := refused[0].Says(); said != "process "+pid+" (bd), since when could not be read: ps did not answer: ps: operation not permitted" {
 		t.Errorf("Says() = %q, want the name lsof gave and why the start is unknown", said)
 	}
-	answered, err := OSHolderFinder{Runner: scriptedLookups{lsof: lsof, ps: execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "  812 Thu Oct 16 05:41:25 2026 /usr/local/bin/bd list --all\n"}}}.Holders(context.Background(), dir)
+	answered, err := OSHolderFinder{Runner: scriptedLookups{lsof: lsof, ps: execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "  " + pid + " Thu Oct 16 05:41:25 2026 /usr/local/bin/bd list --all\n"}}}.Holders(context.Background(), dir)
 	if err != nil || len(answered) != 1 || answered[0].Command != "bd list --all" || answered[0].Since.IsZero() {
 		t.Errorf("Holders() = %+v, %v, want the holder with ps's command and start", answered, err)
 	}

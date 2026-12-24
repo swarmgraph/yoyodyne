@@ -133,7 +133,7 @@ func TestARehearsalIsNotStoppedByAStoreSomeoneHasOpen(t *testing.T) {
 	t.Parallel()
 	client, _ := realStore(t)
 	var asked []string
-	client.Holders = fixedHolders{holders: []StoreHolder{{PID: 42, Command: "bd list"}}, asked: &asked}
+	client.Holders = fixedHolders{holders: []StoreHolder{{PID: otherProcess(42), Command: "bd list"}}, asked: &asked}
 
 	rebuild, err := client.RehearseRebuild(context.Background(), pinnedDirectory(t))
 	if err != nil || !rebuild.Passed() || len(rebuild.Busy) != 0 {
@@ -164,7 +164,7 @@ func (c *inFlightCall) Run(context.Context, execution.Command, execution.OutputO
 
 func (c *inFlightCall) Holders(context.Context, string) ([]StoreHolder, error) {
 	if c.running.Load() {
-		return []StoreHolder{{PID: 77, Command: "bd list --json"}}, nil
+		return []StoreHolder{{PID: otherProcess(77), Command: "bd list --json"}}, nil
 	}
 	return nil, nil
 }
@@ -248,7 +248,7 @@ func TestOverlappingCallsDoNotKeepTheRebuildFromTheStoreLock(t *testing.T) {
 func TestARebuildWaitsForAStoreSomeoneHasOpen(t *testing.T) {
 	t.Parallel()
 	client, project := realStore(t)
-	client.Holders = fixedHolders{holders: []StoreHolder{{PID: 42, Command: "bd"}}}
+	client.Holders = fixedHolders{holders: []StoreHolder{{PID: otherProcess(42), Command: "bd"}}}
 	work, kept := pinnedDirectory(t), pinnedDirectory(t)
 
 	rebuild, err := client.RebuildStore(context.Background(), work, kept, "x-A", func(StoreRebuild) error { t.Error("recorded"); return nil })

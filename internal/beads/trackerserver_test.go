@@ -247,7 +247,7 @@ func TestTheLiveRebuildStopsTheServerAfterItsCheckAndStartsItBeforeTheLockGoes(t
 		"a rebuild that fails":       {fixedHolders{}, nil, false, 1, 1},
 		"a server that did not stop": {fixedHolders{}, errors.New("it did not stop"), true, 1, 0},
 		"stopped, and not cleared":   {fixedHolders{}, errors.New("the local setting stayed"), false, 1, 1},
-		"an outside process":         {fixedHolders{holders: []StoreHolder{{PID: 777}}}, nil, false, 0, 0},
+		"an outside process":         {fixedHolders{holders: []StoreHolder{{PID: otherProcess(777)}}}, nil, false, 0, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client, _, bd := servedStore(t)
@@ -295,7 +295,7 @@ func TestAMeasurementIsNotHeldBackByTheServer(t *testing.T) {
 	t.Parallel()
 	project, store := liveStore(t)
 	bd := &fakeTracker{shrinkTo: map[string]int{"gc": 2048}}
-	server, person := StoreHolder{PID: 4242, Command: "dolt sql-server"}, StoreHolder{PID: 777, Command: "bd list"}
+	server, person := StoreHolder{PID: otherProcess(4242), Command: "dolt sql-server"}, StoreHolder{PID: otherProcess(777), Command: "bd list"}
 	recordServer(t, store, ServerRecord{State: ServerRunning, PID: server.PID, Port: 1, Credentials: "/c"})
 	if err := os.Symlink(t.TempDir(), filepath.Join(store, serverLinkPath)); err != nil {
 		t.Fatal(err)
