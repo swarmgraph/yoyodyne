@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/runstate/tolerantread.go
     - internal/epicprogress/epicprogress.go
-checked_at: 7928a72c658ff1394af4410f530eec1155d15806
+checked_at: 374c82adaa191709b4cd1b86feeda0719f5584f7
 built: proposed
 parent: supervisor
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-24T20:54:32.827677Z
-    reason: The development manager reported on December 23 and 24 that older builds refused a new field in a shared record three times. The latest case is the epics' progress record for retired correcting pieces (yoyodyne-aept1), which stops epic-mode starts during a held build move. This records the ruling that stops it from happening again with each new field.
+    at: 2026-12-24T22:31:24.092421Z
+    reason: 'The reviewer''s report a7079417: the first rejected option described the autonomy goal as ''nobody at the controls'', which overstates it; fully unattended operation is a v1 non-goal. It now names the goal in its own words. No rule changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-24T20:54:32.827677Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6886, for document-6886.1 under the automatic approval policy
+    at: 2026-12-24T22:31:24.092421Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6900, for document-6900.1 under the automatic approval policy
 ---
 # A record several builds share keeps the fields an older build does not know
 
@@ -58,7 +58,7 @@ Refusing a record is a safe way to keep a field from being lost. It also stops t
 
 ## Rejected
 
-- **Keep refusing, and rely on the build move.** Three stops in two days show that a held move leaves an older build at work for hours. A refusal that stops starts for that long breaks the goal that the factory runs with nobody at the controls.
+- **Keep refusing, and rely on the build move.** Three stops in two days show that a held move leaves an older build at work for hours. A refusal that stops starts for that long works against the autonomy goal, which asks that development run nearly autonomously: for those hours ready work waits, and no role decided that it should.
 - **Step over unknown fields everywhere, writes included.** An older build's save would drop the field. This is the loss the strict read exists to prevent.
 - **Raise the version on every new field.** Every addition would stop every older build. That is today's stop under another name.
 - **Keep records shared across builds in a separate store with its own schema migrations.** The state folder holds plain JSON files on purpose. A migration step would add a new mechanism next to the one already in use, and it would still need rule 4 for the time two builds overlap.
