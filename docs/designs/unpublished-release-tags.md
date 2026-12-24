@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/releasecut
     - internal/runstate/sweep.go
-checked_at: f0b01e2f16a4ad9d4f7375cd9ccf7915cfe7867d
-built: proposed
+checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
+built: built
 parent: releases
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-23T19:05:11.952891Z
-    reason: 'The work item for reporting a pushed release tag that was never published (yoyodyne-52ytt) came back from its developer asking for the ruling the rule on new records of waiting work requires: where the check runs, when a tag counts as late, and who owns the notice. This design rules on all three, from the release step and GitHub requests at main f0b01e2f.'
+    at: 2026-12-24T20:34:13.354705Z
+    reason: Sends again the revision whose publication (document-6833.1) the reviewer refused only because section 4 said the ownership design has the row for an unpublished release tag. That row landed on main on December 23 (5f1f40034) and is in the ownership design's owner table at 397739b3, so the sentence is now true. The code landed under yoyodyne-52ytt (82ae4d5a), so the design is marked built, and the two-hour limit is explained against the workflow's real job limits.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-23T19:05:11.952891Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6812, for document-6812.1 under the automatic approval policy
+    at: 2026-12-24T20:34:13.354705Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6881, for document-6881.1 under the automatic approval policy
 ---
 # A pushed release tag with no published release is found and shown
 
@@ -30,7 +30,7 @@ Part of: overview > releases
 
 On December 18, 2026 the v0.8.0 tag was pushed and its release workflow was cancelled the same day. Nothing said so for five days, and the install script and the download page went on giving v0.7.0. This design says how the harness finds a release tag on GitHub that has no published release, what it does about one by itself, who is shown it otherwise, and how the notice clears. It answers the work item for this (yoyodyne-52ytt), which serves the goal of running development nearly autonomously: a release that silently failed is a fault the operator should not have to find.
 
-It rests on the code at main f0b01e2f: the release step of the maintenance pass in `internal/releasecut`, which cuts and pushes a decided release's tag and reads it back from the remote but never asks whether the page was published; the release workflow, `.github/workflows/release.yml`, which runs on any pushed tag starting with `v`, has a time limit of 30 minutes, and creates the page with `gh release create`; the harness's existing requests to GitHub to run a workflow run again, in `internal/publish/askagain.go`; and the maintenance pass record's steps in `internal/runstate/sweep.go`. None of this design is built yet.
+It rests on the release step of the maintenance pass in `internal/releasecut`, which cuts and pushes a decided release's tag and reads it back from the remote; the release workflow, `.github/workflows/release.yml`, which runs on any pushed tag starting with `v` and creates the page with `gh release create`; the harness's existing requests to GitHub to run a workflow run again, in `internal/publish/askagain.go`; and the maintenance pass record's steps in `internal/runstate/sweep.go`. All of it is built: the work item for this landed on main as 82ae4d5a, with the reading in `internal/releasecut/unpublished.go` and the owner rule in `internal/ownership/unpublishedtag.go`.
 
 ## 1. Which tags are looked at
 
@@ -48,7 +48,7 @@ A tag with a published release is fine and nothing more is done. A tag with none
 - two hours have passed since that run was created and it has still not ended;
 - GitHub holds no release workflow run for it, and two hours have passed since the tag was made: the tag's own date for an annotated tag, which every tag the harness or `make release` writes is, or the tagged commit's date otherwise.
 
-A run still going inside two hours is not reported: it may yet publish. The two hours is four times the workflow's own limit of 30 minutes, so a run still going after it is stuck rather than slow. It is fixed in the code, as [the decision on limits held in code](../decisions/limits-held-in-code.md) says limits of this kind are, with a test that holds it.
+A run still going inside two hours is not reported: it may yet publish. The workflow's jobs have their own time limits: 55 minutes for the tests, 60 for the race check and 20 for vet, which run side by side, and then 30 for the job that publishes. The longest a run can take without being stuck is therefore 90 minutes, and two hours leaves room above that, so a run still going after it is stuck rather than slow. The limit is fixed in the code, as [the decision on limits held in code](../decisions/limits-held-in-code.md) says limits of this kind are, with a test that holds it.
 
 Where GitHub cannot be asked, the step says so on its record and decides nothing about that tag on that pass. A tag is never reported as unpublished because a question went unanswered.
 
@@ -66,7 +66,7 @@ An unpublished tag is shown with one owner, the one who has to act next:
 - **The Lead Product Manager**, where the run failed, where the run again also ended without publishing, or where GitHub holds no run at all. What she can do is decide on a replacement version, as she decides any release, and where the workflow itself is broken, admit the fix as a reliability defect first. The fix has to reach the next version, because a tag's run uses the workflow as the tagged commit holds it. Once she has decided, she records it with a note on the old version's release item, and the notice says the version was replaced (section 5).
 - **The operator**, only where GitHub refuses the run again because the harness's token may not run workflows. That is the stored reason `repository-setting`, and what he has to do is give the token permission to run Actions workflows on the repository.
 
-The ownership rule for this is added to the ownership registry in code, beside the rules for the other kinds of waiting thing, with a test that the operator is returned only for that refusal. [Who owns what](ownership-and-the-operator.md) gains the matching row when this is built.
+The ownership rule for this is in the ownership registry in code, beside the rules for the other kinds of waiting thing, with a test that the operator is returned only for that refusal. [Who owns what](ownership-and-the-operator.md) carries the matching row, "unpublished release tag", in its table of the rule for each kind.
 
 ## 5. Where it is shown, and how it clears
 
@@ -83,9 +83,9 @@ Rejected: having the Lead Product Manager run the workflow again. No role can re
 
 ## Build
 
-This is one piece, sized within the usual range for one work item.
+This was one piece, sized within the usual range for one work item, and it is built (yoyodyne-52ytt, landed as 82ae4d5a).
 
-1. The release step reads the tags of section 1 and the two facts of section 2, decides which are unpublished, runs each first cancelled, timed-out or stuck run again once, and records its findings on its step. The owner rule goes into the ownership registry. `yoyo status` and the dashboard show the lines, and the reports of section 5 are filed and cleared.
+1. The release step reads the tags of section 1 and the two facts of section 2, decides which are unpublished, runs each first cancelled, timed-out or stuck run again once, and records its findings on its step. The owner rule is in the ownership registry. `yoyo status` and the dashboard show the lines, and the reports of section 5 are filed and cleared.
 
 Tests cover: a tag whose run was cancelled, which is run again once and is then owned by the harness; the same tag after the run again ended without publishing, now owned by the Lead Product Manager; a run still going inside two hours, which is not reported; a run stuck past two hours; a failed run, owned by her at once with no run again; a tag with no run; a published tag, which is not shown; a notice clearing once its release is published; GitHub not answering, which reports nothing for that tag; and GitHub refusing the run again for permission, which names the operator under `repository-setting`.
 
