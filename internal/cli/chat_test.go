@@ -845,7 +845,7 @@ const proposalAndDocumentReply = proposalReply + `
 Here is the goals document as we agreed it.
 
 ` + "```yoyodyne-artifact" + `
-{"documents":[{"action":"create","id":"v2-goals","kind":"goals","title":"What v2 is for","directory":"docs/product","body":"# Goals\n\nRun development nearly autonomously.","reason":"drafted with the operator"}]}
+{"documents":[{"action":"create","id":"v2-goals","kind":"goals","title":"What v2 is for","directory":"docs/product","body":"# Goals\n\n- Run development nearly autonomously.","reason":"drafted with the operator"}]}
 ` + "```" + `
 `
 

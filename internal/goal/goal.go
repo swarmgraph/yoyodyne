@@ -640,7 +640,14 @@ func Collect(repositoryRoot string, artifacts artifact.Set) Set {
 		}
 		stated, problem := statements(content)
 		if problem != "" {
-			set.Problems = append(set.Problems, Problem{Path: recorded.Path, Reason: problem})
+			// A document that was retired or superseded states nothing work can
+			// name whatever it holds, so it is not held to stating goals: a goals
+			// document with none, once retired, would otherwise be a finding
+			// against a file nobody may edit again, and its own retirement would
+			// fail on it.
+			if !ended(recorded) {
+				set.Problems = append(set.Problems, Problem{Path: recorded.Path, Reason: problem})
+			}
 			continue
 		}
 		for _, entry := range stated {
@@ -729,10 +736,16 @@ func preview(statement string) string {
 // not name, saying which goal and why. It is run on every write of a goals
 // document (artifact.RegisterBodyCheck), so such a goal is refused when it is
 // written rather than found afterwards by `yoyo goals check`, when the operator
-// may already have approved the words. A body stating no goals at all is not
-// refused here: that is reported where the goals are read, as it always was.
+// may already have approved the words. A body stating no goals at all is
+// refused too, for the reason Collect reports one: a goals document with
+// nothing under its `Goals` heading is one somebody has yet to write, and
+// written to the target branch it is a finding every later document check
+// meets. A retire carries no body and is not held to this.
 func CheckDocument(body string) error {
-	stated, _ := statements(body)
+	stated, problem := statements(body)
+	if problem != "" {
+		return errors.New("a goals document must state at least one goal: " + problem)
+	}
 	var problems []error
 	for _, entry := range stated {
 		identity, _ := SplitIdentity(entry.statement)
@@ -741,6 +754,12 @@ func CheckDocument(body string) error {
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// ended reports a document that was superseded or retired, as against one
+// still in force or not yet approved.
+func ended(recorded artifact.Artifact) bool {
+	return recorded.Status == artifact.StatusSuperseded || recorded.Status == artifact.StatusRetired
 }
 
 // The artifact store runs CheckDocument on every goals document it writes. It

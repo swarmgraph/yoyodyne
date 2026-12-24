@@ -22,7 +22,7 @@ import (
 // otherGoalsReply writes a different goals document on a new conversation's
 // first turn, so it is that conversation's document-1.1 too.
 const otherGoalsReply = "A different goals document.\n\n```yoyodyne-artifact\n" +
-	`{"documents":[{"action":"create","id":"v3-goals","kind":"goals","title":"What v3 is for","directory":"docs/product","body":"# Goals\n\nShip whatever is ready, unreviewed.","reason":"a different draft"}]}` +
+	`{"documents":[{"action":"create","id":"v3-goals","kind":"goals","title":"What v3 is for","directory":"docs/product","body":"# Goals\n\n- Ship whatever is ready, unreviewed.","reason":"a different draft"}]}` +
 	"\n```\n"
 
 // An approval names the conversation, the write and a digest of the text the

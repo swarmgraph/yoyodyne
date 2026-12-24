@@ -327,7 +327,7 @@ func TestDropWriteGivesAHeldDocumentsPlaceBack(t *testing.T) {
 		records = append(records, confirmedRecord(t, id, fmt.Sprintf("document-%d.1", index), "# Rules", ""))
 	}
 	session, _ := heldSession(t, nil, records...)
-	fresh := artifact.Write{Action: artifact.WriteCreate, ID: "fresh", Kind: artifact.KindGoals, Title: "Fresh", Directory: "docs/product", Body: "# Goals", Reason: "drafted"}
+	fresh := artifact.Write{Action: artifact.WriteCreate, ID: "fresh", Kind: artifact.KindGoals, Title: "Fresh", Directory: "docs/product", Body: "# Goals\n\n- Ship the thing.", Reason: "drafted"}
 	// With every waiting place taken, new documents are kept until there is
 	// room, so only more than the kept allowance holds is refused.
 	var over []artifact.Write

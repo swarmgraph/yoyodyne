@@ -1904,3 +1904,58 @@ func TestGoalStatementsAgreeWithTheGoalsPackage(t *testing.T) {
 		}
 	}
 }
+
+// A goals document with nothing under its `Goals` heading is refused when it
+// is drafted, by the store's check on every write of a goals document, rather
+// than found once it has landed on the target branch.
+func TestAGoalsDocumentStatingNoGoalsIsRefusedWhenItIsDrafted(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{
+		"no heading":       "# Director goals\n\nWhat the director is for.\n",
+		"an empty section": "# Director goals\n\n## Goals\n\nTo be written.\n",
+	} {
+		if err := CheckDocument(body); err == nil || !strings.Contains(err.Error(), "must state at least one goal") {
+			t.Errorf("CheckDocument(%s) = %v, want it refused for stating no goals", name, err)
+		}
+	}
+
+	root := newRepository(t)
+	store := artifact.Store{RepositoryRoot: root, Homes: []string{goalsHome}, KindHomes: map[artifact.Kind]string{artifact.KindGoals: goalsHome}}
+	draft := artifact.Write{Action: artifact.WriteCreate, ID: "director-goals", Kind: artifact.KindGoals, Title: "Director goals",
+		Supports: []string{"brief"}, Directory: "docs/product", Body: "# Director goals\n\n## Goals\n", Reason: "records the goal"}
+	if err := store.CheckWrite(domain.RoleProductManager, draft); err == nil || !strings.Contains(err.Error(), "must state at least one goal") {
+		t.Fatalf("CheckWrite() = %v, want the empty goals document refused before anybody is asked", err)
+	}
+	draft.Body = goalsDocument("[director] " + directorGoal)
+	if err := store.CheckWrite(domain.RoleProductManager, draft); err != nil {
+		t.Fatalf("CheckWrite() refused a goals document stating a goal: %v", err)
+	}
+}
+
+// A retired or superseded goals document is not held to stating goals: it is
+// a file nobody revises again, and holding it to the rule would fail every
+// later check, its own retirement's included. One still in force or still a
+// draft is.
+func TestAnEndedGoalsDocumentStatingNoGoalsIsNotAProblem(t *testing.T) {
+	t.Parallel()
+
+	root := newRepository(t)
+	empty := "# Some goals\n\n## Goals\n\nTo be written.\n"
+	for _, name := range []string{"retired", "superseded", "active", "draft"} {
+		write(t, root, "docs/product/goals/"+name+".md", empty)
+	}
+	set := Collect(root, setOf(
+		recorded("retired", artifact.KindGoals, artifact.StatusRetired, "docs/product/goals/retired.md"),
+		recorded("superseded", artifact.KindGoals, artifact.StatusSuperseded, "docs/product/goals/superseded.md"),
+		recorded("active", artifact.KindGoals, artifact.StatusActive, "docs/product/goals/active.md"),
+		recorded("draft", artifact.KindGoals, artifact.StatusDraft, "docs/product/goals/draft.md"),
+	))
+	var reported []string
+	for _, problem := range set.Problems {
+		reported = append(reported, problem.Path)
+	}
+	if strings.Join(reported, ",") != "docs/product/goals/active.md,docs/product/goals/draft.md" {
+		t.Fatalf("problems are reported for %q, want only the document in force and the draft", reported)
+	}
+}
