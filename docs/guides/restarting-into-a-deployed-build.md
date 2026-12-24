@@ -133,8 +133,9 @@ below say:
   re-adopts nothing: while it waits out a promotion past the bound, a run it
   stopped at its checks or its review stays stopped, holding its seat, rather
   than being resumed only for the next look to stop it again.
-- A run at its promotion is waited out: it holds the target branch's
-  lease, and a promotion cancelled part-way is the one boundary durable state
+- A run at its promotion is waited out, including one whose approved change
+  is being admitted to the merge queue, which is recorded at the same step: it
+  holds the target branch's lease, and a promotion cancelled part-way is the one boundary durable state
   cannot describe, so the session waits it out past the bound and restarts
   after it. The wait is the session's ordinary loop and not a silence — the
   pull is still opened every poll and every recurring task still fires on its

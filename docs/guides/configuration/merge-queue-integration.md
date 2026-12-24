@@ -362,9 +362,12 @@ or the process carrying the run being asked to stop — is not a reading that
 failed, and holds nothing: the item is not blocked, no report is filed, and
 nothing is kept beside the queue. The run is stopped for the restart like any
 other, and the session that comes back takes it up, reads the protection again
-and admits the change on that reading. A run that had already blocked its item
-just before a restart stopped it, as builds before this one did on such a
-reading, has its item claimed again when it is taken up, whether by the session
+and admits the change on that reading. The run is recorded at its integrating
+step from the moment admission begins, so it is taken up at its promotion: its
+checks and its review are not run again, and the development manager's request
+to finish its merge is accepted, and is answered when the run is taken up. A
+run that had already blocked its item just before a restart stopped it, as
+builds before this one did on such a reading, has its item claimed again when it is taken up, whether by the session
 that comes back or by a continuation the development manager asked for, and
 until it is taken up it holds no developer slot.
 

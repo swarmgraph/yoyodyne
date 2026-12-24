@@ -216,3 +216,24 @@ func TestTheSummaryCarriesTheIntegrationStopAndTheResumption(t *testing.T) {
 		t.Fatalf("summary = stop %#v, resuming %t; want the resumed run read as resuming", summary.IntegrationStop, summary.ResumingIntegration)
 	}
 }
+
+// An approved change being admitted to the merge queue is recorded at its
+// promotion; a run with no standing approval, or one already landed, is left
+// at the phase it is at.
+func TestAdmittingToTheMergeQueueRecordsAnApprovedChangeAtItsPromotion(t *testing.T) {
+	t.Parallel()
+	approved := State{Status: StatusRunning, Phase: PhaseReviewing, ReviewDecision: ReviewApprove, ReviewSessionID: "reviewer-session"}
+	if got := approved.AdmittingToMergeQueue(); got.Phase != PhaseIntegrating || !got.ApprovedAwaitingIntegration() {
+		t.Fatalf("AdmittingToMergeQueue() phase = %q, want %q with the approval standing", got.Phase, PhaseIntegrating)
+	}
+	unapproved := approved
+	unapproved.ReviewDecision = ""
+	if got := unapproved.AdmittingToMergeQueue(); got.Phase != PhaseReviewing {
+		t.Fatalf("AdmittingToMergeQueue() of an unapproved run = %q, want it left at %q", got.Phase, PhaseReviewing)
+	}
+	landed := approved
+	landed.Integration = &Integration{}
+	if got := landed.AdmittingToMergeQueue(); got.Phase != PhaseReviewing {
+		t.Fatalf("AdmittingToMergeQueue() of a landed run = %q, want it left at %q", got.Phase, PhaseReviewing)
+	}
+}
