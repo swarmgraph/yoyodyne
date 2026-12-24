@@ -278,6 +278,19 @@ the home it is in and the command that reaches that role: a defect under the
 designs or the decision records is the architect's, and one under the
 specifications or the goals is the Lead Product Manager's.
 
+Run inside a worktree of the repository the configuration names, as a document
+landing runs it, the command reads the worktree rather than the shared checkout
+the configuration points to, so a document is judged on the change that carries
+it. It then reads the shared checkout too, the target branch as this machine
+holds it, and lists a defect both have apart, under a line saying the target
+branch already has it and the change is not failed for it. Only what the
+change adds makes it exit non-zero, so one bad document already on the target
+branch does not stop every later document landing, nor the run that retires
+it. Run in the shared checkout itself, every defect fails as before. A project
+that keeps its intent in a companion intent repository is not compared this
+way, and `--json` carries the defects the target branch already has under
+`already_on_target`.
+
 A broken link written anywhere else in the repository is not this command's. It
 is a developer's to fix and it fails in the check that found it, which is the
 same rule the whole arrangement runs on: whether the change in hand may edit the

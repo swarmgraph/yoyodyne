@@ -38,7 +38,7 @@ func TestAWaitingDocumentIsListedUntilTheOperatorDecidesIt(t *testing.T) {
 			root := t.TempDir()
 			provider := &fakeBackend{results: []backendapi.RunResult{{
 				SessionID: "session-1", ResolvedModel: "claude-opus-5",
-				FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing."),
+				FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 			}}}
 			options, _ := documentOptions(t, provider)
 			options.Store = newTestStore(t, root)

@@ -49,7 +49,7 @@ func outsideWrite() artifact.Write {
 func TestAWriteOutsideTheOpenEpicsIsRefusedInTheSameMessageWithTheMembers(t *testing.T) {
 	t.Parallel()
 	provider := &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals")},
+		{SessionID: "session-1", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "session-1", FinalText: "Understood."},
 	}}
 	options, _ := documentOptions(t, provider)

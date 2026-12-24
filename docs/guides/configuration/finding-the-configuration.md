@@ -81,7 +81,10 @@ repository and the worktree root must not contain one another. Every command
 instead addresses the checkout the worktree was added from, which is what makes
 `yoyo cost`, `yoyo directive`, `yoyo pause`, `yoyo resume`, `yoyo reconcile`,
 `yoyo run`, `yoyo review`, and `yoyo chat` work from inside a preserved worktree
-— where inspection after a failed run happens — and from an agent's own. A
+— where inspection after a failed run happens — and from an agent's own.
+`yoyo artifact check` is the one command that reads the worktree it is run in
+instead, because it is the check a document landing runs on its own change
+([where a defect in one of these documents fails](../documents/document-identity.md#where-a-defect-in-one-of-these-documents-fails)). A
 repository that is under the worktree root and is *not* a worktree of a checkout
 outside it is still refused, and the refusal names both roots. The product paths
 are the exceptions, and deliberately: the artifact directories —

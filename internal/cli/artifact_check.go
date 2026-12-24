@@ -28,6 +28,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -36,6 +37,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/doclink"
 	"github.com/mason-bryant/yoyodyne/internal/goal"
 	"github.com/mason-bryant/yoyodyne/internal/governeddoc"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/invariant"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
@@ -46,6 +48,14 @@ type governedCheck struct {
 	// can say where it looked rather than only that it is clean.
 	Homes   []string         `json:"homes,omitempty"`
 	Defects []governedDefect `json:"defects,omitempty"`
+	// Checkout is the run's own worktree the documents were read in, where the
+	// check ran in one rather than in the shared checkout the configuration
+	// names.
+	Checkout string `json:"checkout,omitempty"`
+	// AlreadyOnTarget is the defects the shared checkout, the target branch as
+	// this machine holds it, already has. They are not this change's and fail
+	// nothing.
+	AlreadyOnTarget []governedDefect `json:"already_on_target,omitempty"`
 	// Reported is what the document tree check found that fails nothing now:
 	// its rules while a document is not placed, and the ones that are never
 	// failed here (documentTreeFindings).
@@ -117,54 +127,49 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	if err := overrideIntentRepository(&resolved.Config, *intentDirectory); err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
 	}
-	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
+	named, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
 	if err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, fmt.Errorf("resolve product repository: %w", err))
 	}
-	product := resolved.Config.Product
-	// The governed documents are read where every other reader reads them: the
-	// companion intent repository where the configuration names one. The links
-	// are walked in the project's own repository, which is where the protected
-	// paths a developer's diff is refused are.
-	intent := product.IntentRoot(repository)
-	artifacts, err := artifactStore(repository, product).Load()
+	working, _ := os.Getwd()
+	repository := ownCheckout(named, working)
+	judged, err := judgeGovernedDocuments(repository, resolved.Config)
 	if err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
 	}
-	invariants, err := invariantProblems(intent, product)
-	if err != nil {
-		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
+	cannotTell := judged.cannotTell
+	routed := judged.routed
+	// A run's worktree is judged on its own copy, and what the target branch
+	// already carries is said apart from what the change adds and fails
+	// nothing: one bad document on the target branch would otherwise fail every
+	// later document landing, its own removal included. The shared checkout the
+	// configuration names is the target branch as this machine holds it. A
+	// companion intent repository is not compared, because both readings would
+	// read the same intent and every defect in it would look already there.
+	var already []governeddoc.Routed
+	if repository != named && strings.TrimSpace(resolved.Config.Product.IntentRepository) == "" {
+		baseline, err := judgeGovernedDocuments(named, resolved.Config)
+		if err != nil {
+			cannotTell = append(cannotTell, fmt.Sprintf(
+				"the target branch: the shared checkout at %s could not be checked, so every defect below is counted as this change's own: %v", named, err))
+		} else {
+			routed, already = splitAlreadyOnTarget(routed, baseline.routed)
+		}
 	}
-	links, err := governedLinkProblems(repository, resolved.Config)
-	if err != nil {
-		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
-	}
-	indexes, err := indexProblems(intent, resolved.Config)
-	if err != nil {
-		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
-	}
-	headers, cannotTell, err := documentHeaderDefects(context.Background(), repository, artifacts)
-	if err != nil {
-		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
-	}
-	tree, err := documentTreeFindings(context.Background(), repository, intent, artifacts, product)
-	if err != nil {
-		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
-	}
-	cannotTell = append(cannotTell, tree.cannotTell...)
 
-	defects := governedDefects(artifacts.Problems, artifacts.ReferenceProblems,
-		goal.Collect(intent, artifacts), invariants, links)
-	defects = append(defects, indexes...)
-	defects = append(defects, headers...)
-	routed := tree.owned(governeddoc.Route(resolved.Config, append(defects, tree.failing...)...))
-	reported := tree.owned(governeddoc.Route(resolved.Config, tree.reported...))
-
-	read := readHomes(artifacts.Homes, product)
+	read := judged.read
+	tree := judged.tree
+	reported := judged.reported
 	if *jsonOutput {
 		report := governedCheck{Homes: read, CannotTell: cannotTell, TreePlaced: tree.report.Placed, Unplaced: tree.report.Unplaced}
+		if repository != named {
+			report.Checkout = repository
+		}
 		for _, entry := range routed {
 			report.Defects = append(report.Defects, jsonDefect(entry))
+		}
+		for _, entry := range already {
+			report.AlreadyOnTarget = append(report.AlreadyOnTarget, jsonDefect(entry))
 		}
 		for _, entry := range reported {
 			report.Reported = append(report.Reported, jsonDefect(entry))
@@ -190,7 +195,18 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "  %s\n", entry)
 		}
 	}
+	if len(already) > 0 {
+		fmt.Fprintf(stderr, "the target branch, as the shared checkout at %s holds it, already has %s, which this change did not add and is not failed for:\n",
+			named, countOf(len(already), "defect"))
+		for _, entry := range already {
+			fmt.Fprintf(stderr, "  %s\n", entry)
+		}
+	}
 	if len(routed) == 0 {
+		if len(already) > 0 {
+			fmt.Fprintf(stdout, "this change adds no defect to the governed documents, indexes, and links under %s; the target branch's own are listed above\n", strings.Join(read, ", "))
+			return 0
+		}
 		fmt.Fprintf(stdout, "every governed document, index, and link under %s is well-formed\n", strings.Join(read, ", "))
 		return 0
 	}
@@ -200,9 +216,144 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	for _, entry := range routed {
 		fmt.Fprintf(stderr, "%s\n", entry)
 	}
+	if len(already) > 0 {
+		fmt.Fprintf(stderr, "\n%s in the governed documents that this change adds\n", countOf(len(routed), "defect"))
+		return 1
+	}
 	fmt.Fprintf(stderr, "\n%s in the governed documents\n", countOf(len(routed), "defect"))
 	return 1
 }
+
+// governedJudgement is what the check found in one checkout.
+type governedJudgement struct {
+	read             []string
+	routed, reported []governeddoc.Routed
+	tree             treeFindings
+	cannotTell       []string
+}
+
+// judgeGovernedDocuments reads every governed document in the checkout at
+// repository and routes what is wrong with each to the role that owns it.
+func judgeGovernedDocuments(repository string, cfg config.Config) (governedJudgement, error) {
+	product := cfg.Product
+	// The governed documents are read where every other reader reads them: the
+	// companion intent repository where the configuration names one. The links
+	// are walked in the project's own repository, which is where the protected
+	// paths a developer's diff is refused are.
+	intent := product.IntentRoot(repository)
+	artifacts, err := artifactStore(repository, product).Load()
+	if err != nil {
+		return governedJudgement{}, err
+	}
+	invariants, err := invariantProblems(intent, product)
+	if err != nil {
+		return governedJudgement{}, err
+	}
+	links, err := governedLinkProblems(repository, cfg)
+	if err != nil {
+		return governedJudgement{}, err
+	}
+	indexes, err := indexProblems(intent, cfg)
+	if err != nil {
+		return governedJudgement{}, err
+	}
+	headers, cannotTell, err := documentHeaderDefects(context.Background(), repository, artifacts)
+	if err != nil {
+		return governedJudgement{}, err
+	}
+	tree, err := documentTreeFindings(context.Background(), repository, intent, artifacts, product)
+	if err != nil {
+		return governedJudgement{}, err
+	}
+	cannotTell = append(cannotTell, tree.cannotTell...)
+
+	defects := governedDefects(artifacts.Problems, artifacts.ReferenceProblems,
+		goal.Collect(intent, artifacts), invariants, links)
+	defects = append(defects, indexes...)
+	defects = append(defects, headers...)
+	return governedJudgement{
+		read:       readHomes(artifacts.Homes, product),
+		routed:     tree.owned(governeddoc.Route(cfg, append(defects, tree.failing...)...)),
+		reported:   tree.owned(governeddoc.Route(cfg, tree.reported...)),
+		tree:       tree,
+		cannotTell: cannotTell,
+	}, nil
+}
+
+// ownCheckout is the checkout the check judges: the Git checkout the working
+// directory is in, where that is a worktree of the repository the
+// configuration names, and that repository otherwise. A full path in the
+// configuration always names the shared checkout, and a configuration found
+// from inside a worktree is resolved to the checkout the worktree was added
+// from, so without this a document landing, which runs its checks in its own
+// worktree, would be judged on what the target branch already holds rather
+// than on its change.
+func ownCheckout(named, working string) string {
+	if strings.TrimSpace(working) == "" {
+		return named
+	}
+	top := checkoutAbove(working)
+	if top == "" || home.SameDirectory(top, named) {
+		return named
+	}
+	own, err := home.CommonGitDirectory(top)
+	if err != nil || own == "" {
+		return named
+	}
+	shared, err := home.CommonGitDirectory(named)
+	if err != nil || shared == "" || !home.SameDirectory(own, shared) {
+		return named
+	}
+	return top
+}
+
+// checkoutAbove is the nearest directory at or above directory that holds a
+// `.git` entry, or nothing where none does.
+func checkoutAbove(directory string) string {
+	current, err := filepath.Abs(directory)
+	if err != nil {
+		return ""
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(current, ".git")); err == nil {
+			return current
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return ""
+		}
+		current = parent
+	}
+}
+
+// splitAlreadyOnTarget divides the defects found in a run's own copy into the
+// ones it adds and the ones the target branch already has. A defect is the
+// same one where it names the same file and says the same thing, leaving out
+// the line it is on, since an edit above it moves the line without changing
+// the defect.
+func splitAlreadyOnTarget(own, target []governeddoc.Routed) (added, already []governeddoc.Routed) {
+	present := map[string]int{}
+	for _, entry := range target {
+		present[defectKey(entry)]++
+	}
+	for _, entry := range own {
+		key := defectKey(entry)
+		if present[key] > 0 {
+			present[key]--
+			already = append(already, entry)
+			continue
+		}
+		added = append(added, entry)
+	}
+	return added, already
+}
+
+func defectKey(entry governeddoc.Routed) string {
+	return entry.Path + "\x00" + leadingLine.ReplaceAllString(entry.Detail, "")
+}
+
+// leadingLine is the line number a defect's detail opens with.
+var leadingLine = regexp.MustCompile(`^line \d+: `)
 
 // jsonDefect is one routed defect as the JSON report carries it.
 func jsonDefect(entry governeddoc.Routed) governedDefect {

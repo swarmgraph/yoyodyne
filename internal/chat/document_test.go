@@ -61,7 +61,7 @@ func TestADocumentIsRecordedAndNothingIsWrittenUntilTheOperatorApproves(t *testi
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing."),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, repository := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -138,7 +138,7 @@ func TestADeclinedDocumentWritesNothingAndKeepsTheReason(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals"),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, repository := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -170,7 +170,7 @@ func TestADocumentTheRoleMayNotWriteIsRefusedBeforeAnythingIsRecorded(t *testing
 	// refusal is the ownership table rather than anything about this reply.
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals"),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}, {SessionID: "session-1", FinalText: "I will leave the goals to their owner."}}}
 	options, repository := documentOptions(t, provider)
 	options.Role = domain.RoleArchitect
@@ -306,7 +306,7 @@ func TestAWriteTheStoreRefusesOnOwnershipIsDecidedRatherThanLeftWaiting(t *testi
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals"),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, _ := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -339,7 +339,7 @@ func TestAConversationWithNoArtifactStoreOffersNoWriteAndRefusesOne(t *testing.T
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals"),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}, {SessionID: "session-1", FinalText: "Understood."}}}
 	session := openTestSession(t, testOptions(t, provider))
 
@@ -360,7 +360,7 @@ func TestADocumentSurvivesTheProcessThatWroteIt(t *testing.T) {
 	root := t.TempDir()
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-9", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing."),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, repository := documentOptions(t, provider)
 	options.Store = newTestStore(t, root)
@@ -418,7 +418,7 @@ func TestAMessageDecidesADocumentOnlyWhenItNamesOne(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals"),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, _ := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -471,7 +471,7 @@ func TestTheOperatorIsShownTheDocumentAndItIsWrittenOnTheirYes(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing."),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, repository := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -504,7 +504,7 @@ func TestAnAnswerNobodyCanBeSureOfLeavesTheDocumentWaiting(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals"),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, repository := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -535,7 +535,7 @@ func TestAQuestionAboutADocumentGoesToItsWriterBeforeItIsDecided(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing.")},
+			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "session-1", ResolvedModel: "claude-opus-5", FinalText: "It covers only the next release."},
 	}}
 	options, repository := documentOptions(t, provider)
@@ -563,9 +563,9 @@ func TestARevisionReplacesTheDocumentAndRecordsAFurtherApproval(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing.")},
+			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\nShip it twice.")},
+			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Ship it twice.")},
 	}}
 	options, _ := documentOptions(t, provider)
 	session := openTestSession(t, options)
@@ -675,8 +675,8 @@ func TestANewRevisionReplacesAWaitingOneWhoseRunHasNotStarted(t *testing.T) {
 	t.Parallel()
 
 	provider := &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", ResolvedModel: "claude-opus-5", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing.")},
-		{SessionID: "session-1", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the better thing.")},
+		{SessionID: "session-1", ResolvedModel: "claude-opus-5", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
+		{SessionID: "session-1", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the better thing.")},
 		{SessionID: "session-1", FinalText: "Understood; the new revision stands."},
 	}}
 	options, _ := documentOptions(t, provider)
@@ -712,7 +712,7 @@ func TestAnEarlierRevisionAlreadyWaitingGivesItsPlaceBackAtTheNextTurn(t *testin
 	root := t.TempDir()
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing."),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing."),
 	}}}
 	options, _ := documentOptions(t, provider)
 	options.Store = newTestStore(t, root)
@@ -799,8 +799,8 @@ func TestADocumentTheDocumentChecksWouldFailIsRefusedBackToTheRoleInTheSameTurn(
 		body string
 		want []string
 	}{
-		"coined word": {body: "# Goals\\n\\nShip it.\\n\\nNothing is wedged.", want: []string{`line 5, coined words: "wedged"`}},
-		"broken link": {body: "# Goals\\n\\nSee [the brief](brief.md#nowhere).", want: []string{"line 3, links: ", "brief.md"}},
+		"coined word": {body: "# Goals\\n\\n- Ship it.\\n\\nNothing is wedged.", want: []string{`line 5, coined words: "wedged"`}},
+		"broken link": {body: "# Goals\\n\\n- See [the brief](brief.md#nowhere).", want: []string{"line 3, links: ", "brief.md"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -840,7 +840,7 @@ func TestADocumentThatPassesTheDocumentChecksIsRecordedAsBefore(t *testing.T) {
 
 	provider := &fakeBackend{results: []backendapi.RunResult{{
 		SessionID: "session-1", ResolvedModel: "claude-opus-5",
-		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip it; see [the goals](#goals)."),
+		FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship it; see [the goals](#goals)."),
 	}}}
 	options, repository := documentOptions(t, provider)
 	withRegister(t, repository)
@@ -1036,9 +1036,9 @@ func TestAWrittenRevisionsRecordKeepsWhatItNamesAndRevises(t *testing.T) {
 	root := t.TempDir()
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\nShip the thing.")},
+			FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals\\n\\n- Ship the thing.")},
 		{SessionID: "s", ResolvedModel: "claude-opus-5",
-			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\nAnswers yoyodyne-ifd.78.9 and the plain-language goal.")},
+			FinalText: documentReply("revise", "v2-goals", "", "", "# Goals\\n\\n- Answers yoyodyne-ifd.78.9 and the plain-language goal.")},
 	}}
 	options, _ := documentOptions(t, provider)
 	options.Store = newTestStore(t, root)
