@@ -296,7 +296,7 @@ func (c Client) heldRead(id string) (WorkItem, bool) {
 // readsOnly reports a bd verb that changes nothing in the store.
 func readsOnly(verb string) bool {
 	switch verb {
-	case "show", "list", "ready", "export":
+	case "show", "list", "ready", "export", "stats":
 		return true
 	}
 	return false

@@ -189,8 +189,8 @@ it only once the operator agrees to it, and then re-run `yoyo doctor --json`.
     {
       "check": "tracker",
       "status": "problem",
-      "summary": "bd is installed but could not read this project's issues",
-      "detail": "no beads database here (exit 1)",
+      "summary": "bd is installed and this project has no tracker store yet",
+      "detail": "bd stats failed with status failed and exit code 1: no beads database here",
       "remedy": "bd init   # in /Users/you/calc"
     },
     {

@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doctor"
 	"github.com/mason-bryant/yoyodyne/internal/dolttool"
@@ -728,6 +729,29 @@ func TestSetupChangesNothingWhenThereIsNobodyToAsk(t *testing.T) {
 	}
 	if step := world.step(report, stepTracker); step.Status != setupSkipped {
 		t.Fatalf("tracker step = %s (%s), want it skipped", step.Status, step.Summary)
+	}
+}
+
+// A tracker store that is there and does not answer is handed back, and never
+// initialized again, however willing the operator is.
+func TestSetupNeverInitializesATrackerStoreThatIsThere(t *testing.T) {
+	t.Parallel()
+
+	world := newSetupWorld(t)
+	world.trackerReady = false
+	world.answers = "\n\n\n"
+	if err := os.MkdirAll(filepath.Join(world.project, ".beads", beads.EmbeddedDatabase, "calc"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	report := world.walk()
+
+	if world.runner.ran("bd init") {
+		t.Fatal("setup ran bd init over a tracker store that is there")
+	}
+	step := world.step(report, stepTracker)
+	if step.Status != setupHandedOff || strings.Contains(step.Remedy, "bd init") {
+		t.Fatalf("tracker step = %s (%s, remedy %q), want it handed back without bd init", step.Status, step.Summary, step.Remedy)
 	}
 }
 

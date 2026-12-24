@@ -111,7 +111,7 @@ than parsing any of this.
 ```text
 yoyodyne cannot run work: 2 problems, and 1 warning worth knowing about
 
-problem  tracker                bd is installed but could not read this project's issues
+problem  tracker                bd is installed and this project has no tracker store yet
                                 fix: bd init
 ok       checks                 4 checks configured, and every command resolves here
 problem  provider:claude-code   claude is installed but not authenticated, so every agent invocation would be refused
@@ -132,7 +132,15 @@ not load is somebody's edit, which `yoyo init` refuses to write over and
 instead, and the detail says why it does not load. Where `YOYODYNE_CONFIG` names
 a file that is not there, the remedy is to unset it.
 
-The tracker finding above is the initialized-here half of two. A machine with no
+The tracker finding above is for a project with no tracker store yet. Doctor
+asks `bd stats` through the harness's own tracker client, so it reaches the
+store exactly as the scheduler does, through the tracker's server with its
+settings in bd's environment where the supervisor runs one. Where a store is
+there and still does not answer, the finding says so, with bd's own words and
+how the store is reached, and its remedy is `bd doctor`: it never offers
+`bd init` over a store that exists, and `yoyo setup` never runs it there.
+
+A machine with no
 `bd` on it at all gets the other, and its remedy is the tracker's own installer,
 fetched from [the one home Beads has](https://github.com/gastownhall/beads):
 
@@ -198,10 +206,15 @@ installed, the supervisor starts none and records why.
   stopped and its process is gone. Where it cannot tell, a command waits for the
   server up to its own limit and then counts as unanswered. `yoyo stop` settles a
   record left by a supervisor that is not coming back.
-- Any other `bd` on this machine is sent through the server by lines the
-  supervisor keeps in `.env` in the checkout's `.beads` folder, which bd reads and Git ignores. The server is
-  not started where Git does not ignore that file, or where it already says how to
-  reach a server. The lines are taken out when the server stops.
+- Every tracker command the harness runs, `yoyo doctor` and `yoyo setup`
+  included, is given the server's settings in bd's environment, so none of them
+  depends on any file bd reads. The supervisor also writes the same lines in
+  `.env` in the checkout's `.beads` folder, which Git ignores, for any other `bd`
+  on this machine; bd 1.3.4 refuses server and credential settings from that
+  file, so on that version a `bd` you run yourself is not sent through the
+  server. The server is not started where Git does not ignore that file, or where
+  it already says how to reach a server. The lines are taken out when the server
+  stops.
 - The maintenance rebuild of the store stops the server once it has checked for
   outside processes, and starts it again before letting other commands in.
 - Whether the server holds the store, and whether another server nobody

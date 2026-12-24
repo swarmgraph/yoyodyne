@@ -14,6 +14,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifacthome"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/dolttool/dolttooltest"
@@ -1391,6 +1392,9 @@ type world struct {
 	// there are any, the configuration is loaded as the CLI hands doctor it:
 	// with an activation record, which here calls every definition activated.
 	roleDefinitions map[string]string
+	// holders says which processes have the tracker's store open, for a world
+	// whose project has a store; nil asks the operating system.
+	holders beads.HolderFinder
 }
 
 const currentVersion = "v1.2.3"
@@ -1590,6 +1594,7 @@ func (w *world) diagnose() Report {
 		ProcessRunning: func(pid int) (bool, error) {
 			return w.alive[pid], nil
 		},
+		StoreHolders: w.holders,
 	})
 }
 

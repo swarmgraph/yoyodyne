@@ -529,23 +529,46 @@ func (d *diagnosis) checkTracker(ctx context.Context, repository string) Finding
 			Remedy:  beads.InstallCommand,
 		}
 	}
-	// `bd stats` opens the project's database and reports on it, which is the
-	// cheapest question that proves the tracker is actually usable here rather
-	// than merely installed. It is given the bound every other tracker call is
+	// `bd stats` is asked through the harness's own tracker client, so it reaches
+	// the store exactly as the scheduler does: through the tracker's server, with
+	// its settings in bd's environment, where the supervisor runs one
+	// (beads.Client.Stats). It is given the bound every other tracker call is
 	// given, or the probes' own where that is longer, because on a large store an
 	// answer that is merely slow would otherwise read as a tracker that does not
 	// work.
-	result, err := d.runWithin(ctx, max(d.env.Timeout, beads.DefaultTimeout), repository, "bd", "stats")
-	if err != nil || result.Status != execution.ProcessSucceeded {
+	client := beads.Client{Runner: d.env.Runner, Dir: repository, Timeout: max(d.env.Timeout, beads.DefaultTimeout), Holders: d.env.StoreHolders}
+	if _, err := client.Stats(ctx); err != nil {
+		return trackerUnread(ctx, client, repository, err)
+	}
+	return Finding{Check: "tracker", Status: StatusOK, Summary: "bd answers in this project"}
+}
+
+// trackerUnread is the finding for a tracker that did not answer. `bd init` is
+// offered only where there is no store for it to create: run over a store that
+// is there, it is the wrong step, and a risky one, whatever made the store not
+// answer.
+func trackerUnread(ctx context.Context, client beads.Client, repository string, err error) Finding {
+	if !client.HasStore() {
 		return Finding{
 			Check:   "tracker",
 			Status:  StatusProblem,
-			Summary: "bd is installed but could not read this project's issues",
-			Detail:  describeFailure(result, err),
+			Summary: "bd is installed and this project has no tracker store yet",
+			Detail:  err.Error(),
 			Remedy:  fmt.Sprintf("bd init%s", inDirectory(repository)),
 		}
 	}
-	return Finding{Check: "tracker", Status: StatusOK, Summary: "bd answers in this project"}
+	detail := err.Error()
+	if reach, found := client.Reach(ctx); found {
+		detail += "; " + reach.Says()
+	}
+	return Finding{
+		Check:  "tracker",
+		Status: StatusProblem,
+		Summary: "this project's tracker store is there and did not answer, so no work can be claimed; " +
+			"it is not to be initialized again",
+		Detail: detail,
+		Remedy: fmt.Sprintf("bd doctor%s", inDirectory(repository)),
+	}
 }
 
 // checkStateRoot asks whether the harness can keep its durable records, where
