@@ -8,22 +8,22 @@ covers:
     - internal/beads/turns.go
     - internal/beads/trackerserver.go
     - internal/execution/environment.go
-checked_at: 45fd7813a11b821eb254ce916d7c8ff64ef507d3
+checked_at: ddbcf7ed23aeb063f498dad5dee441afa2d67360
 built: proposed
 parent: tracker
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-18T23:31:34.910079Z
-    reason: 'yoyodyne-j592: design for keeping every bd write inside the harness''s turn. bd''s hooks do nothing in the managed repository through a bd script on every launched process''s search path; the harness''s calls take their turn in server mode too, because of Beads issue #5752; a bd started outside the harness is refused by the server; whether bd writes on its own is measured by the build.'
+    at: 2026-12-24T21:44:05.254105Z
+    reason: 'Decision 3 contradicted condition 3 of the tracker store size design as restated on December 24: bd 1.3.4 reads no server settings from .beads/.env, so the supervisor writes nothing there and takes out the lines it wrote before. A bd the harness did not start now opens the store directly and waits on the store''s lock while the server runs, and the supervisor does not start the server while such a bd holds the store. The problem statement, decision 3, build piece 2 and the owner paragraph now say that. Reported by the Lead Product Manager (report 2b2e8b01).'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-18T23:31:34.910079Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6330, for document-6330.1 under the automatic approval policy
+    at: 2026-12-24T21:44:05.254105Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6892, for document-6892.1 under the automatic approval policy
 ---
 # Every bd write on this machine waits its turn
 
@@ -37,9 +37,9 @@ The harness's own bd calls wait in one line at the store, in the order they aske
 
 1. **bd's own Git hooks.** The primary checkout's Git settings point the hooks folder at .beads/hooks. bd 1.1.2 has five hooks there: one before a commit, one while the commit message is prepared, one after a merge, one after a checkout, and one before a push. Each runs `bd hooks run` with the hook's name. Most of the harness's Git commands already turn hooks off with `-c core.hooksPath=/dev/null`. A few keep them on on purpose, `git worktree add` among them. A developer's own commits in its worktree also run them, because every worktree shares the primary checkout's Git settings. Each of those runs bd outside the line, whether the store is opened directly or through the server.
 2. **The harness's own calls once the server runs.** `takesTurns` skips the line for a client in server mode, on the reasoning that a server lets many callers in at once. That is the very thing Beads issue #5752 makes unsafe: a commit made inside an open transaction can write rows another caller had just committed back to their earlier values. bd 1.1.2 was built before any fix for it.
-3. **bd started by a person or a tool the harness did not start.** While the server runs, the supervisor writes the server's address and the path of its password file into the store's .env file, so every other bd on the machine goes through the server beside the harness's calls.
+3. **bd started by a person or a tool the harness did not start.** Such a bd opens the store files directly. Beside a running server it would be a second writer on one store, unless something keeps it out.
 
-The setting that kept the server off has been empty since November 26 (the item on switching on the tracker server, yoyodyne-ifd.428.126.4.41). So the server starts as soon as a dolt that can serve is installed. Installing dolt 2.7.6 is the operator's step, and it stays his, after this work lands.
+The setting that kept the server off has been empty since November 26 (the item on switching on the tracker server, yoyodyne-ifd.428.126.4.41). So the server starts as soon as a dolt that can serve is installed. Installing dolt 2.7.6 is harness work under condition 4 of [the tracker store size design](tracker-store-size.md), after this work lands.
 
 ## Decisions
 
@@ -71,14 +71,19 @@ If the build finds that a hook does something the harness does rely on, it stops
 
 This stays until a bd release containing the fix for #5752 is the oldest bd the harness accepts. Lifting it then is a design change, not a setting.
 
-### 3. A bd the harness did not start is refused by the server, never let in beside the harness
+### 3. A bd the harness did not start never writes beside the running server
 
-The block the supervisor writes into the store's .env file still names server mode, the host and the port, so a bd that reads it never opens the store directly while the server holds it. That protection stays. The block no longer names the password file, and it names the user `run-bd-through-yoyodyne`, which the server does not have. Such a bd is refused when it connects. dolt's refusal names that user, and the user's name says why in as few words as bd lets the harness put there. The harness's own calls are unaffected: they pass the server user, the port and the password file in their own environment, which bd reads ahead of the .env file. The build confirms that order on bd 1.1.2 with a test against a real dolt.
+This decision follows condition 3 of [the tracker store size design](tracker-store-size.md), which governs where the two differ. As first written here, the supervisor kept a block in the store's .env file naming server mode and a user the server does not have, so that an outside bd was refused at the server. bd 1.3.4 reads no server or credential settings from that file, so that block can no longer do anything. Now:
 
-A person who needs bd while the server runs uses `yoyo stop`. That returns the store to direct opening, as the message a waiting call already gives says. `yoyo doctor` says the same in one line while the server runs.
+- **Nothing is written into .env.** The supervisor writes no server settings into `.beads/.env`, and takes out the lines it wrote there before. The harness's own calls pass the server user, the port and the password file in bd's environment, and nothing the harness needs reads them from a file.
+- **An outside bd opens the store directly and waits.** While the server holds the store it holds the store's lock file, so a bd a person or another program runs on this machine waits on that lock without opening anything until the server stops. That it waits rather than writes is measured on a copy of the store with the bd the factory runs, and measured again whenever that bd changes. If a direct bd is ever found writing beside the server, the server is switched off and the store is opened directly until a measurement shows it is not.
+- **The server is not started beside one.** Before the supervisor starts or restarts the server, it checks whether any process outside the harness holds the store's files. Where one does, it does not start the server and checks again on its next pass. `yoyo doctor` and `yoyo status` name the process by its command and process number.
+
+A person who needs bd while the server runs uses `yoyo stop`, which returns the store to direct opening. `yoyo doctor` says that in one line while the server runs.
 
 **Rejected:**
-- *Writing nothing into .env.* A person's bd would then open the store directly while the server holds it open. That is worse than a refusal.
+- *Keeping the .env block with a refused user.* bd 1.3.4 ignores it, so it would protect nothing and only mislead a reader of the file.
+- *Putting the server's address in the committed tracker configuration, `.beads/metadata.json`.* It would move every contributor's clone onto a server their machine does not run.
 - *A new command that runs bd inside the line for a person.* It may come later. It is not needed to keep the store safe, and it adds a command to learn.
 
 ### 4. Whether bd writes on its own while the server runs is established, not assumed
@@ -90,11 +95,11 @@ The build starts the server on a copy of the store, makes no calls for ten minut
 The development manager may split these differently. Neither waits on the other, and both must land before dolt 2.7.6 is installed.
 
 1. **The bd script on every launched process's search path** (decision 1), with the client finding the real bd past it. Tests: a commit, a `git worktree add` and a merge in a managed repository whose bd's hook would write a marker file leave no marker; the same in a repository that is not the managed one does leave it; a harness process started inside a hook reaches the real bd; the run summary records what each hook does. About 400 changed lines.
-2. **The line in server mode, the .env block that refuses outsiders, and the check for writes nobody asked for** (decisions 2 to 4). Tests: two harness calls through a server never overlap; a bd reading only the .env block is refused, and a harness call beside it succeeds; the test against a real dolt is skipped where no dolt is installed, as the existing real dolt check is. About 350 changed lines.
+2. **The line in server mode, nothing written into .env, the check before each server start, and the check for writes nobody asked for** (decisions 2 to 4). Tests: two harness calls through a server never overlap; the supervisor leaves no server settings in `.beads/.env` and removes lines an older build wrote there; the server is not started while a process outside the harness holds the store's files, and doctor names that process; a bd opening the store directly beside a running server waits and writes nothing, measured with the bd the factory runs; the tests against a real dolt are skipped where no dolt is installed, as the existing real dolt check is. About 350 changed lines.
 
 ## Who owns it, restarts, and what anyone can see
 
-The supervisor writes the bd script and the .env block, as it already writes the .env block today. A restart writes both again from what is current, so a script left by an older build is replaced. Nothing is kept beyond the two files, so there is no old record to mend. `yoyo doctor` reports a missing or wrong script, and while the server runs it says that a bd started outside the harness is refused and what to do instead.
+The supervisor writes the bd script, and removes any server lines an older build left in `.beads/.env`. A restart writes the script again from what is current, so a script left by an older build is replaced. Nothing else is kept, so there is no old record to mend. `yoyo doctor` reports a missing or wrong script, names any process outside the harness holding the store's files, and while the server runs says that a bd started outside the harness waits for the store and that `yoyo stop` frees it.
 
 ## What is built
 
