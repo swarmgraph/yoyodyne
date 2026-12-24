@@ -209,3 +209,86 @@ func TestKeptTailCutsAtALineAndNeverInsideACharacter(t *testing.T) {
 		t.Fatalf("keptTail() = %q, want the cut moved past the split character", got)
 	}
 }
+
+// A run whose checks all passed and that a restart stopped at its review is
+// taken up again at its checks, and reruns none of them: every check passed on
+// the change it still holds, so each keeps its result, and the review starts
+// again over those results.
+func TestARunStoppedAtItsReviewWithItsChecksPassedRerunsNoCheck(t *testing.T) {
+	t.Parallel()
+
+	repository, worktreeRoot, store := restartableFixture(t)
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+	fixture := newKeptChecksFixture(t)
+	// No check is held running: the restart comes at the review.
+	if err := os.WriteFile(filepath.Join(fixture.dir, "release"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	develop := func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
+	}
+	ctx, stop := context.WithCancelCause(context.Background())
+	defer stop(nil)
+	first := orchestratortest.RoleBackend(develop, approveVerdict)
+	respond := first.Respond
+	first.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleReviewer {
+			stop(RedeployDrain{At: time.Date(2026, 10, 11, 12, 46, 0, 0, time.UTC), Bound: 15 * time.Minute, SessionID: "watch-before"})
+			return backend.RunResult{}, context.Canceled
+		}
+		return respond(request)
+	}
+	paused, err := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, first, fixture.commands), first).Run(ctx, tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v, want a run stopped for a restart reported as a pause", err)
+	}
+	if !paused.Paused || paused.RedeployStop == nil || paused.RedeployStop.Phase != runstate.PhaseReviewing {
+		t.Fatalf("outcome = %#v, want a run paused at its review", paused)
+	}
+	stopped, err := store.Load(paused.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if stopped.ChecksPassed == nil || !slices.Equal(stopped.ChecksPassed.Commands, fixture.commands) {
+		t.Fatalf("checks passed at the stop = %#v, want every check", stopped.ChecksPassed)
+	}
+	if step, ok := resumeFrom(stopped); !ok || step != ResumeAtChecks {
+		t.Fatalf("resumeFrom() = %q, %t, want the run taken up at its checks", step, ok)
+	}
+
+	second := orchestratortest.RoleBackend(develop, approveVerdict)
+	outcome, err := automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, second, fixture.commands), second).Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("resumed Run() error = %v", err)
+	}
+	if outcome.RunID != paused.RunID || outcome.Integration == nil || !tracker.Closed {
+		t.Fatalf("the picked-up run did not finish the same change: %#v", outcome)
+	}
+	if developers := second.RequestsForRole(domain.RoleDeveloper); len(developers) != 0 {
+		t.Fatalf("developer invocations = %d, want none for a run stopped at its review", len(developers))
+	}
+	if reviews := second.RequestsForRole(domain.RoleReviewer); len(reviews) != 1 {
+		t.Fatalf("reviewer invocations = %d, want the interrupted review made again once", len(reviews))
+	}
+	if got := []int{fixture.runs(t, "first"), fixture.runs(t, "second"), fixture.runs(t, "third")}; !slices.Equal(got, []int{1, 1, 1}) {
+		t.Fatalf("runs of each check = %v, want [1 1 1]: every check passed before the review and keeps its result", got)
+	}
+	if outcome.CheckStage == nil || !slices.Equal(outcome.CheckStage.Kept, fixture.commands) || len(outcome.CheckStage.Ran) != 0 {
+		t.Fatalf("check stage = %#v, want every check kept and none run", outcome.CheckStage)
+	}
+	finished, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if finished.ChecksPassed == nil || !slices.Equal(finished.ChecksPassed.Commands, fixture.commands) {
+		t.Fatalf("checks passed = %#v, want every configured check named", finished.ChecksPassed)
+	}
+	for _, want := range []string{
+		"Kept their results, because they had already passed on this same change before the restart: " + strings.Join(fixture.commands, ", ") + ".",
+		"Every check had already passed, so none runs again.",
+	} {
+		if !strings.Contains(tracker.Notes, want) {
+			t.Fatalf("the item's notes do not say %q:\n%s", want, tracker.Notes)
+		}
+	}
+}

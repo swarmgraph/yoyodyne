@@ -380,7 +380,9 @@ landing's, and the merge queue's.
 passed nor failed, so it earns the change nothing toward its checks and hands the
 developer nothing to repair; the run stops for a cause outside the work,
 `check-time-limit`, keeping its branch, worktree, and developer session. The
-harness then runs the checks again from the start on the same change, but load
+harness then runs the unfinished check again from its start on the same change,
+with any check that had not run yet; checks that already passed on that same
+change, attempt and commit keep their results and are not run again. Load
 cannot prove the change did not make the check hang, so the reruns are bounded:
 on one candidate (one attempt at one commit), at most two reruns, within three
 times the check's limit as it stood when it first stopped. Both bounds are

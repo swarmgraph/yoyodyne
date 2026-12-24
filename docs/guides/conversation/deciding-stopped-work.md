@@ -307,6 +307,15 @@ the recorded decision and cites it, so the account is one you can check.
 because the harness is the one choosing here and the exemption for an item named
 by hand is yours rather than the development manager's.
 
+**A fresh start of the item does the same without a decision.** Where the item's
+last run ended without its change landing and its branch is still recorded as
+kept, such as a run given back to the ready work with its change on its branch,
+the next run the scheduler or `yoyo run` starts for the item starts from that
+change in the same way, and says so in the same notes where the branch has gone
+or the target already has it. A last run whose change landed, was retired, or
+whose branch the clean-up removed leaves nothing to start from, and the run
+starts from the target branch.
+
 `yoyo triage repair <run-id>` is the other one, and it is the answer to the
 opposite case: the change is nearly
 right and the run ran out of attempts. It starts nothing over. The stopped run

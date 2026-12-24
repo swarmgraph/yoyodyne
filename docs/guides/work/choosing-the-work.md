@@ -184,8 +184,9 @@ claim audit leaves the item's claim alone, so no fresh run starts over the
 change. The harness continues the same run at its checks at the next pull with
 a developer slot free, under the same intake, pause, item, and worktree
 conditions for either limit; it invokes no developer and spends no review
-round, repair grant, or re-run. On one candidate the checks are run again at
-most twice, within three times the check's limit in all, and both bounds are
+round, repair grant, or re-run. Only the check that did not finish, and any
+not yet run, run again; a check that already passed on the same change keeps
+its result. On one candidate the unfinished check is run again at most twice, within three times the check's limit in all, and both bounds are
 shared by every path that runs them again and survive a restart. Once either is
 spent the change stays held and the stop is the development manager's
 decision. Waiting never makes an unfinished check pass. [What a check stage may
