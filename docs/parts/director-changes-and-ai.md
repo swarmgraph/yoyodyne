@@ -61,13 +61,14 @@ It does three things:
 - `internal/director/changes.go` holds the change records and their limits.
 - `internal/director/parts.go` asks a factory for a part and reads the answer back.
 - `internal/director/ai.go` is the AI director's turn, its tools and what each call and turn records.
+- `internal/director/work.go` reads, from the factory's own status answer and nothing else, what the `factory_status` tool says a factory is working on: each run in progress or paused, and each approved change waiting to land in the merge queue or as a pull request waiting for a person, by title with its item's id.
 - `internal/director/aiwake.go` notices events after each reading and starts turns.
 
 The commands are in the director part: `yoyo part ask` in `internal/cli/partask.go`, `yoyo director changes` in `internal/cli/directorchanges.go`, and `yoyo director chat` in `internal/cli/directorchat.go`.
 
 ## How to test it
 
-Run `go test ./internal/director/...`. A change to change records needs the tests in `changes_test.go`: a record written and read, one holding no path or process id, an interface or a request too large, and a handling read back both ways. A change to the AI director needs a test in `ai_test.go` that a tool outside the list is refused, that a turn stops at its limit of calls, and that a pause ends a turn before its next call.
+Run `go test ./internal/director/...`. A change to change records needs the tests in `changes_test.go`: a record written and read, one holding no path or process id, an interface or a request too large, and a handling read back both ways. A change to the AI director needs a test in `ai_test.go` that a tool outside the list is refused, that a turn stops at its limit of calls, and that a pause ends a turn before its next call. A change to what the `factory_status` tool says a factory is working on needs the tests in `work_test.go`: a factory with runs in progress, one with an approved change waiting to land, one with nothing running, and an answer that cannot be read never said as nothing running.
 
 ## Known traps
 
