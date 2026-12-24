@@ -4,7 +4,8 @@ package runstate
 //
 // The queue's landing and recovery passes meet GitHub at every step that
 // pushes a candidate, opens or merges its pull request, reads the target on the
-// remote, or withdraws a merge. Where one of those steps cannot reach GitHub
+// remote, or withdraws a merge, and its worker meets it where it pushes a
+// candidate for GitHub's checks. Where one of those steps cannot reach GitHub
 // the queue waits for it rather than stopping or handing the entry back
 // (internal/orchestrator's mergequeuegithubwait.go), and this is the record of
 // that wait: kept beside the queue rather than on the entry's landing record,
@@ -33,6 +34,12 @@ type MergeQueueGitHubWait struct {
 	// long enough that something other than the network may be the cause. It
 	// is set once, so the report is filed once for one wait.
 	ReportedAt *time.Time `json:"reported_at,omitempty"`
+	// Verifying is set where the step that could not reach GitHub was the
+	// worker's push of the candidate for GitHub's checks, while the entry is
+	// verified rather than landed. Only the worker's own push answering ends
+	// such a wait, so a landing pass that asks GitHub nothing for the entry
+	// leaves it standing.
+	Verifying bool `json:"verifying,omitempty"`
 }
 
 // Says is the wait in one line, for a person: that the merge queue is waiting

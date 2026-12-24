@@ -182,6 +182,11 @@ type MergeQueueWorker struct {
 	// again on it instead. It is satisfied by *gitworktree.Manager; nil goes by
 	// the local branch alone.
 	Fetch MergeQueueTargetFetcher
+	// GitHubWaits keeps the queue's wait for GitHub where the push of a
+	// candidate for GitHub's checks could not reach it, the same record the
+	// promoter's waits are kept in (mergequeuegithubwait.go). Nil waits all
+	// the same, on the paced intervals, without the wait outliving the call.
+	GitHubWaits MergeQueueGitHubWaits
 }
 
 // MergeQueueTargetFetcher brings a local target branch onto the remote's and
@@ -218,6 +223,9 @@ type MergeQueueVerification struct {
 	// Waiting is what the call stopped short of starting a stage for, and
 	// empty where it started everything it had to. A later call takes it up.
 	Waiting string
+	// GitHubWait is set beside Waiting where the push of the candidate for
+	// GitHub's checks could not reach GitHub, or its next try is not due yet.
+	GitHubWait *runstate.MergeQueueGitHubWait
 	// Conflict is the entry's approved head refusing to merge onto the target
 	// as it stands, so no candidate could be built. It is a defect of the
 	// change, handed back by the promoter (HandBackConflict).
@@ -294,6 +302,12 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 		var wait mergeQueueWait
 		if errors.As(err, &wait) {
 			outcome.Waiting = wait.reason
+			return outcome, nil
+		}
+		var gitHub mergeQueueGitHubWaiting
+		if errors.As(err, &gitHub) {
+			outcome.Waiting = gitHub.wait.Says()
+			outcome.GitHubWait = &gitHub.wait
 			return outcome, nil
 		}
 		var conflict *gitworktree.QueueCandidateConflict

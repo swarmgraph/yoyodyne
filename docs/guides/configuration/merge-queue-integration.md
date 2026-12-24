@@ -427,6 +427,20 @@ branch as rejected, hands that one entry back to its run, with the refusal in it
 development manager to decide on, and the queue goes on to the entries behind
 it.
 
+Where GitHub's required checks stand in for a candidate's full check, the
+candidate is also pushed, and its pull request opened, while it is verified,
+so GitHub can start its checks. A step of that push that cannot reach GitHub —
+reading the candidate branch, returning the pull request to draft, the push,
+or opening the pull request — is waited out on the same growing pauses as the
+landing's steps, starting at a second and never more than half an hour apart:
+the entry is not handed back or refused, the queue's pass ends waiting rather
+than stopped, and `yoyo status` and the dashboard say the merge queue is
+waiting for GitHub to be reachable again and when it next tries, in your
+local time. A pass before that try is due asks GitHub nothing, and the pass
+after GitHub answers carries on from the checks already run. A push the remote
+refuses there stops the queue's pass with the refusal in its words, as before,
+and is not waited out.
+
 **Confirming a merge GitHub reports.** Once GitHub says a candidate's pull
 request merged, the queue fetches the target from the remote and confirms the
 landing by the target holding the candidate. A fetch that fails, is cut short,

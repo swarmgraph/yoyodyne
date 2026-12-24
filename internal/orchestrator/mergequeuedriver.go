@@ -627,6 +627,9 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 			}
 			handedBack++
 		case verified.Waiting != "":
+			// The push of a candidate for GitHub's checks that could not reach
+			// GitHub ends the pass waiting until its next try is due.
+			gitHubWait = verified.GitHubWait
 			return done(runstate.MergeQueuePassWaiting, verified.Entry, verified.Waiting)
 		case verified.Entry.EntryID == "" && promoted.Entry.EntryID == "":
 			return done(runstate.MergeQueuePassIdle, runstate.MergeQueueEntry{}, "nothing in the queue can move now: every entry has landed, been handed back, or waits on its target being made to pass a check")
