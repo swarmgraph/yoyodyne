@@ -158,10 +158,7 @@ func bundles() []Bundle {
 				capability.WorkItemRead,
 				capability.ReportFile,
 				// Recording what became of a report addressed to her by name, as the
-				// architect does for hers. The program manager's design grants it too
-				// (docs/designs/program-manager.md); building that is the follow-up
-				// giving the program manager the same action (yoyodyne-ifd.430.103),
-				// and until then the Lead Product Manager handles a report for it.
+				// architect and the program manager do for theirs.
 				capability.ReportHandleAddressed,
 				capability.WorkItemMutate,
 				capability.RepositoryRead,
@@ -267,6 +264,14 @@ func bundles() []Bundle {
 			Holds: []capability.Capability{
 				capability.WorkItemRead,
 				capability.ReportFile,
+				// Recording what became of a report addressed to the program
+				// manager role ("Reports addressed to the role" in
+				// docs/designs/program-manager.md). It is held by the role and not
+				// scoped to a lane, because a report is addressed to the role rather
+				// than to a label: any instance may handle one, the handling names the
+				// instance that recorded it, and a report addressed to another role or
+				// to none is refused (internal/chat/report.go).
+				capability.ReportHandleAddressed,
 				capability.RepositoryRead,
 				capability.RepositoryList,
 				// Searching the tree at a recorded commit is the program manager's

@@ -630,13 +630,13 @@ func TestHandleNamesAReportAndNeverAWorkItem(t *testing.T) {
 }
 
 // Deciding what becomes of any report is a product decision, so only the Lead
-// Product Manager holds handling over the whole pile. The architect and the
-// development manager hold it only over the reports addressed to them by name,
-// and the other roles not at all.
+// Product Manager holds handling over the whole pile. The architect, the
+// development manager, and the program manager hold it only over the reports
+// addressed to them by name, and the other roles not at all.
 func TestOnlyTheProductManagerMayRecordWhatBecameOfAnyReport(t *testing.T) {
 	t.Parallel()
 
-	addressedOnly := map[domain.AgentRole]bool{domain.RoleArchitect: true, domain.RoleDevelopmentManager: true}
+	addressedOnly := map[domain.AgentRole]bool{domain.RoleArchitect: true, domain.RoleDevelopmentManager: true, domain.RoleProgramManager: true}
 	for _, role := range ConversationalRoles() {
 		authority, known := AuthorityFor(role)
 		if !known {
@@ -757,6 +757,88 @@ func TestARoleRecordsWhatBecameOfAReportAddressedToIt(t *testing.T) {
 	}
 	if left := readmodel.ReportsAddressedTo(readmodel.MoverOf(domain.RoleDevelopmentManager), pile, reports.handled); len(left) != 0 {
 		t.Fatalf("the development manager's list still holds %#v", left)
+	}
+}
+
+// A program manager instance records what became of a report addressed to the
+// program manager role, whatever lane the item it names is in, because a report
+// is addressed to the role and not to a lane. The handling names the instance
+// that recorded it, and the report then leaves the role's list, so no instance
+// is offered it again, and the Lead Product Manager's pile. A report addressed
+// to another role, or to none, is refused with nothing written.
+func TestAProgramManagerRecordsWhatBecameOfAReportAddressedToItsRole(t *testing.T) {
+	t.Parallel()
+
+	const (
+		mine     = "report-00000000000000000000000000000041"
+		theirs   = "report-00000000000000000000000000000042"
+		nobodys  = "report-00000000000000000000000000000043"
+		outside  = "yoyodyne-ifd.160"
+		covering = "yoyodyne-ifd.161"
+	)
+	addressed := func(id string, to domain.AgentRole, minute int) report.Report {
+		reported := collectedReport(id, report.SeverityWarning, "a report asking the program manager for a move", minute)
+		reported.For = to
+		reported.WorkItemID = outside
+		return reported
+	}
+	reports := &fakeReports{}
+	seedReports(t, reports,
+		addressed(mine, domain.RoleProgramManager, 1),
+		addressed(theirs, domain.RoleDevelopmentManager, 2),
+		collectedReport(nobodys, report.SeverityNote, "a report addressed to nobody", 3),
+	)
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "session-1", FinalText: trackerReply("Recording what I did.",
+			`{"action":"handle","report":"`+mine+`","requests":[{"request":"a move","covered_by":"`+covering+`"}],"reason":"the item covers it"}`,
+			`{"action":"handle","report":"`+theirs+`","reason":"not mine"}`,
+			`{"action":"handle","report":"`+nobodys+`","reason":"not mine either"}`)},
+		{SessionID: "session-1", FinalText: "Recorded."},
+		{SessionID: "session-1", FinalText: "Nothing more."},
+	}}
+	// Neither item carries the instance's lane label: handling is not held to
+	// the lane.
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{
+		outside:  {ID: outside, Title: "outside the lane", Status: "open"},
+		covering: {ID: covering, Title: "covers the move", Status: "open"},
+	}}
+	options := testOptions(t, provider)
+	options.Role = domain.RoleProgramManager
+	options.Agent = "reliability-pm"
+	options.Lane = testLane
+	options.Reports = reports
+	options.Tracker = tracker
+	reply, err := openTestSession(t, options).Send(context.Background(), "deal with what is addressed to you")
+	if err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if strings.Contains(provider.requests[0].Prompt, reportSectionHeading) {
+		t.Fatalf("the program manager was delivered the whole unhandled pile:\n%s", provider.requests[0].Prompt)
+	}
+	if len(reply.Actions) != 3 || !reply.Actions[0].Applied {
+		t.Fatalf("actions = %#v, want the handling of the report addressed to the role recorded", reply.Actions)
+	}
+	for i, want := range []string{"addressed to the development manager", "addressed to no role"} {
+		got := reply.Actions[i+1]
+		if got.Applied || !strings.Contains(got.Failure, want) {
+			t.Fatalf("handling %d = %#v, want it refused saying %q", i+1, got, want)
+		}
+	}
+	if len(reports.handled) != 1 {
+		t.Fatalf("handlings = %#v, want only the addressed one recorded", reports.handled)
+	}
+	recorded := reports.handled[0]
+	if recorded.ReportID != mine || recorded.Role != domain.RoleProgramManager || recorded.Agent != "reliability-pm" {
+		t.Fatalf("handling = %#v, want %s recorded under the program manager instance reliability-pm", recorded, mine)
+	}
+	pile, _ := reports.List()
+	for _, waiting := range report.Unhandled(pile, reports.handled) {
+		if waiting.ID == mine {
+			t.Fatalf("%s is still offered to the Lead Product Manager after the program manager handled it", mine)
+		}
+	}
+	if left := readmodel.ReportsAddressedTo(readmodel.MoverOf(domain.RoleProgramManager), pile, reports.handled); len(left) != 0 {
+		t.Fatalf("the program manager's list still holds %#v", left)
 	}
 }
 
