@@ -19,22 +19,22 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: 4901f73d3a641f8ff9613ce6d83b1774685e64db
+checked_at: 713da83e6383a1ffc2dd120840f0a28cffa9910c
 built: partly built
 parent: merge-queue
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-16T07:32:15.685347Z
-    reason: 'Retiring the old checks designs once they are merged into one (yoyodyne-lssw.3): the race check paragraph''s link to case 2 of the old ''choosing checks by change'' design now points to the same case 2 in the merged checks design, section 4, checked at main 4901f73d. No rule changes; the rest of the section is copied exactly as on main.'
+    at: 2026-12-24T22:18:35.668681Z
+    reason: 'Brings section 3 into line with the code (candidateOthers in internal/orchestrator/mergequeueworker.go, read at 713da83e6383) and with the merge queue part and the overview: a candidate built again after the target moved under an entry already in progress keeps the entries it carried that still wait, and the queue lands one candidate at a time, each carrying one or more entries. Everything else in the section is copied as it stood.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-16T07:32:15.685347Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6247, for document-6247.1 under the automatic approval policy
+    at: 2026-12-24T22:18:35.668681Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 50, for document-50.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -82,7 +82,7 @@ Rejected: only raising the limit, because the record is written whole at each ad
 
 ## 3. The order the queue takes entries in
 
-The operator directed that priority 0 code goes ahead of documents, and on November 27, 2026 that the queue lands approved changes in the backlog's order: priority first, then placement, then approval time (yoyodyne-ifd.429.320). The queue chooses its next candidate each time it builds one, never at admission, so a priority or placement changed after admission counts at the next choice. The first rule that applies decides:
+The operator directed that priority 0 code goes ahead of documents, and on November 27, 2026 that the queue lands approved changes in the backlog's order: priority first, then placement, then approval time (yoyodyne-ifd.429.320). The queue lands one candidate at a time; a candidate carries one entry or, under section 5, several. The queue chooses its next candidate each time it builds one, never at admission, so a priority or placement changed after admission counts at the next choice. The one exception is an entry already being checked or reviewed: where the target moves under it and its candidate is built again, the new candidate keeps the entries the old one carried that still wait, and does not take the sharing the order would choose fresh. The first rule that applies decides:
 
 - **A change brought up to date after a conflict** goes first, alone, ahead of every numbered rule, as section 4.1 says.
 - **The parts of a code candidate being split** go next, one after another, as section 6.3 says.
