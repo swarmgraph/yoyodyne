@@ -78,6 +78,17 @@ func TestAPieceForAMergedCommentJudgedOutsideDoesNotJoin(t *testing.T) {
 	if entry(t, root, a).Has(piece) {
 		t.Fatal("a piece judged outside joined")
 	}
+
+	// Once that piece is closed, another may be written in its place, and the
+	// closed one is kept in the correction.
+	wantError(t, store.MayCorrectComment(epicA, "comment-21"), "has already been written, as "+piece)
+	retired := store.WithEnded(func(id string) (bool, error) { return id == piece, nil })
+	must(t, retired.MayCorrectComment(epicA, "comment-21"))
+	_, err = retired.CorrectingComment(epicA, "comment-21", "yoyodyne-other")
+	must(t, err)
+	if comment, _ := entry(t, root, a).Comment("comment-21"); comment.Owed.Piece != "yoyodyne-other" || comment.Owed.Noted || len(comment.Owed.Closed) != 1 || comment.Owed.Closed[0] != piece {
+		t.Fatalf("owed = %#v, want the new piece in place of the closed one", comment.Owed)
+	}
 }
 
 // Feedback read once the epic was delivered is written before its item is filed,

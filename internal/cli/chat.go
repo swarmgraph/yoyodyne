@@ -1059,7 +1059,7 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// And his epic mode, which a request to him about his own hold may name.
 		Epics: readmodel.NewEpicRecords(parts.stateRoot, cfg.Product.ID),
 		// Where a piece correcting a check of a named epic is linked to that check.
-		EpicCorrections: conversationEpicCorrections(parts),
+		EpicCorrections: conversationEpicCorrections(parts, chatTracker(processRunner, repository)),
 		EpicAnswers:     conversationEpicAnswers(parts),
 		EpicChecks:      conversationEpicChecks(parts),
 		EpicLinks:       conversationEpicLinks(parts),
@@ -2223,9 +2223,6 @@ func conversationTrackerMerge(parts components) chat.TrackerMergeDecisions {
 	return store
 }
 
-// conversationEpicCorrections is the epics' progress, where a correcting piece the
-// development manager writes is linked to its check, or nil where it cannot be
-// opened, which refuses such a piece.
 // conversationEpicLinks is what a role's links are checked against. The store
 // fails to open only for a state root or product no record can be read under, and
 // then every link a role asks for is refused with that reason, because whether it
@@ -2244,12 +2241,32 @@ func (u unreadableEpicLinks) EpicHolding(string) (string, func(string) bool, err
 	return "", nil, u.err
 }
 
-func conversationEpicCorrections(parts components) chat.EpicCorrections {
+// conversationEpicCorrections is the epics' progress, where a correcting piece the
+// development manager writes is linked to its check, or nil where it cannot be
+// opened, which refuses such a piece. It asks the tracker whether a piece already
+// written for a correction was closed, or is held no more, so another may be
+// written in its place.
+func conversationEpicCorrections(parts components, tracker chat.Tracker) chat.EpicCorrections {
 	store, err := parts.epicProgress()
 	if err != nil {
 		return nil
 	}
-	return store
+	return store.WithEnded(func(id string) (bool, error) { return trackerEnded(tracker, id) })
+}
+
+// trackerEnded is whether the tracker holds the item closed, or holds none under
+// the identifier.
+func trackerEnded(tracker chat.Tracker, id string) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), chatTrackerTimeout)
+	defer cancel()
+	item, err := tracker.Show(ctx, id)
+	if errors.Is(err, beads.ErrNoSuchWorkItem) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return item.Status == "closed", nil
 }
 
 // conversationEpicFindings is the epics' progress, where a finding admitted naming

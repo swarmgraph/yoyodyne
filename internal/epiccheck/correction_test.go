@@ -185,3 +185,45 @@ func mustEpic(t *testing.T, root string) epicscope.Epic {
 	found, _ := record.Named(epic)
 	return found
 }
+
+// A correcting piece closed before it joined gives nothing the correction owes:
+// the development manager may write another in its place, the closed one is kept
+// in the correction, and it is never written for it again. A piece still open, or
+// one the tracker cannot be asked about, keeps the correction as it is.
+func TestAPieceClosedBeforeItJoinedMayBeReplaced(t *testing.T) {
+	t.Parallel()
+	const replacement, third = "yoyodyne-ep.4", "yoyodyne-ep.5"
+	root := t.TempDir()
+	naming := named(t, root)
+	checkOnce(t, root, naming, "check-1", met, notMet)
+	closed := map[string]bool{}
+	var askErr error
+	store := storeOf(t, root).WithEnded(func(id string) (bool, error) { return closed[id], askErr })
+	_, err := store.Correcting(epic, "check-1", correcting)
+	must(t, err)
+	must(t, store.Noted(epic, "check-1"))
+
+	refused(t, store.MayCorrect(epic, "check-1"), "has already been written, as "+correcting)
+	askErr = fmt.Errorf("the tracker did not answer")
+	closed[correcting] = true
+	refused(t, store.MayCorrect(epic, "check-1"), "the tracker did not answer")
+	askErr = nil
+	refused(t, storeOf(t, root).MayCorrect(epic, "check-1"), "has already been written, as "+correcting)
+
+	must(t, store.MayCorrect(epic, "check-1"))
+	_, err = store.Correcting(epic, "check-1", replacement)
+	must(t, err)
+	owed := entryOf(t, root, naming).Checks[0].Owed
+	if owed.Piece != replacement || owed.Noted || len(owed.Closed) != 1 || owed.Closed[0] != correcting {
+		t.Fatalf("owed %+v, want %s in place of %s, kept as closed, with its note still to write", owed, replacement, correcting)
+	}
+	refused(t, store.MayCorrect(epic, "check-1"), "has already been written, as "+replacement)
+	closed[replacement] = true
+	_, err = store.Correcting(epic, "check-1", correcting)
+	refused(t, err, correcting+" was closed before it joined")
+	_, err = store.Correcting(epic, "check-1", third)
+	must(t, err)
+	if owed := entryOf(t, root, naming).Checks[0].Owed; owed.Piece != third || len(owed.Closed) != 2 {
+		t.Fatalf("owed %+v, want %s with both earlier pieces kept", owed, third)
+	}
+}

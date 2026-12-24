@@ -1,10 +1,12 @@
 package readmodel
 
 import (
+	"maps"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
@@ -131,4 +133,58 @@ func TestACheckOwingTheOperatorsStepAndAQuestionShowsBoth(t *testing.T) {
 	both.wants(EpicWorking, step, "Waiting on the development manager: write the piece that corrects the check", "a test that runs the new command")
 	both.owe("a test that runs the new command", statePiece)
 	both.wants(EpicWorking, step, "Waiting on the reviewer: judge whether the correcting piece "+statePiece)
+}
+
+// A correcting piece judged outside the epic is a question about scope for the
+// Lead Product Manager. Once she retires it, nothing asks that question any more
+// and no pass of hers is woken for it: the correction is owed again, for the
+// evidence the check asked for, and the development manager writes another piece
+// in place of the one closed.
+func TestARetiredCorrectingPieceAsksNoQuestionAboutScope(t *testing.T) {
+	t.Parallel()
+	const question = "report-0123456789abcdef0123456789abcdef"
+	b := newStateBench(t)
+	b.landed(stateOne, stateTwo)
+	b.check(epicprogress.FoundCannotTell, hours(2))
+	answered := hours(3)
+	b.entry.Checks[0].Asked = &epicprogress.Asked{Report: question, At: hours(3), Answered: &answered}
+	b.owe("a note saying what the lost-merge sweep does", statePiece)
+	from := epicprogress.FromCheck(b.entry.Checks[0].ID)
+	b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: from, Judgment: "j", At: hours(4), Question: question,
+		Outcome: &epicprogress.Outcome{Answer: epicprogress.AnswerOutside, Why: "it asks for more", At: hours(4)}}}
+	productManagerEvents := func() []string {
+		t.Helper()
+		standing := b.standing()
+		var says []string
+		for _, event := range EpicWakeEvents(standing.Epics, standing.Epics.record, standing.Epics.view, nil, nil) {
+			if event.Role == domain.RoleProductManager {
+				says = append(says, event.Says)
+			}
+		}
+		return says
+	}
+	b.wants(EpicWorking, "Waiting on the Lead Product Manager: Title "+statePiece+" ("+statePiece+"), made from "+from+" of the whole epic, is a question about scope")
+	if says := productManagerEvents(); len(says) == 0 {
+		t.Fatal("the question about scope of an open piece wakes no pass of the Lead Product Manager")
+	}
+
+	for name, retire := range map[string]func(*stateBench){
+		"closed":            func(b *stateBench) { b.status(statePiece, "closed") },
+		"gone from tracker": func(b *stateBench) { delete(b.items, statePiece) },
+	} {
+		retired := *b
+		retired.items = maps.Clone(b.items)
+		retire(&retired)
+		standing := retired.wants(EpicWorking, "Waiting on the development manager: write the piece that corrects the check "+b.entry.Checks[0].ID+
+			" of the whole epic, naming that check, in place of "+statePiece+", which was closed before it joined: a note saying what the lost-merge sweep does")
+		if rendered := standing.render(); strings.Contains(rendered, "question about scope") || strings.Contains(rendered, "Lead Product Manager") {
+			t.Errorf("%s: a retired piece is still a question about scope:\n%s", name, rendered)
+		}
+		read := retired.standing()
+		for _, event := range EpicWakeEvents(read.Epics, read.Epics.record, read.Epics.view, nil, nil) {
+			if event.Role == domain.RoleProductManager {
+				t.Errorf("%s: a retired piece wakes the Lead Product Manager: %s", name, event.Says)
+			}
+		}
+	}
 }

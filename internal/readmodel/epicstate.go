@@ -677,7 +677,7 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		allDone = false
 		standing.Waits = append(standing.Waits, waits...)
 	}
-	if waits := commentsOwed(entry); len(waits) > 0 {
+	if waits := commentsOwed(entry, s.closedOrGone); len(waits) > 0 {
 		allDone = false
 		standing.Waits = append(standing.Waits, waits...)
 	}
@@ -1083,7 +1083,7 @@ func (s *epicStandings) checkOwed(epic epicscope.Epic, entry epicprogress.Entry,
 		return nil
 	}
 	waits := personsSteps(*last)
-	if rest := checkRest(epic, entry, *last); rest != nil {
+	if rest := s.checkRest(epic, entry, *last); rest != nil {
 		waits = append(waits, *rest)
 	}
 	return waits
@@ -1123,10 +1123,10 @@ func (s *epicStandings) lastCheck(epic epicscope.Epic, entry epicprogress.Entry,
 
 // checkRest is what a check that did not pass owes besides the steps reserved for
 // a person, and nil where it owes nothing else.
-func checkRest(epic epicscope.Epic, entry epicprogress.Entry, last epicprogress.Check) *EpicWait {
+func (s *epicStandings) checkRest(epic epicscope.Epic, entry epicprogress.Entry, last epicprogress.Check) *EpicWait {
 	switch {
 	case last.Owed != nil:
-		return correctionOwed(entry, last)
+		return correctionOwed(entry, last, s.closedOrGone)
 	case last.Found == epicprogress.FoundNotMet && entry.Rounds(epic) <= epicprogress.MaxRounds:
 		return &EpicWait{Owner: MoverDevelopmentManager, Says: "write the piece that corrects what the check of the whole epic found missing"}
 	case last.Found == epicprogress.FoundNotMet:
@@ -1174,9 +1174,16 @@ func evidenceAsked(check epicprogress.Check) *EpicWait {
 
 // correctionOwed is who owes the next step of the correction a check owes: the
 // development manager writes the piece, a reviewer session judges whether it
-// joins, and a piece judged anything but inside is a question about scope.
-func correctionOwed(entry epicprogress.Entry, check epicprogress.Check) *EpicWait {
+// joins, and a piece judged anything but inside is a question about scope. A
+// piece closed, or gone from the tracker, before it joined asks nothing more
+// (piecesAsked), so the correction is owed again, for the evidence the check
+// asked for, and the development manager writes another piece in its place
+// (epicprogress.Store.Correcting).
+func correctionOwed(entry epicprogress.Entry, check epicprogress.Check, ended func(string) bool) *EpicWait {
 	owed := check.Owed
+	if owed.Piece != "" && !entry.Has(owed.Piece) && ended(owed.Piece) {
+		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check, in place of %s, which was closed before it joined: %s", check.ID, owed.Piece, owed.Missing)}
+	}
 	if owed.Piece == "" {
 		return &EpicWait{Owner: MoverDevelopmentManager, Says: fmt.Sprintf("write the piece that corrects the check %s of the whole epic, naming that check: %s", check.ID, owed.Missing)}
 	}
@@ -1704,13 +1711,18 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 // commentsOwed is who owes the next step of each correction a review comment on a
 // member's merged pull request owes, until its piece joins: the development
 // manager writes the piece, a reviewer session judges whether it joins, and a
-// piece judged anything but inside is a question about scope.
-func commentsOwed(entry epicprogress.Entry) []EpicWait {
+// piece judged anything but inside is a question about scope. A piece closed
+// before it joined owes the piece again, as for a check (correctionOwed).
+func commentsOwed(entry epicprogress.Entry, ended func(string) bool) []EpicWait {
 	var waits []EpicWait
 	for _, comment := range entry.Comments {
 		owed := comment.Owed
 		switch {
 		case owed == nil || owed.Piece != "" && entry.Has(owed.Piece):
+		case owed.Piece != "" && ended(owed.Piece):
+			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverDevelopmentManager, Says: fmt.Sprintf(
+				"write the piece that answers the review comment %s on merged pull request #%d of %s, naming that comment, in place of %s, which was closed before it joined: %s",
+				comment.ID, comment.PullRequest, comment.Member, owed.Piece, singleLine(owed.Missing, maxEpicReasonBytes))})
 		case owed.Piece == "":
 			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverDevelopmentManager, Says: fmt.Sprintf(
 				"write the piece that answers the review comment %s on merged pull request #%d of %s, naming that comment: %s",
