@@ -29,6 +29,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 // HarnessActing marks a recovery request the harness made on its own while the
@@ -256,7 +258,11 @@ func harnessContinuesWithin(runs []State, now time.Time) int {
 //     SharedFailureWindow;
 //   - at most one act of its own on any stop, where the continues the harness
 //     already makes after a silent session or a check's time limit count as
-//     that one act;
+//     that one act. A wait that keeps the stop listed changes nothing about the
+//     run, so it is not that act: a stop the harness could continue whose cause
+//     has not cleared gets the wait at once, and the continue still follows if
+//     the cause clears while she is unavailable. A second wait on a stop
+//     already kept listed is not recorded;
 //   - no second automatic continue after the same failure, and no continue past
 //     PerHour continues in the hour across the product: either gets a wait that
 //     keeps the stop listed instead.
@@ -272,10 +278,16 @@ func ChooseHarnessAct(in HarnessActInputs) HarnessActChoice {
 	if items := itemsSharing(stop, in.ProductRuns, in.Now); len(items) >= SharedFailureItems {
 		return HarnessActChoice{Says: fmt.Sprintf("the same failure is shown on %d items in the last %s (%s), so it is one problem and the harness takes no act on it", len(items), SharedFailureWindow, strings.Join(items, ", "))}
 	}
+	held := false
 	for _, act := range HarnessActsOn([]State{run}) {
-		if act.Stop.Attempt == stop.Attempt && act.Stop.StoppedAt.Equal(stop.StoppedAt) {
-			return HarnessActChoice{Says: fmt.Sprintf("the harness already took its one act on this stop of run %s (%s)", run.RunID, act.Request.Action)}
+		if act.Stop.Attempt != stop.Attempt || !act.Stop.StoppedAt.Equal(stop.StoppedAt) {
+			continue
 		}
+		if act.Request.Action == RecoverHold {
+			held = true
+			continue
+		}
+		return HarnessActChoice{Says: fmt.Sprintf("the harness already took its one act on this stop of run %s (%s)", run.RunID, act.Request.Action)}
 	}
 	var earlier []ActOnStop
 	for _, act := range ActsOnStops(in.ItemRuns, in.Claims) {
@@ -288,6 +300,9 @@ func ChooseHarnessAct(in HarnessActInputs) HarnessActChoice {
 		earlier = append(earlier, act)
 	}
 	keep := func(why string) HarnessActChoice {
+		if held {
+			return HarnessActChoice{Says: why + "; the wait owned by the development manager the harness already recorded keeps the stop on her list"}
+		}
 		return HarnessActChoice{Act: HarnessKeepListed, Says: why + "; a wait owned by the development manager keeps the stop on her list"}
 	}
 	if in.FinishMergeAccepted {
@@ -345,4 +360,53 @@ func (u RecordHarnessVerified) apply(state *State) (bool, error) {
 		return true, nil
 	}
 	return false, fmt.Errorf("run %s records no request %s", state.RunID, u.RequestID)
+}
+
+// HarnessContinueOutstanding is the harness's own continue of this ended run
+// that the work session has still to take up, and whether there is one: the
+// run has ended, its record asks to be continued by a request the harness made
+// on its own, that request was applied, and the run is still one the harness
+// continues (HarnessContinuable) at a step the pipeline takes a run up at, with
+// the branch, worktree and developer session it is continued in. The work
+// session takes it up as it takes up a run whose AI session went silent
+// (internal/orchestrator's stallcontinue.go).
+func (s State) HarnessContinueOutstanding() (RecoveryRequest, bool) {
+	if !s.Status.Terminal() || !s.RecoveryContinuationOutstanding(RecoverContinue) {
+		return RecoveryRequest{}, false
+	}
+	request, found := s.RecoveryRequest(s.RecoveryContinuation.RequestID)
+	if !found || request.Harness == nil || request.Outcome != RecoveryApplied || HarnessContinuable(s) != "" {
+		return RecoveryRequest{}, false
+	}
+	switch s.Phase {
+	case PhaseDeveloping, PhaseChecking, PhaseReviewing:
+	default:
+		return RecoveryRequest{}, false
+	}
+	if s.WorktreePath == "" || s.Branch == "" || s.BaseCommit == "" || s.TargetBranch == "" || s.WorktreeRemoved || s.BranchRemoved ||
+		strings.TrimSpace(s.ProviderSessionID) == "" {
+		return RecoveryRequest{}, false
+	}
+	return request, true
+}
+
+// LastCompletedPassEnd is when the role's latest completed pass ended, or the
+// zero time where none has. A firing skipped because nothing had changed is not
+// a completed pass, and neither is one that ended without completing, as the
+// reading of whether a role is unavailable counts them.
+func LastCompletedPassEnd(passes []Sweep, role domain.AgentRole) time.Time {
+	var end time.Time
+	for _, pass := range passes {
+		if pass.Role != role || pass.IsSkip() || pass.Unfinished() {
+			continue
+		}
+		ended := pass.EndedAt
+		if ended.IsZero() {
+			ended = pass.StartedAt
+		}
+		if ended.After(end) {
+			end = ended
+		}
+	}
+	return end
 }

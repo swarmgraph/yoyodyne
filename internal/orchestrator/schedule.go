@@ -1459,6 +1459,9 @@ type Schedule struct {
 	// same account is on the item's own triage record and on the docket entry the
 	// development manager reads, which is where it survives the session.
 	CarryOutProblem string `json:"carry_out_problem,omitempty"`
+	// HarnessActs is every act the harness took on its own on a stop while the
+	// development manager was unavailable, on this pull (harnessacts.go).
+	HarnessActs []HarnessActTaken `json:"harness_acts,omitempty"`
 	// CarryOutReadProblem names a reading of the recorded decisions that failed,
 	// which is a different fact from a gate refusing one and is kept apart from it
 	// for that reason. A pass can read part of the record, fire what it could read,
@@ -3601,6 +3604,10 @@ pulling:
 		// own thread: it is one merge request rather than a run, so it takes no slot
 		// and leaves nothing to wait out.
 		s.carryOutNotes(ctx, &schedule, pull)
+		// The harness's own acts on stops while the development manager is
+		// unavailable, before the decisions are fired, so a continue it asks for
+		// is offered to a free slot on this same pull.
+		s.carryOutHarnessActs(ctx, &schedule, pull)
 		s.carryOutClaimGiveBacks(ctx, &schedule, pull)
 		s.carryOutRearms(ctx, &schedule, pull, held)
 		//

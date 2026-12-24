@@ -109,7 +109,7 @@ func ActsOnStops(runs []State, claims []Rerun) []ActOnStop {
 	}
 	for _, run := range runs {
 		for _, continuation := range run.RepairContinuations {
-			if continuation.DispatchPending {
+			if continuation.DispatchPending || continuation.RecoveryRequest != "" {
 				continue
 			}
 			if continuation.ByHarness {

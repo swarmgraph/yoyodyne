@@ -139,7 +139,8 @@ func (c StallContinuer) Due(runID string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read run %s to see whether its stall is to be continued: %w", runID, err)
 	}
-	return state.HarnessContinuesStall(), nil
+	_, asked := state.HarnessContinueOutstanding()
+	return state.HarnessContinuesStall() || asked, nil
 }
 
 // Continue continues one first silent-stream stall, at the phase it stalled in.
@@ -174,7 +175,12 @@ func (c StallContinuer) Continue(ctx context.Context, request StallContinueReque
 	// written with the continuation, as a repair's is (RepairContinuer.Continue).
 	restored := c.Backends.restoreSession(c.Events, &prior)
 	restoredModel := c.Backends.restoreModel(&prior)
-	if !prior.HarnessContinuesStall() {
+	// The other shape this carries on: the harness's own run.recover continue
+	// of an ended run whose stop was outside the work, asked while the
+	// development manager was unavailable, which is carried out the way a
+	// silent session's continuation is (runstate.HarnessContinueOutstanding).
+	asked, byRequest := prior.HarnessContinueOutstanding()
+	if !byRequest && !prior.HarnessContinuesStall() {
 		return result, fmt.Errorf("%w: %s", ErrNotHarnessContinuedStall, nonEmpty(prior.StallStopSays(), fmt.Sprintf("run %s did not end on a silent-stream stall the sweep settled", prior.RunID)))
 	}
 	if owner := strings.TrimSpace(prior.WorkItemID); owner != entry.WorkItemID {
@@ -234,6 +240,9 @@ func (c StallContinuer) Continue(ctx context.Context, request StallContinueReque
 	}
 
 	result.Reason = stallContinueReason(prior, result.ResumesAt)
+	if byRequest {
+		result.Reason = harnessRequestContinueReason(prior, asked, result.ResumesAt)
+	}
 	if restored != "" {
 		result.Reason = restoredSessionSays(restored) + " " + result.Reason
 	}
@@ -255,7 +264,7 @@ func (c StallContinuer) Continue(ctx context.Context, request StallContinueReque
 	if err := checkoutReadyToTakeUp(ctx, c.Checkout, prior.RunID); err != nil {
 		return result, err
 	}
-	if err := c.Runs.ReserveLive(withPairs(ctx, c.SlotPairs), continuedAfterStall(prior, result.Reason, c.now()), c.Capacity); err != nil {
+	if err := c.Runs.ReserveLive(withPairs(ctx, c.SlotPairs), continuedAfterStall(prior, result.Reason, asked.ID, c.now()), c.Capacity); err != nil {
 		if capacity, taken := slotTakenMeanwhile(err); taken {
 			result.CapacityFull = &capacity
 			result.RecordProblem = noteSlotTaken(ctx, c.Items, entry.WorkItemID, prior.RunID, capacity)
@@ -265,7 +274,7 @@ func (c StallContinuer) Continue(ctx context.Context, request StallContinueReque
 	}
 	carryOutBegun(ctx)
 	result.Continued = true
-	if err := c.closeEntry(entry, result.Reason); err != nil {
+	if err := c.closeEntry(entry, result.Reason, byRequest); err != nil {
 		result.RecordProblem = fmt.Sprintf("the docket entry for this stoppage could not be closed, so it still reads as a stoppage although the run is going again: %v", err)
 	}
 	// Given up before the run is continued, because continuing it is the
@@ -282,7 +291,11 @@ func (c StallContinuer) Continue(ctx context.Context, request StallContinueReque
 // nothing, so no attempt, round, or grant is counted; it is what the pipeline
 // adopts the run on, as it adopts a stall the development manager decided a
 // repair of, and what bounds the harness to one continuation for the run.
-func continuedAfterStall(prior runstate.State, reason string, now time.Time) runstate.State {
+//
+// A continuation carrying out the harness's own run.recover continue names
+// that request, and takes the request up in the same save, so the work session
+// never takes it up twice.
+func continuedAfterStall(prior runstate.State, reason, requestID string, now time.Time) runstate.State {
 	continued := prior
 	continued.RepairContinuations = append(append([]runstate.RepairContinuation{}, prior.RepairContinuations...),
 		runstate.RepairContinuation{
@@ -291,7 +304,11 @@ func continuedAfterStall(prior runstate.State, reason string, now time.Time) run
 			SupersededBlocker: prior.Blocker,
 			Stall:             true,
 			ByHarness:         true,
+			RecoveryRequest:   requestID,
 		})
+	if requestID != "" {
+		continued.TakeUpRecoveryContinuation(runstate.RecoverContinue, now)
+	}
 	continued.Blocker = ""
 	continued.Failure = ""
 	// The stop reason goes with the failure, as a repair's continuation clears
@@ -312,7 +329,17 @@ func continuedAfterStall(prior runstate.State, reason string, now time.Time) run
 func (c StallContinuer) refuse(ctx context.Context, result StallContinueResult, prior runstate.State, cause error) (StallContinueResult, error) {
 	result.Refused = runstate.RecordFailure(cause.Error())
 	refused := prior
-	refused.StallContinuationRefused = result.Refused
+	// A refusal of the harness's own run.recover continue is written onto that
+	// request, so it is not asked again and the stop stays on her list; the
+	// harness's continuation of a later silent session is left as it was.
+	if _, byRequest := prior.HarnessContinueOutstanding(); byRequest {
+		at := c.now()
+		asked := *prior.RecoveryContinuation
+		asked.Refused, asked.RefusedAt = result.Refused, &at
+		refused.RecoveryContinuation = &asked
+	} else {
+		refused.StallContinuationRefused = result.Refused
+	}
 	refused.UpdatedAt = c.now()
 	var problems []string
 	if err := c.Runs.Save(refused); err != nil {
@@ -332,7 +359,11 @@ func (c StallContinuer) refuse(ctx context.Context, result StallContinueResult, 
 
 // closeEntry takes the stoppage off the docket in the harness's own name, for a
 // run that is going again.
-func (c StallContinuer) closeEntry(entry triage.Entry, reason string) error {
+func (c StallContinuer) closeEntry(entry triage.Entry, reason string, byRequest bool) error {
+	decidedBy := "the harness, continuing a run whose AI session it stopped for going silent or running out of its total budget"
+	if byRequest {
+		decidedBy = "the harness, continuing on its own a run whose stop was outside the work once its cause cleared, while the development manager was unavailable"
+	}
 	_, err := c.Docket.Close(triage.Closure{
 		SchemaVersion: triage.ClosureSchemaVersion,
 		Key:           entry.Key,
@@ -341,7 +372,7 @@ func (c StallContinuer) closeEntry(entry triage.Entry, reason string) error {
 		WorkItemID:    entry.WorkItemID,
 		Decision:      continuedStallDocketDecision,
 		Reason:        singleLine(reason, triage.MaxMessageBytes),
-		DecidedBy:     "the harness, continuing a run whose AI session it stopped for going silent or running out of its total budget",
+		DecidedBy:     decidedBy,
 		ClosedAt:      c.now(),
 	})
 	return err
@@ -361,6 +392,15 @@ func stallContinueReason(prior runstate.State, resumesAt runstate.Phase) string 
 	return singleLine(fmt.Sprintf(
 		"Continued after a stall: the AI session running run %s %s, so the harness stopped it and the sweep settled it; the cause was outside the work and nothing was judged, so the harness continued the run itself %s, in the same worktree, with no decision asked of anybody (continuation %d of %d). No review round, repair attempt, repair grant, or re-run was spent on it; if it is stopped this way again, it is docketed for the development manager.%s",
 		prior.RunID, prior.HarnessStopSays(), where, prior.HarnessStallContinuations()+1, runstate.MaxHarnessStallContinuations, readopted), runstate.MaxSelectionReasonBytes)
+}
+
+// harnessRequestContinueReason is what the run and the item record as why the
+// run is going again when the harness carries out its own run.recover continue.
+func harnessRequestContinueReason(prior runstate.State, asked runstate.RecoveryRequest, resumesAt runstate.Phase) string {
+	stop, _ := prior.LatestStop()
+	return singleLine(fmt.Sprintf(
+		"Continued by the harness: run %s stopped for %s, outside the work, and its cause has cleared; %s, so the harness continued the run itself at its %s step, in the same worktree and developer session, with its change (request %s). No review round, repair attempt, repair grant, or re-run was spent on it, and the act is listed to the development manager at the start of her next completed pass.",
+		prior.RunID, stop.Reason, asked.Harness.Says(), resumesAt, asked.ID), runstate.MaxSelectionReasonBytes)
 }
 
 func (c StallContinuer) validate() error {
