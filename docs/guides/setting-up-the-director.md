@@ -34,7 +34,7 @@ Follow the steps in order. Each one ends with a command that tells you whether i
 
 ## 1. Get a build that has the director
 
-No release carries the director yet. The install script and the release downloads in the [readme](../../README.md#install) give a build without it, so until a release does, build `yoyo` from source. Once a release carries it, the install script is enough and you can skip to step 2.
+v0.9.0 is the first release that carries the director ([its notes](../releases/v0.9.0.md)). Once its release page is published, the install script in the [readme](../../README.md#install) gives v0.9.0 or newer: install with it, check with the two commands at the end of this step, and go on to step 2. A release before v0.9.0 has no director, so until v0.9.0's page is published, or if `yoyo director help` prints no director commands, build `yoyo` from source as below.
 
 What a new Mac needs first:
 
