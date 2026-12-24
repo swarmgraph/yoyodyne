@@ -3,8 +3,10 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -134,6 +136,93 @@ func TestAMemberIsGivenWithItsChangeItsReviewAndItsSessions(t *testing.T) {
 	merged.PullRequest, merged.ReviewBaseCommit, merged.ReviewHeadCommit = nil, "base3", "head3"
 	if member, handed := memberOf("yoyodyne-ep.1", "", []runstate.State{merged}); handed || member.Change != "head3" {
 		t.Fatalf("merged by hand: %+v, handed %t", member, handed)
+	}
+}
+
+// A check begun on a commit older than a member's landed change, while the epic
+// looked done before that member landed, is not resumed there: a new check reads
+// the target branch, which holds the change. One begun on a commit that holds
+// every member's change is resumed as it was.
+func TestACheckBegunBeforeAMembersChangeLandedReadsTheTargetAgain(t *testing.T) {
+	t.Parallel()
+	repository := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", repository}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "--quiet", "--initial-branch=main")
+	git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "before the member landed")
+	older := git("rev-parse", "HEAD")
+	git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "the member's change")
+	landed := git("rev-parse", "HEAD")
+	if err := os.MkdirAll(filepath.Join(repository, ".beads"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repository, ".beads", "issues.jsonl"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 21, 23, 45, 0, 0, time.UTC)
+	started, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", From: "terminal", Description: "Do it.", Members: []string{"yoyodyne-ep.1"}}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := runstate.NewStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := recordedRun(t, store, runstate.StatusSucceeded, "yoyodyne-ep.1", at.Add(time.Hour))
+	run.ReviewDecision, run.ReviewSummary = runstate.ReviewApprove, "it does it"
+	// An approved head brought onto the target branch, read as the member's change.
+	run.ReviewBaseCommit, run.ReviewHeadCommit = older, landed
+	saveRun(t, store, run)
+	if !run.Discharges() {
+		t.Fatal("the fixture run does not discharge its item")
+	}
+	progress, err := epicprogress.Open(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	naming := epicprogress.Of(started.Epic)
+	begin := func(id, commit string) {
+		t.Helper()
+		// The checks are reserved and the harness stopped before they gave a result.
+		_, err := progress.CallWhileOpen(naming, epicprogress.ChecksRun(id, commit), "the project's checks on commit "+commit,
+			func() (string, epicprogress.Looked, error) { return "", epicprogress.NotSent, nil },
+			func() (string, error) { return "", epiccheck.ErrChecksStopped })
+		if !errors.Is(err, epiccheck.ErrChecksStopped) {
+			t.Fatalf("begin the check: %v", err)
+		}
+	}
+	cfg := config.Config{}
+	cfg.Product.ID = "yoyodyne"
+	checks := epicChecks{components{config: cfg, repository: repository, stateRoot: root, store: store}, execution.OSProcessRunner{}, nil}
+
+	begin("review-old", older)
+	given, id, err := checks.given(context.Background(), started.Epic, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id == "review-old" || !slices.Equal(given.Commits, []string{landed}) {
+		t.Fatalf("resumed check %s reading %v, want a new check reading %s", id, given.Commits, landed)
+	}
+
+	begin("review-new", landed)
+	given, id, err = checks.given(context.Background(), started.Epic, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id != "review-new" || !slices.Equal(given.Commits, []string{landed}) {
+		t.Fatalf("check %s reading %v, want review-new resumed on %s", id, given.Commits, landed)
 	}
 }
 

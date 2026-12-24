@@ -16,6 +16,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const (
@@ -78,8 +79,82 @@ func checkerAt(t *testing.T, root string, answer string) *checker {
 			c.sent++
 			return answer, nil
 		},
+		Holds: func(context.Context, string, string) (bool, error) { return true, nil },
 	}
 	return c
+}
+
+// A check handed a commit older than one member's landed change judges nothing:
+// it runs no checks, reserves nothing and sends nothing, and says which member's
+// change the commit lacks. Handed the commit that holds it, the same check is made.
+func TestACheckOfACommitLackingAMembersChangeJudgesNothing(t *testing.T) {
+	t.Parallel()
+	const (
+		older  = "efe9e3bfadcc"
+		landed = "1aaa81272aaa"
+	)
+	root := t.TempDir()
+	naming := named(t, root)
+	c := checkerAt(t, root, answering(met, takenOut))
+	ran := 0
+	c.Commands = []string{"make test"}
+	c.RunChecks = func(context.Context, string, []string) ([]runstate.MainCheckResult, error) {
+		ran++
+		return []runstate.MainCheckResult{{Command: "make test", Outcome: runstate.MainCheckPassed}}, nil
+	}
+	// The newer commit holds both members' changes; the older holds only the first.
+	c.Holds = func(_ context.Context, change, head string) (bool, error) {
+		return head == landed || change == commit, nil
+	}
+	given := givenAt(t, root)
+	given.Members = append(given.Members, Member{WorkItemID: "yoyodyne-ep.3", Title: "the third thing", Change: landed, Review: "approve: it does the third thing"})
+	given.Members = append(given.Members, Member{WorkItemID: "yoyodyne-ep.4", Title: "done with no change", Review: "approve"})
+	given.Commits = []string{older}
+	_, decision, err := c.Check(context.Background(), naming, "check-1", given)
+	if !errors.Is(err, ErrChangesMissing) || !decision.MayStart() {
+		t.Fatalf("error %v, decision %+v, want the missing change named", err, decision)
+	}
+	for _, want := range []string{"commit " + older + " does not hold the landed change of yoyodyne-ep.3, commit " + landed} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q does not say %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), member) || strings.Contains(err.Error(), "yoyodyne-ep.4") {
+		t.Fatalf("error %q names a member whose change the commit holds, or one with no change", err)
+	}
+	entry := entryOf(t, root, naming)
+	if c.sent != 0 || c.looked != 0 || ran != 0 || len(entry.Reservations)+len(entry.Checks) != 0 {
+		t.Fatalf("sent %d, looked up %d, checks run %d, kept %+v", c.sent, c.looked, ran, entry)
+	}
+	if _, underway := entry.CheckUnderway(); underway {
+		t.Fatal("a check not made is left under way")
+	}
+	given.Commits = []string{landed}
+	check, _, err := c.Check(context.Background(), naming, "check-1", given)
+	if err != nil || c.sent != 1 || ran != 1 || check.Commit != landed {
+		t.Fatalf("on the commit holding every change: %v, sent %d, checks run %d, check %+v", err, c.sent, ran, check)
+	}
+}
+
+// Where nothing can tell whether the commit holds a member's change, the check
+// is not made; where changes were handed over, each head read is a member's own
+// and nothing is asked.
+func TestAbsentNeedsSomethingToAskUnlessChangesWereHandedOver(t *testing.T) {
+	t.Parallel()
+	given := Given{Members: []Member{{WorkItemID: member, Change: commit}}, Commits: []string{"later"}}
+	if _, err := Absent(context.Background(), nil, given); err == nil {
+		t.Fatal("nothing to ask confirmed the commit")
+	}
+	given.HandedOver = true
+	if missing, err := Absent(context.Background(), nil, given); err != nil || len(missing) != 0 {
+		t.Fatalf("handed over: %+v, %v", missing, err)
+	}
+	given.HandedOver = false
+	given.Members[0].Delivered = &Delivered{By: "yoyodyne-other", Commit: "tied"}
+	missing, err := Absent(context.Background(), func(_ context.Context, change, _ string) (bool, error) { return change == commit, nil }, given)
+	if err != nil || len(missing) != 1 || missing[0].Change != "tied" {
+		t.Fatalf("a tied member is read by the tied item's change: %+v, %v", missing, err)
+	}
 }
 
 func answering(findings ...epicprogress.Finding) string {
