@@ -277,8 +277,9 @@ execution:
   # the development manager applies them here through a reviewed change.
   # docs/guides/configuration/where-checks-run.md, "How many of a heavy check
   # may run at once".
+  heavy_checks_total: 3
   heavy_checks:
-    make race: 1
+    make race: 2
     # make race-macos does not count under make race (a name matches only
     # where a space follows it), so it is named with one place of its own.
     make race-macos: 1
