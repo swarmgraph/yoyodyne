@@ -87,17 +87,30 @@ func TestTheHarnessFinishesOnlyAMergeWhoseCommitIsOnTheTarget(t *testing.T) {
 	}
 }
 
-// At most one act of its own on a stop: one already recorded through
+// At most one act of its own on a stop: a continue already recorded through
 // run.recover, or the harness's own continue after a silent session answering
-// the same stop, leaves no act.
+// the same stop, leaves no act. A hold that keeps the stop listed is not that
+// act: once the cause clears the continue still follows, and while it has not
+// cleared no second hold is recorded.
 func TestTheHarnessTakesAtMostOneActOnAStop(t *testing.T) {
 	t.Parallel()
 	stoppedAt := harnessNow.Add(-time.Hour)
 	held := endedOutside("run-h", "yoyodyne-h", stoppedAt)
 	held.RecoveryRequests = []RecoveryRequest{{ID: "harness-hold", Action: RecoverHold, Outcome: RecoveryApplied, RequestedAt: stoppedAt.Add(time.Minute),
 		Harness: &HarnessActing{Since: stoppedAt}}}
-	if got := ChooseHarnessAct(harnessInputs(held)); got.Act != HarnessNoAct || !strings.Contains(got.Says, "one act") {
-		t.Fatalf("ChooseHarnessAct(after its hold) = %+v, want no second act", got)
+	if got := ChooseHarnessAct(harnessInputs(held)); got.Act != HarnessContinue {
+		t.Fatalf("ChooseHarnessAct(after its hold, cause cleared) = %+v, want the continue", got)
+	}
+	uncleared := harnessInputs(held)
+	uncleared.CauseCleared = false
+	if got := ChooseHarnessAct(uncleared); got.Act != HarnessNoAct || !strings.Contains(got.Says, "already recorded") {
+		t.Fatalf("ChooseHarnessAct(after its hold, cause standing) = %+v, want no second hold", got)
+	}
+	continued := endedOutside("run-c", "yoyodyne-c", stoppedAt)
+	continued.RecoveryRequests = []RecoveryRequest{{ID: "harness-continue", Action: RecoverContinue, Outcome: RecoveryApplied, RequestedAt: stoppedAt.Add(time.Minute),
+		Harness: &HarnessActing{Since: stoppedAt}}}
+	if got := ChooseHarnessAct(harnessInputs(continued)); got.Act != HarnessNoAct || !strings.Contains(got.Says, "one act") {
+		t.Fatalf("ChooseHarnessAct(after its continue) = %+v, want no second act", got)
 	}
 	stalled := endedOutside("run-s", "yoyodyne-s", stoppedAt)
 	stalled.RepairContinuations = []RepairContinuation{{ContinuedAt: stoppedAt.Add(time.Minute), Stall: true, ByHarness: true}}

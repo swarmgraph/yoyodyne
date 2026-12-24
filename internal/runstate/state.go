@@ -3727,6 +3727,13 @@ type RepairContinuation struct {
 	// MaxHarnessStallContinuations times for one run. It spends no grant, so it
 	// records none, and it is always a stall.
 	ByHarness bool `json:"by_harness,omitempty"`
+	// RecoveryRequest names the request of the harness's own, made through
+	// run.recover while the development manager was unavailable, that this
+	// continuation carries out (HarnessContinueOutstanding). That request is
+	// already counted as the harness's one act on the stop, so this
+	// continuation is not counted again (ActsOnStops). Empty on a continuation
+	// of a silent session.
+	RecoveryRequest string `json:"recovery_request,omitempty"`
 	// FreshSession says this decided repair starts a fresh developer session on
 	// the preserved change, because the run recorded none to re-enter, and is why
 	// it recorded none. Empty on every continuation that re-enters a session. It
@@ -3755,6 +3762,9 @@ func (c RepairContinuation) Validate() error {
 	}
 	if c.FreshSession != "" && (c.Stall || c.CheckStage || c.ByHarness) {
 		problems = append(problems, errors.New("a fresh developer session belongs to a decided repair handed back to a developer, not to a stall, a check-stage continuation, or a harness grant"))
+	}
+	if c.RecoveryRequest != "" && (!c.ByHarness || !ValidRecoveryRequestID(c.RecoveryRequest)) {
+		problems = append(problems, errors.New("recovery_request names a request of the harness's own by a plain identifier, on a continuation the harness made"))
 	}
 	if c.KeptChange != "" && (c.Stall || c.CheckStage || c.ByHarness) {
 		problems = append(problems, errors.New("a kept change handed back with its stop belongs to a decided repair, not to a stall, a check-stage continuation, or a harness grant"))

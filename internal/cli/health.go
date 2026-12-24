@@ -7,6 +7,7 @@ package cli
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/backend/adapters"
@@ -14,6 +15,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/health"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -51,8 +53,49 @@ func (p productHealth) Follow(id, cursor string) (health.Part, error) {
 }
 
 // Deliver is the observation a scheduled pass is handed.
+// The development manager's pass opens with the acts the harness took on its
+// own since her last completed pass (harnessActsSince).
 func (p productHealth) Deliver(ctx context.Context, role domain.AgentRole, agent string) (string, *runstate.SweepHealth) {
-	return p.observer().Deliver(ctx, health.Caller{Role: role, Agent: agent})
+	section, record := p.observer().Deliver(ctx, health.Caller{Role: role, Agent: agent})
+	if role == domain.RoleDevelopmentManager {
+		section = health.HarnessActsSection(p.harnessActsSince()) + section
+	}
+	return section, record
+}
+
+// harnessActListedFor bounds how far back the acts are read where she has
+// never completed a pass.
+const harnessActListedFor = 7 * 24 * time.Hour
+
+// harnessActsSince is the acts the harness took on its own since the
+// development manager's last completed pass. A record that cannot be read
+// lists nothing rather than holding up her pass.
+func (p productHealth) harnessActsSince() []runstate.HarnessActOnStop {
+	parts := p.parts
+	if parts.store == nil || parts.docket == nil || parts.stateRoot == "" {
+		return nil
+	}
+	sweeps, err := runstate.NewSweepStore(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	passes, _, err := sweeps.List()
+	if err != nil {
+		return nil
+	}
+	since := runstate.LastCompletedPassEnd(passes, domain.RoleDevelopmentManager)
+	if floor := time.Now().Add(-harnessActListedFor); since.Before(floor) {
+		since = floor
+	}
+	entries, err := parts.docket.List()
+	if err != nil {
+		return nil
+	}
+	runs, err := orchestrator.HarnessActRuns(parts.store, entries, since)
+	if err != nil {
+		return nil
+	}
+	return runstate.HarnessActsSince(runs, since)
 }
 
 // providerCommands is the command every configured agent's provider launches,

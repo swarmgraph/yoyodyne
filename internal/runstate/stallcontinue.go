@@ -88,11 +88,13 @@ func (s State) HarnessStopSays() string {
 }
 
 // HarnessStallContinuations is how many times the harness has continued this
-// run's stall itself, with nobody deciding it.
+// run's stall itself, with nobody deciding it. A continuation carrying out the
+// harness's own run.recover continue of an ended run is not a stall's and is
+// not counted (RepairContinuation.RecoveryRequest).
 func (s State) HarnessStallContinuations() int {
 	count := 0
 	for _, continuation := range s.RepairContinuations {
-		if continuation.ByHarness {
+		if continuation.ByHarness && continuation.RecoveryRequest == "" {
 			count++
 		}
 	}
