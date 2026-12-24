@@ -774,6 +774,13 @@ func (r Reconciler) settle(ctx context.Context, state runstate.State) (Reconcili
 			return result, err
 		}
 	}
+	// So is one the queue holds whose record never took the admission, because
+	// the write that would have named it failed or its process died first.
+	if r.MergeQueues != nil && admissionUnrecorded(state) {
+		if result, decided, err := r.adoptUnrecordedAdmission(ctx, state); decided {
+			return result, err
+		}
+	}
 	// A run waiting for its epic keeps everything it has, however long it waits,
 	// and is asked about before any other park its record carries.
 	if pausedForEpic(state) {
