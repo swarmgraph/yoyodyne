@@ -315,6 +315,14 @@ func (d TriageDecision) EscalatesToOperator() bool {
 	return d.Decision == TriageDecisionEscalate && d.EscalatedTo == ""
 }
 
+// EscalatesToLeadProductManager reports an escalate decision that handed the
+// entry to the Lead Product Manager. While it stands it holds the item, and her
+// answer on the item hands the stop back to the development manager
+// (orchestrator's Docketer.ReturnAnsweredEscalations).
+func (d TriageDecision) EscalatesToLeadProductManager() bool {
+	return d.Decision == TriageDecisionEscalate && d.EscalatedTo == domain.RoleProductManager
+}
+
 // Validate reports every contract violation in the decision at once.
 func (d TriageDecision) Validate() error {
 	var problems []error
