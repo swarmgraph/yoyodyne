@@ -704,6 +704,10 @@ var expresses = map[string]expression{
 		question: "none: a recurring task is the harness's own caller and holds read tools only by the design",
 		gap:      "no role is asked about; the read-only rule for a recurring task is the design's, and a capability for the harness's own calls would say nothing a bundle could change",
 	},
+	"config.role-key-write": {
+		question: "none yet: is the role the development manager, who decides every value a role may apply?",
+		gap:      "which keys a role may apply is a list held in Go (internal/config/roleapply.go) and who decides them is section 6 of docs/designs/portable-agent-configuration.md; no capability for applying a configuration value is declared, so the site names the role until the typed write's role action declares one",
+	},
 	"mcp.call-path": {
 		question: "none yet: is the tool on the list the caller was built with?",
 		gap:      "the list is resolved when the caller is built (mcp.caller-list), so the call path asks only whether a tool is on it; what holds the capability is that row's gap",
