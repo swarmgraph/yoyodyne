@@ -264,10 +264,14 @@ A creation or revision of one that the Lead Product Manager recorded as
 put to you: it is recorded as approved by her, naming her and that item, and
 lands through a reviewed run as a confirmed document does — left on its branch
 for you to merge where `approvals.integration` is not `automatic`, as every
-change there is. Any other creation or revision of one is put to you, however
+change there is. One she records as `intent: consistent` whose reason opens
+with no work item, where that is all that keeps it from being hers, is not put
+to you either: it goes back to her in the same reply, saying its reason must
+open with the work item that directed it, and nothing is recorded until she
+writes it again. Any other creation or revision of one is put to you, however
 those settings are set, and so is a new goals document or brief, or a revision
 of either that adds or removes a goal or was not approved as it stood before
-it, whatever it is marked.
+it, whatever it is marked and whatever its reason opens with.
 For the documents put to you, you are shown what would happen and the document itself,
 and asked about each one on its own, in order, with a count:
 

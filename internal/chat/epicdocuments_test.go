@@ -43,6 +43,9 @@ func epicTracker() *fakeTracker {
 func outsideWrite() artifact.Write {
 	write := landedWrite("rules", "# Rules")
 	write.Reason = "rules already given"
+	// Marked consistent, a reason naming no item would be handed back for that
+	// before the epics are asked (refuseUnnamedMarks), so it is left unmarked.
+	write.Intent = ""
 	return write
 }
 
