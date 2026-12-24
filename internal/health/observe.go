@@ -159,7 +159,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 			r.restricted[run] = true
 		}
 	}
-	o.readRuns(r)
+	o.readRuns(ctx, r)
 	o.readKeptCheckouts(r)
 	o.readUnendedDecisions(r)
 	standing := o.standing(ctx)
@@ -260,7 +260,7 @@ func newID(now time.Time) string {
 	return "health-" + now.UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(random[:])
 }
 
-func (o Observer) readRuns(r *reading) {
+func (o Observer) readRuns(ctx context.Context, r *reading) {
 	if o.Sources.Runs == nil {
 		r.source(SourceRuns, "nothing was wired to read the runs in flight")
 		return
@@ -271,6 +271,13 @@ func (o Observer) readRuns(r *reading) {
 		return
 	}
 	presence, asked := o.Sources.Runs.(readmodel.RunPresence)
+	// What ends a run with no process behind it turns on whether its item's
+	// status lets the run be taken up, so the remedy is told that status, as
+	// status's is (runstate.DeadRunRemedyFor).
+	statusOf := o.Sources.ItemStatuses(ctx)
+	remedy := func(state runstate.State) string {
+		return runstate.DeadRunRemedyFor(state, readmodel.DefaultDeadClaimThreshold, statusOf(state.WorkItemID))
+	}
 	var problems []string
 	if !asked {
 		problems = append(problems, "the run store cannot be asked whether a process is behind a run, so no run's worker could be established")
@@ -310,7 +317,7 @@ func (o Observer) readRuns(r *reading) {
 			}
 			anomaly.Says = fmt.Sprintf("run %s of %s is parked on %s", state.RunID, state.WorkItemID, wait.Kind)
 			anomaly.Owner = ownership.MoverHarness
-			anomaly.Needs = "released by " + wait.Release + "; " + runstate.DeadRunRemedy(state, readmodel.DefaultDeadClaimThreshold)
+			anomaly.Needs = "released by " + wait.Release + "; " + remedy(state)
 			r.add(anomaly)
 			continue
 		}
@@ -319,7 +326,7 @@ func (o Observer) readRuns(r *reading) {
 			anomaly.Classification, anomaly.Identity.Condition = ClassSlotReleased, "slot-released"
 			anomaly.Says = fmt.Sprintf("run %s of %s is %s at %s with no live worker. %s", state.RunID, state.WorkItemID, state.Status, state.Phase, release.Says)
 			anomaly.Owner = ownership.MoverDevelopmentManager
-			anomaly.Needs = runstate.DeadRunRemedy(state, readmodel.DefaultDeadClaimThreshold)
+			anomaly.Needs = remedy(state)
 			r.add(anomaly)
 			continue
 		}
@@ -345,7 +352,7 @@ func (o Observer) readRuns(r *reading) {
 			anomaly.Classification, anomaly.Identity.Condition = ClassWorkerless, "no-process"
 			anomaly.Says = fmt.Sprintf("run %s of %s is %s at %s and %s", state.RunID, state.WorkItemID, state.Status, state.Phase, found.Says)
 			anomaly.Owner = ownership.MoverDevelopmentManager
-			anomaly.Needs = runstate.DeadRunRemedy(state, readmodel.DefaultDeadClaimThreshold)
+			anomaly.Needs = remedy(state)
 			r.add(anomaly)
 		}
 	}

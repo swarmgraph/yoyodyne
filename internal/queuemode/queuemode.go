@@ -60,11 +60,15 @@ type Harness struct {
 // words, what the target's protection needs that neither queue supplies;
 // Mover is who can supply it, resolved by internal/ownership; Step is what
 // they would do. PersonOnly is set where the step is a repository setting.
+// ReadFailed is the error of a reading of the target's protection that did not
+// come back, where that is what the hold stands on rather than an answer the
+// forge gave (unreadTargetHold).
 type Hold struct {
 	Requirement string
 	Mover       ownership.Mover
 	Step        string
 	PersonOnly  *ownership.PersonOnlyRemedy
+	ReadFailed  error
 }
 
 // Selection is the mode chosen and the evidence it was chosen on, or a hold.
@@ -209,6 +213,7 @@ func unreadTargetHold(branch string, err error) *Hold {
 	hold := &Hold{
 		Requirement: oneline.Fold(fmt.Sprintf("The protection of %s could not be read, so whether the forge requires its own merge queue there is not known: %v", branch, err), maxExplanationBytes),
 		Step:        "let the harness read " + branch + "'s protection rules again; the hold lifts at the first reading that succeeds",
+		ReadFailed:  err,
 	}
 	if errors.Is(err, publish.ErrForgeAccessRefused) {
 		hold.PersonOnly = &ownership.PersonOnlyRemedy{
