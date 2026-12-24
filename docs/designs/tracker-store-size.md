@@ -8,22 +8,22 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
+checked_at: e5d41c84b494110a4b57a1fac30cb831065a0098
 built: partly built
 parent: tracker
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T20:02:48.076168Z
-    reason: 'bd 1.3.4 refuses server settings from .beads/.env (report from the doctor fix, yoyodyne-eb7qj), so condition 3 could no longer be held by a local setting. It is restated as: nothing writes the store beside the running server, held by the store''s lock (measured again on the bd in use), a check before every server start, and the harness''s settings carried only in bd''s environment.'
+    at: 2026-12-24T21:06:44.874433Z
+    reason: 'Condition 3 was restated on December 24 (revision on main at 7928a72c): bd 1.3.4 reads no server settings from .beads/.env, so no local setting is left. Build piece 9 still said the local setting is written, which the reviewer reported. It now says what condition 3 holds instead, and the reviewer''s checklist matches.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-24T20:02:48.076168Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6866, for document-6866.1 under the automatic approval policy
+    at: 2026-12-24T21:06:44.874433Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6887, for document-6887.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -220,10 +220,10 @@ Each is admitted under the work that gives reads of the harness's present state 
 6. The backup folder: deletion of copies older than 14 days except the newest, the ignore rule checked, the tracker's own setting set, and the stop and warning when something else is found.
 7. The measurement of server mode, first: on a copy of the live store, using the `dolt` 2.7.6 the operator installed on this machine on November 21, 2026, conditions 1, 2 and 3 are each checked as written above, and the figures and the outcome, adopted or not with the condition that failed, are recorded in the slow listings diagnosis, with the `dolt` and bd versions used. It changes nothing on the live factory.
 8. Only if piece 7 adopts server mode: the harness's setup installs `dolt` 2.7.6, pinned and checked by checksum, and `yoyo doctor` reports it missing or at another version.
-9. Only if piece 7 adopts server mode, after piece 8: the supervisor runs the server with the product's other parts; the tracker reader and writer connects through it and opens the store directly only while the server is known to be stopped; the local setting from condition 3 is written; the live rebuild stops and starts the server within its bound; doctor names outside processes holding the store's files; status and the dashboard say how the tracker is reached.
+9. Only if piece 7 adopts server mode, after piece 8: the supervisor runs the server with the product's other parts; the tracker reader and writer connects through it, passing the server settings in bd's environment, and opens the store directly only while the server is known to be stopped; no local setting is written, and the supervisor takes out of `.beads/.env` the lines it wrote there before; before each start or restart the supervisor checks for processes outside the harness holding the store's files and does not start the server while one does; the live rebuild stops and starts the server within its bound; doctor names outside processes holding the store's files; status and the dashboard say how the tracker is reached.
 10. Now, independent of pieces 7 to 9: the shared listings of open and ready items in the tracker reader and writer, cleared by any write it makes and never more than 30 seconds old, used by every caller of those listings, with claims and writes reading their item afresh. It widens piece 3.
 
-A reviewer can check each piece against this design alone: the comparison covers items, notes, dependencies, labels and comments; nothing lists work items to decide a rebuild is due; no rebuild runs when the rehearsal exceeds 60 seconds; the live store is never left missing; no step holds new starts or waits for runs in flight; server mode is never adopted without the figures for all four conditions recorded; the version setup installs and doctor checks is 2.7.6; no developer run is given the server's address or password; the store is never opened directly while the server might hold it; and no write is decided from a shared listing.
+A reviewer can check each piece against this design alone: the comparison covers items, notes, dependencies, labels and comments; nothing lists work items to decide a rebuild is due; no rebuild runs when the rehearsal exceeds 60 seconds; the live store is never left missing; no step holds new starts or waits for runs in flight; server mode is never adopted without the figures for all four conditions recorded; the version setup installs and doctor checks is 2.7.6; no developer run is given the server's address or password; nothing the harness writes puts server settings in `.beads/.env` or any other file; the server is never started while a process outside the harness holds the store's files; the store is never opened directly while the server might hold it; and no write is decided from a shared listing.
 
 ## Assumptions
 
