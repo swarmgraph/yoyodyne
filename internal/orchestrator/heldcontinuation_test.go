@@ -56,6 +56,31 @@ func TestAContinuedRunWhoseItemReadsOpenClaimsItAgain(t *testing.T) {
 	}
 }
 
+// A blocked item whose run wrote that blocker just before a restart stopped it
+// is the run's own, so the continuation claims it again.
+func TestAContinuedRunWhoseOwnBlockerFromBeforeARestartStandsClaimsItsItemAgain(t *testing.T) {
+	t.Parallel()
+	repository := pipelineRepository(t)
+	item := beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "blocked"}
+	tracker := &orchestratortest.Tracker{Item: item}
+	pipeline, _ := newPipeline(t, repository, tracker, &orchestratortest.Backend{}, []string{"exit 0"})
+	pipeline.Worktrees = readinessFailureWorktrees{WorktreeManager: pipeline.Worktrees, cause: errors.New("past the item's status")}
+	state := runstate.State{RunID: pipelineRunID, WorkItemID: item.ID, Branch: "yoyodyne/yoyodyne-task/run", Status: runstate.StatusRunning,
+		Phase: runstate.PhaseIntegrating, Blocker: "The merge queue is switched on, and this approved change is held.",
+		RedeployStop: &runstate.RedeployStop{Phase: runstate.PhaseIntegrating}}
+	_, err := pipeline.resumeRun(context.Background(), state, item, false, "", false, nil)
+	var refused EnvironmentRefusedError
+	if !errors.As(err, &refused) {
+		t.Fatalf("resumeRun() error = %v, want it past the item's status and stopped at the readiness check", err)
+	}
+	if !tracker.Claimed || tracker.Item.Status != "in_progress" {
+		t.Fatalf("claimed = %t, status = %q, want the item claimed again for the run whose blocker it was", tracker.Claimed, tracker.Item.Status)
+	}
+	if !strings.Contains(tracker.Notes, "blocked this item as it was ending") || !strings.Contains(tracker.Notes, "integrating step") {
+		t.Fatalf("notes = %q, want the item told why it was claimed again and from which step the run goes on", tracker.Notes)
+	}
+}
+
 func TestAContinuedRunWhoseItemIsClosedOrBlockedIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, status := range []string{"closed", "blocked"} {

@@ -357,6 +357,17 @@ protection requires GitHub's merge queue, or cannot be read:
   did not answer is the development manager's to watch;
 - the harness never changes a repository setting.
 
+A reading the run's own stop for a restart cut off — a move onto a new build,
+or the process carrying the run being asked to stop — is not a reading that
+failed, and holds nothing: the item is not blocked, no report is filed, and
+nothing is kept beside the queue. The run is stopped for the restart like any
+other, and the session that comes back takes it up, reads the protection again
+and admits the change on that reading. A run that had already blocked its item
+just before a restart stopped it, as builds before this one did on such a
+reading, has its item claimed again when it is taken up, whether by the session
+that comes back or by a continuation the development manager asked for, and
+until it is taken up it holds no developer slot.
+
 A watching session looks at the held changes every five minutes. At the first
 reading that finds the protection readable and the forge's queue not required,
 it resumes each held run at its promotion, in the order they were held — which

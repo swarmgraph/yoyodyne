@@ -2328,9 +2328,17 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		return Outcome{Retirement: retired.Retirement, RunID: retired.RunID, WorkItemID: retired.WorkItemID, Status: retired.Status, Phase: retired.Phase, Branch: retired.Branch, WorktreePath: retired.WorktreePath, Summary: retirementReason(retired)}, err
 	}
 	// The run holds its item, so an item that reads open is claimed again rather
-	// than refused; any other status but in progress is refused below.
+	// than refused, and so is one that reads blocked by the run's own blocker
+	// from before a restart stopped it; any other status but in progress is
+	// refused below.
+	ownBlock := item.Status == "blocked" && state.BlockedBeforeRestart()
 	if item, err = p.reclaimHeldItem(up, state, item); err != nil {
 		return Outcome{}, ended(err)
+	}
+	if ownBlock && item.Status == "in_progress" {
+		// The blocker was the ending the restart turned into a pause, and the run
+		// is going on instead, so the record stops carrying it.
+		state.Blocker = ""
 	}
 	if item.ID == state.WorkItemID && item.Status != "in_progress" {
 		return Outcome{}, ItemStatusRefusal{RunID: state.RunID, WorkItemID: state.WorkItemID, Status: item.Status,
@@ -11854,14 +11862,35 @@ func (e ItemStatusRefusal) Unwrap() error { return e.Err }
 // reads open. The caller holds the run's lease, which the store gives only to
 // the one run in flight for the item, so the item reading open says only that
 // its claim was released while the run waited — by a person, a script, or a
-// sweep — and not that the work is anybody else's. Every other status is
-// returned as it was read, for the validation after it to judge.
+// sweep — and not that the work is anybody else's.
+//
+// An item that reads blocked is claimed again too where the blocker is the
+// run's own from before a restart stopped it (runstate.State.BlockedBeforeRestart):
+// the run blocked the item as it was ending, the restart paused it instead, and
+// the run going on is what that blocker stops being true for. The merge queue
+// holding an approved change over a reading of the protection rules that the
+// restart cut off is the case that needed it: every take-up after the restart,
+// and every continuation the development manager asked for, was refused over
+// the item reading blocked. A blocked item whose run carries no blocker of its
+// own was blocked by somebody else while the run waited, and is refused.
+//
+// Every other status is returned as it was read, for the validation after it
+// to judge.
 func (p Pipeline) reclaimHeldItem(ctx context.Context, state runstate.State, item beads.WorkItem) (beads.WorkItem, error) {
-	if item.Status != "open" || item.ID != state.WorkItemID {
+	if item.ID != state.WorkItemID {
 		return item, nil
 	}
-	note := fmt.Sprintf("Run %s still holds this item, with its branch %s, its checkout and its developer session, but the item read open rather than in progress when the harness came to continue the run, so the harness claimed it again for that run. Nothing was charged for it: no repair attempt, no review round, and no re-run.",
-		state.RunID, nonEmpty(state.Branch, "(none recorded)"))
+	var note string
+	switch {
+	case item.Status == "open":
+		note = fmt.Sprintf("Run %s still holds this item, with its branch %s, its checkout and its developer session, but the item read open rather than in progress when the harness came to continue the run, so the harness claimed it again for that run. Nothing was charged for it: no repair attempt, no review round, and no re-run.",
+			state.RunID, nonEmpty(state.Branch, "(none recorded)"))
+	case item.Status == "blocked" && state.BlockedBeforeRestart():
+		note = fmt.Sprintf("Run %s blocked this item as it was ending, and a restart then stopped the run instead, keeping its branch %s, its checkout and its developer session. The blocker it wrote was the ending the restart replaced, so the harness claimed the item again for that run and is continuing it from its %s step. Nothing was charged for it: no repair attempt, no review round, and no re-run.",
+			state.RunID, nonEmpty(state.Branch, "(none recorded)"), state.RedeployStop.Phase)
+	default:
+		return item, nil
+	}
 	if _, err := p.Tracker.RecordOutcome(ctx, item.ID, note); err != nil {
 		return item, fmt.Errorf("record on %s that run %s claims it again: %w", item.ID, state.RunID, err)
 	}

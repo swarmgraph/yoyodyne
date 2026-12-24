@@ -104,6 +104,20 @@ func (s State) SlotReleased() bool {
 	return s.SlotRelease.releasesWorker(s.Worker)
 }
 
+// BlockedBeforeRestart reports a run stopped for a restart (RedeployStop) whose
+// record still carries the blocker it wrote on its item just before the stop:
+// the run was ending on that blocker, and the restart turned the ending into a
+// pause. Its item reads blocked by the run's own hand, not by somebody else's,
+// so taking the run up claims the item again (Pipeline.reclaimHeldItem) rather
+// than refusing it; and it is not kept a developer slot while it waits with no
+// process behind it, because nothing proves the session that comes back will be
+// able to take it up, and a slot held for a run that every take-up refuses is
+// a slot idle beside ready work. Taking it up takes a slot again under the
+// reservation's own count, as for any released run.
+func (s State) BlockedBeforeRestart() bool {
+	return s.Status == StatusRunning && s.RedeployStop != nil && strings.TrimSpace(s.Blocker) != ""
+}
+
 // ReleasedSlot is one run whose developer slot ReleaseSlotsWithNoLiveWorker let
 // go.
 type ReleasedSlot struct {
@@ -121,7 +135,8 @@ type ReleasedSlot struct {
 // shown neither alive nor gone and nothing has held or written the run for
 // UncertainWorkerQuiet (Presence). A run whose worker holds its lease, or may,
 // is left alone, and so is one its session stopped for a redeploy, whose slot
-// is kept for the session that comes back for it.
+// is kept for the session that comes back for it, unless its own blocker stands
+// on its item (BlockedBeforeRestart).
 //
 // Each release is made under the run's lease, so a run some process holds is
 // never touched: a lease that cannot be taken is a live holder, and the run is
@@ -173,7 +188,9 @@ type releaseWhy struct {
 // still running: the refusal is the run's own record that nothing went on with
 // it, so there is no step to wait out.
 func (s *Store) noLiveWorker(state State, now time.Time) (releaseWhy, bool) {
-	if !state.HoldsDeveloperSlot() || state.RedeployStop != nil || state.SlotRelease.releasesWorker(state.Worker) {
+	// A run stopped for a restart keeps its slot for the session that comes back,
+	// except one whose own blocker stands on its item (BlockedBeforeRestart).
+	if !state.HoldsDeveloperSlot() || (state.RedeployStop != nil && !state.BlockedBeforeRestart()) || state.SlotRelease.releasesWorker(state.Worker) {
 		return releaseWhy{}, false
 	}
 	reading := s.Worker(state, now)

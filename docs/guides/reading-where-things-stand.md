@@ -415,7 +415,9 @@ has the rule.
   reservation count that slot free and fill it, and the line says so, in its
   head and against the run. Two such runs still hold their slot: one its
   session stopped for a restart, whose slot is kept for the session that comes
-  back and picks it up; and one whose worker cannot be shown gone or present, so
+  back and picks it up, unless the run had blocked its own item just before the
+  restart stopped it, in which case its slot is freed like any run whose worker
+  is gone and it takes one again when it is picked up; and one whose worker cannot be shown gone or present, so
   the configured number of developers is never exceeded, until nothing has
   held or written the run for thirty minutes. A run whose program is still
   running with nothing holding the run's lease keeps its slot only for the gap
