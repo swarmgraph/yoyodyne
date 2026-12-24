@@ -202,7 +202,7 @@ func (e epicChecks) checker() (epiccheck.Checker, error) {
 	if err != nil {
 		return epiccheck.Checker{}, err
 	}
-	git := doccoverage.Git{Process: e.parts.runner, Directory: e.parts.repository}
+	git := e.git()
 	return epiccheck.Checker{
 		Progress:        store,
 		MayStart:        e.parts.wouldStart(),
@@ -215,7 +215,13 @@ func (e epicChecks) checker() (epiccheck.Checker, error) {
 		Changed:         git.ChangedBetween,
 		Show:            git.Show,
 		TestEnvironment: e.testEnvironment,
+		Holds:           git.OnBranch,
 	}, nil
+}
+
+// git reads the product's repository.
+func (e epicChecks) git() doccoverage.Git {
+	return doccoverage.Git{Process: e.parts.runner, Directory: e.parts.repository}
 }
 
 // testEnvironment runs the declared environment named name's test on commit for
@@ -368,8 +374,9 @@ func (e epicChecks) runChecks(ctx context.Context, commit string, commands []str
 }
 
 // given is what the check of epic reads, and the identifier it is made under: the
-// one begun and not finished, with the commits it read, or a new one reading the
-// target branch's head, or each approved head where changes were handed over.
+// one begun and not finished, with the commits it read where those hold every
+// member's landed change (epiccheck.Absent), or a new one reading the target
+// branch's head, or each approved head where changes were handed over.
 // delivered is each member counted done by its tie, which is given that tie with
 // the tied item's landed change as its own.
 func (e epicChecks) given(ctx context.Context, epic epicscope.Epic, delivered map[string]readmodel.EpicLandedCommit) (epiccheck.Given, string, error) {
@@ -431,8 +438,22 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic, delivered ma
 	id, underway := entry.CheckUnderway()
 	if underway {
 		if commits := entry.CheckCommits(id); len(commits) > 0 {
-			given.Commits = commits
-			return given, id, nil
+			resumed := given
+			resumed.Commits = commits
+			// A check begun while the epic looked done for a while, and owed
+			// again once members added since had landed, recorded a commit that
+			// holds none of their changes. It is not resumed there: a new one
+			// reads the target branch as it is now.
+			missing, err := epiccheck.Absent(ctx, e.git().OnBranch, resumed)
+			if err != nil {
+				return epiccheck.Given{}, "", err
+			}
+			if len(missing) == 0 {
+				return resumed, id, nil
+			}
+			if id, err = runstate.NewBranchReviewID(); err != nil {
+				return epiccheck.Given{}, "", err
+			}
 		}
 	} else if id, err = runstate.NewBranchReviewID(); err != nil {
 		return epiccheck.Given{}, "", err

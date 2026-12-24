@@ -119,6 +119,67 @@ type Checker struct {
 	// them and under the same limits, and answers how the test ended and the end
 	// of what it printed (testsOwed). Only the caller's stop is an error.
 	TestEnvironment func(ctx context.Context, commit, name string) (runstate.MainCheckResult, string, error)
+	// Holds answers whether head holds commit in its history. It is how the check
+	// confirms the commit it reads holds every member's landed change before it
+	// judges anything (Absent).
+	Holds func(ctx context.Context, commit, head string) (bool, error)
+}
+
+// Missing is a member's landed change that the commit a check would read does
+// not hold.
+type Missing struct {
+	WorkItemID string
+	Change     string
+	Read       string
+}
+
+// ErrChangesMissing is a check of the whole epic not made because the commit it
+// would read does not hold every member's landed change. Judged there, the check
+// would report the work of the members it lacks as missing when it has landed.
+var ErrChangesMissing = errors.New("the commit the check of the whole epic would read does not hold every member's landed change, so the epic is not judged on it")
+
+// Absent is each member's landed change the commits given does not hold: the
+// member's own change, or the tied item's for a member counted done by a tie. A
+// member done with no change has none to hold. Where changes were handed over,
+// each commit read is a member's own approved head, so nothing is asked. holds
+// is Checker.Holds; where it is nil nothing can confirm the commit, which is an
+// error.
+func Absent(ctx context.Context, holds func(ctx context.Context, commit, head string) (bool, error), given Given) ([]Missing, error) {
+	if given.HandedOver {
+		return nil, nil
+	}
+	var missing []Missing
+	for _, member := range given.Members {
+		change := member.Change
+		if member.Delivered != nil {
+			change = member.Delivered.Commit
+		}
+		if strings.TrimSpace(change) == "" {
+			continue
+		}
+		for _, read := range given.Commits {
+			if holds == nil {
+				return nil, fmt.Errorf("nothing here can tell whether commit %s holds the landed change of %s", read, member.WorkItemID)
+			}
+			held, err := holds(ctx, change, read)
+			if err != nil {
+				return nil, fmt.Errorf("whether commit %s holds the landed change of %s, commit %s, could not be told: %w", read, member.WorkItemID, change, err)
+			}
+			if !held {
+				missing = append(missing, Missing{WorkItemID: member.WorkItemID, Change: change, Read: read})
+			}
+		}
+	}
+	return missing, nil
+}
+
+// missingError names each change missing, in ErrChangesMissing's words.
+func missingError(missing []Missing) error {
+	said := make([]string, 0, len(missing))
+	for _, absent := range missing {
+		said = append(said, fmt.Sprintf("commit %s does not hold the landed change of %s, commit %s", absent.Read, absent.WorkItemID, absent.Change))
+	}
+	return fmt.Errorf("%w: %s", ErrChangesMissing, strings.Join(said, "; "))
 }
 
 // recorded is a session's answer, as it is kept with the reservation, and the
@@ -162,6 +223,15 @@ func (c Checker) Check(ctx context.Context, naming epicprogress.Naming, id strin
 	}
 	if len(given.Commits) == 0 || given.Epic.WorkItemID != naming.WorkItemID {
 		return epicprogress.Check{}, decision, errors.New("the check of the whole epic needs the epic and the commit it reads")
+	}
+	// Before anything is reserved, run or sent, so a commit lacking a member's
+	// change leaves nothing under way and the next try reads the target again.
+	missing, err := Absent(ctx, c.Holds, given)
+	if err != nil {
+		return epicprogress.Check{}, decision, err
+	}
+	if len(missing) > 0 {
+		return epicprogress.Check{}, decision, missingError(missing)
 	}
 	var results []Results
 	for _, commit := range given.Commits {
