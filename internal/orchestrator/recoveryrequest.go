@@ -116,8 +116,19 @@ func recoveryContinuationDue(state runstate.State) bool {
 // half of what the integration resumer asks (resumableStop); the docket entry,
 // the branch, the checkout and the item are asked again when the work session
 // carries the request out, and refuse it there.
+//
+// One run still in flight is finished too: an approved change a restart
+// stopped at its promotion before it landed (redeployStoppedAtPromotion), such
+// as one stopped while it was being admitted to the merge queue. Its promotion
+// is all that is left, and the session that comes back after the restart
+// takes it up there (stoppedForRedeployIsResumable), so the request is answered
+// by that take-up, which marks it taken up (resumeRun), and not by the
+// integration resumer, which resumes a run that has ended.
 func RecoveryFinishable(state runstate.State) error {
 	if !state.Status.Terminal() {
+		if redeployStoppedAtPromotion(state) {
+			return nil
+		}
 		if state.Phase == runstate.PhaseIntegrating {
 			return errors.New("it is still in flight inside its integration, which `yoyo reconcile` settles against the repository")
 		}

@@ -609,6 +609,11 @@ func (r Recoverer) effect(ctx context.Context, state runstate.State, request Req
 		}
 		next.RecoveryContinuation = &runstate.RecoveryContinuation{RequestID: request.ID, Action: runstate.RecoverFinishMerge, Reason: request.Reason, RequestedAt: now}
 		next.RecoveryHold = nil
+		if state.Status.InFlight() {
+			// A run a restart stopped at its promotion, which the session that
+			// comes back takes up there (orchestrator.RecoveryFinishable).
+			return next, effect{applied: fmt.Sprintf("run %s's approved change is recorded to have its integration finished; a restart stopped it at its promotion, and the work session's next pull takes it up there, without running its checks or its review again", state.RunID)}
+		}
 		return next, effect{applied: fmt.Sprintf("run %s's approved change is recorded to have its integration finished; the work session's next carry-out of recorded decisions takes it up", state.RunID)}
 	case runstate.RecoverWait:
 		if !state.Status.InFlight() {

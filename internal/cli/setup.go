@@ -400,12 +400,24 @@ func (s *setup) ensureTracker(ctx context.Context) setupStep {
 			Remedy:  beads.InstallCommand,
 		}
 	}
-	if s.trackerAnswers(ctx, repository) {
+	answers, err := s.trackerAnswers(ctx, repository)
+	if answers {
 		return setupStep{
 			Step:    stepTracker,
 			Status:  setupAlready,
 			Summary: "the tracker already answers in this project",
 			Detail:  repository,
+		}
+	}
+	if s.tracker(repository).HasStore() {
+		// `bd init` over a store that is there is the wrong step, and a risky
+		// one, whatever made it not answer; doctor says the same.
+		return setupStep{
+			Step:    stepTracker,
+			Status:  setupHandedOff,
+			Summary: "this project's tracker store is there and did not answer, and setup does not initialize it again",
+			Detail:  err.Error(),
+			Remedy:  fmt.Sprintf("bd doctor%s", inDirectoryNote(repository)),
 		}
 	}
 
@@ -428,7 +440,7 @@ func (s *setup) ensureTracker(ctx context.Context) setupStep {
 			Remedy:  remedy,
 		}
 	}
-	if !s.trackerAnswers(ctx, repository) {
+	if answers, _ := s.trackerAnswers(ctx, repository); !answers {
 		// `bd init` returning success and the tracker still not answering is a
 		// state worth separating from a refusal: whatever has to be looked at is
 		// bd's rather than setup's, and saying "done" over it would put the next
@@ -449,10 +461,16 @@ func (s *setup) ensureTracker(ctx context.Context) setupStep {
 }
 
 // trackerAnswers asks the cheapest question that proves the tracker is usable
-// here rather than merely installed, which is the same question doctor asks.
-func (s *setup) trackerAnswers(ctx context.Context, repository string) bool {
-	result, err := s.run(ctx, repository, "bd", "stats")
-	return err == nil && result.Status == execution.ProcessSucceeded
+// here rather than merely installed, the same question doctor asks and asked
+// the same way, through the harness's tracker client (beads.Client.Stats).
+func (s *setup) trackerAnswers(ctx context.Context, repository string) (bool, error) {
+	_, err := s.tracker(repository).Stats(ctx)
+	return err == nil, err
+}
+
+// tracker is the harness's tracker client for repository.
+func (s *setup) tracker(repository string) beads.Client {
+	return beads.Client{Runner: s.runner, Dir: repository, Timeout: trackerCommandTimeout}
 }
 
 // ensureConfiguration gives the project its own configuration, which is `yoyo
