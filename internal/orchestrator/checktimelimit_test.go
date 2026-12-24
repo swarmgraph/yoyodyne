@@ -117,7 +117,7 @@ func TestEachCheckLimitScalesWithLoadByTheStageRule(t *testing.T) {
 // The reruns are bounded across every path that makes them, and across
 // restarts. make race stops at its own limit; the harness runs it again in a
 // pipeline built afresh over the same store, where it stops at its own limit
-// again; the harness runs it once more, where the stage's bound stops it. That
+// again; the harness runs it once more, under the stage's shorter bound. That
 // is two reruns on one candidate, so the harness stops: the change, branch,
 // worktree, and developer session are kept, the record says the check did not
 // finish and why is unresolved, the stoppage goes to the development manager,
@@ -213,8 +213,10 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 		t.Fatalf("integrationEarned() = %v, want an unfinished check refused at the gate", err)
 	}
 
-	// Rerun 2, by the harness again, where the stage's bound stops the check
-	// first: switching which limit stopped it resets nothing.
+	// Rerun 2, by the harness again, under a stage bound shorter than the
+	// check's own limit: switching which limit stops it resets nothing. make
+	// test passed on this candidate and keeps its result, so make race starts
+	// the stage and its limit is held to the stage's bound.
 	if err := continueChecks(build(20*time.Minute), runID); err == nil {
 		t.Fatal("the second rerun passed, want the stage bound to stop make race")
 	}
@@ -222,8 +224,8 @@ func TestUnfinishedCheckRerunsAreBoundedAcrossPathsAndRestarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !spent.StoppedUnfinishedAtChecks() || !spent.CheckStage.StoppedAtBound || len(spent.CheckReruns()) != 2 {
-		t.Fatalf("after the second rerun = %#v, want a stop at the stage bound with both reruns spent", spent)
+	if !spent.StoppedUnfinishedAtChecks() || len(spent.CheckReruns()) != 2 || !strings.Contains(spent.Failure, "held to what the stage's bound or the check's rerun allowance had left") {
+		t.Fatalf("after the second rerun = %#v, want a stop under the stage bound with both reruns spent", spent)
 	}
 	if spent.HarnessContinuesCheckStage() {
 		t.Fatal("the harness would run the check a third time on the same candidate")

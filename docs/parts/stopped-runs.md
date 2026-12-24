@@ -66,13 +66,14 @@ Part of: overview
 
 A developer run can stop before its change lands. This part holds what the harness records about why, and what it waits out instead of recording as a stop. What becomes of a stop afterwards is in the parts under it.
 
-It does five things:
+It does six things:
 
 - Records, at the moment a run stops, the one reason that stopped it, from a closed list, so nobody has to work the reason out afterwards from what the record happens to hold.
 - Tells a dropped connection, a missing network or a refusing gateway apart from a real answer about the work, and waits the first kind out with growing pauses instead of failing the run.
 - Puts each stop on the development manager's list of stopped work, called the triage docket, records her decision about it, and carries the decision out, which has [a part of its own](stopped-work-decisions.md).
 - Carries out the development manager's recovery requests on one run through the recovery tool, which has [a part of its own](recovery-tool.md).
 - Keeps the record of each wait one role leaves for another, called a follow-up, which has [a part of its own](follow-up-records.md).
+- Decides, in one function over the run's saved record, whether a stopped run can be taken up again and from which step: its developer attempt, its checks, or its promotion. `resumeFrom` in `internal/orchestrator/resumable.go` makes that decision for `yoyo run`, for the watch session coming back after a restart onto a new build, for a decided repair or continuation, and for the recovery tool's continue. A run stopped at its review, or before its review started, goes on from its checks, and every check that already passed on the same change keeps its result (`keptchecks.go`), so it runs only the checks that had not passed. A check that had not finished runs again from the start, and the reruns of a check its time limit stopped stay counted on the record across a restart.
 
 ## Rules that must hold
 
@@ -123,7 +124,7 @@ A developer changing any of those reads the code first, and adds what it does he
 
 ## How to test it
 
-Run the project's Go tests for the recovery folder, and the run state and orchestrator tests whose files this part names. A change to the transport phrases needs a test that a refused credential, followed by a closed connection, is still not waited out. A change to the docket, decisions or carrying them out follows the test advice in [the part on stopped work and decisions](stopped-work-decisions.md#how-to-test-it).
+Run the project's Go tests for the recovery folder, and the run state and orchestrator tests whose files this part names. A change to which runs are taken up again, or from which step, runs `go test -trimpath ./internal/orchestrator -run 'TestEveryResumingPath|TestNoResumingPath|TestResumable|TestARunStoppedAtItsReview|TestARunPickedUpAfterARestart'`. A change to the transport phrases needs a test that a refused credential, followed by a closed connection, is still not waited out. A change to the docket, decisions or carrying them out follows the test advice in [the part on stopped work and decisions](stopped-work-decisions.md#how-to-test-it).
 
 ## Known traps
 

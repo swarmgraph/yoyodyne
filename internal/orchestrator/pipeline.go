@@ -2133,12 +2133,16 @@ func (p Pipeline) Continue(ctx context.Context, workItemID, runID string) (Outco
 	// A fifth is a run whose update onto its target lost the process hosting it
 	// part-way through the gate (updateLostItsHost): it is re-entered at the step
 	// it had reached, which is what ContinueUpdates asks for.
-	if !resumableRepair(inFlight) && !resumableIntegration(inFlight) && !pausedForUsageLimit(inFlight) && !continuedAtCheckStage(inFlight) && !updateLostItsHost(inFlight) {
+	//
+	// Whether the run is one of these, and from which step it goes on, is the
+	// one decision every resuming path asks (resumeFrom), so a run this refuses
+	// is one Pipeline.Run would refuse too.
+	if _, ok := resumeFrom(inFlight); !ok {
 		return Outcome{}, ContinuationMismatchError{
 			WorkItemID: workItemID,
 			RunID:      runID,
 			InFlight:   inFlight.RunID,
-			Found: fmt.Sprintf("that run is in flight in status %s at the %s phase, which is not a repair loop, an approved promotion, a check stage the harness continued, or a recorded usage-limit wait this can re-enter",
+			Found: fmt.Sprintf("that run is in flight in status %s at the %s phase, and its record does not say how it is continued: it is not in a repair loop, at an approved promotion, at a check stage the harness continued, or waiting on something that has cleared",
 				inFlight.Status, inFlight.Phase),
 		}
 	}
@@ -2381,8 +2385,12 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// change landed is resumed at the promotion the same way
 	// (redeployStoppedAtPromotion). Whether it is one is read here, before the
 	// stop is spent below.
+	//
+	// Which step the run goes on from is the one decision every resuming path
+	// shares (resumeStepOf), read here from the record as it was adopted.
+	step := resumeStepOf(state)
 	restartedAtPromotion := redeployStoppedAtPromotion(state)
-	atPromotion := resumableIntegration(state) || restartedAtPromotion
+	atPromotion := step == ResumeAtPromotion
 	if !atPromotion {
 		provider, named, err := p.developerBackendFor(state)
 		switch {
@@ -2426,16 +2434,22 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		readopted := *state.RedeployStop
 		state.Readopted = &readopted
 	}
-	// A run the restart stopped at its checks is owed only the checks that had
-	// not finished (keptchecks.go).
-	pickedUpAtChecks := state.RedeployStop != nil && state.RedeployStop.Phase == runstate.PhaseChecking
-	// So is an update onto the target whose hosting process ended at its checks:
-	// that process is stopped with the old build or at its own time limit, and a
-	// stage that started over each time would never finish (updateLostItsHost).
-	// One that stopped by itself to wait for its epic lost no process, so its
-	// checks run again as any other run's do.
-	hostLostAtChecks := !waitedForEpic && !pickedUpAtChecks && state.Phase == runstate.PhaseChecking && updateLostItsHost(state)
-	pickedUpAtChecks = pickedUpAtChecks || hostLostAtChecks
+	// A run taken up at its checks — stopped at them, at its review, or before
+	// its review started — is owed only the checks that had not passed on the
+	// candidate it holds (keptchecks.go). What the note on the item opens with
+	// says what put the run down.
+	restartedAtChecks := state.RedeployStop != nil && state.RedeployStop.Phase == runstate.PhaseChecking
+	// An update onto the target whose hosting process ended at its checks is
+	// said as that: the process is stopped with the old build or at its own time
+	// limit (updateLostItsHost).
+	hostLostAtChecks := !waitedForEpic && !restartedAtChecks && state.Phase == runstate.PhaseChecking && updateLostItsHost(state)
+	keptChecksCause := keptChecksAfterOtherStop
+	switch {
+	case state.RedeployStop != nil:
+		keptChecksCause = keptChecksAfterRestart
+	case hostLostAtChecks:
+		keptChecksCause = keptChecksAfterLostHost
+	}
 	state.RedeployStop = nil
 	// A development manager's run.recover request to continue this run is
 	// answered by this process taking it up, whoever fired it; and a recovery
@@ -2555,8 +2569,8 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// Whatever the run started is stopped as it ends, however it ends, before
 	// the caller lets go of the lease it adopted the run under.
 	defer run.stopWhatItStarted(ctx)
-	run.keptChecksOwed = pickedUpAtChecks
-	run.keptChecksAfterLostHost = hostLostAtChecks
+	run.keptChecksOwed = step == ResumeAtChecks
+	run.keptChecksCause = keptChecksCause
 	run.clearAcceptedSchedulingWait(ctx)
 	run.recordSlotMove()
 	// A run resumed at its promotion carries the verdict that authorized it into
@@ -2703,7 +2717,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// A repair attempt that was in flight when the process stopped was already
 	// counted against the budget, so it is re-run rather than re-counted, with
 	// the same session and the same repair input it was given.
-	if state.Phase == runstate.PhaseDeveloping {
+	if step == ResumeAtDevelopment {
 		prompt, err := resumedDeveloperPrompt(state, p.developer().Persona.Text, run.deliveredInvariants().Text(), bundle.Text, run.scratch, p.Config.Checks, p.reviewDiffLimits(),
 			protectedpath.Protect(p.Config, p.Worktrees.CurrentExports()...), run.repairBudget())
 		if err != nil {
@@ -3236,15 +3250,14 @@ type activeRun struct {
 	// nothing is watching, which is every run a rolled-back project starts and
 	// every run started before the definition existed.
 	trial *deliveryTrial
-	// keptChecksOwed is a run picked up after a restart onto a new build
-	// stopped it at its checks: its next check stage reuses what
-	// state.KeptChecks holds for the same candidate (keptchecks.go). It is
-	// spent by that stage, whichever way it goes.
+	// keptChecksOwed is a run taken up again at its checks (ResumeAtChecks):
+	// its next check stage reuses what the record holds of checks that passed
+	// on the same candidate (keptchecks.go). It is spent by that stage,
+	// whichever way it goes.
 	keptChecksOwed bool
-	// keptChecksAfterLostHost says the pick-up keptChecksOwed asks for is of an
-	// update whose hosting process ended rather than of a watch session's
-	// restart, which is what the note the stage leaves says.
-	keptChecksAfterLostHost bool
+	// keptChecksCause is what put the run down before keptChecksOwed's pick-up,
+	// which is what the note the stage leaves opens with.
+	keptChecksCause keptChecksCause
 	// checkingCandidate is set while verify runs over the approved merge
 	// candidate, whose checks are told the whole module (verifyCandidate).
 	checkingCandidate bool
@@ -7904,7 +7917,7 @@ func (a *activeRun) verify(ctx context.Context) error {
 	// A run picked up after a restart onto a new build stopped it at its checks
 	// runs only the checks that had not already passed over this same candidate,
 	// and every check that passes from here is kept as it passes (keptchecks.go).
-	keeping := a.keepChecks(ctx, stageCommands, providerCLIs)
+	keeping := a.keepChecks(ctx, stageCommands, providerCLIs, evidenceNarrowed)
 	// The project's dependencies are put back in the worktree first where they
 	// are not what its inputs now ask for, so the checks judge the change with
 	// what it asks for installed (install.go). The stage's bound starts after

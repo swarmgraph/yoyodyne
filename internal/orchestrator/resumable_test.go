@@ -310,3 +310,162 @@ func TestOnlyAnInterruptedLaunchIsResumableWithoutSayingHowItIsContinued(t *test
 		}
 	}
 }
+
+// resumeStepsWanted is the step each of resumableRuns goes on from, and two
+// runs at their promotion that are not one of resumeShapes: an approved change
+// the integration resumer made live again, and one a restart stopped there.
+func resumeStepsWanted() (map[string]runstate.State, map[string]ResumeStep) {
+	at := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
+	runs := resumableRuns()
+	approved := func(state runstate.State) runstate.State {
+		state.ReviewDecision = runstate.ReviewApprove
+		state.ReviewSessionID = "reviewer-1"
+		return state
+	}
+	integration := approved(preservedRun(runstate.PhaseIntegrating))
+	integration.IntegrationResumptions = []runstate.IntegrationResumption{{Cause: runstate.CauseMergeQueueReleased, ResumedAt: at}}
+	runs["resumableIntegration"] = integration
+	restarted := approved(preservedRun(runstate.PhaseIntegrating))
+	restarted.RedeployStop = &runstate.RedeployStop{Phase: runstate.PhaseIntegrating, At: at}
+	runs["redeployStoppedAtPromotion"] = restarted
+	// A run whose checks all passed and that was stopped at its review, or
+	// before its review started, goes on from its checks.
+	reviewing := preservedRun(runstate.PhaseReviewing)
+	reviewing.RedeployStop = &runstate.RedeployStop{Phase: runstate.PhaseReviewing, At: at}
+	reviewing.ChecksPassed = &runstate.ChecksPassed{Content: "content-1", Commands: []string{"make test"}, At: at}
+	runs["stopped at its review with its checks passed"] = reviewing
+
+	wanted := map[string]ResumeStep{
+		"pausedForUsageLimit":                          ResumeAtDevelopment,
+		"pausedForDirective":                           ResumeAtDevelopment,
+		"pausedForDependency":                          ResumeAtDevelopment,
+		"pausedForEpic":                                ResumeAtChecks,
+		"pausedForReadingGuard":                        ResumeAtChecks,
+		"pausedForCIWait":                              ResumeAtChecks,
+		"pausedForTracker":                             ResumeAtChecks,
+		"pausedForOperatorHold":                        ResumeAtChecks,
+		"stoppedProviderIsResumable":                   ResumeAtChecks,
+		"stoppedForRedeployIsResumable":                ResumeAtChecks,
+		"launchInterruptedIsResumable":                 ResumeAtDevelopment,
+		"continuedAtCheckStage":                        ResumeAtChecks,
+		"resumableRepair":                              ResumeAtChecks,
+		"recoveryContinuationDue":                      ResumeAtDevelopment,
+		"updateLostItsHost":                            ResumeAtChecks,
+		"resumableIntegration":                         ResumeAtPromotion,
+		"redeployStoppedAtPromotion":                   ResumeAtPromotion,
+		"stopped at its review with its checks passed": ResumeAtChecks,
+	}
+	return runs, wanted
+}
+
+// The three paths that resume a run reach the same decision, and the same
+// step, for the same saved state: Pipeline.Run, which `yoyo run` and the watch
+// session coming back after a restart reach; Pipeline.Continue, which carries
+// out a decided continuation; and a continue the development manager asked
+// through run.recover, which the record carries to Pipeline.Run.
+func TestEveryResumingPathReachesTheSameStepForTheSameRecord(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
+	runs, wanted := resumeStepsWanted()
+	for name, want := range wanted {
+		run, ok := runs[name]
+		if !ok {
+			t.Fatalf("no run for %s", name)
+		}
+		step, ok := resumeFrom(run)
+		if !ok || step != want {
+			t.Errorf("resumeFrom(%s) = %q, %t, want %q", name, step, ok, want)
+			continue
+		}
+		if !resumable(run) {
+			t.Errorf("Pipeline.Run's resumable(%s) = false where resumeFrom takes it up", name)
+		}
+		// The development manager's continue is written on the record and
+		// carried out from there; it is accepted, and goes on from the same step.
+		if run.Phase == runstate.PhaseIntegrating {
+			continue
+		}
+		if err := RecoveryContinuable(run); err != nil {
+			t.Errorf("RecoveryContinuable(%s) = %v, want a run every other path resumes accepted", name, err)
+			continue
+		}
+		asked := run
+		asked.RecoveryContinuation = &runstate.RecoveryContinuation{RequestID: "request-1", Action: runstate.RecoverContinue, Reason: "continue it", RequestedAt: at}
+		if !recoveryContinuationDue(asked) {
+			t.Errorf("a continue asked of %s is not one the work session carries out", name)
+		}
+		if step, ok := resumeFrom(asked); !ok || step != want {
+			t.Errorf("resumeFrom(%s with a continue asked) = %q, %t, want %q", name, step, ok, want)
+		}
+	}
+	for name := range runs {
+		if _, ok := wanted[name]; !ok {
+			t.Errorf("%s has a run but no step it is wanted to resume from", name)
+		}
+	}
+}
+
+// No resuming path decides for itself: Pipeline.Run, Pipeline.Continue and
+// RecoveryContinuable reach the decision only through resumeFrom and the shapes
+// it reads, and name none of those shapes themselves, and resumeRun takes its
+// step from resumeStepOf.
+func TestNoResumingPathDecidesItsOwnWay(t *testing.T) {
+	t.Parallel()
+	shapes := map[string]bool{"resumableIntegration": true, "redeployStoppedAtPromotion": false}
+	for _, shape := range resumeShapes {
+		shapes[shapeName(shape)] = true
+	}
+	files := token.NewFileSet()
+	asks := map[string]string{
+		"Run":                 "resumable",
+		"Continue":            "resumeFrom",
+		"resumeRun":           "resumeStepOf",
+		"RecoveryContinuable": "matchesShape",
+	}
+	found := map[string]bool{}
+	for _, name := range []string{"pipeline.go", "recoveryrequest.go"} {
+		file, err := parser.ParseFile(files, name, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			want, ok := asks[function.Name.Name]
+			if !ok || (function.Name.Name == "Run" && name != "pipeline.go") {
+				continue
+			}
+			found[function.Name.Name] = true
+			calls := map[string]bool{}
+			ast.Inspect(function.Body, func(node ast.Node) bool {
+				if call, ok := node.(*ast.CallExpr); ok {
+					if ident, ok := call.Fun.(*ast.Ident); ok {
+						calls[ident.Name] = true
+					}
+				}
+				return true
+			})
+			if !calls[want] {
+				t.Errorf("%s does not ask %s whether and from which step a run resumes", function.Name.Name, want)
+			}
+			// resumeRun reads a shape or two for what its notes say, such as
+			// which stop put the run down; the step it goes on from is
+			// resumeStepOf's alone, which is what is asked of it above.
+			if function.Name.Name == "resumeRun" {
+				continue
+			}
+			for shape, listed := range shapes {
+				if listed && calls[shape] {
+					t.Errorf("%s calls %s itself rather than leaving the decision to resumeFrom", function.Name.Name, shape)
+				}
+			}
+		}
+	}
+	for name := range asks {
+		if !found[name] {
+			t.Errorf("found no function %s to check", name)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package runstate
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -65,5 +66,40 @@ func TestCheckRerunsCountOnlyAgainstTheirCandidate(t *testing.T) {
 	state.CheckStageContinuations = []CheckStageContinuation{legacy, legacy}
 	if len(state.CheckReruns()) != 2 || state.HarnessContinuesCheckStage() {
 		t.Fatalf("CheckReruns() = %#v, want unnamed reruns counted against this candidate", state.CheckReruns())
+	}
+}
+
+// A restart neither resets a check's reruns nor its time allowance: both are on
+// the run's record, which the session that comes back reads as it was saved,
+// and taking the run up again clears its stop and nothing else.
+func TestARestartResetsNeitherACheckRerunsNorItsAllowance(t *testing.T) {
+	t.Parallel()
+	state := unfinishedAtItsLimit(1800, 1800)
+	stop, _ := state.UnfinishedCheck()
+	stop.ContinuedAt, stop.Reason = time.Now().UTC(), "rerun"
+	state.CheckStageContinuations = []CheckStageContinuation{stop, stop}
+	state.Status = StatusRunning
+	state.RedeployStop = &RedeployStop{Phase: PhaseChecking, At: time.Now().UTC()}
+
+	saved, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restarted State
+	if err := json.Unmarshal(saved, &restarted); err != nil {
+		t.Fatal(err)
+	}
+	// What taking the run up again does to the stop (the pipeline's resumeRun).
+	readopted := *restarted.RedeployStop
+	restarted.Readopted, restarted.RedeployStop = &readopted, nil
+	restarted.Status = StatusTimedOut
+	if reruns := len(restarted.CheckReruns()); reruns != 2 {
+		t.Fatalf("CheckReruns() after a restart = %d, want the 2 recorded before it", reruns)
+	}
+	if spent := restarted.CheckRerunSpent(); !strings.Contains(spent, "run again 2 times on this candidate") {
+		t.Fatalf("CheckRerunSpent() after a restart = %q, want the bound still spent", spent)
+	}
+	if restarted.HarnessContinuesCheckStage() {
+		t.Fatal("a restart gave a check whose reruns were spent another one")
 	}
 }

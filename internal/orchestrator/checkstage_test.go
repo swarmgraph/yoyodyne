@@ -321,10 +321,15 @@ func TestAStageTheBoundStoppedIsContinuedAtItsChecksByTheHarnessChargingNothing(
 			if !carried.Carried || continued.Status != runstate.StatusSucceeded || continued.Integration == nil {
 				t.Fatalf("carried = %#v, outcome status %s; want the continued run checked, reviewed, and promoted", carried, continued.Status)
 			}
-			// The checks ran again, every one of them, on the change the developer
-			// attempt left; the developer was not invoked again.
-			if len(checked.ran) != len(commands) {
-				t.Fatalf("checks run on the continuation = %v, want all of %v", checked.ran, commands)
+			// The checks the bound left unfinished ran again, from the one it
+			// stopped, on the change the developer attempt left; the two that had
+			// already passed on that change kept their results, and the developer
+			// was not invoked again.
+			if want := commands[2:]; !reflect.DeepEqual(checked.ran, want) {
+				t.Fatalf("checks run on the continuation = %v, want %v: the passed checks keep their results", checked.ran, want)
+			}
+			if continued.CheckStage == nil || !reflect.DeepEqual(continued.CheckStage.Kept, commands[:2]) {
+				t.Fatalf("check stage = %#v, want %v kept", continued.CheckStage, commands[:2])
 			}
 			for _, dir := range checked.dirs {
 				if dir != stopped.WorktreePath {
@@ -422,8 +427,10 @@ func TestADecidedCheckStageContinuationWithNoRepairAttemptsReachesTheChecks(t *t
 	if err != nil || !result.Continued || !result.Checks || result.Outcome.Status != runstate.StatusSucceeded || result.Outcome.Integration == nil {
 		t.Fatalf("Continue() = %#v, %v; want checks, review, and integration completed", result, err)
 	}
-	if !reflect.DeepEqual(checked.ran, commands) {
-		t.Fatalf("continued checks = %v, want %v", checked.ran, commands)
+	// The two checks that passed before the bound keep their results; the one it
+	// stopped and the one after it run.
+	if !reflect.DeepEqual(checked.ran, commands[2:]) {
+		t.Fatalf("continued checks = %v, want %v", checked.ran, commands[2:])
 	}
 	for _, dir := range checked.dirs {
 		if dir != stopped.WorktreePath {
