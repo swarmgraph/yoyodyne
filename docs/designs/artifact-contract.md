@@ -6,32 +6,34 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: f8a23a55aad914b72d841368e1783b9fd727a7ac
+checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
 built: built
 parent: documents
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T00:56:04.169543Z
-    reason: 'yoyodyne-175t: point 2 and the list of what the harness enforces now say that a document held until a work item closes is not refused for a link that leads nowhere, and that its links are checked again against the target branch when the hold lifts, handing it back with no run where one still fails. Read from the change''s code at commit 82f0dd7a9a. The rest of the contract is unchanged.'
+    at: 2026-12-24T20:08:44.673793Z
+    reason: 'Amendment 4a7b0cae, approved this pass: the empty-goals-document fix (yoyodyne-450wt), landed at 4a94b9fc, refuses a goals document stating no goals when it is written, and stops reporting retired or superseded ones (internal/goal/goal.go, CheckDocument and Collect). This section described only the report. The third paragraph is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-08T07:10:16.074323Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5602, for document-5602.1 under the automatic approval policy
+    at: 2026-12-24T20:08:44.673793Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6869, for document-6869.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
-Part of: documents
+Part of: overview > documents
 
 This is the normative statement of what the harness checks of governed documents, and of how a document written from a conversation reaches the repository. It was previously taught only in a goals-directory index, which is ungoverned by design — indexes link and describe, and normative prose lives in governed artifacts. The configuration guide describes this contract for operators; this document defines it.
 
 ## Specification shape
 
-A specification opens with an introduction saying what the thing is and why it exists, then states its goals under a heading whose **whole text** is `Goals`, at any level — a title merely opening with the word is a title. Each goal is one top-level list entry; its statement is that entry's opening paragraph rejoined onto one line, ending at a blank line, an unindented line, a nested entry, or the emphasized `*Supports: …*` trailer — recognized by the emphasis it opens with, written directly under the entry, indented with it, no blank line between. Content after the statement describes the goal; a heading below the `Goals` heading divides goals; the section ends at the next heading at the same level or above, or at **any** heading stating what the product will not do, wherever nested. A non-goals document states its content under a `Non-goals` heading and states no goals; index, non-goals and rules documents are not malformed for lacking goals, and a document that should state goals and does not is still reported.
+A specification opens with an introduction saying what the thing is and why it exists, then states its goals under a heading whose **whole text** is `Goals`, at any level — a title merely opening with the word is a title. Each goal is one top-level list entry; its statement is that entry's opening paragraph rejoined onto one line, ending at a blank line, an unindented line, a nested entry, or the emphasized `*Supports: …*` trailer — recognized by the emphasis it opens with, written directly under the entry, indented with it, no blank line between. Content after the statement describes the goal; a heading below the `Goals` heading divides goals; the section ends at the next heading at the same level or above, or at **any** heading stating what the product will not do, wherever nested. A non-goals document states its content under a `Non-goals` heading and states no goals; index, non-goals and rules documents are not malformed for lacking goals.
+
+A goals document that states no goals is refused when it is written through the harness (`CheckDocument` in `internal/goal/goal.go`, run on every write of a goals document), because once on the target branch it would be a finding every later document check meets, including the run that retires it. A retire carries no body and is not held to this. A goals document already on the target branch that is active or in draft and states no goals is still reported where the goals are read (`Collect`). A retired or superseded one is not reported for stating none: nothing may edit it again, and nothing can name a goal in it.
 
 A goal entry may open with a stable identifier in square brackets — `- [traceable-chain] Maintain a traceable chain …` — lower-case letters, digits, and single hyphens. That identifier is the goal's identity: assigned once, never reused, and unchanged when the statement is reworded. An attribution resolves by identity where one is stated, and by the statement's words where none is. An identity carried by two active goals resolves to neither and is reported, because choosing between them would attribute work to a goal nobody picked.
 
