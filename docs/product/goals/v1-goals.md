@@ -6,22 +6,22 @@ supports:
     - brief
 parent: brief
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: product-manager
-    at: 2026-10-25T07:11:35.503032Z
-    reason: 'yoyodyne-ifd.437.60: intent: consistent. Each of the thirteen V1 goals gains a stable identifier in square brackets, assigned now and never reused; no goal is added, removed or reworded, and the standing-goals section is unchanged, so the goals admit and refuse exactly the work they did before. These identifiers replace the October 11 set, whose only copy is on pull request #1413, which never landed and which no role can read; nothing on main cites that set. Under the artifact contract an attribution recorded by a statement''s words still resolves by those words.'
+    at: 2026-12-24T20:27:35.01947Z
+    reason: 'yoyodyne-ifd.344: intent: consistent. Carries two approved changes that were already true on main but that no revision named: amendment-98711276c27fb79e61134b44e5249439 (each goal has a stable identifier, present since revision 9) and amendment-2b6f7131c3aa7c9112240a6f02fd4085 (the qualities a goal must have, stated in Writing a goal filed beside these goals). Adds one opening paragraph saying both; no goal is added, removed or reworded, so the goals admit and refuse exactly the work they did before.'
     intent: consistent
 approved:
-    revision: 9
+    revision: 10
     by: product-manager
-    at: 2026-12-07T11:40:34.002997Z
-    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    at: 2026-12-24T20:27:35.01947Z
+    reason: yoyodyne-ifd.344 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # V1 goals
 
-Part of: brief
+Part of: overview > brief
 
 These are the outcomes Yoyodyne's first version is built to reach: what has to
 become true for a harness to carry a product brief through goals, designs, work,
@@ -58,6 +58,13 @@ recorded here because there was nowhere else to record them; they are decisions,
 and they live in the architect's decision records. Reaching a useful self-hosting
 threshold before implementing the whole management hierarchy was a delivery
 milestone rather than an outcome, it was reached, and it is recorded as such.
+
+Each goal below opens with an identifier in square brackets, chosen once and
+left unchanged by any later rewording, so work that names a goal by its
+identifier still names it when the wording moves. What a statement filed here
+has to be to count as a goal - traceable to a goal the brief states, specific
+enough to design against, and an outcome rather than an implementation - is set
+out in [Writing a goal](writing-goals.md), filed beside these goals.
 
 ## Goals
 
