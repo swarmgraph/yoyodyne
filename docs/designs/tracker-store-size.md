@@ -8,26 +8,26 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 595722774dedfa72a55d49676bdf699a3bf8e444
+checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
 built: partly built
 parent: tracker
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:59:35.314351Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): the account for the store''s regrowth (yoyodyne-ifd.428.238) moved from docs/diagnoses to docs/history/diagnoses when history was moved (yoyodyne-ouh4); the file is there on main at 0f791140. Only that one path changes.'
+    at: 2026-12-24T20:02:48.076168Z
+    reason: 'bd 1.3.4 refuses server settings from .beads/.env (report from the doctor fix, yoyodyne-eb7qj), so condition 3 could no longer be held by a local setting. It is restated as: nothing writes the store beside the running server, held by the store''s lock (measured again on the bd in use), a check before every server start, and the harness''s settings carried only in bd''s environment.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-08T21:59:35.314351Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5735, for document-5735.1 under the automatic approval policy
+    at: 2026-12-24T20:02:48.076168Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6866, for document-6866.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
-Part of: tracker
+Part of: overview > tracker
 
 The tracker store grew about 35 MB a day and was 930 MB on October 27. At that size an ordinary listing of open or ready items ran past its 30 second limit with no other process holding the store. By mid November it was about 1.56 GB, listings took up to two minutes, and maintenance's tracker check timed out. Every role and every run reads the tracker, so a slow store slows the whole factory and turns ordinary reads into failures. This design says which writes change, when the store is rebuilt from its own export, what happens to the tracker's backup folder, the limit the harness keeps from now on, and how the store is opened so that each call stops paying for it.
 
@@ -171,17 +171,22 @@ The harness opens the tracker store through bd's server mode, provided all four 
 2. **No session the harness starts for a role can use the server.** This is a safety boundary, not a matter of speed: no role or run reads or writes the tracker except through the harness. [The decision on the harness's own services](../decisions/developer-runs-and-local-services.md) says how it is held, and its conditions on the tracker server are this condition. In short: the server listens only on 127.0.0.1, on a port the supervisor picks, and refuses every connection without a password. The password, and the secret dolt writes for itself, are kept only in the harness's services folder, which every session that can read files or run commands is refused, and neither is ever placed in a run's environment. The server stays switched off until that refusal covers every role on both providers. Being able to open a connection to the port is not a failure of this condition, because the port answers nothing without the password. Being able to read the password or dolt's secret, or being answered without one, is.
 
    As first ruled, this condition refused server mode wherever a developer run could connect to the port at all. The measurement (yoyodyne-ifd.428.126.4.28) found that a run on Claude Code can connect to any port on 127.0.0.1, and that decision gives why that cannot be refused without breaking every project's tests that start a local server. Where the two documents differ, the decision governs.
-3. **Every bd on this machine goes through the server while it runs.** A bd that opened the store files directly beside a running server would be a second writer on one store. The measurement finds bd's own setting for reaching the store through its server, and the harness writes it in this machine's local tracker configuration, never in a committed file, so other contributors' clones are untouched. If bd has no such setting, server mode is not adopted.
+3. **Nothing writes the store beside the running server.** A bd that opened the store files directly beside a running server would be a second writer on one store. As first ruled, this condition was held by bd's own local setting, written by the harness into `.beads/.env`, so that every bd on this machine went through the server. bd 1.3.4 refuses server and credential settings from that file, as the work on doctor reaching the tracker the way the harness does (yoyodyne-eb7qj) found on December 24, 2026, and the other place bd reads them, `.beads/metadata.json`, is committed in this repository. No local setting is left, so the condition is now held by the store's own lock and by the harness, not by sending other programs to the server:
+   - **The store's lock, measured.** While the server holds the store it holds the store's lock file, and on bd 1.1.2 a bd opening the store directly beside it waited on that lock for 374 seconds without opening anything. This is measured again, on a copy as build piece 7 did, with the bd the factory runs and again whenever that bd changes. If a direct bd is found writing beside the server, the server is switched off and the store is opened directly until a measurement shows it is not.
+   - **Checked before every start.** Before the supervisor starts or restarts the server, it checks whether any process outside the harness holds the store's files. Where one does, it does not start the server: the harness keeps opening the store directly under its write lock, and `yoyo doctor` and `yoyo status` name the process by its command and process number. The supervisor checks again on its next pass.
+   - **No file carries the harness's settings.** The harness's own calls pass the server settings in bd's environment, and nothing the harness needs reads them from a file. The supervisor writes nothing into `.beads/.env` and takes out the lines it wrote there before.
+
+   So a bd a person runs by hand on this machine opens the store directly. While the server runs it waits for the store until the server stops, and doctor names it as a process holding the store. That is slower for the person, and it is never a second writer.
 4. **The harness installs `dolt` 2.7.6.** Server mode needs a `dolt` program. This machine had none until 19:00 PST on November 21, 2026, when the operator installed `dolt` 2.7.6 at `/opt/homebrew/bin/dolt`, and build piece 7 measures with that install. bd's documentation names no `dolt` version for its server mode, so the version is chosen here: `dolt` 2.7.6, the version measured with bd 1.1.2. A later version is pinned only by a revision of this design made after a fresh measurement with that version. Installing a program the harness needs is harness work, not a step for the operator, and a copy installed by hand outside the harness's own folder is not what the factory relies on: the harness's setup installs `dolt` 2.7.6 into the harness's own tools folder under its state directory, and refuses a download whose checksum does not match. `yoyo doctor` reports `dolt` missing from that folder or at another version, naming 2.7.6. Until it is installed there the factory keeps opening the store directly, and nothing else in this design waits on it.
 
 ### Running the server
 
 - **Who runs it.** The supervisor starts, stops and restarts the server together with the scheduler, the dashboard, Slack and maintenance, and moves it onto each new build with them, as the operating rule for the product's parts requires. It records the server's process number, port and start time in the harness's state.
-- **Who calls it.** The one tracker reader and writer connects to the server for every call the harness makes. The line that serves the harness's calls in the order asked stays as it is; whether the server lets it be loosened is a later ruling, from measurements.
-- **While it is down.** The tracker reader and writer opens the store directly, as it does today, only when the supervisor's record says the server is stopped and no server process is running. Where it cannot tell, such as a record that says running and a connection refused, it never opens the store directly: the call waits in the line for the server's restart up to the call's own bound, and then reads as unanswered. Before the supervisor starts the server it takes the tracker's write lock, so no direct opening by the harness is in progress when the server opens the store.
-- **Programs outside the harness.** With the setting in condition 3, a person's bd and a program that shows the tracker on this machine go through the server too, and stop holding the store between the harness's calls. `yoyo doctor` reports any process outside the harness found holding the store's files directly, naming its command and process number.
-- **What anyone can see.** `yoyo status` and the dashboard say how the tracker is reached: through its server since a time, or opening the store directly and why.
-- **Undoing it.** The store's files are the same under either way of opening them, so stopping the server and removing the local setting returns to direct opening with nothing to mend.
+- **Who calls it.** The one tracker reader and writer connects to the server for every call the harness makes, passing the server settings in bd's environment. The line that serves the harness's calls in the order asked stays as it is; whether the server lets it be loosened is a later ruling, from measurements.
+- **While it is down.** The tracker reader and writer opens the store directly, as it does today, only when the supervisor's record says the server is stopped and no server process is running. Where it cannot tell, such as a record that says running and a connection refused, it never opens the store directly: the call waits in the line for the server's restart up to the call's own bound, and then reads as unanswered. Before the supervisor starts the server it takes the tracker's write lock, so no direct opening by the harness is in progress when the server opens the store, and it checks for processes outside the harness as condition 3 says.
+- **Programs outside the harness.** A person's bd and a program that shows the tracker on this machine open the store directly, as condition 3 says: they wait while the server runs, and the server is not started while one holds the store. `yoyo doctor` reports any process outside the harness found holding the store's files directly, naming its command and process number.
+- **What anyone can see.** `yoyo status` and the dashboard say how the tracker is reached: through its server since a time, or opening the store directly and why, including a process outside the harness holding the store.
+- **Undoing it.** The store's files are the same under either way of opening them, so stopping the server returns to direct opening with nothing to mend.
 
 ### When server mode is not adopted, and meanwhile
 
@@ -193,7 +198,11 @@ Rejected: folding the journal with `bd gc` after every few writes. A small journ
 
 Rejected: a bd that does not rewrite the journal on every read. It would be a change to bd, and replacing or forking the tracker is outside v1.
 
-Rejected: putting the server's address in the committed tracker configuration. It would move every contributor's clone onto a server their machine does not run.
+Rejected: putting the server's address in the committed tracker configuration. It would move every contributor's clone onto a server their machine does not run. This is why, once bd 1.3.4 stopped reading `.beads/.env`, `.beads/metadata.json` did not take its place.
+
+Rejected: handing people a wrapped bd that adds the server settings. It changes a command the person runs and the harness does not own, and a bd run any other way would still open the store directly, so the lock and the check before starting would be needed anyway.
+
+Rejected: switching the server off because no local setting is left. The store's lock already keeps a second writer out, the check before starting covers the moment the server stops, and switching off would bring back the slow listings this section exists to end.
 
 Rejected: letting a developer run reach the server and relying on it not to. No role or run reads or writes the tracker except through the harness, and that holds by what a run can reach, not by its behaviour.
 
