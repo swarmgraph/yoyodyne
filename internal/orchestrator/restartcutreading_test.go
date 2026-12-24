@@ -7,6 +7,10 @@ package orchestrator
 // taken up, admits the change. A run an older build left with its item blocked
 // by that hold is continued all the same, on a continuation the development
 // manager recorded, because the blocker on its item is its own.
+//
+// Admission is the run's promotion step, so the stop is recorded at the
+// integrating phase: the run taken up goes straight back to the queue, with no
+// check or review run again, and finishing its merge is accepted.
 
 import (
 	"context"
@@ -47,7 +51,10 @@ type cutOffReadingRun struct {
 	runs     *runstate.Store
 	queue    *runstate.MergeQueueStore
 	reports  *fakeReports
-	reads    int
+	provider *orchestratortest.Backend
+	// checked counts the runs of the configured check, one line each.
+	checked string
+	reads   int
 }
 
 func newCutOffReadingRun(t *testing.T, stop context.CancelCauseFunc) *cutOffReadingRun {
@@ -69,10 +76,11 @@ func newCutOffReadingRun(t *testing.T, stop context.CancelCauseFunc) *cutOffRead
 		stop(RedeployDrain{At: time.Date(2026, 12, 23, 20, 6, 0, 0, time.UTC), Bound: 15 * time.Minute, SessionID: "watch-before"})
 		return errors.New("gh api repos/o/r/rules/branches/main: signal: killed")
 	}}
-	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+	r.provider = orchestratortest.RoleBackend(func(request backend.RunRequest) error {
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, approveVerdict, approveVerdict)
-	r.pipeline, r.runs = newPublishingPipeline(t, repository, r.tracker, provider, forge, []string{"test -f feature.txt"})
+	r.checked = filepath.Join(t.TempDir(), "checked")
+	r.pipeline, r.runs = newPublishingPipeline(t, repository, r.tracker, r.provider, forge, []string{"test -f feature.txt && echo ran >> '" + r.checked + "'"})
 	r.pipeline.MergeQueue = queue
 	r.pipeline.Reports = r.reports
 	r.pipeline.Config.Execution.MergeQueue = true
@@ -86,13 +94,46 @@ func (r *cutOffReadingRun) pauseOnCutReading(t *testing.T, ctx context.Context) 
 	if err != nil {
 		t.Fatalf("Run() error = %v, want the cut-off reading to pause the run for the restart", err)
 	}
-	// Admission is made before the run's record moves to its integrating phase,
-	// so the stop is recorded at the phase the record is at, which a take-up
-	// continues from.
 	if !paused.Paused || paused.RedeployStop == nil || paused.MergeQueue != nil {
 		t.Fatalf("Run() = %#v, want the run paused for the restart with nothing admitted", paused)
 	}
+	// Admission moves the run's record to its integrating phase before it reads
+	// the protection, so the stop is recorded there, at the promotion.
+	stopped, err := r.runs.Load(paused.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stopped.Phase != runstate.PhaseIntegrating || stopped.RedeployStop == nil || stopped.RedeployStop.Phase != runstate.PhaseIntegrating {
+		t.Fatalf("run phase = %q, stop = %#v; want the run stopped at its integrating phase", stopped.Phase, stopped.RedeployStop)
+	}
+	if !redeployStoppedAtPromotion(stopped) {
+		t.Fatalf("run = %#v, want it read as stopped at its promotion", stopped)
+	}
+	if step, ok := resumeFrom(stopped); !ok || step != ResumeAtPromotion {
+		t.Fatalf("resumeFrom() = %q, %t; want the run taken up at its promotion", step, ok)
+	}
 	return paused
+}
+
+// invocations is how many provider sessions and check runs the run has had.
+func (r *cutOffReadingRun) invocations(t *testing.T) (int, int) {
+	t.Helper()
+	checked, err := os.ReadFile(r.checked)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return len(r.provider.RequestsMade()), strings.Count(string(checked), "ran")
+}
+
+// takenUpWithoutRepeating fails unless the run went on from its promotion with
+// no provider session and no check run since the counts given.
+func (r *cutOffReadingRun) takenUpWithoutRepeating(t *testing.T, sessions, checks int) {
+	t.Helper()
+	nowSessions, nowChecks := r.invocations(t)
+	if nowSessions != sessions || nowChecks != checks {
+		t.Fatalf("after the take-up: %d provider sessions and %d check runs, want %d and %d; the run went back through its checks or review rather than straight to the queue",
+			nowSessions, nowChecks, sessions, checks)
+	}
 }
 
 func TestAReadingOfTheProtectionCutOffByARestartHoldsNothingAndTheNextReadingAdmitsTheChange(t *testing.T) {
@@ -119,7 +160,12 @@ func TestAReadingOfTheProtectionCutOffByARestartHoldsNothingAndTheNextReadingAdm
 		t.Fatalf("run = blocker %q, integration stop %#v; want it stopped for the restart, resumable, with nothing blocking it", stopped.Blocker, stopped.IntegrationStop)
 	}
 
-	// The session that comes back takes the run up and reads again.
+	// The session that comes back takes the run up at its promotion and reads
+	// again, with nothing checked or reviewed again.
+	sessions, checks := r.invocations(t)
+	if sessions != 2 || checks != 1 {
+		t.Fatalf("before the restart: %d provider sessions and %d check runs, want a developer and a reviewer session and one check run", sessions, checks)
+	}
 	admitted, err := r.pipeline.Run(context.Background(), r.tracker.Item.ID)
 	if err != nil {
 		t.Fatalf("taken up Run() error = %v", err)
@@ -129,6 +175,69 @@ func TestAReadingOfTheProtectionCutOffByARestartHoldsNothingAndTheNextReadingAdm
 	}
 	if entries, err := r.queue.Entries(mainQueueKey); err != nil || len(entries) != 1 || entries[0].RunID != paused.RunID {
 		t.Fatalf("entries = %#v, %v; want the change admitted", entries, err)
+	}
+	r.takenUpWithoutRepeating(t, sessions, checks)
+}
+
+// The development manager asks for the merge of a run stopped during its
+// admission to be finished. The request is accepted on the run's record, and
+// the take-up after the restart answers it: the change is admitted to the queue
+// at the next reading, with nothing checked or reviewed again, and the request
+// is marked taken up.
+func TestFinishingTheMergeIsAcceptedForARunARestartStoppedDuringAdmission(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancelCause(context.Background())
+	defer stop(nil)
+	r := newCutOffReadingRun(t, stop)
+	paused := r.pauseOnCutReading(t, ctx)
+
+	stopped, err := r.runs.Load(paused.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RecoveryFinishable(stopped); err != nil {
+		t.Fatalf("RecoveryFinishable() = %v, want finishing the merge accepted for a run stopped at its promotion", err)
+	}
+	stopped.RecoveryContinuation = &runstate.RecoveryContinuation{RequestID: "dm-1621-0001", Action: runstate.RecoverFinishMerge, Reason: "finish the approved change's merge", RequestedAt: time.Now()}
+	if err := r.runs.Save(stopped); err != nil {
+		t.Fatal(err)
+	}
+	sessions, checks := r.invocations(t)
+
+	admitted, err := r.pipeline.Run(context.Background(), r.tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("taken up Run() error = %v", err)
+	}
+	if admitted.RunID != paused.RunID || admitted.MergeQueue == nil {
+		t.Fatalf("taken up Run() = %#v, want run %s admitted to the queue", admitted, paused.RunID)
+	}
+	r.takenUpWithoutRepeating(t, sessions, checks)
+	settled, err := r.runs.Load(paused.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asked := settled.RecoveryContinuation; asked == nil || asked.TakenUpAt == nil || asked.Refused != "" {
+		t.Fatalf("request = %#v, want the development manager's request to finish the merge taken up", asked)
+	}
+}
+
+// Finishing the merge of a run still in flight is accepted only where a
+// restart stopped it at its promotion: a run a restart stopped at its review
+// still has its checks and review to earn, and is continued instead.
+func TestFinishingTheMergeIsRefusedForARunARestartStoppedAtItsReview(t *testing.T) {
+	t.Parallel()
+	state := runstate.State{
+		RunID: "run-review", WorkItemID: "yoyodyne-task", Status: runstate.StatusRunning, Phase: runstate.PhaseReviewing,
+		ReviewDecision: runstate.ReviewApprove, ReviewSessionID: "reviewer-session", ProviderSessionID: "developer-session",
+		TargetBranch: "main", WorktreePath: "/tmp/worktree", Branch: "yoyodyne/task", BaseCommit: "abc",
+		RedeployStop: &runstate.RedeployStop{Phase: runstate.PhaseReviewing, At: time.Now()},
+	}
+	if err := RecoveryFinishable(state); err == nil {
+		t.Fatal("RecoveryFinishable() = nil, want a run stopped at its review refused")
+	}
+	state.Phase, state.RedeployStop.Phase = runstate.PhaseIntegrating, runstate.PhaseIntegrating
+	if err := RecoveryFinishable(state); err != nil {
+		t.Fatalf("RecoveryFinishable() = %v, want the same run stopped at its promotion accepted", err)
 	}
 }
 

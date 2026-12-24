@@ -2472,6 +2472,12 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// written with the run's first save, and the request itself stays on the
 	// record as the account of why it went on (recoveryrequest.go).
 	state.TakeUpRecoveryContinuation(runstate.RecoverContinue, p.clock().Now())
+	// A request to finish the merge of a run a restart stopped at its promotion
+	// is answered the same way, by the run going on from that promotion
+	// (RecoveryFinishable).
+	if atPromotion && restartedAtPromotion {
+		state.TakeUpRecoveryContinuation(runstate.RecoverFinishMerge, p.clock().Now())
+	}
 	state.RecoveryHold = nil
 	// A repair round a check of the forge started is taken up by this process,
 	// so the sweep that started it does not host it a second time

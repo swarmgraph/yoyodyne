@@ -515,6 +515,19 @@ func (s State) ReleasedByMergeQueue(detail string, at time.Time) State {
 	return s
 }
 
+// AdmittingToMergeQueue is the run moved to its integrating phase as its
+// approved change is admitted to the merge queue, which is the run's promotion
+// step with the queue on. A stop while it is admitted, a restart's above all,
+// is then recorded at the promotion, and the run is taken up there rather than
+// at its checks (orchestrator's integratingForAdmission says why). Only an
+// approved change is moved: one with no standing approval is left where it is.
+func (s State) AdmittingToMergeQueue() State {
+	if s.ReviewDecision == ReviewApprove && strings.TrimSpace(s.ReviewSessionID) != "" && s.Integration == nil {
+		s.Phase = PhaseIntegrating
+	}
+	return s
+}
+
 // ResumableIntegration reports a stopped run whose integration may be resumed
 // where it stopped: it ended, its approval is standing, the environment is what
 // stopped it, the branch that holds the approved change is still there, and it

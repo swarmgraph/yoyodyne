@@ -241,8 +241,17 @@ func (a *activeRun) admitToMergeQueue(ctx context.Context, resolution *runstate.
 	}
 	// A resolution's comparison is on the record before the entry is admitted
 	// on it, saved here with the commit.
-	if head != a.state.HarnessCommit || resolution != nil {
+	//
+	// An approved change is recorded at its integrating phase, with the commit,
+	// before admission reads anything (integratingForAdmission). A resolution
+	// confined to the conflicting files is not: it has no approval of its own,
+	// and one stopped here goes round the gate again.
+	integrating := resolution == nil && a.state.Phase != runstate.PhaseIntegrating
+	if head != a.state.HarnessCommit || resolution != nil || integrating {
 		a.recordHarnessCommit(head)
+		if integrating {
+			a.integratingForAdmission()
+		}
 		a.state.UpdatedAt = p.clock().Now()
 		if err := p.Store.Save(a.state); err != nil {
 			return end(fmt.Errorf("record the commit admitted to the merge queue: %w", err))
@@ -307,6 +316,31 @@ func (a *activeRun) admitToMergeQueue(ctx context.Context, resolution *runstate.
 	_ = p.MergeQueue.ClearRefusal(ctx, key)
 	outcome, err := a.completeQueued(ctx, admitted.Entry)
 	return outcome, true, err
+}
+
+// integratingForAdmission moves the run's record to its integrating phase as
+// its approved change is admitted to the merge queue, as integrate does before
+// a promotion of the run's own. Admission is the run's promotion step with the
+// queue on: its checks have passed and the reviewer has approved, and what is
+// left reads the target's protection and hands the commit to the queue. So a
+// restart that stops the run while it is admitted, cutting off that reading
+// (cutOffByRestart) or between it and the record of the admission, records the
+// stop at the integrating phase. The run is then taken up at its promotion
+// (redeployStoppedAtPromotion, resumeStepOf), which admits the change again
+// without running its checks or review again, and the development manager may
+// ask for its merge to be finished (RecoveryFinishable). Left at its review,
+// it was taken up at its checks, ran them and the review again, and finishing
+// its merge was refused.
+//
+// A run that ends from here without its change admitted — held by the queue,
+// or refused — ends at its promotion exactly as one whose own promotion
+// stopped does, with its approval standing (ApprovedAwaitingIntegration). One
+// whose change is admitted moves on to its clean-up (runstate.QueuedRunCompleted).
+//
+// The move itself is the run store's (runstate.State.AdmittingToMergeQueue).
+func (a *activeRun) integratingForAdmission() {
+	a.state = a.state.AdmittingToMergeQueue()
+	a.outcome.Phase = a.state.Phase
 }
 
 // queueAdmitter is the admitter this run's approved change is admitted with:
