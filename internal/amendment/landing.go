@@ -118,10 +118,14 @@ func LandingOn(records []Record, id string) (Landing, bool) {
 }
 
 // Approved is one approved proposal no landed revision carries yet, with the
-// approval that made it owed.
+// approval that made it owed and every revision handed to a run that has
+// carried it so far. A carried change stays owed until it lands, because its
+// run may be returned and the change written again; the carriages say it is
+// written and on its way rather than not written at all.
 type Approved struct {
-	Proposal Proposal `json:"proposal"`
-	Approval Decision `json:"approval"`
+	Proposal Proposal   `json:"proposal"`
+	Approval Decision   `json:"approval"`
+	Carried  []Carriage `json:"carried,omitempty"`
 }
 
 // Unlanded returns every approved proposal no landed revision names as
@@ -136,7 +140,7 @@ func Unlanded(records []Record) []Approved {
 		if _, landed := LandingOn(records, proposal.ID); landed {
 			continue
 		}
-		owed = append(owed, Approved{Proposal: proposal, Approval: decision})
+		owed = append(owed, Approved{Proposal: proposal, Approval: decision, Carried: CarriagesOn(records, proposal.ID)})
 	}
 	sort.SliceStable(owed, func(i, j int) bool { return owed[i].Approval.DecidedAt.Before(owed[j].Approval.DecidedAt) })
 	return owed
@@ -163,6 +167,15 @@ func (a Approved) RenderUnlanded() string {
 		a.Proposal.ID, a.Proposal.Artifact, a.approver(), a.Approval.Authority, a.Approval.DecidedAt.UTC().Format(time.RFC3339))
 	for _, line := range indent("change: " + a.Proposal.Change) {
 		rendered.WriteString(line)
+	}
+	if len(a.Carried) == 0 {
+		rendered.WriteString("      not yet written: no revision names it as carried\n")
+	}
+	for _, carriage := range a.Carried {
+		rendered.WriteString(carriage.Render())
+	}
+	if len(a.Carried) > 0 {
+		rendered.WriteString("      not landed yet: it stays owed until a revision that carries it lands\n")
 	}
 	return rendered.String()
 }

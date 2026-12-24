@@ -874,6 +874,7 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 		Body: "# Kept design\n", Section: "Scope", Reason: "the header names the code it covers",
 		Answers: []string{"yoyodyne-x"}, Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-y", Reason: "after the fix"},
 		EstablishedBy: []string{"yoyodyne-z"}, Scope: &scope,
+		Carries: []string{"amendment-0123456789abcdef0123456789abcdef"},
 	}
 	fields := reflect.ValueOf(write)
 	for index := range fields.NumField() {

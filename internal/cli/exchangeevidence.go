@@ -222,13 +222,18 @@ func (r exchangeEvidenceReaders) readAmendment(_ context.Context, id string) (ex
 
 // publication is how far an approved change has got into its document, read
 // off the amendment log alone: landed where a landed revision names it as
-// carried, and not written otherwise. A document run of the same document is
+// carried, in a run where a revision naming it was handed to one and has not
+// landed, and not written otherwise. A document run of the same document is
 // never taken as this change's publication by its document and its time,
 // because a revision that does not name the change carries something else
 // (amendment.LandingOn).
 func publication(records []amendment.Record, id string) exchange.AmendmentPublication {
 	landing, landed := amendment.LandingOn(records, id)
 	if !landed {
+		if carried := amendment.CarriagesOn(records, id); len(carried) > 0 {
+			latest := carried[len(carried)-1]
+			return exchange.AmendmentPublication{State: exchange.AmendmentInRun, Run: latest.Run, At: latest.CarriedAt}
+		}
 		return exchange.AmendmentPublication{State: exchange.AmendmentNotWritten}
 	}
 	return exchange.AmendmentPublication{State: exchange.AmendmentLanded, Run: landing.Run, Commit: landing.Commit, At: landing.LandedAt}

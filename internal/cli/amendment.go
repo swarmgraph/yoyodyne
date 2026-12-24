@@ -50,7 +50,10 @@ type amendmentOutput struct {
 	// Landed pairs a shown proposal with the landed revision that carries it,
 	// where one does.
 	Landed map[string]amendment.Landing `json:"landed,omitempty"`
-	Error  string                       `json:"error,omitempty"`
+	// Carried pairs a shown proposal with every revision handed to a run that
+	// names it as carried, landed or not, in the order they were recorded.
+	Carried map[string][]amendment.Carriage `json:"carried,omitempty"`
+	Error   string                          `json:"error,omitempty"`
 }
 
 func runAmendment(args []string, stdout, stderr io.Writer) int {
@@ -174,17 +177,28 @@ func showAmendment(args []string, stdout, stderr io.Writer) int {
 		landed = map[string]amendment.Landing{found.ID: landing}
 	}
 	if *flags.jsonOutput {
-		return writeJSON(stdout, stderr, amendmentOutput{Proposals: []amendment.Proposal{found}, Decided: decided, Landed: landed})
+		var carriedBy map[string][]amendment.Carriage
+		if carriages := amendment.CarriagesOn(records, found.ID); len(carriages) > 0 {
+			carriedBy = map[string][]amendment.Carriage{found.ID: carriages}
+		}
+		return writeJSON(stdout, stderr, amendmentOutput{Proposals: []amendment.Proposal{found}, Decided: decided, Landed: landed, Carried: carriedBy})
 	}
 	fmt.Fprint(stdout, found.Render())
 	if decision, settled := decided[found.ID]; settled {
 		fmt.Fprint(stdout, decision.Render())
 		if decision.Verdict == amendment.VerdictApproved {
-			if carried {
+			carriages := amendment.CarriagesOn(records, found.ID)
+			for _, carriage := range carriages {
+				fmt.Fprint(stdout, carriage.Render())
+			}
+			switch {
+			case carried:
 				fmt.Fprintf(stdout, "      written: revision %d of %s carries it, landed in commit %s by run %s\n",
 					landing.Revision, landing.Artifact, landing.Commit, landing.Run)
-			} else {
-				fmt.Fprintf(stdout, "      not yet written: no landed revision of %s names it as carried\n", found.Artifact)
+			case len(carriages) > 0:
+				fmt.Fprintf(stdout, "      written and not landed yet: no revision of %s that names it has landed\n", found.Artifact)
+			default:
+				fmt.Fprintf(stdout, "      not yet written: no revision of %s names it as carried\n", found.Artifact)
 			}
 		}
 		return 0

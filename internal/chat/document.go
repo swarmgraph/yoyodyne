@@ -346,6 +346,9 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 			return err
 		}
 	}
+	if err := s.refuseCarries(writes); err != nil {
+		return err
+	}
 	for _, write := range writes {
 		if err := s.checkDocument(write); err != nil {
 			return err
@@ -813,6 +816,7 @@ func (s *Session) approveForPublication(record *writeRecord, preparer approvalPr
 		outcome.Problem = err.Error()
 		return outcome, err
 	}
+	s.recordCarriages(record, now)
 	runID := record.pending.Publication.RunID()
 	s.noteHandStep(intervention.KindApprove, nil, "", candidate.Artifact.ID,
 		fmt.Sprintf("approved document %s, which is published through reviewed run %s", record.pending.ID, runID))
@@ -1207,6 +1211,7 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		// the one written.
 		EstablishedBy: p.Write.EstablishedBy,
 		Scope:         p.Write.Scope,
+		Carries:       p.Write.Carries,
 		DocumentKind:  p.DocumentKind,
 		WaitsBehind:   p.WaitsBehind,
 
@@ -1258,6 +1263,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 
 			EstablishedBy: recorded.EstablishedBy,
 			Scope:         recorded.Scope,
+			Carries:       recorded.Carries,
 		},
 	}
 }

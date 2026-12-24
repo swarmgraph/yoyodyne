@@ -436,6 +436,7 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 	if err := s.record(); err != nil {
 		return false, err
 	}
+	s.recordCarriages(record, s.options.clock().Now())
 	return true, nil
 }
 

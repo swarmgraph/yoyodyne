@@ -164,9 +164,15 @@ func (s *Session) takePlace(place *revisionPlace, newID string) ([]string, error
 // only a run that judged the document counts toward the returns that stop
 // automatic publication, and one that ended without landing or passing is kept
 // among the role's documents handed back, with what the run said. The owning
-// role is told what the run came to.
+// role is told what the run came to. A run that landed the document records the
+// landing of each approved change the write names as carried
+// (amendmentcarriage.go).
 func (s *Session) settleDelivery(record *writeRecord, delivery runstate.DocumentDelivery) error {
 	record.decided = true
+	s.recordRetriedCarriage(record, delivery)
+	if delivery.Landed {
+		s.recordLandings(record, delivery, s.options.clock().Now())
+	}
 	if !delivery.Landed && delivery.Judged {
 		if s.state.DocumentReturns == nil {
 			s.state.DocumentReturns = map[string]int{}
