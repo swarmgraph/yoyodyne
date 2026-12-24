@@ -1414,6 +1414,9 @@ func documentDelivery(state runstate.State) runstate.DocumentDelivery {
 	}
 	result.Passed = state.Status == runstate.StatusSucceeded
 	result.Judged = !result.Landed && state.DocumentJudged()
+	if result.Landed {
+		result.Commit = state.Integration.TargetCommit
+	}
 	// A document waiting in a merge queue — the harness's, or the forge's — has
 	// not landed yet, and its conversation keeps it until it has. Its role is
 	// told once where it waits, naming the entry and the pull request, so a run

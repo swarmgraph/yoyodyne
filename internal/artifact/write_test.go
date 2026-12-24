@@ -407,6 +407,43 @@ func TestAWriteChecksWhatItAnswersAndItsHold(t *testing.T) {
 	}
 }
 
+// A revision or a retire may name the approved changes it carries; a creation
+// may not, and each name is one id, named once, within the limit. Whether each
+// is an approved change to this document is the conversation's check against
+// the amendment log.
+func TestAWriteNamesTheChangesItCarriesOnlyOnARevisionOrARetire(t *testing.T) {
+	t.Parallel()
+
+	const carried = "amendment-0123456789abcdef0123456789abcdef"
+	revision := Write{Action: WriteRevise, ID: "v1-design", Body: "# Design\n\nNow says which ordering holds.", Reason: "writes the approved change", Carries: []string{carried}}
+	if err := revision.Validate(); err != nil {
+		t.Fatalf("Validate() of a revision carrying a change = %v", err)
+	}
+	retire := Write{Action: WriteRetire, ID: "v1-design", Reason: "the approved change retires it", Carries: []string{carried}}
+	if err := retire.Validate(); err != nil {
+		t.Fatalf("Validate() of a retire carrying a change = %v", err)
+	}
+	decoded, err := DecodeWrites(`{"documents":[{"action":"revise","id":"v1-design","body":"text","reason":"why","carries":["` + carried + `"]}]}`)
+	if err != nil || len(decoded) != 1 || len(decoded[0].Carries) != 1 || decoded[0].Carries[0] != carried {
+		t.Fatalf("DecodeWrites() = %#v, %v, want the carried change read from the block", decoded, err)
+	}
+	for _, test := range []struct {
+		name  string
+		write Write
+		want  string
+	}{
+		{name: "creation", write: func() Write { w := aWrite(); w.Carries = []string{carried}; return w }(), want: "carries is refused on a creation"},
+		{name: "blank", write: func() Write { w := revision; w.Carries = []string{" "}; return w }(), want: "carries[0] names no proposed change"},
+		{name: "two words", write: func() Write { w := revision; w.Carries = []string{"the change"}; return w }(), want: "is not one proposed change's id"},
+		{name: "twice", write: func() Write { w := revision; w.Carries = []string{carried, carried}; return w }(), want: "carries names " + carried + " twice"},
+		{name: "too many", write: func() Write { w := revision; w.Carries = make([]string, MaxWriteCarries+1); return w }(), want: "carries names 11 proposed changes"},
+	} {
+		if err := test.write.Validate(); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: Validate() error = %v, want %q", test.name, err, test.want)
+		}
+	}
+}
+
 // A document of 128 KiB, with the newlines and quotes a Markdown document
 // carries escaped in the block, is taken from a reply whole; one past the
 // limit is refused with the limit named.

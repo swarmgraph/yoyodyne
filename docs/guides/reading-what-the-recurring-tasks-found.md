@@ -387,12 +387,18 @@ derived from these records, and dropping any proposal decided since.
 approval writes nothing, so every approved change to one of the role's
 documents stays owed until a landed revision of that document names it as
 carried; a revision of the same document that does not name it, whenever it
-lands, leaves it owed. Each firing lists them under `Approved changes not yet
-written into your documents`, oldest approval first, at most ten, counting the
-rest. `yoyo amendment list` shows the same list after the undecided proposals,
-and `--json` carries it under `unlanded`, each entry with its proposal and its
-approval; `yoyo amendment show <id>` says whether an approved change is written
-and, where it is, the revision, run and commit that carry it. [Working the amendment queue on a
+lands, leaves it owed. The role names the changes a revision carries in its
+document write, `"carries":["amendment-…"]`, by whole id; the write is refused
+unless each is an approved change to that document that has not landed. Each
+firing lists the owed changes under `Approved changes not yet written into your
+documents`, oldest approval first, at most ten, counting the rest. A change no
+revision names yet says "not yet written"; one a revision carries lists each
+revision and run that has tried to land it and says "not landed yet", because a
+returned run means the change is written again. `yoyo amendment list` shows the
+same list after the undecided proposals, and `--json` carries it under
+`unlanded`, each entry with its proposal, its approval and, under `carried`,
+those revisions and runs; `yoyo amendment show <id>` lists the same revisions
+and runs and, once one has landed, the revision, run and commit that carry it. [Working the amendment queue on a
 cadence](configuration/recurring-tasks.md#working-the-amendment-queue-on-a-cadence) says how
 the pass is configured.
 

@@ -368,7 +368,7 @@ func TestTheListingNamesEveryApprovedChangeNoLandedRevisionCarries(t *testing.T)
 		t.Fatalf("show of the landed change = %q", stdout)
 	}
 	stdout, _, _ = runCLI(t, "amendment", "show", "--config", configPath, owed.ID)
-	if !strings.Contains(stdout, "not yet written: no landed revision of v1-design names it") {
+	if !strings.Contains(stdout, "not yet written: no revision of v1-design names it as carried") {
 		t.Fatalf("show of the owed change = %q", stdout)
 	}
 }

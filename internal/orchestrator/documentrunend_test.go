@@ -366,3 +366,22 @@ func TestASweepLeavesAPausedPublicationRunAlone(t *testing.T) {
 		}
 	}
 }
+
+// A run that landed its document names the commit it landed in, which is what
+// the conversation records against each approved change the document carries;
+// a run that did not land names none.
+func TestALandedPublicationNamesItsCommit(t *testing.T) {
+	t.Parallel()
+
+	_, _, _, landed := publishedThroughAFiledItem(t)
+	delivery := documentDelivery(landed)
+	if !delivery.Landed || delivery.Commit == "" || delivery.Commit != landed.Integration.TargetCommit {
+		t.Fatalf("delivery = %+v, want the landed commit %q", delivery, landed.Integration.TargetCommit)
+	}
+	ended := landed
+	ended.Integration = nil
+	ended.Status = runstate.StatusFailed
+	if delivery := documentDelivery(ended); delivery.Commit != "" {
+		t.Fatalf("delivery of a failed run = %+v, want no commit", delivery)
+	}
+}

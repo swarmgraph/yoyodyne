@@ -214,15 +214,17 @@ func (d Decision) Render() string {
 }
 
 // Record is one line of the durable log: a proposal raised, a decision on
-// one, or the landing of a revision that carries an approved one (landing.go).
-// They share a log rather than living in several because the order between
-// them is the thing that matters — a decision means nothing without the
-// proposal it settles, a proposal is pending exactly until a decision follows
-// it, and an approved one is owed exactly until a landing follows that.
+// one, a revision in a started run that carries an approved one (carriage.go),
+// or the landing of such a revision (landing.go). They share a log rather than
+// living in several because the order between them is the thing that matters —
+// a decision means nothing without the proposal it settles, a proposal is
+// pending exactly until a decision follows it, and an approved one is owed
+// exactly until a landing follows that.
 type Record struct {
 	Proposal *Proposal `json:"proposal,omitempty"`
 	Decision *Decision `json:"decision,omitempty"`
 	Landing  *Landing  `json:"landing,omitempty"`
+	Carriage *Carriage `json:"carriage,omitempty"`
 }
 
 // Validate refuses a record that carries none or more than one. A line that
@@ -230,20 +232,22 @@ type Record struct {
 // events in the same breath, which no path here can produce.
 func (r Record) Validate() error {
 	carried := 0
-	for _, present := range []bool{r.Proposal != nil, r.Decision != nil, r.Landing != nil} {
+	for _, present := range []bool{r.Proposal != nil, r.Decision != nil, r.Landing != nil, r.Carriage != nil} {
 		if present {
 			carried++
 		}
 	}
 	switch {
 	case carried == 0:
-		return errors.New("a record carries one of a proposal, a decision or a landing, and this carries none")
+		return errors.New("a record carries one of a proposal, a decision, a carriage or a landing, and this carries none")
 	case carried > 1:
-		return errors.New("a record carries one of a proposal, a decision or a landing, and this carries more than one")
+		return errors.New("a record carries one of a proposal, a decision, a carriage or a landing, and this carries more than one")
 	case r.Proposal != nil:
 		return r.Proposal.Validate()
 	case r.Decision != nil:
 		return r.Decision.Validate()
+	case r.Carriage != nil:
+		return r.Carriage.Validate()
 	default:
 		return r.Landing.Validate()
 	}
