@@ -17,22 +17,22 @@ covers:
     - internal/cli/landing.go
     - internal/runstate/landinghold.go
     - internal/readmodel/landingholds.go
-checked_at: 5239b95b9d896b01cead0208b690a2ac62be369f
+checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
 built: built
 parent: epic-mode
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-21T01:26:04.211671Z
-    reason: The guide said the piece's text is its title, description, design and acceptance criteria, which contradicts the epic mode part description. The code shows the session is shown the design guidance, but the text a judgment is kept against, and whose later change holds a developer, is title, description and acceptance criteria only. The sentence now says both; the rest of the section is unchanged.
+    at: 2026-12-24T20:19:55.480287Z
+    reason: The fix that keeps epic questions which start nothing and hold nothing up from being sent to the operator directly (dx0i5) landed as 630e6745. Since then, a finding that did not join is shown under Needs your decision and said in its own Slack thread, but never sent to the operator directly, as internal/notify and the Slack guide now say. The subsection said it was sent to him directly. Only that sentence changes. A question about a piece, which something does wait on, is still sent directly, and that sentence stays as it was. Found by the reviewer's report 5d4cf5e2.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-21T01:26:04.211671Z
-    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 43, for document-43.1 under the automatic approval policy
+    at: 2026-12-24T20:19:55.480287Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6873, for document-6873.1 under the automatic approval policy
 ---
 # Choosing what the factory works on
 
@@ -388,9 +388,10 @@ given the epic's description as you named it, each member's text as copied, the 
 took out with your words, the finding's text and the report it came from. Judged inside,
 and while fewer than twelve have joined, it joins and may start. Judged outside, or cannot
 tell, or with twelve already joined, or where it waits on open work outside the epic, it
-does not join and starts nothing; the harness asks you once, sent to you directly and
-shown under "Needs your decision", naming the finding, the report and why it did not
-join, with both answers built from the identifiers: `yoyo epic add <epic> <finding>`,
+does not join and starts nothing; the harness asks you once, shown under "Needs your
+decision". The question is said in the finding's own Slack thread and is never sent to
+you directly, because nothing waits on your answer. It names the finding, the report and
+why it did not join, with both answers built from the identifiers: `yoyo epic add <epic> <finding>`,
 listing any open work it waits on, puts it in, and
 `yoyo epic remove <epic> <finding> --words "<why>"` keeps it out, records your words, and
 takes the question off `yoyo status`, the dashboard and the Blocked list. Nothing waits on
