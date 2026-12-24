@@ -298,6 +298,22 @@ func readRunHolder(path string, forShowing bool) (runHolder, error) {
 // internal/orchestrator), read here from the same fields, so the surfaces carry
 // the answer rather than each writing their own.
 func DeadRunRemedy(state State, grace time.Duration) string {
+	return DeadRunRemedyFor(state, grace, "")
+}
+
+// DeadRunRemedyFor is DeadRunRemedy told the status the run's item reads in the
+// tracker, empty where it could not be read. A run that holds its item is
+// continued only where the item reads open or in progress, or blocked by the
+// run's own blocker from before a restart stopped it (Pipeline.reclaimHeldItem
+// and resumeRun in internal/orchestrator): every other status is refused, by a
+// watching session and by `yoyo run` alike. So where the status says the
+// take-up would be refused, the remedy names no step that would be, and says
+// what would let the run go on instead. A status that could not be read leaves
+// the remedy as DeadRunRemedy says it.
+func DeadRunRemedyFor(state State, grace time.Duration, itemStatus string) string {
+	if refused := takeUpRefusedFor(state, itemStatus); refused != "" {
+		return refused
+	}
 	item := strings.TrimSpace(state.WorkItemID)
 	switch {
 	case state.OperatorHeldSince != nil:
@@ -318,6 +334,9 @@ func DeadRunRemedy(state State, grace time.Duration) string {
 		// internal/orchestrator).
 		return withSettleProblem(state, fmt.Sprintf("the forge has answered its wait for %s (%s) and it was taken up again, but nothing is carrying it on: `yoyo reconcile`, which a watching session's maintenance pass runs, settles it once its record has not moved for %s, and `yoyo run %s` continues it before then",
 			state.CIWait.Summary(), state.CIWait.DecidedSays(), grace, item))
+	case state.BlockedBeforeRestart():
+		return fmt.Sprintf("the run blocked %s as it was ending, and a restart then stopped it instead, with its branch, worktree and developer session kept; that blocker is the run's own, so the next watching session takes the run up ahead of new work and claims the item again, and `yoyo run %s` does the same sooner; while no process is behind it, it holds no developer slot",
+			item, item)
 	case state.RedeployStop != nil && state.RedeployStop.ForProcessStop():
 		return fmt.Sprintf("the item is still claimed with no run working on it, on purpose: the run was %s, with its work committed on its branch; the next watching session started (`yoyo start`) takes it up ahead of new work, and `yoyo run %s` continues it sooner; it is not given back to a fresh start from main",
 			state.RedeployStop.Says(), item)
@@ -326,6 +345,30 @@ func DeadRunRemedy(state State, grace time.Duration) string {
 			DescribePause(state.PauseCause, state.UsageLimitKind), state.UsageLimitResetsAt.UTC().Format(time.RFC3339), item)
 	}
 	return withSettleProblem(state, fmt.Sprintf("`yoyo reconcile` settles it — a parked run once its record has not moved for %s — and `yoyo run %s` continues it before then", grace, item))
+}
+
+// takeUpRefusedFor is the remedy for a run whose take-up its item's status would
+// refuse, and empty where it would not or the status is not known. It speaks
+// only for the runs whose remedy names a take-up: a run waiting for its epic, a
+// hold on its review, unfinished work its item waits on, or the forge's checks
+// is continued by the watching session when that wait ends, and the remedy for
+// those already says so.
+func takeUpRefusedFor(state State, itemStatus string) string {
+	status := strings.TrimSpace(itemStatus)
+	switch {
+	case status == "", status == "open", status == "in_progress":
+		return ""
+	case status == "blocked" && state.BlockedBeforeRestart():
+		return ""
+	case state.EpicWait != nil, state.ReadingGuardWait.Waiting(), state.DependencyPause != nil,
+		state.CIWait.Waiting(), state.CIWait != nil && state.CIWait.Decided == nil:
+		return ""
+	}
+	item := strings.TrimSpace(state.WorkItemID)
+	if status == "closed" {
+		return fmt.Sprintf("%s is closed, so neither a watching session nor `yoyo run` continues the run; where a later run of the item merged, the harness retires this one against it, and otherwise what becomes of it is the development manager's to decide (`yoyo triage`)", item)
+	}
+	return fmt.Sprintf("%s reads %s, and not by this run's own blocker, so neither a watching session nor `yoyo run` continues the run until whoever set that status clears it; what becomes of the run meanwhile is the development manager's to decide (`yoyo triage`)", item, status)
 }
 
 // withSettleProblem adds to a remedy that promises the sweep settles a run why

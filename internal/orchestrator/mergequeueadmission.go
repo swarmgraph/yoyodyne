@@ -24,7 +24,9 @@ package orchestrator
 // mergequeueheld.go is what takes the held changes up again once the
 // condition clears or the switch is turned off. A read of the protection that
 // cannot reach GitHub at all is not a hold: the run waits for GitHub and asks
-// again (gitHubWaitingQueueReader in forgewait.go).
+// again (gitHubWaitingQueueReader in forgewait.go). Nor is a read the run's own
+// stop for a restart cut off: the run is paused at its promotion and reads
+// again when it is taken up (cutOffByRestart).
 //
 // A run whose change is admitted ends succeeded with its item still claimed and
 // its branch and worktree kept, because the queue may hand the change back to
@@ -275,6 +277,11 @@ func (a *activeRun) admitToMergeQueue(ctx context.Context, resolution *runstate.
 		// failure the admitter saw is not what ended it.
 		return end(waiting.stopped)
 	}
+	if err == nil && admitted.Hold != nil {
+		if cut, restarting := cutOffByRestart(ctx, *admitted.Hold); restarting {
+			return end(cut)
+		}
+	}
 	if resolution != nil && errors.Is(err, runstate.ErrMergeQueueFull) {
 		// Reviewed, the change is held for room as any approved change is, and
 		// taken up again by itself once the record has some.
@@ -367,6 +374,31 @@ func (a *activeRun) wholeCheckOwedHere() string {
 		return "the change was to be admitted to the forge's own merge queue, which lands a commit this harness does not check"
 	}
 	return ""
+}
+
+// cutOffByRestart reports a hold that stands only on a reading of the target's
+// protection that the run's own stop for a restart cut off: a move onto a new
+// build, or the process carrying the run being asked to stop. That reading did
+// not fail; it was not let finish, and it says nothing about the protection. So
+// it is not a hold. Nothing is blocked, recorded as the queue's refusal, or
+// reported, and the run is ended on the restart, which leaves it at its
+// promotion for the session that comes back to read the protection again and
+// admit the change on that reading (pauseForRedeploy). Before this, the hold
+// blocked the item on the way to that pause, and the session that came back
+// refused to continue a run whose item read blocked, while the look that takes
+// held changes up (mergequeueheld.go) never saw it, because a paused run
+// records no stop of the queue's.
+func cutOffByRestart(ctx context.Context, hold queuemode.Hold) (error, bool) {
+	if hold.ReadFailed == nil {
+		return nil, false
+	}
+	drained, restarting := drainedForRedeploy(ctx)
+	if !restarting {
+		return nil, false
+	}
+	// Joined, so the error the run ends on carries both the stop and the
+	// reading it cut off.
+	return errors.Join(drained, fmt.Errorf("reading the target branch's protection rules to admit the change to the merge queue: %v", hold.ReadFailed)), true
 }
 
 // ErrMergeQueueHeld is what a run stopped because its approved change could

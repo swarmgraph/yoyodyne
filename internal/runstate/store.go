@@ -500,7 +500,8 @@ func HoldingDeveloperSlots(states []State) int {
 // between one step and the next; one that stays that way past UnheldRunQuiet
 // is let go by the slot release at the next pull. A run its session stopped for a redeploy is
 // counted too: its worker is the program that was replaced, and the slot is
-// kept for the session that comes back and picks it up.
+// kept for the session that comes back and picks it up, until the slot release
+// lets go of one whose own blocker stands on its item (BlockedBeforeRestart).
 //
 // A run whose slot the harness released for the worker it names now
 // (ReleaseSlotsWithNoLiveWorker) holds none either, whatever that worker reads
