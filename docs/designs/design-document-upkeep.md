@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 3fd588adcb87dbdfd4367edf3bff65615918151c
+checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
 built: partly built
 parent: documents
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T01:27:26.213884Z
-    reason: 'Report 582c8249 (for the item on how epic-scope questions are sent, yoyodyne-dx0i5): the question to the operator about a document epic mode keeps waiting names no work item, so Slack posts nothing for it and the direct message marked for it in internal/slack/feed.go never goes out. It waits on him while he is never told. This rules where it appears: posted in a thread of its own and sent directly once, for every report marked to go to him directly, with his answer said in the same thread.'
+    at: 2026-12-24T20:29:03.380886Z
+    reason: 'yoyodyne-qt3ml: rules how the operator lets in one document he asked a role to write while epic mode is on, without opening the same way to roles'' own writes or to the scheduled document run. Met on December 21, 2026, when the director goals document he asked for was refused because it served none of the open epics.'
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-23T01:27:26.213884Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6641, for document-6641.1 under the automatic approval policy
+    at: 2026-12-24T20:29:03.380886Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6878, for document-6878.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -206,12 +206,28 @@ This section was revised on December 2, 2026 for the operator's four additions o
 ### Writing a document while epic mode is on
 
 - **Refused when written, not kept waiting.** A document write from any role, of any kind, that is not inside is refused when the harness receives the block, before anything is recorded or confirmed and before any check is run. The refusal comes back in the same message, as a word check refusal does, so the text is still in the writer's reply and is written again there with a member named. Nothing is kept for a refused write.
-- **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier: first the members waiting on the writer's role (for the architect, items carrying the needs-design label; for any role, items whose executor is that role's conversation), then the rest in backlog order. It says how many members were left out, and that `answers` may name an epic itself.
+- **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier: first the members waiting on the writer's role (for the architect, items carrying the needs-design label; for any role, items whose executor is that role's conversation), then the rest in backlog order. It says how many members were left out, and that `answers` may name an epic itself. It ends with one line: where the operator asked for this document himself, he can let it in with `yoyo epic allow`, naming the document and the role (below), and the role then writes it again.
 - **`answers` is not made a required field.** A write whose `covers` reaches code a member touches is inside without it, and the write's result names the member the covered code matched, so the link from the document to the member is still recorded.
 - **Which covers are tested.** A revision that gives `covers` is tested against what it gives. A revision that leaves `covers` out is tested against the covers the document's header already names, because section 1 keeps those, and they are what the document will cover once it lands. A model never has to type a document's covers again for its revision to pass.
 - **Told before drafting.** While epic mode is on, every turn of a role that writes documents opens with one line naming the open epics and how many open members each has, so a role does not spend drafting on a document it cannot land.
-- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command.
-- **The scheduled run** decides which documents are inside before it starts any turn, by the same test the refusal uses, and starts no turn for a document outside, so nothing is spent on one; that document stays on the list as due and is not drafted. Each turn it starts is handed the member that made its document inside, and its write names that member in `answers` unless the document's covers already reach that member's code. If such a write is still refused, the document stays due with the refusal recorded as what was found, gets no second turn that day, and the refusal is reported to the architect as a fault in this choosing, not left to wait until the code changes. A test shows a document outside gets no turn and no spend, and a revision of a document inside that leaves `covers` out is accepted.
+- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command. A write the operator let in with `yoyo epic allow` (below) is treated the same way.
+- **The scheduled run** decides which documents are inside before it starts any turn, by the same test the refusal uses, and starts no turn for a document outside, so nothing is spent on one; that document stays on the list as due and is not drafted. Each turn it starts is handed the member that made its document inside, and its write names that member in `answers` unless the document's covers already reach that member's code. If such a write is still refused, the document stays due with the refusal recorded as what was found, gets no second turn that day, and the refusal is reported to the architect as a fault in this choosing, not left to wait until the code changes. A test shows a document outside gets no turn and no spend, and a revision of a document inside that leaves `covers` out is accepted. The scheduled run never reads what the operator let in: its choosing and its refusals are exactly as above.
+
+#### Letting in a document the operator asked for
+
+Added on December 24, 2026 (yoyodyne-qt3ml). On December 21 the operator asked the Lead Product Manager to draft the goals document for the director goal. Her write was refused because it served none of the open epics, and he had no way to let it in: `yoyo epic land` takes only a confirmed write already kept waiting, and a refused write is never kept, so there was nothing for it to name. The only exception, a person's own `yoyo document update`, runs through the architect's document upkeep conversation and cannot carry a new document from another role.
+
+- **The act.** `yoyo epic allow <document-id> --role <role> --words "why"`. It is a person's act, refused to every process the harness launched for a role or started itself, by the same check `yoyo epic add` and `yoyo epic land` use. The operator may run it himself or have his own assistant run it for him, as for the other epic commands. It is refused while epic mode is off, for a role that owns no kind of document, and with `--words` empty. The document identifier may name a document that does not exist yet, because the refusal names the write by the identifier the role gave it, which is how a new document is let in.
+- **What it lets in.** Every write of that one document by that one role, in any conversation of that role except the scheduled document run, is not refused for being outside the open epics, and its waiting record is marked as a person's write, using the mark `yoyo document update` already sets (`runstate.DocumentPublication.ForPerson`), so the decision on what may start does not hold its publishing run for the epics either. Nothing else about the write changes. It is still checked for who owns the kind, where it is filed, its shape, its words and its links; it is still confirmed under its kind's approval setting, so a goals document that adds a goal still waits for the operator's approval; and it lands through its own reviewed run. It lets in no other document, no other role's write of the same document, and no work item.
+- **How long it stands.** Until a publishing run of a write it let in lands on the target branch, or until epic mode ends, whichever is first; a revision written after a run was handed back is still let in, because the document has not landed. A second `yoyo epic allow` for the same document and role while one stands is refused, naming the first. After it has ended, the next write is judged as any role's is.
+- **Where it is kept.** In a record of its own in the harness's state folder, `epic-scope-document-allowances.jsonl`, beside the record of named epics and the record of the operator's answers about kept documents. One line per act, naming the document, the role, who gave it, from where, when, and his words; only ever added to, by the same code that writes the record of answers, published as a new file holding the old bytes and one more line. It is not added to the record of answers or to the record of named epics, because older builds read both strictly and would refuse a line they do not know, which would stop every start while epic mode is on; an older build never reads this new record, so at worst it refuses a write the operator let in, which is the safe direction and lasts only until every part moves to the new build together. Its reader ignores a field it does not know and refuses only a schema version above its own, so a later field does not repeat that failure. Whether the allowance has ended is worked out from the run records' publications of that document, never written back onto the record.
+- **What anyone can see.** `yoyo epic list` names each allowance that stands, with the document, the role, when it was given and his words. The write's result in the role's conversation says it was let in by the operator's `yoyo epic allow`, and the operator is told afterwards as for any write.
+- **Restarts.** The record is read fresh on every write, so a restart changes nothing; a write the role sent before the act and was refused is not recovered, and the role writes it again, as the refusal line says.
+- **Rejected.** Letting `yoyo epic land` take a refused write, because nothing is kept for a refused write and keeping one would bring back the silent waiting this section ended. Letting in any write made in a turn the operator typed, because a role writes in those turns too and could write anything there. Letting a role record that the operator asked, because then a role's own words would open the way, which is what this section refuses. Putting the allowance on the record of answers, because older builds read that record strictly.
+
+**Build piece 5 (yoyodyne-qt3ml).** The `yoyo epic allow` command and its refusals, the new record with its tolerant reader and its one writer (the test that only one package writes the epic records names it too), the refusal reading it in a role's conversation and not in the scheduled document run, the person's mark on the waiting record, the line it adds to the refusal, and `yoyo epic list` naming standing ones. About 350 lines with tests. It needs nothing else first.
+
+**What a reviewer can check for piece 5.** With epic mode on and an allowance for document D and the Lead Product Manager: her write of D answering nothing is recorded and confirmed under its kind's approval setting, and its publishing run is not held for the epics; the same write without the allowance is refused exactly as before; her write of another document, the architect's write of D, and a write of D in the scheduled document run are each refused; after a run of D lands, her next write of D is refused; `yoyo epic allow` run from a process the harness launched for a role is refused; and the record of named epics and the record of answers are exactly the same, every byte, before and after the act.
 
 ### What the architect's instructions say
 
