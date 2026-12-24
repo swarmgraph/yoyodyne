@@ -214,7 +214,7 @@ func (d Decision) Render() string {
 }
 
 // Record is one line of the durable log: a proposal raised, a decision on
-// one, a revision handed to a run that carries an approved one (carriage.go),
+// one, a revision in a started run that carries an approved one (carriage.go),
 // or the landing of such a revision (landing.go). They share a log rather than
 // living in several because the order between them is the thing that matters —
 // a decision means nothing without the proposal it settles, a proposal is

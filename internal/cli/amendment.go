@@ -50,7 +50,7 @@ type amendmentOutput struct {
 	// Landed pairs a shown proposal with the landed revision that carries it,
 	// where one does.
 	Landed map[string]amendment.Landing `json:"landed,omitempty"`
-	// Carried pairs a shown proposal with every revision handed to a run that
+	// Carried pairs a shown proposal with every revision in a started run that
 	// names it as carried, landed or not, in the order they were recorded.
 	Carried map[string][]amendment.Carriage `json:"carried,omitempty"`
 	Error   string                          `json:"error,omitempty"`

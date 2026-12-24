@@ -169,7 +169,7 @@ func (s *Session) takePlace(place *revisionPlace, newID string) ([]string, error
 // (amendmentcarriage.go).
 func (s *Session) settleDelivery(record *writeRecord, delivery runstate.DocumentDelivery) error {
 	record.decided = true
-	s.recordRetriedCarriage(record, delivery)
+	s.recordCarriage(record, delivery.RunID)
 	if delivery.Landed {
 		s.recordLandings(record, delivery, s.options.clock().Now())
 	}

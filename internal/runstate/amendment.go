@@ -124,7 +124,7 @@ func (s *AmendmentStore) Land(landing amendment.Landing) error {
 	return s.write(amendment.Record{Landing: &landing})
 }
 
-// Carry records that a revision handed to a publishing run carries an approved
+// Carry records that a revision in a started publishing run carries an approved
 // proposal. It is refused on the terms a document write naming the proposal is
 // (amendment.MayCarry), so no path records a carriage of a change that is not
 // approved, is against another document, or has already landed. It takes

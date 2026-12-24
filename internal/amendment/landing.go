@@ -118,7 +118,7 @@ func LandingOn(records []Record, id string) (Landing, bool) {
 }
 
 // Approved is one approved proposal no landed revision carries yet, with the
-// approval that made it owed and every revision handed to a run that has
+// approval that made it owed and every revision carried by a started run that has
 // carried it so far. A carried change stays owed until it lands, because its
 // run may be returned and the change written again; the carriages say it is
 // written and on its way rather than not written at all.

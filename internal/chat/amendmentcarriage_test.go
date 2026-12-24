@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -78,51 +79,78 @@ func TestADocumentWriteMayCarryOnlyAnApprovedChangeToItself(t *testing.T) {
 	}
 }
 
-// When the revision's run is handed it, the revision and run are recorded
-// against the change it carries; a later attempt's run is recorded too; and the
-// run that lands it records the commit, which takes the change off its owner's
-// list.
-func TestACarriedChangeIsRecordedWithItsRevisionRunsAndLandedCommit(t *testing.T) {
+// The revision and run are recorded against the change it carries only once
+// the run has started: a confirmed revision whose run has not opened leaves no
+// record. A started run is recorded once however often it is looked at, a later
+// attempt's run is recorded beside it, and the run that lands it records the
+// commit, which takes the change off its owner's list.
+func TestACarriedChangeIsRecordedWithItsStartedRunsAndLandedCommit(t *testing.T) {
 	t.Parallel()
 
 	record := confirmedRecord(t, "rules", "document-1.1", "# Rules", "")
 	record.pending.Write.Carries = []string{carriedApproved}
-	session, _ := heldSession(t, nil, record)
+	session, publisher := standingSession(t, map[string]runstate.DocumentStanding{}, record)
 	store := carriageStore(t)
 	session.options.Amendments = store
-	firstRun := record.pending.Publication.RunID()
+	carriages := func() []amendment.Carriage {
+		t.Helper()
+		records, err := store.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return amendment.CarriagesOn(records, carriedApproved)
+	}
 
-	session.recordCarriages(record, time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC))
+	// Offered, and its run has not opened: nothing is recorded.
+	if err := session.PublishDocuments(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(publisher.offered) != 1 {
+		t.Fatalf("offered = %v, want the confirmed revision offered", publisher.offered)
+	}
+	if got := carriages(); len(got) != 0 {
+		t.Fatalf("CarriagesOn() before any run started = %#v, want none", got)
+	}
+
+	// Its run starts, and is looked at twice: recorded once.
+	firstRun := record.pending.Publication.RunID()
+	publisher.standings["document-1.1"] = running(firstRun)
+	for range 2 {
+		if err := session.PublishDocuments(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := carriages()
+	if len(got) != 1 || got[0].Run != firstRun || got[0].Artifact != "rules" || got[0].Write != "document-1.1" {
+		t.Fatalf("CarriagesOn() once the run started = %#v, want that run, once", got)
+	}
+	if got[0].Revision != record.pending.Publication.Candidate.Artifact.RevisionNumber() {
+		t.Fatalf("carried revision = %d, want the confirmed revision %d", got[0].Revision, record.pending.Publication.Candidate.Artifact.RevisionNumber())
+	}
 	records, err := store.List()
 	if err != nil {
 		t.Fatal(err)
 	}
-	carried := amendment.CarriagesOn(records, carriedApproved)
-	if len(carried) != 1 || carried[0].Run != firstRun || carried[0].Artifact != "rules" || carried[0].Write != "document-1.1" {
-		t.Fatalf("CarriagesOn() after the handoff = %#v, want the revision and its run", carried)
-	}
-	if carried[0].Revision != record.pending.Publication.Candidate.Artifact.RevisionNumber() {
-		t.Fatalf("carried revision = %d, want the confirmed revision %d", carried[0].Revision, record.pending.Publication.Candidate.Artifact.RevisionNumber())
-	}
 	if owed := amendment.UnlandedFor(records, domain.RoleProductManager); len(owed) != 1 {
-		t.Fatalf("UnlandedFor() after the handoff = %#v, want the change still owed until it lands", owed)
+		t.Fatalf("UnlandedFor() while the run goes = %#v, want the change still owed until it lands", owed)
 	}
 
-	delivery := runstate.DocumentDelivery{RunID: "run-second-attempt", Settled: true, Landed: true, Passed: true, Commit: "9f8e7d6c5b4a", Detail: "landed\n"}
-	if err := session.settleDelivery(record, delivery); err != nil {
-		t.Fatalf("settleDelivery() error = %v", err)
+	// A later attempt of the same revision lands it.
+	landed := runstate.DocumentDelivery{RunID: "run-second-attempt", Settled: true, Landed: true, Passed: true, Commit: "9f8e7d6c5b4a", Detail: "landed\n"}
+	publisher.standings["document-1.1"] = runstate.DocumentStanding{RunID: "run-second-attempt", Started: true, Delivery: landed}
+	if err := session.PublishDocuments(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := carriages(); len(got) != 2 || got[0].Run != firstRun || got[1].Run != "run-second-attempt" {
+		t.Fatalf("CarriagesOn() after landing = %#v, want both runs, once each", got)
 	}
 	records, err = store.List()
 	if err != nil {
 		t.Fatal(err)
 	}
-	carried = amendment.CarriagesOn(records, carriedApproved)
-	if len(carried) != 2 || carried[1].Run != "run-second-attempt" {
-		t.Fatalf("CarriagesOn() after landing = %#v, want the landing run recorded after the first", carried)
-	}
-	landing, landed := amendment.LandingOn(records, carriedApproved)
-	if !landed || landing.Commit != "9f8e7d6c5b4a" || landing.Run != "run-second-attempt" || landing.Artifact != "rules" {
-		t.Fatalf("LandingOn() = %#v, %v, want the run and commit that landed it", landing, landed)
+	landing, isLanded := amendment.LandingOn(records, carriedApproved)
+	if !isLanded || landing.Commit != "9f8e7d6c5b4a" || landing.Run != "run-second-attempt" || landing.Artifact != "rules" {
+		t.Fatalf("LandingOn() = %#v, %v, want the run and commit that landed it", landing, isLanded)
 	}
 	if owed := amendment.UnlandedFor(records, domain.RoleProductManager); len(owed) != 0 {
 		t.Fatalf("UnlandedFor() after landing = %#v, want nothing owed", owed)

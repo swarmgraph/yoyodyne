@@ -4,8 +4,9 @@ package amendment
 // trying to land that revision.
 //
 // The owner's document write names the approved proposals it carries
-// (artifact.Write.Carries). When the run that publishes that revision is handed
-// it, a carriage is recorded for each one: the revision and the run. A run
+// (artifact.Write.Carries). Once a run that publishes that revision has
+// started, a carriage is recorded for each one: the revision and the run, and
+// never for a run that was planned and never opened. A run
 // returned to its writer keeps its carriage, and the later revision that carries
 // the change again adds its own, so a proposal's record lists every revision
 // and run that tried, in order, and then the landing (landing.go) with the

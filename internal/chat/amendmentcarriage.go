@@ -5,8 +5,8 @@ package chat
 // An approval writes nothing; the owner writes the revision that makes the
 // change, and names the change in that write ("carries"). The names are checked
 // against the amendment log before anybody is asked about the write, the
-// revision and its publishing run are recorded against each change when the run
-// is handed it, and the commit is recorded when the run lands it. Only that
+// revision and its publishing run are recorded against each change once that run
+// has started, and the commit is recorded when the run lands it. Only that
 // landing takes the change off its owner's list of approved changes not yet
 // written (amendment.Unlanded). The rule is the ownership design's, under "What
 // the record of a proposal keeps", point 3.
@@ -69,34 +69,81 @@ func carriedRevision(candidate artifact.ConfirmedDocument) int {
 	return 0
 }
 
-// recordCarriages records, for each change a confirmed write names, that its
-// revision has been handed to its publishing run. A carriage the log refuses —
-// the change was landed or declined meanwhile — is told to the owning role and
-// stops nothing: the document is the owner's, and it publishes either way.
-func (s *Session) recordCarriages(record *writeRecord, now time.Time) {
+// recordStartedRun records, for each change a confirmed write names, the run
+// its revision was handed to, once the run store says that run has started. A
+// handoff whose run never opens — held, waiting for a slot or behind another
+// copy, refused, or replaced by a newer revision before it started — records
+// nothing, so the record of a change names only runs that exist.
+func (s *Session) recordStartedRun(record *writeRecord) {
 	publication := record.pending.Publication
 	if publication == nil || len(record.pending.Write.Carries) == 0 {
+		return
+	}
+	reader, ok := s.options.DocumentPublisher.(documentStandings)
+	if !ok {
+		return
+	}
+	standing, err := reader.DocumentStanding(*publication)
+	if err != nil || !standing.Started {
+		return
+	}
+	s.recordCarriage(record, standing.RunID)
+}
+
+// recordCarriage records, for each change a confirmed write names, that its
+// revision is carried by one run that exists: a started run, or the run a
+// settled delivery names. A run that stopped without judging the document is
+// followed by another attempt of the same revision, and each attempt is its own
+// run (runstate.DocumentPublication.RunIDFor), so the record of a carried change
+// names every run that tried to land it. A run already recorded for a change is
+// not recorded again. A carriage the log refuses — the change was landed or
+// declined meanwhile — is told to the owning role and stops nothing: the
+// document is the owner's, and it publishes either way.
+func (s *Session) recordCarriage(record *writeRecord, run string) {
+	publication := record.pending.Publication
+	run = strings.TrimSpace(run)
+	if publication == nil || run == "" || len(record.pending.Write.Carries) == 0 {
 		return
 	}
 	carrier, ok := s.options.Amendments.(amendmentCarrier)
 	if !ok || s.options.Amendments == nil {
 		return
 	}
+	records, err := s.options.Amendments.List()
+	if err != nil {
+		s.notice("document %s names the changes it carries, and the amendment log could not be read to record run %s: %v", record.pending.ID, run, err)
+		return
+	}
+	now := s.options.clock().Now().UTC()
 	for _, id := range record.pending.Write.Carries {
+		id = strings.TrimSpace(id)
+		if carriedBy(records, id, run) {
+			continue
+		}
 		carriage := amendment.Carriage{
 			SchemaVersion: amendment.SchemaVersion,
-			ProposalID:    strings.TrimSpace(id),
+			ProposalID:    id,
 			Artifact:      publication.Candidate.Artifact.ID,
 			Revision:      carriedRevision(publication.Candidate),
-			Run:           publication.RunID(),
+			Run:           run,
 			Conversation:  publication.ConversationID,
 			Write:         publication.WriteID,
-			CarriedAt:     now.UTC(),
+			CarriedAt:     now,
 		}
 		if err := carrier.Carry(carriage); err != nil {
-			s.notice("document %s names %s as carried, and the amendment log did not record it: %v", record.pending.ID, carriage.ProposalID, err)
+			s.notice("document %s names %s as carried, and the amendment log did not record run %s carrying it: %v", record.pending.ID, id, run, err)
 		}
 	}
+}
+
+// carriedBy reports whether the log already records run carrying a change.
+func carriedBy(records []amendment.Record, id, run string) bool {
+	for _, carriage := range amendment.CarriagesOn(records, id) {
+		if carriage.Run == run {
+			return true
+		}
+	}
+	return false
 }
 
 // recordLandings records, for each change a write names, that its revision
@@ -134,39 +181,6 @@ func (s *Session) recordLandings(record *writeRecord, delivery runstate.Document
 		}
 		if err := carrier.Land(landing); err != nil {
 			s.notice("document %s landed in commit %s carrying %s, and the amendment log did not record the landing: %v", record.pending.ID, shortCommit(commit), landing.ProposalID, err)
-		}
-	}
-}
-
-// recordRetriedCarriage records the run a settled delivery names, where it is
-// not the run the revision was first handed to: a run that stopped without
-// judging the document is followed by another attempt of the same revision, and
-// each attempt is its own run (runstate.DocumentPublication.RunIDFor), so the
-// record of a carried change names every run that tried to land it.
-func (s *Session) recordRetriedCarriage(record *writeRecord, delivery runstate.DocumentDelivery) {
-	publication := record.pending.Publication
-	run := strings.TrimSpace(delivery.RunID)
-	if publication == nil || run == "" || run == publication.RunID() || len(record.pending.Write.Carries) == 0 {
-		return
-	}
-	carrier, ok := s.options.Amendments.(amendmentCarrier)
-	if !ok || s.options.Amendments == nil {
-		return
-	}
-	now := s.options.clock().Now().UTC()
-	for _, id := range record.pending.Write.Carries {
-		carriage := amendment.Carriage{
-			SchemaVersion: amendment.SchemaVersion,
-			ProposalID:    strings.TrimSpace(id),
-			Artifact:      publication.Candidate.Artifact.ID,
-			Revision:      carriedRevision(publication.Candidate),
-			Run:           run,
-			Conversation:  publication.ConversationID,
-			Write:         publication.WriteID,
-			CarriedAt:     now,
-		}
-		if err := carrier.Carry(carriage); err != nil {
-			s.notice("document %s names %s as carried, and the amendment log did not record run %s trying to land it: %v", record.pending.ID, carriage.ProposalID, run, err)
 		}
 	}
 }

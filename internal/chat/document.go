@@ -816,7 +816,6 @@ func (s *Session) approveForPublication(record *writeRecord, preparer approvalPr
 		outcome.Problem = err.Error()
 		return outcome, err
 	}
-	s.recordCarriages(record, now)
 	runID := record.pending.Publication.RunID()
 	s.noteHandStep(intervention.KindApprove, nil, "", candidate.Artifact.ID,
 		fmt.Sprintf("approved document %s, which is published through reviewed run %s", record.pending.ID, runID))
