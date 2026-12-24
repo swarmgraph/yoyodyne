@@ -31,14 +31,14 @@ package orchestrator
 // The worker's push of a candidate for GitHub's checks while it verifies the
 // entry (pushForForge in mergequeuequick.go) — reading the candidate branch,
 // returning its pull request to draft, the push, and opening the pull request —
-// waits the same way, in the same record, marked Verifying. The worker reads
-// only a wait it marked (verifyingWait), records the next try on the same
-// intervals (waitForGitHubToPush), and ends the call waiting with it
-// (MergeQueueVerification.GitHubWait), which the driver carries onto the pass.
-// The promoter reads such a wait before it asks anything, as it reads its own,
-// but does not end it when a landing step answers, because no landing step
-// asked GitHub about that push; only the push answering ends it
-// (endVerifyingWait).
+// waits on the same intervals, but keeps its wait on the candidate's own
+// record (runstate.MergeQueueGeneration.ForgePushWait), saved with the
+// candidate as the worker saves everything else about it, rather than in the
+// record beside the queue that only the promoter writes. The worker records
+// the next try (waitForGitHubToPush), a try not yet due asks GitHub nothing,
+// and the call ends waiting with the wait (MergeQueueVerification.GitHubWait),
+// which the driver puts on the pass so the pass sleeps until the try is due.
+// A try GitHub answers, whatever the answer, takes the wait off the candidate.
 //
 // A refusal from GitHub about the change itself — a failing check, a conflict,
 // a push refused for its content, a merge GitHub will not make — is an answer:
@@ -150,10 +150,7 @@ func (q *queuePromotion) waitOn(wait runstate.MergeQueueGitHubWait) {
 func (q *queuePromotion) settleGitHub(ctx context.Context, err error) error {
 	var away queueGitHubAway
 	if !errors.As(err, &away) {
-		// A wait the worker's push for GitHub's checks recorded is ended only
-		// by that push answering (endVerifyingWait): a landing step answering
-		// for an entry not yet verified asked GitHub nothing about it.
-		if q.gitHubWait != nil && q.p.GitHubWaits != nil && !q.gitHubWait.Verifying {
+		if q.gitHubWait != nil && q.p.GitHubWaits != nil {
 			q.gitHubWait = nil
 			if clearErr := q.p.GitHubWaits.ClearGitHubWait(ctx, q.key); clearErr != nil && err == nil {
 				return fmt.Errorf("clear the merge queue's wait for GitHub now that it answered: %w", clearErr)
@@ -166,7 +163,6 @@ func (q *queuePromotion) settleGitHub(ctx context.Context, err error) error {
 	if q.gitHubWait != nil {
 		wait = *q.gitHubWait
 	}
-	wait.Verifying = false
 	wait.Wait.Tries++
 	wait.Wait.Step = away.step
 	wait.Wait.Failure = singleLine(away.cause.Error(), runstate.MaxRetryFailureBytes)
@@ -224,30 +220,14 @@ type mergeQueueGitHubWaiting struct{ wait runstate.MergeQueueGitHubWait }
 
 func (e mergeQueueGitHubWaiting) Error() string { return e.wait.Says() }
 
-// verifyingWait is the queue's wait for GitHub where the worker's own push for
-// this entry recorded it, and nil otherwise. A wait the landing recorded, or
-// one for another entry, is not the worker's to read or end.
-func (w MergeQueueWorker) verifyingWait(key runstate.MergeQueueKey, entry runstate.MergeQueueEntry) (*runstate.MergeQueueGitHubWait, error) {
-	if w.GitHubWaits == nil {
-		return nil, nil
-	}
-	wait, found, err := w.GitHubWaits.GitHubWait(key)
-	if err != nil {
-		return nil, fmt.Errorf("read whether the merge queue for %s is waiting for GitHub: %w", key.TargetBranch, err)
-	}
-	if !found || !wait.Verifying || wait.EntryID != entry.EntryID {
-		return nil, nil
-	}
-	return &wait, nil
-}
-
-// waitForGitHubToPush records the next try of a push for GitHub's checks that
-// could not reach GitHub, on the paced intervals the landing waits on, carrying
-// on from the wait before it where there was one, and returns it as
-// mergeQueueGitHubWaiting. The entry is neither handed back nor refused.
-func (w MergeQueueWorker) waitForGitHubToPush(ctx context.Context, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, prior *runstate.MergeQueueGitHubWait, away queueGitHubAway) error {
+// waitForGitHubToPush records on the candidate the next try of a push for
+// GitHub's checks that could not reach GitHub, on the paced intervals the
+// landing waits on, carrying on from prior, the wait before it, where there
+// was one, and returns it as mergeQueueGitHubWaiting. The entry is neither
+// handed back nor refused.
+func (w MergeQueueWorker) waitForGitHubToPush(lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, generation runstate.MergeQueueGeneration, prior *runstate.MergeQueueGitHubWait, away queueGitHubAway) (runstate.MergeQueueGeneration, error) {
 	now := w.now()
-	wait := runstate.MergeQueueGitHubWait{EntryID: entry.EntryID, Wait: runstate.ForgeWait{Since: now}, Verifying: true}
+	wait := runstate.MergeQueueGitHubWait{EntryID: generation.EntryID, Wait: runstate.ForgeWait{Since: now}}
 	if prior != nil {
 		wait = *prior
 	}
@@ -258,22 +238,9 @@ func (w MergeQueueWorker) waitForGitHubToPush(ctx context.Context, key runstate.
 	if wait.ReportedAt == nil && wait.Wait.Tries >= mergeQueueGitHubWaitReportAfter && reportQueueGitHubWait(w.Pipeline, key, entry, wait, now) {
 		wait.ReportedAt = &now
 	}
-	if w.GitHubWaits != nil {
-		if err := w.GitHubWaits.RecordGitHubWait(ctx, key, wait); err != nil {
-			return fmt.Errorf("record that the merge queue is waiting for GitHub (%v): %w", away, err)
-		}
+	generation.ForgePushWait = &wait
+	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
+		return generation, fmt.Errorf("record that generation %d's candidate waits for GitHub (%v): %w", generation.Number, away, err)
 	}
-	return mergeQueueGitHubWaiting{wait: wait}
-}
-
-// endVerifyingWait takes the worker's wait for GitHub away once its push has
-// been answered, whatever the answer.
-func (w MergeQueueWorker) endVerifyingWait(ctx context.Context, key runstate.MergeQueueKey) error {
-	if w.GitHubWaits == nil {
-		return nil
-	}
-	if err := w.GitHubWaits.ClearGitHubWait(ctx, key); err != nil {
-		return fmt.Errorf("clear the merge queue's wait for GitHub now that it answered the push for its checks: %w", err)
-	}
-	return nil
+	return generation, mergeQueueGitHubWaiting{wait: wait}
 }

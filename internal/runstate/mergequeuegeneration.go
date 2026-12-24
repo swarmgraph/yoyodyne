@@ -273,6 +273,12 @@ type MergeQueueGeneration struct {
 	// ForgePush is the candidate pushed to the forge for its required checks,
 	// where they stand in for the full local run (Checks.ForgeChecks).
 	ForgePush *MergeQueueForgePush `json:"forge_push,omitempty"`
+	// ForgePushWait is the worker waiting for GitHub to be reachable again to
+	// push this candidate for its required checks, after a try could not reach
+	// it: the step, how many tries have failed since when, and when the next
+	// is due. Only the worker's push writes it, with the rest of the
+	// generation, and a try GitHub answers takes it off.
+	ForgePushWait *MergeQueueGitHubWait `json:"forge_push_wait,omitempty"`
 	// BaseCheck is a check that failed on the candidate, asked of the target at
 	// the candidate's base, which is what says whether the failure is the
 	// change's or the target's (ClassifyMergeQueueFailure in the orchestrator).
@@ -1054,6 +1060,13 @@ func (g MergeQueueGeneration) validate() error {
 	if g.ForgePush != nil {
 		if err := g.ForgePush.validate(binding, g.Candidate); err != nil {
 			problems = append(problems, err)
+		}
+	}
+	if g.ForgePushWait != nil {
+		if err := g.ForgePushWait.validate(); err != nil {
+			problems = append(problems, fmt.Errorf("its wait for GitHub to push the candidate: %w", err))
+		} else if g.ForgePushWait.EntryID != g.EntryID {
+			problems = append(problems, fmt.Errorf("its wait for GitHub to push the candidate names entry %q, not its own", g.ForgePushWait.EntryID))
 		}
 	}
 	if g.Review != nil {

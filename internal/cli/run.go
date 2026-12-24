@@ -2032,9 +2032,6 @@ func mergeQueueDriverFrom(parts components) orchestrator.MergeQueueDriver {
 			// candidate is asked for again once before the full local checks
 			// run in its place.
 			Asker: forge, Reruns: parts.mergeQueues,
-			// A push of a candidate for GitHub's checks that cannot reach
-			// GitHub waits for it beside the landing's waits.
-			GitHubWaits: parts.mergeQueues,
 		},
 		Promoter:   promoter,
 		Queues:     parts.mergeQueues,

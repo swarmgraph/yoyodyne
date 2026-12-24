@@ -389,3 +389,45 @@ func verifiedGeneration(t *testing.T) MergeQueueGeneration {
 	}
 	return generation
 }
+
+// A candidate's wait for GitHub to push it for its required checks is saved
+// with the candidate, read back as it was written, and taken off again; a wait
+// that names another entry or no try is refused.
+func TestACandidatesWaitForGitHubToPushItIsSavedWithIt(t *testing.T) {
+	t.Parallel()
+
+	store := newMergeQueueStore(t, t.TempDir())
+	lease := workerLease(t, store, mainQueue)
+	generation := testGeneration(t, 1)
+	now := time.Now().UTC().Truncate(time.Second)
+	wait := MergeQueueGitHubWait{EntryID: generation.EntryID, Wait: ForgeWait{
+		Step: "pushing the candidate for GitHub's checks", Since: now, Tries: 1, NextTryAt: now.Add(time.Second), Failure: "connection reset by peer",
+	}}
+	generation.ForgePushWait = &wait
+	if err := store.RecordGeneration(lease, mainQueue, generation); err != nil {
+		t.Fatalf("RecordGeneration(with a wait) = %v", err)
+	}
+	read, err := store.Generations(mainQueue, generation.EntryID)
+	if err != nil || len(read) != 1 || read[0].ForgePushWait == nil || read[0].ForgePushWait.Wait.Tries != 1 || !read[0].ForgePushWait.Wait.NextTryAt.Equal(wait.Wait.NextTryAt) {
+		t.Fatalf("Generations() = %#v, %v; want the wait read back", read, err)
+	}
+
+	for name, bad := range map[string]MergeQueueGitHubWait{
+		"another entry's wait": {EntryID: "mqe-" + strings.Repeat("0", 32), Wait: wait.Wait},
+		"a wait with no try":   {EntryID: generation.EntryID, Wait: ForgeWait{Step: wait.Wait.Step, Since: now, NextTryAt: now}},
+	} {
+		revised := generation
+		revised.ForgePushWait = &bad
+		if err := store.RecordGeneration(lease, mainQueue, revised); err == nil {
+			t.Fatalf("RecordGeneration(%s) = nil, want it refused", name)
+		}
+	}
+
+	generation.ForgePushWait = nil
+	if err := store.RecordGeneration(lease, mainQueue, generation); err != nil {
+		t.Fatalf("RecordGeneration(with the wait taken off) = %v", err)
+	}
+	if read, err := store.Generations(mainQueue, generation.EntryID); err != nil || read[0].ForgePushWait != nil {
+		t.Fatalf("Generations() = %#v, %v; want the wait gone", read, err)
+	}
+}
