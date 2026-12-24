@@ -10,21 +10,21 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: d58c524a8906709e424cd4b0be51ff92d455661c
+checked_at: 1a9d27e191ff313837bf7585a41792fa29901183
 parent: ownership
 status: active
-revision: 25
+revision: 26
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T05:12:21.944991Z
-    reason: 'Reports bbcc6630 and 586d6457: the fix for the waiting-document note (yoyodyne-ifd.436.28) makes a document waiting on its approval setting name the setting and what stops the wait, with no work item and no missing-capability warning. This section still named yoyodyne-ifd.433.21 and said every hand names an item. It now says what the fix builds, and rules that the head stops calling every entry a missing capability.'
+    at: 2026-12-23T23:34:35.752605Z
+    reason: The release tag notice (yoyodyne-52ytt) adds a new kind of waiting thing, a pushed release tag whose release was never published, with an owner rule in the ownership code. This table is the list of kinds, so it gains the matching row, in the words the unpublished release tags design uses in its section 4. Held until that code lands on main.
 approved:
     policy: approvals.designs
-    revision: 25
+    revision: 26
     by: harness
-    at: 2026-12-23T05:12:21.944991Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6681, for document-6681.1 under the automatic approval policy
+    at: 2026-12-23T23:34:35.752605Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6837, for document-6837.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -109,6 +109,7 @@ her pass, and she files it against the registry.
 | product decision | the Lead Product Manager's decision that an item with a run going is replaced, narrowed or retired: the development manager, who stops the run or lets it finish |
 | owed step | the harness; the development manager where what is left is to decide what becomes of a run's kept work; the operator only where the forge refuses the harness's account, reason `repository-setting` |
 | publication | the harness while it can replay, re-arm, or wait on a red target; the forge while it holds the merge until its requirements are met; the development manager for a merge handed back or dropped, and for a pull request waiting on a person that the harness cannot bring up to date; the operator where the forge refuses the harness's token, reason `repository-setting`, and where the project's merge setting leaves the merge to a person, reason `human-gate` |
+| unpublished release tag | a version tag pushed to the forge whose release was never published, as [unpublished release tags](unpublished-release-tags.md) describes: the harness while its one run again is due or still going; the Lead Product Manager where the run failed, where the run again also ended without publishing, or where the forge holds no run at all, to decide on a replacement version; the operator only where the forge refuses the run again because the harness's token may not run workflows, reason `repository-setting` (yoyodyne-52ytt) |
 | entry held too long at one step of the merge queue | the development manager; the operator only where what holds it is a login or account only he holds, a repository setting the harness's token cannot change, or a protected file, with that reason |
 | degraded service, failing task | the harness or the supervisor; the task's role where the task failed on its own work; the operator only where the remedy is a login or account only he holds, a repository setting the harness's token cannot change, or a protected file, with that reason |
 | part whose build cannot read the configuration | the harness, which restarts it on a build that can |
