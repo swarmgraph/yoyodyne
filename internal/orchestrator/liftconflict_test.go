@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
@@ -208,5 +209,50 @@ func TestTheLiftSectionSaysWhatTheWorktreeWasGiven(t *testing.T) {
 				t.Errorf("%s: liftSection() = %q, want it not to say %q", test.name, got, not)
 			}
 		}
+	}
+}
+
+// A fresh start from a kept change that nobody decided tells the developer the
+// change was written for the item as it read when the earlier run started,
+// naming that run and its start date, and to check it against the item as it
+// reads now; a re-run the development manager decided carries no such note.
+func TestAFreshStartFromAKeptChangeNamesTheWordingItWasWrittenFor(t *testing.T) {
+	t.Parallel()
+	started := time.Date(2026, 12, 20, 17, 30, 0, 0, time.UTC)
+	prior := runstate.State{RunID: docketedRunID, WorkItemID: "yoyodyne-xdj", Status: runstate.StatusFailed, StartedAt: started,
+		Branch: "yoyodyne/xdj/01234567", HarnessCommit: "0123456789abcdef0123456789abcdef01234567"}
+	commit := "89abcdef0123456789abcdef0123456789abcdef"
+	sentence := "was written for the work item as it read when run " + docketedRunID + " started, on " + started.Local().Format("January 2, 2006 at 15:04 MST")
+
+	fresh := keptChangeToStartFrom(prior)
+	if fresh == nil || fresh.RunStartedAt == nil || !fresh.RunStartedAt.Equal(started) {
+		t.Fatalf("keptChangeToStartFrom() = %#v, want the earlier run's start recorded", fresh)
+	}
+	for _, conflicts := range [][]string{nil, {"README.txt"}} {
+		got := liftSection(runstate.State{Selection: &runstate.Selection{By: runstate.SelectedByScheduler, Lift: fresh}, LiftedCommit: commit, LiftConflicts: conflicts})
+		for _, want := range []string{sentence, "Read the item as it reads now", "keep what the item still asks for", "change what it now asks for differently", "remove what it no longer asks for"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("fresh start (conflicts %v): liftSection() = %q, want it to say %q", conflicts, got, want)
+			}
+		}
+	}
+	// Nothing brought in leaves nothing to check.
+	if got := liftSection(runstate.State{Selection: &runstate.Selection{Lift: fresh}}); strings.Contains(got, "was written for the work item") {
+		t.Errorf("fresh start with nothing lifted: liftSection() = %q, want no note about the item's wording", got)
+	}
+
+	decided := rerunSelection(prior, runstate.PreservedArtifacts{Branch: prior.Branch}, "re-run it", started.Add(48*time.Hour))
+	if decided.Lift == nil {
+		t.Fatal("rerunSelection() names no lift, want the kept change")
+	}
+	got := liftSection(runstate.State{Selection: &decided, LiftedCommit: commit})
+	if !strings.Contains(got, "already holds, uncommitted") || strings.Contains(got, "was written for the work item") {
+		t.Errorf("decided re-run: liftSection() = %q, want the kept change named without the note about the item's wording", got)
+	}
+	// A re-run carrying the earlier run's start, as a record written another way
+	// might, still carries no note: she decided it.
+	decided.Lift.RunStartedAt = &started
+	if got := liftSection(runstate.State{Selection: &decided, LiftedCommit: commit}); strings.Contains(got, "was written for the work item") {
+		t.Errorf("decided re-run with a start recorded: liftSection() = %q, want no note about the item's wording", got)
 	}
 }

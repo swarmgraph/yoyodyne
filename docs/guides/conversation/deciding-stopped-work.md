@@ -336,7 +336,13 @@ the next run the scheduler or `yoyo run` starts for the item starts from that
 change in the same way, and says so in the same notes where the branch has gone
 or the target already has it. A last run whose change landed, was retired, or
 whose branch the clean-up removed leaves nothing to start from, and the run
-starts from the target branch.
+starts from the target branch. Because nobody decided this start, its developer
+is also told that the kept change was written for the item as it read when the
+earlier run started, naming that run and the date and time it started, and to
+check the change against the item as it reads now: keep what the item still
+asks for, change what it now asks for differently, and remove what it no longer
+asks for. A re-run the development manager decided is not told this, because
+she has already judged the change worth carrying forward.
 
 `yoyo triage repair <run-id>` is the other one, and it is the answer to the
 opposite case: the change is nearly

@@ -200,7 +200,10 @@ func itemsSharing(stop RunStop, runs []State, now time.Time) []string {
 type HarnessActOnStop struct {
 	RunID      string
 	WorkItemID string
-	Request    RecoveryRequest
+	// WorkItemTitle is what the item was called when the run started, as the
+	// run's record keeps it; empty where the record names none.
+	WorkItemTitle string
+	Request       RecoveryRequest
 	// Stop is the stop it answered: the run's latest recorded at or before it.
 	Stop RunStop
 }
@@ -215,7 +218,7 @@ func HarnessActsOn(runs []State) []HarnessActOnStop {
 				continue
 			}
 			stop, _ := stopAnsweredAt(run, request.RequestedAt)
-			acts = append(acts, HarnessActOnStop{RunID: run.RunID, WorkItemID: run.WorkItemID, Request: request, Stop: stop})
+			acts = append(acts, HarnessActOnStop{RunID: run.RunID, WorkItemID: run.WorkItemID, WorkItemTitle: run.WorkItemTitle, Request: request, Stop: stop})
 		}
 	}
 	slices.SortStableFunc(acts, func(a, b HarnessActOnStop) int { return a.Request.RequestedAt.Compare(b.Request.RequestedAt) })
