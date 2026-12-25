@@ -312,7 +312,8 @@ fi
 # needed it is left out rather than softened.
 help_text="$("$install_dir/yoyo" help 2>&1 || true)"
 installed_yoyo_has() {
-  printf '%s\n' "$help_text" | grep -qE "^[[:space:]]+$1([[:space:]]|\$)"
+  # grep reads a here-string, not a pipe: see has_line in scripts/race-run-test.sh.
+  grep -qE "^[[:space:]]+$1([[:space:]]|\$)" <<<"$help_text"
 }
 
 if installed_yoyo_has doctor; then

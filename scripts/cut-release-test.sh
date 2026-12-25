@@ -886,7 +886,8 @@ project="$(fabricate protected-unreadable green green present protected-unreadab
 origin_for "$project" >/dev/null
 output="$(cut "$project" "v0.3.0")"
 contains "$output" "origin/main is protected (by branch protection, whose rules this account cannot read)" "a 404 from the protection endpoint does not read a protected branch as open"
-if printf '%s' "$output" | grep -qF "is not protected"; then
+# grep reads a here-string, not a pipe: see has_line in scripts/race-run-test.sh.
+if grep -qF "is not protected" <<<"$output"; then
   fail "the cut called a protected branch open"
 else
   pass "and the cut never calls it open"

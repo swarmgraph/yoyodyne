@@ -56,7 +56,7 @@ services:
       max_hold: 15s        # the longest one cleanup holds the store; 20s at most
 ```
 
-Each pass takes sixteen steps, in this order, and each is recorded:
+Each pass takes seventeen steps, in this order, and each is recorded:
 
 - **provider** — whether the provider is answering, read from the product's
   [outage record](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach). While it stands,
@@ -170,6 +170,14 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   once a day. Where an hour passes without this step, because the pass is off,
   runs less often, or ran long, the supervisor takes a trim of its own and
   records it in `yoyo sweeps` under the name `build-cache`.
+- **`disk`** — what the factory holds of the disk: the run checkouts, the
+  scratch folders, the run temporary folders, the tracker's store, and the
+  build cache's size from its latest trim, each recorded with when it was
+  measured. It measures at most once an hour, and a folder that takes over 30
+  seconds is recorded as at least what was found, saying so. `yoyo status` and
+  the health check say these figures when the disk with least free space is
+  under `execution.disk_low_free_gib`
+  ([the design](../designs/low-disk-space.md)).
 - **cleanup** — the work tracker's store in the primary checkout
   cleaned up with `bd gc --skip-decay`, which bd never does on its own. Every
   tracker call opens the whole store, so one nobody cleans up makes every call

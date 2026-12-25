@@ -83,7 +83,8 @@ while IFS= read -r line; do
         on && /^ *--- (PASS|FAIL|SKIP):/ { exit }
         on && /^=== (PAUSE|CONT)/ { next }
         on { print "      " $0 }' "$log" | grep -v -E '^ *$' | head -40)"
-      if printf '%s' "$what" | grep -q 'not run: step'; then
+      # grep reads a here-string, not a pipe: see has_line in scripts/race-run-test.sh.
+      if grep -q 'not run: step' <<<"$what"; then
         notrun=$((notrun + 1)); printf 'step %s: not run, because an earlier step did not happen\n' "$name"
       else
         failed=$((failed + 1)); printf 'step %s: FAILED\n%s\n' "$name" "$what"

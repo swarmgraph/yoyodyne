@@ -625,6 +625,13 @@ type Sources struct {
 	// the system certificate store, as its forge check records it. Nil says
 	// nothing about them.
 	ForgeCertificates ForgeCertificateRecord
+	// DiskSpace reads free space on each disk the factory uses, DiskLowFree is
+	// execution.disk_low_free_gib in bytes, and DiskMeasurements the
+	// maintenance pass's latest figures for what the factory holds of it. Nil
+	// or zero says nothing about the disk.
+	DiskSpace        DiskSpaceReader
+	DiskLowFree      int64
+	DiskMeasurements DiskMeasurementRecord
 	// MaintenanceTasks is the reconcile sweep's count of its cleanups that
 	// keep failing, as runstate's maintenancetasks.go keeps it. Nil says
 	// nothing about them.
@@ -1875,6 +1882,15 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	} else if problem != "" {
 		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, problem)
 	}
+	// A disk the factory uses short of free space stops every checkout and
+	// check once it fills, and nothing else would say so before it did.
+	low, lowProblem := ReadLowDiskSpace(sources)
+	if low != nil {
+		entry := lowDiskSpaceAttention(*low)
+		standing.FactoryProblems = append(standing.FactoryProblems, entry)
+		needs = append(needs, entry)
+	}
+	standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, lowProblem)
 	// A release tag pushed with no published release leaves the install script
 	// giving the version before it, which nothing else would say.
 	Step(ctx, "reading the release tags with no published release")

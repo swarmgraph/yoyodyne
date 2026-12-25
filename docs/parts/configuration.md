@@ -106,6 +106,8 @@ The main defaults, held in code:
 | Wait for the forge's checks on the main branch's head, from its commit time | 2 hours |
 | Wait before restarting onto a new build | 15 minutes |
 | Build cache size | 40 GiB |
+| Free disk space below which low disk space is warned of | 40 GiB |
+| Free disk space below which new work is to be held (nothing holds it yet) | 20 GiB |
 | Merge queue batch | 4 code changes |
 | Merge queue step overdue after | 2 hours |
 | Factory stalled after | 2 hours |
@@ -123,7 +125,7 @@ The main defaults, held in code:
 
 All of it is in `internal/config`. The main configuration file holds the configuration type and its sections for the product, execution, triage, exchange, conversation, research, outside files, approvals, agents, and personas, the defaults above, and the checks run on load.
 
-The other source files in the folder each handle one section or one setting: accounts, operators, MCP servers and tools, scheduled queries, documents, the Slack review threads, services, recurring tasks, failover to another model, handing coding to smaller sessions, time limits, program manager lanes, checks that may only run a few at once, developer models, starting on the cheaper model, reviewer models, the conflict model, merge queue checks, checks on the forge, the batch pull request, slot routing, effort, model versions, install steps, environments, how a landed change is told to be live (`release.go`), failing test names, path checks, team mode, finding and creating a configuration, its schema, and refusing role writes to settings that belong to the operator. `rolewrite.go` sets one key the development manager owns in the file's content in memory, refusing a value that moved since she saw it and content that no longer loads; it writes nothing to disk, and only tests call it. The shipped bundle is in the folder beside them. None of these was read for this description.
+The other source files in the folder each handle one section or one setting: accounts, operators, MCP servers and tools, scheduled queries, documents, the Slack review threads, services, recurring tasks, failover to another model, handing coding to smaller sessions, time limits, program manager lanes, checks that may only run a few at once, developer models, starting on the cheaper model, reviewer models, the conflict model, the disk space levels, merge queue checks, checks on the forge, the batch pull request, slot routing, effort, model versions, install steps, environments, how a landed change is told to be live (`release.go`), failing test names, path checks, team mode, finding and creating a configuration, its schema, and refusing role writes to settings that belong to the operator. `rolewrite.go` sets one key the development manager owns in the file's content in memory, refusing a value that moved since she saw it and content that no longer loads; it writes nothing to disk, and only tests call it. The shipped bundle is in the folder beside them. None of these was read for this description.
 
 ## How to test it
 

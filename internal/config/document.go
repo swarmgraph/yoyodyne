@@ -164,6 +164,8 @@ type executionDocument struct {
 	MainForgeWaitLimit                     *Duration `yaml:"main_forge_wait_limit"`
 	GoalReviewIdleAfter                    *Duration `yaml:"goal_review_idle_after"`
 	HarnessRecoveryPerHour                 *int      `yaml:"harness_recovery_per_hour"`
+	DiskLowFreeGiB                         *int      `yaml:"disk_low_free_gib"`
+	DiskHoldFreeGiB                        *int      `yaml:"disk_hold_free_gib"`
 	RedeployDrainLimit                     *Duration `yaml:"redeploy_drain_limit"`
 	// BuildMoveInterval is the least time between two moves onto a new build
 	// that the harness once kept. It is still accepted so a file naming it

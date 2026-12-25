@@ -599,7 +599,7 @@ func (o Observer) readMergeQueues(r *reading, standing readmodel.Standing) ([]Qu
 }
 
 // readBuildMoves is how long each move onto a new build since midnight, in
-// this machine's zone, held new work back, and the day's total against the
+// this machine's zone, held new work back and what began its hold, and the day's total against the
 // thirty minutes a day may spend on them. A move holds work from the moment
 // its restart begins until the session on the new build is working (and any
 // merge queue the restart set aside is working again), so the wait while new
@@ -635,7 +635,7 @@ func (o Observer) readBuildMoves(r *reading) *BuildMoves {
 		len(today.Moves), minutesSaid(today.Total), verdict, minutesSaid(limit))
 	for _, move := range today.Moves {
 		held := move.Cost(r.now)
-		shown := MoveHeldFor{HeldFrom: move.HeldBack, WorkingFrom: move.End(), Minutes: wholeMinutes(held)}
+		shown := MoveHeldFor{HeldFrom: move.HeldBack, HeldBy: move.HeldBy, WorkingFrom: move.End(), Minutes: wholeMinutes(held)}
 		says := fmt.Sprintf("held new work back for %s, from %s", minutesSaid(held), move.HeldBack.Local().Format("15:04 MST"))
 		switch {
 		case move.End().IsZero():
@@ -643,6 +643,7 @@ func (o Observer) readBuildMoves(r *reading) *BuildMoves {
 		default:
 			says += " until " + move.End().Local().Format("15:04 MST") + ", when work started again on the new build"
 		}
+		says += "; " + move.HoldBeganSays()
 		if move.Ended {
 			says += "; the session winding down for it ended without recording its restart"
 		}

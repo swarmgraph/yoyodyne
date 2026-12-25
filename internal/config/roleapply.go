@@ -62,6 +62,12 @@ var roleApplicableKeys = []string{
 	// section 6 of portable agent configuration, held to its range on load
 	// (harnessrecovery.go). It bounds the harness and grants nothing.
 	"execution.harness_recovery_per_hour",
+	// The free space below which low disk space is warned of and new work is
+	// held: numeric limits the development manager sets under section 6 of
+	// portable agent configuration (docs/designs/low-disk-space.md, section
+	// 2), held to their bounds on load (diskspace.go).
+	"execution.disk_low_free_gib",
+	"execution.disk_hold_free_gib",
 	// How long an agent's turns and calls may take changes how work is done and
 	// never what the agent may do; every value is held to its range on load.
 	"agents.*.time_limits",

@@ -1,6 +1,7 @@
 package runstate
 
 import (
+	"fmt"
 	"sort"
 	"time"
 )
@@ -10,10 +11,11 @@ import (
 // restart began holding work back, when it restarted, and when the session
 // that replaced it wrote its first line.
 //
-// What the move held is from the moment the restart began — the session
-// declined a pull into a free seat, did not start a recurring pass, or stopped
-// a run, and did not go on pulling into a free seat afterwards — until the
-// session on the new build was working; and, where the restart set a merge
+// What the move held is from the moment the hold that leads to the restart
+// began — the session declined a start into a free seat, did not start a
+// recurring pass or merge queue pass that was due, or stopped a run, and no
+// later pull filled a free seat or found every seat taken before a run was
+// stopped — until the session on the new build was working; and, where the restart set a merge
 // queue's work aside, until that queue was working again too: until a pass on
 // the new build started a candidate's checks or review, landed or handed back
 // an entry, or found nothing to move. The wait before the restart, while the
@@ -28,8 +30,12 @@ type BuildMove struct {
 	NextBuild string
 	// Found is when the session found the deploy, where it recorded it.
 	Found time.Time
-	// HeldBack is when the restart began holding work back for the move.
+	// HeldBack is when the restart began holding work back for the move, and
+	// HeldBy what began that hold, as the session recorded it. HeldFrom says
+	// where HeldBack was read from.
 	HeldBack time.Time
+	HeldBy   DrainHold
+	HeldFrom MoveHeldFrom
 	// Restarted is the session's last line, and Resumed the first line of the
 	// session that replaced it; zero where none has been written yet.
 	Restarted time.Time
@@ -45,6 +51,33 @@ type BuildMove struct {
 	// again on the new build; zero where one has not been yet.
 	QueuesHeld   []string
 	QueuesMoving time.Time
+}
+
+// MoveHeldFrom is where a move's HeldBack was read from.
+type MoveHeldFrom string
+
+const (
+	// MoveHeldFromHold is the hold the session recorded on its drain.
+	MoveHeldFromHold MoveHeldFrom = "hold"
+	// MoveHeldFromBound is the end of the drain bound, for a drain recorded
+	// before sessions marked when they held work back.
+	MoveHeldFromBound MoveHeldFrom = "bound"
+	// MoveHeldFromRestart is the restart itself: the session held nothing back
+	// before it restarted.
+	MoveHeldFromRestart MoveHeldFrom = "restart"
+)
+
+// HoldBeganSays is what began the move's hold and at what time, in this
+// machine's zone, as the move's line on the factory health check says it.
+func (m BuildMove) HoldBeganSays() string {
+	at := m.HeldBack.Local().Format("15:04 MST")
+	switch m.HeldFrom {
+	case MoveHeldFromHold:
+		return fmt.Sprintf("its hold began at %s, when %s", at, m.HeldBy.Says())
+	case MoveHeldFromBound:
+		return fmt.Sprintf("its hold is counted from %s, when its limit for winding down ran out; the session's record does not say what began it", at)
+	}
+	return fmt.Sprintf("nothing was held back before its restart at %s, so only the restart is counted", at)
 }
 
 // End is when the move stopped costing anything: when the session on the new
@@ -114,6 +147,7 @@ func BuildMoves(transitions []WatchTransition, queues map[string][]MergeQueuePas
 			SessionID: transition.SessionID,
 			Build:     transition.Build,
 			HeldBack:  transition.At,
+			HeldFrom:  MoveHeldFromRestart,
 			Restarted: transition.At,
 			Ended:     ended,
 		}
@@ -121,9 +155,9 @@ func BuildMoves(transitions []WatchTransition, queues map[string][]MergeQueuePas
 			move.Found = drain.Since
 			switch {
 			case !drain.PausedSince.IsZero():
-				move.HeldBack = drain.PausedSince
+				move.HeldBack, move.HeldBy, move.HeldFrom = drain.PausedSince, drain.PausedBy, MoveHeldFromHold
 			case drain.BoundReached && !drain.Until.IsZero() && drain.Until.Before(transition.At):
-				move.HeldBack = drain.Until
+				move.HeldBack, move.HeldFrom = drain.Until, MoveHeldFromBound
 			}
 		}
 		for _, later := range transitions[index+1:] {

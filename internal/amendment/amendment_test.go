@@ -155,6 +155,64 @@ func TestCollectResolvesTheDocumentToTheRoleThatOwnsIt(t *testing.T) {
 	}
 }
 
+// A proposal records the revision its document stood at when it was raised,
+// which is the revision the change was written against, and records none for
+// a document with no revision list.
+func TestCollectRecordsTheRevisionTheChangeWasWrittenAgainst(t *testing.T) {
+	t.Parallel()
+
+	revised := testArtifacts()
+	revised[0].Revisions = []artifact.Revision{{Action: "created"}, {Action: "amended"}, {Action: "amended"}}
+	collected, err := Collect(
+		[]Entry{
+			{Artifact: "v1-design", Change: "say which ordering holds", Why: "the item cannot satisfy both"},
+			{Artifact: "v1-goals", Change: "say what an empty queue means", Why: "the goal does not say", Intent: artifact.IntentConsistent},
+		},
+		developerAttribution(), revised, time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC),
+	)
+	if err != nil || len(collected) != 2 {
+		t.Fatalf("Collect() = %#v, %v", collected, err)
+	}
+	if got := collected[0].ArtifactRevision; got == nil || *got != 2 {
+		t.Fatalf("the design's proposal records revision %v, want 2", got)
+	}
+	if got := collected[1].ArtifactRevision; got != nil {
+		t.Fatalf("the proposal to a document with no revisions records revision %d", *got)
+	}
+	read := ReadWhole([]Record{{Proposal: &collected[0]}}, collected[0])
+	for _, want := range []string{"Written against: revision 2 of v1-design", "Decided: not yet", "say which ordering holds", "the item cannot satisfy both"} {
+		if !strings.Contains(read, want) {
+			t.Errorf("ReadWhole() does not say %q:\n%s", want, read)
+		}
+	}
+	negative := -1
+	collected[0].ArtifactRevision = &negative
+	if err := collected[0].Validate(); err == nil {
+		t.Fatal("a proposal naming revision -1 passed its own contract")
+	}
+}
+
+// Reading an approved proposal says whether a landed revision carries it.
+func TestReadWholeSaysWhetherAnApprovalWasWritten(t *testing.T) {
+	t.Parallel()
+
+	proposal := validProposal()
+	approval, err := proposal.Decide(VerdictApproved, DeciderOperator, "", time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := []Record{{Proposal: &proposal}, {Decision: &approval}}
+	if read := ReadWhole(records, proposal); !strings.Contains(read, "Decided: approved by the operator") || !strings.Contains(read, "Written: not yet") {
+		t.Fatalf("ReadWhole() of an unwritten approval:\n%s", read)
+	}
+	landing := Landing{SchemaVersion: SchemaVersion, ProposalID: proposal.ID, Artifact: proposal.Artifact, Revision: 5,
+		Run: "run-1", Commit: "abc123", LandedAt: time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)}
+	records = append(records, Record{Landing: &landing})
+	if read := ReadWhole(records, proposal); !strings.Contains(read, "Written: revision 5 of "+proposal.Artifact+" carries it") {
+		t.Fatalf("ReadWhole() of a landed approval:\n%s", read)
+	}
+}
+
 func TestAProposalToADocumentNobodyRecordsReachesNobody(t *testing.T) {
 	t.Parallel()
 
