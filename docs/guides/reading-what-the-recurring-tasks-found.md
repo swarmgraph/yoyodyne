@@ -257,18 +257,28 @@ longer than three hours, are added to the pass's account as findings of their
 own. A forge that could not be read is said as not known rather than shown as an
 empty list. The same section says what moving onto new builds has cost since
 midnight, in this machine's zone: each move, from the moment its restart began
-holding work back — a pull into a free seat it declined, a recurring pass or
-merge queue pass it did not start, or a run it stopped, with no pull into a free
-seat after it — until the session on the new build wrote its first line and
+holding work back — a start into a free seat it declined, a recurring pass or
+merge queue pass that was due and that it did not start, or a run it stopped —
+until the session on the new build wrote its first line and
 every merge queue whose work the restart set aside was working again, and the
 day's total against the thirty minutes a day may spend on them. Time a move
 spent waiting for a merge queue check while new work still started is not
 counted. A session that was winding down for a move and ended without recording
 its restart, such as one the supervisor stopped past its limit, is counted too,
 once a session on a newer build has written. The watch log records the moment
-the hold began on the drain, as `paused_since`; a pull that goes on into a free
-seat clears it. The factory health check shows the same moves and the same
-total, from the same reading. A queue is working again once a pass on the new build starts a
+the hold began on the drain, as `paused_since`, and what began it, as
+`paused_by` (`declined-start`, `pass-not-started` or `run-stopped`). A later
+pull that fills a free seat, or finds every seat taken, ends a hold a declined
+start or a pass began, because nothing then waits on a free seat; a run stopped
+for the move stays held until the session on the new build continues it, so no
+pull ends that hold. A busy factory whose pulls find every seat taken all the
+time it winds down therefore counts only its restart. The pull in which the
+session found the move holds work back only where it declined a start into a
+free seat. The factory health check shows the same moves and the same total,
+from the same reading, and each move's line there says what began its hold and
+at what time; a move recorded before holds were named says the record does not
+say, and one that held nothing back before its restart says only the restart is
+counted. A queue is working again once a pass on the new build starts a
 candidate's checks or review, lands or hands back an entry, or finds nothing to
 move; each queue keeps its last 720 passes beside it, in `pass-history.json`,
 each saying when it got the queue moving (`moved`) and whether it ended because

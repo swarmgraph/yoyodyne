@@ -492,8 +492,8 @@ type MoveHeldFor struct {
 	Says        string             `json:"says"`
 	HeldFrom    time.Time          `json:"held_from"`
 	HeldBy      runstate.DrainHold `json:"held_by,omitempty"`
-	WorkingFrom time.Time `json:"working_again_at,omitzero"`
-	Minutes     int       `json:"minutes"`
+	WorkingFrom time.Time          `json:"working_again_at,omitzero"`
+	Minutes     int                `json:"minutes"`
 }
 
 // Part is what health.follow hands back: the next conditions an observation
