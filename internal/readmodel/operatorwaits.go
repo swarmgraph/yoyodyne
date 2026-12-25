@@ -119,6 +119,10 @@ func (a Attention) Since() time.Time {
 		if a.UnrunCheck != nil {
 			return a.UnrunCheck.Since
 		}
+	case AttentionRerunPassedTest:
+		if a.RerunPassedTest != nil {
+			return a.RerunPassedTest.spellStart()
+		}
 	case AttentionCapacityDegraded:
 		if a.DegradedCapacity != nil {
 			return a.DegradedCapacity.Window.At

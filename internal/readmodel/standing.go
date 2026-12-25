@@ -1034,6 +1034,10 @@ type Standing struct {
 	// source the list could not read whole.
 	Problems        []Problem `json:"problems"`
 	ProblemsProblem string    `json:"problems_problem,omitempty"`
+	// RerunPassedTests is every test the kept run records hold failing and then
+	// passing on its rerun, with how often and when it last did, and whether it
+	// is recurring enough to be on the attention line (rerunpassedtests.go).
+	RerunPassedTests []RerunPassedTest `json:"rerun_passed_tests,omitempty"`
 	// BlockedGroups is the problems of kind blocked in the groups every surface
 	// shows them in, the operator's first, and while epic mode is on the work
 	// outside every open epic last and uncounted (blockedgroups.go).
@@ -2000,9 +2004,21 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// A check that keeps saying it could not run is said here once it has done
 	// so on several changes in a row: each run says so only on itself, and a
 	// gap that long is every change since landing without the check.
-	unrun, unrunProblem := ReadUnrunChecks(sources)
+	//
+	// A test that failed and then passed on its rerun is counted from the same
+	// read, every one of them carried for a script, and one that has done so
+	// three times within seven days is said here, as the development manager's,
+	// until seven days pass without it doing so again: each run says so only on
+	// itself, and the check counted as passed every time.
+	unrun, reruns, unrunProblem := ReadCheckRecords(sources)
 	for _, check := range unrun {
 		needs = append(needs, unrunCheckAttention(check))
+	}
+	standing.RerunPassedTests = reruns
+	for _, test := range reruns {
+		if test.Recurring {
+			needs = append(needs, rerunPassedTestAttention(test))
+		}
 	}
 	needsProblem = joinProblems(needsProblem, unrunProblem)
 	// A heavy check's place kept for leftover processes is said here because

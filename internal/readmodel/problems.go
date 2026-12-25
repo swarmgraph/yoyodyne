@@ -50,7 +50,8 @@ const (
 	// owner, reports nobody has handled, a step only a person can take.
 	ProblemBlocked ProblemKind = "blocked"
 	// ProblemDegraded is running but worse: a provider usage limit past its
-	// threshold or holding work, the provider answering nobody.
+	// threshold or holding work, the provider answering nobody, low disk space,
+	// a test that keeps passing only when it is run again.
 	ProblemDegraded ProblemKind = "degraded"
 	// ProblemLeftover is left over from finished work rather than work that is
 	// not moving: an ended run's owed step or unsettled publication whose item
@@ -144,7 +145,7 @@ func problemKindOf(a Attention) ProblemKind {
 	case AttentionStall, AttentionFactoryStall, AttentionOwedStep, AttentionPublication, AttentionKeptHeavyCheck, AttentionMergeQueueOverdue,
 		AttentionEpicStepNotTaken, AttentionUnpublishedTag:
 		return ProblemStalled
-	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked, AttentionLowDiskSpace:
+	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked, AttentionLowDiskSpace, AttentionRerunPassedTest:
 		return ProblemDegraded
 	case AttentionHold:
 		if a.CapacityHold != nil || a.ProviderHold != nil {
@@ -187,6 +188,8 @@ func problemFacts(a Attention) (since, latest time.Time, count, runs, waiting in
 		return a.FailingTask.FirstAt, a.FailingTask.LatestAt, a.FailingTask.Failures, a.FailingTask.Failures, 0
 	case a.UnrunCheck != nil:
 		return a.UnrunCheck.Since, a.UnrunCheck.LatestAt, a.UnrunCheck.Changes, a.UnrunCheck.Changes, 0
+	case a.RerunPassedTest != nil:
+		return a.RerunPassedTest.spellStart(), a.RerunPassedTest.LastAt, a.RerunPassedTest.Spell, a.RerunPassedTest.Spell, 0
 	case a.TrackerListings != nil:
 		return a.TrackerListings.FailingSince, a.TrackerListings.LatestAt, a.TrackerListings.Failures, 0, 0
 	case a.ForgeCertificate != nil:

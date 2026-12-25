@@ -516,6 +516,28 @@
       "what": "document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold",
       "whose": "the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message \"approve document-412.1\"` approves it and `yoyo agent chat architect --message \"decline document-412.1 <reason>\"` declines it, and it leaves this line once he has",
       "hand_says": "the architect's decision, which needs your hand because this project's approval setting for that kind of document, under `approvals` in .yoyodyne/config.yaml, asks for the operator: type `yoyo agent chat architect --message \"approve document-412.1\"`; changing that setting so the harness confirms such documents itself is what stops them waiting on you"
+    },
+    {
+      "id": "TestTheWatcherSeesTheWrite (internal/watch/watch_test.go)",
+      "kind": "test-passed-on-rerun",
+      "label": "test passing only on its rerun",
+      "mover": "development-manager",
+      "ownership": {
+        "owner": "development-manager",
+        "remedy": "have the test made to pass on its first run, or have the fix admitted"
+      },
+      "rerun_passed_test": {
+        "file": "internal/watch/watch_test.go",
+        "last_at": "2026-09-19T09:12:00Z",
+        "last_run_id": "run-7a6b5c4d3e2f1a0b",
+        "name": "TestTheWatcherSeesTheWrite",
+        "recurring": true,
+        "spell": 3,
+        "spell_since": "2026-09-15T10:00:00Z",
+        "times": 3
+      },
+      "what": "the test TestTheWatcherSeesTheWrite in internal/watch/watch_test.go failed and then passed only when run again 3 times since 2026-09-15 03:00 PDT, the last at 2026-09-19 02:12 PDT",
+      "whose": "the development manager's — each time, the check counted as passed and nothing stopped, so whatever makes the test fail is hidden rather than fixed; have it made to pass on its first run, and seven days without it failing this way clears this"
     }
   ],
   "reports": {
@@ -996,6 +1018,44 @@
     {
       "cost": {
         "money": "not recorded",
+        "runs": 3,
+        "stood_seconds": 360309,
+        "waiting": 0
+      },
+      "count": 3,
+      "entry": {
+        "id": "TestTheWatcherSeesTheWrite (internal/watch/watch_test.go)",
+        "kind": "test-passed-on-rerun",
+        "label": "test passing only on its rerun",
+        "mover": "development-manager",
+        "ownership": {
+          "owner": "development-manager",
+          "remedy": "have the test made to pass on its first run, or have the fix admitted"
+        },
+        "rerun_passed_test": {
+          "file": "internal/watch/watch_test.go",
+          "last_at": "2026-09-19T09:12:00Z",
+          "last_run_id": "run-7a6b5c4d3e2f1a0b",
+          "name": "TestTheWatcherSeesTheWrite",
+          "recurring": true,
+          "spell": 3,
+          "spell_since": "2026-09-15T10:00:00Z",
+          "times": 3
+        },
+        "what": "the test TestTheWatcherSeesTheWrite in internal/watch/watch_test.go failed and then passed only when run again 3 times since 2026-09-15 03:00 PDT, the last at 2026-09-19 02:12 PDT",
+        "whose": "the development manager's — each time, the check counted as passed and nothing stopped, so whatever makes the test fail is hidden rather than fixed; have it made to pass on its first run, and seven days without it failing this way clears this"
+      },
+      "identity": "degraded:test-passed-on-rerun:TestTheWatcherSeesTheWrite (internal/watch/watch_test.go):",
+      "kind": "degraded",
+      "latest": "2026-09-19T09:12:00Z",
+      "since": "2026-09-15T10:00:00Z",
+      "sources": [
+        "TestTheWatcherSeesTheWrite (internal/watch/watch_test.go)"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
         "runs": 1,
         "stood_seconds": 57189,
         "waiting": 0
@@ -1118,6 +1178,18 @@
         "run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90",
         "yoyodyne-ifd.230"
       ]
+    }
+  ],
+  "rerun_passed_tests": [
+    {
+      "file": "internal/watch/watch_test.go",
+      "last_at": "2026-09-19T09:12:00Z",
+      "last_run_id": "run-7a6b5c4d3e2f1a0b",
+      "name": "TestTheWatcherSeesTheWrite",
+      "recurring": true,
+      "spell": 3,
+      "spell_since": "2026-09-15T10:00:00Z",
+      "times": 3
     }
   ],
   "blocked_groups": [

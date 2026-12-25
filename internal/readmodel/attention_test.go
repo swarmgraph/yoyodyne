@@ -69,6 +69,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 		},
 	}
 	stall := Stall{Reason: ReasonSessionIdle, Says: "a watch session is alive and has found nothing it can start", Since: moment.Add(-time.Hour)}
+	spellSince := moment.Add(-48 * time.Hour)
 	pile := report.Pile{Collected: 12, Unhandled: 3, Oldest: moment.Add(-9 * 24 * time.Hour), OldestAge: 9 * 24 * time.Hour, Worst: report.SeverityWarning}
 	child := runstate.SupervisedChild{Service: config.ServiceScheduler, State: runstate.ChildDegraded, Reason: "died 6 times in 10 minutes"}
 	mismatch := runstate.ConfigMismatch{
@@ -181,6 +182,12 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 		}),
 			"the check make codex-resume could not run on 3 changes in a row, since " + localMoment(moment.Add(-3*time.Hour)) +
 				", so each of them went on without it; latest reason: codex is not installed on this machine"},
+		AttentionRerunPassedTest: {rerunPassedTestAttention(RerunPassedTest{
+			Name: "TestTheWatcherSeesTheWrite", File: "internal/watch/watch_test.go", Times: 4, LastAt: moment, LastRunID: "run-latest",
+			Spell: 3, SpellSince: &spellSince, Recurring: true,
+		}),
+			"the test TestTheWatcherSeesTheWrite in internal/watch/watch_test.go failed and then passed only when run again 3 times since " + localMoment(spellSince) +
+				", the last at " + localMoment(moment)},
 		AttentionCapacityDegraded: {degradedCapacityAttention(degradedFixture(moment)),
 			"the seven-day usage limit on account default is 93% used, past the 90% threshold, resets " + localMoment(moment.Add(48*time.Hour)) + "; read 1 hour ago"},
 		AttentionKeptHeavyCheck: {keptHeavyCheckAttention(keptHeavyCheckFixture(moment)),
@@ -323,6 +330,7 @@ func TestEveryAttentionKindCarriesItsRecordAndDerivesItsSentence(t *testing.T) {
 		AttentionTrackerUnanswered: "2026-08-30T11:00:00Z",
 		AttentionForgeCertificate:  "4242:2026-08-30T11:00:00Z",
 		AttentionUnrunCheck:        "make codex-resume",
+		AttentionRerunPassedTest:   "TestTheWatcherSeesTheWrite (internal/watch/watch_test.go)",
 		AttentionCapacityDegraded:  "default:seven_day",
 		AttentionKeptHeavyCheck:    "permit-0123456789abcdef",
 		AttentionUnreadableRun:     "run-unreadable",
