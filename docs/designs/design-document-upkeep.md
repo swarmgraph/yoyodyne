@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: ab8f78d2fcb843c0350975be1be35c77d424adb3
+checked_at: 536a9d0fa37885bd503d162adc3f21e8cd1e3b1c
 built: partly built
 parent: documents
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T15:53:50.368736Z
-    reason: 'yoyodyne-arenz: rules what a stopped weekly header landing is offered. It is never run again within its week. The development manager may wait, escalate or retire it, and the next week''s landing retires an earlier week''s stopped one before it starts. No decision on it writes to the tracker, and a decision that is not recorded spends nothing. Met on December 25, 2026, when a re-run of the header landing for the week of December 21 was counted and then failed writing to a work item that does not exist.'
+    at: 2026-12-25T19:21:30.348663Z
+    reason: 'Puts back the ''Not asked again'' rule that revision document-7051.1 dropped by mistake: a document whose latest recorded answer is untrue, and whose covered paths have not changed since, goes straight to a writing turn with no further quick check. The reviewer of that revision''s run noticed (report 7775e6bf), and the guide on keeping documents true and the code still rely on the rule. Nothing else in the section changes from document-7051.1, including the ruling on the stopped weekly header landing (yoyodyne-arenz).'
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-25T15:53:50.368736Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7051, for document-7051.1 under the automatic approval policy
+    at: 2026-12-25T19:21:30.348663Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7053, for document-7053.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -167,6 +167,7 @@ Status shows how many documents are in each of the first two states and the olde
 - **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, which clears it from the list.
 - **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the documents still due stay on the list and the run stops for the day, saying so on status. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
 - **One document per turn.** A second document written in the same turn is refused and stays due.
+- **Not asked again.** A document whose latest recorded answer is untrue, and whose covered paths have not changed since, is taken straight to a turn with no further quick check.
 
 A turn stopped by a restart leaves its document due.
 
