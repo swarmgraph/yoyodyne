@@ -15,22 +15,22 @@ covers:
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
     - internal/runstate/store.go
-checked_at: 7cbc6ecfe75daa4bb35aa3aed3651c863463d24c
+checked_at: b64ea4fc69b83041af5dd20d3500517d53a94202
 built: built
 parent: writing-and-publishing-documents
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T06:01:10.124981Z
-    reason: 'Reviewer report 5cc4df0a: rule 5 still said only that a role keeps at most eight waiting documents. The landed change yoyodyne-ifd.430.110 (commits 78cd5615, 2f12b152) also makes a document waiting only in the merge queue take no place, keeps an epic-answering document from being held back by ones waiting only on epic mode, and bounds the record at sixteen. Rule 5 and the matching reviewer line now say so, read from internal/runstate/conversation.go at main 7cbc6ecf. Rule 7 says ''the operator''s decision'' instead of ''his''. Nothing else changes.'
+    at: 2026-12-25T09:22:38.331042Z
+    reason: The change that shows the development manager why each run returned a held document (yoyodyne-hryg) landed at a550be3e on December 24, 2026. Rule 7 still said only the findings of the last returned run are kept with a held revision. The code now keeps each run the stop counted, at most three, with what it found, and the development manager is shown all of them (keepReturnedRun and returnedRuns in internal/chat/documentreturns.go, KeepReturnedRun in internal/runstate/documentreturns.go, read at main b64ea4fc). This is the line reviewer report 709a8dea asked for. Only the opening line of rule 7's list of how the hold works and its first bullet change; the rest of the section is copied as it stood.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-25T06:01:10.124981Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6947, for document-6947.1 under the automatic approval policy
+    at: 2026-12-25T09:22:38.331042Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7002, for document-7002.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
@@ -67,8 +67,8 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
 
    After a stop, the writer's next revision of that document is held for the development manager, never sent and never refused outright. She either releases it, naming what in it answers the findings of the returned runs, or declines it with a reason the writer reads in its next turn. A release starts one run of that revision. If that run is returned, the writer's next revision is held for her again. The stop is never lifted on its own, never after a waiting time, and never by the operator: whether a document is ready to try again is a judgment about the work, and the development manager is the role that judges stopped work.
 
-   The hold and the release are built in `internal/chat/documentreturns.go`, read at commit e5a1c6223139, and work like this:
-   - The held revision keeps its waiting place. The findings of the last returned run are kept with it, and its writer is told once that it is held. A new revision of the document takes its place.
+   The hold and the release are built in `internal/chat/documentreturns.go`, read at commit e5a1c6223139. The runs a stop counted are kept by `keepReturnedRun` and `returnedRuns` in that file and `KeepReturnedRun` in `internal/runstate/documentreturns.go`, built under yoyodyne-hryg and read at main b64ea4fc. They work like this:
+   - The held revision keeps its waiting place. Each returned run the stop counted, at most three, is kept with it, naming the run and what it found, and the development manager is shown every one of them beside the revision, in her pass and in every ordinary turn of her conversation. Its writer is told once that it is held. A new revision of the document takes its place and carries those runs on.
    - The development manager decides it with the typed action `held_document`, naming the conversation and the write as her list names them, `release` or `decline`, and her reason.
    - A released revision starts its run at its writer's next message, as it was written.
    - A declined revision is not sent, and its waiting place is given back. A further revision by its writer is held for her in its turn.
