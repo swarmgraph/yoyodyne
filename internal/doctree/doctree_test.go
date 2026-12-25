@@ -580,3 +580,119 @@ func TestAPatternCoversOnlyTheFilesDirectlyInItsFolderThatItMatches(t *testing.T
 		t.Fatalf("findings = %v; a file the parent's pattern matches is inside what the parent covers", report.Findings)
 	}
 }
+
+// confirmed is a confirmed document as a landing would write it, read from the
+// fixture's own text for it.
+func (f *fixture) confirmed(t *testing.T, relative, id, kind, parent string, covers []string, text string) artifact.ConfirmedDocument {
+	t.Helper()
+	content := document(id, kind, parent, covers, f.chain(parent), text)
+	recorded := artifact.Artifact{ID: id, Kind: artifact.Kind(kind), Path: relative, Parent: parent, Covers: covers, Status: artifact.StatusActive}
+	return artifact.ConfirmedDocument{Artifact: recorded, Content: content}
+}
+
+// A confirmed document is judged by what its landing adds to the tree's
+// failures: each tree rule the landing run's document check would fail on is
+// found before the run, and a document that keeps the tree whole adds nothing.
+func TestIntroducedNamesWhatAConfirmedDocumentWouldBreak(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		change func(f *fixture) []artifact.ConfirmedDocument
+		rule   Rule
+		path   string
+	}{
+		"a child covering code its parent does not": {
+			change: func(f *fixture) []artifact.ConfirmedDocument {
+				return []artifact.ConfirmedDocument{f.confirmed(t, "docs/parts/merge-queue.md", "merge-queue", "part", "overview",
+					[]string{"internal/queue"}, partBody("[The queue design](../designs/queue.md) says why. [Inner](inner.md) too.\n")),
+					f.confirmed(t, "docs/parts/inner.md", "inner", "part", "merge-queue", []string{"internal/other"}, partBody(""))}
+			},
+			rule: RuleCovers, path: "docs/parts/inner.md",
+		},
+		"a parent that stops covering what its child covers": {
+			change: func(f *fixture) []artifact.ConfirmedDocument {
+				f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue"},
+					partBody("[The queue design](../designs/queue.md) says why. [Inner](inner.md) too.\n"))
+				f.put("docs/parts/inner.md", "inner", "part", "merge-queue", []string{"internal/queue/order.go"}, partBody(""))
+				return []artifact.ConfirmedDocument{f.confirmed(t, "docs/parts/merge-queue.md", "merge-queue", "part", "overview",
+					[]string{"internal/queue/other.go"}, partBody("[The queue design](../designs/queue.md) says why. [Inner](inner.md) too.\n"))}
+			},
+			rule: RuleCovers, path: "docs/parts/inner.md",
+		},
+		"a document over its level's size": {
+			change: func(f *fixture) []artifact.ConfirmedDocument {
+				return []artifact.ConfirmedDocument{f.confirmed(t, "docs/designs/queue.md", "queue", "design", "merge-queue",
+					[]string{"internal/queue/order.go"}, strings.Repeat("x", LowerLimit+1))}
+			},
+			rule: RuleSize, path: "docs/designs/queue.md",
+		},
+		"a part covering a file another part covers": {
+			change: func(f *fixture) []artifact.ConfirmedDocument {
+				f.put("docs/overview.md", "overview", "overview", "", nil, "[q](parts/merge-queue.md) [o](parts/other.md)\n")
+				f.put("docs/parts/other.md", "other", "part", "overview", []string{"internal/other"}, partBody(""))
+				return []artifact.ConfirmedDocument{f.confirmed(t, "docs/parts/other.md", "other", "part", "overview",
+					[]string{"internal/other", "internal/queue"}, partBody(""))}
+			},
+			rule: RuleCoveredTwice, path: "docs/parts/merge-queue.md",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			documents := c.change(f)
+			before := f.tree(t)
+			after := before
+			for _, confirmed := range documents {
+				var err error
+				if after, err = after.WithDocument(f.root, confirmed); err != nil {
+					t.Fatalf("WithDocument() error = %v", err)
+				}
+			}
+			introduced := Introduced(Check(before, tracked, History{}), Check(after, tracked, History{}))
+			if len(introduced) != 1 || introduced[0].Rule != c.rule || introduced[0].Path != c.path {
+				t.Fatalf("introduced = %v, want one %q finding on %s", introduced, c.rule, c.path)
+			}
+			if len(Check(before, tracked, History{}).Failing()) != 0 {
+				t.Fatalf("the tree failed before the document: %v", Check(before, tracked, History{}).Failing())
+			}
+		})
+	}
+}
+
+func TestADocumentThatKeepsTheTreeWholeIntroducesNothing(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	before := f.tree(t)
+	after, err := before.WithDocument(f.root, f.confirmed(t, "docs/designs/queue.md", "queue", "design", "merge-queue",
+		[]string{"internal/queue/order.go"}, "What was decided, and now why.\n"))
+	if err != nil {
+		t.Fatalf("WithDocument() error = %v", err)
+	}
+	if introduced := Introduced(Check(before, tracked, History{}), Check(after, tracked, History{})); len(introduced) != 0 {
+		t.Fatalf("introduced = %v, want none", introduced)
+	}
+	if len(after.Nodes) != len(before.Nodes) {
+		t.Fatalf("a revision changed the number of documents from %d to %d", len(before.Nodes), len(after.Nodes))
+	}
+}
+
+// What already failed without the document is not the document's to answer
+// for, so a size finding already standing is not found again for a document
+// that only changes its size.
+func TestAFailureThatStoodBeforeTheDocumentIsNotIntroduced(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/queue/order.go"}, strings.Repeat("x", LowerLimit+1))
+	before := f.tree(t)
+	after, err := before.WithDocument(f.root, f.confirmed(t, "docs/designs/queue.md", "queue", "design", "merge-queue",
+		[]string{"internal/queue/order.go"}, strings.Repeat("x", LowerLimit+2)))
+	if err != nil {
+		t.Fatalf("WithDocument() error = %v", err)
+	}
+	if introduced := Introduced(Check(before, tracked, History{}), Check(after, tracked, History{})); len(introduced) != 0 {
+		t.Fatalf("introduced = %v, want none", introduced)
+	}
+}

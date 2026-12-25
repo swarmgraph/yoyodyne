@@ -11,6 +11,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -432,11 +433,21 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 	// from before the repository it lands in changed, and a run landing it would
 	// then fail on what they find there. So they are applied again here, and a
 	// document they refuse goes back to its owner rather than to a run.
-	if refused := s.checkBeforeConfirming(record.pending.Write); refused != nil {
+	// The document tree check reads the confirmed header against every other
+	// document, so it is made here, on the candidate as it would land, rather
+	// than on the text alone (checkTreeBeforeConfirming).
+	refused := s.checkBeforeConfirming(record.pending.Write)
+	if tree := s.checkTreeBeforeConfirming(candidate); tree != nil {
+		if refused == nil {
+			refused = &documentcheck.Refusal{Path: tree.Path}
+		}
+		refused.Problems = append(refused.Problems, tree.Problems...)
+	}
+	if refused != nil {
 		var told strings.Builder
-		fmt.Fprintf(&told, "Document %s (%s) was not confirmed and no run was opened for it: it fails the checks the run landing it would run, which were not applied when it was written. The %s must correct each line below and write it again; lines are counted in the body it wrote:", record.pending.ID, record.pending.Write.ID, s.state.Role.Title())
+		fmt.Fprintf(&told, "Document %s (%s) was not confirmed and no run was opened for it: it fails the checks the run landing it would run. The %s must correct each problem below and write it again; lines are counted in the body it wrote:", record.pending.ID, record.pending.Write.ID, s.state.Role.Title())
 		for _, problem := range refused.Problems {
-			fmt.Fprintf(&told, "\n- line %d, %s: %s", problem.Line, problem.Rule, problem.Reason)
+			fmt.Fprintf(&told, "\n- %s", problem)
 		}
 		return false, s.returnUnconfirmed(record, told.String()+"\n")
 	}
