@@ -92,6 +92,12 @@ func (s CopySize) Largest(limit int) string {
 // take what room is left and are cut to it, and so are the parts that exist
 // only after checks, which have PostCheckReserveBytes kept for them.
 func (r Reviewer) MeasureCopy(request Request) CopySize {
+	return MeasureCopy(r.Persona, request)
+}
+
+// MeasureCopy is Reviewer.MeasureCopy for a reviewer with the given persona,
+// for a caller that holds no reviewer of this package's own.
+func MeasureCopy(persona string, request Request) CopySize {
 	measured := request
 	measured.Repository = RepositoryEvidence{}
 	measured.ProjectCode = RepositoryEvidence{}
@@ -102,7 +108,7 @@ func (r Reviewer) MeasureCopy(request Request) CopySize {
 	measured.UntouchedReruns = ""
 	measured.Environments = ""
 	measured.Reask = nil
-	system := len(reviewSystemPrompt(measured.scope(), r.Persona))
+	system := len(reviewSystemPrompt(measured.scope(), persona))
 	redactor := execution.NewRedactor(measured.RedactValues...)
 	evidence := func(req Request) int { return len(redactor.Redact(reviewEvidencePrompt(req))) }
 	whole := evidence(measured)

@@ -119,7 +119,7 @@ func measureCopy(reviewer ChangeReviewer, request review.Request) review.CopySiz
 	if measuring, ok := reviewer.(copyMeasuringReviewer); ok {
 		return measuring.MeasureCopy(request)
 	}
-	return review.Reviewer{}.MeasureCopy(request)
+	return review.MeasureCopy("", request)
 }
 
 // largestChangedFiles names the largest files of a change by their size at the

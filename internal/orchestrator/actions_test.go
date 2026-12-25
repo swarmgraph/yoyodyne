@@ -1038,6 +1038,7 @@ var notAStep = map[string]string{
 	"blockOnSpentRelaunchBudget": "hands a spent relaunch budget to a person",
 	"replayStopEnds":             "hands a spent integration budget to a person, on a replay that stopped on the change",
 	"blockOnReviewBound":         "hands a change too large for the reviewer's copy to a person, with its file sizes",
+	"blockOnReviewCopy":          "hands a run whose reviewer's copy is too large for what is not the change to a person, with the largest parts' sizes",
 	"blockOnNoCheckRan":          "hands a change no configured check could run on to a person, naming each check and why it could not run",
 	"chargeReplayStop":           "spends one of the run's charged replays before a replayed change is handed back",
 	"completeUnchanged":          "ends a run whose approved change has no file differences from its base in place of candidate.integrate and run.complete: nothing is committed, queued or promoted, and the item is settled from the run's own discharge as run.complete settles it",
