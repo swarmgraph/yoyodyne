@@ -61,6 +61,14 @@
 //     measured, for the health check's warning of low disk space (disk.go). A
 //     folder whose measurement passes 30 seconds is recorded as at least what
 //     was found. It runs after build-cache, so the cache's size is its trim's.
+//   - launch-agent: the product's login launch agent written where it is
+//     missing or stale, so the factory comes back after a restart
+//     (launchagent.go, and launchd.Keep for the decision). Only on macOS, with
+//     services turned on, where launchd has not turned it off, no person
+//     declined it, neither the configuration nor the binary is under a
+//     temporary folder, and fewer than three writes were made in the last 24
+//     hours. It runs launchctl only to read which jobs are turned off, and
+//     records each keeping in the supervision folder's launch-agent.json.
 //   - cleanup: the work tracker's store cleaned up, once it has grown
 //     services.maintenance.tracker_cleanup.grown_megabytes since the last
 //     cleanup left it or that section's "every" has passed since then. bd
@@ -397,6 +405,9 @@ type Pass struct {
 	// TemporaryFolders clears what checks left in the harness's temporary
 	// folders (checktemp.go); where it is nil the step says so.
 	TemporaryFolders *TemporaryFolders
+	// LaunchAgent keeps the product's login launch agent written; where it is
+	// nil the step says so (launchagent.go).
+	LaunchAgent *LaunchAgent
 
 	Now func() time.Time
 	Log func(format string, args ...any)
@@ -450,7 +461,7 @@ type underway struct {
 
 // offGoroutine is what the pass does off the supervisor's goroutine: the run
 // index rebuilt, then reconcile, then the old scratch folders under .git
-// cleared, then what ended runs left running stopped, then the shared build cache trimmed, then what the factory holds on the disk measured, then the tracker's cleanup, with the record of the cleanup where one ran,
+// cleared, then what ended runs left running stopped, then the shared build cache trimmed, then what the factory holds on the disk measured, then the launch agent kept, then the tracker's cleanup, with the record of the cleanup where one ran,
 // then the measurement of the tracker's store, then its rebuild, then the
 // check of its limits, and then the read of its export for secrets.
 type offGoroutine struct {
@@ -461,6 +472,7 @@ type offGoroutine struct {
 	temporary  runstate.SweepStep
 	buildCache runstate.SweepStep
 	disk       runstate.SweepStep
+	agent      runstate.SweepStep
 	cleaned    cleanedTracker
 	measured   runstate.SweepStep
 	rebuilt    runstate.SweepStep
@@ -562,6 +574,7 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 		work.temporary = p.clearTemporaryFolders(ctx)
 		work.buildCache = p.trimBuildCache(ctx)
 		work.disk = p.measureDisk(ctx)
+		work.agent = p.keepLaunchAgent(ctx)
 		work.cleaned = p.cleanUpTracker(ctx)
 		work.measured = p.measureTracker(ctx)
 		work.rebuilt = p.rebuildTracker(ctx)
@@ -641,6 +654,7 @@ func (p *Pass) finish(ctx context.Context, done offGoroutine) {
 	recorded.Steps = append(recorded.Steps, done.temporary)
 	recorded.Steps = append(recorded.Steps, done.buildCache)
 	recorded.Steps = append(recorded.Steps, done.disk)
+	recorded.Steps = append(recorded.Steps, done.agent)
 	recorded.Steps = append(recorded.Steps, done.cleaned.step)
 	recorded.Steps = append(recorded.Steps, done.measured)
 	recorded.Steps = append(recorded.Steps, done.rebuilt)
