@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T20:42:03.435848Z
-    reason: 'The list of build pieces called only pieces 1, 2, 3 and 5 on main. Pieces 4, 6, 7, 8 and 10 are on main at commit d6e82456 too: the director update, documents, changes and chat commands in internal/cli/director.go, the waits-on-factory marker in internal/director/waitsonfactory.go and the scheduler, yoyo part ask in internal/cli/partask.go, and the AI director in internal/director/ai.go. Piece 9, the two-factory validation (yoyodyne-z4e2z), is not on main yet (no scripts/director at that commit), so it stays unbuilt until it lands. Raised by the reviewer''s report on that validation.'
+    at: 2026-12-25T09:39:57.302298Z
+    reason: 'Developer report e53e8d88 on the slow tracker listings item (yoyodyne-ifd.428.126.4.43): yoyo status runs about 132 times an hour and the director''s watch reads every factory with a full status reading once a minute, while one reading costs the factory''s tracker a few seconds and takes one to two minutes in all. Rules that the watch reads each factory every five minutes, counted from the end of its last reading, with one extra reading a minute later to confirm a factory that has just left Working or Idle, and that yoyo status names its tracker calls from an environment variable the director sets, so the call record can say who ran it. Names the build piece and what it rejected.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-23T20:42:03.435848Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6831, for document-6831.1 under the automatic approval policy
+    at: 2026-12-25T09:39:57.302298Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7009, for document-7009.1 under the automatic approval policy
 ---
 # The director
 
@@ -64,12 +64,28 @@ A factory is a project directory under `projects/` in the machine home, as `yoyo
 
 ## 2. Reading each factory
 
-The watch reads each factory once a minute, at most four at once, through the factory's own commands and nothing else:
+The watch reads each factory every five minutes, at most four at once, through the factory's own commands and nothing else:
 
 - **Its standing:** `yoyo status --json` for that project, run with the binary that factory's supervisor is started from, and given that factory's configuration path. A factory developing its own harness runs a binary it built itself; reading it with that binary means the reader and the records it reads were built together.
 - **Whether its supervisor is alive:** from the same command's report on the supervisor and its services.
 
 Every read, and every other command the director or a factory's pick runs in another factory, goes through the one way of reaching a factory that section 12 describes.
+
+**How often, and why five minutes.** Ruled on December 25, 2026, from the developer's report on the slow tracker listings item (yoyodyne-ifd.428.126.4.43). This design first said once a minute. A healthy factory's `yoyo status --json` takes one to two minutes and costs its tracker store a few seconds of work, and the factory's own tracker call record counted about 132 status readings an hour, around the clock, of which the director's watch made sixty for each factory. Reading that often keeps the store busy enough for the factory's own listings to queue behind it, which slows the work the director exists to watch. So:
+
+- A factory's next reading starts five minutes after its previous reading ended, never while one is still running, so a slow factory is read less often rather than twice at once.
+- A factory whose latest reading put it in Not readable, Stopped, Paused or Stuck, where the reading before put it in Working or Idle, is read again one minute after that reading ended, instead of five. That is the second of the two readings in a row section 3 asks for before telling the operator, so a stopped factory is reported about one minute after it is first seen, as before, and only the first sighting can come later.
+- `yoyo director status` and the other commands a person runs still read every factory afresh each time they run, as below; the five minutes is the watch's alone.
+
+This makes the watch's own cost twelve readings an hour for each factory instead of sixty. The price is that a factory that stops can go unseen for up to five minutes plus one reading before the watch first sees it, which is still well inside the same afternoon, and the four-hour reminder of section 3 is unchanged. The interval is fixed in code rather than configured: it is set by what a status reading costs a factory, which is the same for every factory on the machine.
+
+**Naming who ran `yoyo status`.** A factory's tracker call record names, for each slow call, who it was for, by the words a caller hands to `OnBehalfOf` in `internal/beads/client.go`. `yoyo status` hands none today, so its calls are recorded with no caller, and the report could not tell the director's readings from any other. From this ruling, `yoyo status` names its tracker calls with the text of the environment variable `YOYO_ON_BEHALF_OF` where it is set and not empty, and otherwise with the words "yoyo status, with no caller named". The director sets it on every status reading it makes through the one way of reaching a factory: "the director's watch" for the watch, and the command's own name, such as "yoyo director status", for a command a person ran. The value is only words for a record a person reads; nothing decides anything on it, and it is never a credential.
+
+An environment variable rather than an option on the command line, because the director runs each factory's own binary, which may be older than the director's: an older binary refuses an option it does not know, and the factory would read as Not readable, while it ignores an environment variable it does not know.
+
+**Building it** is one piece of about 250 changed lines with its tests, in the watch's loop in `internal/director`, in `Reach` and `Command` in `internal/director/reach.go`, which set the variable, and in `internal/cli/status.go`, which reads it. Tests: a factory read at one moment is not read again until five minutes after that reading ended; one whose reading still runs is not read a second time; one that has just turned Stopped is read again after one minute and alerted after that second reading; a status reading the director makes carries the watch's words in the factory's tracker call record, and one with no variable set carries "yoyo status, with no caller named"; an older binary given the variable still answers. It comes after the slow status read fix (yoyodyne-3iqbz), which it builds on, and is listed among the build pieces as a later revision of that list.
+
+Rejected: keeping one reading a minute and making `yoyo status` cheaper instead, because making it cheaper is the factory's own work under the slow listings item and the director still needs nothing like sixty readings an hour; reading only whether the supervisor is alive between full readings, because that needs either a second command in every factory or a look into its state directory, which the operator ruled the director never takes; letting the operator set the interval, because it measures a factory's cost, not a preference.
 
 **Which binary.** The binary and the configuration path come from the factory's launch agent, the file setup installs in the user's `Library/LaunchAgents` under the label `com.yoyodyne.supervisor.<project id>`. Its program arguments are the binary followed by `start --foreground --config <path>`. The director takes the first argument as the binary and the value after `--config` as the configuration path, and reads nothing else from that file; the environment the file carries is never read, copied or shown. Reading this file is not acting on the factory: it lies outside the factory's state directory, and it only chooses which binary runs the factory's own command.
 
@@ -94,7 +110,7 @@ A factory is in exactly one of these states, judged in this order:
 
 **The command reads every factory itself, each time it runs.** It reads them the same way the watch does, at most four at once under the same time limit, and it never depends on the watch. The watch keeps no copy of its readings. What it keeps is `alerts.json` (section 3), the last state it told the operator about for each factory, and the command never shows that as a factory's status. Above the blocks, the command says whether the watch is running: where it is, which process holds the watch's lease, by its process id and when it started; where it is not, a line saying the watch is not running and that every factory was read just now. `--json` carries the same as fields.
 
-Showing what the watch last read was rejected. A stored copy of each factory's standing is a second record that can disagree with the factory's own commands, and it can be up to a minute old. Reading afresh costs what each factory's own status command costs, which was measured at one to two minutes for a healthy factory (yoyodyne-3iqbz), with four factories read at once; the command says which factories are still being read while it waits, as section 12 describes. A later piece that needs the watch's readings kept, for example to show how a factory's state changed over a day, has to be ruled in this design first, naming the file in `director/`, what it holds and how long it is kept, before it is built.
+Showing what the watch last read was rejected. A stored copy of each factory's standing is a second record that can disagree with the factory's own commands, and it can be up to five minutes old. Reading afresh costs what each factory's own status command costs, which was measured at one to two minutes for a healthy factory (yoyodyne-3iqbz), with four factories read at once; the command says which factories are still being read while it waits, as section 12 describes. A later piece that needs the watch's readings kept, for example to show how a factory's state changed over a day, has to be ruled in this design first, naming the file in `director/`, what it holds and how long it is kept, before it is built.
 
 ## 3. Telling the operator when a factory stops
 
