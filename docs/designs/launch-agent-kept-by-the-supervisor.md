@@ -2,33 +2,36 @@
 id: launch-agent-kept-by-the-supervisor
 kind: design
 title: The supervisor writes the product's login launch agent itself, and puts it back when it goes missing or goes stale
+supports:
+    - v1-goals
+    - milestone-goals
 covers:
     - internal/launchd
     - internal/cli/setup.go
     - internal/cli/status.go
     - internal/health/observe.go
-checked_at: 844a8fcfb70e4b3cb4923d5ab9a5b95db7877708
+checked_at: b64ea4fc69b83041af5dd20d3500517d53a94202
 built: proposed
 parent: supervisor
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-25T04:05:22.824252Z
-    reason: 'yoyodyne-ifd.434.59: designs how the supervisor writes and repairs the product''s login launch agent itself, the bounds on when it may (services on, not turned off in launchd, not declined, not a temporary folder, at most three writes a day), that it never loads or unloads the job, what status and health say, and what yoyo setup says and records.'
+    at: 2026-12-25T09:16:40.819635Z
+    reason: The design named no goal it supports, so the document check reported it as tracing to nothing. It now names the v1 goals (the autonomy goal) and the milestone goals (the internal week), with one sentence saying why; nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-25T04:05:22.824252Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6926, for document-6926.1 under the automatic approval policy
+    at: 2026-12-25T09:16:40.819635Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6996, for document-6996.1 under the automatic approval policy
 ---
 # The supervisor writes the product's login launch agent itself, and puts it back when it goes missing or goes stale
 
 Part of: overview > supervisor
 
-This design answers the item on the launch agent that puts itself back (yoyodyne-ifd.434.59). It serves the autonomy goal, which is one of the two standing goals. It also serves operating rule 6de828a8: Slack, the dashboard, the scheduler and maintenance are started, stopped, restarted and moved onto a new build by the product, not by a person.
+This design answers the item on the launch agent that puts itself back (yoyodyne-ifd.434.59). It serves the autonomy goal, which is one of the two standing goals. It also serves the milestone goal of a week on Yoyodyne's own repository in which no hour passes with ready work waiting and a developer slot idle, because a factory that stays down after a restart leaves every slot idle until a person notices. And it serves operating rule 6de828a8: Slack, the dashboard, the scheduler and maintenance are started, stopped, restarted and moved onto a new build by the product, not by a person.
 
 It was written from main at commit bf96e1133242. The code read was `internal/launchd/launchd.go`, `ensureLaunchAgent` in `internal/cli/setup.go`, `launchAgentAtLogin` in `internal/cli/status.go`, `readAtLogin` in `internal/health/observe.go`, `internal/supervise/update.go`, and the [supervisor part](../parts/supervisor.md).
 
