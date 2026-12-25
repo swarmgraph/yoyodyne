@@ -1469,9 +1469,10 @@ func TestADocumentUnderDeclaredChecksStillNeedsItsReviewersApproval(t *testing.T
 }
 
 // The check evidence is bound to the document check set: a list changed after
-// the checks passed and before the promotion leaves the landing without
-// evidence for the list in force, and nothing lands.
-func TestADocumentCheckSetChangedBeforeThePromotionRefusesIt(t *testing.T) {
+// the checks passed and before the promotion is run over the approved change
+// before anything lands (recheckChangedCheckSet), and where the list now in
+// force fails, nothing lands.
+func TestADocumentCheckSetChangedBeforeThePromotionIsCheckedAgainAndAFailureLandsNothing(t *testing.T) {
 	t.Parallel()
 
 	repository, _, provider, pipeline, runs := automaticFixture(t)
@@ -1481,13 +1482,13 @@ func TestADocumentCheckSetChangedBeforeThePromotionRefusesIt(t *testing.T) {
 	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
 		if request.Role == domain.RoleReviewer {
 			// The pipeline is held by value, and its list shares this array.
-			documentChecks[0] = "exit 0"
+			documentChecks[0] = "exit 3"
 		}
 		return original(request)
 	}
 	state := landDesign(t, pipeline, provider, runs)
-	if state.Status == runstate.StatusSucceeded || state.Integration != nil || !strings.Contains(state.Failure, "check set") {
-		t.Fatalf("run = %+v, want the promotion refused for evidence under another check set", state)
+	if state.Status == runstate.StatusSucceeded || state.Integration != nil || state.CheckFailure == nil || state.CheckFailure.Command != "exit 3" {
+		t.Fatalf("run = %+v, want the changed list run over the approved change and its failure recorded", state)
 	}
 	if _, err := os.Stat(filepath.Join(repository, "docs/designs/checked-design.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the document reached the target without evidence for its check set: %v", err)
