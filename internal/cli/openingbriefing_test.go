@@ -20,11 +20,18 @@ import (
 // all the turn read.
 func TestAMessageToAResumedConversationListsNothingAndAssemblesNoBriefing(t *testing.T) {
 	// Not parallel: the PATH the tracker's command is found on is set here, to
-	// a bd that records every call made to it.
+	// a bd that records every call made to it. A stand-in claude goes beside
+	// it, because preparing the conversation looks the provider's program up
+	// and a machine running the checks need not have one; the turn itself is
+	// answered by the backend set below, so it is never run.
 	bin := t.TempDir()
 	calls := filepath.Join(t.TempDir(), "bd-calls")
 	script := "#!/bin/sh\necho \"$@\" >> '" + calls + "'\necho '[]'\n"
 	if err := os.WriteFile(filepath.Join(bin, "bd"), []byte(script), 0o700); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	claude := "#!/bin/sh\nif [ \"$1\" = auth ]; then echo '{\"loggedIn\":true,\"authMethod\":\"claude.ai\"}'; else echo '2.1.0 (Claude Code)'; fi\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(claude), 0o700); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
