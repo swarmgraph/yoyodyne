@@ -198,3 +198,107 @@ func TestAPublicationTheMergeQueueLandedIsSettledAndDoesNotComeBack(t *testing.T
 		t.Errorf("run %s is off the list, want an unmerged promotion still hers to decide", unmergedRun)
 	}
 }
+
+// queuesHolding is the merge queues as the docket reads them: one queue's
+// entries, and the landing record of each entry that has one.
+type queuesHolding struct {
+	entries  []runstate.MergeQueueEntry
+	landings map[string]runstate.MergeQueueLanding
+}
+
+func (q *queuesHolding) Entries(runstate.MergeQueueKey) ([]runstate.MergeQueueEntry, error) {
+	return q.entries, nil
+}
+
+func (q *queuesHolding) Landing(_ runstate.MergeQueueKey, entryID string) (runstate.MergeQueueLanding, bool, error) {
+	landing, found := q.landings[entryID]
+	return landing, found, nil
+}
+
+// The cause of nine of the eleven entries that came back in the November 22,
+// 2026 diagnosis: a run whose change only waits its turn in the merge queue was
+// listed for its own pull request once that request had waited past the
+// stuck-merge age. While the queue entry stands, however long, the run is left
+// off the development manager's list; once the queue hands the change back it
+// is listed again, as it would have been.
+func TestARunWaitingInTheMergeQueueIsNotListedForItsOwnPullRequest(t *testing.T) {
+	t.Parallel()
+
+	store := newStoreDocket(t).At(docketClock{}.Now)
+	const (
+		item  = "yoyodyne-8zudp"
+		runID = "run-b8cc8ad3bc71b5faeff29b95ea7c5c71"
+	)
+	// Past the two-hour stuck-merge age, and well past it.
+	queued := queuedPublication(runID, item, 5800, 9*time.Hour)
+	store.Record(queued)
+	entry := runstate.MergeQueueEntry{
+		EntryID: queued.MergeQueue.EntryID, Order: queued.MergeQueue.Order, ProductID: "yoyodyne",
+		Repository: "yoyodyne", TargetBranch: "main", WorkItemID: item, RunID: runID,
+		ApprovedHead: queued.MergeQueue.ApprovedHead, Mode: runstate.MergeQueueHarness, AdmittedAt: queued.MergeQueue.AdmittedAt,
+	}
+	queues := &queuesHolding{
+		entries: []runstate.MergeQueueEntry{entry},
+		// The queue has a landing record for it and has not finished with it:
+		// nothing completed, handed back, or passed over.
+		landings: map[string]runstate.MergeQueueLanding{entry.EntryID: runstate.NewMergeQueueLanding(entry)},
+	}
+	recorded := &recordedDecisions{}
+	docketer := Docketer{
+		Docket:      store,
+		Runs:        store.Runs(),
+		Decisions:   recorded,
+		Reruns:      recorded,
+		Caps:        docketedCaps,
+		Triage:      docketedTriage,
+		Clock:       docketClock{},
+		MergeQueues: queues,
+	}
+	listedRun := func(build DocketBuild) bool {
+		for _, listed := range build.Listed() {
+			if listed.RunID == runID {
+				return true
+			}
+		}
+		return false
+	}
+
+	standing, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() with the entry standing error = %v", err)
+	}
+	if listedRun(standing) {
+		t.Fatalf("run %s is listed for its pull request while its merge queue entry stands, want it left off", runID)
+	}
+	// An entry the queue has no landing record for yet waits too.
+	queues.landings = nil
+	if fresh, err := docketer.Build(); err != nil || listedRun(fresh) {
+		t.Fatalf("Build() with no landing record = listed %v, %v, want the run left off", fresh.Listed(), err)
+	}
+
+	// The queue hands the change back: the entry has left the queue without
+	// landing, so the run is listed again, with the publication's account.
+	handedBack := runstate.NewMergeQueueLanding(entry)
+	handedBack.Handback = &runstate.MergeQueueHandback{}
+	queues.landings = map[string]runstate.MergeQueueLanding{entry.EntryID: handedBack}
+	back, err := docketer.Build()
+	if err != nil {
+		t.Fatalf("Build() after the hand-back error = %v", err)
+	}
+	if !listedRun(back) {
+		t.Fatalf("run %s is off the list after its entry was handed back, want it listed again", runID)
+	}
+	for _, listed := range back.Listed() {
+		if listed.RunID == runID && (listed.Class != triage.ClassPublication || listed.Publication == nil || listed.Publication.Number != 5800) {
+			t.Errorf("entry = %#v, want the publication of pull request #5800 listed as before", listed)
+		}
+	}
+
+	// So is a run whose entry the development manager set aside.
+	setAside := runstate.NewMergeQueueLanding(entry)
+	setAside.PassedOver = &runstate.MergeQueuePassedOver{At: docketedNow, By: "the development manager", Reason: "set aside"}
+	queues.landings = map[string]runstate.MergeQueueLanding{entry.EntryID: setAside}
+	if aside, err := docketer.Build(); err != nil || !listedRun(aside) {
+		t.Fatalf("Build() after a set-aside = listed %v, %v, want the run listed again", aside.Listed(), err)
+	}
+}

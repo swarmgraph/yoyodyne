@@ -23,7 +23,7 @@ type showingTracker struct {
 }
 
 func (t showingTracker) Show(ctx context.Context, id string) (beads.WorkItem, error) {
-	items, err := t.ShowMany(ctx, []string{id})
+	items, err := t.ItemsAsListed(ctx, []string{id})
 	if err != nil {
 		return beads.WorkItem{}, err
 	}
@@ -34,7 +34,7 @@ func (t showingTracker) Show(ctx context.Context, id string) (beads.WorkItem, er
 	return item, nil
 }
 
-func (t showingTracker) ShowMany(ctx context.Context, ids []string) (map[string]beads.WorkItem, error) {
+func (t showingTracker) ItemsAsListed(ctx context.Context, ids []string) (map[string]beads.WorkItem, error) {
 	if t.silent {
 		<-ctx.Done()
 		return nil, ctx.Err()

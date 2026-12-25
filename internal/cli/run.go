@@ -1140,7 +1140,7 @@ func ledgerFrom(parts components) cost.Ledger {
 // the entries a run makes, the ones a sweep finds, and the docket a development
 // manager reads are one log rather than three.
 func docketerFrom(parts components) *orchestrator.Docketer {
-	return &orchestrator.Docketer{
+	docketer := &orchestrator.Docketer{
 		Docket: parts.docket,
 		Runs:   parts.store,
 		// The two records the triage guards spend and refuse against: what has
@@ -1183,6 +1183,13 @@ func docketerFrom(parts components) *orchestrator.Docketer {
 			return maystart.ReadRefusals(parts.stateRoot, parts.config.Product.ID)
 		},
 	}
+	// The merge queues, so a run whose change still waits its turn there is not
+	// listed for its own pull request. Left unset where none was opened, since
+	// a nil store would read as a queue that is there.
+	if parts.mergeQueues != nil {
+		docketer.MergeQueues = parts.mergeQueues
+	}
+	return docketer
 }
 
 // ownHoldOf is whether a hold or pause the operator placed himself stands, read

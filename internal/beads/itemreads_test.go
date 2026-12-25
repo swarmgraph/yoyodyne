@@ -152,6 +152,54 @@ func TestShowManyBatchesALongList(t *testing.T) {
 	}
 }
 
+// ItemsAsListed reads the items named in one listing for each fifty and never
+// a second for the items they link to: each item keeps its status, closed time
+// and own links as edges, so its parent is still read from them, and an edge
+// the listing carried for another item is dropped. An item bd does not hold is
+// absent from the answer.
+func TestItemsAsListedReadsNoLinkedItems(t *testing.T) {
+	t.Parallel()
+
+	listed := `[
+ {"id":"yoyodyne-1","title":"One","status":"closed","closed_at":"2026-12-24T10:00:00Z","priority":1,"issue_type":"task","dependencies":[
+  {"issue_id":"yoyodyne-1","depends_on_id":"yoyodyne-9","type":"parent-child","created_at":"2026-11-19T10:00:00Z"},
+  {"issue_id":"yoyodyne-1","depends_on_id":"yoyodyne-77","type":"blocks","created_at":"2026-11-19T10:00:00Z"},
+  {"issue_id":"yoyodyne-5","depends_on_id":"yoyodyne-1","type":"parent-child","created_at":"2026-11-19T10:00:00Z"}]},
+ {"id":"yoyodyne-2","title":"Two","status":"open","priority":1,"issue_type":"task"}]`
+	runner := &fakeRunner{responses: []string{listed}}
+	read, err := (Client{Runner: runner}).ItemsAsListed(context.Background(), []string{"yoyodyne-1", "yoyodyne-2", "yoyodyne-3", "yoyodyne-1"})
+	if err != nil {
+		t.Fatalf("ItemsAsListed() error = %v", err)
+	}
+	want := []string{"list", "--json", "--limit=0", "--all", "--id=yoyodyne-1,yoyodyne-2,yoyodyne-3"}
+	if len(runner.args) != 1 || !slices.Equal(runner.args[0], want) {
+		t.Fatalf("ItemsAsListed() ran %v, want only %v", runner.args, want)
+	}
+	one := read["yoyodyne-1"]
+	if one.Status != "closed" || one.ClosedAt.IsZero() || one.DecomposedFrom() != "yoyodyne-9" {
+		t.Fatalf("yoyodyne-1 = %+v, want it closed, with its closed time and its parent", one)
+	}
+	if len(one.Dependencies) != 2 {
+		t.Fatalf("links = %+v, want its own two, not the edge carried for yoyodyne-5", one.Dependencies)
+	}
+	if _, ok := read["yoyodyne-3"]; ok || len(read) != 2 {
+		t.Fatalf("ItemsAsListed() = %+v, want yoyodyne-1 and yoyodyne-2 only", read)
+	}
+
+	ids := make([]string, maxItemsPerShow+3)
+	for index := range ids {
+		ids[index] = fmt.Sprintf("yoyodyne-%d", index)
+	}
+	long := &fakeRunner{responses: []string{itemsJSON(ids[:maxItemsPerShow]...), itemsJSON(ids[maxItemsPerShow:]...)}}
+	if read, err := (Client{Runner: long}).ItemsAsListed(context.Background(), ids); err != nil || len(long.args) != 2 || len(read) != len(ids) {
+		t.Fatalf("ItemsAsListed() of %d items ran %d commands and read %d, %v; want 2 commands", len(ids), len(long.args), len(read), err)
+	}
+	none := &fakeRunner{}
+	if read, err := (Client{Runner: none}).ItemsAsListed(context.Background(), nil); err != nil || len(read) != 0 || len(none.args) != 0 {
+		t.Fatalf("ItemsAsListed() of nothing = %v, %v after %v; want nothing asked", read, err, none.args)
+	}
+}
+
 // An item read ahead is given to the first read of it without asking bd, and
 // once: a second read asks bd, as does a read of an item that was not read
 // ahead. Ending the hold gives nothing out afterwards.
