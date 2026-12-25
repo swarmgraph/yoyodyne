@@ -2,6 +2,7 @@ package claudecode
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"testing"
 
@@ -30,6 +31,14 @@ func TestMain(m *testing.M) {
 	// guard, which under test is this test binary.
 	if len(os.Args) == 4 && os.Args[1] == readGuardCommand[0] && os.Args[2] == readGuardCommand[1] {
 		os.Exit(GuardReadingTool(os.Args[3], os.Stdin, os.Stderr))
+	}
+	// A developer's hook runs this process's own executable as the notes guard
+	// too. The guard is internal/cli's and is tested there; here the test
+	// binary stands in for it by allowing every call, rather than running the
+	// whole suite again inside the hook of a CLI a test launched.
+	if len(os.Args) == 3 && os.Args[1] == "goals" && os.Args[2] == "guard" {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		os.Exit(0)
 	}
 	state, err := os.MkdirTemp("", "yoyodyne-claudecode-test-")
 	if err == nil {
