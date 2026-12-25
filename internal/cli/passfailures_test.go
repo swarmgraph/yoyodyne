@@ -10,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/maintain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -126,5 +127,50 @@ func TestTheProductWiresTheDiskMeasurement(t *testing.T) {
 	}
 	if pass.DiskFolders[1].Path != filepath.Join(stateRoot, "scratch") {
 		t.Fatalf("scratch folders = %s", pass.DiskFolders[1].Path)
+	}
+}
+
+// The pass keeps the product's launch agent as setup writes it: the
+// supervisor's own binary, this configuration, the project directory and the
+// supervisor log. A product a test assembled on macOS with no agent keeps
+// none; off macOS the step is wired and says nothing starts at login there.
+func TestTheProductWiresTheLaunchAgentStep(t *testing.T) {
+	t.Parallel()
+	resolved, err := config.LoadResolved(writeConfig(t, validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved.Config.Services.Maintenance.Enabled = true
+	resolved.Config.Services.Maintenance.Every = config.Duration(10 * time.Minute)
+	stateRoot := t.TempDir()
+	store, err := runstate.NewSupervisionStore(stateRoot, resolved.Config.Product.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	agent := launchd.AgentFor(resolved.Config.Product.ID, launchd.Controller{UserHomeDir: func() (string, error) { return home, nil }})
+	p := &product{resolved: resolved, stateRoot: stateRoot, store: store, program: "/opt/yoyo/bin/yoyo", goos: "darwin", agent: agent}
+	_, pass, err := p.residents(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keeper := pass.LaunchAgent
+	if keeper == nil || keeper.Agent != agent || keeper.Records == nil || !keeper.ServicesOn || keeper.Config != resolved.Path {
+		t.Fatalf("the launch agent step is wired as %+v", keeper)
+	}
+	logRoot, logPath := store.SupervisorLog()
+	wanted := keeper.Wanted
+	if wanted.Label != agent.Label || wanted.Program != "/opt/yoyo/bin/yoyo" || strings.Join(wanted.Args, " ") != "start --foreground --config "+resolved.Path ||
+		wanted.WorkingDirectory != config.ProjectDirectory(resolved.Path) || wanted.Log != filepath.Join(logRoot, filepath.FromSlash(logPath)) {
+		t.Fatalf("the wanted agent is %+v", wanted)
+	}
+
+	p.agent = nil
+	if _, pass, err = p.residents(nil, nil); err != nil || pass.LaunchAgent != nil {
+		t.Fatalf("a macOS product with no agent keeps %+v, %v", pass.LaunchAgent, err)
+	}
+	p.goos = "linux"
+	if _, pass, err = p.residents(nil, nil); err != nil || pass.LaunchAgent == nil || pass.LaunchAgent.GOOS != "linux" {
+		t.Fatalf("a Linux product keeps %+v, %v", pass.LaunchAgent, err)
 	}
 }

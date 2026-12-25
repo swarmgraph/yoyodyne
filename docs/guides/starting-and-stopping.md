@@ -208,6 +208,23 @@ launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.<product>
 rm ~/Library/LaunchAgents/com.yoyodyne.supervisor.<product>.plist
 ```
 
+**The supervisor puts a missing or stale agent back.** On every maintenance
+pass, its `launch-agent` step writes the agent itself, as `yoyo setup` would
+write it, where a service is turned on, launchd does not list the agent as
+turned off, no person declined it, neither the configuration file nor the
+binary is under a temporary folder, and fewer than three writes were made in
+the last 24 hours ([the design](../designs/launch-agent-kept-by-the-supervisor.md)).
+A missing file is written; one naming an older binary, a program that does not
+exist, or another configuration file that no longer exists is written over; one
+differing only in its `PATH`, or naming another checkout's configuration file
+that exists, is left alone. It never loads, unloads or restarts the job, and
+runs launchctl only to read which jobs are turned off, so what it writes takes
+effect at the next login. Each skip, write and failure is said on the step with
+its reason and kept in `launch-agent.json` in the product's supervision folder.
+So removing the file alone does not keep the agent away for long; turning it
+off in launchd, under *Turning it off* below, does, because the supervisor
+leaves an agent turned off that way alone.
+
 **Checking it is in place.** After `yoyo setup`, either of these shows it:
 
 - `yoyo status` has an `at login:` line under the services section saying the
@@ -238,9 +255,10 @@ launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.<product>
 
 The product then stays down after each restart until `yoyo start` is typed,
 `yoyo status` says the agent is turned off, and the health check does not ask
-anybody to install it. Removing the agent with the two commands above instead
-also stops it starting, but then the harness cannot tell your choice from a
-setup never finished, so the health check asks for `yoyo setup --launch-agent`.
+anybody to install it. Removing the agent's file with the two commands further up
+instead does not keep it off: while any service is turned on, the supervisor's
+next maintenance pass writes the file back, and it starts again at the next
+login.
 To turn it back on, run `launchctl enable gui/$(id -u)/com.yoyodyne.supervisor.<product>`
 and then `yoyo setup --launch-agent`. `yoyo stop` on its own stops the product
 until the next login or `yoyo start`, and leaves the agent installed.
