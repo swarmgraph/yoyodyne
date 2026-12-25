@@ -49,6 +49,48 @@ binary at `../CodexCLI.app/Contents/MacOS/codex` (SHA-256
   stderr on that run held only MCP transport errors for a local server that was
   not running, and is not recorded.
 
+## codex-cli-0.180.0-alpha.5.1
+
+Recorded on 2026-12-25 by the developer run for the harness capturing Codex
+evidence itself (yoyodyne-ifd.435.30), from the same
+`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex` wrapper
+(SHA-256 unchanged), which now answers `codex-cli 0.180.0-alpha.5.1`. Both
+streams are one session: a first turn and a turn that resumed it.
+
+The model was a stand-in served on 127.0.0.1 by a small program the run wrote
+in its own scratch folder, so **no provider was reached and nothing was spent**.
+The CLI was given it as its model provider with `--config`, as the native
+resume test in `../../native_resume_test.go` does, with `code_mode` turned off,
+`CODEX_HOME` set to an empty folder, and `--sandbox danger-full-access` because
+the developer run's own sandbox refuses the CLI's sandbox (its commands still
+ran inside the run's sandbox). For each turn the stand-in's first response
+asked for `ls` through the shell tool the CLI offered, and its second, after the
+command's result, replied `done`; every response reported 100 input tokens (40
+cached), 10 output tokens and 3 reasoning tokens. What the CLI wrote of the
+command, the reply, and the usage is its own.
+
+- `command-and-reply.jsonl` is
+  `echo "Run ls in this directory, then reply with the word: done" | codex exec … --json --skip-git-repo-check -m gpt-6.1-sol -`,
+  run in a folder holding one file, `notes.txt`. The command is an
+  `item.started` of item type `command_execution` with `status`
+  `in_progress`, `aggregated_output` empty and `exit_code` null, then an
+  `item.completed` under the same item id with the output, `exit_code` 0 and
+  `status` `completed`. The command is the shell's own line, `/bin/zsh -lc ls`,
+  a string rather than a list. The turn's usage is its two responses added up.
+- `resumed-command-and-reply.jsonl` is the same session resumed with
+  `codex exec … resume <session> -` and `--config 'approval_policy="never"'`,
+  for a second turn of the same two responses. It starts with the same
+  `thread.started`, numbers its items from `item_0` again, and its
+  `turn.completed` reports 400 input tokens, twice the first turn's: **a resumed
+  turn's usage is the session's running total**, which the harness's own
+  provider sessions show as well (`../sessions/README.md`).
+
+Nothing in either was redacted: the session is the throwaway one this
+recording started, no login was loaded, and no path but the shell's appears.
+The CLI's stderr held a warning about approvals on the first turn and the
+sandbox's refusals of its own background connections to `chatgpt.com` and
+`api.github.com`, and is not recorded.
+
 ## What is still missing
 
 - **A failed turn.** The `codex-cli 0.159.2` binary names a `turn.failed` event,
@@ -56,26 +98,15 @@ binary at `../CodexCLI.app/Contents/MacOS/codex` (SHA-256
   `error` object as its prose, which is the shape the provider's exec protocol
   gives it. No stream here shows one, so that shape is not yet evidence; a
   turn refused for a usage limit or a bad model would be.
-- **Shell, patch, and tool items.** A developer turn runs commands and edits
-  files, which the CLI reports as items of other types (`command_execution`,
-  `file_change`, and so on, with `item.started` beside them). None is recorded
-  here. The parser reads the tool items by the names, fields, and statuses the
-  codex-cli 0.164.0 executable declares for them (`../../parser.go`), so a
-  recording is what would confirm those shapes. Among them is where a finished
-  command carries its output (`aggregated_output`), which the parser reports as
-  the size of what the command returned; a command whose item leaves it out is
-  reported with no size, and a review counts that read as unmeasured rather
-  than empty (`internal/review/reads.go`). An item of any other type is
-  named as unrecognized and otherwise recorded and carried past, which matters to
-  the turn's outcome only if the stream then ends with no terminal, and it is
-  reported as tool use the harness could not see (`internal/tooluse`).
-  A recording of a turn that runs a shell command is the next one to make, outside
-  the developer sandbox, which refuses network to the provider and refuses writes
-  to the operator's `~/.codex`:
-
-```sh
-mkdir -p "$HOME/codex-recording" && cd "$HOME/codex-recording"
-echo "Run ls in this directory, then reply with the word: done" |
-  codex exec --sandbox read-only --json --skip-git-repo-check - > command-and-reply.jsonl
-codex --version
-```
+- **Patch and tool items.** The shell command recorded under
+  `codex-cli-0.180.0-alpha.5.1` is the only tool item recorded here. A file edit
+  (`file_change`), an MCP call (`mcp_tool_call`), a web search, and a task list
+  are read by the names, fields, and statuses the codex-cli 0.164.0 executable
+  declares for them (`../../parser.go`), and no recording yet confirms them. An
+  item of any other type is named as unrecognized and otherwise recorded and
+  carried past, which matters to the turn's outcome only if the stream then
+  ends with no terminal, and it is reported as tool use the harness could not
+  see (`internal/tooluse`). A command recorded against the real provider, rather
+  than a stand-in model, is not here either: the harness keeps only the type of
+  each item its Codex invocations' streams carried, never the line, so none of
+  its own runs could be saved as a stream.

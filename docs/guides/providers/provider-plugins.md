@@ -48,11 +48,13 @@ external integrations disabled
 ([capability validation](what-a-provider-session-is-held-to.md#capability-validation)).
 
 The supported Codex CLI is 0.160.0. The stream recordings below were made with
-codex-cli 0.159.2 and have not been re-recorded on 0.160.0, so they show what
-0.159.2 wrote rather than naming a second supported version. They cover
-session startup, reconnect notices, a provider reply, token usage, and a
-completed turn. Failed turns and shell,
-patch, and tool items still lack recorded live streams; see
+codex-cli 0.159.2 and 0.180.0-alpha.5.1, and none with 0.160.0, so they show
+what those versions wrote rather than naming another supported version. They
+cover session startup, reconnect notices, a provider reply, token usage, a
+completed turn, a turn that ran one shell command, and that session resumed for
+a second turn; the turns that ran a command were made against a stand-in model on
+the machine rather than the provider. Failed turns and patch and other tool
+items still lack recorded streams; see
 `internal/backend/codex/testdata/streams/README.md`. Separate bounded local probes
 of that CLI version verify read-only launch settings and native resume against a
 mock provider, configuration isolation against a fake MCP server, and native
@@ -64,7 +66,11 @@ do not certify every future CLI version or constitute a live model review.
 For a Codex turn, yoyo records the input, cached input, and output tokens from
 `turn.completed.usage` on the invocation's event and spend records. Codex's
 input count includes cached input; the shared totals keep fresh input and cached
-input separately, so their sum is the reported input count. Run, work-item,
+input separately, so their sum is the reported input count. A resumed turn's
+`turn.completed` reports the session's running total rather than that turn's
+own amount, so the turn's own amount is the difference from the session's last
+reading; samples of the harness's own resumed sessions show it
+(`internal/backend/codex/testdata/sessions/README.md`). Run, work-item,
 role, and overall totals carry those counts. A missing usage object means
 “token usage not reported”; a reported count of zero remains a measurement.
 
@@ -75,15 +81,15 @@ exchange round records the same usage and whether a cost was reported. Yoyo does
 Existing records are read as recorded; this does not recover token counts from
 an invocation whose stream did not preserve them.
 
-The recorded `exec --json` stream has no reading of how much of the plan's usage limit is used. Yoyo does
-not inspect the operator's Codex home to find one. Recording the weekly reading needs
-a person-supplied redacted record of that reading, with its exact source file
-name and line number. The sample must preserve the event type, field names,
-percent used, window length, reset time and its format, and observation time;
-conversation text, credentials, and account identifiers should be removed.
-No such sample was supplied for this change, so where Codex's own session log keeps it and its
-field shape remain unverified and the weekly reading is not displayed. No
-weekly reading is inferred from token counts.
+The `exec --json` stream has no reading of how much of the plan's usage limit
+is used. Codex's own session record keeps one beside every usage count, in the
+`rate_limits` of each `token_count` line: the limit's name, a `primary` window
+with `used_percent`, `window_minutes` (10080 for the weekly window) and
+`resets_at` in Unix seconds, and a `secondary` window where there is one. A
+redacted sample from one of the harness's own sessions is in
+`internal/backend/codex/testdata/sessions/README.md`. Yoyo does not read it yet,
+so the weekly reading is not displayed, and no weekly reading is inferred from
+token counts.
 
 A project can declare a provider of its own in its configuration, without forking
 this repository or rebuilding the binary. **What a declaration supplies is the

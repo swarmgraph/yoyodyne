@@ -618,8 +618,11 @@ Codex calls are read from both of its output formats. In the format current
 versions write, a call is an item — `command_execution`, `file_change`,
 `mcp_tool_call`, `web_search`, `todo_list`, or `collab_tool_call` — started,
 possibly updated, and completed under one item id; the names, fields, and
-statuses are the ones the codex-cli 0.164.0 executable declares, because no
-recorded stream here carries a tool item yet. A `declined` item is a refusal,
+statuses are the ones the codex-cli 0.164.0 executable declares. One recorded
+stream confirms the shape of a `command_execution` item, from codex-cli
+0.180.0-alpha.5.1 against a stand-in model
+(`internal/backend/codex/testdata/streams/README.md`); no recording yet carries
+any other tool item. A `declined` item is a refusal,
 and so is a failed command whose output is the sandbox's refusal ("Operation
 not permitted", "Read-only file system", and the like); any other failure is a
 failure. Codex numbers its items afresh in every invocation, so its calls are
