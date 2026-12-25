@@ -7,18 +7,18 @@ supports:
 built: proposed
 parent: dashboard
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T11:55:31.428991Z
-    reason: Approves the developer's proposal 8d15a04a on piece 5 (yoyodyne-kv61i). The refused form 'a raw address that is not the standard encoding of its decoded form' contradicted the test the same section names, which needs /factories/<name>/%61pi/standing to reach the factory as /api/standing. Now only addresses that do not decode cleanly are refused; any other spelling is judged on its decoded form and forwarded in the standard encoding.
+    at: 2026-12-25T18:48:45.858474Z
+    reason: 'Rules how often the one dashboard reads each factory (yoyodyne-xsqfu), carrying the approved December 25 change: a new section 7 holds the latest reading in memory and reads again after five minutes, or one minute where a factory is out of Working or Idle or the reading failed, matching the director''s watch; sections 1, 4 and 6 stop saying nothing is kept; build piece 7 builds it. Drops the read-now control the earlier decision named, because the page has none and the one-minute re-read serves its purpose.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-23T11:55:31.428991Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6750, for document-6750.1 under the automatic approval policy
+    at: 2026-12-25T18:48:45.858474Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7071, for document-7071.1 under the automatic approval policy
 ---
 # One dashboard for every factory on the machine
 
@@ -43,9 +43,9 @@ One process holding every factory's reading code was rejected. It would read eve
 
 This keeps the operator's suggestion of a menu at the top of the home page, and makes two changes to it. It is on every page, so he can move from one factory's page to another's without going home. And it shows each factory's state beside its name, so a factory that has stopped or is stuck is seen without opening it.
 
-**The home page, All factories.** One block per factory, in the order `yoyo project list --json` gives: its name, its state in words, its four status lines in brief exactly as the factory prints them, how many decisions wait on the operator there, when it was read, and a link to its main page. It is drawn from the director's own readings, `yoyo director status --json` and `yoyo director waiting --json`, read every 30 seconds while a page is open and never kept.
+**The home page, All factories.** One block per factory, in the order `yoyo project list --json` gives: its name, its state in words, its four status lines in brief exactly as the factory prints them, how many decisions wait on the operator there, when it was read, and a link to its main page. It is drawn from the director's own readings, `yoyo director status --json` and `yoyo director waiting --json`. The page asks for them every 30 seconds while it is open, and is answered from the reading the one dashboard holds in memory, which it reads again only as section 7 says.
 
-**The document trees page.** The first page the item asks for. It shows every factory's document tree, drawn from `yoyo director documents --json` (section 13 of the director design), read when the page opens and again every five minutes while it is open. Each factory's tree is drawn from that factory's own answer; a factory whose tree could not be read shows the reason. Opening one document goes to that factory's own page for it.
+**The document trees page.** The first page the item asks for. It shows every factory's document tree, drawn from `yoyo director documents --json` (section 13 of the director design), read when a page first needs it and held for five minutes as section 7 says. Each factory's tree is drawn from that factory's own answer; a factory whose tree could not be read shows the reason. Opening one document goes to that factory's own page for it.
 
 **A factory's pages.** Every page a factory's own dashboard serves today, its main page, backlog, delivery, Design Documents and the page for one document, is shown as that factory draws it, under the address `/factories/<name>/`. The one dashboard changes nothing in it.
 
@@ -91,7 +91,7 @@ A request with the shared token reaches each factory with no person's name, so e
 
 What each factory's state looks like is decided by the director's reading, never guessed by the one dashboard.
 
-- **Stopped, or not readable.** Its menu entry and home block say so in the director's words. Its pages show one line saying it is stopped or why it cannot be read, and the command that shows more, `yoyo director status`. Nothing of the factory is shown from an earlier reading, because the one dashboard keeps none.
+- **Stopped, or not readable.** Its menu entry and home block say so in the director's words. Its pages show one line saying it is stopped or why it cannot be read, and the command that shows more, `yoyo director status`. What is shown comes from the reading the one dashboard holds (section 7), with the time that reading was taken, and from no earlier reading.
 - **Its dashboard is down while the factory runs,** or refuses the secret after a restart: the one dashboard asks for the address once more. If that fails too, the page says the factory's dashboard is not answering, with the error, and the home block still shows the factory's state from its status.
 - **Its build cannot serve the one dashboard,** because `yoyo dashboard address` is not a command it knows or it answers that it is not serving the one dashboard: its pages say so in those words and give the command that opens its own dashboard, `yoyo dashboard` run in that factory. Its home block and menu entry still show its state, because those come from its status.
 - **A different build from the one dashboard.** Nothing breaks, because each factory's pages are drawn by its own build. The bar on a factory's pages names that factory's build, so the operator can see which build drew what he reads.
@@ -125,13 +125,28 @@ Making older builds accept the key was rejected, because those builds have alrea
 
 ## 6. What it keeps, and what happens on a restart
 
-It keeps its own token file and nothing else. Every reading is in memory, for as long as the process runs. A restart of the one dashboard makes a new token and asks each factory for its address again; a restart of a factory's dashboard makes a new secret, which the one dashboard learns at its next refused request. Nothing is mended because nothing is kept, and no record of waiting work is added, so [the waiting records invariant](../decisions/invariants/new-waiting-records-need-a-ruling.md) asks nothing of this design.
+On disk it keeps its own token file and nothing else. In memory it holds its latest reading of each kind (section 7) and each factory's address, for as long as the process runs. A restart of the one dashboard makes a new token, holds no reading until the first page asks, and asks each factory for its address again; a restart of a factory's dashboard makes a new secret, which the one dashboard learns at its next refused request. Nothing is mended because nothing is kept on disk, and no record of waiting work is added, so [the waiting records invariant](../decisions/invariants/new-waiting-records-need-a-ruling.md) asks nothing of this design.
+
+## 7. How often each factory is read
+
+An open page asked every 30 seconds, and until this section every ask started a new status reading of every factory. Each reading runs every factory's `yoyo status --json`, which costs that factory's tracker store a few seconds of work. On December 25, 2026, tracker listings ran over their 10-second bound while a page was open (yoyodyne-xsqfu). The director's watch already reads each factory only every five minutes because of that cost (`director.ReadEvery`, section 2 of the director design). This section rules that the one dashboard reads a factory no more often than the watch does.
+
+- **It holds its latest reading.** The one dashboard keeps in memory its latest status reading, the one the home page and the menu are drawn from, and its latest reading of the document trees, each with the time it ended. Every request for a page is answered from the held reading while it is not due. The page still asks every 30 seconds, so a new reading appears on it within 30 seconds of being taken, and each factory's block shows when it was read, as the reading already records.
+- **When a held status reading is due.** Five minutes after it ended (`director.ReadEvery`). One minute after it ended (`director.ReadAgainAfter`) where it found any factory in a state other than Working or Idle, so a stopped or stuck factory shows on the page about a minute after it is first seen, as the watch tells the operator. One minute after it ended where the reading failed: the page shows the error and when it happened, and the factories are not read again on every request. The times come from the director's own two names, never from a number of the one dashboard's own.
+- **When held trees are due.** Five minutes after they ended, whatever they found.
+- **A due reading.** The first request to find a reading due starts one, and every request that arrives while it runs joins it, as requests join a reading under way today. Nothing is held before the first reading after a start, so the first page waits for it.
+- **The whole reading, not each factory.** The director's status reading reads every factory in one call, and every factory in it falls due at the same time, so the hold is on the whole reading. Holding each factory apart would need a reading of one factory in `internal/director` and would gain nothing.
+
+**Changed from the first decision.** The decision first recorded on December 25 also let the operator ask for a new reading, at most once a minute per factory. The page has no such control, and adding one would put a new act on the page. The one-minute re-read of a factory out of Working or Idle gives what it was for, seeing a stop soon after it happens, and `yoyo director status` gives a reading at once.
+
+Two other ways were rejected. Showing the watch's own latest readings: the watch keeps only what it has told the operator (`internal/director/alerts.go`), so it would need a new kept record shared by two processes. Slowing only the page's script: each open page or tab would still start its own reading, so the hold has to be on the one dashboard's side.
 
 ## What is enforced in code
 
 - The one dashboard listens only on loopback and holds to every rule under Web security in the dashboard design.
 - It reaches a factory only through the director's one way of reaching a factory and that factory's own dashboard; it opens no factory's state directory, tracker or documents folder.
 - It never reads or changes the body of a forwarded request or answer, takes no act of its own, and writes nothing but its own token file.
+- It starts a status reading no sooner than `director.ReadEvery` after the last one ended, or `director.ReadAgainAfter` where that one found a factory out of Working or Idle or failed, and a reading of the trees no sooner than `director.ReadEvery`.
 - A factory's dashboard trusts a forwarded person's name only with its own current secret, and checks that person against its own operators settings and grants before any act.
 - `yoyo dashboard address` and `yoyo director dashboard token` are refused to every process the harness launched for a role.
 
@@ -139,6 +154,7 @@ It keeps its own token file and nothing else. Every reading is in memory, for as
 
 - With two factories serving the one dashboard, the menu names both with their states, the home page shows each one's brief status and waiting count, and each factory's pages open under `/factories/<name>/` drawn by that factory.
 - The document trees page shows each factory's tree from `yoyo director documents --json`, and one whose tree cannot be read shows the reason while the other shows.
+- With a stopped clock and a reader that counts its calls, twenty page requests within five minutes start one status reading; after five minutes the next request starts a second; a reading that found a factory Stuck, or that failed, is read again after one minute and not before; and the trees are read again after five minutes and not before.
 - A request without a token, with a foreign Host or Origin, or for a factory not covered is refused with nothing of any factory in it.
 - Approving a waiting document from a factory's page with the operator's own token is recorded on that factory's records as his act through the one dashboard; the same request with the shared token, or for a person not bound in that factory, is refused by the factory.
 - A request to a factory's own dashboard on its one dashboard port without its secret, or with the secret from before its restart, is refused.
@@ -147,7 +163,7 @@ It keeps its own token file and nothing else. Every reading is in memory, for as
 
 ## Build pieces, for the Lead Product Manager to admit under the director goal
 
-Each is expected at about 300 to 600 changed lines with its tests. New code for the one dashboard goes in a new package, `internal/machinedash`, which calls the director's readings without changing `internal/director`.
+Each is expected at about 300 to 600 changed lines with its tests, except piece 7. New code for the one dashboard goes in a new package, `internal/machinedash`, which calls the director's readings without changing `internal/director`.
 
 1. **The one dashboard with its home page and menu.** `internal/machinedash` and `yoyo director dashboard` in a new file of `internal/cli`, adding only its one line to the director commands' list. The loopback listener and every Web security rule, the shared token and its file, the bar with the menu of factories and their states, and the All factories page, from the director's status and waiting readings. Needs director piece 1 and 3, both on main.
 2. **The document trees page.** Drawn from `yoyo director documents --json`, as section 1 says. Needs piece 1 here and director piece 10 (yoyodyne-00q5b).
@@ -155,8 +171,9 @@ Each is expected at about 300 to 600 changed lines with its tests. New code for 
 4. **A factory's dashboard serving the one dashboard.** In `internal/dashboard` and the factory's dashboard command in `internal/cli`: the `serve` setting, the second loopback listener on a port of its own, the secret made at start and kept in its services folder, `yoyo dashboard address --json`, and trusting a forwarded person's name only with the secret, checked against its own operators settings. Needs piece 3.
 5. **Forwarding to each factory.** In `internal/machinedash`: finding each factory's address through the director's one way of reaching a factory, forwarding requests and acts whole, a person's own token from `dashboard.people`, and the words of section 4 for a factory stopped, down or on an older build. Needs pieces 1 and 4, and the reaching code moved out by director piece 10.
 6. **Running it, and retiring each factory's own address.** The launch agent installed with the watch by `yoyo director start` and `stop`, the move onto a new build, `machine` as the default under section 5, `yoyo doctor`'s line, and the guide's section on the one dashboard. Needs piece 5.
+7. **Holding the readings (yoyodyne-xsqfu).** In `internal/machinedash/server.go`: the reading that is dropped once answered becomes one held reading of each kind with the time it ended, read again only as section 7 says, with its times taken from `director.ReadEvery` and `director.ReadAgainAfter`, and the reviewer's check in section 7's line above as its tests, under a stopped clock. Expected about 200 to 300 changed lines with its tests, all in that one file and its tests, so it is not combined with a neighbour. Needs pieces 1 and 2, both on main.
 
-**What can be built at the same time.** With three developer slots, three can run at once now: director piece 10 (in `internal/director`), piece 1 here (in `internal/machinedash` and a new command file), and piece 3 here (in `internal/dashboard`). They share no file except the one line piece 1 adds to the director commands' list. After those, piece 2 and piece 4 can run at once, beside the remaining director pieces. Piece 5 comes after 1 and 4, and piece 6 last, because it changes the director's own commands and the factories' default. The validation with two factories on one machine (director piece 9) covers the checks above as well.
+**What can be built at the same time.** With three developer slots, three can run at once now: director piece 10 (in `internal/director`), piece 1 here (in `internal/machinedash` and a new command file), and piece 3 here (in `internal/dashboard`). They share no file except the one line piece 1 adds to the director commands' list. After those, piece 2 and piece 4 can run at once, beside the remaining director pieces. Piece 5 comes after 1 and 4, and piece 6 last, because it changes the director's own commands and the factories' default. Piece 7 touches only `internal/machinedash/server.go`, so it can run beside any piece but 5, which changes the same file. The validation with two factories on one machine (director piece 9) covers the checks above as well.
 
 ## Alternatives rejected
 
@@ -165,3 +182,4 @@ Each is expected at about 300 to 600 changed lines with its tests. New code for 
 - **Choosing the factory by a cookie or a value kept in the browser,** rather than in the address. A cookie on loopback is sent to every port, and a factory chosen out of sight makes a link to a page say nothing about which factory it shows.
 - **Only a menu on the home page,** as first suggested. Moving between two factories' pages would then always pass through the home page, and a stuck factory would not show until the menu is opened.
 - **Building it into the director's watch.** The watch's first job is telling the operator when a factory stops, with no provider and as little code as possible; a web server inside it would put that at risk.
+- **Reading every factory on every ask, or showing the watch's readings,** and **a control to read again at once:** section 7 says why.
