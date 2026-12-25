@@ -1048,6 +1048,9 @@ type Outcome struct {
 	// keeps the item open after its notes land until the tag is on the remote,
 	// for the reason its durable twin gives.
 	ReleaseTagOwed string `json:"release_tag_owed,omitempty"`
+	// ReleaseTagNotOwed says no tag is owed for an item that reads like a
+	// release and is not one, for the reason its durable twin gives.
+	ReleaseTagNotOwed string `json:"release_tag_not_owed,omitempty"`
 	// EnvironmentsStillToCheck names the environments the run's latest checks
 	// left still to be checked, which keeps the item open after its change
 	// lands, for the reason runstate.State.LeavesEnvironmentsToCheck gives.
@@ -11575,6 +11578,7 @@ func (a *activeRun) carryReviewEvidence() {
 	a.outcome.LandingLeftOpen = state.LandingLeftOpen
 	a.outcome.LandingProblem = state.LandingProblem
 	a.outcome.ReleaseTagOwed = state.ReleaseTagOwed
+	a.outcome.ReleaseTagNotOwed = state.ReleaseTagNotOwed
 	a.outcome.EnvironmentsStillToCheck = environmentNames(state.EnvironmentsStillToCheck())
 }
 
@@ -13051,6 +13055,12 @@ func renderOutcomeNotes(outcome Outcome) string {
 	// claimed anything are different records, and only this tells them apart.
 	if line := renderLandingNote(outcome); line != "" {
 		lines = append(lines, line)
+	}
+	// An item that reads like a release and owes no tag says so as the run
+	// records its outcome, ahead of any closure, so it never closes as if a tag
+	// were coming (releasecut, recognise.go).
+	if notOwed := strings.TrimSpace(outcome.ReleaseTagNotOwed); notOwed != "" && strings.TrimSpace(outcome.ReleaseTagOwed) == "" {
+		lines = append(lines, notOwed)
 	}
 	if outcome.LateStop != nil {
 		lines = append(lines, "Stop arrived late: "+outcome.LateStop.Says()+".")

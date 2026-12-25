@@ -2612,6 +2612,7 @@ func (s *State) recordedTexts() []recordedText {
 	own("landing_left_open", &s.LandingLeftOpen, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	own("landing_problem", &s.LandingProblem, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	own("release_tag_owed", &s.ReleaseTagOwed, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
+	own("release_tag_not_owed", &s.ReleaseTagNotOwed, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	// A finding is the reviewer's own prose, message and file both, and its
 	// record states no bound of its own; the count of findings is the docket's.
 	for index := range s.ReviewFindingDetails {
@@ -4597,6 +4598,14 @@ type State struct {
 	// set from the item when the developer's claim is read, and empty for every
 	// other item.
 	ReleaseTagOwed string `json:"release_tag_owed,omitempty"`
+	// ReleaseTagNotOwed is, for an item that reads like a release and fails the
+	// release test, the sentence saying no tag is owed and why
+	// (releasecut.Recognition.NotOwed). It is written on the item as the run
+	// records its outcome, so an item that closes on landing says it closed as
+	// ordinary work rather than leaving a tag nobody will cut implied. It is set
+	// from the item when the developer's claim is read, and empty for every
+	// other item.
+	ReleaseTagNotOwed string `json:"release_tag_not_owed,omitempty"`
 	// ReviewFindingDetails carries the findings themselves. It is a separate key
 	// from the ReviewFindings count, which predates it and still means what it
 	// always did, so a state file written before the repair loop existed keeps
