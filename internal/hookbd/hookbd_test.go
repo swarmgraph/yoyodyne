@@ -2,14 +2,12 @@ package hookbd
 
 import (
 	"context"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -57,13 +55,13 @@ func newFixture(t *testing.T) fixture {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(bin, "bd"), []byte(standInBD), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, func() error {
+		return os.WriteFile(filepath.Join(bin, "bd"), []byte(standInBD), 0o700)
+	})
 	for _, hook := range hookNames {
-		if err := os.WriteFile(filepath.Join(f.hooks, hook), []byte(strings.Replace(hookShim, "%s", hook, 1)), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, func() error {
+			return os.WriteFile(filepath.Join(f.hooks, hook), []byte(strings.Replace(hookShim, "%s", hook, 1)), 0o700)
+		})
 	}
 	// The script's folder first, the real bd after it, and the rest of this
 	// machine's search path for Git and the shell's own tools.
@@ -106,25 +104,46 @@ func (f fixture) gitWith(t *testing.T, directory string, extra []string, args ..
 	}
 }
 
-// runScript runs the script the fixture's state folder holds, in directory,
-// with its arguments. The script was written moments before, and a process
-// another test in this binary forked meanwhile can still hold the file open for
-// writing until it starts its own program, so starting the script can be
-// refused with "text file busy" through no fault of the script. That refusal
-// is asked again, for as long as it lasts up to 200 tries; any other outcome
-// is returned as it came.
-func (f fixture) runScript(directory string, extra []string, args ...string) ([]byte, error) {
-	for attempt := 1; ; attempt++ {
-		command := exec.Command(Path(f.stateDir), args...)
-		command.Dir = directory
-		command.Env = f.environment(extra...)
-		output, err := command.CombinedOutput()
-		if errors.Is(err, syscall.ETXTBSY) && attempt < 200 {
-			time.Sleep(10 * time.Millisecond)
-			continue
-		}
-		return output, err
+// writeExecutable writes a program the test will run, holding off every fork
+// in this test binary until the file is written and closed.
+//
+// Linux refuses to start a program while any process holds it open for
+// writing, with "text file busy". Every file this process opens is
+// close-on-exec, but a process another parallel test forks while the file is
+// open still holds a copy of it until that process starts its own program, so
+// a test that runs what it has just written could be refused through no fault
+// of its own, and more often the busier the machine is. syscall.ForkLock is
+// what the standard library holds for writing across every fork, so holding it
+// for reading while the file is open means no process that holds it can exist
+// once the write returns. write must start no process itself.
+func writeExecutable(t *testing.T, write func() error) {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	err := write()
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
 	}
+}
+
+// ensure writes the script for want, as Ensure does, under writeExecutable.
+func (f fixture) ensure(t *testing.T, want Want) Written {
+	t.Helper()
+	var written Written
+	writeExecutable(t, func() (err error) {
+		written, err = Ensure(f.stateDir, want)
+		return err
+	})
+	return written
+}
+
+// runScript runs the script the fixture's state folder holds, in directory,
+// with its arguments.
+func (f fixture) runScript(directory string, extra []string, args ...string) ([]byte, error) {
+	command := exec.Command(Path(f.stateDir), args...)
+	command.Dir = directory
+	command.Env = f.environment(extra...)
+	return command.CombinedOutput()
 }
 
 func (f fixture) commit(t *testing.T, directory, file string) {
@@ -144,11 +163,11 @@ func (f fixture) writeScriptFor(t *testing.T, managed string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if written, err := Ensure(f.stateDir, want); err != nil || written != Wrote {
-		t.Fatalf("Ensure() = %q, %v, want it written", written, err)
+	if written := f.ensure(t, want); written != Wrote {
+		t.Fatalf("Ensure() = %q, want it written", written)
 	}
-	if written, err := Ensure(f.stateDir, want); err != nil || written != Unchanged {
-		t.Fatalf("second Ensure() = %q, %v, want it left as it was", written, err)
+	if written := f.ensure(t, want); written != Unchanged {
+		t.Fatalf("second Ensure() = %q, want it left as it was", written)
 	}
 	if found := Inspect(f.stateDir, want); found.State != Current {
 		t.Fatalf("Inspect() = %+v, want current", found)
@@ -270,9 +289,7 @@ func TestTheScriptFindsBDPastItselfOnceTheOneItNamesIsGone(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	other := f.repository(t, "other")
-	if _, err := Ensure(f.stateDir, Want{RealBD: filepath.Join(filepath.Dir(f.hooks), "gone", "bd"), SharedGit: "/nonexistent/.git"}); err != nil {
-		t.Fatal(err)
-	}
+	f.ensure(t, Want{RealBD: filepath.Join(filepath.Dir(f.hooks), "gone", "bd"), SharedGit: "/nonexistent/.git"})
 	if err := os.Remove(f.marker); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}

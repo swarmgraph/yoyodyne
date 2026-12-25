@@ -174,6 +174,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/developerslot"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -904,6 +905,12 @@ type Pull struct {
 	// than being told when". Zero reads as the login's interval: a pull every
 	// poll.
 	OutageProbe time.Duration
+	// DiskSpace reads free space on the disks the factory uses, and
+	// DiskHoldFree is execution.disk_hold_free_gib in bytes: under it, the pull
+	// places the hold on new work for low disk space (diskhold.go). Either
+	// unset places no such hold; one already standing is still read.
+	DiskSpace    ScheduleDiskSpace
+	DiskHoldFree int64
 	// UsageLimits is the product's record of the provider refusing the harness for
 	// want of capacity, and Developers is every endpoint a developer's turn can
 	// end on. Both optional; see usageWindow. A pull wired without them learns a
@@ -1544,6 +1551,11 @@ type Schedule struct {
 	// written. Neither stops the pass.
 	FollowUpReleased []string `json:"follow_up_released,omitempty"`
 	FollowUpProblem  string   `json:"follow_up_problem,omitempty"`
+	// DiskHoldPlaced is the hold on new work for low disk space a pull of this
+	// pass placed, said as the channel was told it, and DiskHeld the hold as
+	// the last pull found it standing.
+	DiskHoldPlaced []string `json:"disk_hold_placed,omitempty"`
+	DiskHeld       string   `json:"disk_held,omitempty"`
 	// DivergedTargets is every target branch the last pull found recorded as one
 	// the harness will not catch up to the remote's, empty once the convergence
 	// sweep has lifted them. While any stands the session chooses nothing.
@@ -2066,6 +2078,10 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// check could run on its change, which holds new work until a probe
 	// (machineChecksHold).
 	var checksHeld machineChecksHold
+	// diskHeld is the hold on new work for low disk space as the last pull found
+	// it standing, kept only so its lifting can be said (diskhold.go); whether it
+	// stands is read from its follow-up at every pull.
+	var diskHeld checkrun.DiskHold
 	// A refusal cools only until the next poll, never until the item changes.
 	pollPassed := func() {
 		forget(tried)
@@ -3020,7 +3036,7 @@ pulling:
 		}
 		// The check runner's round, before any hold is read, so a hold whose
 		// follow-up passed is released at the pull that found it (followups.go).
-		s.followUpRound(ctx, &schedule, session, pull, &checksHeld)
+		s.followUpRound(ctx, &schedule, session, pull, &checksHeld, &diskHeld)
 		// Stopped work reaches the development manager here, rather than by
 		// somebody carrying it to her. It is done before the brake and before the
 		// hold, because it chooses nothing and starts nothing: what it produces is
@@ -3463,6 +3479,40 @@ pulling:
 		}
 		free := pull.Capacity - (len(occupied) - len(uncounted))
 		pullSlots.counted(free, slotNumbers(pull.slotsOf(withoutItems(occupied, uncounted), nil).Free()), withoutItems(occupied, uncounted), takingUp)
+		// Below the hold level of free disk space, nothing new is started: no
+		// developer run, no decided repair or continuation, no document run.
+		// Runs already going carry on, and the merge queue, worked beside the
+		// pull above, goes on landing (diskhold.go).
+		if standing, diskHolds := s.diskHold(&schedule, session, pull, &diskHeld); diskHolds {
+			said := standing.Says()
+			schedule.Blocked = said
+			if pullSlots.free > 0 {
+				pullSlots.say(pullSlots.diskHoldAccount(said))
+			}
+			// Closing an item whose work has already landed starts nothing,
+			// so the hold does not stop it, as no hold on new work does: the
+			// queue is read for the landing sweep alone, and only the
+			// operator's pause of everything the harness spends reads nothing.
+			s.landWithoutChoosing(ctx, &schedule, pull, func() *pulled {
+				if paused {
+					return nil
+				}
+				read, err := pull.queue(ctx, claimed, claimedRead)
+				if err != nil {
+					return nil
+				}
+				return &read
+			})
+			if !s.Watching {
+				schedule.Stopped = ScheduleBlocked
+				break
+			}
+			if !wait(pull, runstate.WatchBlocked, account{reason: said, running: running}) {
+				schedule.Stopped = ScheduleCancelled
+				break
+			}
+			continue
+		}
 		// freed is the slots that came free since the last pull and whose runs had
 		// held them, which the line a filling poll writes says; heldElsewhere is how
 		// many slots another process's runs hold now, which decides what a session
@@ -10472,6 +10522,9 @@ func (s Schedule) Render() string {
 	}
 	if s.ProviderAway > 0 {
 		fmt.Fprintf(&rendered, "%d dispatch(es) were turned away by the provider and counted toward nothing; the items are started when it answers\n", s.ProviderAway)
+	}
+	for _, placed := range s.DiskHoldPlaced {
+		fmt.Fprintf(&rendered, "%s\n", placed)
 	}
 	for _, released := range s.FollowUpReleased {
 		fmt.Fprintf(&rendered, "%s\n", released)

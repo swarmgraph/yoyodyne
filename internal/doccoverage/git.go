@@ -512,9 +512,11 @@ type FolderAddition struct {
 
 // AdditionsUnder lists every file ever added under folder, each once, with the
 // earliest commit on HEAD's first-parent line that added it. The first-parent
-// line is the target branch's line of landings, so a file a landing's own
+// line is the target branch's line of landings, so a file a merge landing's own
 // commits added and then finished is added by the landing as a whole, with the
-// content it landed with. Renames are read as a deletion and an addition.
+// content it landed with; a landing made by moving the target straight onto a
+// run's commits is read with FirstParentRuns. Renames are read as a deletion
+// and an addition.
 func (g Git) AdditionsUnder(ctx context.Context, folder string) ([]FolderAddition, error) {
 	out, err := g.run(ctx, "log", "--first-parent", "--reverse", "--no-renames", "--diff-filter=A",
 		"--raw", "--no-abbrev", "--format=commit %H %P", "HEAD", "--", folder)
@@ -543,6 +545,47 @@ func (g Git) AdditionsUnder(ctx context.Context, folder string) ([]FolderAdditio
 		additions = append(additions, FolderAddition{Commit: commit, Parented: parented, Path: file, Mode: fields[1], Blob: fields[3]})
 	}
 	return additions, nil
+}
+
+// CommitRun is one commit on HEAD's first-parent line and the run it names:
+// the value of the first line of its message that reads "Run: <run>", which
+// the harness writes into every commit it makes for a run. Run is empty for a
+// commit naming none, such as one a person made.
+type CommitRun struct {
+	Commit string
+	Run    string
+}
+
+// FirstParentRuns lists HEAD's first-parent line, oldest first, with the run
+// each commit's message names, so a landing made by moving the target branch
+// straight onto a run's own commits can be read as those commits together.
+func (g Git) FirstParentRuns(ctx context.Context) ([]CommitRun, error) {
+	out, err := g.run(ctx, "log", "--first-parent", "--reverse", "--format=%x1e%H%x1f%B", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	var line []CommitRun
+	for _, record := range strings.Split(out, "\x1e") {
+		commit, message, found := strings.Cut(record, "\x1f")
+		commit = strings.TrimSpace(commit)
+		if !found || commit == "" {
+			continue
+		}
+		line = append(line, CommitRun{Commit: commit, Run: runNamed(message)})
+	}
+	return line, nil
+}
+
+// runNamed is the run the first "Run: " line of message names, or empty.
+func runNamed(message string) string {
+	for _, each := range strings.Split(message, "\n") {
+		if run, found := strings.CutPrefix(strings.TrimRight(each, "\r"), "Run: "); found {
+			if run = strings.TrimSpace(run); run != "" {
+				return run
+			}
+		}
+	}
+	return ""
 }
 
 // TreeEntry is one file as a commit holds it.

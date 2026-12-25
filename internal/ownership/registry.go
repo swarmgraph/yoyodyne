@@ -221,6 +221,11 @@ const (
 	// (runstate.LaunchSettingsHold).
 	LaunchSettingsHold HoldSwitch = "launch-settings"
 	ReadingGuardHold   HoldSwitch = "reading-guard"
+	// DiskSpaceHold is new work held because the disk holding one of the
+	// factory's folders has less free than execution.disk_hold_free_gib. The
+	// harness lifts it when its follow-up's check passes; freeing space is the
+	// development manager's (docs/designs/low-disk-space.md, section 4).
+	DiskSpaceHold HoldSwitch = "disk-space"
 )
 
 // Rule is the registry's rule for one kind: it reads the entry's record and
@@ -528,6 +533,8 @@ func holdRule(r Record) (Answer, bool) {
 		// once the check passes; what a person does is fix the installation, which
 		// is no decision, so the operator is not its owner.
 		return owned(MoverHarness, "check the provider's CLI again and lift the hold once it passes", "")
+	case DiskSpaceHold:
+		return owned(MoverDevelopmentManager, "free space on the disk, or close the hold's follow-up with a reason; the harness lifts the hold once the disk has the warning level free", "")
 	case IntakeHold:
 		if !r.Braked {
 			if r.HeldByOperator {

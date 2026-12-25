@@ -634,6 +634,10 @@ type Sources struct {
 	DiskLowFree      int64
 	DiskMeasurements DiskMeasurementRecord
 	LocalSnapshots   LocalSnapshotReader
+	// DiskHold says the hold on new work for low disk space where it stands,
+	// so a run waiting for a place among the heavy checks is said to be held
+	// by it. Nil says nothing about it.
+	DiskHold DiskHoldReader
 	// MaintenanceTasks is the reconcile sweep's count of its cleanups that
 	// keep failing, as runstate's maintenancetasks.go keeps it. Nil says
 	// nothing about them.
@@ -2196,6 +2200,10 @@ func (s Standing) namedItems() []string {
 // A run record that will not read is read past and returned as the third list
 // rather than failing every run in flight with it (unreadableruns.go).
 func readRunning(ctx context.Context, sources Sources, now time.Time) ([]RunningRun, []RunningRun, []UnreadableRun, string) {
+	diskHeld := ""
+	if sources.DiskHold != nil {
+		diskHeld = sources.DiskHold.DiskHeld()
+	}
 	if sources.Runs == nil {
 		return nil, nil, nil, "nothing was wired to read the runs in flight"
 	}
@@ -2329,7 +2337,7 @@ func readRunning(ctx context.Context, sources Sources, now time.Time) ([]Running
 				run.WaitingForGitHub = state.ForgeWait.Says()
 				run.PausedSince = state.ForgeWait.Since
 			}
-			run.wait = waitOf(state, run, true)
+			run.wait = waitOf(state, run, true, diskHeld)
 			paused = append(paused, run)
 			continue
 		}
@@ -2338,7 +2346,7 @@ func readRunning(ctx context.Context, sources Sources, now time.Time) ([]Running
 			run.RemoteWaited = state.SpendWait.Waited(now)
 			run.RemoteTries = state.SpendWait.Tries
 		}
-		run.wait = waitOf(state, run, false)
+		run.wait = waitOf(state, run, false, diskHeld)
 		running = append(running, run)
 	}
 	for _, runs := range [][]RunningRun{running, paused} {

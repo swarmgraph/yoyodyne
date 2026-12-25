@@ -36,7 +36,10 @@ type runWait struct {
 // waitOf is the wait of one run in flight, read off its record and what the
 // reading has already said of it, and nil for a run being worked on. paused is
 // a run that holds no developer slot by its record (readRunning's second list).
-func waitOf(state runstate.State, run RunningRun, paused bool) *runWait {
+// diskHeld is the hold on new work for low disk space in words, where it
+// stands: no place among the heavy checks is given while it does, so it is
+// what a run waiting for one is held by.
+func waitOf(state runstate.State, run RunningRun, paused bool, diskHeld string) *runWait {
 	if paused {
 		switch {
 		case state.EpicWait != nil:
@@ -78,9 +81,21 @@ func waitOf(state runstate.State, run RunningRun, paused bool) *runWait {
 		return &runWait{what: "waiting to try an install step again: " + state.InstallWait.Describe()}
 	case state.Phase == runstate.PhaseChecking && state.CheckStage != nil && state.CheckStage.PermitWait.Waiting():
 		permit := state.CheckStage.PermitWait
-		return &runWait{what: "waiting on a free place among this machine's heavy checks to run " + permit.Check, since: *permit.Since}
+		what := "waiting on a free place among this machine's heavy checks to run " + permit.Check
+		if diskHeld != "" {
+			what = "held by the hold on new work for low disk space, which gives no place among this machine's heavy checks while it stands, before it can run " + permit.Check + " (" + diskHeld + ")"
+		}
+		return &runWait{what: what, since: *permit.Since}
 	}
 	return nil
+}
+
+// DiskHoldReader says the hold on new work for low disk space in a few words,
+// such as "follow-up followup-1, the development manager's", or "" where it
+// does not stand. It is satisfied by a reader over the product's follow-ups
+// (checkrun.ReadDiskHold) in the command line.
+type DiskHoldReader interface {
+	DiskHeld() string
 }
 
 // says is the wait in words, its items named as titles names them, and since

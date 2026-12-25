@@ -1190,6 +1190,11 @@ func standingSources(configPath string) readmodel.Sources {
 	}
 	sources.DiskLowFree = cfg.Execution.DiskLowFreeBytes()
 	sources.LocalSnapshots = newLocalSnapshotReader()
+	// The hold on new work for low disk space, kept as its follow-up, so a run
+	// waiting for a heavy check's place is said to be held by it.
+	if followUps, err := runstate.NewFollowUpStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.DiskHold = diskHoldReader{followUps: followUps}
+	}
 	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), cfg.Product.Repository)
 	if err != nil {
 		sources.DiskSpace = diskReader(diskPlaces(stateRoot, ""))

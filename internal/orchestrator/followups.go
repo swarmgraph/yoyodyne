@@ -38,6 +38,9 @@ type ScheduleFollowUps interface {
 	Attach(followup.FollowUp) (followup.FollowUp, error)
 	Load(id string) (followup.FollowUp, error)
 	OpenAbout(hold string) (followup.FollowUp, bool, error)
+	// DiskHold is the hold on new work for low disk space, where its
+	// follow-up is open (diskhold.go).
+	DiskHold() (checkrun.DiskHold, bool, error)
 	Round(ctx context.Context, now time.Time) checkrun.Round
 }
 
@@ -129,7 +132,7 @@ func loginAskedWithoutARunner(ctx context.Context, provider ScheduleProvider) bo
 
 // followUpRound runs the check runner's round and releases every hold of the
 // session's own whose follow-up ended.
-func (s Scheduler) followUpRound(ctx context.Context, schedule *Schedule, session *watchSession, pull Pull, checksHeld *machineChecksHold) {
+func (s Scheduler) followUpRound(ctx context.Context, schedule *Schedule, session *watchSession, pull Pull, checksHeld *machineChecksHold, diskHeld *checkrun.DiskHold) {
 	if s.FollowUps == nil {
 		return
 	}
@@ -148,6 +151,13 @@ func (s Scheduler) followUpRound(ctx context.Context, schedule *Schedule, sessio
 				s.release(schedule, session, fmt.Sprintf("runs are being started again: the harness found that %s at %s, so it released the hold run %s placed on new work (follow-up %s)",
 					checksHeld.check, localTime(passed.Passed.At), checksHeld.runID, passed.ID))
 				*checksHeld = machineChecksHold{}
+			case strings.HasPrefix(hold, checkrun.HoldLowDiskSpace+":"):
+				// The check passes at the warning level, not the level the hold
+				// was placed below, so the hold does not open and close around
+				// one figure (docs/designs/low-disk-space.md, section 4).
+				*diskHeld = checkrun.DiskHold{}
+				s.release(schedule, session, fmt.Sprintf("runs are being started again: the harness found that %s at %s, so it released the hold low disk space placed on new work (follow-up %s): %s",
+					checkrun.Says(passed.Check), localTime(passed.Passed.At), passed.ID, passed.Passed.Result))
 			case strings.HasPrefix(hold, checkrun.HoldProviderLogin+":") && pull.Outages != nil:
 				// Only the outage of the provider whose login passed is cleared:
 				// one standing for another provider is not this follow-up's.

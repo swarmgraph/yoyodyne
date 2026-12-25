@@ -12,6 +12,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/timemachine"
 )
@@ -26,14 +27,22 @@ import (
 // made it yet.
 const runTemporaryFolderName = checks.CheckTemporaryFolder
 
+// The keys name each place in one token, which the hold on new work for low
+// disk space and its follow-up name the folder whose disk is low by
+// (docs/designs/low-disk-space.md, section 4).
+
 // diskPlaces is the state directory, the repository, and the harness's
 // temporary folder: each disk holding one of them is read once.
 func diskPlaces(stateRoot, repository string) []diskspace.Place {
-	places := []diskspace.Place{{Name: "the state directory", Path: stateRoot}}
+	places := []diskspace.Place{diskPlace(diskspace.KeyState, stateRoot)}
 	if repository != "" {
-		places = append(places, diskspace.Place{Name: "the repository", Path: repository})
+		places = append(places, diskPlace(diskspace.KeyRepository, repository))
 	}
-	return append(places, diskspace.Place{Name: "the temporary folder", Path: os.TempDir()})
+	return append(places, diskPlace(diskspace.KeyTemporary, os.TempDir()))
+}
+
+func diskPlace(key, path string) diskspace.Place {
+	return diskspace.Place{Name: diskspace.NameOfKey(key), Path: path, Key: key}
 }
 
 // diskFolders is what the maintenance pass walks: the run checkouts, the
@@ -48,6 +57,18 @@ func diskFolders(worktreeRoot, stateRoot string) []diskspace.Place {
 		diskspace.Place{Name: "scratch folders", Path: execution.ScratchFolder(stateRoot)},
 		diskspace.Place{Name: "run temporary folders", Path: filepath.Join(os.TempDir(), runTemporaryFolderName)},
 	)
+}
+
+// diskHoldReader says the hold on new work for low disk space, read from the
+// product's follow-ups where the hold is kept, for status.
+type diskHoldReader struct{ followUps checkrun.Lister }
+
+func (r diskHoldReader) DiskHeld() string {
+	hold, standing, _ := checkrun.ReadDiskHold(r.followUps)
+	if !standing {
+		return ""
+	}
+	return "follow-up " + hold.FollowUp + ", the development manager's, placed " + hold.Since.Local().Format("Jan 2 15:04 MST")
 }
 
 // diskReader reads free space on the disks holding places.

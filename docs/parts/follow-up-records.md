@@ -56,7 +56,7 @@ The design this part carries out is [Follow-ups](../designs/follow-ups.md): ever
 
 ## Where its code is
 
-The follow-up record, its owner, its deadlines and its states are `internal/followup/followup.go`. The closed list of checks, the arguments each takes, and the refusals of rule 5 are `internal/followup/check.go`. Running the checks is the check runner folder, `internal/followup/checkrun`: `runner.go` runs one round over the open follow-ups and writes a result only when it changes, `environment.go` runs the environment checks the harness supplies, `commands.go` runs the command checks a project declares, and `tell.go` tells whoever waits when a deadline passes.
+The follow-up record, its owner, its deadlines and its states are `internal/followup/followup.go`. The closed list of checks, the arguments each takes, and the refusals of rule 5 are `internal/followup/check.go`. Running the checks is the check runner folder, `internal/followup/checkrun`: `runner.go` runs one round over the open follow-ups and writes a result only when it changes, `environment.go` runs the environment checks the harness supplies, among them enough space free on a folder's disk, which passes at the warning level, `diskhold.go` reads the hold on new work for low disk space back from its open follow-up, which is the only record that hold has, `commands.go` runs the command checks a project declares, and `tell.go` tells whoever waits when a deadline passes.
 
 ## How to test it
 

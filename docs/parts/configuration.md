@@ -107,7 +107,7 @@ The main defaults, held in code:
 | Wait before restarting onto a new build | 15 minutes |
 | Build cache size | 40 GiB |
 | Free disk space below which low disk space is warned of | 40 GiB |
-| Free disk space below which new work is to be held (nothing holds it yet) | 20 GiB |
+| Free disk space below which new work is held | 20 GiB |
 | Merge queue batch | 4 code changes |
 | Merge queue step overdue after | 2 hours |
 | Factory stalled after | 2 hours |

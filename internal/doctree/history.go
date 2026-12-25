@@ -1,11 +1,12 @@
 package doctree
 
-// The history rule (docs/designs/documents-pass.md, decision 13): a change may
-// add a file under the history folder and never edit or delete one. It judges
-// what the folder holds, not each commit: every file ever added there must
-// still hold what the commit that added it put there, and must have no
-// uncommitted change. So an edit later put back exactly passes, and a file the
-// change in hand adds may be finished over several of its own commits.
+// The history rule (docs/designs/documents-pass-history-and-tree-check.md,
+// decision 13): a change may add a file under the history folder and never edit
+// or delete one. It judges what the folder holds, not each commit: every file
+// ever added there must still hold what the landing that added it put there,
+// and must have no uncommitted change. So an edit later put back exactly
+// passes, and a file the change in hand adds may be finished over several of
+// its own commits.
 
 import (
 	"context"
@@ -43,10 +44,19 @@ func ChangeBase(ctx context.Context, git doccoverage.Git) string {
 }
 
 // CheckHistory compares every file ever added under folder with what the
-// commit that added it put there, reading the adding commit along HEAD's
+// landing that added it put there, reading the adding commit along HEAD's
 // first-parent line, the target branch's line of landings. A file whose
 // content or type differs at HEAD, or that HEAD no longer holds, is an edit
 // naming that commit, as is an uncommitted change to one.
+//
+// A landing is the adding commit together with the commits straight after it
+// on that line whose message names the same run (landings.end), and the file is
+// judged against the last of them. A project that lands by moving its target
+// straight onto a run's own commits puts each of them on the line, so a file
+// the run added in one commit and finished in the next is not an edit. A
+// commit naming no run is a landing of its own, and one naming another run
+// ends the landing. A merge landing is one commit on the line, so it is judged
+// as that commit unless the commit after it names the same run.
 //
 // A file added by a commit base does not hold is the change in hand's own, and
 // is not judged: the change is judged against its base as a whole, so a later
@@ -79,11 +89,18 @@ func CheckHistory(ctx context.Context, git doccoverage.Git, folder, base string)
 		}
 	}
 	var head map[string]doccoverage.TreeEntry
+	var ends landings
 	if len(additions) > 0 {
 		if head, err = git.FilesUnder(ctx, "HEAD", folder); err != nil {
 			return History{}, fmt.Errorf("read the files under %s: %w", folder, err)
 		}
+		line, err := git.FirstParentRuns(ctx)
+		if err != nil {
+			return History{}, fmt.Errorf("read the runs the commits on the line of landings name: %w", err)
+		}
+		ends = newLandings(line)
 	}
+	landed := map[string]map[string]doccoverage.TreeEntry{}
 	ownFiles := map[string]bool{}
 	var untold []string
 	for _, addition := range additions {
@@ -95,13 +112,29 @@ func CheckHistory(ctx context.Context, git doccoverage.Git, folder, base string)
 			untold = append(untold, addition.Path)
 			continue
 		}
+		want := doccoverage.TreeEntry{Mode: addition.Mode, Blob: addition.Blob}
+		if end := ends.end(addition.Commit); end != addition.Commit {
+			files, read := landed[end]
+			if !read {
+				if files, err = git.FilesUnder(ctx, end, folder); err != nil {
+					return History{}, fmt.Errorf("read the files under %s at %s: %w", folder, end, err)
+				}
+				landed[end] = files
+			}
+			// A file the landing added and then removed again is held to
+			// what its adding commit put there, so nothing later can bring
+			// it back changed unseen.
+			if finished, held := files[addition.Path]; held {
+				want = finished
+			}
+		}
 		now, held := head[addition.Path]
 		switch {
 		case !held:
 			history.Edits = append(history.Edits, doccoverage.FolderEdit{Commit: addition.Commit, Change: "D", Path: addition.Path})
-		case now.Mode != addition.Mode && now.Blob == addition.Blob:
+		case now.Mode != want.Mode && now.Blob == want.Blob:
 			history.Edits = append(history.Edits, doccoverage.FolderEdit{Commit: addition.Commit, Change: "T", Path: addition.Path})
-		case now.Mode != addition.Mode || now.Blob != addition.Blob:
+		case now.Mode != want.Mode || now.Blob != want.Blob:
 			history.Edits = append(history.Edits, doccoverage.FolderEdit{Commit: addition.Commit, Change: "M", Path: addition.Path})
 		}
 	}
@@ -118,6 +151,35 @@ func CheckHistory(ctx context.Context, git doccoverage.Git, folder, base string)
 		}
 	}
 	return history, nil
+}
+
+// landings reads where each landing on the first-parent line ends.
+type landings struct {
+	line  []doccoverage.CommitRun
+	index map[string]int
+}
+
+func newLandings(line []doccoverage.CommitRun) landings {
+	index := make(map[string]int, len(line))
+	for i, each := range line {
+		index[each.Commit] = i
+	}
+	return landings{line: line, index: index}
+}
+
+// end is the last commit of the landing commit begins: commit itself, then
+// each commit straight after it on the line that names the same run. A commit
+// naming no run, or one the line does not hold, is a landing of its own.
+func (l landings) end(commit string) string {
+	i, found := l.index[commit]
+	if !found || l.line[i].Run == "" {
+		return commit
+	}
+	run := l.line[i].Run
+	for i+1 < len(l.line) && l.line[i+1].Run == run {
+		i++
+	}
+	return l.line[i].Commit
 }
 
 // cannotTell names the files whose adding commit this checkout lacks, up to
