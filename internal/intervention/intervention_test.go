@@ -190,3 +190,54 @@ func TestAMessageIsRecordedThroughTheHarness(t *testing.T) {
 		t.Errorf("a message sent through the harness: %v", err)
 	}
 }
+
+// How long a step took is read as a person writes it, kept in whole seconds,
+// said back in hours and minutes, and refused where it is no time at all or
+// more than a day.
+func TestHowLongAStepTookIsReadCheckedAndSaid(t *testing.T) {
+	t.Parallel()
+	for written, want := range map[string]int64{"20m": 1200, "1h30m": 5400, " 45s ": 45, "90.4s": 90} {
+		if got, err := ParseTook(written); err != nil || got != want {
+			t.Errorf("ParseTook(%q) = %d, %v; want %d", written, got, err, want)
+		}
+	}
+	for written, refusal := range map[string]string{
+		"a while": "is not how long the step took",
+		"0s":      "at least one second",
+		"-5m":     "at least one second",
+		"25h":     "limit is 24h",
+	} {
+		if _, err := ParseTook(written); err == nil || !strings.Contains(err.Error(), refusal) {
+			t.Errorf("ParseTook(%q) error = %v, want %q", written, err, refusal)
+		}
+	}
+	for took, want := range map[time.Duration]string{
+		45 * time.Second:                "45s",
+		20 * time.Minute:                "20m",
+		85 * time.Minute:                "1h 25m",
+		2 * time.Hour:                   "2h",
+		59*time.Minute + 50*time.Second: "1h",
+	} {
+		if got := DescribeTook(took); got != want {
+			t.Errorf("DescribeTook(%s) = %q, want %q", took, got, want)
+		}
+	}
+
+	step := observed(KindRestart)
+	seconds := int64(20 * 60)
+	step.TookSeconds = &seconds
+	if err := step.Validate(); err != nil {
+		t.Fatalf("a step that took 20 minutes: %v", err)
+	}
+	if rendered := step.Render(time.UTC); !strings.Contains(rendered, "  took: 20m\n") {
+		t.Errorf("rendered %q, want it to say how long the step took", rendered)
+	}
+	none := int64(0)
+	step.TookSeconds = &none
+	if err := step.Validate(); err == nil || !strings.Contains(err.Error(), "at least one second") {
+		t.Errorf("a step that took no time: error = %v, want it refused", err)
+	}
+	if rendered := performed(KindRun).Render(time.UTC); strings.Contains(rendered, "took:") {
+		t.Errorf("a step with no time recorded rendered %q, want no time said", rendered)
+	}
+}

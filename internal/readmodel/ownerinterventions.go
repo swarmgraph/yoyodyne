@@ -20,6 +20,13 @@ package readmodel
 // said so. A message says nothing either way. The count is a floor for the
 // reason the count per merged change is (InterventionsFloor).
 //
+// Each also carries the time it took the operator, where its record says
+// (intervention.Event's TookSeconds), and each stretch adds those up beside the
+// count, which is what the owner's attention measure is read from. Only a step
+// somebody wrote down afterwards says how long it took: an ask, a message, and
+// a step the harness carried out record only the moment they happened, so they
+// are counted as having no time recorded, and the total is a floor too.
+//
 // Weeks are seven days back from the moment of the reading rather than calendar
 // weeks, so the latest week is always the last seven days and nothing is left
 // out at a boundary; the delivery measures (delivery.go) are the calendar view.
@@ -69,6 +76,8 @@ type OwnerIntervention struct {
 	Record string                 `json:"record"`
 	// PersonOnly is nil where the record does not say.
 	PersonOnly *bool `json:"person_only,omitempty"`
+	// TookSeconds is how long it took, and nil where the record does not say.
+	TookSeconds *int64 `json:"took_seconds,omitempty"`
 }
 
 // OwnerInterventionTally is the interventions in one stretch of time, from
@@ -84,6 +93,11 @@ type OwnerInterventionTally struct {
 	PersonOnly    int `json:"person_only"`
 	NotPersonOnly int `json:"not_person_only"`
 	NotSaid       int `json:"not_said"`
+	// TookSeconds is the time the interventions took, added up over the Timed
+	// ones that say; Untimed is the rest, whose time is not in it.
+	TookSeconds int64 `json:"took_seconds"`
+	Timed       int   `json:"timed"`
+	Untimed     int   `json:"untimed"`
 	// Label names the stretch and Says is its count in words, both as `yoyo
 	// status` prints them and the dashboard shows them.
 	Label string `json:"label"`
@@ -216,6 +230,17 @@ func (t *OwnerInterventionTally) add(entry OwnerIntervention) {
 	default:
 		t.NotPersonOnly++
 	}
+	if entry.TookSeconds == nil {
+		t.Untimed++
+	} else {
+		t.Timed++
+		t.TookSeconds += *entry.TookSeconds
+	}
+}
+
+// Took is the time the stretch's interventions took, where it was recorded.
+func (t OwnerInterventionTally) Took() time.Duration {
+	return time.Duration(t.TookSeconds) * time.Second
 }
 
 // askInterventions is each handling that names the operator. Only a reason from
@@ -248,11 +273,12 @@ func eventInterventions(events []intervention.Event) []OwnerIntervention {
 			class = OwnerInterventionMessage
 		}
 		entries = append(entries, OwnerIntervention{
-			Class:      class,
-			At:         event.At,
-			About:      oneline.Fold(event.Said, maxOwnerInterventionAbout),
-			Record:     event.ID,
-			PersonOnly: event.PersonOnly,
+			Class:       class,
+			At:          event.At,
+			About:       oneline.Fold(event.Said, maxOwnerInterventionAbout),
+			Record:      event.ID,
+			PersonOnly:  event.PersonOnly,
+			TookSeconds: event.TookSeconds,
 		})
 	}
 	return entries
@@ -268,7 +294,7 @@ func (s Standing) RenderOwnerInterventions() string {
 		return ""
 	}
 	var rendered strings.Builder
-	rendered.WriteString("The operator's interventions (asks put to him, his messages to the roles, and hand steps; a floor):\n")
+	rendered.WriteString("The operator's interventions and the time they took (asks put to him, his messages to the roles, and hand steps; a floor):\n")
 	rendered.WriteString("  " + reading.Day.Label + ": " + reading.Day.Says + "\n")
 	for _, week := range reading.Weeks {
 		rendered.WriteString("  " + week.Label + ": " + week.Says + "\n")
@@ -284,9 +310,18 @@ func (t OwnerInterventionTally) says() string {
 	if t.Total() == 0 {
 		return "none"
 	}
-	return fmt.Sprintf("%d — %s, %s, %s; %d only a person could take, %d the harness should have taken, %d not said",
+	return fmt.Sprintf("%d — %s, %s, %s; %d only a person could take, %d the harness should have taken, %d not said; %s",
 		t.Total(), countOf(t.Asks, "ask"), countOf(t.Messages, "message"), countOf(t.HandSteps, "hand step"),
-		t.PersonOnly, t.NotPersonOnly, t.NotSaid)
+		t.PersonOnly, t.NotPersonOnly, t.NotSaid, t.saysTook())
+}
+
+// saysTook is the stretch's time in words, with how many interventions it was
+// recorded for.
+func (t OwnerInterventionTally) saysTook() string {
+	if t.Timed == 0 {
+		return "no time recorded"
+	}
+	return fmt.Sprintf("time taken %s, recorded for %d of %d", intervention.DescribeTook(t.Took()), t.Timed, t.Total())
 }
 
 func countOf(count int, noun string) string {

@@ -577,28 +577,31 @@ you sent a role, or anything the harness or an agent did on its own: those are
 counted already, or are not yours.
 
 Record one with `yoyo intervention record`, saying who took it, what it
-unblocked, and whether only a person could have taken it. Name the item or run
+unblocked, whether only a person could have taken it, and how long it took.
+Name the item or run
 it was for wherever there was one, because that is what counts it against that
 change:
 
 ```sh
 ./bin/yoyo intervention record --kind restart --by mason --subject "the scheduler" \
-  --unblocked part:scheduler --person-only no \
+  --unblocked part:scheduler --person-only no --took 15m \
   --at 2026-10-05T09:30:00-07:00 "restarted the scheduler after it stopped pulling work"
 ./bin/yoyo intervention record --kind reset --by mason --item <item-id> \
-  --unblocked item:<item-id> --person-only no \
+  --unblocked item:<item-id> --person-only no --took 40m \
   "reset main by hand to drop a commit that broke the build"
 ./bin/yoyo intervention record --kind other --by mason --subject "the Xcode licence" \
-  --unblocked none --person-only yes \
+  --unblocked none --person-only yes --took 5m \
   "accepted the Xcode licence with sudo, which only somebody with the password can do"
 ```
 
-`--by`, `--unblocked`, and `--person-only` are all required. `--unblocked` is
+`--by`, `--unblocked`, `--person-only`, and `--took` are all required. `--unblocked` is
 `item:<id>`, `run:<id>`, `part:<name>`, `conversation:<id>`, or `none`.
 `--person-only yes` is a step only a person could take: a password, a
 credential, a setting the harness's token cannot change. `--person-only no` is
 a step the harness should have taken itself, such as restarting a part it
-supervises; those are the ones that say what the harness is missing.
+supervises; those are the ones that say what the harness is missing. `--took`
+is how long the step took whoever took it, as `20m`, `1h30m`, or `45s`, from one
+second up to a day; it is what the weekly figures add up as your time.
 
 The kinds that only happen outside the harness are `restart`, `reset`,
 `tracker`, and `other`; any kind the harness records can be written down
@@ -607,8 +610,9 @@ observed, with who took the step and who recorded it (`--recorded-by`, by
 default whoever took it). A process an agent's run started is refused, as the
 other verbs that record a person's act are. A program manager that notices a
 step can record it from its own conversation with a `yoyodyne-intervention`
-block, under its own name, saying what it unblocked and whether only a person
-could have taken it where it knows; no other role can. A program manager reads
+block, under its own name, saying what it unblocked, whether only a person
+could have taken it, and how long it took (`"took":"10m"`) where it knows; no
+other role can. A program manager reads
 the record back with its `log.read` tool, as the `intervention` record.
 
 **Each step is said once in the channel**, in the thread of what it unblocked:
@@ -628,6 +632,9 @@ beside them:
 ```text
 2026-10-05 09:30 PDT  mason restarted a part of the product by hand (observed, recorded by mason)
   touched: the scheduler
+  unblocked: the scheduler part of the product
+  took: 15m
+  the harness should have taken it itself
   restarted the scheduler after it stopped pulling work
 6 hand step(s) named 4 merged change(s): 1.50 per change, and 2 named no merged change; the count is a floor: a hand step taken outside the harness is counted only if somebody recorded it afterwards, so the true number can be higher and never lower
 ```
@@ -649,24 +656,32 @@ list, or a role's decision that needs your hand); a *message* is one you, or
 somebody typing for you, sent a role; a *hand step* is every other recorded
 step. Each is split by whether only a person could have taken it: an ask is
 when it names a reason from your closed list, a hand step is when its record
-says so, and a message says neither. The weeks are seven days back from the
+says so, and a message says neither. Each stretch also adds up the time its
+interventions took, where their records say, and says how many of them that
+was. Only a step written down with `yoyo intervention record`, or by a program
+manager that knew, carries a time: an ask, a message, and a step the harness
+carried out record only the moment they happened, not the time you spent on
+them, so they are counted as having no time recorded and the total is a floor
+like the count. The weeks are seven days back from the
 moment of the reading, so the latest is always the last seven days. `yoyo
 status` prints the count under the four lines once anything in the last four
 weeks is recorded, the dashboard shows the same lines under the provider usage
 at the top of the page, and `yoyo intervention list` ends with them:
 
 ```text
-The operator's interventions (asks put to him, his messages to the roles, and hand steps; a floor):
-  last 24 hours: 3 — 0 asks, 2 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 2 not said
-  last 7 days: 14 — 1 ask, 11 messages, 2 hand steps; 2 only a person could take, 1 the harness should have taken, 11 not said
+The operator's interventions and the time they took (asks put to him, his messages to the roles, and hand steps; a floor):
+  last 24 hours: 3 — 0 asks, 2 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 2 not said; time taken 15m, recorded for 1 of 3
+  last 7 days: 14 — 1 ask, 11 messages, 2 hand steps; 2 only a person could take, 1 the harness should have taken, 11 not said; time taken 20m, recorded for 2 of 14
   week from 2026-10-10 13:05 PDT: none
   ...
 ```
 
 `yoyo status --json` carries it as `standing.owner_interventions`, with each
-stretch's counts, label, and words, and the last seven days' entries — when,
-which kind, what it was about, the record it came from, and whether only a
-person could have taken it. It is information and waits on nobody.
+stretch's counts, its time in seconds (`took_seconds`) with how many
+interventions carried one (`timed`) and how many did not (`untimed`), label, and
+words, and the last seven days' entries — when, which kind, what it was about,
+the record it came from, whether only a person could have taken it, and how
+long it took where its record says. It is information and waits on nobody.
 
 **Messages sent before they were recorded** are in the conversations' logs
 and nowhere else, so the harness reads them back itself, once. The first `yoyo

@@ -137,6 +137,11 @@ type ObservedAsk struct {
 	// counted as not saying.
 	Unblocked  string `json:"unblocked,omitempty"`
 	PersonOnly *bool  `json:"person_only,omitempty"`
+	// Took is how long the step took, written as `yoyo intervention record
+	// --took` takes it. It is optional here, because a role sees that a step was
+	// taken and seldom how long it took, and a step that says nothing is counted
+	// with no time.
+	Took string `json:"took,omitempty"`
 }
 
 // ObservedOutcome is what became of one ask: the event as recorded, or why
@@ -217,6 +222,15 @@ func (s *Session) performObservedWithoutToolAudit(ask ObservedAsk) ObservedOutco
 		}
 		unblocked = &parsed
 	}
+	var took *int64
+	if written := strings.TrimSpace(ask.Took); written != "" {
+		seconds, err := intervention.ParseTook(written)
+		if err != nil {
+			outcome.Failure = singleLine(err.Error(), maxTrackerFailureBytes)
+			return outcome
+		}
+		took = &seconds
+	}
 	id, err := intervention.NewID()
 	if err != nil {
 		outcome.Failure = singleLine(err.Error(), maxTrackerFailureBytes)
@@ -240,6 +254,7 @@ func (s *Session) performObservedWithoutToolAudit(ask ObservedAsk) ObservedOutco
 		Said:          strings.TrimSpace(ask.Said),
 		Unblocked:     unblocked,
 		PersonOnly:    ask.PersonOnly,
+		TookSeconds:   took,
 		Observed:      true,
 		By:            strings.TrimSpace(ask.By),
 		RecordedBy:    s.options.Agent,
@@ -289,7 +304,7 @@ var interventionContract = `# Recording a hand step taken outside the harness
 The operator's hand steps are counted: every one taken through the harness is recorded as it happens, and the count per merged change is read from that record. A step taken outside the harness — the scheduler restarted by hand, the target branch reset by hand, a tracker status edited by hand — is in the count only if somebody writes it down. Where you can see that one was taken and it is not already recorded, write it down by ending your reply with exactly one block, after the prose:
 
 ` + "```" + `yoyodyne-intervention
-{"kind":"restart","by":"who took the step","at":"2026-10-05T09:30:00-07:00","items":["beads-id"],"run":"run-id","subject":"what else it touched","unblocked":"part:dashboard","person_only":false,"said":"what was done, in a sentence"}
+{"kind":"restart","by":"who took the step","at":"2026-10-05T09:30:00-07:00","items":["beads-id"],"run":"run-id","subject":"what else it touched","unblocked":"part:dashboard","person_only":false,"took":"10m","said":"what was done, in a sentence"}
 ` + "```" + `
 
-"kind" is one of ` + strings.Join(intervention.KindNames(), ", ") + `; "by" and "said" are required; "at" is when it was taken and defaults to now; "items", "run", and "subject" name what it touched, and naming the work item or run it was for is what counts it against that change; "unblocked" is what it unblocked — item:<id>, run:<id>, part:<name>, conversation:<id>, or none — and "person_only" is true where only a person could have taken it and false where the harness should have taken it itself. It is recorded as observed, under your name, and does nothing else. Record only what you have evidence for, and never a step an agent or the harness took: the count is of what the operator did by hand.`
+"kind" is one of ` + strings.Join(intervention.KindNames(), ", ") + `; "by" and "said" are required; "at" is when it was taken and defaults to now; "items", "run", and "subject" name what it touched, and naming the work item or run it was for is what counts it against that change; "unblocked" is what it unblocked — item:<id>, run:<id>, part:<name>, conversation:<id>, or none — and "person_only" is true where only a person could have taken it and false where the harness should have taken it itself; "took" is how long it took the person, as 20m, 1h30m, or 45s, given only where you have evidence of it, because the owner's time is added up from it. It is recorded as observed, under your name, and does nothing else. Record only what you have evidence for, and never a step an agent or the harness took: the count is of what the operator did by hand.`

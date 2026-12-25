@@ -213,12 +213,21 @@ now the most a project may set for the diff is 256 KiB, its default. A value
 from 257 to 512 is inside the diff limit's own bound and is refused for the pair.
 
 The two limits fitting together does not promise that every review fits 768 KiB:
-a change of a great many small files also carries long lists of its files. A
-review that does not fit is stopped before the reviewer is asked. A test in
-`internal/review` rebuilds the largest review this repository would send and
-reports its figures; it does not require them to fit. [The ruling on the
-reviewer's size limits](../../decisions/review-size-limits.md) says what is to be
-built so that no review is stopped that way.
+a change of a great many small files also carries long lists of its files, and
+an item can carry a great deal of text. So before any check runs, the size check
+builds the reviewer's whole copy with the code that builds it for the review and
+compares it with 768 KiB less 64 KiB kept for the check results, which are held
+to those 64 KiB once they exist. The repository listing and the copies of
+project files are not counted; they take whatever room is left. The status
+listing, the diff stat and the list of new files are held to 32 KiB together. A
+copy too large because of the change goes back to the developer once; one too
+large because of what is not the change stops the run for the development
+manager at once, spending no repair attempt. [The whole copy is measured before
+the checks](../checks-and-review-limits.md#the-whole-copy-is-measured-before-the-checks)
+says all of it. A test in `internal/review` rebuilds the largest review this
+repository would send, for a change of one file at the full diff limit and for
+one of about 1,100 small files, and fails if the size check would let either
+through only for it to be stopped after its checks.
 
 The limits are the project's, never one run's. Nothing gives a single run
 larger limits, and a change to them applies to runs that start after it lands;

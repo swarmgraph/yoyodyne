@@ -165,6 +165,7 @@ func recordIntervention(args []string, stdout, stderr io.Writer) int {
 	at := flags.String("at", "", "when the step was taken, as 2026-10-05T09:30:00-07:00 (default: now)")
 	unblockedFlag := flags.String("unblocked", "", "what the step unblocked: item:<id>, run:<id>, part:<name>, conversation:<id>, or none; required")
 	personOnlyFlag := flags.String("person-only", "", "yes where only a person could have taken the step, no where the harness should have; required")
+	tookFlag := flags.String("took", "", "how long the step took whoever took it, as 20m, 1h30m, or 45s; required")
 	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
 	positional, err := parseArguments(flags, args)
 	if err != nil {
@@ -199,6 +200,14 @@ func recordIntervention(args []string, stdout, stderr io.Writer) int {
 	default:
 		return reportInterventionError(stdout, stderr, *jsonOutput,
 			errors.New("say whether only a person could have taken the step, as --person-only yes, or --person-only no where the harness should have taken it itself"))
+	}
+	if strings.TrimSpace(*tookFlag) == "" {
+		return reportInterventionError(stdout, stderr, *jsonOutput,
+			errors.New("say how long the step took, as --took 20m; the owner's time is what the weekly figures add up"))
+	}
+	took, err := intervention.ParseTook(*tookFlag)
+	if err != nil {
+		return reportInterventionError(stdout, stderr, *jsonOutput, err)
 	}
 	now := time.Now().UTC()
 	when := now
@@ -238,6 +247,7 @@ func recordIntervention(args []string, stdout, stderr io.Writer) int {
 		Said:          strings.TrimSpace(positional[0]),
 		Unblocked:     &unblocked,
 		PersonOnly:    &personOnly,
+		TookSeconds:   &took,
 		Observed:      true,
 		By:            strings.TrimSpace(*by),
 		RecordedBy:    recorder,
@@ -368,15 +378,18 @@ recorded as it is sent, as a step of kind message.
 
 "list" shows every recorded step, how many named each merged change, and the
 operator's interventions over the last day and each of the last four weeks:
-the asks put to him, his messages, and the hand steps. Every count is a floor: a
-step nobody recorded is not in it.
+the asks put to him, his messages, and the hand steps, with the time they took
+where it was recorded. Every count is a floor: a step nobody recorded is not in
+it. A step written down with "record" always says how long it took; one the
+harness recorded as it carried it out does not, because the harness sees only
+the moment it arrived, so the time is a floor too.
 
 "backfill" records the operator's messages sent before each was recorded as it
 was sent, read back from the conversations' logs from the moment --since names.
 The harness does this itself once, on its first yoyo reconcile, so this is for
 inspection and recovery. A message already recorded is not recorded twice.
 
-  record --by <who> --unblocked <what> --person-only <yes|no> [options] <what was done>
+  record --by <who> --unblocked <what> --person-only <yes|no> --took <time> [options] <what was done>
   list
   backfill --since <time>
 
@@ -393,6 +406,8 @@ record options:
   --person-only <yes|no>
                         yes where only a person could have taken it, no where
                         the harness should have taken it itself; required
+  --took <time>         how long it took whoever took it, as 20m, 1h30m, or
+                        45s; required
   --recorded-by <who>   who is writing it down (default: whoever took it)
   --item <items>        comma-separated work items the step touched
   --run <run-id>        the run the step touched

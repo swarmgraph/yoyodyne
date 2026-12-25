@@ -528,8 +528,16 @@ func TestTheReviewIsShownTheRunsMCPCalls(t *testing.T) {
 				}
 			}
 			if records != nil {
-				if len(records.runs) != 1 || records.runs[0] != outcome.RunID || records.since[0].IsZero() {
-					t.Errorf("the record was read for runs %v since %v, want this run %s and the time it started", records.runs, records.since, outcome.RunID)
+				// It is read once by the size check in front of the checks, which
+				// measures the copy the reviewer is shown, and once for the review.
+				if len(records.runs) == 0 {
+					t.Errorf("the record was never read, want it read for this run %s", outcome.RunID)
+				}
+				for index, run := range records.runs {
+					if run != outcome.RunID || records.since[index].IsZero() {
+						t.Errorf("the record was read for runs %v since %v, want only this run %s and the time it started", records.runs, records.since, outcome.RunID)
+						break
+					}
 				}
 			}
 		})

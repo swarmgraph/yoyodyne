@@ -62,8 +62,11 @@ func TestRequiredReviewContextRefusalSavesItsStopCause(t *testing.T) {
 	provider := orchestratortest.RoleBackend(writeFeature, approveVerdict)
 	pipeline, store := newAutomaticPipeline(t, pipelineRepository(t), tracker, provider, []string{"exit 0"})
 	// The configured persona is required input too; it is not subject to the
-	// optional diff and document excerpt limits.
-	pipeline.Reviewer = review.Reviewer{Backend: provider, Model: testReviewerModel, Persona: strings.Repeat("review guidance ", review.MaxReviewInputBytes/8)}
+	// optional diff and document excerpt limits. The reviewer is wrapped so the
+	// size check in front of the checks cannot measure it (measureCopy), which is
+	// the case this backstop in the review itself is for: an input that grew past
+	// the limit after the size check was made is still refused, never cut.
+	pipeline.Reviewer = unmeasuredReviewer{review.Reviewer{Backend: provider, Model: testReviewerModel, Persona: strings.Repeat("review guidance ", review.MaxReviewInputBytes/8)}}
 
 	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
 	if err == nil || !strings.Contains(err.Error(), "review input") {
@@ -73,6 +76,14 @@ func TestRequiredReviewContextRefusalSavesItsStopCause(t *testing.T) {
 	if len(provider.RequestsForRole(domain.RoleDeveloper)) != 1 || len(provider.RequestsForRole(domain.RoleReviewer)) != 0 {
 		t.Fatal("the oversized review invoked a reviewer or repeated the developer")
 	}
+}
+
+// unmeasuredReviewer is a reviewer that does not measure its own copy, so the
+// size check measures it without its persona.
+type unmeasuredReviewer struct{ reviewer review.Reviewer }
+
+func (r unmeasuredReviewer) Review(ctx context.Context, request review.Request) (review.Result, error) {
+	return r.reviewer.Review(ctx, request)
 }
 
 // Only the candidate save is oversized. The real store rejects it without

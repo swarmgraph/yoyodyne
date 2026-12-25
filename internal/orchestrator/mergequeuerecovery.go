@@ -1206,7 +1206,8 @@ func (q *queuePromotion) handBackConflict(ctx context.Context, conflict gitworkt
 
 // HandBackUnreadableReview hands back an entry whose candidate's reviewer
 // answered maxMergeQueueUnreadableReviews times with no verdict that could be
-// read. Nothing about the change was judged, so it is not a defect of the
+// read, or whose candidate is too large for its reviewer to be shown
+// (mergeQueueOversizedReview). Nothing about the change was judged, so it is not a defect of the
 // change and charges the run no repair: the entry leaves the queue so the
 // entries behind it go on, and its change is kept on its run for the
 // development manager, who decides whether to admit it again, as an entry the

@@ -499,7 +499,8 @@ the harness reads, so a Codex account has none.
 
 **Under those, the operator's interventions** — the asks put to him, his
 messages to the roles, and the hand steps recorded — over the last 24 hours and
-each of the last four weeks, printed only once anything in those weeks is
+each of the last four weeks, with the time they took where it was recorded,
+printed only once anything in those weeks is
 recorded or a record behind them could not be read. It waits on nobody;
 [counting your hand steps](steps-only-you-can-take.md#counting-your-hand-steps) says what each kind is and
 when to record one, and `--json` carries it as `standing.owner_interventions`.
