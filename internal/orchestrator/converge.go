@@ -252,6 +252,17 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 			convergence.Publications = append(convergence.Publications, sweep)
 		}
 	}
+	// A request retired on an earlier pass whose branch was kept because it had
+	// moved is checked again: the branch is deleted, or let go, once it is back at
+	// the published commit, gone, or its tip is on the target.
+	for _, state := range recorded {
+		if !keptBranchPublication(state) {
+			continue
+		}
+		if sweep, swept := r.retryKeptBranch(ctx, state); swept {
+			convergence.Publications = append(convergence.Publications, sweep)
+		}
+	}
 	// The requests the sweep above cannot reach — a retired run's, a closed or
 	// retired item's with no landing on record, one whose change landed through
 	// another pull request — are decided next, leaving alone every run it acted
@@ -297,9 +308,12 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 			convergence.Branches = append(convergence.Branches, sweep)
 		}
 	}
+	// A kept branch is the development manager's finding rather than a failure,
+	// and it stays on the run until the branch is gone or its work is on the
+	// target (reconcileFindingResolved).
 	for index := range convergence.Publications {
 		result := &convergence.Publications[index]
-		result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileSuperseded, result.Failure)
+		result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileSuperseded, strings.Join(nonEmptyProblems(result.Failure, result.BranchKept), "; "))
 	}
 	for index := range convergence.Worktrees {
 		result := &convergence.Worktrees[index]
@@ -384,13 +398,8 @@ func (r Reconciler) sweepPublication(ctx context.Context, superseded supersededP
 	if sweep.Failure != "" {
 		return sweep, true
 	}
+	recordRetirement(&state, sweep.PublicationRetirement, superseded.by)
 	published = *state.PullRequest
-	published.RecordWrite(sweep.Wrote)
-	published.Superseded = superseded.by.Vehicle()
-	// The forge's last word is recorded beside it, so a reader of the record is
-	// not told the request is open under the line saying what closed it.
-	published.State = "CLOSED"
-	state.PullRequest = &published
 	state.UpdatedAt = r.clock().Now()
 	if err := r.Store.Save(state); err != nil {
 		// The forge is settled and the record is not, so the next sweep asks the
@@ -400,6 +409,56 @@ func (r Reconciler) sweepPublication(ctx context.Context, superseded supersededP
 		// never left unsaid.
 		sweep.Failure = fmt.Errorf("record that pull request %d of run %s was retired as superseded: %w",
 			published.Number, state.RunID, err).Error()
+	}
+	return sweep, true
+}
+
+// retryKeptBranch asks again about the branch of a retired request that was kept
+// because it had moved, under the run's lease. Nothing is closed and no comment
+// is written: the request was closed when it was retired. The deletion is the
+// same compare-and-swap as the first, so a branch whose tip the target still
+// does not contain stays, with the reason as it now stands; one back at the
+// published commit is deleted; one already gone, or whose tip the target now
+// contains, is let go. A branch still kept for the same reason is reported again
+// so its finding is read, and recordReconcileFinding writes nothing new for it.
+func (r Reconciler) retryKeptBranch(ctx context.Context, recorded runstate.State) (PublicationSweep, bool) {
+	state, lease, err := r.Store.AdoptRun(ctx, recorded.RunID)
+	switch {
+	case errors.Is(err, runstate.ErrRunHeld):
+		return PublicationSweep{}, false
+	case err != nil:
+		// The kept branch is already the development manager's finding, and the
+		// next pass asks again; a record this pass could not take changes nothing.
+		return PublicationSweep{}, false
+	}
+	defer lease.Release()
+	if !keptBranchPublication(state) {
+		return PublicationSweep{}, false
+	}
+	published := *state.PullRequest
+	sweep := PublicationSweep{
+		RunID:      state.RunID,
+		WorkItemID: state.WorkItemID,
+		PublicationRetirement: PublicationRetirement{
+			Number: published.Number,
+			URL:    published.URL,
+			Branch: published.Branch,
+		},
+	}
+	deleted, kept, err := deleteSupersededBranch(ctx, r.Worktrees, state, published)
+	if err != nil {
+		// The remote could not be read. The branch stays kept and the finding
+		// already says why; the next pass asks again.
+		sweep.BranchKept = published.BranchKept
+		return sweep, true
+	}
+	sweep.BranchKept = kept
+	sweep.BranchDeleted = deleted
+	if kept == published.BranchKept {
+		return sweep, true
+	}
+	if _, err := r.Store.Update(ctx, state.RunID, runstate.PullRequestBranchKept{Number: published.Number, Kept: kept, At: r.clock().Now()}); err != nil {
+		sweep.Failure = fmt.Errorf("record what became of the kept branch %s of pull request %d: %w", published.Branch, published.Number, err).Error()
 	}
 	return sweep, true
 }

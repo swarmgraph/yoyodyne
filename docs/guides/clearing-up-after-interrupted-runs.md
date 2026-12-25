@@ -248,6 +248,23 @@ about it again:
 pull request #109 of <item-id> closed: pull request #111, which the forge merged for run <run-id> superseded it
 ```
 
+The branch is deleted only while it still carries the commit the harness
+published there. If somebody has since pushed onto it a commit the target
+branch does not contain, the request is still closed and the supersession
+recorded, but the branch is kept, because it may carry work nothing has landed.
+That is said once, under the closing line, and it does not count as a failure
+of the sweep: the sweep carries on with every other run, and the kept branch
+becomes the development manager's to decide, shown in `yoyo status` with the
+commit it moved to. Each later sweep asks about the branch again, deletes it if
+it is back at the published commit, and stops showing it once it is gone or
+the target contains its tip. It is never deleted while it holds work the
+target does not have.
+
+```
+pull request #1938 of <item-id> closed: commit <commit> on main, integrated by run <run-id> superseded it
+  branch kept: pull request #1938 was closed, and its branch <branch> was kept rather than deleted, for the development manager to decide what becomes of the work on it: the branch moved to commit <commit> after the harness published <commit>, and main on origin does not contain that commit, so it may carry work nothing has landed
+```
+
 It refuses on evidence here too. A run that integrated something of its own is
 left alone, because its publication is outstanding rather than superseded and
 the [triage docket](configuration/triage-thresholds.md#triage-thresholds) is where that goes —

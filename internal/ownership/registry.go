@@ -396,12 +396,16 @@ func addressedReportRule(r Record) (Answer, bool) {
 // agree on whose a finding is. PublicationKeptForDecision is a pull request
 // kept open with its branch and checkout because nothing showed its work
 // landed; PublicationNotClosed is a close the forge refused. Both are the
-// development manager's. PublicationNeedsForgeHand is a refusal only somebody
-// with rights on the repository can lift, which is the operator's.
+// development manager's. PublicationBranchKeptForDecision is a superseded pull
+// request that was closed while its branch was kept, because somebody moved the
+// branch to a tip the target does not contain (supersession.go); deciding what
+// becomes of that work is hers too. PublicationNeedsForgeHand is a refusal only
+// somebody with rights on the repository can lift, which is the operator's.
 const (
-	PublicationKeptForDecision = "is kept open with its branch and checkout for the development manager"
-	PublicationNotClosed       = "could not be closed"
-	PublicationNeedsForgeHand  = "needs a person with rights on the repository"
+	PublicationKeptForDecision       = "is kept open with its branch and checkout for the development manager"
+	PublicationNotClosed             = "could not be closed"
+	PublicationBranchKeptForDecision = "was kept rather than deleted, for the development manager to decide what becomes of the work on it"
+	PublicationNeedsForgeHand        = "needs a person with rights on the repository"
 )
 
 // reconcileNeedsForgeHand reports a finding only a person acting on the forge
@@ -417,7 +421,7 @@ func reconcileNeedsForgeHand(findings []string) bool {
 
 func reconcileNeedsDevelopmentManager(findings []string) bool {
 	for _, problem := range findings {
-		if strings.Contains(problem, PublicationKeptForDecision) || strings.Contains(problem, PublicationNotClosed) {
+		if strings.Contains(problem, PublicationKeptForDecision) || strings.Contains(problem, PublicationNotClosed) || strings.Contains(problem, PublicationBranchKeptForDecision) {
 			return true
 		}
 		if strings.Contains(problem, "closed but has no later confirmed merged publication") {

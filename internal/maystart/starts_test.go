@@ -160,6 +160,7 @@ var starts = map[string]launch{
 	"internal/orchestrator/closeditems.go Reconciler.actOnClosedItemPublication AdoptRun":               because(writesTheRecord),
 	"internal/orchestrator/converge.go Reconciler.sweepBranch AdoptRun":                                 because(writesTheRecord),
 	"internal/orchestrator/converge.go Reconciler.sweepPublication AdoptRun":                            because(writesTheRecord),
+	"internal/orchestrator/converge.go Reconciler.retryKeptBranch AdoptRun":                             because(writesTheRecord),
 	"internal/orchestrator/converge.go Reconciler.sweepWorktree AdoptRun":                               because(writesTheRecord),
 	"internal/orchestrator/documentdecision.go DocumentDecider.adopt AdoptRun":                          because(writesTheRecord),
 	"internal/orchestrator/documentpublication.go Pipeline.handOverDocument AdoptRun":                   because(writesTheRecord),

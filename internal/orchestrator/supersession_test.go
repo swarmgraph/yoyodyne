@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/publish"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -135,6 +136,103 @@ func TestConvergeRetiresAPublicationAlreadyClosedAndDeletedByHand(t *testing.T) 
 	}
 	if repeated := fixture.converge(t); len(repeated.Publications) != 0 {
 		t.Errorf("second convergence = %#v, want nothing left to retire", repeated.Publications)
+	}
+}
+
+// Pull request #1938: a superseded request whose branch somebody moved after the
+// harness published it, to a commit the target does not contain. The request is
+// closed, the branch is kept, and the entry is the development manager's with
+// the commit it moved to named, rather than a failure the sweep reports on every
+// pass. A second superseded request beside it is retired in the same pass, and
+// the kept branch is let go once its moved tip is gone.
+func TestConvergeKeepsAMovedBranchForTheDevelopmentManagerAndRetiresTheRest(t *testing.T) {
+	t.Parallel()
+
+	fixture := newQueuedFixture(t)
+	landed := fixture.run(t)
+	fixture.forge.PerformQueuedMerge(t)
+	if results := fixture.reconcile(t); len(results) != 1 || results[0].Action != ActionCompleted {
+		t.Fatalf("reconciliation = %#v, want the landing run settled", results)
+	}
+	item := fixture.tracker.Record().Item.ID
+	started := time.Now().UTC().Add(-2 * time.Hour)
+	moved := fixture.deadRun(t, landed, item, "run-11112222333344445555666677778888", 1938, started)
+	ordinary := fixture.deadRun(t, landed, item, "run-aaaabbbbccccddddeeeeffff00001111", 1939, started)
+	// Somebody pushed a commit onto the first branch after the harness published
+	// it, and nothing has landed that commit.
+	tree := strings.TrimSpace(gitOutput(t, fixture.repository, "rev-parse", landed.BaseCommit+"^{tree}"))
+	tip := strings.TrimSpace(gitOutput(t, fixture.repository, "commit-tree", tree, "-p", landed.BaseCommit, "-m", "pushed by somebody else"))
+	runPipelineGit(t, fixture.repository, "push", "--force", "origin", tip+":refs/heads/"+moved.Branch)
+
+	convergence := fixture.converge(t)
+	swept := map[string]PublicationSweep{}
+	for _, publication := range convergence.Publications {
+		swept[publication.RunID] = publication
+	}
+	if len(swept) != 2 {
+		t.Fatalf("publications = %#v, want both superseded requests swept in one pass", convergence.Publications)
+	}
+	other := swept[ordinary.RunID]
+	if !other.Closed || !other.BranchDeleted || other.Failure != "" || other.BranchKept != "" {
+		t.Errorf("ordinary sweep = %#v, want its request closed and its branch deleted", other)
+	}
+	if commit := publishedCommit(t, fixture.remote, ordinary.Branch); commit != "" {
+		t.Errorf("remote branch %s is still at %q, want it deleted", ordinary.Branch, commit)
+	}
+	kept := swept[moved.RunID]
+	if !kept.Closed || kept.BranchDeleted || kept.Failure != "" {
+		t.Fatalf("moved sweep = %#v, want the request closed, the branch kept, and no failure", kept)
+	}
+	for _, expected := range []string{"#1938", moved.Branch, tip, moved.PullRequest.HeadCommit, "development manager"} {
+		if !strings.Contains(kept.BranchKept, expected) {
+			t.Errorf("kept reason = %q, want it to name %q", kept.BranchKept, expected)
+		}
+	}
+	// The branch is never deleted while its tip is not on the target.
+	if commit := publishedCommit(t, fixture.remote, moved.Branch); commit != tip {
+		t.Fatalf("remote branch %s is at %q, want it kept at the moved commit %s", moved.Branch, commit, tip)
+	}
+	if kept.Finding == nil || kept.FindingProblem != "" {
+		t.Fatalf("finding = %#v (%q), want the kept branch recorded as a finding", kept.Finding, kept.FindingProblem)
+	}
+	if kept.Finding.Mover != readmodel.MoverDevelopmentManager {
+		t.Errorf("finding mover = %q, want the development manager", kept.Finding.Mover)
+	}
+	record, err := fixture.store.Load(moved.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if record.PullRequest.Superseded == "" || record.PullRequest.State != "CLOSED" || record.PullRequest.BranchKept != kept.BranchKept {
+		t.Errorf("record = %#v, want the retirement recorded with the kept branch", record.PullRequest)
+	}
+
+	// The next pass closes nothing again, reports no failure, and keeps the
+	// development manager's finding as it stands.
+	repeated := fixture.converge(t)
+	if len(fixture.forge.ClosedRequests()) != 2 {
+		t.Errorf("closed = %#v after a second pass, want each request closed once", fixture.forge.ClosedRequests())
+	}
+	for _, publication := range repeated.Publications {
+		if publication.Failure != "" || publication.Closed {
+			t.Errorf("second pass = %#v, want no failure and nothing closed again", publication)
+		}
+	}
+	if record, err = fixture.store.Load(moved.RunID); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if len(record.ReconcileFindings) != 1 || record.ReconcileFindings[0].Resolved || record.ReconcileFindings[0].Pending {
+		t.Errorf("findings = %#v, want the one delivered finding still standing", record.ReconcileFindings)
+	}
+
+	// Once the moved branch is gone the kept entry is let go and its finding
+	// cleared.
+	runPipelineGit(t, fixture.repository, "push", "origin", "--delete", "refs/heads/"+moved.Branch)
+	fixture.converge(t)
+	if record, err = fixture.store.Load(moved.RunID); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if record.PullRequest.BranchKept != "" || len(record.ReconcileFindings) != 0 {
+		t.Errorf("record = %#v, findings = %#v, want the kept branch let go and its finding cleared", record.PullRequest, record.ReconcileFindings)
 	}
 }
 
