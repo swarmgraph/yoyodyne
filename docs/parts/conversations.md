@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: 8015b14b618bc4b5f0ccb779dae31e3b5c1f0501
+checked_at: 500b84f18bb3d5b98c16cc95115ea820b97c0638
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T05:52:07.275127Z
-    reason: The change on documents that only wait in the merge queue (yoyodyne-ifd.430.110) landed at 78cd5615. Rule 6 said each role keeps at most eight waiting documents without saying that a document waiting only in the merge queue takes no place, that one waiting only on epic mode does not keep back a document answering an open epic, or that the record keeps at most sixteen. This is the conversations part line reviewer report 5cc4df0a asked for; the documents part line already landed. Read from CountWaiting, Toward and HasRoom in internal/runstate/conversation.go at main 8015b14b. Every other rule is unchanged.
+    at: 2026-12-25T22:19:59.715614Z
+    reason: The design for refusing one wrong tracker action on its own (yoyodyne-ifd.430.126) landed on main at 500b84f1 and names this part as its parent; this adds the line linking down to it. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-25T05:52:07.275127Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6945, for document-6945.1 under the automatic approval policy
+    at: 2026-12-25T22:19:59.715614Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7110, for document-7110.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -79,6 +79,7 @@ Rules 1 to 5 are stated as the chats folder's own map states them; the conversat
   - [The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager](../designs/program-manager.md)
   - [Tools: one interface for what the harness does on a role's behalf](../designs/tool-interface.md)
   - [Scheduled message intake: messages from a configured query become work only through the same admission as any other](../designs/scheduled-message-intake.md)
+  - [One tracker action the harness cannot accept is refused on its own, and the rest of the list is carried out](../designs/one-wrong-tracker-action.md)
   - [The architect's conversation reads one clean checkout of main, with the reviewer's access and no more](../decisions/architect-reads-a-clean-checkout.md)
   - [A role sees a one-line summary of every memory and loads the full text of the ones it asks for](../decisions/loading-memories-on-request.md)
   - [The conversation](../guides/conversation/the-conversation.md)
