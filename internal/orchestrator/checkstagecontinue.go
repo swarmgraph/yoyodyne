@@ -20,8 +20,9 @@ package orchestrator
 // continued (yoyodyne-ifd.428.16) but without anybody deciding it: at its checks,
 // on the same branch and in the same worktree, with no developer invoked and no
 // review round, repair grant, or re-run spent. The scheduling pass fires it on a
-// pull where a developer slot is free, ahead of fresh work at equal or lower
-// priority. Like fresh work, it is not held on machine load. It does so at most
+// pull where a developer slot is free, ahead of fresh work of any priority, as
+// work on a kept change (keptChange). Like fresh work, it is not held on
+// machine load. It does so at most
 // runstate.MaxCheckStageContinuations times on one candidate, within the check's
 // time allowance; past that the stoppage is the development manager's, as it
 // was before.
