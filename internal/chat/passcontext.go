@@ -44,12 +44,15 @@ package chat
 // A pass an event of a named epic started (ForEventPass) starts a session of its
 // own in the same way, and is given less: its briefing is
 // contextbundle.EventPassContext's, without the rest of the queue or what the
-// product ships, and its message carries neither the collected reports nor the
-// proposals waiting on the role, nor the reports it handed the operator. What
-// it is given is the role's instructions and memory, the previous recurring
-// turn's account, the product intent whole and the message the harness wrote
-// for the events (docs/designs/epic-mode-design.md, section 9, "What a woken
-// role is sent"). Anything left out is read by name.
+// product ships, and the session adds neither the collected reports nor the
+// reports it handed the operator. What it is given is the role's instructions
+// and memory, the previous recurring turn's account, the product intent whole
+// and the message the harness wrote for the events
+// (docs/designs/epic-mode-design.md, section 9, "What a woken role is sent").
+// That message also carries the changes proposed to the role's own documents
+// that wait on its decision, as its recurring pass's message does
+// (orchestrator's epicProposalLines), so the session does not add them a second
+// time. Anything left out is read by name.
 //
 // A provider can still compact the session during a recurring turn, where the
 // turn's own rounds outgrow the window. That is recorded on the conversation's
@@ -216,7 +219,7 @@ func (s *Session) renderPassStart() string {
 	rendered.WriteString("# This recurring turn starts afresh\n\n")
 	fmt.Fprintf(&rendered, "This turn of conversation %s starts in a provider session of its own. Your instructions, the product briefing above (whose first part, where it is given in two, follows your instructions), your memories above, the account of your previous recurring turn below, and this turn's message are the whole of what you have: nothing else said in the conversation reaches you, though all of it stays in the conversation's durable record. Where the briefing says a document gave way, read it with a repository read before relying on it.\n\n", s.state.ConversationID)
 	if s.eventPass {
-		rendered.WriteString("An event of an epic the operator named started this pass, so it is given only what that event needs: the queue, the triage docket, the list of shipped documentation, the collected reports and the proposals waiting on you are not here. Read any of them by name, as the end of the briefing says.\n\n")
+		rendered.WriteString("An event of an epic the operator named started this pass, so it is given only what that event needs: the queue, the triage docket, the list of shipped documentation and the collected reports are not here. Read any of them by name, as the end of the briefing says. The changes proposed to documents you own that wait on your decision are in this turn's message.\n\n")
 	}
 	if account := strings.TrimSpace(s.state.PassCarriedForward); account != "" {
 		from := s.state.PassCarriedForwardFrom

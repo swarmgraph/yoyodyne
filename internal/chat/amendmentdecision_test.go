@@ -145,3 +145,42 @@ func TestAnAmendmentActionNamesAProposalAndADecision(t *testing.T) {
 		t.Fatalf("decodeTrackerActions() refused a well-formed amendment action: %v", err)
 	}
 }
+
+// A pass an event of a named epic started is handed the waiting proposals in
+// the message the harness writes for it, not by the session, and decides one
+// from its tracker block exactly as any other turn of the owner does.
+func TestAnEventPassOfTheArchitectDecidesAProposalItWasHanded(t *testing.T) {
+	t.Parallel()
+
+	waiting := testDesignProposal("amendment-cccccccc000000000000000000000003")
+	log := &fakeAmendmentLog{records: []amendment.Record{{Proposal: ptr(waiting)}}}
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{FinalText: trackerReply("Deciding the change I was handed.",
+			`{"action":"amendment","amendment":"`+waiting.ID+`","decision":"approve","reason":"the design does not say this yet"}`), SessionID: "pass-1"},
+		{FinalText: "Done.", SessionID: "pass-1"},
+	}}
+	options := testOptions(t, provider)
+	options.Role, options.Agent, options.Amendments = domain.RoleArchitect, string(domain.RoleArchitect), log
+	session, err := Open(options)
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	session.ForEventPass("architect-sweep#1")
+	if _, err := session.Send(context.Background(), "An event of epic yoyodyne-ep. "+waiting.Render()); err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if err := session.EndPass(); err != nil {
+		t.Fatal(err)
+	}
+	first := provider.requests[0].Prompt
+	if !strings.Contains(first, "The changes proposed to documents you own that wait on your decision are in this turn's message.") {
+		t.Errorf("the event's pass was not told where its proposals are:\n%s", first)
+	}
+	if strings.Count(first, waiting.ID) != 1 {
+		t.Errorf("the event's pass carried %s %d times, want once, in its message:\n%s", waiting.ID, strings.Count(first, waiting.ID), first)
+	}
+	decision, decided := amendment.DecisionOn(log.records, waiting.ID)
+	if !decided || decision.Verdict != amendment.VerdictApproved || decision.Decider != amendment.DeciderOwner || decision.Authority != domain.RoleArchitect {
+		t.Fatalf("decision on %s = %+v (decided %v), want approved by the architect as owner", waiting.ID, decision, decided)
+	}
+}

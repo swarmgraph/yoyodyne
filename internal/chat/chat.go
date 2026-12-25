@@ -5947,7 +5947,8 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	narrow := s.eventPass && s.pass != ""
 	// What other roles have proposed changing in this role's own documents, which
 	// is the one part of the context addressed to it as an owner rather than as
-	// the product manager.
+	// the product manager. A pass an event of a named epic started has them in its
+	// message already, put there by the harness as its recurring pass's are.
 	if !narrow {
 		prompt.WriteString(s.renderProposedAmendments())
 	}
