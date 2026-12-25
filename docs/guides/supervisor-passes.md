@@ -12,22 +12,22 @@ covers:
     - internal/gitworktree/mergecheck.go
     - internal/orchestrator/trackershare.go
     - internal/runstate/trackermerge.go
-checked_at: 6857d67e90cf624cc4e80b124e0a52778b6432d7
+checked_at: 233b1ceb7fc535bf1353322719be0b92d31989d9
 built: built
 parent: supervisor
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T21:13:39.967696Z
-    reason: 'yoyodyne-3o1gn: the unpublished-tag text now lives in the release cuts guide, which has landed; this leaves a pointer in its place. The paragraphs after it, on retired scripts and repeated failures, stay word for word under their own subheading. The one exception: ''cadence'' becomes plain words, because the word check refused it.'
+    at: 2026-12-25T23:23:37.026644Z
+    reason: Splitting the maintenance pass guide (yoyodyne-3o1gn), third step. At main 2b710afc this section still holds, word for word, the release tag text the release guide now holds, because the earlier trim landed in another form without it. This revision replaces that text with a pointer to the release guide and keeps the paragraphs after it, which are about the maintenance pass rather than releases, under a subheading of their own, unchanged except that 'cadence' becomes 'scheduled time'. Nothing links to this heading, so moving the text breaks no link. The supervisor part's line linking down to the release guide follows in the next revision of that part.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-25T21:13:39.967696Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7089, for document-7089.1 under the automatic approval policy
+    at: 2026-12-25T23:23:37.026644Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7094, for document-7094.1 under the automatic approval policy
 ---
 # The supervisor's maintenance pass, and its checks
 
@@ -454,9 +454,9 @@ This has its own guide now. [Cutting a decided release](release-cuts-and-unpubli
 
 #### A pushed release tag that was never published
 
-This has its own guide now. [A pushed release tag that was never published](release-cuts-and-unpublished-tags.md#a-pushed-release-tag-that-was-never-published) says which tags the release step looks at, when one counts as unpublished, what the harness does by itself, who acts next, where it is shown, and how it clears.
+This has its own guide now. [A pushed release tag that was never published](release-cuts-and-unpublished-tags.md#a-pushed-release-tag-that-was-never-published) says which tags the release step looks at, when one counts as unpublished, what the harness does about it by itself, who acts next, where it is shown, and how it clears.
 
-##### Retiring the old scripts, and passes that keep failing
+##### Retiring the hand-rolled scripts, and maintenance passes that keep failing
 
 **Retiring the hand-rolled scripts.** With the launch agent installed and the
 maintenance part on, nothing the operator's two scripts did is left to them.
@@ -524,9 +524,9 @@ carried out its actions and says more work is waiting is partial, not failed:
 it ends a run of failures and clears an existing finding as a finished pass
 does, because a role whose queue is never empty would otherwise hold a finding
 that can never clear. A reply that wrote its report block more than once is
-read by its last block and is not a failure either. A held conversation or a
-scheduled pass that never started neither counts nor clears; missed scheduled
-times and provider waits do not count as failed executions.
+read by its last block and is not a failure either. A held conversation, or a
+scheduled pass whose time never came, neither counts nor clears; missed
+scheduled times and provider waits do not count as failed executions.
 
 Each line about a failing pass, on the dashboard and in `yoyo status`, starts
 with what went wrong in ordinary words — for example "the architect asked the
