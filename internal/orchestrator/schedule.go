@@ -2140,6 +2140,10 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// pull found its record holding no slot and said so once
 	// (sayRunCountCorrected).
 	runsSaidFree := map[string]bool{}
+	// pulledAgainFor is every run whose leaving its slot part-way through a pull
+	// sent the session straight into another pull (slotsLeftDuringPull), so
+	// one run does that at most once.
+	pulledAgainFor := map[string]bool{}
 	// retries is the run of harness readings that have failed with none
 	// succeeding between them. See readRetries: it is what lets a watch ride
 	// through the store contention a reconcile or a settling run makes, and what
@@ -4191,6 +4195,27 @@ pulling:
 			free = 1
 		}
 		if free < 1 {
+			// The slots were counted from the run records read at the top of this
+			// pull, and a pull can take minutes. A run that ended in between, its
+			// approved change admitted to the merge queue above all, holds no slot
+			// any more, so a session that waited now would leave that slot empty
+			// until its next pull. It pulls again at once instead, from a fresh
+			// reading (slotsLeftDuringPull).
+			if s.Watching {
+				again := false
+				for id, why := range slotsLeftDuringPull(withoutItems(occupied, uncounted), runHistory(pull.Runs)) {
+					runID := occupied[id].RunID
+					if pulledAgainFor[runID] {
+						continue
+					}
+					pulledAgainFor[runID] = true
+					sayRunCountCorrected(s.Log, &schedule, runsSaidFree, runID, id, why)
+					again = true
+				}
+				if again {
+					continue
+				}
+			}
 			// Every slot is counted as taken, which is an empty slot only where one
 			// is counted for a start of this session that has no run on record.
 			counted := countedAccount(withoutItems(occupied, uncounted), uncounted, mine, schedule.Started, s.now())
