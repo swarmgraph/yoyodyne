@@ -166,6 +166,10 @@ type Authority struct {
 	// LandedDefects is whether this role may record a defect after landing on a
 	// run: the development manager's run.record-landed-defect.
 	LandedDefects bool
+	// ConfigurationWrites is whether this role may ask for a key of the
+	// project's configuration to be set: the development manager's
+	// configuration.write-role-key.
+	ConfigurationWrites bool
 	// StopCauses is whether this role post-mortems stopped runs: the program
 	// manager's stop-cause.record, which appends to its own account of why runs
 	// stopped and files each cause's one report.
@@ -284,37 +288,38 @@ func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capabi
 	}
 	contract += "\n\n" + toolcatalog.ContractHeld(holds)
 	return Authority{
-		Role:             role,
-		Title:            role.Title(),
-		Owns:             owns,
-		Contract:         contract,
-		TrackerActions:   trackerActionsFor(has),
-		LaneActions:      laneActionsFor(has),
-		AddressedActions: addressedActionsFor(has),
-		ParentRequired:   has(capability.WorkDecompose) && !has(capability.BacklogAdmit),
-		Proposals:        has(capability.ProposalRaise),
-		Concerns:         has(capability.ConcernRaise),
-		Research:         has(capability.ResearchCommission),
-		Evaluations:      has(capability.EvaluationRecord),
-		RepositoryReads:  has(capability.RepositoryRead) && has(capability.RepositoryList),
-		RepositorySearch: has(capability.RepositoryRead) && has(capability.RepositoryList) && has(capability.RepositorySearch),
-		RepositoryAsk:    has(capability.RepositoryAsk),
-		LogReads:         has(capability.LogRead),
-		ReadModel:        has(capability.ReadModelRead),
-		MCPCalls:         has(capability.MCPRead) || has(capability.MCPAct),
-		RunInspects:      has(capability.RunInspect),
-		RunVerifies:      has(capability.RunVerify),
-		RunRecovers:      has(capability.RunRecover),
-		HealthObserves:   has(capability.HealthObserve),
-		HealthFollows:    has(capability.HealthFollow),
-		Asks:             has(capability.ExchangeAsk),
-		Answers:          has(capability.ExchangeAnswer),
-		Memory:           has(capability.AgentContextMutate),
-		LaneReport:       has(capability.LaneReportWrite),
-		RestartRequests:  has(capability.ServiceRequestRestart),
-		LandedDefects:    has(capability.RunRecordLandedDefect),
-		StopCauses:       has(capability.StopCauseRecord),
-		PassRequests:     has(capability.PassRequest),
+		Role:                role,
+		Title:               role.Title(),
+		Owns:                owns,
+		Contract:            contract,
+		TrackerActions:      trackerActionsFor(has),
+		LaneActions:         laneActionsFor(has),
+		AddressedActions:    addressedActionsFor(has),
+		ParentRequired:      has(capability.WorkDecompose) && !has(capability.BacklogAdmit),
+		Proposals:           has(capability.ProposalRaise),
+		Concerns:            has(capability.ConcernRaise),
+		Research:            has(capability.ResearchCommission),
+		Evaluations:         has(capability.EvaluationRecord),
+		RepositoryReads:     has(capability.RepositoryRead) && has(capability.RepositoryList),
+		RepositorySearch:    has(capability.RepositoryRead) && has(capability.RepositoryList) && has(capability.RepositorySearch),
+		RepositoryAsk:       has(capability.RepositoryAsk),
+		LogReads:            has(capability.LogRead),
+		ReadModel:           has(capability.ReadModelRead),
+		MCPCalls:            has(capability.MCPRead) || has(capability.MCPAct),
+		RunInspects:         has(capability.RunInspect),
+		RunVerifies:         has(capability.RunVerify),
+		RunRecovers:         has(capability.RunRecover),
+		HealthObserves:      has(capability.HealthObserve),
+		HealthFollows:       has(capability.HealthFollow),
+		Asks:                has(capability.ExchangeAsk),
+		Answers:             has(capability.ExchangeAnswer),
+		Memory:              has(capability.AgentContextMutate),
+		LaneReport:          has(capability.LaneReportWrite),
+		RestartRequests:     has(capability.ServiceRequestRestart),
+		LandedDefects:       has(capability.RunRecordLandedDefect),
+		ConfigurationWrites: has(capability.ConfigurationWriteRoleKey),
+		StopCauses:          has(capability.StopCauseRecord),
+		PassRequests:        has(capability.PassRequest),
 		// A hand step is a report about the line, written by the role that
 		// watches it: every role files reports, so the lane report beside the
 		// filing is what keeps this the program manager's alone.
@@ -527,6 +532,9 @@ func (s *Session) authorize(parsed parsedReply) error {
 	}
 	if parsed.LandedDefect != nil && !authority.LandedDefects {
 		return blockRefusal(authority, blockLandedDefect)
+	}
+	if parsed.ConfigWrite != nil && !authority.ConfigurationWrites {
+		return blockRefusal(authority, blockConfigWrite)
 	}
 	if parsed.ReadModel != nil && !authority.ReadModel {
 		return &AuthorityError{
@@ -1052,6 +1060,8 @@ A cap that refuses you is one you may cross yourself, ` + maxDelegatedCapCrossin
 ` + exchange.AskingContract + `
 
 ` + landedDefectContract + `
+
+` + configWriteContract + `
 
 ` + reportClause
 

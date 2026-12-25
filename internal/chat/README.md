@@ -114,6 +114,9 @@ recorded as `tool.requested` then `tool.performed` or `tool.refused`) →
 `performMemoryWrites` and `performMemoryLoads` → `writeLaneReport` → `performRestartRequest` →
 `performLandedDefect` (`landeddefect.go`: the development manager's record of
 a defect after landing on a run of the cheaper-model trial) →
+`performConfigWrite` (`configwrite.go`: the development manager's request to
+set one key of the project's configuration, checked by `config.WriteRoleKey`
+through `Options.ConfigurationWrites` and handed back within the message) →
 `conductAsk` (`exchange.go`). A call the turn made to a tool named after one
 of the harness's blocks is handed back ahead of the rest (`blockcalls.go`: the
 turn's tool-use observer is wrapped to keep such calls, the next turn's reply

@@ -20,4 +20,9 @@ type ToolAudit struct {
 	Requests   int                   `json:"requests"`
 	Bytes      int                   `json:"bytes"`
 	Truncated  bool                  `json:"truncated,omitempty"`
+	// Result is what the call came to, in one line, on the outcome entry of a
+	// tool whose result is a decision rather than evidence, such as a checked
+	// configuration write and the reason it was refused. Tools whose result is
+	// what they read leave it empty, so nothing they returned is kept here.
+	Result string `json:"result,omitempty"`
 }

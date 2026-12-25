@@ -1238,6 +1238,12 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// the run store's narrow update. Wired for every role; the authority is
 		// the chat package's table.
 		LandedDefects: landedDefectRecorder{store: parts.store},
+		// How the development manager's request to set one key of the project's
+		// configuration is checked: against the file these parts were loaded
+		// from, through the checked write in internal/config, writing nothing.
+		// Wired for every role; the authority is the chat package's table, and
+		// the checked write refuses every other role again.
+		ConfigurationWrites: configurationWriteChecker{path: parts.configPath},
 		// The read model a program manager asks one named query of, read over the
 		// stores `yoyo status` reads. It is wired for every role because the
 		// authority to ask is decided in the chat package's table.
