@@ -3,8 +3,9 @@ package machinedash
 // A person's own token for the one dashboard (docs/designs/one-dashboard.md,
 // section 3). It is bound by name in the director's configuration, under
 // dashboard.people, whose entry names the store that holds it and never the
-// token: the macOS keychain item yoyo-director-dashboard.<name> under the
-// account yoyo, or the file person.<name>.token in the one dashboard's folder
+// token: `keychain`, the file yoyo-director-dashboard.<name> in the machine
+// home's services folder under the name the keychain entry had in earlier
+// builds (runstate.HarnessSecrets), or `file`, the file person.<name>.token in the one dashboard's folder
 // under the machine's services folder, held to the same file rules as the
 // shared token's (token.go). For now only the operator may be bound, as in
 // each factory, so at most one person is.
@@ -33,6 +34,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // The stores a person's own token may be kept in.
@@ -41,16 +43,16 @@ const (
 	StoreFile     = "file"
 )
 
-// KeychainAccount is the keychain account a person's token is stored under,
-// the one every yoyo secret uses.
+// KeychainAccount is the keychain account earlier builds stored a person's
+// token under, the one every yoyo secret used.
 const KeychainAccount = "yoyo"
 
 // minPersonToken is the shortest token a person may be bound to, as in each
 // factory's dashboard.
 const minPersonToken = 64
 
-// SecretReader produces one keychain item by name. The harness's keychain is
-// the one the command passes; a test supplies its own.
+// SecretReader produces one stored secret by name. runstate.SecretFiles under
+// the machine home is the one the command passes; a test supplies its own.
 type SecretReader interface {
 	Secret(ctx context.Context, name string) (string, error)
 }
@@ -61,7 +63,7 @@ type Person struct {
 	token string
 }
 
-// PersonSecret names a person's token in the keychain.
+// PersonSecret names a person's token for the `keychain` store.
 func PersonSecret(name string) string { return "yoyo-director-dashboard." + name }
 
 // PersonFileName is a person's token file, in the one dashboard's folder.
@@ -112,12 +114,12 @@ func readPerson(ctx context.Context, home, name, store string, keychain SecretRe
 	switch store {
 	case StoreKeychain:
 		if keychain == nil {
-			return "", fmt.Errorf("its entry names %q and this machine has no keychain; name %q and store the token in %s", StoreKeychain, StoreFile, PersonFile(home, name))
+			return "", fmt.Errorf("its entry names %q and nothing here reads that store; name %q and store the token in %s", StoreKeychain, StoreFile, PersonFile(home, name))
 		}
 		value, err := keychain.Secret(ctx, PersonSecret(name))
 		if err != nil {
-			return "", fmt.Errorf("the keychain item %s under the account %s could not be read (%v); store it with: security add-generic-password -s %s -a %s -w",
-				PersonSecret(name), KeychainAccount, err, PersonSecret(name), KeychainAccount)
+			return "", fmt.Errorf("its entry names %q, kept as the file %s in the services folder, which could not be read (%v)",
+				StoreKeychain, runstate.HarnessSecretFile(home, PersonSecret(name)), err)
 		}
 		return oneLine(value)
 	case StoreFile:

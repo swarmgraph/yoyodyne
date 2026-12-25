@@ -28,10 +28,10 @@ const (
 func testStores(t *testing.T, servers ...string) mcpcredential.Stores {
 	t.Helper()
 	stores := mcpcredential.Stores{StateRoot: t.TempDir(), Product: testProduct}
-	if err := os.MkdirAll(mcpcredential.Directory(stores.StateRoot, testProduct), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	for _, server := range servers {
+		if err := os.MkdirAll(filepath.Dir(mcpcredential.File(stores.StateRoot, testProduct, server)), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(mcpcredential.File(stores.StateRoot, testProduct, server), []byte(testCredential+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -377,7 +377,7 @@ func TestACredentialTheStoresWillNotProduceStopsThebatch(t *testing.T) {
 		t.Fatal("the batch ran without its credential")
 		return nil
 	})
-	if !errors.Is(err, ErrCredential) || !strings.Contains(err.Error(), "fake.token") {
+	if !errors.Is(err, ErrCredential) || !strings.Contains(err.Error(), filepath.Base(mcpcredential.File(options.Stores.StateRoot, testProduct, "fake"))) {
 		t.Fatalf("err = %v, want the missing file named", err)
 	}
 }

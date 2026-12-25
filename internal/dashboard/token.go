@@ -42,18 +42,20 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
-// TokenAccount is the keychain account the token is stored under: the same one
-// the Slack pair uses, so an operator who has stored those knows the shape.
+// TokenAccount is the keychain account earlier builds stored the token under:
+// the same one the Slack pair used. It is named so the move out of the
+// keychain looks under it.
 const TokenAccount = slack.KeychainAccount
 
-// TokenSecret names this product's dashboard token in the macOS keychain, under
-// the same account the Slack pair is stored under.
+// TokenSecret names this product's dashboard token for the `keychain` source.
+// It is the name the keychain entry had, and the name of the token's file in
+// the services folder now (runstate.HarnessSecrets).
 func TokenSecret(productID domain.ProductID) string {
 	return "yoyo-dashboard." + string(productID)
 }
 
-// PersonTokenSecret names one person's own dashboard token in the keychain:
-// the product's item name with the person's entry in the operators mapping
+// PersonTokenSecret names one person's own dashboard token for the
+// `keychain` source: the product's name with the person's entry in the operators mapping
 // after it, so it is never the shared token's item.
 func PersonTokenSecret(productID domain.ProductID, operator string) string {
 	return TokenSecret(productID) + "." + operator
@@ -95,15 +97,11 @@ func NewToken() (string, error) {
 	return hex.EncodeToString(raw), nil
 }
 
-// KeychainStoreCommand is the command that stores the keychain token. `-w`
-// with no value makes the keychain prompt for it, so the token never reaches a
-// shell history.
-func KeychainStoreCommand(productID domain.ProductID) string {
-	return keychainStoreCommand(TokenSecret(productID))
-}
-
-func keychainStoreCommand(secret string) string {
-	return fmt.Sprintf("security add-generic-password -s %s -a %s -w", secret, TokenAccount)
+// KeychainStoreCommand is the command that stores the token for the
+// `keychain` source: its file in the services folder, the token pasted at the
+// terminal and ended with Control-D, so it never reaches a shell history.
+func KeychainStoreCommand(stateRoot string, productID domain.ProductID) string {
+	return runstate.HarnessSecretStoreCommand(stateRoot, TokenSecret(productID))
 }
 
 // FileStoreCommand is the command that makes the token file where there is
@@ -119,9 +117,9 @@ func FileRewriteCommand(file string) string {
 	return fmt.Sprintf("(umask 077 && openssl rand -hex 32 > %s)", shellQuote(file))
 }
 
-// SecretReader produces one keychain item by name. slack.Keychain is the one
-// the harness has; a test supplies its own, because the keychain is the
-// machine's and a test must not read it.
+// SecretReader produces one stored secret by name. runstate.SecretFiles, which
+// reads its file in the services folder, is the one the harness has; a test
+// supplies its own.
 type SecretReader interface {
 	Secret(ctx context.Context, name string) (string, error)
 }
@@ -129,8 +127,9 @@ type SecretReader interface {
 // TokenStores is where a supplied token is read from: the keychain, where the
 // platform has one, and the file under the state root.
 type TokenStores struct {
-	// Keychain reads an item out of the macOS keychain. It is nil on a platform
-	// that has none, and the keychain source is refused there by name.
+	// Keychain reads the secret the `keychain` source names, which earlier
+	// builds kept in the macOS keychain and this one keeps as a file in the
+	// services folder. Where it is nil the keychain source is refused by name.
 	Keychain SecretReader
 	// Platform is the operating system, named in that refusal.
 	Platform string
@@ -205,19 +204,20 @@ func (s TokenStores) readKeychain(ctx context.Context, key, secret, file string)
 		return SuppliedToken{}, fmt.Errorf("%w: %s is %q and this platform (%s) has no keychain; a file under the state root is the store this platform has, so set %s to %q and store the token with: %s",
 			ErrTokenUnavailable, key, config.DashboardTokenKeychain, s.Platform, key, config.DashboardTokenFile, FileStoreCommand(file))
 	}
+	stored := runstate.HarnessSecretFile(s.StateRoot, secret)
 	value, err := s.Keychain.Secret(ctx, secret)
 	if err != nil {
-		return SuppliedToken{}, fmt.Errorf("%w: the keychain item %s under the account %s is not there or could not be read (%v); store it with: %s",
-			ErrTokenUnavailable, secret, TokenAccount, err, keychainStoreCommand(secret))
+		return SuppliedToken{}, fmt.Errorf("%w: %s is %q, which this build keeps as the file %s in the services folder rather than in the login keychain, and it could not be read (%v)",
+			ErrTokenUnavailable, key, config.DashboardTokenKeychain, stored, err)
 	}
 	token, err := oneLine(value)
 	if err != nil {
-		return SuppliedToken{}, fmt.Errorf("%w: the keychain item %s under the account %s %v; store a usable one with: %s",
-			ErrTokenUnavailable, secret, TokenAccount, err, keychainStoreCommand(secret))
+		return SuppliedToken{}, fmt.Errorf("%w: the file %s %v; store a usable one with: %s",
+			ErrTokenUnavailable, stored, err, runstate.HarnessSecretStoreCommand(s.StateRoot, secret))
 	}
 	return SuppliedToken{
 		Value:  token,
-		Origin: fmt.Sprintf("the keychain item %s under the account %s", secret, TokenAccount),
+		Origin: "the file " + stored,
 	}, nil
 }
 

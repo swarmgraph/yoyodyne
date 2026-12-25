@@ -39,9 +39,8 @@ type Operator struct {
 	// into. It lives here rather than in the environment for the reason the rest
 	// of this does: a member id is identity, not a secret.
 	SlackMemberID string `yaml:"slack_member_id,omitempty" json:"slack_member_id,omitempty"`
-	// DashboardToken is where this human's own dashboard token is kept: the
-	// keychain or the file under the state root, named for the product and this
-	// entry. It is a reference and never the token, because this file is
+	// DashboardToken is where this human's own dashboard token is kept: one of
+	// two files in the services folder, named for the product and this entry. It is a reference and never the token, because this file is
 	// committed. A dashboard session presenting that token is this human while
 	// the tab holds it, which is what lets the page record a decision as theirs;
 	// the shared token the dashboard serves under resolves to nobody and reads

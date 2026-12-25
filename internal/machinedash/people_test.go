@@ -61,7 +61,7 @@ func TestAPersonIsLeftUnboundWithTheReason(t *testing.T) {
 		"two people":           {config: people(map[string]string{"a": StoreKeychain, "b": StoreKeychain}), says: "only the operator may be bound"},
 		"a token too short":    {config: people(map[string]string{"a": StoreKeychain}), keychain: stubKeychain{PersonSecret("a"): "short"}, says: "at least 64"},
 		"the shared token":     {config: people(map[string]string{"a": StoreKeychain}), keychain: stubKeychain{PersonSecret("a"): shared}, says: "shared token"},
-		"no keychain item":     {config: people(map[string]string{"a": StoreKeychain}), keychain: stubKeychain{}, says: "security add-generic-password -s yoyo-director-dashboard.a"},
+		"no keychain item":     {config: people(map[string]string{"a": StoreKeychain}), keychain: stubKeychain{}, says: filepath.Join(home, "services", "secrets", "yoyo-director-dashboard.a")},
 		"no file":              {config: people(map[string]string{"a": StoreFile}), says: "openssl rand -hex 32 > " + filepath.Join(home, "services", TokenFolder, "person.a.token")},
 		"a store that is none": {config: people(map[string]string{"a": "config"}), says: `the stores are "keychain" and "file"`},
 	} {

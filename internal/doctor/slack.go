@@ -47,14 +47,12 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
-// keychainAccount is the account the namespaced Slack secrets are stored under
-// on macOS, named where the secret names themselves are: a diagnosis that
-// looked under a different account from the one supervision reads would report
-// a stored pair as missing, or a missing one as stored.
+// keychainAccount is the account earlier builds stored the harness's secrets
+// under in the macOS keychain, named where the secret names themselves are, so
+// the entries left there are looked for under the account the move reads.
 const keychainAccount = slack.KeychainAccount
 
 // checkSlack diagnoses reporting: the configuration, this instance's secrets,
@@ -83,8 +81,8 @@ func (d *diagnosis) checkSlack(ctx context.Context, resolved config.Resolved, in
 }
 
 // checkSlackSecrets asks whether this product's own token pair is stored under
-// the namespaced names, and asks it without ever producing a token: the keychain
-// is queried for the item's attributes rather than its password, and the
+// the namespaced names, and asks it without ever printing a token: each token's
+// file in the services folder is read as the sink's start reads it, and the
 // environment file is read for which names it assigns rather than for what it
 // assigns them.
 func (d *diagnosis) checkSlackSecrets(ctx context.Context, productID domain.ProductID) Finding {
@@ -94,34 +92,23 @@ func (d *diagnosis) checkSlackSecrets(ctx context.Context, productID domain.Prod
 		return d.checkSlackEnvFile(file, productID)
 	}
 
-	if d.env.GOOS == "darwin" {
-		missing := d.missingKeychainSecrets(ctx, bot, app)
-		if len(missing) == 0 {
-			return Finding{
-				Check:   "slack-secrets",
-				Status:  StatusOK,
-				Summary: fmt.Sprintf("this project's Slack secrets are in the keychain as %s and %s", bot, app),
-			}
-		}
+	missing := d.missingSecrets(ctx, bot, app)
+	if len(missing) == 0 {
 		return Finding{
 			Check:   "slack-secrets",
-			Status:  StatusWarning,
-			Summary: fmt.Sprintf("this project's Slack secrets are not stored: %s", strings.Join(missing, " and ")),
-			// The names carry the product deliberately. A generic pair on a
-			// machine running several harnesses is a pair that passes this check
-			// for every project and is right for at most one of them.
-			Detail: fmt.Sprintf("the sink for %s reads its tokens from names that carry the product, so a sibling project's pair cannot stand in for them", productID),
-			Remedy: keychainAddCommand(missing),
+			Status:  StatusOK,
+			Summary: fmt.Sprintf("this project's Slack secrets are stored in the services folder as %s and %s", d.secretFile(bot), d.secretFile(app)),
 		}
 	}
-
-	directory, file := d.envFileRemedyPaths(productID)
 	return Finding{
 		Check:   "slack-secrets",
 		Status:  StatusWarning,
-		Summary: fmt.Sprintf("this project's Slack secrets are not stored for %s", productID),
-		Detail:  fmt.Sprintf("no %s, and this platform has no keychain to hold %s and %s", file, bot, app),
-		Remedy:  fmt.Sprintf("mkdir -p %s && install -m 600 /dev/null %s && ${EDITOR:-vi} %s", directory, file, file),
+		Summary: fmt.Sprintf("this project's Slack secrets are not stored: %s", strings.Join(missing, " and ")),
+		// The names carry the product deliberately. A generic pair on a
+		// machine running several harnesses is a pair that passes this check
+		// for every project and is right for at most one of them.
+		Detail: fmt.Sprintf("the sink for %s reads its tokens from files in the services folder, readable by their owner alone, under names that carry the product, so a sibling project's pair cannot stand in for them; a file readable by anybody else is refused", productID),
+		Remedy: d.secretFileStoreCommand(missing),
 	}
 }
 
@@ -466,21 +453,6 @@ func (d *diagnosis) sinkIsRunning(store *slack.Store) (bool, error) {
 	return store.Running()
 }
 
-// missingKeychainSecrets names which of the two namespaced items the keychain
-// does not have. The query deliberately asks for the item rather than for its
-// password: `-w` would print the token, and this is a diagnostic whose output
-// goes to a terminal, a scrollback, and whatever collects them.
-func (d *diagnosis) missingKeychainSecrets(ctx context.Context, names ...string) []string {
-	var missing []string
-	for _, name := range names {
-		result, err := d.run(ctx, "", "security", "find-generic-password", "-s", name, "-a", keychainAccount)
-		if err != nil || result.Status != execution.ProcessSucceeded {
-			missing = append(missing, name)
-		}
-	}
-	return missing
-}
-
 // namespacedEnvFile is the other place this project's secrets are kept: a file
 // only the sink's own launch reads, named for the product for the same reason
 // the keychain items are.
@@ -514,13 +486,11 @@ func (d *diagnosis) namespacedEnvFilePath(productID domain.ProductID) (string, e
 // the namespace says which project they were read for -- and an operator who
 // pastes it gets a correct sink rather than an approximation of one.
 func (d *diagnosis) startCommand(productID domain.ProductID) string {
-	if d.env.GOOS == "darwin" {
-		if _, found := d.namespacedEnvFile(productID); !found {
-			return fmt.Sprintf(
-				`SLACK_BOT_TOKEN="$(security find-generic-password -s %s -a %s -w)" SLACK_APP_TOKEN="$(security find-generic-password -s %s -a %s -w)" %s=%s yoyo slack`,
-				slack.BotSecret(productID), keychainAccount, slack.AppSecret(productID), keychainAccount,
-				slack.SecretNamespaceVariable, productID)
-		}
+	if _, found := d.namespacedEnvFile(productID); !found {
+		return fmt.Sprintf(
+			`SLACK_BOT_TOKEN="$(cat %s)" SLACK_APP_TOKEN="$(cat %s)" %s=%s yoyo slack`,
+			shellQuote(d.secretFile(slack.BotSecret(productID))), shellQuote(d.secretFile(slack.AppSecret(productID))),
+			slack.SecretNamespaceVariable, productID)
 	}
 	_, file := d.envFileRemedyPaths(productID)
 	return fmt.Sprintf("(set -a; . %s; %s=%s exec yoyo slack)", file, slack.SecretNamespaceVariable, productID)
@@ -559,17 +529,6 @@ func (d *diagnosis) restartCommand(presence slack.Presence, productID domain.Pro
 func (d *diagnosis) restartUnidentifiedCommand(store *slack.Store, productID domain.ProductID) string {
 	lease := shellQuote(filepath.Join(store.Root(), ".sink.lock"))
 	return fmt.Sprintf("kill $(lsof -t %s) && %s", lease, d.startCommand(productID))
-}
-
-// keychainAddCommand writes the store commands for whichever items are missing.
-// `-w` with no value makes the keychain prompt for the token, so the token never
-// reaches a shell history.
-func keychainAddCommand(missing []string) string {
-	commands := make([]string, 0, len(missing))
-	for _, name := range missing {
-		commands = append(commands, fmt.Sprintf("security add-generic-password -s %s -a %s -w", name, keychainAccount))
-	}
-	return strings.Join(commands, " && ")
 }
 
 // describeVersion renders a build for a sentence, including the case where the

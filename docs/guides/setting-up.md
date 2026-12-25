@@ -58,11 +58,12 @@ and it keeps no record of its own, which is what makes running it again safe:
 every step looks at the installation first, says what was already true, and
 resumes an interrupted setup where it actually got to rather than where a record
 claims. `--yes` answers every question with the answer it proposes; the one
-prompt it cannot answer for you is the keychain's own, which waits for each
-Slack token to be typed. `--json` on its own asks nothing and changes nothing: it
+prompt it cannot answer for you is each Slack token, which waits for you to paste
+it, does not show it, and writes it to a file in the services folder that only
+you can read. Setup writes nothing to the login keychain. `--json` on its own asks nothing and changes nothing: it
 reports the same steps machine-readably, saying what is already true and what
 would still have to be done. `yoyo setup --yes --json` carries a walk out with
-nobody at the terminal, and leaves the keychain step, and only that step, to a
+nobody at the terminal, and leaves the Slack token step, and only that step, to a
 walk somebody is watching.
 
 This sets up one factory: one harness working on one product. To run several
@@ -118,7 +119,7 @@ ok       checks                 4 checks configured, and every command resolves 
 problem  provider:claude-code   claude is installed but not authenticated, so every agent invocation would be refused
                                 fix: claude auth login
 warning  slack-sink             no sink is running for this product, so nothing is being reported
-                                fix: SLACK_BOT_TOKEN="$(security find-generic-password …
+                                fix: SLACK_BOT_TOKEN="$(cat …/services/secrets/yoyo-slack-bot.yoyodyne)" …
 ```
 
 Findings come in the order you would fix them in — the tools, then the project,
@@ -317,6 +318,18 @@ the store its entry names. The remedy is the command that stores it, and a
 part that cannot start reports nothing or serves nothing rather than stopping a
 run, which is why none of these is a problem.
 
+**A secret left in the login keychain is a warning too**, under
+`keychain-secrets`, on macOS. The harness keeps every secret it holds — the Slack
+tokens, the dashboard's stored tokens, each MCP server's credential — as a file
+in `services/secrets/` under the state directory, readable by you alone, which
+every session the harness starts is refused. Earlier builds kept them in the
+login keychain, where any process running as you, a session included, can most
+likely read them. The finding names each entry still there; the remedy is
+`yoyo start`, because the supervisor's start moves each one into its file, reads
+the file back, deletes the entry only then, and says in its log what it moved.
+A file anybody else can read is refused and counted as not stored, with the
+reason.
+
 **A launchd job outside the product that manages its parts is a warning too**,
 under `maintenance-job`, on macOS: the operator's old
 `com.yoyodyne.maintenance` job, loaded or installed to load at the next login,
@@ -426,7 +439,9 @@ publication.
 
 It changes nothing. Nothing here installs, authenticates, restarts, or edits a
 configuration, and no credential is ever read: whether a secret is stored is
-asked in the form that answers without producing the value.
+asked by looking at its file and its folders, held to the checks the part that
+uses it makes, without opening the file; the keychain is asked only whether an
+entry is there.
 
 The two checks worth calling out are the ones that catch an installation that
 was working and stopped. **A long-running sink is started from a binary that
@@ -447,9 +462,9 @@ one**, so what is checked is this project's own pair under names that carry the
 product, and whether the sink that is running was launched with them. See
 [Reporting into Slack](reporting/reporting-into-slack.md#reporting-into-slack).
 
-A stopped sink is the one finding here you need not act on by hand. On macOS,
+A stopped sink is the one finding here you need not act on by hand.
 `yoyo slack ensure` starts one if nothing is reporting for this product, from
-this product's own keychain items, and does nothing when a sink is already
+this product's own token files, and does nothing when a sink is already
 running. With the Slack service enabled in the
 [`services`](configuration/configuration-services.md#services) section, that is what
 [`yoyo start`](starting-and-stopping.md)'s supervisor does for the

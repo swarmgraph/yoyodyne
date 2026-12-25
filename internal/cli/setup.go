@@ -20,7 +20,7 @@ package cli
 //
 // It never overwrites what is already there. A configuration that exists and
 // does not load is handed to the operator rather than regenerated, and a token
-// already in the keychain is left alone -- one person running several harnesses
+// already stored is left alone -- one person running several harnesses
 // is the ordinary case, and the second install clobbering the first's tokens is
 // exactly the failure the namespaced names exist to prevent.
 //
@@ -212,8 +212,8 @@ func runSetup(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 
 // setup is one walk. Every way it reads or changes the machine is a field, for
 // the reason doctor's environment is: the states worth being complete over --
-// a tracker that is not there, a configuration that does not load, a keychain
-// with one of the two tokens in it -- are exactly the ones that are inconvenient
+// a tracker that is not there, a configuration that does not load, a services
+// folder with one of the two tokens in it -- are exactly the ones that are inconvenient
 // to arrange for real.
 type setup struct {
 	directory    string
@@ -244,17 +244,15 @@ type setup struct {
 	// without one offers none.
 	dolt *dolttool.Installer
 
-	// stdin is the operator's own input, handed to a child process that prompts
-	// for a credential itself. It is deliberately the same stream the questions
-	// are read from: the keychain asks for the token on the terminal rather than
-	// through this, and giving the child anything else would leave it reading a
-	// stream nobody is typing into.
+	// stdin is the operator's own input, the stream the questions are read
+	// from. It is handed to `stty`, which turns the terminal's echo off while a
+	// token is pasted, because that is the terminal the operator is typing at.
 	stdin io.Reader
 	ask   *questioner
 	// unattended says nothing this walk writes reaches anybody, which is what
-	// --json means. It gates the one step that hands the terminal to another
-	// program: a keychain prompt on a walk nobody is watching is a command that
-	// looks hung, over a credential nothing here could have explained.
+	// --json means. It gates the one step that waits for a secret to be pasted:
+	// a prompt for a token on a walk nobody is watching is a command that looks
+	// hung, over a credential nothing here could have explained.
 	unattended bool
 
 	steps []setupStep
@@ -305,7 +303,7 @@ func (s *setup) converge(ctx context.Context) setupReport {
 		// reporting on, and the secrets are namespaced by a product id that only
 		// the file is authoritative about.
 		if reloaded, err := s.load(); err == nil && reloaded.Config.Slack.Enabled {
-			s.record(s.ensureSlackSecrets(ctx, reloaded.Config.Product.ID))
+			s.record(s.ensureSlackSecrets(ctx, reloaded))
 		}
 		if reloaded, err := s.load(); err == nil {
 			s.record(s.ensureDolt(ctx, reloaded))
@@ -1026,45 +1024,46 @@ const setupSlackRecipe = "docs/guides/slack/slack-setup.md, or " +
 // ensureSlackSecrets stores this project's own token pair, under the names that
 // carry the product.
 //
-// On macOS the keychain does the asking. Setup runs `security` and gets out of
-// the way: the token is typed at the keychain's own prompt, so it never reaches
-// this process, this process's memory, an argument list `ps` would show, or a
-// shell history -- which is the same discipline that keeps doctor from ever
-// reading one back.
+// Each token is kept as a file in the services folder, readable by its owner
+// alone, which every session the harness starts is refused
+// (docs/decisions/harness-secrets-out-of-the-keychain.md). Setup reads each one
+// pasted at the terminal with the terminal's echo turned off, so it is not
+// shown, and writes it straight to its file; it never reaches an argument list
+// `ps` would show or a shell history. Setup writes no keychain entry.
 //
-// Everywhere else the store is a file this project's launch sources, and what
-// this step reads is the two names in it rather than its existence -- the same
+// Where the environment file this project's launch sources is there, what this
+// step reads is the two names in it rather than its existence -- the same
 // reading `yoyo doctor` makes, out of the same place, so the two surfaces cannot
 // disagree about one file. Existence would be the wrong question: the documented
 // way to make the file installs an empty one and then opens an editor, so an
 // operator who left the editor without saving would be told the step is already
 // done over a sink that refuses to start for want of the names nobody wrote.
-//
-// Setup still does not create the file, because the only thing that would make
-// it a stored pair is the two tokens, and those are the operator's to paste in.
-func (s *setup) ensureSlackSecrets(ctx context.Context, productID domain.ProductID) setupStep {
+func (s *setup) ensureSlackSecrets(ctx context.Context, resolved config.Resolved) setupStep {
+	productID := resolved.Config.Product.ID
 	bot, app := slack.BotSecret(productID), slack.AppSecret(productID)
 	if file, found := s.namespacedEnvFile(productID); found {
 		return s.slackEnvFileStep(file, productID)
 	}
-	if s.goos != "darwin" {
-		directory, file := s.envFilePaths(productID)
+	root, err := readProductStateRoot(resolved, s.getenv, s.homeDir, s.goos)
+	var secrets *runstate.HarnessSecrets
+	if err == nil {
+		secrets, err = runstate.NewHarnessSecrets(root)
+	}
+	if err != nil {
 		return setupStep{
 			Step:    stepSlackSecrets,
 			Status:  setupHandedOff,
-			Summary: fmt.Sprintf("this platform has no keychain, so %s's two tokens go in a file only its own launch reads", productID),
-			Detail: fmt.Sprintf("setup does not write it, because an empty file is not a stored pair and only the two tokens would make it one. It wants %s and %s as exports",
-				botTokenVariable, appTokenVariable),
-			Remedy: fmt.Sprintf("mkdir -p %s && install -m 600 /dev/null %s && ${EDITOR:-vi} %s", directory, file, file),
+			Summary: fmt.Sprintf("where %s keeps its secrets could not be found, so its Slack tokens were not stored", productID),
+			Detail:  err.Error(),
+			Remedy:  "yoyo doctor",
 		}
 	}
-
-	missing := s.missingKeychainSecrets(ctx, bot, app)
+	missing := missingSecretFiles(ctx, secrets, bot, app)
 	if len(missing) == 0 {
 		return setupStep{
 			Step:    stepSlackSecrets,
 			Status:  setupAlready,
-			Summary: fmt.Sprintf("this project's Slack secrets are already in the keychain as %s and %s", bot, app),
+			Summary: fmt.Sprintf("this project's Slack secrets are already stored as %s and %s", secrets.Path(bot), secrets.Path(app)),
 			// Said rather than assumed, because leaving them alone is a decision:
 			// one person running several harnesses is the ordinary case, and a
 			// setup that overwrote a pair it found would break the install it was
@@ -1072,22 +1071,21 @@ func (s *setup) ensureSlackSecrets(ctx context.Context, productID domain.Product
 			Detail: "setup leaves a stored pair exactly as it is",
 		}
 	}
-	remedy := keychainAddCommand(missing)
+	remedy := secretFileStoreCommands(secrets, missing)
 	if s.unattended {
-		// The keychain would prompt on a terminal this walk is not writing to,
-		// which is a command that looks hung to whoever started it and a
-		// credential prompt nothing explained. The pair is left for a walk with
+		// Nobody is at the terminal to paste a token, and a prompt on a walk
+		// nobody is watching looks hung. The pair is left for a walk with
 		// somebody behind it, which is what the remedy is.
 		return setupStep{
 			Step:    stepSlackSecrets,
 			Status:  setupHandedOff,
-			Summary: fmt.Sprintf("storing %s's Slack tokens needs somebody at the terminal the keychain prompts on", productID),
+			Summary: fmt.Sprintf("storing %s's Slack tokens needs somebody at the terminal to paste them", productID),
 			Detail:  strings.Join(missing, " and ") + " are not stored",
 			Remedy:  remedy,
 		}
 	}
-	s.ask.say("The keychain asks for each token itself, so no token reaches this program,\nits arguments, or your shell history. Both are on the app's own pages: the bot\nuser OAuth token under OAuth & Permissions, the app-level token under Basic\nInformation.")
-	if !s.ask.confirm(fmt.Sprintf("Store %s's two Slack tokens in the keychain now?", productID), true) {
+	s.ask.say("Each token is pasted here and written to a file in the services folder that\nonly you can read and that no session the harness starts can open. What you\npaste is not shown. Both are on the app's own pages: the bot user OAuth token\nunder OAuth & Permissions, the app-level token under Basic Information.")
+	if !s.ask.confirm(fmt.Sprintf("Store %s's two Slack tokens now?", productID), true) {
 		return setupStep{
 			Step:    stepSlackSecrets,
 			Status:  setupSkipped,
@@ -1097,61 +1095,79 @@ func (s *setup) ensureSlackSecrets(ctx context.Context, productID domain.Product
 		}
 	}
 	for _, name := range missing {
-		fmt.Fprintf(s.ask.out, "  the keychain will ask for the %s. %s\n", describeSecret(name, bot), setupSlackRecipe)
-		result, err := s.storeKeychainSecret(ctx, name)
-		if err != nil || result.Status != execution.ProcessSucceeded {
+		fmt.Fprintf(s.ask.out, "  %s\n", setupSlackRecipe)
+		value := s.readSecret(ctx, fmt.Sprintf("Paste the %s:", describeSecret(name, bot)))
+		if value == "" {
 			return setupStep{
 				Step:    stepSlackSecrets,
 				Status:  setupHandedOff,
-				Summary: fmt.Sprintf("the keychain did not take %s", name),
-				Detail:  describeCommandFailure(result, err),
-				Remedy:  keychainAddCommand(s.missingKeychainSecrets(ctx, bot, app)),
+				Summary: fmt.Sprintf("nothing was pasted for %s, so it is not stored", name),
+				Remedy:  secretFileStoreCommands(secrets, missingSecretFiles(ctx, secrets, bot, app)),
 			}
 		}
+		if err := secrets.Write(name, value); err != nil {
+			return setupStep{
+				Step:    stepSlackSecrets,
+				Status:  setupHandedOff,
+				Summary: fmt.Sprintf("%s could not be stored", name),
+				Detail:  err.Error(),
+				Remedy:  secretFileStoreCommands(secrets, missingSecretFiles(ctx, secrets, bot, app)),
+			}
+		}
+	}
+	stored := make([]string, 0, len(missing))
+	for _, name := range missing {
+		stored = append(stored, secrets.Path(name))
 	}
 	return setupStep{
 		Step:    stepSlackSecrets,
 		Status:  setupDone,
-		Summary: fmt.Sprintf("stored %s in the keychain", strings.Join(missing, " and ")),
+		Summary: fmt.Sprintf("stored %s, readable by you alone", strings.Join(stored, " and ")),
 		Detail:  "the sink reads them from names that carry the product, so a second harness on this machine keeps its own pair",
 	}
 }
 
-// storeKeychainSecret hands the terminal to the keychain. `-w` with no value is
-// what makes it prompt, and the prompt is the whole point: setup is not in the
-// path the token takes, so there is nothing here for it to leak.
-func (s *setup) storeKeychainSecret(ctx context.Context, name string) (execution.ProcessResult, error) {
-	return s.runner.Run(ctx, execution.Command{
-		Name:    "security",
-		Args:    []string{"add-generic-password", "-s", name, "-a", setupKeychainAccount, "-w"},
+// readSecret asks for one secret on the terminal with its echo turned off, so
+// what is pasted is not shown, and turns the echo back on afterwards. Where the
+// input is not a terminal the echo cannot be turned off, and the line is read
+// all the same.
+func (s *setup) readSecret(ctx context.Context, prompt string) string {
+	silenced := s.stty(ctx, "-echo")
+	value := s.ask.secret(prompt)
+	if silenced {
+		s.stty(ctx, "echo")
+		fmt.Fprintln(s.ask.out)
+	}
+	return value
+}
+
+func (s *setup) stty(ctx context.Context, setting string) bool {
+	result, err := s.runner.Run(ctx, execution.Command{
+		Name:    "stty",
+		Args:    []string{setting},
 		Stdin:   s.stdin,
 		Timeout: setupCommandTimeout,
 	}, nil)
+	return err == nil && result.Status == execution.ProcessSucceeded
 }
 
-// missingKeychainSecrets names which of the two the keychain does not have. The
-// query asks for the item rather than for its password, which is how a question
-// about a secret is asked without producing one.
-func (s *setup) missingKeychainSecrets(ctx context.Context, names ...string) []string {
+// missingSecretFiles names which of the secrets have no file a reading would
+// accept. It reads each one as the sink will, so a file that is there and
+// refused, such as one readable by others, counts as not stored.
+func missingSecretFiles(ctx context.Context, secrets *runstate.HarnessSecrets, names ...string) []string {
 	var missing []string
 	for _, name := range names {
-		result, err := s.run(ctx, "", "security", "find-generic-password", "-s", name, "-a", setupKeychainAccount)
-		if err != nil || result.Status != execution.ProcessSucceeded {
+		if _, err := secrets.Secret(ctx, name); err != nil {
 			missing = append(missing, name)
 		}
 	}
 	return missing
 }
 
-// setupKeychainAccount is the account the namespaced items are stored under. It
-// is fixed because the distinguishing part is the service name, which carries
-// the product -- the same arrangement doctor reads them back through.
-const setupKeychainAccount = "yoyo"
-
-func keychainAddCommand(missing []string) string {
+func secretFileStoreCommands(secrets *runstate.HarnessSecrets, missing []string) string {
 	commands := make([]string, 0, len(missing))
 	for _, name := range missing {
-		commands = append(commands, fmt.Sprintf("security add-generic-password -s %s -a %s -w", name, setupKeychainAccount))
+		commands = append(commands, secrets.StoreCommand(name))
 	}
 	return strings.Join(commands, " && ")
 }
@@ -1220,14 +1236,6 @@ func (s *setup) namespacedEnvFilePath(productID domain.ProductID) (string, error
 		return "", err
 	}
 	return filepath.Join(home, ".config", "yoyo", string(productID), "slack.env"), nil
-}
-
-func (s *setup) envFilePaths(productID domain.ProductID) (directory, file string) {
-	if path, err := s.namespacedEnvFilePath(productID); err == nil {
-		return shellQuote(filepath.Dir(path)), shellQuote(path)
-	}
-	base := `"$HOME/.config/yoyo/` + string(productID)
-	return base + `"`, base + `/slack.env"`
 }
 
 // ensureLaunchAgent installs the per-user launchd agent that starts the
@@ -1579,6 +1587,22 @@ func (q *questioner) confirm(question string, byDefault bool) bool {
 	}
 }
 
+// secret reads one line nobody can answer for the operator: a secret only they
+// hold. So it is asked even where every other question is answered with the
+// answer setup proposes, and only input that has run out goes unasked.
+func (q *questioner) secret(question string) string {
+	if q.closed {
+		return ""
+	}
+	fmt.Fprintf(q.out, "%s ", question)
+	answer, err := q.reader.ReadString('\n')
+	if err != nil && strings.TrimSpace(answer) == "" {
+		q.closed = true
+		return ""
+	}
+	return strings.TrimSpace(answer)
+}
+
 func (q *questioner) line(question, byDefault string) string {
 	if q.defaults {
 		return byDefault
@@ -1849,14 +1873,16 @@ again. Nothing already there is overwritten. A configuration that does not load
 is handed back with the command to edit it, a sync remote the tracker already
 holds is left pointing where it points, an artifact home's index that is there
 and has stopped answering is a separate question that defaults to no, and a Slack
-token already in the keychain is left alone -- one person running several
-harnesses is the ordinary case, and the names carry the product so a second
-install keeps its own pair.
+token already stored is left alone -- one person running several harnesses is
+the ordinary case, and the names carry the product so a second install keeps
+its own pair.
 
-The tokens are typed at the keychain's own prompt, so no token reaches this
-program, its arguments, or your shell history -- which is also why `+"`--json`"+` leaves
-that one step to a walk somebody is watching, rather than prompting at a
-terminal it is not writing to.
+The tokens are pasted at the terminal, which does not show them, and written to
+files in the services folder that only you can read and that no session the
+harness starts can open, so no token reaches an argument list or your shell
+history. Setup keeps nothing in the login keychain. That paste is also why
+`+"`--json`"+` leaves that one step to a walk somebody is watching, rather than
+prompting at a terminal it is not writing to.
 
 It ends by running `+"`yoyo doctor`"+`, which is what decides whether the installation
 actually works: every step setup could not carry out itself is left as a finding
@@ -1882,12 +1908,12 @@ Options:
                             with the machine, which also answers that step yes
                             on a walk answering itself
   --yes                     answer every question setup asks with the answer it
-                            proposes. The keychain's own prompt is not one of
-                            them: it still waits for each token to be typed
+                            proposes. Pasting each Slack token is not one of
+                            them: it still waits for each token to be pasted
   --json                    emit machine-readable JSON. On its own it asks
                             nothing and changes nothing, reporting what is
                             already true and what is still to be done; with
                             --yes it carries the walk out and reports it,
-                            leaving the keychain step to a walk with somebody
-                            behind it`))
+                            leaving the Slack token step to a walk with
+                            somebody behind it`))
 }

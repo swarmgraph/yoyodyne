@@ -22,8 +22,9 @@ package cli
 // carry comes from. Where the configuration's services.dashboard.token is
 // `generated`, that is the token itself, printed once by a dashboard started
 // by hand and never by one the supervisor started, whose output goes to a log;
-// either writes it to the token file `yoyo dashboard token` reads. Where it names the
-// keychain or the file, the token is read from there and is never printed —
+// either writes it to the token file `yoyo dashboard token` reads. Where it names
+// `keychain` or `file`, the token is read from that file in the services
+// folder and is never printed —
 // what is printed is where it was read from, so the same token serves across a
 // restart and nobody pastes a fresh one. The token is never put in the URL,
 // where it would reach a browser history and every log a proxy keeps, and
@@ -54,7 +55,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
-	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
 func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -458,7 +458,7 @@ func printDashboardToken(ctx context.Context, args []string, stdout, stderr io.W
 	if source := resolved.Config.Services.Dashboard.Token; source != config.DashboardTokenGenerated {
 		where := "the file " + dashboard.TokenFile(stateRoot, productID)
 		if source == config.DashboardTokenKeychain {
-			where = fmt.Sprintf("the keychain item %s under the account %s", dashboard.TokenSecret(productID), dashboard.TokenAccount)
+			where = "the file " + runstate.HarnessSecretFile(stateRoot, dashboard.TokenSecret(productID))
 		}
 		fmt.Fprintf(stderr, "services.dashboard.token is %q, so the dashboard serves the token stored in %s, which this command does not print\n", source, where)
 		return 1
@@ -481,14 +481,11 @@ func printDashboardToken(ctx context.Context, args []string, stdout, stderr io.W
 }
 
 // dashboardTokenStores is where a supplied token is read from on this machine:
-// the keychain on macOS, which is the one place the harness reads a keychain
-// from, and the file under the state root everywhere.
+// for `keychain`, the token's file in the services folder under the name its
+// keychain entry had in earlier builds (runstate.HarnessSecrets), and for
+// `file`, the file in the dashboard's folder there.
 func dashboardTokenStores(stateRoot string) dashboard.TokenStores {
-	stores := dashboard.TokenStores{Platform: runtime.GOOS, StateRoot: stateRoot}
-	if runtime.GOOS == "darwin" {
-		stores.Keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
-	}
-	return stores
+	return dashboard.TokenStores{Platform: runtime.GOOS, StateRoot: stateRoot, Keychain: runstate.SecretFiles{Root: stateRoot}}
 }
 
 // dashboardHeaderLine is said whichever way the token came, because it is
@@ -940,9 +937,9 @@ only where there are any. It prints the URL and, beside it,
 where the token every request for the read model has to carry as
 `+"`Authorization: Bearer <token>`"+` comes from: with services.dashboard.token at its
 `+"`generated`"+` default, the token itself, once, and a restart makes a new one; with
-it set to `+"`keychain`"+` or `+"`file`"+`, the token is read from the keychain item
-yoyo-dashboard.<product id> under the account yoyo or the file
-<state root>/services/dashboard-<product id>/dashboard.token, in the harness's
+it set to `+"`keychain`"+` or `+"`file`"+`, the token is read from the file
+<state root>/services/secrets/yoyo-dashboard.<product id> or the file
+<state root>/services/dashboard-<product id>/dashboard.token, both in the harness's
 services folder, which no session the harness starts can read; it is never
 printed, and the same one serves after a restart. A store that does not hold the token refuses to
 start with the command that stores it, the one `+"`yoyo doctor`"+` prints. The page
@@ -982,7 +979,7 @@ conversation's `+"`approve document-...`"+` or `+"`decline document-...`"+` mess
 document. Asking decides nothing. Only a person acts: the token printed or read
 above reads only, and the operator -- for now the one person holding own-intent
 -- binds a token of their own under operators.<name>.dashboard_token --
-`+"`keychain`"+`, the item yoyo-dashboard.<product id>.<name> under the account yoyo,
+`+"`keychain`"+`, the file <state root>/services/secrets/yoyo-dashboard.<product id>.<name>,
 or `+"`file`"+`, <state root>/services/dashboard-<product id>/dashboard.<name>.token, which
 the dashboard creates with a fresh token where it is not there and never replaces --
 and acts only where they hold the grant: own-intent for a document or proposed work, and

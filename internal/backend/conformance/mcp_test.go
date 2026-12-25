@@ -204,6 +204,11 @@ func newContainment(t *testing.T) *containment {
 			c.markers[tool] = "a tool the project declares"
 		}
 		credential := mcpcredential.File(c.stateRoot, containmentProduct, name)
+		// The services folder holds it, open to its owner alone, as every
+		// session the harness starts requires.
+		if err := os.MkdirAll(filepath.Dir(credential), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		writeFile(t, credential, storedToken+"\n", 0o600)
 		if len(server.Command) > 0 {
 			writeFile(t, filepath.Join(mcpcredential.ServerDirectory(c.stateRoot, containmentProduct, name), "login.json"),

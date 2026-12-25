@@ -419,48 +419,73 @@ func TestSetupDoesNotReplaceAnIndexSomebodyWroteWithoutBeingTold(t *testing.T) {
 	}
 }
 
-// The tokens are namespaced by product and the keychain does the asking. Both
-// halves are load-bearing: one person running several harnesses is the ordinary
-// case, and a token that reached this program would be a token in an argument
-// list, a scrollback, and whatever collects them.
-func TestSetupStoresTheTokensUnderThisProductsNamesWithoutEverHoldingOne(t *testing.T) {
+// The tokens are namespaced by product, pasted at a terminal that does not show
+// them, and written to owner-only files in the services folder. Every part is
+// load-bearing: one person running several harnesses is the ordinary case, a
+// token in an argument list or the walk's own output is a token in a
+// scrollback, and a token in the login keychain is one any session can read.
+func TestSetupStoresTheTokensAsOwnerOnlyFilesWithoutShowingOne(t *testing.T) {
 	t.Parallel()
 
 	world := newSetupWorld(t)
-	world.answers = "\ny\ny\nC0123456789\n\n"
+	world.answers = "\ny\ny\nC0123456789\n\nxoxb-not-a-real-token\nxapp-not-a-real-token\n"
 	report := world.walk()
 
 	if step := world.step(report, stepSlackSecrets); step.Status != setupDone {
 		t.Fatalf("slack-secrets step = %s (%s), want the pair stored", step.Status, step.Summary)
 	}
 	productID := domain.ProductID("calc")
-	for _, name := range []string{slack.BotSecret(productID), slack.AppSecret(productID)} {
-		if !world.runner.keychain[name] {
-			t.Errorf("the keychain has no %s", name)
+	secrets, err := runstate.NewHarnessSecrets(world.stateRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{slack.BotSecret(productID): "xoxb-not-a-real-token", slack.AppSecret(productID): "xapp-not-a-real-token"} {
+		value, err := secrets.Secret(context.Background(), name)
+		if err != nil || value != want {
+			t.Errorf("%s reads %q, %v; want the pasted token", name, value, err)
+		}
+		info, err := os.Stat(secrets.Path(name))
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s is %v, %v; want a file readable by its owner alone", name, info, err)
 		}
 	}
+	if world.runner.ran("add-generic-password") {
+		t.Fatal("setup wrote to the login keychain")
+	}
+	if !world.runner.ran("stty -echo") || !world.runner.ran("stty echo") {
+		t.Error("setup did not turn the terminal's echo off while the tokens were pasted and back on after")
+	}
+	encoded, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, invocation := range world.runner.commands {
-		if len(invocation) == 0 || invocation[0] != "security" || invocation[1] != "add-generic-password" {
-			continue
+		if strings.Contains(strings.Join(invocation, " "), "not-a-real-token") {
+			t.Fatalf("a token was in an argument list: %v", invocation)
 		}
-		// `-w` with no value is what makes the keychain prompt for the token
-		// itself. Anything after it would be the token, in an argument list.
-		if invocation[len(invocation)-1] != "-w" {
-			t.Fatalf("setup passed something after -w, so a token was in an argument list: %v", invocation)
-		}
+	}
+	if strings.Contains(string(encoded)+world.out.String(), "not-a-real-token") {
+		t.Fatalf("a token was written out: %s", world.out.String())
 	}
 }
 
-// A pair already in the keychain belongs to whoever put it there. Overwriting
-// one is how the second harness on a machine breaks the first, which is the
-// whole reason the names carry the product.
+// A pair already stored belongs to whoever put it there. Overwriting one is how
+// the second harness on a machine breaks the first, which is the whole reason
+// the names carry the product.
 func TestSetupLeavesAStoredTokenPairExactlyAsItIs(t *testing.T) {
 	t.Parallel()
 
 	world := newSetupWorld(t)
 	productID := domain.ProductID("calc")
-	world.runner.keychain[slack.BotSecret(productID)] = true
-	world.runner.keychain[slack.AppSecret(productID)] = true
+	secrets, err := runstate.NewHarnessSecrets(world.stateRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{slack.BotSecret(productID), slack.AppSecret(productID)} {
+		if err := secrets.Write(name, "theirs-"+name); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	world.answers = "\ny\ny\nC0123456789\n"
 	report := world.walk()
@@ -469,8 +494,10 @@ func TestSetupLeavesAStoredTokenPairExactlyAsItIs(t *testing.T) {
 	if step.Status != setupAlready {
 		t.Fatalf("slack-secrets step = %s (%s), want the stored pair left alone", step.Status, step.Summary)
 	}
-	if world.runner.ran("add-generic-password") {
-		t.Fatal("setup wrote over a token pair that was already stored")
+	for _, name := range []string{slack.BotSecret(productID), slack.AppSecret(productID)} {
+		if value, _ := secrets.Secret(context.Background(), name); value != "theirs-"+name {
+			t.Fatalf("setup wrote over %s, which was already stored: %q", name, value)
+		}
 	}
 }
 
@@ -529,8 +556,8 @@ func TestSetupReportsAFilledSecretsFileAsAlreadyStored(t *testing.T) {
 	if step.Status != setupAlready {
 		t.Fatalf("slack-secrets step = %s (%s), want the filled file read as a stored pair", step.Status, step.Summary)
 	}
-	if world.runner.ran("add-generic-password") {
-		t.Error("setup asked the keychain for a pair the file already holds")
+	if _, err := os.Stat(runstate.HarnessSecretFile(world.stateRoot, slack.BotSecret("calc"))); !os.IsNotExist(err) {
+		t.Error("setup stored a pair the environment file already holds")
 	}
 	// The whole report rather than what a terminal shows of it, because `--json`
 	// is what keeps this and a token in a detail nobody prints is still a token
@@ -550,8 +577,8 @@ func TestSetupReportsAFilledSecretsFileAsAlreadyStored(t *testing.T) {
 // A walk that answers itself is the other way this is used -- a second machine,
 // a script, a colleague's checkout -- and naming the channel is how the optional
 // tier is answered without being asked. Somebody is still at the terminal, which
-// is why the keychain step runs here: what leaves it to a later walk is `--json`,
-// below.
+// is why the tokens are still asked for here: what leaves them to a later walk
+// is `--json`, below.
 func TestSetupWalksTheOptionalTierWithoutAskingWhenTheChannelIsNamed(t *testing.T) {
 	t.Parallel()
 
@@ -559,6 +586,9 @@ func TestSetupWalksTheOptionalTierWithoutAskingWhenTheChannelIsNamed(t *testing.
 	world.slackChannel = "C0123456789"
 	world.defaults = true
 	world.trackerReady = false
+	// The tokens are the one thing nothing answers for the operator, so they
+	// are pasted even here.
+	world.answers = "xoxb-not-a-real-token\nxapp-not-a-real-token\n"
 
 	report := world.walk()
 
@@ -579,13 +609,13 @@ func TestSetupWalksTheOptionalTierWithoutAskingWhenTheChannelIsNamed(t *testing.
 	}
 }
 
-// The one step that hands the terminal to another program, on a walk nobody is
+// The one step that waits for a secret to be pasted, on a walk nobody is
 // watching. `--json` is what puts a walk in this state, and skills/yoyo-setup/SKILL.md
 // tells an agent that storing a Slack token is always left to a terminal the
-// operator is at -- which is a promise about `security add-generic-password -w`
-// never being run here, since it prompts for the token itself and would hang an
-// agent that had answered every other question with --yes.
-func TestSetupLeavesTheKeychainToAWalkSomebodyIsWatching(t *testing.T) {
+// operator is at -- which is a promise that no token is asked for here, since
+// waiting for one would hang an agent that had answered every other question
+// with --yes.
+func TestSetupLeavesTheTokensToAWalkSomebodyIsWatching(t *testing.T) {
 	t.Parallel()
 
 	world := newSetupWorld(t)
@@ -611,8 +641,11 @@ func TestSetupLeavesTheKeychainToAWalkSomebodyIsWatching(t *testing.T) {
 	if step.Remedy == "" {
 		t.Error("the step nobody could be prompted for says nothing about what would do it")
 	}
-	if world.runner.ran("add-generic-password") {
+	if world.runner.ran("stty") {
 		t.Fatal("setup prompted for a token on a terminal it was not writing to")
+	}
+	if _, err := os.Stat(runstate.HarnessSecretFile(world.stateRoot, slack.BotSecret("calc"))); !os.IsNotExist(err) {
+		t.Fatal("setup stored a token on a walk nobody was at")
 	}
 }
 
@@ -692,13 +725,16 @@ func unfinishedSetups() map[string]func(*setupWorld) {
 		"reporting is wanted and no channel is named": func(w *setupWorld) {
 			w.answers = "\ny\ny\n\n"
 		},
-		"the keychain refuses the tokens": func(w *setupWorld) {
-			w.runner.refuse("add-generic-password")
-			w.answers = "\ny\ny\nC0123456789\n\n"
+		"the tokens' folder is open to others, so their files are not written": func(w *setupWorld) {
+			if err := os.MkdirAll(filepath.Join(w.stateRoot, "services"), 0o755); err != nil {
+				w.t.Fatal(err)
+			}
+			os.Chmod(filepath.Join(w.stateRoot, "services"), 0o755)
+			w.answers = "\ny\ny\nC0123456789\n\nxoxb-not-a-real-token\nxapp-not-a-real-token\n"
 		},
-		"this platform has no keychain to put the tokens in": func(w *setupWorld) {
+		"the operator agrees to store the tokens and pastes nothing": func(w *setupWorld) {
 			w.goos = "linux"
-			w.answers = "\ny\ny\nC0123456789\n"
+			w.answers = "\ny\ny\nC0123456789\n\n"
 		},
 		"nothing can be asked": func(w *setupWorld) {
 			// A setup with no operator behind it -- a pipe, a CI job -- must
@@ -1106,7 +1142,7 @@ type setupWorld struct {
 	closed bool
 	// unattended is the other half of what `--json` sets, and it is separate
 	// because `--json --yes` answers every question and still has nobody at the
-	// terminal a keychain would prompt on.
+	// terminal a token would be pasted at.
 	unattended bool
 	answers    string
 	out        bytes.Buffer
@@ -1345,8 +1381,6 @@ func (r *setupRunner) Run(_ context.Context, command execution.Command, _ execut
 		if !r.keychain[secretNameOf(command.Args)] {
 			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 44, Stderr: "The specified item could not be found in the keychain."}, nil
 		}
-	case strings.HasPrefix(joined, "security add-generic-password"):
-		r.keychain[secretNameOf(command.Args)] = true
 	case strings.HasPrefix(joined, "tmutil isexcluded"):
 		folder := invocation[len(invocation)-1]
 		if r.world.excluded[folder] {

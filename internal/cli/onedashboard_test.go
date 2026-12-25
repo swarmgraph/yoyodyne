@@ -109,7 +109,7 @@ func TestDirectorStartRestartsARunningOneDashboardAndSaysWhomItAccepts(t *testin
 	fake, _, dashboard := withFakeLaunchAgents(t)
 	withDirectorReader(t, listingOnly(home))
 	previousKeychain := directorKeychain
-	directorKeychain = func() machinedash.SecretReader { return nil }
+	directorKeychain = func(string) machinedash.SecretReader { return nil }
 	t.Cleanup(func() { directorKeychain = previousKeychain })
 
 	stdout, stderr, code := runCLI(t, "director", "start")

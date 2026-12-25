@@ -13,6 +13,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const product = domain.ProductID("acme")
@@ -43,7 +44,7 @@ func TestAFileCredentialIsReadOnlyFromThePathTheServerNameDerives(t *testing.T) 
 	root := t.TempDir()
 	stores := Stores{StateRoot: root, Product: product}
 	derived := File(root, product, "tickets")
-	if want := filepath.Join(Directory(root, product), "tickets.token"); derived != want {
+	if want := filepath.Join(root, "services", "secrets", "yoyo-mcp.acme.tickets"); derived != want {
 		t.Fatalf("File() = %s, want %s", derived, want)
 	}
 
@@ -211,10 +212,147 @@ func TestTheRemedyIsTheLoginOrTheStoreCommand(t *testing.T) {
 		t.Errorf("Remedy() with a login = %q", got)
 	}
 	keychainOnly := config.MCPServer{URL: "https://x.example/", Credential: config.MCPCredentialKeychain}
-	if got := Remedy(root, product, "tickets", keychainOnly); got != "security add-generic-password -s yoyo-mcp.acme.tickets -a yoyo -w" {
+	if got := Remedy(root, product, "tickets", keychainOnly); got != "(umask 077 && mkdir -p /state/services/secrets && cat > /state/services/secrets/yoyo-mcp.acme.tickets)" {
 		t.Errorf("Remedy() for the keychain = %q", got)
 	}
 	if got := Remedy(root, product, "tickets", fileServer()); !strings.Contains(got, File(root, product, "tickets")) || !strings.Contains(got, "umask 077") {
 		t.Errorf("Remedy() for a file = %q", got)
+	}
+}
+
+// A `file` credential an earlier build kept as <server>.token in the product's
+// MCP directory, where every session can read it, is not read from there: the
+// read names the start that moves it, and the move writes the file in the
+// services folder, reads it back, and only then removes the old one.
+func TestALegacyCredentialFileIsMovedIntoTheServicesFolder(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	stores := Stores{StateRoot: root, Product: product}
+	legacy := LegacyFile(root, product, "tickets")
+	writeCredential(t, legacy, "legacy-secret\n", 0o600)
+
+	_, err := stores.Read(context.Background(), "tickets", fileServer())
+	if !errors.Is(err, ErrMissing) || !strings.Contains(err.Error(), "yoyo start") || strings.Contains(err.Error(), "legacy-secret") {
+		t.Fatalf("Read() of a credential still in the old place = %v, want it refused naming the start that moves it", err)
+	}
+
+	moved, err := MoveLegacyFile(context.Background(), root, product, "tickets")
+	if err != nil || !moved {
+		t.Fatalf("MoveLegacyFile() = %t, %v; want it moved", moved, err)
+	}
+	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("the old file is still there after the move: %v", err)
+	}
+	info, err := os.Stat(File(root, product, "tickets"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the moved credential is %v, %v; want a file readable by its owner alone", info, err)
+	}
+	if value, err := stores.Read(context.Background(), "tickets", fileServer()); err != nil || value != "legacy-secret" {
+		t.Fatalf("Read() after the move = %q, %v", value, err)
+	}
+	if again, err := MoveLegacyFile(context.Background(), root, product, "tickets"); again || err != nil {
+		t.Fatalf("a second move = %t, %v; want nothing to move", again, err)
+	}
+}
+
+// An old credential file others can read is left where it is and the reason
+// returned, and one whose value differs from what the services folder already
+// holds is left for its owner to compare.
+func TestALegacyCredentialFileThatIsUnsafeOrDiffersIsLeftWhereItIs(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	legacy := LegacyFile(root, product, "tickets")
+	writeCredential(t, legacy, "legacy-secret\n", 0o644)
+	if moved, err := MoveLegacyFile(context.Background(), root, product, "tickets"); moved || err == nil || !strings.Contains(err.Error(), "readable by other users") {
+		t.Fatalf("MoveLegacyFile() of a file others can read = %t, %v; want it left with the reason", moved, err)
+	}
+	if _, err := os.Lstat(legacy); err != nil {
+		t.Fatalf("the refused old file was not left as it is: %v", err)
+	}
+
+	writeCredential(t, legacy, "legacy-secret\n", 0o600)
+	secrets, err := runstate.NewHarnessSecrets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Write(KeychainItem(product, "tickets"), "newer-secret"); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := MoveLegacyFile(context.Background(), root, product, "tickets"); moved || err == nil || !strings.Contains(err.Error(), "different credential") {
+		t.Fatalf("MoveLegacyFile() over a different stored value = %t, %v; want it left", moved, err)
+	}
+	if _, err := os.Lstat(legacy); err != nil {
+		t.Fatalf("an old file holding a different value was removed: %v", err)
+	}
+	if value, _ := secrets.Secret(context.Background(), KeychainItem(product, "tickets")); value != "newer-secret" {
+		t.Fatalf("the stored credential was overwritten with the old one: %q", value)
+	}
+}
+
+// A local server's own folder is in the services folder, and one an earlier
+// build kept in the product's MCP directory, where every session can read it,
+// is moved there whole, its login files with it.
+func TestALegacyServerFolderIsMovedIntoTheServicesFolder(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if want := filepath.Join(root, "services", "mcp", "acme", "mail"); ServerDirectory(root, product, "mail") != want {
+		t.Fatalf("ServerDirectory() = %s, want %s", ServerDirectory(root, product, "mail"), want)
+	}
+	legacy := LegacyServerDirectory(root, product, "mail")
+	writeCredential(t, filepath.Join(legacy, "login.json"), `{"refresh_token":"not-real"}`, 0o600)
+	if err := os.Chmod(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := MoveLegacyServerDirectory(root, product, "mail")
+	if err != nil || !moved {
+		t.Fatalf("MoveLegacyServerDirectory() = %t, %v; want it moved", moved, err)
+	}
+	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("the old folder is still there: %v", err)
+	}
+	content, err := os.ReadFile(filepath.Join(ServerDirectory(root, product, "mail"), "login.json"))
+	if err != nil || !strings.Contains(string(content), "not-real") {
+		t.Fatalf("the login file did not move with its folder: %q, %v", content, err)
+	}
+	for _, folder := range []string{filepath.Join(root, "services", "mcp"), filepath.Join(root, "services", "mcp", "acme")} {
+		if info, err := os.Stat(folder); err != nil || info.Mode().Perm()&0o077 != 0 {
+			t.Fatalf("%s is %v, %v; want it open to its owner alone", folder, info, err)
+		}
+	}
+	if len(LegacyLeftovers(root, product)) != 0 {
+		t.Fatalf("leftovers after the move: %v", LegacyLeftovers(root, product))
+	}
+	if again, err := MoveLegacyServerDirectory(root, product, "mail"); again || err != nil {
+		t.Fatalf("a second move = %t, %v; want nothing to move", again, err)
+	}
+}
+
+// An old server folder that others can open, or whose new place already holds
+// files, is left where it is with the reason, and named as left over.
+func TestALegacyServerFolderThatIsUnsafeOrAlreadyReplacedIsLeft(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	legacy := LegacyServerDirectory(root, product, "mail")
+	writeCredential(t, filepath.Join(legacy, "login.json"), "old", 0o600)
+	if err := os.Chmod(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := MoveLegacyServerDirectory(root, product, "mail"); moved || err == nil || !strings.Contains(err.Error(), "open to other users") {
+		t.Fatalf("MoveLegacyServerDirectory() of a folder others can open = %t, %v; want it left with the reason", moved, err)
+	}
+	if left := LegacyLeftovers(root, product); len(left) != 1 || left[0] != legacy {
+		t.Fatalf("LegacyLeftovers() = %v, want the old folder named", left)
+	}
+
+	if err := os.Chmod(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeCredential(t, filepath.Join(ServerDirectory(root, product, "mail"), "login.json"), "new", 0o600)
+	if moved, err := MoveLegacyServerDirectory(root, product, "mail"); moved || err == nil || !strings.Contains(err.Error(), "already holds files") {
+		t.Fatalf("MoveLegacyServerDirectory() over a folder in use = %t, %v; want it left", moved, err)
+	}
+	if content, _ := os.ReadFile(filepath.Join(ServerDirectory(root, product, "mail"), "login.json")); string(content) != "new" {
+		t.Fatalf("the folder in use was replaced: %q", content)
 	}
 }
