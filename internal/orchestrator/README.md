@@ -208,6 +208,14 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     holds new work for low disk space (`diskHold` in `diskhold.go`): the hold
     is its follow-up, stands while that is open, and gives no heavy check a
     place while it does (`DiskHoldPermits`, same file as `HeavyCheckPermits`).
+    While the state is being moved to the new home (`runstate.MovingStore`,
+    `moving.json`), a pull starts nothing at all, read through
+    `movingUnderway` in `moving.go` ahead of every step that starts a run,
+    re-run, pass, merge queue pass, delivery or wakeup, and records the move
+    as a rule keeping work out of its free slots; no recurring pass is
+    started between the pull's steps meanwhile, and `Trigger.Start`, `Trigger.Summon` and
+    `Corrector.Start` refuse on their own (`RecurringStart.Moving`,
+    `CorrectionStart.Moving`).
 14. **Promotion and landing.** `integrate`, `finish`, `runLandingChecks`,
     `leaseLanding`, `fileRedLanding`, `nameUnreadingParts`.
     A hold an outside tool placed on landing on the target

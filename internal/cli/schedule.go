@@ -870,7 +870,10 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 		// The same pause every run and every turn reads. The pass enforces nothing
 		// with it; it is what tells the pass not to attempt, on every poll of a
 		// pause, a decision the pause has already stopped once.
-		Holds:      parts.holds,
+		Holds: parts.holds,
+		// While the state is being moved to the new home, the pull starts
+		// nothing.
+		Moving:     parts.moving,
 		Directives: parts.directives,
 		// The gates a person has passed live in the harness's own store, because
 		// the tracker has no way to record one: an item's closure is the only

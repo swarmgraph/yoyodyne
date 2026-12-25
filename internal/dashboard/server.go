@@ -269,6 +269,9 @@ type Server struct {
 	// acts.go.
 	people []personToken
 	actor  Actor
+	// moving says whether the state is being moved to the new home, fixed
+	// before Serve; see SetMoving.
+	moving MovingReading
 	// hideSummary leaves the owner summary out of the page, as
 	// services.dashboard.hide_summary says; fixed before Serve (HideSummary).
 	hideSummary bool

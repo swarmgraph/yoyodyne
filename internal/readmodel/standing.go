@@ -255,6 +255,12 @@ type TeamPause interface {
 	Fetched(ctx context.Context) (teamclaim.Pause, bool, error)
 }
 
+// Moving is the record of the move to the new home. It is satisfied by
+// *runstate.MovingStore, and read and never written here.
+type Moving interface {
+	Underway() (runstate.Moving, bool, error)
+}
+
 // Sessions is what the sessions that choose work have said about themselves. It
 // is satisfied by *runstate.WatchStore.
 type Sessions interface {
@@ -602,6 +608,10 @@ type Sources struct {
 	// on. Nil is a project working its repository alone, which has no team
 	// pause, and nothing is said about one.
 	TeamPause TeamPause
+	// Moving is the record of the move to the new home, at the top of the home
+	// every product on the machine shares. Nil reads none, and nothing is said
+	// about a move.
+	Moving Moving
 	// FactoryStallAfter is execution.factory_stall_after as the caller read it:
 	// how long no pull and no successful recurring pass may go before the
 	// factory is said to have stalled. Zero takes DefaultFactoryStallAfter.
@@ -1152,6 +1162,13 @@ type Standing struct {
 	// TeamPauseProblem is why this machine's copy could not be read.
 	TeamPause        *teamclaim.Pause `json:"team_pause,omitempty"`
 	TeamPauseProblem string           `json:"team_pause_problem,omitempty"`
+	// Moving is the move to the new home while it stands, and nil otherwise.
+	// While it stands no product on the machine starts new work, and the
+	// banner above says so ahead of the team pause. The surfaces go on showing
+	// everything else the state holds. MovingProblem is why the record could
+	// not be read.
+	Moving        *runstate.Moving `json:"moving,omitempty"`
+	MovingProblem string           `json:"moving_problem,omitempty"`
 	// RecordsNotShared is how many records filed on this machine have not reached
 	// the team's shared remote, RecordsNotSharedSays the sentence saying so for the
 	// surfaces that print what the model says, and RecordsNotSharedProblem why the
@@ -2057,6 +2074,19 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 				prefixes = append(prefixes, workref.PrefixOf(run.WorkItemID))
 			}
 			standing.Titles = UnreadableWorkItemTitles(standing.ObservedAt, prefixes...)
+		}
+	}
+	// The move to the new home stops new work on every product on the
+	// machine, so it is said in the banner ahead of the team pause, after
+	// anything already said there.
+	if sources.Moving != nil {
+		if moving, underway, err := sources.Moving.Underway(); err != nil {
+			standing.MovingProblem = fmt.Sprintf("whether the state is being moved to the new home could not be read: %v", err)
+		} else if underway {
+			standing.Moving = &moving
+			if standing.Paused == "" {
+				standing.Paused = moving.Says()
+			}
 		}
 	}
 	// The team pause stops new work on every factory sharing the repository,

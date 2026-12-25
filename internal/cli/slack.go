@@ -362,6 +362,10 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 	if err != nil {
 		return nil, "", err
 	}
+	moving, err := runstate.NewMovingStore(stateRoot)
+	if err != nil {
+		return nil, "", err
+	}
 	watch, err := runstate.NewWatchStore(stateRoot, productID)
 	if err != nil {
 		return nil, "", err
@@ -515,7 +519,10 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		MergeQueueStepOverdueAfter: resolved.Config.Execution.MergeQueueStepOverdueAfter.Duration(),
 		MaxWaitingPullRequests:     resolved.Config.Execution.MaxWaitingPullRequests,
 		TeamPause:                  standingTeamPause(resolved),
-		TrackerTimeout:             chatTrackerTimeout,
+		// The move to the new home, which the lines carry as their banner while
+		// it stands, so the channel says a move is under way.
+		Moving:         moving,
+		TrackerTimeout: chatTrackerTimeout,
 	}
 	// The tracker reading every status reading on the machine shares, as
 	// `yoyo status` reads it (standingSources).
@@ -715,6 +722,9 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		// configuration is named rather than a conversation handed over, because a
 		// conversation is opened per message: see productManagerConversation.
 		Conversation: productManagerConversation{configPath: configPath, log: log},
+		// While the state is being moved to the new home, a message waits in this
+		// sink's queue and is answered after the move.
+		Moving: moving,
 		// How long a turn taken from the channel may take, which is the Lead
 		// Product Manager's own time_limits.slack_turn or the harness's figure.
 		ConversationDeadline: slackTurnLimit(resolved.Config),

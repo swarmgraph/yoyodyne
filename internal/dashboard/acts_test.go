@@ -406,3 +406,34 @@ func TestADocumentIsDecidedOnlyAsThePageShowedIt(t *testing.T) {
 		t.Fatalf("the document as shown: %d %s", response.StatusCode, body)
 	}
 }
+
+// While the state is being moved to the new home, an act is refused with a
+// message saying so and to try again after, nothing is carried out, and the
+// page goes on reading; once the move has ended the same act is taken.
+func TestAnActIsRefusedWhileTheStateIsBeingMoved(t *testing.T) {
+	t.Parallel()
+	w, actor := acting(t)
+	var mu sync.Mutex
+	underway := true
+	w.server.SetMoving(func() (string, bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return "the state is being moved to the new home: the supervisor of yoyodyne (process 7) began the move", underway, nil
+	})
+
+	response, body := w.act(decidePath, approveOf(architectDoc), bearer(ownerToken))
+	if response.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "being moved to the new home") || !strings.Contains(body, "try again after the move") {
+		t.Fatalf("approve during the move: %d %s; want it refused, saying the state is being moved and to try again after", response.StatusCode, body)
+	}
+	actor.nothingDone(t)
+	if response, body := w.request(http.MethodGet, "/api/standing", bearer(ownerToken)); response.StatusCode != http.StatusOK {
+		t.Fatalf("reading during the move: %d %s; want the page still read", response.StatusCode, body)
+	}
+
+	mu.Lock()
+	underway = false
+	mu.Unlock()
+	if response, body := w.act(decidePath, approveOf(architectDoc), bearer(ownerToken)); response.StatusCode != http.StatusOK {
+		t.Fatalf("approve after the move: %d %s", response.StatusCode, body)
+	}
+}

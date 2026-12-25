@@ -312,6 +312,11 @@ type Options struct {
 	// before the switch existed, rather than one that quietly ignores a pause it
 	// could have read.
 	Holds OperatorHolds
+	// Moving is the record of the move to the new home. While a move is under
+	// way, a message typed at the console is refused with one line saying so
+	// and to send it again after the move (moving.go). Optional, and a
+	// conversation opened without one reads no such record.
+	Moving Moving
 	// UsageLimits is where a provider refusing this conversation for want of
 	// capacity is written down. A turn is a provider invocation with no run
 	// record to cross, so without this a limit that stops one is said to whoever
@@ -5072,6 +5077,12 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 			if exit {
 				return nil
 			}
+			continue
+		}
+		// While the state is being moved to the new home, a message typed here
+		// is refused with one line rather than kept, and the console stays open.
+		if refused := s.movingRefusal(); refused != "" {
+			fmt.Fprintf(harness, "%s\n\n", refused)
 			continue
 		}
 		reply, err := s.speak(ctx, screen, message)

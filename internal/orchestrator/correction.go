@@ -206,7 +206,10 @@ type Corrector struct {
 	// Optional, and a corrector wired without one is one nothing can pause, which
 	// is what every provider invocation was before the switch existed.
 	Holds OperatorHolds
-	Clock execution.Clock
+	// Moving is whether the state is being moved to the new home. While it is,
+	// no role is woken (moving.go). Optional.
+	Moving MovingRecords
+	Clock  execution.Clock
 	// MayStart is the decision on what may start under the named epics. See
 	// StartDecision.
 	MayStart StartDecision
@@ -237,6 +240,9 @@ func (c Corrector) Correct(ctx context.Context) (CorrectionSweep, error) {
 type CorrectionStart struct {
 	Started *StartedCorrection
 	Paused  *runstate.OperatorHold
+	// Moving is the move to the new home, in one sentence, when that is what
+	// kept every refusal waiting.
+	Moving string
 }
 
 // StartedCorrection is one wakeup claimed and waiting for its turn to be taken.
@@ -290,6 +296,11 @@ func (c Corrector) Start(ctx context.Context, busy map[string]bool) (CorrectionS
 	}
 	if held {
 		return CorrectionStart{Paused: &hold}, nil
+	}
+	if moving, underway, err := movingUnderway(c.Moving); err != nil {
+		return CorrectionStart{}, err
+	} else if underway {
+		return CorrectionStart{Moving: moving.Says()}, nil
 	}
 	conversations, err := c.Conversations.Recorded()
 	if err != nil {

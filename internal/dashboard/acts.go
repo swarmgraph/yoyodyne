@@ -104,6 +104,37 @@ type personToken struct {
 // with the reason.
 func (s *Server) SetActor(actor Actor) { s.actor = actor }
 
+// MovingReading says whether the state is being moved to the new home, as one
+// sentence, and whether it is. It is the harness's record of the move
+// (runstate.MovingStore), read and never written here.
+type MovingReading func() (said string, underway bool, err error)
+
+// SetMoving is how the server reads whether the state is being moved to the
+// new home. While it is, every act is refused with a message saying so and to
+// try again after the move, because an act writes state the move is about to
+// carry; the pages go on reading what the state holds, and the standing's
+// banner says the move is under way. A server given none takes acts as
+// before.
+func (s *Server) SetMoving(moving MovingReading) { s.moving = moving }
+
+// movingRefusal is the refusal of an act while the state is being moved, and
+// empty when it is not. A record that cannot be read refuses the act too,
+// saying why, because an act written into a move nobody can read is what the
+// record exists to stop.
+func (s *Server) movingRefusal() string {
+	if s.moving == nil {
+		return ""
+	}
+	said, underway, err := s.moving()
+	switch {
+	case err != nil:
+		return fmt.Sprintf("whether the harness's state is being moved to the new home could not be read, so nothing was done; try again in a few minutes: %v", err)
+	case underway:
+		return "the harness's state is being moved to the new home, so nothing was done; try again after the move: " + said
+	}
+	return ""
+}
+
 // PersonBinding is one person's own token, as read from the store their entry
 // in the operators mapping names, and who it resolves to.
 type PersonBinding struct {
@@ -273,6 +304,10 @@ func (s *Server) serveSession(writer http.ResponseWriter, request *http.Request,
 func (s *Server) serveAct(writer http.ResponseWriter, request *http.Request, person *Person, unbound string) {
 	if person == nil {
 		refuse(writer, request, http.StatusForbidden, unbound)
+		return
+	}
+	if refusal := s.movingRefusal(); refusal != "" {
+		refuse(writer, request, http.StatusServiceUnavailable, refusal)
 		return
 	}
 	if mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
