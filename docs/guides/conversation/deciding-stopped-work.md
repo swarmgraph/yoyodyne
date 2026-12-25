@@ -164,7 +164,16 @@ work item it depends on:
 {"action":"triage","id":"<item-id>","run":"run-…","decision":"wait","waits_on":"<other-item-id>","reason":"the claim died on the tracker write that work fixes; nothing to do until it lands"}
 ```
 
-Six of the eight the harness holds to more than a note. **A repair, a re-run,
+The harness holds twelve decisions about stopped work and the runs behind it,
+named as it stores them: `repair`, `rerun`, `rescope`, `rearm`, `wait`,
+`escalate`, `stop`, `proceed`, `retire-raise`, `retire-kept-change`, `start`
+and `cause-cleared` (`TriageDecisionVocabulary` in
+`internal/runstate/triagedecision.go`). Beside them she records `cross` on a
+budget that refused one of them, described below, and `give-back-claim` or
+`leave-claim-spent` on a re-run's claim, as described near the top of this
+guide; those
+three answer a refusal or a claim rather than a stop, so they are not among the
+twelve. **A repair, a re-run,
 and a re-arm each spend the item's durable budget as they are recorded**, and are
 refused once it is gone — the refusal names every budget that refused, what each
 has spent, and the ceiling that would permit the decision.
@@ -173,8 +182,7 @@ A repair and a re-run are each once per item, and a re-arm once per publication
 [review-round cap](../configuration/triage-thresholds.md#what-one-work-item-has-been-given) even
 the first is refused.
 
-**The eighth decision is `cross`, and it is what she does about that refusal
-without waking you.** It raises the budget the refusal named to exactly the
+**`cross` is what she does about that refusal without waking you.** It raises the budget the refusal named to exactly the
 ceiling that refusal quoted — one more than the item has spent against it — it
 takes the reason it is being crossed for, and it is bounded to five per item;
 past those five, or for any ceiling beyond that, the cap is yours again and
@@ -244,12 +252,12 @@ of a further raise on the item after the escalation puts the stop back on the
 development manager's list for a decision, at the head of her next pass, saying
 what the Lead Product Manager did and when; the stop comes back once for each
 escalation, and notes the harness writes never bring it back. **A `retire-raise` lifts the raise's own parking and the blocked status it
-left, and closes the raise's entry**, as it is recorded. `rescope` and `wait` are the two that are a note and
-nothing else — a re-scope's real work is the child item it creates beside the
+left, and closes the raise's entry**, as it is recorded. Of the decisions about a run that stopped, `rescope` and
+`wait` are the two that are a note and nothing else — a re-scope's real work is the child item it creates beside the
 note, and a wait asks for nothing at all.
 
-Recording a decision is not carrying it out, and three of the eight now have an
-action that does; a fourth, `retire-raise`, needs none, because it is carried
+Recording a decision is not carrying it out, and three of the twelve have a
+`yoyo triage` command that does; a fourth, `retire-raise`, needs none, because it is carried
 out as it is recorded. Two are the opposite answers to a run that stopped: `yoyo
 triage rerun` starts the item over in a fresh run, from the change the stopped
 run kept where its branch is still there, and `yoyo triage repair` continues the
