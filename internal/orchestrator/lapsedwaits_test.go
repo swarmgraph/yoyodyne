@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -49,18 +50,40 @@ func TestFreeSlotsAreFilledBeforeHundredsOfLapsedEpicReasonsAreCleared(t *testin
 	harness.capacity = 3
 	startedAtFirstClear := -1
 	clears := 0
+	// Each run starts on its own goroutine once dispatched, so the first clear
+	// waits a while for the three starts. Had the pull cleared before it filled
+	// the slots, nothing would have been dispatched and none would come.
 	harness.onSchedulingWait = func(h *scheduleHarness) {
 		h.mu.Lock()
-		defer h.mu.Unlock()
 		clears++
-		if startedAtFirstClear < 0 {
-			startedAtFirstClear = len(h.order)
+		first := startedAtFirstClear < 0
+		h.mu.Unlock()
+		if !first {
+			return
 		}
+		deadline := time.After(5 * time.Second)
+		for {
+			h.mu.Lock()
+			count := len(h.order)
+			h.mu.Unlock()
+			if count >= 3 {
+				break
+			}
+			select {
+			case <-h.started:
+				continue
+			case <-deadline:
+			}
+			break
+		}
+		h.mu.Lock()
+		startedAtFirstClear = len(h.order)
+		h.mu.Unlock()
 	}
 	notes := &lapsedClearingNotes{}
 	// No epics are named, so no item is refused any more and every kept reason
 	// has lapsed. Limit ends the pass after its first pull's three starts.
-	if _, err := (Scheduler{Open: harness.open, Limit: 3, Sessions: notes}).Schedule(context.Background()); err != nil {
+	if _, err := (Scheduler{Open: harness.open, Limit: 3, Watching: true, Sleep: harness.sleep, Sessions: notes}).Schedule(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	harness.mu.Lock()
@@ -115,4 +138,3 @@ func TestClearingReasonsNotesOnlyChangesAndTheEnd(t *testing.T) {
 		t.Fatalf("since moved from %s to %s within one clearing", notes.notes[0].Since, notes.notes[1].Since)
 	}
 }
-

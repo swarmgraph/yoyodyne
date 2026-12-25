@@ -521,17 +521,18 @@ has the rule.
   not one. That last one comes from a closed set of named reasons, each
   of which says who it is waiting on: the operator's hold, a held intake, a
   target branch the harness will not catch up to the remote's, a provider
-  nobody can reach, a session waiting out the provider's usage window, a live
-  watch session retrying a read of the harness's store that failed, a live watch
-  session that has found nothing it can start, a session
+  nobody can reach, a session waiting out the provider's usage limit, a live
+  watch session retrying a failed read of the harness's store, one that has
+  found nothing it can start, one clearing items' old reasons that no longer
+  hold, saying how many are left, a session
   [restarting into a build deployed over it](restarting-into-a-deployed-build.md),
-  no watch session running any more, and a product no session has ever watched.
+  no watch session running now, and a product no session has ever watched.
   A retried read is the harness's move and is never said as idle: the queue was
-  not read, so nothing is known about it, and the session line above the runs
-  says `retrying a failed read of the harness's store` rather than `idle` for as
-  long as the read goes on failing. An idle session, a restarting one, and no
+  not read, and the session line above the runs
+  says `retrying a failed read of the harness's store` rather than `idle` while
+  the read keeps failing. An idle session, a restarting one, and no
   session are named apart on purpose — telling you to start a session you are
-  already running, or one that is on its way back, sends you to the wrong place.
+  already running, or one that is on its way back, sends you wrong.
   Which sessions are running is read from the product's watch lock, not from
   the watch log alone: a session that died without writing its stop, killed
   with the machine for instance, would otherwise read as running for ever. Only

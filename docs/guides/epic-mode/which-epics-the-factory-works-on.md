@@ -52,6 +52,15 @@ publishes a document. A run already begun is asked too, below. A refused item is
 free to start, subject to every other check, once it is added to
 an open epic, [joins one](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic), or epic mode is turned off.
 
+An item the scheduler passed over for being outside the named epics keeps that
+reason on the item, which `yoyo status` and the dashboard show. Once the item is
+added to an epic, joins one, or epic mode is turned off, the reason no longer
+holds and the watch session takes it off. Each item is a read and a write of
+the tracker, so when hundreds lapse at once the session fills its free developer
+slots first and clears only a few at each look for work, carrying on at the
+next. Meanwhile status says the session is clearing old reasons and how many
+items still carry one, rather than calling the line stalled.
+
 A refusal of one of the three ways an ended run is put back to work, or a
 decision that could not be made, leaves everything as it stands, and the next
 check asks again:
