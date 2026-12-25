@@ -105,8 +105,8 @@ install an app into.
 
 **`yoyo setup` offers to do steps 4 and 5 for you**, which are the two that
 happen on your own machine: it asks which channel to report into, writes the
-configuration block, and then hands you the keychain's own prompt for each
-token, under the same namespaced names step 5 describes. It will not overwrite a
+configuration block, and then asks you to paste each token, which the terminal
+does not show, and writes it to the files step 5 describes. It will not overwrite a
 pair that is already stored. Steps 1 to 3 are on Slack's screens and step 6
 starts a process, so those stay here and stay yours; read them either way, since
 what setup asks you to confirm is that you have done them.
@@ -326,19 +326,37 @@ mapping, including the other grant and the namespaces you can bind.
 ## 5. Store the two tokens under this project's names
 
 They go in the sink process's environment and nowhere else, and they are read
-into it from somewhere only its own launch looks. On macOS that is the keychain,
-which keeps them encrypted at rest:
+into it from two files in the harness's services folder, `services/secrets/`
+under the state directory. Each is readable by you alone, and every session the
+harness starts — a developer run, a reviewer, a management role — is refused
+that folder, so none of them can read a token. On every platform:
 
 ```sh
-# once, with <product id> as the `product.id` in .yoyodyne/config.yaml:
-security add-generic-password -s yoyo-slack-bot.<product id> -a yoyo -w
-security add-generic-password -s yoyo-slack-app.<product id> -a yoyo -w
+# once, with <state> as the state directory `yoyo doctor` names under `state`,
+# and <product id> as the `product.id` in .yoyodyne/config.yaml; paste the
+# token, press Return, then Control-D:
+(umask 077 && mkdir -p <state>/services/secrets && cat > <state>/services/secrets/yoyo-slack-bot.<product id>)
+(umask 077 && mkdir -p <state>/services/secrets && cat > <state>/services/secrets/yoyo-slack-app.<product id>)
 ```
 
-`-w` with no value makes the keychain prompt for the token, so it never reaches
-your shell history. Elsewhere, a `chmod 600` file this project's launch sources
-does the same job in plaintext at rest — write the two `export` lines into
-`~/.config/yoyo/<product id>/slack.env`.
+The token is pasted rather than written on the command line, so it never
+reaches your shell history. A file anybody else can read, a folder anybody else
+can open, a link, or a file another user owns is refused rather than used, and
+`yoyo doctor` says which and why; it is not repaired, because a token others
+could read may already have been read.
+
+Earlier builds kept the pair in the macOS login keychain. An entry made there
+with no list of allowed programs can be read by any process running as you,
+which includes a session the harness starts. The product's next start moves each
+entry into its file, reads the file back, and only then deletes the entry from
+the keychain, saying in the supervisor's log what it moved; an entry it could
+not move is left where it was and tried again at the next start. `yoyo doctor`
+names any entry still in the keychain under `keychain-secrets`. Setup no longer
+writes to the keychain.
+
+You can also write the two `export` lines into a `chmod 600` file this
+project's launch sources, `~/.config/yoyo/<product id>/slack.env`, where you
+want the sink started from a terminal of your own (step 6).
 
 **The names carry the product deliberately.** A generic pair is
 indistinguishable between projects, and indistinguishable is how a sink ends up
@@ -350,14 +368,14 @@ at most one of them is right. Under these names, `yoyo doctor` can ask whether
 
 ## 6. Start the sink
 
-On macOS, the harness does this for you:
+The harness does this for you:
 
 ```sh
 yoyo slack ensure
 ```
 
 It starts a sink only if nothing is reporting for this product, reads this
-project's own keychain items into that one process, and returns either way — so
+project's own token files into that one process, and returns either way — so
 it is what an unattended pass can run every few minutes as well as what you type
 once. It prints what it did, in one of four ways: a sink already running, a sink
 it started and the pid it started as, the stored items it could not read, or
@@ -369,8 +387,8 @@ has to do something about; a project reporting nowhere is healthy and says so.
 in the configuration's [`services`](../configuration/configuration-services.md#services) section and
 [`yoyo start`](../starting-and-stopping.md) starts
 the sink with the rest of the product — the same lease-checked start as above,
-from the same keychain items — and starts it again whenever it dies, within the
-supervisor's bounds; a sink that cannot start because the items are not stored
+from the same token files — and starts it again whenever it dies, within the
+supervisor's bounds; a sink that cannot start because the tokens are not stored
 is shown as degraded by `yoyo status`, with this step's own words for what is
 missing. Typing `yoyo slack ensure` yourself is still right for a product you
 have not started, and a pass of your own may still call it: with a sink already
@@ -389,9 +407,8 @@ terminal, or the job that started it goes away, and it says what it is doing in
 `sink.log` beside that product's own sink state. `--json` is the same account
 for something that reads it rather than somebody.
 
-Underneath, that is exactly the launcher below, which is what to write where
-there is no keychain to read — or where you want the sink in front of you rather
-than behind you.
+Underneath, that is exactly the launcher below, which is what to write where you
+want the sink in front of you rather than behind you.
 
 The launcher reads this project's pair into exactly one process:
 
@@ -399,8 +416,8 @@ The launcher reads this project's pair into exactly one process:
 #!/bin/sh
 # ~/bin/yoyo-slack-<product id> — the assignments are on the exec line, so the
 # tokens exist only in the sink's environment and never in your shell's.
-SLACK_BOT_TOKEN="$(security find-generic-password -s yoyo-slack-bot.<product id> -a yoyo -w)" \
-SLACK_APP_TOKEN="$(security find-generic-password -s yoyo-slack-app.<product id> -a yoyo -w)" \
+SLACK_BOT_TOKEN="$(cat <state>/services/secrets/yoyo-slack-bot.<product id>)" \
+SLACK_APP_TOKEN="$(cat <state>/services/secrets/yoyo-slack-app.<product id>)" \
 YOYO_SLACK_SECRET_NAMESPACE=<product id> \
 exec yoyo slack "$@"
 ```
@@ -592,7 +609,7 @@ work into another project's channel while looking entirely healthy. Its agents
 still see nothing; its sink is the one that is wrong.
 
 Nothing else on your machine ever reads these secrets. `yoyo doctor` asks whether
-they are *stored*, in the form that answers without producing the value — the
-keychain is queried for the item rather than for its password — because a
+they are *stored*, in the form that answers without producing the value — each
+file is read as the sink would read it, and nothing in it is printed — because a
 diagnostic that helpfully printed a token would put it in a terminal, a
 scrollback, and whatever collects them.

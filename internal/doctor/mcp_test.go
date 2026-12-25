@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const mcpConfig = healthyConfig + `mcp:
@@ -45,13 +46,13 @@ func TestAMissingMCPCredentialNamesTheServerAndTheCommandToRun(t *testing.T) {
 	t.Parallel()
 	world := newWorld(t)
 	world.configuration = mcpConfig
-	world.runner.reply("find-generic-password -s yoyo-mcp.yoyodyne.calendar", failed("The specified item could not be found in the keychain."))
+	world.unstored = map[string]bool{"yoyo-mcp.yoyodyne.calendar": true}
 	report := world.diagnose()
 
 	for check, want := range map[string]struct{ summary, remedy string }{
 		"mcp:mail":     {"mail", "yoyo mcp login mail"},
 		"mcp:tickets":  {"tickets", "tickets.token"},
-		"mcp:calendar": {"yoyo-mcp.yoyodyne.calendar", "security add-generic-password -s yoyo-mcp.yoyodyne.calendar -a yoyo -w"},
+		"mcp:calendar": {"yoyo-mcp.yoyodyne.calendar", "cat > " + runstate.HarnessSecretFile(world.stateRoot, "yoyo-mcp.yoyodyne.calendar")},
 	} {
 		finding, ok := findingFor(report, check)
 		if !ok {

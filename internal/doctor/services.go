@@ -6,7 +6,7 @@ package doctor
 // configuration refuses what it can check from the file alone: a Slack service
 // over reporting that is off, a dashboard bound outside loopback with a
 // generated token. What it cannot check is whether the thing a service needs
-// from outside the file is there — the two Slack tokens in the keychain, the
+// from outside the file is there — the two Slack tokens in their files, the
 // dashboard's supplied token in the store the section names — and that is what
 // is asked here, one finding per service, so an operator who enabled a part
 // reads whether starting the product would start it or start it into a refusal.
@@ -71,7 +71,7 @@ func (d *diagnosis) checkServices(ctx context.Context, resolved config.Resolved)
 // the secrets check the Slack findings already make, read for a different
 // purpose — there it says whether reporting can work, here whether the product
 // can start this part — and it is asked of the same store the same way, so the
-// two findings cannot disagree about one keychain.
+// two findings cannot disagree about one file.
 func (d *diagnosis) checkSlackService(ctx context.Context, productID domain.ProductID) Finding {
 	const check = "service:slack"
 	secrets := d.checkSlackSecrets(ctx, productID)
@@ -96,7 +96,7 @@ func (d *diagnosis) checkSlackService(ctx context.Context, productID domain.Prod
 // where it says. A generated token needs nothing stored, so a loopback
 // dashboard is healthy on the strength of the file; a supplied one is looked
 // for in the store the entry names, and the query never produces the token —
-// the keychain is asked for the item and the file for its existence and mode.
+// each file is read as the dashboard reads it, and nothing it holds is printed.
 func (d *diagnosis) checkDashboardService(ctx context.Context, resolved config.Resolved, productID domain.ProductID) Finding {
 	const check = "service:dashboard"
 	entry := resolved.Config.Services.Dashboard
@@ -127,31 +127,32 @@ func (d *diagnosis) checkDashboardService(ctx context.Context, resolved config.R
 func (d *diagnosis) checkDashboardKeychainToken(ctx context.Context, resolved config.Resolved, productID domain.ProductID, address string) Finding {
 	const check = "service:dashboard"
 	secret := dashboard.TokenSecret(productID)
-	if d.env.GOOS != "darwin" {
+	root, err := d.stateRootPath()
+	if err != nil {
 		return Finding{
 			Check:   check,
 			Status:  StatusWarning,
-			Summary: "the dashboard service is on and its token is to come from the keychain, which this platform does not have",
-			Detail:  fmt.Sprintf("services.dashboard.token is %q; a file under the state root is the store this platform has", config.DashboardTokenKeychain),
-			Remedy:  fmt.Sprintf("${EDITOR:-vi} %s", shellQuote(resolved.Path)),
+			Summary: "the dashboard service is on and the state directory its token is kept under could not be found",
+			Detail:  err.Error(),
+			Remedy:  "export YOYODYNE_STATE_HOME=$HOME/.local/state/yoyodyne",
 		}
 	}
 	// The remedy is the dashboard package's own, so what this prints and what
-	// `yoyo dashboard` prints when it refuses to start for want of the item are
+	// `yoyo dashboard` prints when it refuses to start for want of the file are
 	// one command rather than two that have to be kept the same.
-	if missing := d.missingKeychainSecrets(ctx, secret); len(missing) > 0 {
+	if missing := d.missingSecrets(ctx, secret); len(missing) > 0 {
 		return Finding{
 			Check:   check,
 			Status:  StatusWarning,
-			Summary: fmt.Sprintf("the dashboard service is on and its token is not in the keychain as %s, so the dashboard refuses to start for want of it", secret),
-			Detail:  fmt.Sprintf("the dashboard at %s reads its token from an item that carries the product, so a sibling project's cannot stand in for it", address),
-			Remedy:  dashboard.KeychainStoreCommand(productID),
+			Summary: fmt.Sprintf("the dashboard service is on and its token is not stored in %s, so the dashboard refuses to start for want of it", d.secretFile(secret)),
+			Detail:  fmt.Sprintf("services.dashboard.token is %q, which this build keeps as a file in the services folder readable by its owner alone rather than in the login keychain; the dashboard at %s reads it under a name that carries the product, so a sibling project's cannot stand in for it", config.DashboardTokenKeychain, address),
+			Remedy:  dashboard.KeychainStoreCommand(root, productID),
 		}
 	}
 	return Finding{
 		Check:   check,
 		Status:  StatusOK,
-		Summary: fmt.Sprintf("the dashboard service is on, at %s, and its token is in the keychain as %s", address, secret),
+		Summary: fmt.Sprintf("the dashboard service is on, at %s, and its token is stored in %s", address, d.secretFile(secret)),
 	}
 }
 

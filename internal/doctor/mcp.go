@@ -17,9 +17,9 @@ import (
 // declares no server is reported nothing, so its diagnosis reads exactly as it
 // did before servers could be declared.
 //
-// The keychain is asked whether the item is there and never for its value, and
-// a file credential is checked by the reader that will read it, so what this
-// says is missing and what a call is refused for are one answer.
+// A credential's file is checked by the reader that will read it, and nothing
+// it holds is printed, so what this says is missing and what a call is refused
+// for are one answer.
 func (d *diagnosis) checkMCPServers(ctx context.Context, resolved config.Resolved) []Finding {
 	servers := resolved.Config.MCP.Servers
 	if len(servers) == 0 {
@@ -54,25 +54,16 @@ func (d *diagnosis) checkMCPServer(ctx context.Context, resolved config.Resolved
 	switch declared.Credential {
 	case config.MCPCredentialKeychain:
 		item := mcpcredential.KeychainItem(productID, name)
-		if d.env.GOOS != "darwin" {
+		if missing := d.missingSecrets(ctx, item); len(missing) > 0 {
 			return Finding{
 				Check:   check,
 				Status:  StatusWarning,
-				Summary: fmt.Sprintf("MCP server %s keeps its credential in the keychain, which this platform does not have, so calls to it are refused", name),
-				Detail:  fmt.Sprintf("mcp.servers.%s.credential is %q; %q, a file under the state directory, is the store this platform has", name, config.MCPCredentialKeychain, config.MCPCredentialFile),
-				Remedy:  fmt.Sprintf("${EDITOR:-vi} %s", shellQuote(resolved.Path)),
-			}
-		}
-		if missing := d.missingKeychainSecrets(ctx, item); len(missing) > 0 {
-			return Finding{
-				Check:   check,
-				Status:  StatusWarning,
-				Summary: fmt.Sprintf("MCP server %s has no credential in the keychain as %s, so calls to it are refused until a person stores it", name, item),
-				Detail:  fmt.Sprintf("the item is read under the account %s, and carries the product so a sibling project's cannot stand in for it", mcpcredential.KeychainAccount),
+				Summary: fmt.Sprintf("MCP server %s has no credential stored in %s, so calls to it are refused until a person stores it", name, d.secretFile(item)),
+				Detail:  fmt.Sprintf("mcp.servers.%s.credential is %q, which this build keeps as a file in the services folder readable by its owner alone rather than in the login keychain; its name carries the product so a sibling project's cannot stand in for it", name, config.MCPCredentialKeychain),
 				Remedy:  remedy,
 			}
 		}
-		return Finding{Check: check, Status: StatusOK, Summary: fmt.Sprintf("MCP server %s has its credential in the keychain as %s", name, item)}
+		return Finding{Check: check, Status: StatusOK, Summary: fmt.Sprintf("MCP server %s has its credential stored in %s", name, d.secretFile(item))}
 	case config.MCPCredentialFile:
 		stores := mcpcredential.Stores{StateRoot: stateRoot, Product: productID}
 		if _, err := stores.Read(ctx, name, declared); err != nil {

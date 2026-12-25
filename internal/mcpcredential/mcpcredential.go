@@ -2,8 +2,12 @@
 // live on this machine, named once and read from there
 // (docs/designs/mcp-tools-through-the-harness.md, section 1).
 //
-// A project names the store a server's credential is kept in — the keychain or
-// a file — and never a path. Every name a store uses is derived here from the
+// A project names the store a server's credential is kept in — `keychain` or
+// `file` — and never a path. Both are files readable by their owner alone:
+// `keychain` is the name earlier builds used for the login keychain, and is
+// now the credential's file in the services folder under the name its keychain
+// entry had (runstate.HarnessSecrets); `file` is the file in the product's
+// MCP directory. Every name a store uses is derived here from the
 // product and the server's name alone, so no line of configuration can point
 // the harness at another file on the machine and have it sent to a server. The
 // diagnosis that says a credential is missing and the code that reads it look
@@ -31,19 +35,21 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// KeychainAccount is the keychain account every credential is stored under,
-// the one the Slack pair and the dashboard token use.
+// KeychainAccount is the keychain account earlier builds stored every
+// credential under, the one the Slack pair and the dashboard token used.
 const KeychainAccount = "yoyo"
 
 // DirectoryName is the directory under the product's state directory that
 // holds every server's credential file and every local server's own folder.
 const DirectoryName = "mcp"
 
-// KeychainItem names one server's credential in the macOS keychain. It carries
-// the product, so a sibling project's server of the same name cannot stand in
-// for it.
+// KeychainItem names one server's credential for the `keychain` store: the
+// name its keychain entry had, and its file's name in the services folder now.
+// It carries the product, so a sibling project's server of the same name
+// cannot stand in for it.
 func KeychainItem(productID domain.ProductID, server string) string {
 	return "yoyo-mcp." + string(productID) + "." + server
 }
@@ -72,11 +78,11 @@ func ServerDirectory(stateRoot string, productID domain.ProductID, server string
 	return filepath.Join(Directory(stateRoot, productID), server)
 }
 
-// KeychainStoreCommand stores one server's credential in the keychain. `-w`
-// with no value makes the keychain prompt for it, so the credential never
-// reaches a shell history.
-func KeychainStoreCommand(productID domain.ProductID, server string) string {
-	return fmt.Sprintf("security add-generic-password -s %s -a %s -w", KeychainItem(productID, server), KeychainAccount)
+// KeychainStoreCommand stores one server's credential for the `keychain`
+// store, in its file in the services folder: the credential is pasted at the
+// terminal and ended with Control-D, so it never reaches a shell history.
+func KeychainStoreCommand(stateRoot string, productID domain.ProductID, server string) string {
+	return runstate.HarnessSecretStoreCommand(stateRoot, KeychainItem(productID, server))
 }
 
 // FileStoreCommand writes one server's credential file, readable by nobody but
@@ -101,20 +107,20 @@ func Remedy(stateRoot string, productID domain.ProductID, server string, declare
 	if declared.Credential == config.MCPCredentialFile {
 		return FileStoreCommand(File(stateRoot, productID, server))
 	}
-	return KeychainStoreCommand(productID, server)
+	return KeychainStoreCommand(stateRoot, productID, server)
 }
 
-// SecretReader produces one keychain item by name. slack.Keychain is the one
-// the harness has; a test supplies its own, because the keychain is the
-// machine's and a test must not read it.
+// SecretReader produces one stored secret by name. runstate.SecretFiles, which
+// reads its file in the services folder, is the one the harness has; a test
+// supplies its own.
 type SecretReader interface {
 	Secret(ctx context.Context, name string) (string, error)
 }
 
 // Stores is where a credential is read from.
 type Stores struct {
-	// Keychain reads an item out of the macOS keychain. It is nil on a platform
-	// that has none, and the keychain store is refused there by name.
+	// Keychain reads the secret the `keychain` store names, from its file in
+	// the services folder. Where it is nil the keychain store is refused.
 	Keychain SecretReader
 	// StateRoot is the root the credential files live under.
 	StateRoot string
@@ -150,11 +156,12 @@ func (s Stores) Read(ctx context.Context, server string, declared config.MCPServ
 func (s Stores) readKeychain(ctx context.Context, server string) (string, error) {
 	item := KeychainItem(s.Product, server)
 	if s.Keychain == nil {
-		return "", fmt.Errorf("%w: mcp server %q keeps its credential in the keychain, which this platform has not got; name the file store instead", ErrMissing, server)
+		return "", fmt.Errorf("%w: mcp server %q keeps its credential in the keychain store, which nothing here reads; name the file store instead", ErrMissing, server)
 	}
 	value, err := s.Keychain.Secret(ctx, item)
 	if err != nil {
-		return "", fmt.Errorf("%w: the keychain item %s under the account %s for mcp server %q is not there or could not be read", ErrMissing, item, KeychainAccount, server)
+		return "", fmt.Errorf("%w: mcp server %q keeps its credential in the file %s in the services folder, which could not be read (%v)",
+			ErrMissing, server, runstate.HarnessSecretFile(s.StateRoot, item), err)
 	}
 	return oneLine(server, value)
 }

@@ -3,14 +3,12 @@ package cli
 import (
 	"fmt"
 	"io"
-	"runtime"
 
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
-	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcall"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
-	"github.com/mason-bryant/yoyodyne/internal/slack"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // conversationMCP is the one MCP call path a conversation asks through
@@ -34,9 +32,7 @@ func conversationMCP(parts components, stderr io.Writer) chat.MCPCalls {
 		return nil
 	}
 	stores := mcpcredential.Stores{StateRoot: parts.stateRoot, Product: parts.config.Product.ID}
-	if runtime.GOOS == "darwin" {
-		stores.Keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
-	}
+	stores.Keychain = runstate.SecretFiles{Root: parts.stateRoot}
 	path := &mcpcall.Path{
 		Config:        parts.config,
 		Stores:        stores,

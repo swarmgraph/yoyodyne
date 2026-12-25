@@ -211,7 +211,7 @@ func TestTheRemedyIsTheLoginOrTheStoreCommand(t *testing.T) {
 		t.Errorf("Remedy() with a login = %q", got)
 	}
 	keychainOnly := config.MCPServer{URL: "https://x.example/", Credential: config.MCPCredentialKeychain}
-	if got := Remedy(root, product, "tickets", keychainOnly); got != "security add-generic-password -s yoyo-mcp.acme.tickets -a yoyo -w" {
+	if got := Remedy(root, product, "tickets", keychainOnly); got != "(umask 077 && mkdir -p /state/services/secrets && cat > /state/services/secrets/yoyo-mcp.acme.tickets)" {
 		t.Errorf("Remedy() for the keychain = %q", got)
 	}
 	if got := Remedy(root, product, "tickets", fileServer()); !strings.Contains(got, File(root, product, "tickets")) || !strings.Contains(got, "umask 077") {

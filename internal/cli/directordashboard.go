@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/machinedash"
 	"github.com/mason-bryant/yoyodyne/internal/redeploy"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
@@ -83,7 +85,8 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	keychain := directorKeychain()
+	moveDirectorKeychainSecrets(ctx, home, config.Dashboard, stdout)
+	keychain := directorKeychain(home)
 	people, problems := machinedash.ReadPeople(ctx, home, config.Dashboard, keychain, token)
 	server.BindPeople(people)
 	server.Reach(machinedash.Reaching{Reader: reader, Load: director.LoadConfig})
@@ -162,13 +165,46 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 	return 0
 }
 
-// directorKeychain is the keychain a person's own token for the one dashboard
-// is read from, nil off macOS. A variable so a test can put its own in place.
-var directorKeychain = func() machinedash.SecretReader {
+// directorLoginKeychain is the login keychain a person's own token for the one
+// dashboard is moved out of, where an earlier build kept it there; nil off
+// macOS. A variable so a test can put its own in place, or none.
+var directorLoginKeychain = func() runstate.Keychain {
 	if runtime.GOOS != "darwin" {
 		return nil
 	}
 	return slack.Keychain{Runner: execution.OSProcessRunner{}}
+}
+
+// moveDirectorKeychainSecrets moves each bound person's token an earlier build
+// kept in the login keychain into its file in the machine home's services
+// folder, as the one dashboard starts and before it reads them, and says what
+// it moved (runstate.MoveFromKeychain).
+func moveDirectorKeychainSecrets(ctx context.Context, home string, config director.DashboardConfig, stdout io.Writer) {
+	keychain := directorLoginKeychain()
+	if keychain == nil || len(config.People) == 0 {
+		return
+	}
+	secrets, err := runstate.NewHarnessSecrets(home)
+	if err != nil {
+		fmt.Fprintf(stdout, "the tokens earlier builds kept in the login keychain were not moved, because the services folder could not be found: %v\n", err)
+		return
+	}
+	names := make([]string, 0, len(config.People))
+	for name := range config.People {
+		names = append(names, machinedash.PersonSecret(name))
+	}
+	sort.Strings(names)
+	for _, line := range runstate.DescribeKeychainMoves(runstate.MoveFromKeychain(ctx, keychain, secrets, names)) {
+		fmt.Fprintln(stdout, line)
+	}
+}
+
+// directorKeychain is where a person's own token for the one dashboard is read
+// from where their entry names `keychain`: its file in the machine home's
+// services folder, where earlier builds used the login keychain
+// (runstate.HarnessSecrets). A variable so a test can put its own in place.
+var directorKeychain = func(home string) machinedash.SecretReader {
+	return runstate.SecretFiles{Root: home}
 }
 
 // followNewBuild is how a launched one dashboard moves onto a new build the
@@ -264,8 +300,8 @@ director-dashboard/token under the machine's services folder, where
 the harness launched for a role. The page asks for the token once and sends it
 in the Authorization header. The shared token reads every page and acts on
 none. A person's own token is bound by name under dashboard.people in the
-director's configuration, as `+"`token: keychain`"+` (the item
-yoyo-director-dashboard.<name> under the account yoyo) or `+"`token: file`"+`
+director's configuration, as `+"`token: keychain`"+` (the file
+services/secrets/yoyo-director-dashboard.<name> under the machine home) or `+"`token: file`"+`
 (person.<name>.token in the same folder); for now only the operator may be
 bound. It reads dashboard.people again every ten seconds while it serves, so
 a person bound later, or a token stored later, is accepted without a restart.

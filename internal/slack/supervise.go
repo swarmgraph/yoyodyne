@@ -15,7 +15,7 @@ package slack
 //     question asked here is this product's lease — the same one the sink
 //     itself takes, and one per product — so a sibling's sink is neither seen
 //     nor fought over.
-//   - It names one product's keychain items in a line that runs for every
+//   - It names one product's secrets in a line that runs for every
 //     product, so every sink it starts holds the first product's tokens. The
 //     names here come from the product being supervised and from nothing else.
 //
@@ -55,9 +55,10 @@ const (
 // one file every product on the machine appends to.
 const sinkLogFile = "sink.log"
 
-// DefaultSecretTimeout bounds asking the store for one token. The keychain
-// answers immediately or refuses; a bound is here so that a pass which runs
-// unattended cannot be the thing that waits forever.
+// DefaultSecretTimeout bounds asking the keychain for one entry, while an entry
+// an earlier build made is moved out of it. The keychain answers immediately or
+// refuses; a bound is here so that a start which runs unattended cannot be the
+// thing that waits forever.
 const DefaultSecretTimeout = 15 * time.Second
 
 // ErrSecretUnavailable is a token the store would not produce: never stored,
@@ -66,8 +67,9 @@ const DefaultSecretTimeout = 15 * time.Second
 var ErrSecretUnavailable = errors.New("the stored secret could not be read")
 
 // SecretReader produces one stored secret by name. It is an interface because
-// where the pair lives is the machine's business — a keychain here, something
-// else elsewhere — while what supervision does with them is the same either way.
+// where the pair lives is the store's business — a file in the services folder
+// (runstate.HarnessSecrets), or a test's own — while what supervision does with
+// them is the same either way.
 type SecretReader interface {
 	Secret(ctx context.Context, name string) (string, error)
 }
@@ -300,8 +302,11 @@ func WithoutSecrets(environ []string) []string {
 	return constructed
 }
 
-// Keychain reads a stored secret out of the macOS keychain, which is where a
-// macOS installation keeps this product's pair encrypted at rest.
+// Keychain reads and deletes an entry in the macOS login keychain, where
+// earlier builds kept this product's pair. Nothing reads a secret from it any
+// more: every secret is a file in the services folder (runstate.HarnessSecrets),
+// and this is what moves an entry an earlier build made into its file, as the
+// product starts (runstate.MoveFromKeychain).
 type Keychain struct {
 	Runner  execution.ProcessRunner
 	Timeout time.Duration
@@ -339,6 +344,27 @@ func (k Keychain) Secret(ctx context.Context, name string) (string, error) {
 		return "", fmt.Errorf("%w: it is stored with no value", ErrSecretUnavailable)
 	}
 	return token, nil
+}
+
+// Delete removes one entry from the keychain, once its secret is safely in its
+// file.
+func (k Keychain) Delete(ctx context.Context, name string) error {
+	timeout := k.Timeout
+	if timeout <= 0 {
+		timeout = DefaultSecretTimeout
+	}
+	result, err := k.Runner.Run(ctx, execution.Command{
+		Name:    "security",
+		Args:    []string{"delete-generic-password", "-s", name, "-a", KeychainAccount},
+		Timeout: timeout,
+	}, nil)
+	if err != nil {
+		return fmt.Errorf("the keychain could not be asked: %v", err)
+	}
+	if result.Status != execution.ProcessSucceeded {
+		return errors.New(complaint(result.Stderr))
+	}
+	return nil
 }
 
 // complaint is what the keychain said, on one line, or a stand-in where it said

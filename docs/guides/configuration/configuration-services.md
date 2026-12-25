@@ -108,7 +108,7 @@ off is refused when the file loads, naming both ways out. Whether the two tokens
 are actually stored cannot be read from the file; `yoyo doctor` asks, under
 `service:slack`, and a service enabled with its tokens missing is a warning
 carrying the command that stores them — the same command its `slack-secrets`
-finding carries, because both are one question asked of one keychain.
+finding carries, because both are one question asked of the same two files.
 
 ### Saying when the factory has stalled
 
@@ -192,11 +192,13 @@ web-security conventions made configuration:
   It is a reference and never the token: this file is committed, and a secret
   in it would be a secret in the repository. `generated` is the default and the
   loopback arrangement — a token made at each start and printed once where you
-  can read it. `keychain` and `file` are the two stores the Slack tokens already
-  use, under names that carry the product: the keychain item
-  `yoyo-dashboard.<product id>` under the account `yoyo`, or the file
-  `<state root>/services/dashboard-<product id>/dashboard.token`, in the
-  harness's services folder, which no session the harness starts can read.
+  can read it. `keychain` and `file` each name a file readable by you alone, in
+  the harness's services folder, which no session the harness starts can read,
+  under a name that carries the product: for `keychain` the file
+  `<state root>/services/secrets/yoyo-dashboard.<product id>`, beside the Slack
+  tokens and named as its login keychain entry was in earlier builds, which the
+  product's start moves it out of; for `file` the file
+  `<state root>/services/dashboard-<product id>/dashboard.token`.
   `yoyo dashboard`
   reads the one named and serves under it, printing where it was read from
   and never the value, so a stored token outlives a restart; a store that does
@@ -244,8 +246,8 @@ you trust.
 
 `yoyo doctor` reports the dashboard under `service:dashboard`: off, on with a
 generated token, or on with a supplied token that it looks for in the store the
-entry names — the keychain item by name, the file by its existence and mode —
-without ever reading the token. A supplied token that is not there is a warning
+entry names, read as the dashboard reads it, a file others can read refused —
+without ever printing the token. A supplied token that is not there is a warning
 carrying the command that stores it.
 
 It reports Node separately, under `node`, and asks about it whether or not the

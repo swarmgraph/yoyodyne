@@ -408,23 +408,37 @@ func TestTheRealPartsFollowTheServicesSection(t *testing.T) {
 	}
 }
 
-// The sink cannot be started from a keychain a machine does not have, and that
-// is the operator's to arrange rather than something to retry: the child is
-// unstartable with the same words `yoyo slack ensure` uses.
-func TestTheSinkIsUnstartableWhereThereIsNoKeychain(t *testing.T) {
+// The sink reads its tokens from their files in the services folder on every
+// platform, so a machine without the macOS keychain starts it the same way: with
+// nothing stored it is unstartable for want of the tokens, naming them, and
+// never for want of a keychain.
+func TestTheSinkReadsItsTokensFromTheirFilesWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
-	store, err := slack.NewStore(t.TempDir(), "yoyodyne")
+	stateRoot := t.TempDir()
+	store, err := slack.NewStore(stateRoot, "yoyodyne")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ensured, err := slackChild{store: store, goos: "linux"}.Ensure(context.Background())
+	child := slackChild{store: store, goos: "linux", supervisor: slack.Supervisor{
+		Store:    store,
+		Secrets:  runstate.SecretFiles{Root: stateRoot},
+		Launcher: refusingLauncher{},
+	}}
+	ensured, err := child.Ensure(context.Background())
 	if err != nil {
 		t.Fatalf("Ensure() error = %v", err)
 	}
-	if !strings.Contains(ensured.Unstartable, "macOS keychain") || !strings.Contains(ensured.Unstartable, "slack.env") {
-		t.Errorf("Unstartable = %q, want the keychain named and the environment file offered", ensured.Unstartable)
+	if strings.Contains(ensured.Unstartable, "keychain") || !strings.Contains(ensured.Unstartable, "yoyo-slack-bot.yoyodyne") || !strings.Contains(ensured.Unstartable, "services folder") {
+		t.Errorf("Unstartable = %q, want the token files named and no keychain", ensured.Unstartable)
 	}
+}
+
+// refusingLauncher fails any start, for a test that must start nothing.
+type refusingLauncher struct{}
+
+func (refusingLauncher) Launch(slack.Launch) (int, error) {
+	return 0, errors.New("nothing is started in this test")
 }
 
 // Both verbs are in the command list and the help, because they are what an
@@ -1128,5 +1142,59 @@ func TestTheSupervisorRecordsYoyoStartAsWhyItStartedAndPassesItOnToNoPart(t *tes
 	}
 	if strings.Join(p.environ, " ") != "HOME=/Users/mason PATH=/usr/bin" {
 		t.Errorf("the parts' environment = %v, want `yoyo start`'s word taken out and nothing else changed", p.environ)
+	}
+}
+
+// loginKeychain stands in for the login keychain the supervisor moves secrets
+// out of, which a test must not touch.
+type loginKeychain struct{ entries map[string]string }
+
+func (k *loginKeychain) Secret(_ context.Context, name string) (string, error) {
+	value, ok := k.entries[name]
+	if !ok {
+		return "", errors.New("The specified item could not be found in the keychain.")
+	}
+	return value, nil
+}
+
+func (k *loginKeychain) Delete(_ context.Context, name string) error {
+	delete(k.entries, name)
+	return nil
+}
+
+// The supervisor's start moves each of this product's secrets an earlier build
+// left in the login keychain into its file in the services folder, deletes the
+// entry, and says in its log what it moved, naming no value.
+func TestTheSupervisorsStartMovesTheProductsSecretsOutOfTheKeychain(t *testing.T) {
+	t.Parallel()
+
+	resolved, err := config.LoadResolved(writeConfig(t, validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	productID := resolved.Config.Product.ID
+	keychain := &loginKeychain{entries: map[string]string{
+		slack.BotSecret(productID): "xoxb-not-a-real-token",
+		"yoyo-slack-bot.sibling":   "a sibling's, which this product does not name",
+	}}
+	stateRoot := t.TempDir()
+	p := &product{resolved: resolved, stateRoot: stateRoot, keychain: keychain}
+	var logged []string
+	p.moveKeychainSecrets(context.Background(), func(format string, args ...any) {
+		logged = append(logged, fmt.Sprintf(format, args...))
+	})
+
+	value, err := runstate.SecretFiles{Root: stateRoot}.Secret(context.Background(), slack.BotSecret(productID))
+	if err != nil || value != "xoxb-not-a-real-token" {
+		t.Fatalf("the moved secret reads %q, %v", value, err)
+	}
+	if _, left := keychain.entries[slack.BotSecret(productID)]; left {
+		t.Fatal("the moved entry was left in the keychain")
+	}
+	if _, left := keychain.entries["yoyo-slack-bot.sibling"]; !left {
+		t.Fatal("a sibling product's entry was moved")
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], "moved the secret "+slack.BotSecret(productID)) || strings.Contains(logged[0], "xoxb-not-a-real-token") {
+		t.Fatalf("the supervisor said %q", logged)
 	}
 }

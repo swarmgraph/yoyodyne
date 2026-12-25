@@ -45,27 +45,33 @@ import (
 // go through, with the same credential stores as internal/cli/mcppath.go, and
 // only where the project declares a query; it reaches no launch or prompt.
 //
+// internal/harnesssecrets/harnesssecrets.go reads only the declared servers'
+// names, to name each one's credential among the secrets moved out of the
+// login keychain as the product's supervisor starts and named by `yoyo
+// doctor` while one is still there; it reaches no launch or prompt.
+//
 // A later piece that hands any of this to a launch or a prompt adds its file
 // here, which is where a reviewer sees that it does.
 var mcpReaders = map[string]bool{
-	"internal/config/document.go":      true,
-	"internal/config/mcp.go":           true,
-	"internal/config/intake.go":        true,
-	"internal/config/resolve.go":       true,
-	"internal/cli/cli.go":              true,
-	"internal/cli/mcp.go":              true,
-	"internal/cli/mcppath.go":          true,
-	"internal/cli/intakequeries.go":    true,
-	"internal/doctor/mcp.go":           true,
-	"internal/cli/chatmcp.go":          true,
-	"internal/chat/mcp.go":             true,
-	"internal/mcpcall/describe.go":     true,
-	"internal/mcpcall/command.go":      true,
-	"internal/mcpcall/mcpcall.go":      true,
-	"internal/mcpcall/path.go":         true,
-	"internal/mcpcall/remote.go":       true,
-	"internal/orchestrator/mcpask.go":  true,
-	"internal/config/reviewthreads.go": true,
+	"internal/config/document.go":               true,
+	"internal/config/mcp.go":                    true,
+	"internal/config/intake.go":                 true,
+	"internal/config/resolve.go":                true,
+	"internal/cli/cli.go":                       true,
+	"internal/cli/mcp.go":                       true,
+	"internal/cli/mcppath.go":                   true,
+	"internal/cli/intakequeries.go":             true,
+	"internal/doctor/mcp.go":                    true,
+	"internal/cli/chatmcp.go":                   true,
+	"internal/chat/mcp.go":                      true,
+	"internal/mcpcall/describe.go":              true,
+	"internal/mcpcall/command.go":               true,
+	"internal/mcpcall/mcpcall.go":               true,
+	"internal/mcpcall/path.go":                  true,
+	"internal/mcpcall/remote.go":                true,
+	"internal/orchestrator/mcpask.go":           true,
+	"internal/config/reviewthreads.go":          true,
+	"internal/harnesssecrets/harnesssecrets.go": true,
 }
 
 func TestNothingOnTheLaunchOrInstructionPathReadsTheMCPConfiguration(t *testing.T) {

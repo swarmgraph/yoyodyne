@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"runtime"
 	"strings"
 	"time"
 
@@ -29,7 +28,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/mcpcall"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
-	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
 // intakeQueriesFrom is the project's scheduled intake queries as a watching
@@ -55,9 +53,7 @@ func intakeQueriesFrom(parts components) orchestrator.ScheduleIntake {
 		return nil
 	}
 	stores := mcpcredential.Stores{StateRoot: parts.stateRoot, Product: cfg.Product.ID}
-	if runtime.GOOS == "darwin" {
-		stores.Keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
-	}
+	stores.Keychain = runstate.SecretFiles{Root: parts.stateRoot}
 	path := &mcpcall.Path{
 		Config:        cfg,
 		Stores:        stores,

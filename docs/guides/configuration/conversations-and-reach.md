@@ -446,7 +446,9 @@ agents:
   manager and a developer hold `read` tools only; a reviewer holds none. That
   table is in the harness's code, so no configuration widens it.
 - **A credential is named by its store, never by a path.** `keychain` is the
-  item `yoyo-mcp.<product id>.<server>` under the account `yoyo`; `file` is
+  file `services/secrets/yoyo-mcp.<product id>.<server>` in the state
+  directory's services folder, named as its login keychain entry was in earlier
+  builds; `file` is
   `<server>.token` in the `mcp` folder of the product's state directory,
   readable by your user alone. Nothing else is read: a link at that path, or a
   file other users can read, is refused. A server the harness starts is handed

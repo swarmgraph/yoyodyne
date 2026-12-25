@@ -91,7 +91,7 @@ token: 9f2c41ab7e05…
 the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
 a restarted dashboard prints a new one; stop with ctrl-c
 it is also in …/services/dashboard-yoyodyne/token while this dashboard runs, and `yoyo dashboard token` prints it
-mason approves, declines, and asks from the page with their own token, read from the keychain item yoyo-dashboard.yoyodyne.mason under the account yoyo and not printed
+mason approves, declines, and asks from the page with their own token, read from the file …/services/secrets/yoyo-dashboard.yoyodyne.mason and not printed
 who it accepts is read again every 10s, so a person bound or a token stored, changed, or removed is applied without a restart
 ```
 
@@ -105,15 +105,16 @@ and refuses every approve, decline, and ask.
 
 **A configured token outlives a restart.** Set `services.dashboard.token` to
 `keychain` or `file` and the command reads the token from the store the
-setting names — the keychain item `yoyo-dashboard.<product id>` under the
-account `yoyo`, or the file `<state root>/services/dashboard-<product id>/dashboard.token`
-— and serves under it, so a restart serves under the same token and nobody is
+setting names — for `keychain` the file
+`<state root>/services/secrets/yoyo-dashboard.<product id>`, named as its login
+keychain entry was in earlier builds, and for `file` the file
+`<state root>/services/dashboard-<product id>/dashboard.token` — and serves under it, so a restart serves under the same token and nobody is
 handed a fresh one to paste. It prints where the token was read from and never
 the value:
 
 ```text
 dashboard for yoyodyne serving at http://127.0.0.1:8765/
-the token was read from the keychain item yoyo-dashboard.yoyodyne under the account yoyo, as services.dashboard.token names, and is not printed
+the token was read from the file …/services/secrets/yoyo-dashboard.yoyodyne, as services.dashboard.token names, and is not printed
 the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
 it outlives a restart: a restarted dashboard reads the same one; stop with ctrl-c
 ```
@@ -121,12 +122,13 @@ it outlives a restart: a restarted dashboard reads the same one; stop with ctrl-
 A store that does not hold the token refuses to start, before anything is
 bound, with the command that stores it — the same one
 [`yoyo doctor`](setting-up.md#checking-the-installation) prints under `service:dashboard`:
-`security add-generic-password -s yoyo-dashboard.<product id> -a yoyo -w` for
-the keychain, which prompts for the token so it never reaches a shell history,
-and `(umask 077 && mkdir -p …) && (umask 077 && openssl rand -hex 32 > …/dashboard.token)` for
-the file. A stored token is accepted from the bearer header alone, exactly as a
-generated one is. The keychain is macOS's; on another platform the `keychain`
-source refuses by name and says the file is the store that platform has.
+`(umask 077 && mkdir -p …/services/secrets && cat > …/yoyo-dashboard.<product id>)`
+for `keychain`, where you paste the token and press Control-D, and
+`(umask 077 && mkdir -p …) && (umask 077 && openssl rand -hex 32 > …/dashboard.token)` for
+`file`. A file others can read is refused. A stored token is accepted from the
+bearer header alone, exactly as a generated one is. Both sources work on every
+platform; a token earlier builds kept in the login keychain is moved into its
+file by the product's next start.
 
 Open the URL, paste the token into the page, and the page shows where the
 harness stands and asks again every ten seconds. Between those readings the
@@ -638,7 +640,7 @@ page whatever the setting says, and says so as it starts.
 
 Under `machine` the dashboard the supervisor starts neither reads nor needs
 the token `services.dashboard.token` names: it has no page of its own and
-publishes no shared token, so a keychain item or token file that is empty or
+publishes no shared token, so a token file that is empty or
 missing does not stop it starting, and `yoyo doctor` does not ask for one.
 Under `own` and `both` the stored token is read and required as always.
 
@@ -812,8 +814,8 @@ replaces whole who it accepts:
 - **the people bound under `operators`** — an entry with a `dashboard_token`
   added, taken out, or given other grants;
 - **each one's own token** — the file `dashboard.<name>.token` in the
-  dashboard's folder in the services folder, or the keychain item
-  `yoyo-dashboard.<product id>.<name>`, appearing, changing, or removed;
+  dashboard's folder in the services folder, or the file
+  `services/secrets/yoyo-dashboard.<product id>.<name>`, appearing, changing, or removed;
 - **its own shared token**, where `services.dashboard.token` is `keychain` or
   `file`, changing or removed in that store;
 - **`services.dashboard.allowed_hosts`**, for the product's dashboard.
@@ -827,7 +829,7 @@ with a fresh token, readable and writable by the user the harness runs as alone,
 and says in its log where it is, so a token file taken out comes back holding a
 new token and the old one is refused. A file that is there is never replaced or
 rotated. A token that cannot be read is not accepted until it can be: a person
-whose keychain item is missing is left unbound, and a shared token taken out of its
+whose `keychain` token file is missing is left unbound, and a shared token taken out of its
 store is refused until it is stored again, with a person's own token still
 reading and acting. None of this restarts the dashboard, so a generated shared
 token a tab holds goes on working throughout. A configuration that does not

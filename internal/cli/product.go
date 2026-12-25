@@ -24,7 +24,8 @@ package cli
 // provider cannot be reached or is not logged in, and re-executes itself into
 // a build deployed over it. What the supervisor holds is exactly what it needs and
 // no more: it never has a Slack token, because the sink's launch reads the
-// pair out of the keychain into the sink's own environment and nowhere else,
+// pair out of its files in the services folder into the sink's own
+// environment and nowhere else,
 // and every other child is started with the Slack variables taken out.
 
 import (
@@ -48,6 +49,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/forgecheck"
+	"github.com/mason-bryant/yoyodyne/internal/harnesssecrets"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/maincheck"
@@ -106,7 +108,11 @@ type product struct {
 	// into a deployed build, and revision the build it was made from. Both are
 	// nil in a product assembled by a test, which re-executes nothing and reads
 	// the build this test binary carries.
-	running  func() (*redeploy.Binary, error)
+	running func() (*redeploy.Binary, error)
+	// keychain is the login keychain the secrets earlier builds kept there are
+	// moved out of as the supervisor starts (moveKeychainSecrets). It is nil off
+	// macOS and in a product assembled by a test, which moves nothing.
+	keychain runstate.Keychain
 	revision func() string
 	// agent is this product's launch agent on a machine with launchd, and nil
 	// elsewhere and in a product assembled by a test.
@@ -211,6 +217,7 @@ func openProduct(configPath string) (*product, error) {
 		running: redeploy.Running,
 	}
 	if runtime.GOOS == "darwin" {
+		p.keychain = slack.Keychain{Runner: execution.OSProcessRunner{}}
 		p.agent = launchd.AgentFor(resolved.Config.Product.ID, launchd.Controller{Runner: execution.OSProcessRunner{}, UserHomeDir: os.UserHomeDir, Getuid: os.Getuid})
 		// The certificate store failure is a macOS one.
 		p.reachForge = reachGitHub
@@ -453,6 +460,28 @@ func (p *product) reportStart(stdout, stderr io.Writer, jsonOutput bool, report 
 	return 0
 }
 
+// moveKeychainSecrets moves each secret an earlier build kept in the login
+// keychain into its file in the services folder, reads it back, and only then
+// deletes the keychain entry (docs/decisions/harness-secrets-out-of-the-keychain.md,
+// point 2). It runs as the supervisor starts, outside any session, so it runs
+// again on every start and every build the supervisor takes up; an entry that
+// could not be moved is left in the keychain and tried again then. Each entry
+// it found is said in the log, by name and file and never by value.
+func (p *product) moveKeychainSecrets(ctx context.Context, log func(string, ...any)) {
+	if p.keychain == nil {
+		return
+	}
+	secrets, err := runstate.NewHarnessSecrets(p.stateRoot)
+	if err != nil {
+		log("the secrets earlier builds kept in the login keychain were not moved, because the services folder could not be found: %v", err)
+		return
+	}
+	moves := runstate.MoveFromKeychain(ctx, p.keychain, secrets, harnesssecrets.Names(p.resolved.Config))
+	for _, line := range runstate.DescribeKeychainMoves(moves) {
+		log("%s", line)
+	}
+}
+
 // supervise is the foreground form: this process is the supervisor, until it
 // is asked to stop. It is what `yoyo start` detaches, and what the launch agent
 // runs.
@@ -481,6 +510,9 @@ func (p *product) supervise(ctx context.Context, stdout, stderr io.Writer) int {
 	if err := writeConfigReaderAt(p.resolved, runstate.ConfigReaderSupervisor, p.stateRoot, nil); err != nil {
 		fmt.Fprintf(stderr, "the supervisor could not record which configuration keys its build reads: %v\n", err)
 	}
+	// Before any part starts, so the parts read their secrets from the files
+	// this moves them into.
+	p.moveKeychainSecrets(ctx, log)
 	hold, err := p.restartHold()
 	if err != nil {
 		fmt.Fprintf(stderr, "start failed: %v\n", err)
@@ -1241,7 +1273,7 @@ func (p *product) realChildren() ([]supervise.Child, []supervise.NotYet, []confi
 				goos:          p.goos,
 				supervisor: slack.Supervisor{
 					Store:    store,
-					Secrets:  slack.Keychain{Runner: execution.OSProcessRunner{}},
+					Secrets:  runstate.SecretFiles{Root: p.stateRoot},
 					Launcher: p.launcher,
 					Program:  p.program,
 					Config:   p.resolved.Path,
@@ -1327,13 +1359,6 @@ func (slackChild) Name() config.ServiceName { return config.ServiceSlack }
 func (c slackChild) Running(context.Context) (bool, error) { return c.store.Running() }
 
 func (c slackChild) Ensure(ctx context.Context) (supervise.Ensured, error) {
-	if c.goos != "darwin" {
-		// The keychain is macOS's, as `yoyo slack ensure` says in the same
-		// words; a machine without it has the sink started from its
-		// environment file, which is nothing the supervisor can do for it.
-		return supervise.Ensured{Unstartable: fmt.Sprintf("its tokens are read from the macOS keychain and this machine is %s; start the sink from the environment file instead: (set -a; . ~/.config/yoyo/%s/slack.env; %s=%s exec yoyo slack)",
-			c.goos, c.store.Product(), slack.SecretNamespaceVariable, c.store.Product())}, nil
-	}
 	supervision, err := c.supervisor.Ensure(ctx)
 	if err != nil {
 		return supervise.Ensured{}, err
@@ -1344,7 +1369,7 @@ func (c slackChild) Ensure(ctx context.Context) (supervise.Ensured, error) {
 	case slack.OutcomeRunning:
 		return supervise.Ensured{PID: c.presencePID()}, nil
 	case slack.OutcomeSecretsUnavailable:
-		return supervise.Ensured{Unstartable: fmt.Sprintf("the keychain would not produce its tokens, %s: %s; `yoyo doctor` says what to store and the command that stores it",
+		return supervise.Ensured{Unstartable: fmt.Sprintf("its token files in the services folder would not produce its tokens, %s: %s; `yoyo doctor` says what to store and the command that stores it",
 			strings.Join(supervision.Secrets, " and "), supervision.Detail)}, nil
 	case slack.OutcomeReportingOff:
 		return supervise.Ensured{Unstartable: "reporting is off: " + supervision.Detail}, nil
