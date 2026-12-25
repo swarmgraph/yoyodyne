@@ -18,14 +18,18 @@ import (
 func TestEachChecksTemporaryFolderIsRemovedHoweverTheCheckEnds(t *testing.T) {
 	t.Parallel()
 
+	// The passing and failing checks get a limit no busy machine reaches. The
+	// one stopped at its limit sleeps far past a limit that still leaves its
+	// setup many seconds, so it ends at the limit however loaded the machine.
 	for _, tc := range []struct {
 		name    string
 		command string
+		limit   time.Duration
 		status  execution.ProcessStatus
 	}{
-		{name: "passed", command: "exit 0", status: execution.ProcessSucceeded},
-		{name: "failed", command: "exit 3", status: execution.ProcessFailed},
-		{name: "time limit", command: "sleep 30", status: execution.ProcessTimedOut},
+		{name: "passed", command: "exit 0", limit: time.Minute, status: execution.ProcessSucceeded},
+		{name: "failed", command: "exit 3", limit: time.Minute, status: execution.ProcessFailed},
+		{name: "time limit", command: "sleep 600", limit: 10 * time.Second, status: execution.ProcessTimedOut},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -34,7 +38,7 @@ func TestEachChecksTemporaryFolderIsRemovedHoweverTheCheckEnds(t *testing.T) {
 			// The check writes into its folder, and under a folder of its own
 			// there, before it ends, as a build tool does.
 			command := `printf '%s' "$TMPDIR" > '` + said + `' && mkdir "$TMPDIR/go-build1" && : > "$TMPDIR/go-build1/a" && ` + tc.command
-			results, _, err := (Runner{Process: execution.OSProcessRunner{}, Timeout: time.Second, TemporaryRoot: temporary}).Run(
+			results, _, err := (Runner{Process: execution.OSProcessRunner{}, Timeout: tc.limit, TemporaryRoot: temporary}).Run(
 				context.Background(),
 				Request{RunID: "run-0123456789abcdef0123456789abcdef", Directory: t.TempDir(), Commands: []string{command}},
 				nil,
