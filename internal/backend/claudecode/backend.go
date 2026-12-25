@@ -72,7 +72,9 @@ const defaultIdleTimeout = 5 * time.Minute
 const defaultAfterReplyTimeout = 5 * time.Minute
 
 // developerSettings is what a developer run is given beyond its tools: the
-// OS-level sandbox that confines Bash, and the guard that stands in front of it.
+// OS-level sandbox that confines Bash. The guard that stands in front of Bash
+// is added for each run (notesGuardHook), because its command names this
+// process's own executable.
 //
 // The guard is here rather than only in the repository's own agent settings
 // because this is the settings source the harness owns. A developer run has
@@ -80,10 +82,7 @@ const defaultAfterReplyTimeout = 5 * time.Minute
 // routine path to `bd update <id> --notes`, which replaces an item's notes and
 // takes the goal recorded in them with it, and to `bd update <id> --status`
 // with no note saying what moved the status; `yoyo goals guard` reads the
-// command and refuses both. It rests on `yoyo` being on the PATH of the run, which
-// is where the harness itself was invoked from -- and where it is not, Claude
-// Code reports the hook as failed and runs the command, which is the behaviour
-// there was before this. The guard can therefore be missing, but not wrong.
+// command and refuses both.
 //
 // The sandbox's one network grant is `sandbox.network.allowLocalBinding`, so a
 // test that starts a server on 127.0.0.1 runs in a developer's own `make test`
@@ -96,8 +95,46 @@ const defaultAfterReplyTimeout = 5 * time.Minute
 // the repository's own settings, which these outrank, cannot turn that off. docs/guides/configuration/check-environment.md says what each
 // provider's developer sandbox permits on the network.
 const developerSettings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,` +
-	`"network":{"allowLocalBinding":true,"allowAllUnixSockets":false}},` +
-	`"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"yoyo goals guard"}]}]}}`
+	`"network":{"allowLocalBinding":true,"allowAllUnixSockets":false}}}`
+
+// notesGuardExecutable is the program the notes guard's hook runs: this
+// process's own executable, as for the reading guard (readGuardExecutable), so
+// the guard is the harness's own code and does not rest on a `yoyo` being on
+// the run's PATH, which a scheduler started by launchd may not have.
+var notesGuardExecutable = os.Executable
+
+// notesGuardRefusal is what a developer's session is told when the guard
+// could not run at all, such as when the executable that launched it has
+// since been removed.
+const notesGuardRefusal = "This command was refused because the notes guard could not run: the yoyo that started this run could not be run to check it. " +
+	"Every shell command is refused until the guard runs, because it is what stops a command that would destroy a work item's notes."
+
+// notesGuardCommand is the hook command that runs the notes guard. The guard
+// answers an allowed command with nothing and exit status 0, and a refused one
+// with a deny decision and exit status 0; any other exit -- a missing
+// executable, a crash -- is turned into a refusal with exit status 2 and the
+// reason on stderr, which Claude Code shows the session, rather than the
+// failed hook Claude Code would otherwise report and then run the command.
+func notesGuardCommand() (string, error) {
+	executable, err := notesGuardExecutable()
+	if err != nil {
+		return "", fmt.Errorf("find the executable that guards a developer's shell: %w", err)
+	}
+	return shellQuote(executable) + " goals guard || { echo " + shellQuote(notesGuardRefusal) + " >&2; exit 2; }", nil
+}
+
+// withNotesGuard is settings with the notes guard in front of Bash.
+func withNotesGuard(settings map[string]any) error {
+	command, err := notesGuardCommand()
+	if err != nil {
+		return err
+	}
+	settings["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
+		"matcher": guardMatcher,
+		"hooks":   []any{map[string]any{"type": "command", "command": command}},
+	}}}
+	return nil
+}
 
 // developerSettingsFor is developerSettings for one run: the shared build
 // cache and its own scratch folder granted for writing, and the harness's
@@ -131,7 +168,7 @@ const developerSettings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"
 // therefore pointed at a folder inside its scratch folder for those
 // (execution.PrepareScratchTemporary), which adds no write path.
 func developerSettingsFor(writable []string, services string) (string, error) {
-	return withSandboxFolders(developerSettings, writable, services)
+	return withSandboxFolders(developerSettings, writable, services, withNotesGuard)
 }
 
 // withBuildCache is environment with GOCACHE naming the cache a developer was
@@ -193,7 +230,7 @@ func reopensServices(directory string) error {
 
 // withSandboxFolders is settings with writable as the sandbox's added write
 // grants and refused as a folder no tool may read.
-func withSandboxFolders(settings string, writable []string, refused string) (string, error) {
+func withSandboxFolders(settings string, writable []string, refused string, also ...func(map[string]any) error) (string, error) {
 	decoded := map[string]any{}
 	if err := json.Unmarshal([]byte(settings), &decoded); err != nil {
 		return "", fmt.Errorf("decode the settings a developer is given: %w", err)
@@ -204,6 +241,11 @@ func withSandboxFolders(settings string, writable []string, refused string) (str
 	}
 	sandbox["filesystem"] = map[string]any{"allowWrite": writable, "denyRead": []string{refused}}
 	decoded["permissions"] = map[string]any{"deny": readDenyRules(refused)}
+	for _, add := range also {
+		if err := add(decoded); err != nil {
+			return "", err
+		}
+	}
 	encoded, err := json.Marshal(decoded)
 	if err != nil {
 		return "", fmt.Errorf("encode the settings a developer is given: %w", err)

@@ -10,7 +10,10 @@
 #
 #   1. this checkout's own bin/yoyo, the one `make build` writes, because it is
 #      the build that matches the rules this checkout's sessions work under;
-#   2. otherwise the first yoyo on the PATH.
+#   2. where this checkout is a linked worktree, the primary checkout's
+#      bin/yoyo, because a worktree the harness has just cut has no build of its
+#      own and a developer run's PATH may hold no yoyo at all;
+#   3. otherwise the first yoyo on the PATH.
 #
 # A yoyo it finds that cannot run the guard - one built before `goals guard`
 # existed, or one that fails - is passed over for the next. When none of them
@@ -29,6 +32,20 @@ payload=$(cat)
 
 checkout=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P)
 own="$checkout/bin/yoyo"
+
+# primary is the checkout this one is a linked worktree of, found from the Git
+# directory every worktree shares, or empty where this is that checkout itself,
+# where it shares none, or where Git cannot say.
+primary=
+common=$(git -C "$checkout" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+case "$common" in
+*/.git)
+	primary=$(cd "${common%/.git}" 2>/dev/null && pwd -P)
+	if [ "$primary" = "$checkout" ]; then primary=; fi
+	;;
+esac
+shared=
+if [ -n "$primary" ]; then shared="$primary/bin/yoyo"; fi
 
 errors=$(mktemp "${TMPDIR:-/tmp}/goals-guard-hook.XXXXXX" 2>/dev/null) || errors=
 trap 'if [ -n "$errors" ]; then rm -f "$errors"; fi' EXIT
@@ -90,17 +107,28 @@ try() {
 if [ -x "$own" ]; then
 	try "$own"
 fi
+if [ -n "$shared" ] && [ -x "$shared" ]; then
+	try "$shared"
+fi
 on_path=$(command -v yoyo 2>/dev/null)
 case "$on_path" in
-/*) if [ "$on_path" != "$own" ]; then try "$on_path"; fi ;;
+/*) if [ "$on_path" != "$own" ] && [ "$on_path" != "$shared" ]; then try "$on_path"; fi ;;
 *) on_path= ;;
 esac
 
 if [ -z "$tried" ]; then
-	findings=" No yoyo was found: there is none at $own, and none on the PATH."
+	if [ -n "$shared" ]; then
+		findings=" No yoyo was found: there is none at $own, none at $shared in the checkout this worktree belongs to, and none on the PATH."
+	else
+		findings=" No yoyo was found: there is none at $own, and none on the PATH."
+	fi
 fi
 
-remedy="To fix it, run \`make build\` in $checkout from a terminal outside this session, so this checkout's own yoyo at $own is the one used."
+if [ -n "$shared" ]; then
+	remedy="To fix it, run \`make build\` in $primary from a terminal outside this session, so the yoyo at $shared is the one used, or run it in $checkout to give this worktree a yoyo of its own."
+else
+	remedy="To fix it, run \`make build\` in $checkout from a terminal outside this session, so this checkout's own yoyo at $own is the one used."
+fi
 if [ -n "$on_path" ] && [ "$on_path" != "$own" ]; then
 	remedy="$remedy If a yoyo on the PATH is too old, you can instead remove or rename it, or install a newer one in its place."
 fi
