@@ -115,9 +115,17 @@ func TestLaunchHelperProcess(t *testing.T) {
 	os.Exit(1)
 }
 
+// crashHere kills this process the way a crash would. On macOS the kernel can
+// finish a SIGKILL a process sent itself a moment after kill returns, so the
+// wait for it sleeps rather than blocking forever: a goroutine blocked with no
+// timer pending is what Go's runtime reports as "all goroutines are asleep -
+// deadlock!", exiting 2 before the signal lands, and the test then sees an
+// exit where it expects a kill. Each wake sends the signal again.
 func crashHere() {
-	_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
-	select {}
+	for {
+		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func helperLaunch(store *Store, config launchConfig) int {
