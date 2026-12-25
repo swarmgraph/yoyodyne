@@ -140,3 +140,29 @@ func TestARunWithNoProcessAndNoWaitIsStillSaidToHaveNone(t *testing.T) {
 		t.Fatalf("rendered:\n%s\nwant the run with no phase said as not yet started", rendered)
 	}
 }
+
+// Every developer slot is taken by runs being worked on, and three approved
+// changes wait in the merge queue. The running line says the three apart from
+// the slots, as holding none, so a full machine is not read as the queue; with
+// nothing running it still says them.
+func TestTheRunningLineSaysTheApprovedChangesInTheMergeQueueApartFromTheSlots(t *testing.T) {
+	t.Parallel()
+	standing := ReadStanding(context.Background(), busyMoment())
+	standing.MergeQueues = []MergeQueueStanding{{TargetBranch: "main", Open: 2}, {TargetBranch: "release", Open: 1}}
+
+	const figure = "3 of 3 developer slots taken: 2 developing, 1 in its checks; 1 document publication; 3 approved changes waiting in the merge queue, holding no developer slot"
+	if said := standing.RunningFigure(); said != figure {
+		t.Fatalf("running figure = %q, want %q", said, figure)
+	}
+	if rendered := standing.Render(); !strings.Contains(rendered, "Running ("+figure+"):\n") {
+		t.Fatalf("rendered:\n%s\nwant the running line to say the queued changes", rendered)
+	}
+
+	quiet := Standing{MergeQueues: []MergeQueueStanding{{TargetBranch: "main", Open: 1}}}
+	if rendered := quiet.Render(); !strings.Contains(rendered, "Running: nothing; 1 approved change waiting in the merge queue, holding no developer slot\n") {
+		t.Fatalf("rendered:\n%s\nwant the idle running line to say the queued change", rendered)
+	}
+	if said := (Standing{}).RunningFigure(); strings.Contains(said, "merge queue") {
+		t.Fatalf("running figure with no queue = %q, want nothing said of a queue", said)
+	}
+}

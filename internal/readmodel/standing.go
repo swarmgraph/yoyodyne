@@ -1796,6 +1796,11 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	Step(ctx, "reading the merge queues")
 	standing.MergeQueues, standing.MergeQueuesProblem = ReadMergeQueuesAt(sources.MergeQueues, now, sources.MergeQueueStepOverdueAfter)
 	sayReturnedWaits(standing.MergeQueues, sources.Runs)
+	// The running figure says the approved changes waiting in the queues beside
+	// the runs being worked on, so it is said again now the queues are read.
+	if runningProblem == "" {
+		standing.RunningSays = standing.RunningFigure()
+	}
 	standing.LandingHolds, standing.LandingHoldsProblem = ReadLandingHolds(sources.LandingHolds, sources.now())
 	Step(ctx, "reading the named epics")
 	standing.Epics = readEpics(ctx, sources, standing, slices.Concat(needs, Gated(queue)), needsProblem, listed, listedErr)

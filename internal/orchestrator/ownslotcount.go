@@ -230,6 +230,41 @@ func runsTheRecordsFree(runs ScheduleRuns, counted map[string]runstate.State, mi
 	return freed
 }
 
+// slotsLeftDuringPull is the counted entries whose run held a developer slot by
+// the record the pull read at its top, and whose record, read again as the pull
+// is about to conclude every slot is taken, is the same run holding none, each
+// with why in words a person reads.
+//
+// Everything above corrects the count from the records read at the top of a
+// pull. A pull can take minutes — decisions carried out, continuations taken
+// up, a slow tracker — and a run that ends in that time, above all one whose
+// approved change the merge queue has just admitted, holds no slot by its own
+// record while the pull still counts it. A watching session whose every slot
+// is its own then waits on one of its runs to end or on the poll, and the run
+// that left its slot cannot end any sooner: its process goes on writing the
+// queue's note on its item and pricing what it spent. So the slot stood empty
+// with ready work waiting until the next pull. This is the one rule
+// (runstate.State.HoldsDeveloperSlot), asked of the same run again; a start
+// still taking up a paused run is left out, because the record it was counted
+// under never held a slot, so its slot is still kept for it.
+func slotsLeftDuringPull(counted map[string]runstate.State, history ScheduleRunHistory) map[string]string {
+	freed := map[string]string{}
+	if history == nil {
+		return freed
+	}
+	for id, state := range counted {
+		if state.RunID == "" || !state.HoldsDeveloperSlot() {
+			continue
+		}
+		latest, err := history.Latest(id)
+		if err != nil || latest.RunID != state.RunID || latest.HoldsDeveloperSlot() {
+			continue
+		}
+		freed[id] = holdsNoSlotBecause(latest)
+	}
+	return freed
+}
+
 // sayRunCountCorrected writes, once for each run, that the pull had counted a
 // developer slot for a run its own record says holds none, and that it now goes
 // by the record. said is the runs already said, kept for the session.
