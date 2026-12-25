@@ -566,8 +566,14 @@ history folder sit outside it. It checks that:
 - no code file is covered by two part descriptions, read by the most specific
   entry: a part naming the file, or a pattern matching it, takes it from a part
   naming its folder, so only two equally specific entries break the rule;
-- nothing under `docs/history` was edited or deleted, by any commit since the
-  one that created the folder or uncommitted in the checkout;
+- every file ever added under `docs/history` still holds what the commit that
+  added it put there, and has no uncommitted change. The adding commit is read
+  along the target branch's line of landings, so the landing that added a file
+  is its adding commit, and the check judges what the folder holds rather than
+  each commit: an edit later put back exactly passes. A file the change in hand
+  adds, one that the commit it starts from (its merge base with `origin/HEAD`,
+  `origin/main` or `main`) does not hold, is not judged, so a run may finish its own file
+  over several commits;
 - each `Part of` line matches its chain of parents.
 
 That every link outside `docs/history` resolves is the link check's, which
@@ -584,10 +590,11 @@ tests and testdata folders), a `Part of` line that no longer matches, which
 the harness mends, and a parent missing its link down to a child, because a new
 document and that link land separately and whichever lands first would
 otherwise fail. The history rule fails from the start. A checkout made
-without its whole history that lacks the commit creating `docs/history`, as a
-CI checkout usually is, says it could not tell whether a commit edited a file
-there and checks only what is uncommitted; the merge queue's checks run with the
-whole history, so they hold the rule on every landing.
+without its whole history, as a CI checkout usually is, lacks the commit that
+added some files; for each of those it says it could not tell whether the file
+was edited and passes over it, and it still checks what is uncommitted. The
+merge queue's checks run with the whole history, so they hold the rule on every
+landing.
 
 `yoyo artifact check` runs the same check for any project, in any language,
 since it needs only the documents and Git. It fails on what `make test` fails

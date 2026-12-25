@@ -346,16 +346,19 @@ func Check(tree Tree, tracked []string, history History) Report {
 	report.Findings = append(report.Findings, twice...)
 	report.Uncovered = uncovered
 	for _, edit := range history.Edits {
-		where := "uncommitted in the checkout"
-		if edit.Commit != "" {
-			where = "by commit " + edit.Commit
-		}
-		verb := "changed"
-		if edit.Change == "D" {
-			verb = "deleted"
+		var what string
+		switch {
+		case edit.Commit == "" && edit.Change == "D":
+			what = "it is deleted, uncommitted in the checkout"
+		case edit.Commit == "":
+			what = "it is changed, uncommitted in the checkout"
+		case edit.Change == "D":
+			what = "it is gone; commit " + edit.Commit + " added it"
+		default:
+			what = "it no longer holds what commit " + edit.Commit + ", which added it, put there"
 		}
 		report.Findings = append(report.Findings, Finding{Rule: RuleHistory, Path: edit.Path,
-			Detail: fmt.Sprintf("it was %s %s; a file in the history folder is never edited or deleted, and a correction is a new file naming the one it corrects", verb, where)})
+			Detail: what + "; a file in the history folder is never edited or deleted, and a correction is a new file naming the one it corrects"})
 	}
 	return report
 }
