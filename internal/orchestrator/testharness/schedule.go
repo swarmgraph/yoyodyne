@@ -746,6 +746,8 @@ type RecordedTransition struct {
 	Pass *runstate.WatchPass
 	// EmptySlots is the account of empty developer slots a note carries.
 	EmptySlots *runstate.EmptySlots
+	// Clearing is the count of old reasons to clear a note carries.
+	Clearing *runstate.ClearingReasons
 }
 
 func (r *RecordedSessions) Record(transition orchestrator.SessionState) error {
@@ -770,6 +772,7 @@ func (r *RecordedSessions) Record(transition orchestrator.SessionState) error {
 		Draining:       transition.Draining,
 		Pass:           transition.RecurringPass,
 		EmptySlots:     transition.EmptySlots,
+		Clearing:       transition.ClearingReasons,
 	})
 	return nil
 }

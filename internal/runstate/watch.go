@@ -459,6 +459,12 @@ type WatchTransition struct {
 	// its last line said, and the account is about its slots rather than its
 	// state. It is written as a watching entry for the same reason too.
 	EmptySlots *EmptySlots `json:"empty_slots,omitempty"`
+	// ClearingReasons is the session's count of old reasons for not starting an
+	// item it still has to take off the items carrying them, written when the
+	// count changes and once more, at zero, when the last is cleared. It is a
+	// note rather than a transition, for the reason a dispatch wait is, and is
+	// written as a watching entry for the same reason too.
+	ClearingReasons *ClearingReasons `json:"clearing_reasons,omitempty"`
 
 	// Draining marks a session that has found a build deployed over it and is
 	// waiting out the runs it hosts before it restarts — bounded, so that the wait
@@ -500,7 +506,43 @@ func (t WatchTransition) RetryingRead() bool {
 // the session's latest word would report a session idle over an empty queue as
 // one still choosing, for as long as nothing else it did was news.
 func (t WatchTransition) Note() bool {
-	return t.DispatchWait != nil || t.WorktreeCrossing != nil || t.RecurringPass != nil || t.EmptySlots != nil
+	return t.DispatchWait != nil || t.WorktreeCrossing != nil || t.RecurringPass != nil || t.EmptySlots != nil || t.ClearingReasons != nil
+}
+
+// ClearingReasons is how many items still carry a reason for not starting
+// that no longer holds, which the watch session takes off a few at a time once
+// each pull has filled its free developer slots: when the named epics stop
+// limiting work, or many items join one, every item that carried "outside the
+// named epics" has its reason cleared, and each is a tracker read and a write.
+// Left at zero is the clearing finished.
+type ClearingReasons struct {
+	Left int       `json:"left"`
+	At   time.Time `json:"at"`
+	// Since is when the session began the clearing this count belongs to.
+	Since time.Time `json:"since"`
+}
+
+// Says is the clearing in plain words, with how many are left.
+func (c ClearingReasons) Says() string {
+	if c.Left == 0 {
+		return "has finished clearing old reasons for not starting items that no longer hold"
+	}
+	noun := "items still carry"
+	if c.Left == 1 {
+		noun = "item still carries"
+	}
+	return fmt.Sprintf("is clearing old reasons for not starting items that no longer hold, a few each time it looks for work and only after it has filled its free developer slots: %d %s one", c.Left, noun)
+}
+
+func (c ClearingReasons) validate() error {
+	var problems []error
+	if c.Left < 0 {
+		problems = append(problems, fmt.Errorf("a count of old reasons to clear cannot be %d", c.Left))
+	}
+	if c.At.IsZero() {
+		problems = append(problems, errors.New("a count of old reasons to clear records when it was written"))
+	}
+	return errors.Join(problems...)
 }
 
 // WatchPass is one recurring pass a watch session has begun: which task or
@@ -1082,6 +1124,19 @@ func (t WatchTransition) Validate() error {
 			problems = append(problems, errors.New("an entry carries an account of empty slots beside another note, and a note is one thing"))
 		}
 		if err := t.EmptySlots.validate(); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	// A count of old reasons to clear is written only as a watching entry, and is
+	// one note on its own, for the reasons the four above are.
+	if t.ClearingReasons != nil {
+		if t.State != WatchWatching {
+			problems = append(problems, fmt.Errorf("a %s entry cannot carry a count of old reasons to clear, which is written only as a watching one", t.State))
+		}
+		if t.DispatchWait != nil || t.WorktreeCrossing != nil || t.RecurringPass != nil || t.EmptySlots != nil {
+			problems = append(problems, errors.New("an entry carries a count of old reasons to clear beside another note, and a note is one thing"))
+		}
+		if err := t.ClearingReasons.validate(); err != nil {
 			problems = append(problems, err)
 		}
 	}
