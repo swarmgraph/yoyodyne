@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 053e0fee0a59809d7410bafd290ec1acec6ccd17
+checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
 built: partly built
 parent: configuration
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T20:08:44.658956Z
-    reason: 'Rules on moving.json for yoyodyne-ifd.434.29.2, as the rule that new waiting records need a ruling asks: why it fits none of the four lists, its three writers through one locked function, that it is marked ended rather than removed, and where messages wait during the move. Sent again after the first send was refused for one undefined word.'
+    at: 2026-12-25T21:43:21.386919Z
+    reason: 'Answers the reviewer''s report on the move code (yoyodyne-ifd.434.29.1): states why home-move.json fits none of the four lists, as the rule on new records of waiting work asks. Also carries the landed ruling that moving.json is marked ended rather than removed into this section, for the unreadable file and for an undone move.'
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-25T20:08:44.658956Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7078, for document-7078.1 under the automatic approval policy
+    at: 2026-12-25T21:43:21.386919Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7096, for document-7096.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -487,34 +487,52 @@ with a step not marked done does no work in either home. The supervisor, on its
 next start, finishes the remaining steps before it starts any child, and then
 starts again as above.
 
+`home-move.json` outlives the process that writes it, so under
+[the test for any future fix](fewer-lifecycle-states.md#the-test-for-any-future-fix)
+it needs a ruling naming why none of the four lists fits. It records the
+progress of one act, which steps of this one move are done, in the way a run
+record holds the steps of its own run. It waits on no other role and on no
+person: whichever harness process finds it finishes or undoes the move itself,
+from the record alone, so it is not a follow-up. Nothing has failed while it
+stands and no run has stopped for it, so it is neither a recoverable failure
+nor a stop cause. And it starts no work and holds back no ready work of its
+own: what holds work back during the move is `moving.json`, whose own ruling is
+in the section on the record that holds every product's work. Only the code
+that runs the steps writes it, through the same one piece of code that
+`yoyo home migrate` uses, and it is removed when the last step is done or the
+last step is undone.
+
 A supervisor can also stop while it waits in step 3, before any step of the
 move has begun: `moving.json` is there and `home-move.json` is not. A
-supervisor that starts and finds the old home so never leaves the file in place
-with nothing waiting on it. Where the supervisor the file names is no longer
-running, whether it is this product's own supervisor from before it stopped or
-another product's, the starting supervisor takes the file over: it rewrites the
-file to name itself, only if the file still names the supervisor that is gone,
-so two supervisors starting at once cannot both take it, and it keeps the
-creation time and the drain limit the file recorded. It then goes on waiting
-only until that limit has passed since the recorded creation time, and gives
-up exactly as step 4 says, recording the attempt with what was still running
-and counting it toward the three in a row. Where the supervisor the file names
-is still running, the file stays with it, as step 2 says. A `moving.json` that
-cannot be read is removed, and the attempt is recorded as one that gave up,
-naming why. In every case work starts again on the old home without anyone
-deleting the file by hand. Restarting the clock on each start was rejected,
-because repeated restarts could then hold the factory indefinitely; removing
-the file on every start was rejected, because it throws away a wait that may
-be nearly done.
+supervisor that starts and finds the old home so never leaves the file holding
+work back with nothing waiting on it. Where the supervisor the file names is no
+longer running, whether it is this product's own supervisor from before it
+stopped or another product's, the starting supervisor takes the file over: it
+rewrites the file to name itself, only if the file still names the supervisor
+that is gone, so two supervisors starting at once cannot both take it, and it
+keeps the creation time and the drain limit the file recorded. It then goes on
+waiting only until that limit has passed since the recorded creation time, and
+gives up exactly as step 4 says, recording the attempt with what was still
+running and counting it toward the three in a row. Where the supervisor the
+file names is still running, the file stays with it, as step 2 says. A
+`moving.json` that cannot be read is replaced by a new one marked `ended`,
+recording this attempt as one that gave up and naming why; the count of
+attempts in a row that gave up starts again from this one, because the earlier
+count cannot be read. In every case work starts again on the old home without
+anyone touching the file by hand. Restarting the clock on each start was
+rejected, because repeated restarts could then hold the factory indefinitely;
+ending the wait on every start was rejected, because it throws away a wait
+that may be nearly done.
 
 A step that fails is tried again after one, five, and fifteen minutes. If it
 fails a fourth time, the supervisor undoes the steps already done, in reverse
 order, each of them also a rename: moved worktrees are repaired again at their
 old paths, and each rewritten run record gains a second migration note
-restoring its old path. It then removes `home-move.json` and `moving.json`,
-every product starts work again on the old home, and one warning report goes to
-the development manager naming the step, the error it gave, and both homes. The
-product does not try again until the build changes.
+restoring its old path. It then removes `home-move.json`, marks `moving.json`
+`ended` with the attempt recorded, every product starts work again on the old
+home, and one warning report goes to the development manager naming the step,
+the error it gave, and both homes. The product does not try again until the
+build changes.
 
 If undoing fails too, the factory stays stopped, and one critical report goes
 to the development manager naming the step that failed, both homes, and what
