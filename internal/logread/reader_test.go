@@ -336,6 +336,38 @@ func TestAPassLongerThanOneReadIsReadInPartsToItsEnd(t *testing.T) {
 	}
 }
 
+// A pass read naming a role finds that role's passes, which are recorded under
+// a task named differently from the role, and its window note no longer says
+// the window held none of them.
+func TestAPassReadNamingARoleFindsThatRolesPasses(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	since := time.Date(2026, 12, 25, 6, 0, 0, 0, time.UTC)
+	writePasses(t, root,
+		map[string]any{"task": "development-manager-sweep", "role": "development-manager", "started_at": since.Add(time.Minute), "problem": "the manager's first pass"},
+		map[string]any{"task": "architect-pass", "role": "architect", "started_at": since.Add(2 * time.Minute), "problem": "the architect's pass"},
+		map[string]any{"task": "development-manager-sweep", "role": "development-manager", "started_at": since.Add(3 * time.Minute), "problem": "the manager's second pass"},
+	)
+	reader := Reader{StateRoot: root, ProductID: "sample"}
+	for _, name := range []string{"development-manager", "development-manager-sweep"} {
+		request := Request{Record: "pass", Task: name, Since: since, Until: since.Add(time.Hour), MaxBytes: MaxContentBytes}
+		if err := request.Validate(); err != nil {
+			t.Fatalf("a pass read naming %q was refused: %v", name, err)
+		}
+		results, err := reader.Read(context.Background(), []Request{request})
+		if err != nil || results[0].Problem != "" {
+			t.Fatalf("read naming %q = %#v %v", name, results, err)
+		}
+		content := results[0].Content
+		if !strings.Contains(content, "the manager's first pass") || !strings.Contains(content, "the manager's second pass") || strings.Contains(content, "the architect's pass") {
+			t.Fatalf("read naming %q returned %s, want both of the development manager's passes and no other", name, content)
+		}
+		if strings.Contains(results[0].Note, "held no") {
+			t.Fatalf("read naming %q says %q, want no claim the window was empty", name, results[0].Note)
+		}
+	}
+}
+
 func TestAPassReadNarrowsToOneTask(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
