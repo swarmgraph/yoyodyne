@@ -359,6 +359,10 @@ type Conversation struct {
 	// is compared with that run's copy of the document to see whether it was
 	// written against a newer one, which starts the count again.
 	DocumentLastReturn map[string]string `json:"document_last_return,omitempty"`
+	// DocumentReturnedRuns is, for each document counted in DocumentReturns,
+	// the runs counted and what each said, latest MaxDocumentReturns; see
+	// ReturnedRun.
+	DocumentReturnedRuns map[string][]ReturnedRun `json:"document_returned_runs,omitempty"`
 	// HandedBack are the latest revisions of this role's documents a reviewed
 	// run handed back without landing; see HandedBackDocument.
 	HandedBack []HandedBackDocument `json:"handed_back,omitempty"`
@@ -627,9 +631,11 @@ type PendingWrite struct {
 	// ReturnsHold is set while the revision is held for the development manager
 	// after returned runs; see DocumentReturnsHold. ReturnedFindings is what the
 	// last returned run said, kept on a revision written after the stop. At most
-	// MaxHandedBackReasonBytes.
+	// MaxHandedBackReasonBytes. ReturnedRuns are the runs that stopped its
+	// publication, each with what it said; see ReturnedRun.
 	ReturnsHold      *DocumentReturnsHold `json:"returns_hold,omitempty"`
 	ReturnedFindings string               `json:"returned_findings,omitempty"`
+	ReturnedRuns     []ReturnedRun        `json:"returned_runs,omitempty"`
 	// AwaitsPlacement says a confirmed document is finished and waits only for a
 	// person to put it in the repository it is kept in, because the harness
 	// cannot reach that repository to land it (DocumentPlacementError). It is
@@ -1368,6 +1374,9 @@ func (c Conversation) Validate() error {
 			problems = append(problems, fmt.Errorf("pending_writes[%d] keeps %d bytes of findings, limit is %d",
 				i, len(write.ReturnedFindings), MaxHandedBackReasonBytes))
 		}
+		if err := validateReturnedRuns(write.ReturnedRuns); err != nil {
+			problems = append(problems, fmt.Errorf("pending_writes[%d]: %w", i, err))
+		}
 		if len(write.WaitsBehind) > MaxHandedBackReasonBytes {
 			problems = append(problems, fmt.Errorf("pending_writes[%d] says what it waits behind in %d bytes, limit is %d",
 				i, len(write.WaitsBehind), MaxHandedBackReasonBytes))
@@ -1393,6 +1402,13 @@ func (c Conversation) Validate() error {
 	for id, returns := range c.DocumentReturns {
 		if returns < 0 || returns > MaxDocumentReturns || strings.TrimSpace(id) == "" {
 			problems = append(problems, fmt.Errorf("invalid count of returned runs for document %q", id))
+		}
+	}
+	for id, runs := range c.DocumentReturnedRuns {
+		if strings.TrimSpace(id) == "" {
+			problems = append(problems, errors.New("returned runs are kept for a document with no identifier"))
+		} else if err := validateReturnedRuns(runs); err != nil {
+			problems = append(problems, fmt.Errorf("document %q: %w", id, err))
 		}
 	}
 	for id, run := range c.DocumentLastReturn {

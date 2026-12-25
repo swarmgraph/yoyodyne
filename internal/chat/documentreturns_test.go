@@ -67,11 +67,20 @@ func TestAHeldDocumentDecisionNamesItsDocumentDecisionAndReason(t *testing.T) {
 
 // heldConversation is a writer's conversation holding one revision for the
 // development manager, with the findings of the run that last returned it.
+// heldAt is the fixture's one time, so the list the turn carries and the list
+// the test expects are rendered from the same moment.
+var heldAt = time.Date(2026, 12, 9, 18, 30, 0, 0, time.UTC)
+
 func heldConversation() runstate.Conversation {
 	return runstate.Conversation{ConversationID: "chat-writer", Role: domain.RoleArchitect, PendingWrites: []runstate.PendingWrite{{
 		ID: "document-4.1", Artifact: "held-design", Body: "# Held design\n\nThe revised text.", Reason: "answers the reviewer",
 		ReturnedFindings: "the design never says who decides a stop",
-		ReturnsHold:      &runstate.DocumentReturnsHold{Why: "it was written against the same copy", LastRun: "run-returned", HeldAt: time.Now()},
+		ReturnedRuns: []runstate.ReturnedRun{
+			{Run: "run-first", Findings: "the design names no owner", At: heldAt.Add(-3 * time.Hour)},
+			{Run: "run-second", Findings: "the check for coined words failed", At: heldAt.Add(-2 * time.Hour)},
+			{Run: "run-returned", Findings: "the design never says who decides a stop", At: heldAt.Add(-time.Hour)},
+		},
+		ReturnsHold: &runstate.DocumentReturnsHold{Why: "it was written against the same copy", LastRun: "run-returned", HeldAt: heldAt},
 	}}}
 }
 
@@ -113,7 +122,8 @@ func TestAnOrdinaryTurnOfTheDevelopmentManagerListsTheDocumentsHeldForHer(t *tes
 	if !strings.Contains(second, want) {
 		t.Fatalf("the later turn does not carry her pass's list:\n%s", second)
 	}
-	for _, said := range []string{"chat-writer/document-4.1", "The revised text.", "the design never says who decides a stop", "run-returned", "answers the reviewer"} {
+	for _, said := range []string{"chat-writer/document-4.1", "The revised text.", "answers the reviewer",
+		"run run-first", "the design names no owner", "run run-second", "the check for coined words failed", "run run-returned", "the design never says who decides a stop"} {
 		if !strings.Contains(second, said) {
 			t.Errorf("the later turn does not say %q", said)
 		}

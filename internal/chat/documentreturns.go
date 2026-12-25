@@ -143,6 +143,41 @@ func (s *Session) returnedFindings(id string) string {
 	return ""
 }
 
+// keepReturnedRun keeps one run that judged a document and returned it, with
+// what it said, among the runs counted toward the stop. It is read before the
+// stop's own words are added to what the run said, so the findings are the
+// run's.
+func (s *Session) keepReturnedRun(id string, delivery runstate.DocumentDelivery) {
+	findings := runstate.HandedBackReason(delivery.Detail, delivery.RunID)
+	if findings == "" {
+		findings = "its run ended without landing it and recorded no reason"
+	}
+	if s.state.DocumentReturnedRuns == nil {
+		s.state.DocumentReturnedRuns = map[string][]runstate.ReturnedRun{}
+	}
+	s.state.DocumentReturnedRuns[id] = runstate.KeepReturnedRun(s.state.DocumentReturnedRuns[id], runstate.ReturnedRun{
+		Run: strings.TrimSpace(delivery.RunID), Findings: findings, At: s.options.clock().Now().UTC(),
+	})
+}
+
+// returnedRuns are the runs that stopped publication of a document, each with
+// what it said, kept with the next revision as returnedFindings keeps the last
+// one's. A held revision being replaced passes on what it carried.
+func (s *Session) returnedRuns(id string) []runstate.ReturnedRun {
+	if s.state.DocumentReturns[id] < runstate.MaxDocumentReturns {
+		return nil
+	}
+	if runs := s.state.DocumentReturnedRuns[id]; len(runs) > 0 {
+		return slices.Clone(runs)
+	}
+	for i := len(s.writes) - 1; i >= 0; i-- {
+		if pending := s.writes[i].pending; strings.TrimSpace(pending.Write.ID) == id && pending.Publication == nil {
+			return slices.Clone(pending.ReturnedRuns)
+		}
+	}
+	return nil
+}
+
 // handedBackBy names the run that handed a revision back, where one did.
 func handedBackBy(runID string) string {
 	if runID == "" {
@@ -154,7 +189,7 @@ func handedBackBy(runID string) string {
 // renderHeldForDecision is the list of documents held for the development
 // manager's decision, the same list her pass is given
 // (readmodel.RenderHeldDocuments): each held document, its revision, and what
-// its last returned run said. It is put in front of every ordinary turn of her
+// each of its returned runs said. It is put in front of every ordinary turn of her
 // conversation, so a document she is asked to decide there is decided on that
 // evidence and not from memory. It is empty where nothing is held, and says so
 // plainly where the list cannot be read.
