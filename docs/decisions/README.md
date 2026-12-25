@@ -2,7 +2,7 @@
 
 **Purpose.** The decision records: how something was decided, what was decided
 against, and what that cost. A record is an account of a decision rather than a
-statement of intent, which is why nothing asks you to approve one.
+statement of intent, so approvals.designs governs it as it governs a design.
 
 **Owner.** The architect. It is the only role that changes a document filed
 here. Every other role proposes an amendment and waits for the owner to decide
