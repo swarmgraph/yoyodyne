@@ -18,7 +18,10 @@ package chat
 // spent (ownItemUnrecorded).
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 )
 
@@ -32,6 +35,51 @@ func (a TrackerAction) decidesOwnItemRun() bool {
 	}
 	run := strings.TrimSpace(a.Run)
 	return run != "" && strings.TrimSpace(a.ID) == run
+}
+
+// namesRunAlone reports a triage decision that names a stopped run and no item.
+// It is read as a decision on a run recorded under itself, which has no item to
+// name, and the run's record says whether it is one (takeRunAsItsOwnItem). It is
+// not refused when the reply is read, because that refusal is the whole block's:
+// every other action in it went undone with it, and the pass carrying it
+// failed.
+func (a TrackerAction) namesRunAlone() bool {
+	if a.Action != actionTriage || a.decidesDocument() || a.decidesCleanup() {
+		return false
+	}
+	return strings.TrimSpace(a.ID) == "" && strings.TrimSpace(a.Run) != "" && strings.TrimSpace(a.Decision) != decisionStart
+}
+
+// takeRunAsItsOwnItem gives a decision that names a run alone the run's own
+// identifier as its item where the run's record names itself, so it is carried
+// out as any decision on such a run is. Anywhere else it refuses that one
+// decision, naming the item the run was made for where it has one, and reports
+// false.
+func (s *Session) takeRunAsItsOwnItem(ctx context.Context, outcome *TrackerOutcome) bool {
+	run := strings.TrimSpace(outcome.Action.Run)
+	if s.options.Stoppages == nil {
+		outcome.refused(fmt.Errorf("triage names run %s and no item, and nothing here reads run records to say which item it was made for; nothing was recorded and nothing was spent. Name the item in \"id\", or the run itself where the entry shows the run in the item's place", run))
+		return false
+	}
+	stoppedFor, err := s.options.Stoppages.WorkItemOf(ctx, run)
+	if errors.Is(err, fs.ErrNotExist) {
+		outcome.refused(runNotRecordedError{runID: run})
+		return false
+	}
+	if err != nil {
+		outcome.fail(fmt.Errorf("triage names run %s and no item, and the run could not be read to say which item it was made for; nothing was recorded and nothing was spent: %w", run, err))
+		return false
+	}
+	switch item := strings.TrimSpace(stoppedFor); item {
+	case run:
+		outcome.Action.ID = run
+		return true
+	case "":
+		outcome.refused(fmt.Errorf("triage names run %s and no item, and the run records no work item; nothing was recorded and nothing was spent", run))
+	default:
+		outcome.refused(fmt.Errorf("triage names run %s and no item, and the run was made for %s; nothing was recorded and nothing was spent. Name %s in \"id\"", run, item, item))
+	}
+	return false
 }
 
 // recordedOnOwnItemRun says what a decision about a run recorded under itself
