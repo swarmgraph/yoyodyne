@@ -70,6 +70,56 @@ func TestTheReportsListingShowsAStandingReportOnceWithItsRepeats(t *testing.T) {
 	}
 }
 
+// A report that adds to one already handled is listed with that handling
+// beside it, and a report that repeats it is listed once, under it.
+func TestTheReportsListingShowsTheEarlierHandlingBesideAReportThatAddsToIt(t *testing.T) {
+	// Not parallel: the state root the command addresses is set here.
+	stateRoot := t.TempDir()
+	t.Setenv("YOYODYNE_STATE_HOME", stateRoot)
+	configPath := writeConfig(t, validConfig)
+	store, err := runstate.NewReportStore(stateRoot, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	filing := func(id, message string, minute int) report.Report {
+		return report.Report{
+			SchemaVersion: report.SchemaVersion, ID: id, Role: "developer", Agent: "developer",
+			RunID: "run-1111", WorkItemID: "yoyodyne-ifd.66", ProductID: "yoyodyne", RepositoryID: "yoyodyne",
+			Severity: report.SeverityWarning, Message: message, RecordedAt: time.Date(2026, 11, 27, 9, minute, 0, 0, time.UTC),
+		}
+	}
+	const handledID = "report-0123456789abcdef0123456789abcde1"
+	if _, err := store.File(filing(handledID, "the tracker stalled", 0), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Handle(report.Handling{
+		SchemaVersion: report.HandlingSchemaVersion, ReportID: handledID, Role: domain.RoleProductManager, RunID: "chat-1",
+		ProductID: "yoyodyne", RepositoryID: "yoyodyne", Reason: "admitted as work",
+		Requests:   []report.Request{{Request: "stop the stall", Admitted: "yoyodyne-stall"}},
+		RecordedAt: time.Date(2026, 11, 27, 9, 30, 0, 0, time.UTC),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if filed, err := store.File(filing("report-0123456789abcdef0123456789abcde2", "the tracker stalled", 40), "", nil); err != nil || filed.Repeat == nil {
+		t.Fatalf("File(repeat) = %#v, %v", filed, err)
+	}
+	if filed, err := store.File(filing("report-0123456789abcdef0123456789abcde3", "the tracker stalled, and the pull after it timed out", 50), "", nil); err != nil || filed.Report.Earlier != handledID {
+		t.Fatalf("File(adds) = %#v, %v", filed, err)
+	}
+	stdout, stderr, code := runCLI(t, "reports", "--config", configPath)
+	if code != 0 {
+		t.Fatalf("reports code = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{"repeated once, after it was handled", "adds to " + handledID + ", already answered by yoyodyne-stall"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("listing does not say %q:\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "report-0123456789abcdef0123456789abcde2") {
+		t.Errorf("the repeat is listed as a report of its own:\n%s", stdout)
+	}
+}
+
 // A run's closing lines say it repeated a standing report and the count it
 // brought it to, and why a name it gave was not used.
 func TestARunsClosingLinesSayWhatItRepeated(t *testing.T) {

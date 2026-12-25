@@ -1243,6 +1243,12 @@ func (s *setup) envFilePaths(productID domain.ProductID) (directory, file string
 // difference is not a replacement (launchd.Same says why). The job is loaded
 // where it is not, and reloaded where the file changed, which restarts the
 // supervisor and leaves its children running to be reattached.
+//
+// The supervisor keeps the same agent written by itself where services are
+// on (docs/designs/launch-agent-kept-by-the-supervisor.md), so a person's no
+// here is recorded as a decline in the launch agent record, which the
+// supervisor honours; a yes clears it, and turns the agent back on in launchd
+// where its owner had turned it off. A walk answering itself records nothing.
 func (s *setup) ensureLaunchAgent(ctx context.Context, resolved config.Resolved) (step setupStep) {
 	if s.executable == nil {
 		return setupStep{}
@@ -1286,6 +1292,9 @@ func (s *setup) ensureLaunchAgent(ctx context.Context, resolved config.Resolved)
 	if err != nil {
 		return setupStep{Step: stepLaunchAgent, Status: setupHandedOff, Summary: "where the supervisor logs could not be resolved, so the launch agent was not written", Detail: err.Error(), Remedy: "yoyo start"}
 	}
+	// The record a decline is kept in. One that cannot be opened leaves the
+	// step as it was before the supervisor kept the agent, and is said.
+	records, recordsErr := runstate.NewLaunchAgentStore(root, productID)
 	logRoot, logPath := store.SupervisorLog()
 	wanted := launchd.Render(launchd.Spec{
 		Label:            agent.Label,
@@ -1304,18 +1313,32 @@ func (s *setup) ensureLaunchAgent(ctx context.Context, resolved config.Resolved)
 	if err != nil {
 		return setupStep{Step: stepLaunchAgent, Status: setupHandedOff, Summary: "whether the launch agent is loaded could not be read", Detail: err.Error(), Remedy: agent.BootstrapCommand()}
 	}
-	uninstall := "it is removed with: " + agent.UninstallCommand()
+	uninstall := "it is removed, and turned off so the supervisor does not put it back, with: " + agent.UninstallCommand()
 	if current && loaded {
+		detail := agent.Path + "; " + uninstall
+		if s.launchAgent {
+			detail = joinDetail(detail, s.clearLaunchAgentDecline(records, recordsErr))
+		}
 		return setupStep{
 			Step:    stepLaunchAgent,
 			Status:  setupAlready,
 			Summary: fmt.Sprintf("%s already starts with the machine: the launch agent %s runs its supervisor", productID, agent.Label),
-			Detail:  agent.Path + "; " + uninstall,
+			Detail:  detail,
 		}
 	}
+	// An agent its owner turned off cannot be loaded until it is turned back
+	// on. Where launchd's list cannot be read, the step goes on as it did
+	// before it was asked, and a load that fails says why.
+	disabled, err := agent.Disabled(ctx)
+	if err != nil {
+		disabled = false
+	}
+	servicesOn := len(resolved.Config.Services.EnabledServices()) > 0
 
 	question := fmt.Sprintf("Install the launch agent %s, so %s starts with the machine and its supervisor is restarted if it dies?", agent.Label, productID)
 	switch {
+	case disabled:
+		question = fmt.Sprintf("Turn the launch agent %s back on in launchd, which lists it as turned off, and load it, so %s starts with the machine?", agent.Label, productID)
 	case current:
 		question = fmt.Sprintf("Load the launch agent %s, which is written and not loaded, so %s starts with the machine?", agent.Label, productID)
 	case found:
@@ -1326,19 +1349,42 @@ func (s *setup) ensureLaunchAgent(ctx context.Context, resolved config.Resolved)
 	// --launch-agent asked: that walk is a script or an agent session, and a
 	// resident that starts with the machine is a change to the machine somebody
 	// should have asked for by name, not one a scratch walk leaves behind.
-	byDefault := true
+	// An agent its owner turned off is proposed no to a person, because
+	// turning it off was their choice; --launch-agent still answers yes.
+	byDefault := !disabled
 	if s.ask.defaults {
 		byDefault = s.launchAgent
 	}
 	s.ask.say("The launch agent runs `yoyo start --foreground` from %s at every login and\nstarts it again if it dies, so %s and every part its services section\nenables come up with the machine and nothing is typed by hand.", program, productID)
+	s.ask.say("If you say no, the supervisor will not install it either. `yoyo setup --launch-agent` changes that later.")
 	if !s.ask.confirm(question, byDefault) {
-		return setupStep{
+		skipped := setupStep{
 			Step:    stepLaunchAgent,
 			Status:  setupSkipped,
 			Summary: fmt.Sprintf("%s does not start with the machine; `yoyo start` starts it by hand", productID),
 			Detail:  "the launch agent would run `yoyo start --foreground` from " + program,
 			Remedy:  s.setupCommand() + " --launch-agent",
 		}
+		switch {
+		case !s.ask.defaults && !s.ask.closed:
+			// A person's no, kept so the supervisor does not write the agent
+			// either.
+			skipped.Summary = fmt.Sprintf("%s does not start with the machine; `yoyo start` starts it by hand, and the supervisor will not install the launch agent either", productID)
+			skipped.Detail = joinDetail(skipped.Detail, s.recordLaunchAgentDecline(records, recordsErr))
+		case disabled:
+			skipped.Summary = fmt.Sprintf("%s does not start with the machine: launchd lists the launch agent %s as turned off, and the supervisor leaves it off", productID, agent.Label)
+		case servicesOn:
+			skipped.Summary = fmt.Sprintf("%s does not start with the machine yet; the supervisor installs the launch agent when it starts, because services are turned on", productID)
+		}
+		return skipped
+	}
+	cleared := s.clearLaunchAgentDecline(records, recordsErr)
+	enabled := ""
+	if disabled {
+		if err := agent.Enable(ctx); err != nil {
+			return setupStep{Step: stepLaunchAgent, Status: setupHandedOff, Summary: "the launch agent is turned off in launchd and could not be turned back on", Detail: err.Error(), Remedy: agent.EnableCommand() + " && " + s.setupCommand() + " --launch-agent"}
+		}
+		enabled = fmt.Sprintf("turned the launch agent back on in launchd, which listed it as turned off (%s)", agent.EnableCommand())
 	}
 	if !current {
 		if err := agent.Install(wanted); err != nil {
@@ -1350,7 +1396,7 @@ func (s *setup) ensureLaunchAgent(ctx context.Context, resolved config.Resolved)
 		// taken up by unloading and loading again. The supervisor it ran exits
 		// and its children survive it, to be reattached by the one that starts.
 		if err := agent.Bootout(ctx); err != nil {
-			return setupStep{Step: stepLaunchAgent, Status: setupHandedOff, Summary: "the launch agent was rewritten and could not be unloaded to take the change up", Detail: err.Error(), Remedy: agent.UninstallCommand() + " && " + s.setupCommand()}
+			return setupStep{Step: stepLaunchAgent, Status: setupHandedOff, Summary: "the launch agent was rewritten and could not be unloaded to take the change up", Detail: err.Error(), Remedy: agent.UninstallCommand() + " && " + s.setupCommand() + " --launch-agent"}
 		}
 	}
 	if err := agent.Bootstrap(ctx); err != nil {
@@ -1360,12 +1406,41 @@ func (s *setup) ensureLaunchAgent(ctx context.Context, resolved config.Resolved)
 	if running, err := store.Running(); err == nil && running && !loaded {
 		detail += "; a supervisor started by hand is running, so the agent's is refused and exits until that one stops, and from the next login the agent's is the one"
 	}
+	detail = joinDetail(detail, enabled, cleared)
 	return setupStep{
 		Step:    stepLaunchAgent,
 		Status:  setupDone,
 		Summary: fmt.Sprintf("%s now starts with the machine: the launch agent %s runs its supervisor", productID, agent.Label),
 		Detail:  detail,
 	}
+}
+
+// recordLaunchAgentDecline keeps a person's no in the launch agent record, and
+// says what became of it.
+func (s *setup) recordLaunchAgentDecline(records *runstate.LaunchAgentStore, opened error) string {
+	if opened == nil {
+		_, opened = records.Decline(time.Now(), "yoyo setup")
+	}
+	if opened != nil {
+		return "your no could not be recorded, so the supervisor may install the launch agent anyway: " + opened.Error()
+	}
+	return "your no is recorded in " + records.Path() + ", and the supervisor honours it"
+}
+
+// clearLaunchAgentDecline removes a decline a person recorded earlier, and
+// says so where there was one.
+func (s *setup) clearLaunchAgentDecline(records *runstate.LaunchAgentStore, opened error) string {
+	cleared := false
+	if opened == nil {
+		cleared, opened = records.ClearDecline()
+	}
+	if opened != nil {
+		return "whether the launch agent was declined earlier could not be read or cleared: " + opened.Error()
+	}
+	if !cleared {
+		return ""
+	}
+	return "cleared the earlier no to the launch agent, so the supervisor keeps it written again"
 }
 
 // ensureDolt puts the dolt the tracker's server mode needs in the harness's

@@ -46,7 +46,11 @@ type Repeat struct {
 	Message string `json:"message"`
 	// Named says the run named the standing report as the one it repeats,
 	// rather than the two messages being equal in plain form.
-	Named      bool      `json:"named,omitempty"`
+	Named bool `json:"named,omitempty"`
+	// Answered says the report it repeats had already been handled when this
+	// was recorded (MatchHandled), so this was matched to a decision already
+	// made rather than to a report still waiting for one.
+	Answered   bool      `json:"answered,omitempty"`
 	RecordedAt time.Time `json:"recorded_at"`
 }
 
@@ -90,6 +94,9 @@ func (r Repeat) Validate() error {
 type Counted struct {
 	Repeat Repeat `json:"repeat"`
 	Count  int    `json:"count"`
+	// Answer says what already answers the report repeated, where it had been
+	// handled (AnswerSays), and is empty where it is still waiting.
+	Answer string `json:"answer,omitempty"`
 }
 
 // Says is the closing line for a counted repeat: which report it repeated and
@@ -98,6 +105,9 @@ func (c Counted) Says() string {
 	times := "once"
 	if c.Count > 1 {
 		times = fmt.Sprintf("%d times", c.Count)
+	}
+	if c.Answer != "" {
+		return fmt.Sprintf("%srepeated report %s, which was already handled, rather than filing a new one; it has now been repeated %s, and it is %s", c.Repeat.Severity.Prefix(), c.Repeat.ReportID, times, c.Answer)
 	}
 	return fmt.Sprintf("%srepeated report %s rather than filing a new one; it has now been repeated %s", c.Repeat.Severity.Prefix(), c.Repeat.ReportID, times)
 }
@@ -265,7 +275,22 @@ func RepeatLine(repeats []Repeat, location *time.Location) string {
 	if latest.WorkItemID != "" {
 		on = " on " + latest.WorkItemID
 	}
-	return fmt.Sprintf("      repeated %s, the latest by run %s%s at %s\n", times, latest.RunID, on, latest.RecordedAt.In(location).Format("15:04 MST on Jan 2"))
+	answered := 0
+	for _, repeat := range repeats {
+		if repeat.Answered {
+			answered++
+		}
+	}
+	after := ""
+	switch {
+	case answered == 1 && len(repeats) == 1:
+		after = ", after it was handled"
+	case answered == len(repeats):
+		after = ", each after it was handled"
+	case answered > 0:
+		after = fmt.Sprintf(", %d of them after it was handled", answered)
+	}
+	return fmt.Sprintf("      repeated %s%s, the latest by run %s%s at %s\n", times, after, latest.RunID, on, latest.RecordedAt.In(location).Format("15:04 MST on Jan 2"))
 }
 
 // The list of standing reports a developer or reviewer run is handed at its

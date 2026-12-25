@@ -238,7 +238,30 @@ type PictureAge struct {
 	// tracker, and carrying one is a file beside the conversation's record. A
 	// burst of failing turns used to pay the first of those once per failure.
 	Carried bool `json:"carried,omitempty"`
+	// Read says what this turn read of the product beside the measurement, one
+	// of the PictureRead constants: a whole picture gathered for the turn to
+	// carry, a re-read, or nothing but the measurement. A turn later rebuilt for
+	// a provider holding no session, or compacted, gathers a picture then, for
+	// the rebuild (workingBriefing), after this was recorded.
+	Read string `json:"read,omitempty"`
 }
+
+// What a turn read of the product beside the freshness measurement, recorded
+// as PictureAge.Read.
+const (
+	// PictureReadBriefing is a turn that carries a whole picture this process
+	// gathered for it: a conversation's first turn, or a recurring turn
+	// starting a session of its own.
+	PictureReadBriefing = "briefing"
+	// PictureReadReRead is a turn that carries a re-read: the operator's
+	// /refresh, the harness's own past the threshold, or one carried from a turn
+	// that failed (Carried says which of the last two).
+	PictureReadReRead = "re-read"
+	// PictureReadMeasurement is a turn that resumes a session already holding
+	// its picture, so the measurement is all that was read: no tracker
+	// listing, no docket, no bundle of the documents.
+	PictureReadMeasurement = "measurement"
+)
 
 // stale reports a picture that has fallen past the threshold.
 func (p PictureAge) stale() bool {
@@ -263,9 +286,23 @@ func (p PictureAge) stale() bool {
 // through thirty hours of failing turns while the branch moved on under it. One
 // that has itself fallen past the threshold is read again, and the agent is
 // still told everything that moved since the picture it last received.
-func (s *Session) measurePicture(ctx context.Context) (*PictureAge, error) {
+//
+// It is also where a turn that carries a whole picture of its own has that
+// picture gathered, and the only place outside a rebuild or a compaction that
+// gathers one: a conversation's first turn, and a recurring turn starting a
+// session of its own (freshPass), which the caller says. Every other turn
+// resumes a session that already holds a picture, so the measurement is all it
+// reads, and the record says which of the two it was (PictureAge.Read).
+func (s *Session) measurePicture(ctx context.Context, freshPass bool) (*PictureAge, error) {
 	if s.options.Ground == nil {
 		return nil, nil
+	}
+	// A first turn's picture is gathered before it is measured, because the
+	// measurement is taken from it: it is what the turn will carry.
+	if s.state.Turns == 0 && s.refresh == nil {
+		if _, err := s.openingBriefing(); err != nil {
+			return nil, err
+		}
 	}
 	var unrecorded error
 	if s.refresh != nil && s.refresh.carried {
@@ -296,6 +333,7 @@ func (s *Session) measurePicture(ctx context.Context) (*PictureAge, error) {
 		age.RefreshedBy = string(s.refresh.trigger)
 		age.RefreshedTo = s.refresh.briefing.Commit
 		age.Carried = s.refresh.carried
+		age.Read = PictureReadReRead
 		if unrecorded != nil {
 			return age, unrecorded
 		}
@@ -334,7 +372,64 @@ func (s *Session) measurePicture(ctx context.Context) (*PictureAge, error) {
 			age.RefreshedTo = s.refresh.briefing.Commit
 		}
 	}
+	switch {
+	case s.refresh != nil:
+		age.Read = PictureReadReRead
+	case s.state.Turns == 0:
+		age.Read = PictureReadBriefing
+	case freshPass:
+		// The recurring turn carries the picture as it stands now. It is gathered
+		// after the measurement, so a measurement past the threshold has already
+		// re-read it above and nothing is gathered twice.
+		if _, err := s.openingBriefing(); err != nil {
+			age.Read = PictureReadMeasurement
+			return age, err
+		}
+		age.Read = PictureReadBriefing
+	default:
+		age.Read = PictureReadMeasurement
+	}
 	return age, s.recordPictureAge(age)
+}
+
+// openingBriefing is the picture this process took of the product for a turn
+// that carries it whole, gathered from the ground the first time one is
+// needed and kept for the rest of the session: a conversation's first turn, a
+// recurring turn starting a session of its own, and a turn rebuilt from the
+// record for a provider holding no session or for a compaction
+// (workingBriefing). A picture the caller handed over as the conversation
+// opened is that picture, and nothing is gathered.
+//
+// It is gathered here rather than as the conversation opens because most
+// openings resume a session that already holds a picture: a message, a
+// delivery, or a recurring turn continuing its own session reads nothing but
+// the measurement, and a picture gathered for it was a tracker listing, a
+// docket read and a bundle of the documents thrown away.
+func (s *Session) openingBriefing() (Briefing, error) {
+	if strings.TrimSpace(s.options.Briefing.Text) != "" || s.options.Ground == nil {
+		return s.options.Briefing, nil
+	}
+	ctx := s.gatherCtx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	briefing, err := s.options.Ground.Gather(ctx)
+	if err != nil {
+		return Briefing{}, fmt.Errorf("read the repository and the tracker for this conversation's picture: %w", err)
+	}
+	if strings.TrimSpace(briefing.Text) == "" {
+		return Briefing{}, errors.New("the repository and the tracker were read for this conversation's picture and said nothing")
+	}
+	if briefing.GatheredAt.IsZero() {
+		briefing.GatheredAt = s.options.clock().Now()
+	}
+	if s.options.BriefingWarnings != nil {
+		for _, problem := range briefing.Problems {
+			fmt.Fprintf(s.options.BriefingWarnings, "warning: %s\n", problem)
+		}
+	}
+	s.options.Briefing = briefing
+	return briefing, nil
 }
 
 // note copies what moved onto the measurement.
@@ -440,6 +535,11 @@ func (s *Session) Freshness(ctx context.Context) string {
 	// changes between two of these lines is the refresh having landed, and one
 	// that does not is the thing worth looking at.
 	taken := fmt.Sprintf("context gathered %s%s", ageOf(s.options.clock().Now().Sub(picture.GatheredAt)), atCommit(picture.Commit))
+	if !s.briefed() && s.refresh == nil && strings.TrimSpace(s.options.Briefing.Text) == "" {
+		// Nothing has been gathered yet: the first message gathers the picture it
+		// carries (openingBriefing), so it is as new as that message.
+		return "no context gathered yet; the first message gathers it and carries it."
+	}
 	if !s.briefed() {
 		// The product manager has been given nothing yet, so what the
 		// conversation holds is the picture its next turn will carry: it was

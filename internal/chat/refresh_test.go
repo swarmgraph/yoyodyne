@@ -318,7 +318,7 @@ func TestARebuiltTurnCarriesTheWholePictureAChangeRefersTo(t *testing.T) {
 	if !session.carriedChanges || strings.Contains(prompt, "Line 0 of shipped document 0") {
 		t.Fatalf("the turn = %d bytes, want the refresh carried as changes", len(prompt))
 	}
-	if got := session.workingBriefing(); got != strings.TrimSpace(second) {
+	if got, err := session.workingBriefing(); err != nil || got != strings.TrimSpace(second) {
 		t.Fatalf("the rebuilt briefing = %d bytes, want the whole of the new picture", len(got))
 	}
 }

@@ -1882,7 +1882,7 @@ func (p Pipeline) Run(ctx context.Context, workItemID string) (Outcome, error) {
 		}
 		return run.fail(err, failureStatus(ctx, err))
 	}
-	if err := run.develop(ctx, withInstallSection(developerPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), liftSection(run.state)+run.standingReportsSection()+run.context, run.scratch, p.Config.Checks, p.reviewDiffLimits()), p.Config.Install), ""); err != nil {
+	if err := run.develop(ctx, withInstallSection(developerPrompt(p.developer().Persona.Text, run.deliveredInvariants().Text(), liftSection(run.state)+run.developerStandingReports()+run.context, run.scratch, p.Config.Checks, p.reviewDiffLimits()), p.Config.Install), ""); err != nil {
 		return run.stop(ctx, err)
 	}
 	return run.verifyReviewAndFinish(ctx)
@@ -11183,7 +11183,7 @@ func (a *activeRun) reviewRequest(ctx context.Context, changes gitworktree.Chang
 		Invariants: a.reviewedInvariants(changes).Text(),
 		// The reports standing in the project, for the reviewer's own reports to
 		// name the one they repeat.
-		StandingReports: a.standingReportsSection(),
+		StandingReports: a.standingReportsSection(domain.RoleReviewer),
 		// A run publishing the architect's own invariant says so from its own
 		// record, outside the evidence, so the reviewer does not refuse the
 		// change to an invariant that is the whole of the run.

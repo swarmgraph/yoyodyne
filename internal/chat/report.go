@@ -327,6 +327,7 @@ func (s *Session) renderUnhandledReports() string {
 	var body strings.Builder
 	var delivered []report.Report
 	repeated := s.reportRepeats()
+	handledEarlier := report.Handled(handlings)
 	answered, answersProblem := s.epicAnswers()
 	// The position advances only over what the walk itself carried, which is why
 	// the two parts are filled in separate passes rather than concatenated. A
@@ -347,6 +348,9 @@ func (s *Session) renderUnhandledReports() string {
 		// A report later runs repeated is shown once, with how often and by whom
 		// last, rather than once for every run that said it.
 		text += report.RepeatLine(repeated[reported.ID], time.Local)
+		// A report that adds to one already handled is shown with that handling,
+		// so it is decided knowing what was decided before.
+		text += report.EarlierLine(reported, handledEarlier, time.Local)
 		// A report for a role no pass reads here is shown to her pass marked as
 		// such, and is hers to handle as a report naming no role is. The reader
 		// is worked out now, from the configuration, and never written on the
@@ -863,6 +867,9 @@ func renderCollectedReports(theme console.Theme, reports []report.Report, handle
 		text := words.Render(titles.Cite(reported.RenderAgainst(gauge)))
 		rendered.WriteString(theme.Severity(console.Severity(reported.Severity), text))
 		rendered.WriteString(report.RepeatLine(repeated[reported.ID], time.Local))
+		if handled != nil {
+			rendered.WriteString(words.Render(titles.Cite(report.EarlierLine(reported, handled, time.Local))))
+		}
 		if !reported.ReferencesKept {
 			unresolved += titles.Unresolved(reported.Message)
 		}

@@ -351,13 +351,16 @@ shorter limit the check was given, however far the machine's load has scaled
 it or `check_stage_timeout`, or ten minutes past the bound, whichever comes
 first — and stops before its next check, so a check that ends inside that wait
 is not started over on the new build; a check still running ten minutes past
-the bound is stopped and runs again on the new build. The exception is a
-developer slot sitting empty meanwhile: a free one while ready work waits, or
-one still held by a run stopped for the restart, with nothing else holding the
-restart back. Then the run is stopped part-way through its check, and the
-session restarts at its next look, so the new build fills that slot and runs
-the check again. A merge queue candidate's checks are not held to the ten
-minutes and are never stopped for an empty slot: a check running when the move
+the bound is stopped and runs again on the new build. While the check is
+waited for, the session goes on filling free developer slots with ready work,
+leaves each run it starts working beside it, and stops those runs with the
+others for the restart once the check has ended, keeping their work for the
+session that comes back. The exception is a slot still held by a run stopped
+for the restart, which only the new build can continue, with nothing else
+holding the restart back. Then the run is stopped part-way through its check,
+and the session restarts at its next look, so the new build continues the
+stopped runs and runs the check again. A merge queue candidate's checks are not
+held to the ten minutes and are never stopped for an idle slot: a check running when the move
 fell due runs to its own end or its own limit, whichever comes first, the move
 never cuts it off, and from the moment the move falls due no queue starts a new
 check stage, so that wait always ends; see

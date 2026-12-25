@@ -1117,6 +1117,8 @@ type setupWorld struct {
 	launchAgent bool
 	environ     []string
 	agentLoaded bool
+	// agentDisabled is launchd listing the product's agent as turned off.
+	agentDisabled bool
 	// dolt is the installer the walk is given, and nil for a walk that offers none.
 	dolt *dolttool.Installer
 	// ignoreRule is the rule Git answers with when asked whether the
@@ -1293,11 +1295,22 @@ func (r *setupRunner) Run(_ context.Context, command execution.Command, _ execut
 			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1}, nil
 		}
 		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: r.world.ignoreRule + "\t" + invocation[len(invocation)-1] + "\n"}, nil
+	case strings.HasPrefix(joined, "launchctl print-disabled"):
+		listing := "disabled services = {\n}\n"
+		if r.world.agentDisabled {
+			listing = "disabled services = {\n\t\"com.yoyodyne.supervisor.calc\" => disabled\n}\n"
+		}
+		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: listing}, nil
+	case strings.HasPrefix(joined, "launchctl enable"):
+		r.world.agentDisabled = false
 	case strings.HasPrefix(joined, "launchctl print"):
 		if !r.world.agentLoaded {
 			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 113, Stderr: "Could not find service"}, nil
 		}
 	case strings.HasPrefix(joined, "launchctl bootstrap"):
+		if r.world.agentDisabled {
+			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 5, Stderr: "Bootstrap failed: 5: Input/output error"}, nil
+		}
 		r.world.agentLoaded = true
 	case strings.HasPrefix(joined, "launchctl bootout"):
 		r.world.agentLoaded = false
@@ -1468,6 +1481,99 @@ func TestSetupInstallsNoLaunchAgentUnaskedOrWithoutLaunchd(t *testing.T) {
 	linux.executable = "/opt/calc/bin/yoyo"
 	if step := linux.step(linux.walk(), stepLaunchAgent); step.Status != setupHandedOff || step.Remedy != "yoyo start" {
 		t.Errorf("launch-agent step on linux = %+v, want it handed off to yoyo start", step)
+	}
+}
+
+// launchAgentRecord is the record the supervisor keeps the agent by, as the
+// walk's state root holds it.
+func (w *setupWorld) launchAgentRecord() runstate.LaunchAgentRecord {
+	w.t.Helper()
+	store, err := runstate.NewLaunchAgentStore(w.stateRoot, "calc")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	record, err := store.Read()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return record
+}
+
+// A person's no is said to them before they give it, kept as a decline the
+// supervisor honours, and cleared by `yoyo setup --launch-agent`, which says
+// so and installs the agent.
+func TestSetupRecordsAPersonsNoAndLaunchAgentClearsIt(t *testing.T) {
+	t.Parallel()
+	world := newSetupWorld(t)
+	world.defaults = true
+	world.walk()
+	world.defaults = false
+	world.executable = "/opt/calc/bin/yoyo"
+	world.answers = strings.Repeat("n\n", 40)
+
+	step := world.step(world.walk(), stepLaunchAgent)
+	if step.Status != setupSkipped || !strings.Contains(step.Summary, "the supervisor will not install the launch agent either") || !strings.Contains(step.Detail, "your no is recorded") {
+		t.Fatalf("a person's no = %+v, want it skipped and recorded", step)
+	}
+	if !strings.Contains(world.out.String(), "If you say no, the supervisor will not install it either. `yoyo setup --launch-agent` changes that later.") {
+		t.Errorf("the walk did not say what a no means before asking:\n%s", world.out.String())
+	}
+	if record := world.launchAgentRecord(); record.Decline == nil || record.Decline.By != "yoyo setup" {
+		t.Fatalf("decline = %+v, want one recorded by yoyo setup", record.Decline)
+	}
+
+	world.answers, world.defaults, world.launchAgent = "", true, true
+	step = world.step(world.walk(), stepLaunchAgent)
+	if step.Status != setupDone || !strings.Contains(step.Detail, "cleared the earlier no to the launch agent") {
+		t.Fatalf("--launch-agent after a no = %+v, want it installed and the no cleared", step)
+	}
+	if record := world.launchAgentRecord(); record.Decline != nil {
+		t.Errorf("decline = %+v after --launch-agent, want it cleared", record.Decline)
+	}
+	if !strings.Contains(step.Detail, "launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.calc") {
+		t.Errorf("detail = %q, want the removal command to turn the agent off too", step.Detail)
+	}
+}
+
+// A walk answering itself records no decline, and says the supervisor
+// installs the agent where services are on.
+func TestSetupAnsweringItselfRecordsNoDecline(t *testing.T) {
+	t.Parallel()
+	world := newSetupWorld(t)
+	world.defaults = true
+	world.executable = "/opt/calc/bin/yoyo"
+
+	step := world.step(world.walk(), stepLaunchAgent)
+	if step.Status != setupSkipped || step.Summary != "calc does not start with the machine yet; the supervisor installs the launch agent when it starts, because services are turned on" {
+		t.Fatalf("unasked launch-agent step = %+v", step)
+	}
+	if record := world.launchAgentRecord(); record.Decline != nil {
+		t.Errorf("a walk answering itself recorded a decline: %+v", record.Decline)
+	}
+}
+
+// --launch-agent turns an agent its owner turned off back on in launchd
+// before loading it, and says it did; without it a walk answering itself
+// leaves it off.
+func TestSetupLaunchAgentTurnsATurnedOffAgentBackOn(t *testing.T) {
+	t.Parallel()
+	world := newSetupWorld(t)
+	world.defaults = true
+	world.executable = "/opt/calc/bin/yoyo"
+	world.agentDisabled = true
+
+	step := world.step(world.walk(), stepLaunchAgent)
+	if step.Status != setupSkipped || !strings.Contains(step.Summary, "turned off, and the supervisor leaves it off") || world.runner.ran("launchctl enable") {
+		t.Fatalf("unasked, over an agent turned off = %+v; ran %v", step, world.runner.commands)
+	}
+
+	world.launchAgent = true
+	step = world.step(world.walk(), stepLaunchAgent)
+	if step.Status != setupDone || !strings.Contains(step.Detail, "turned the launch agent back on in launchd") {
+		t.Fatalf("--launch-agent over an agent turned off = %+v", step)
+	}
+	if !world.runner.ran("launchctl enable gui/501/com.yoyodyne.supervisor.calc") || world.agentDisabled || !world.agentLoaded {
+		t.Errorf("the agent was not turned back on and loaded; ran %v", world.runner.commands)
 	}
 }
 

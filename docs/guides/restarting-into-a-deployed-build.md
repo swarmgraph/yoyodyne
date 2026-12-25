@@ -159,7 +159,8 @@ below say:
   restarts it onto the new build whatever it is still waiting out (below).
 - A run with a check running is left to finish that check, and only that
   check, so a check that ends within the wait is not started over on the new
-  build, unless another developer slot is sitting empty meanwhile (below). The session asks the run
+  build, unless a slot held by a run already stopped for this restart sits
+  idle meanwhile (below). The session asks the run
   to stop before its next check, and the run stops there by itself — between
   two checks, or once its last check has passed — at its checks, preserved like
   any stopped run. The wait is bounded by the running check's own configured
@@ -202,41 +203,39 @@ below say:
   bound while only a run's own check is waited for, because one begun then
   would be cut off when the check ends.
 
-  While the restart waits for a merge queue candidate's check (next point),
-  new work goes on starting as usual: the old build pulls ready work into its
-  free seats, decided repairs and continuations first as ever, and leaves each
-  run it starts working beside the others until that check ends, when they are
-  stopped and preserved together and the restart follows. New starts are held
-  only from then, so the time the move holds work back, which the factory
-  health check shows, covers the restart and not the wait for the check.
+  While the restart waits for a running check, whether a merge queue
+  candidate's (next point) or one inside one of the session's own runs, new
+  work goes on starting as usual: the old build pulls ready work into its free
+  seats, decided repairs and continuations first as ever, and leaves each run
+  it starts working beside the others until that check ends, when they are
+  stopped and preserved together and the restart follows. A run started then
+  is at its developer attempt, so the session that comes back continues it in
+  the same developer session. New starts are held only from then, so the time
+  the move holds work back, which the factory health check shows, covers the
+  restart and not the wait for the check. A seat freed while a check in one of
+  the session's own runs is waited for, which can be up to ten minutes past
+  the bound, is filled within a poll rather than standing empty with ready
+  work for those minutes. No new recurring pass starts then, as above.
 
-  The wait for a check running in a run is given up as soon as another
-  developer slot is sitting empty with
-  work for it: a free slot while work waits for it and neither the intake hold
-  nor the operator's pause stops it starting, or a slot still held by a run
-  already stopped for this restart. The work a free slot counts for is ready
-  work in the queue, or work on a change a run already wrote: a re-run or
-  repair the development manager decided, or a run waiting on GitHub's checks
-  or on other work that is now due to be continued. Past the bound, with nothing but checks
-  to wait for, the old build starts nothing new, so while it waits on a check
-  no other slot can be filled, and a check's limit can be most of an hour. So
-  the session stops the run part-way through its check instead, preserved at
-  its checks like any stopped run, and restarts at the next look; the session
-  that comes back fills the empty slot and runs the stopped check again from
-  its start, keeping the results of the checks the run had already passed. The
-  session's line says which runs' checks were stopped and why. A free slot with
-  nothing waiting for it does not count, and nothing is given up while a merge
-  queue candidate's check is waited for: that check is never stopped for an
-  empty slot, the restart could not follow before it ends, and the free slot
-  is filled meanwhile. While the restart waits past the bound, the
+  The wait for a check running in a run is given up as soon as a developer
+  slot is held by a run already stopped for this restart and no longer
+  running here: nothing runs in that slot, and only the session the restart
+  brings up can continue its run. So the session stops the run part-way
+  through its check instead, preserved at its checks like any stopped run, and
+  restarts at the next look; the session that comes back continues the
+  stopped runs and runs the stopped check again from its start, keeping the
+  results of the checks the run had already passed. The session's line says
+  which runs' checks were stopped and why. A free slot does not count, because
+  the old build fills it, and nothing is given up while a merge queue
+  candidate's check is waited for: that check is never stopped, and the
+  restart could not follow before it ends. While the restart waits past the bound, the
   session's line names what it is waiting for: each run finishing a check, by
   run and check, and how many runs are landing on the target branch, landing a
   document, not yet at a step they can be continued from, or stopped and still
   recording how far they got. Nor is a check stopped while a promotion or a document
   landing is still going, or a hosted run is not yet at a phase it can be
   stopped at: the restart could not follow, so stopping the check would gain
-  nothing, and the free slot is filled by the old build instead, as the point
-  on promotions says.
+  nothing.
 - A merge queue pass whose candidate's checks are running when the move falls
   due is let finish them, each check to its own end or its configured
   `execution.check_timeout`, whichever comes first, however far past the drain
@@ -259,9 +258,9 @@ below say:
   target as it stands and checks that instead, rather than finishing the old
   candidate's checks only to rebuild it afterwards. The queue's pass record
   says which of the two it did, where it read the target, and why. Past the
-  bound no queue pass starts, and none starts a review. A developer slot
-  sitting empty with work for it does not cut the candidate's checks short:
-  the old build fills it, as the point above says. Every pass not in its
+  bound no queue pass starts, and none starts a review. A free developer slot
+  does not cut the candidate's checks short: the old build fills it, as the
+  point above says. Every pass not in its
   checks is left to end the step it is in — reading where
   the target stands, building a candidate, asking the forge about a merge — and
   is stopped only if it is still going thirty seconds into the restart. A pass
@@ -338,14 +337,15 @@ What a stopped run loses is the minutes its current phase had spent: a
 developer attempt resumes in the session it was making, and a review is asked
 for again. No check is started over unless it is still running ten minutes past
 the bound: the running one finishes first, and only the checks that had not
-run are run when the run is re-adopted. The exception is a developer slot
-sitting empty with work for it, when the running check is stopped part-way and
-runs again from its start on the new build, so that slot is filled within a
-poll of the bound rather than after the check's own limit. The bound stops a
-developer attempt and a review, except a developer attempt while a promotion or
-a document landing is still going; a promotion and a document landing run are
-waited out past it, and a running check is waited out unless a slot sits empty
-with work for it. An already-finished check
+run are run when the run is re-adopted. The exception is a developer slot held
+by a run already stopped for this restart, when the running check is stopped
+part-way and runs again from its start on the new build, so that run is
+continued within a poll of the bound rather than after the check's own limit. A
+free slot is filled by the old build meanwhile instead. The bound stops a
+developer attempt and a review, except a developer attempt while a promotion, a
+document landing or a running check is still going; a promotion and a document
+landing run are waited out past it, and a running check is waited out unless a
+slot held by a stopped run sits idle. An already-finished check
 stage gets up to a minute's grace to record its verdict and move to the next
 phase, where the next look stops the run. Set the bound longer if that trade
 is wrong for your project, and never to nothing — the configuration refuses

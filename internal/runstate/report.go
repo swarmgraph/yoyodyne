@@ -105,6 +105,15 @@ type Filed struct {
 	Repeat  *report.Repeat
 	Count   int
 	NotUsed string
+	// Answer says what already answers the handled report this one repeats
+	// (report.AnswerSays), and is empty for a repeat of a report still waiting
+	// and for a new report.
+	Answer string
+}
+
+// Counted is the filed repeat as a run's outcome carries it.
+func (f Filed) Counted() report.Counted {
+	return report.Counted{Repeat: *f.Repeat, Count: f.Count, Answer: f.Answer}
 }
 
 // File records one report a run filed, as a repeat of the standing report it
@@ -112,6 +121,11 @@ type Filed struct {
 // match is made under the lock every report, repeat and handling is written
 // under, against the pile as it stands then, so a handling recorded since the
 // run was handed its list sends the report in as a new one.
+//
+// Where no unhandled report matches, the report is compared with the reports
+// already handled about its work item (report.MatchHandled): one saying the
+// same thing is kept as a repeat of the handled report, marked answered, and one
+// adding to it is filed as a new report naming it as Earlier.
 //
 // A pile, handlings or repeats that cannot be read are no reason to lose the
 // report: it is filed as a new one.
@@ -124,12 +138,29 @@ func (s *ReportStore) File(reported report.Report, named string, offered []strin
 		reports, _, readErr := s.Scan()
 		handlings, handlingErr := s.Handlings()
 		repeats, repeatErr := s.Repeats()
-		standing, named, notUsed := "", named, ""
+		standing, asked, notUsed := "", named, ""
+		var answered report.HandledMatch
 		if readErr == nil && handlingErr == nil && repeatErr == nil {
 			var byName bool
-			standing, byName, notUsed = report.Match(reported, named, report.Matching{Reports: reports, Handlings: handlings, Offered: offered})
+			matching := report.Matching{Reports: reports, Handlings: handlings, Offered: offered}
+			standing, byName, notUsed = report.Match(reported, asked, matching)
 			if !byName {
 				named = ""
+			}
+			if standing == "" {
+				answered = report.MatchHandled(reported, asked, matching)
+				if answered.Named {
+					notUsed = ""
+				}
+				switch {
+				case answered.Found() && answered.Adds:
+					reported.Earlier = answered.ReportID
+				case answered.Found():
+					standing, named = answered.ReportID, ""
+					if answered.Named {
+						named = asked
+					}
+				}
 			}
 		} else if named != "" {
 			notUsed = "the reports standing in this project could not be read to check the report it names"
@@ -146,6 +177,7 @@ func (s *ReportStore) File(reported report.Report, named string, offered []strin
 			return nil
 		}
 		repeat := report.RepeatOf(reported, standing, named != "")
+		repeat.Answered = answered.Found()
 		if err := repeat.Validate(); err != nil {
 			return err
 		}
@@ -163,6 +195,9 @@ func (s *ReportStore) File(reported report.Report, named string, offered []strin
 			}
 		}
 		filed = Filed{Report: reported, Repeat: &repeat, Count: count}
+		if answered.Found() {
+			filed.Answer = report.AnswerSays(answered.Handling, nil)
+		}
 		return nil
 	})
 	return filed, err

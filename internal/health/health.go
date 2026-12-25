@@ -453,7 +453,7 @@ type Observation struct {
 	BuildMoves *BuildMoves `json:"build_moves_today,omitempty"`
 	// AtLogin is what starts the product's supervisor when the operator logs
 	// in, the same answer as the `at login:` line of `yoyo status`. It is
-	// absent where nothing could be asked, which is every platform but macOS.
+	// absent where nothing could be asked.
 	AtLogin *LoginStart `json:"at_login,omitempty"`
 	// Roles is every management role, each saying whether it is unavailable,
 	// since when in the operator's local time and for which reason. It is absent
@@ -463,9 +463,11 @@ type Observation struct {
 
 // LoginStart is what starts the supervisor at login. State is one of "starts",
 // "turned off" (the owner turned the launch agent off on this machine),
-// "nothing starts", or "not read" (readmodel.LoginStart.LoginState), Label the
-// launch agent's, and Says the `at login:` line's words, or why it could not
-// be read.
+// "no launchd" (a system other than macOS), "declined" (a person said no in
+// `yoyo setup`), "nothing starts", or "not read"
+// (readmodel.LoginStart.LoginState), Label the launch agent's, and Says the
+// `at login:` line's words, or why it could not be read: for a day after the
+// supervisor wrote the agent, what it wrote, where, when and why.
 type LoginStart struct {
 	State string `json:"state"`
 	Label string `json:"label,omitempty"`

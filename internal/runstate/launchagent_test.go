@@ -95,3 +95,40 @@ func TestLaunchAgentRecordThatCannotBeReadIsNotReplaced(t *testing.T) {
 		t.Fatalf("the unreadable record was replaced with %q", content)
 	}
 }
+
+// A decline `yoyo setup` records is read back, kept across a keeping, and
+// cleared by `yoyo setup --launch-agent`, which says whether there was one; the
+// keepings already in the record survive both.
+func TestLaunchAgentDeclineRoundTrip(t *testing.T) {
+	store, err := NewLaunchAgentStore(t.TempDir(), "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 25, 9, 14, 0, 0, time.UTC)
+	if cleared, err := store.ClearDecline(); err != nil || cleared {
+		t.Fatalf("ClearDecline() with no record = %t, %v; want nothing cleared", cleared, err)
+	}
+	if _, err := store.Record(LaunchAgentKeeping{At: at, Outcome: LaunchAgentWrote, Reason: "missing"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Decline(at.Add(time.Hour), "yoyo setup"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Record(LaunchAgentKeeping{At: at.Add(2 * time.Hour), Outcome: "skipped", Reason: "declined"}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := store.Read()
+	if err != nil || read.Decline == nil || !read.Decline.At.Equal(at.Add(time.Hour)) || read.Decline.By != "yoyo setup" {
+		t.Fatalf("Read() after the decline = %+v, %v", read.Decline, err)
+	}
+	if read.LatestWrite == nil || len(read.Writes) != 1 {
+		t.Fatalf("the decline dropped the keepings: %+v", read)
+	}
+	if cleared, err := store.ClearDecline(); err != nil || !cleared {
+		t.Fatalf("ClearDecline() = %t, %v; want the decline cleared", cleared, err)
+	}
+	read, err = store.Read()
+	if err != nil || read.Decline != nil || read.LatestWrite == nil {
+		t.Fatalf("Read() after clearing = %+v, %v; want no decline and the write kept", read, err)
+	}
+}
