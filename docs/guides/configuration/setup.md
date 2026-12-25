@@ -669,6 +669,9 @@ These are all errors, reported before any work is claimed:
 - an `execution.redeploy_drain_limit` that is zero or negative, since a drain
   with no bound is the two-hour wait on a deploy that the bound exists to end;
 - an `execution.build_cache_limit_gib` under 5 or over 1000;
+- an `execution.disk_hold_free_gib` under 2 or over 500, or an
+  `execution.disk_low_free_gib` over 2000 or less than 5 more than the hold
+  level (40 and 20 where left out);
 - an `execution.factory_stall_after` that is negative, which describes no
   limit anybody could mean; zero reads the two-hour default;
 - an `execution.merge_queue_step_overdue_after` that is negative, which

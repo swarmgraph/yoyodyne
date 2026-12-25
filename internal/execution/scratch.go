@@ -53,6 +53,12 @@ import (
 // and the provider adapters that call it).
 const scratchDirectoryName = "scratch"
 
+// ScratchFolder is the folder under the state directory stateRoot that holds
+// every run's scratch directory, for what measures it rather than writes it.
+func ScratchFolder(stateRoot string) string {
+	return filepath.Join(stateRoot, scratchDirectoryName)
+}
+
 // PrepareScratchDirectory creates the directory the run named by runID may write
 // while it works, under the harness's state directory stateRoot, and reports
 // where it is, with its links resolved. It is the only answer to where a run's

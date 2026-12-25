@@ -79,6 +79,7 @@ const (
 	AttentionEpicStepNotTaken  = ownership.KindEpicStepNotTaken
 	AttentionTurnTooLarge      = ownership.KindConversationTurnTooLarge
 	AttentionUnpublishedTag    = ownership.KindUnpublishedTag
+	AttentionLowDiskSpace      = ownership.KindLowDiskSpace
 )
 
 // AttentionKinds is the whole vocabulary, so a test that has to cover every
@@ -152,6 +153,7 @@ func (a Attention) Label() string {
 		AttentionTurnTooLarge:      "conversation stopped: turn too large",
 		AttentionConcern:           "question waiting for your answer",
 		AttentionUnpublishedTag:    "release not published",
+		AttentionLowDiskSpace:      "low disk space",
 	}[a.Kind]
 }
 
@@ -363,6 +365,10 @@ type Attention struct {
 	// release run ended, and what the harness asked of GitHub, on an
 	// AttentionUnpublishedTag entry; the tag is the ID.
 	UnpublishedTag *runstate.UnpublishedReleaseTag `json:"unpublished_tag,omitempty"`
+	// LowDiskSpace is the disk under the warning level, its free space, and the
+	// factory's latest figures, on an AttentionLowDiskSpace entry; the disk,
+	// named by the folders it holds, is the ID.
+	LowDiskSpace *LowDiskSpace `json:"low_disk_space,omitempty"`
 	// UnrunCheck is the check, how many changes in a row it could not run on,
 	// since when, and its latest reason, on an AttentionUnrunCheck entry; the
 	// check's command is the ID.
@@ -869,6 +875,10 @@ func (a Attention) What() string {
 		if a.UnpublishedTag != nil {
 			return a.UnpublishedTag.Says()
 		}
+	case AttentionLowDiskSpace:
+		if a.LowDiskSpace != nil {
+			return a.LowDiskSpace.Says()
+		}
 	case AttentionUnrunCheck:
 		if a.UnrunCheck != nil {
 			return a.UnrunCheck.Says()
@@ -1114,6 +1124,8 @@ func (a Attention) Whose() string {
 		return a.Mover.Possessive() + " — each listing its time limit killed is asked again, twice, before it is given up on, a pass carries on with what it could read and names what it could not, and the first listing that answers clears this"
 	case AttentionForgeCertificate:
 		return a.Mover.Possessive() + " — " + runstate.ForgeCertificateRemedy
+	case AttentionLowDiskSpace:
+		return a.Mover.Possessive() + " — " + a.Ownership.Remedy + "; it clears by itself once the disk has the warning level free again"
 	case AttentionUnpublishedTag:
 		if a.Mover.IsOperator() {
 			return a.Mover.Possessive() + " — only a person can act on this, for " + a.Ownership.ReasonSays() + ": " + a.Ownership.Remedy

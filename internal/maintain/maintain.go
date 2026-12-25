@@ -55,6 +55,12 @@
 //     (buildcache.go). It runs after scratch, on the same goroutine, ahead of
 //     the tracker's steps so a long measurement does not put it off. Where an
 //     hour passes without one, the supervisor takes one of its own.
+//   - disk: how much of the disk the run checkouts, the scratch folders, the
+//     run temporary folders, the tracker's store and the shared build cache
+//     hold, measured at most once an hour and recorded with when each was
+//     measured, for the health check's warning of low disk space (disk.go). A
+//     folder whose measurement passes 30 seconds is recorded as at least what
+//     was found. It runs after build-cache, so the cache's size is its trim's.
 //   - cleanup: the work tracker's store cleaned up, once it has grown
 //     services.maintenance.tracker_cleanup.grown_megabytes since the last
 //     cleanup left it or that section's "every" has passed since then. bd
@@ -159,6 +165,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -379,6 +386,14 @@ type Pass struct {
 	// Leftovers stops what runs with nothing going left running; where it is
 	// nil the step says so.
 	Leftovers *Leftovers
+	// Disk is the record of how much of the disk the factory's folders hold,
+	// and DiskFolders the folders measured into it: the run checkouts, the
+	// scratch folders, and the run temporary folders (disk.go). Where Disk is
+	// nil the step says so. DiskMeasureLimit bounds each folder's measurement,
+	// and its zero value is DiskMeasureLimit.
+	Disk             DiskMeasurements
+	DiskFolders      []diskspace.Place
+	DiskMeasureLimit time.Duration
 
 	Now func() time.Time
 	Log func(format string, args ...any)
@@ -432,7 +447,7 @@ type underway struct {
 
 // offGoroutine is what the pass does off the supervisor's goroutine: the run
 // index rebuilt, then reconcile, then the old scratch folders under .git
-// cleared, then what ended runs left running stopped, then the shared build cache trimmed, then the tracker's cleanup, with the record of the cleanup where one ran,
+// cleared, then what ended runs left running stopped, then the shared build cache trimmed, then what the factory holds on the disk measured, then the tracker's cleanup, with the record of the cleanup where one ran,
 // then the measurement of the tracker's store, then its rebuild, then the
 // check of its limits, and then the read of its export for secrets.
 type offGoroutine struct {
@@ -441,6 +456,7 @@ type offGoroutine struct {
 	oldScratch runstate.SweepStep
 	leftovers  runstate.SweepStep
 	buildCache runstate.SweepStep
+	disk       runstate.SweepStep
 	cleaned    cleanedTracker
 	measured   runstate.SweepStep
 	rebuilt    runstate.SweepStep
@@ -540,6 +556,7 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 		work.oldScratch = p.clearOldScratch(ctx)
 		work.leftovers = p.stopLeftovers(ctx)
 		work.buildCache = p.trimBuildCache(ctx)
+		work.disk = p.measureDisk(ctx)
 		work.cleaned = p.cleanUpTracker(ctx)
 		work.measured = p.measureTracker(ctx)
 		work.rebuilt = p.rebuildTracker(ctx)
@@ -617,6 +634,7 @@ func (p *Pass) finish(ctx context.Context, done offGoroutine) {
 	recorded.Steps = append(recorded.Steps, done.oldScratch)
 	recorded.Steps = append(recorded.Steps, done.leftovers)
 	recorded.Steps = append(recorded.Steps, done.buildCache)
+	recorded.Steps = append(recorded.Steps, done.disk)
 	recorded.Steps = append(recorded.Steps, done.cleaned.step)
 	recorded.Steps = append(recorded.Steps, done.measured)
 	recorded.Steps = append(recorded.Steps, done.rebuilt)

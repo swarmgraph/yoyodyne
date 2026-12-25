@@ -67,7 +67,12 @@ type BuildCache struct {
 	// last is when the last trim started in this process, and nextDue when a
 	// claim refused as too soon is due.
 	last, nextDue time.Time
-	turns         sync.WaitGroup
+	// size is the cache's size as the last trim left it, sizedAt when that
+	// trim looked, and sized that one has; the disk step records it.
+	size    int64
+	sizedAt time.Time
+	sized   bool
+	turns   sync.WaitGroup
 }
 
 // Name is how the trim is named in what the supervisor says.
@@ -106,6 +111,14 @@ func (b *BuildCache) Look(ctx context.Context, now time.Time) {
 		defer b.turns.Done()
 		b.turn(ctx, now)
 	}()
+}
+
+// Size is the cache's size as the last trim in this process left it, and
+// when that trim looked; it is unknown until one has.
+func (b *BuildCache) Size() (int64, time.Time, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.size, b.sizedAt, b.sized
 }
 
 // Wait blocks until every trim this resident started has been recorded. It is
@@ -160,6 +173,15 @@ func (b *BuildCache) Trim(ctx context.Context) runstate.SweepStep {
 	}()
 
 	trim, err := execution.TrimBuildCache(ctx, b.StateRoot, b.Limit, now)
+	if err == nil && trim.Folder != "" {
+		size := trim.Before
+		if trim.Trimmed {
+			size = trim.After
+		}
+		b.mu.Lock()
+		b.size, b.sizedAt, b.sized = size, now, true
+		b.mu.Unlock()
+	}
 	if err != nil {
 		step.Outcome, step.Detail = runstate.StepFailed, fmt.Sprintf("the shared build cache could not be held to its limit: %v", err)
 		if trim.Trimmed {
