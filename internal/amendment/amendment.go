@@ -223,8 +223,14 @@ type Proposal struct {
 	Artifact string           `json:"artifact"`
 	Kind     artifact.Kind    `json:"kind"`
 	Owner    domain.AgentRole `json:"owner"`
-	Change   string           `json:"change"`
-	Why      string           `json:"why"`
+	// ArtifactRevision is the revision number the document stood at, in the
+	// copy the proposer was working from, when the proposal was raised: the
+	// revision the change was written against. It is nil on a proposal raised
+	// before the harness recorded it, and on one whose document records no
+	// revision, such as an invariant.
+	ArtifactRevision *int   `json:"artifact_revision,omitempty"`
+	Change           string `json:"change"`
+	Why              string `json:"why"`
 	// Intent is what the proposer said the change does to the document's intent,
 	// exactly as Entry.Intent, and empty where it said nothing.
 	Intent   artifact.Intent `json:"intent,omitempty"`
@@ -317,6 +323,9 @@ func (p Proposal) Validate() error {
 	if p.RaisedAt.IsZero() {
 		problems = append(problems, errors.New("raised_at is required"))
 	}
+	if p.ArtifactRevision != nil && *p.ArtifactRevision < 0 {
+		problems = append(problems, fmt.Errorf("artifact_revision %d is not a revision number", *p.ArtifactRevision))
+	}
 	problems = append(problems, Entry{Artifact: p.Artifact, Change: p.Change, Why: p.Why, Intent: p.Intent}.Validate())
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid proposed amendment %q: %w", p.ID, err)
@@ -402,6 +411,9 @@ func Collect(entries []Entry, attribution Attribution, artifacts Artifacts, now 
 			Why:           strings.TrimSpace(entry.Why),
 			Intent:        entry.Intent,
 			RaisedAt:      now.UTC(),
+		}
+		if revision := found.RevisionNumber(); revision >= 0 {
+			proposal.ArtifactRevision = &revision
 		}
 		if err := proposal.Validate(); err != nil {
 			problems = append(problems, err)

@@ -274,7 +274,7 @@ func authorityFrom(role domain.AgentRole, owns string, holds []capability.Capabi
 	has := func(required capability.Capability) bool { return slices.Contains(holds, required) }
 	contract := contracts[role]
 	if has(capability.WorkItemRead) {
-		contract += "\n\n" + reportReadClause
+		contract += "\n\n" + reportReadClause + "\n\n" + amendmentReadClause
 	}
 	if has(capability.RepositorySearch) {
 		contract += "\n\n" + repositoryread.SearchContract

@@ -371,6 +371,25 @@ approve, decline, or merge with another, with the reason — as one batch on the
 firing's report, which is sent to you once as one decision list and named on
 `yoyo status` until you have decided it.
 
+**Any role that reads the tracker can read one proposal whole, by its id**, in
+any turn or pass, including a pass an event of a named epic started, which is
+given no list of proposals at all:
+
+```yoyodyne-tracker
+{"actions":[{"action":"read","amendment":"amendment-366e9e20"}]}
+```
+
+`amendment` replaces the work item's `id`, and names the proposal by its whole
+id or by at least eight characters of it that name exactly one, as a decision
+does. The read returns the document the change is to and the revision of it the
+change was written against, who proposed it and from which run and work item,
+who decides it, whether it has been decided and by whom, whether an approved
+change has been written yet, and the whole change and reasoning. It returns at
+most 8 KiB and says where it was cut. It decides nothing and changes nothing. A
+proposal raised before the harness recorded the revision says so, and names the
+time it was raised so the document's own revision list shows which revision
+stood then.
+
 The reviewer is deliberately not given this block. What it finds wrong with a
 change is a finding, which decides whether the change is repaired; a reviewer
 that could also propose amendments would have two ways to say one thing. The

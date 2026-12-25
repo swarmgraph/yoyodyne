@@ -15,7 +15,7 @@ func TestAnEventPassBriefingKeepsTheIntentAndLeavesOutTheQueueAndShippedDocument
 	t.Parallel()
 	text := sizedBriefing() + "\n## Triage docket\n\n- a stopped run\n"
 	fit := EventPassContext(text)
-	for _, want := range []string{"# Product context", "## Recorded product intent", "## Standing goals", "brief line of text", PassHeading, "docs/designs/one.md", EventPassHeading, `{"action":"survey"}`, `{"action":"read","id":"beads-id"}`, "repository read"} {
+	for _, want := range []string{"# Product context", "## Recorded product intent", "## Standing goals", "brief line of text", PassHeading, "docs/designs/one.md", EventPassHeading, `{"action":"survey"}`, `{"action":"read","id":"beads-id"}`, `{"action":"read","amendment":"amendment-id"}`, "repository read"} {
 		if !strings.Contains(fit.Text, want) {
 			t.Errorf("the event pass's briefing lacks %q", want)
 		}
