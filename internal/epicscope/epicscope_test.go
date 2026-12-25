@@ -2,7 +2,9 @@ package epicscope
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -378,19 +380,33 @@ func TestAFileThatCannotBeReadIsAnErrorAndIsNotWrittenOver(t *testing.T) {
 }
 
 // Each act reads and replaces the whole file, so without the lock two at once
-// would lose one of them.
+// would lose one of them. On a busy machine the twenty acts queue behind one
+// another's flushed writes for longer than LockWait, and an act that gives up
+// waiting is refused before it reads anything, with an error naming the lock:
+// the operator is told, and nothing is lost. So an act refused that way is made
+// again, as the operator would, and every other error fails the test; what the
+// test holds is that every act that succeeded is in the record, once.
 func TestActsAtOnceLoseNone(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	startA(t, root)
 	const adds = 20
+	giveUp := time.Now().Add(5 * time.Minute)
 	var waiting sync.WaitGroup
 	failures := make(chan error, adds)
 	for index := range adds {
 		operator := operatorAt(t, root)
+		item := fmt.Sprintf("yoyodyne-add.%d", index)
 		waiting.Go(func() {
-			if _, err := operator.Add(epicA, fmt.Sprintf("yoyodyne-add.%d", index), namedAt); err != nil {
-				failures <- err
+			for {
+				_, err := operator.Add(epicA, item, namedAt)
+				if errors.Is(err, context.DeadlineExceeded) && time.Now().Before(giveUp) {
+					continue
+				}
+				if err != nil {
+					failures <- fmt.Errorf("add %s: %w", item, err)
+				}
+				return
 			}
 		})
 	}
@@ -401,7 +417,19 @@ func TestActsAtOnceLoseNone(t *testing.T) {
 	}
 	epic, _ := read(t, root).Named(epicA)
 	if got, want := len(epic.Members), adds+2; got != want {
-		t.Fatalf("%d members are recorded, want %d", got, want)
+		t.Errorf("%d members are recorded, want %d", got, want)
+	}
+	for index := range adds {
+		item := fmt.Sprintf("yoyodyne-add.%d", index)
+		recorded := 0
+		for _, member := range epic.Members {
+			if member.WorkItemID == item {
+				recorded++
+			}
+		}
+		if recorded != 1 {
+			t.Errorf("%s is recorded %d times, want once", item, recorded)
+		}
 	}
 }
 
