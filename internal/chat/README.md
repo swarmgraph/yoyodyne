@@ -249,7 +249,10 @@ turn's message with `messageNames`; and `recordMemoryBriefing`, the turn's
 leading nowhere does not refuse a document held for sending: it is kept in
 `heldLinks` and said with the answer to its write (`heldLinksSaid`); a refusal is
 rendered by `renderDocumentRefusal` and handed back to the role with
-`carryResults` in `Send`. Accepted writes become `PendingWrite` through
+`carryResults` in `Send`. `refuseUnnamedMarks` refuses a revision of the
+product's intent marked consistent whose reason opens with no work item, where
+that is all that keeps it from being the Lead Product Manager's
+(`artifact.Store.UnnamedConsistentMark`). Accepted writes become `PendingWrite` through
 `recordWrites`, each answered to the role as it is recorded.
 While epic mode is on, `refuseWrites` first refuses a write inside no open
 epic (`refuseOutsideEpics` in `epicdocuments.go`, over
@@ -275,7 +278,8 @@ document is still going or waiting in a merge queue), the block's `withdraw`, `t
 (`confirmDocument`, which holds a waiting document to the same checks again
 with `checkBeforeConfirming`, leaving out a held document's links,
 since it may have been written by a build without the check, and returns a
-refused one to its owner with no run, and with `tellMarkOverruled` tells the
+refused one to its owner with no run, hands back the same way a saved write
+`unnamedConsistentMark` finds short of its directing item, and with `tellMarkOverruled` tells the
 owner once why a write it marked consistent with intent still waits for the
 operator), saves the complete
 candidate, and calls the ordinary delivery pipeline before any prompt, under

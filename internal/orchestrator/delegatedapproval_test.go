@@ -343,9 +343,10 @@ func TestAConsistentGoalsRevisionDirectedByADigitFreeItemIsNotPutToTheOperator(t
 	}
 }
 
-// A document marked consistent whose reason names no work item waits for the
-// operator as before, but the Lead Product Manager is not told to take it to
-// him: the gap is in her own record and is hers to put right.
+// A document marked consistent whose reason names no work item is handed back
+// to the Lead Product Manager in the reply that wrote it, and does not wait for
+// the operator: the gap is in her own record and is hers to put right, so she
+// is told what it lacks and not told to take it to him.
 func TestAConsistentMarkShortOfADirectingItemIsNotSentToTheOperator(t *testing.T) {
 	t.Parallel()
 
@@ -364,11 +365,14 @@ func TestAConsistentMarkShortOfADirectingItemIsNotSentToTheOperator(t *testing.T
 	if _, err := session.Send(context.Background(), "Record the operating rules."); err != nil {
 		t.Fatal(err)
 	}
-	if len(session.Writes()) != 1 {
-		t.Fatalf("waiting = %+v", session.Writes())
+	if len(session.Writes()) != 0 {
+		t.Fatalf("a revision handed back to its writer waits for the operator: %+v", session.Writes())
 	}
 	if records, err := runs.Recorded(); err != nil || len(records) != 0 {
 		t.Fatalf("runs = %v, %v", records, err)
+	}
+	if len(provider.Requests) < 2 || !strings.Contains(provider.Requests[1].Prompt, "must open with the identifier of the work item that directed it") {
+		t.Fatalf("the Lead Product Manager was not told in the same reply what her record lacks: %d turns", len(provider.Requests))
 	}
 	saved, err := store.Load(runstate.ConversationIdentity{Agent: "product-manager", Role: domain.RoleProductManager})
 	if err != nil {

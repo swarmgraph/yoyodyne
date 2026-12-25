@@ -349,12 +349,31 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := s.refuseCarries(writes); err != nil {
 		return err
 	}
+	if err := s.refuseUnnamedMarks(writes); err != nil {
+		return err
+	}
 	for _, write := range writes {
 		if err := s.checkDocument(write); err != nil {
 			return err
 		}
 	}
 	return s.refuseWorkItemReferences(ctx, writes)
+}
+
+// refuseUnnamedMarks refuses a revision of the product's intent marked
+// consistent with it whose reason opens with no work item, where that is all
+// that keeps it from being approved as the Lead Product Manager's
+// (artifact.Store.UnnamedConsistentMark). Recorded, it would wait for the
+// operator to approve a change that was hers, and nobody would be told why; the
+// gap is in her record, so it goes back to her in this reply instead.
+func (s *Session) refuseUnnamedMarks(writes []artifact.Write) error {
+	var problems []error
+	for _, write := range writes {
+		if why := s.unnamedConsistentMark(write); why != "" {
+			problems = append(problems, fmt.Errorf("document %s is not recorded: %s", strings.TrimSpace(write.ID), why))
+		}
+	}
+	return errors.Join(problems...)
 }
 
 // refuseCopies refuses a block that writes one document twice: both copies

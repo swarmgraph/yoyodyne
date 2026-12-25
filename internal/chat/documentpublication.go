@@ -53,6 +53,29 @@ type markOverruler interface {
 	ConsistentMarkOverruled(domain.AgentRole, artifact.Write, time.Time) (string, error)
 }
 
+// unnamedMarkRefuser says why a document marked consistent with intent goes
+// back to its writer for want of the work item that directed it
+// (artifact.Store.UnnamedConsistentMark). A store without it hands nothing
+// back for that, and such a document waits for the operator as before.
+type unnamedMarkRefuser interface {
+	UnnamedConsistentMark(domain.AgentRole, artifact.Write, time.Time) (string, error)
+}
+
+// unnamedConsistentMark is that sentence for one write, or empty where the
+// store does not say it or cannot read the write; a write it cannot read is
+// refused or handed back by the checks that can.
+func (s *Session) unnamedConsistentMark(write artifact.Write) string {
+	refuser, ok := s.options.Documents.(unnamedMarkRefuser)
+	if !ok || write.Intent != artifact.IntentConsistent {
+		return ""
+	}
+	why, err := refuser.UnnamedConsistentMark(s.state.Role, write, s.options.clock().Now())
+	if err != nil {
+		return ""
+	}
+	return why
+}
+
 // PublishDocuments also handles documents saved by an older build. Confirmation
 // and its complete candidate are saved before any delivery work can start, and a
 // second waiting copy of one document is released first (see releaseCopies), so
@@ -372,6 +395,12 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 	}
 	if !automatic {
 		record.pending.ReturnsHold = nil
+		// A revision saved before the refusal at writing (refuseUnnamedMarks), or
+		// by an older build, goes back to its writer the same way rather than
+		// waiting for the operator.
+		if why := s.unnamedConsistentMark(record.pending.Write); why != "" {
+			return false, s.returnUnconfirmed(record, fmt.Sprintf("Document %s (%s) was not confirmed and no run was opened for it, and it is not waiting for the operator: %s.\n", record.pending.ID, record.pending.Write.ID, why))
+		}
 		return false, s.tellMarkOverruled(record)
 	}
 	// A confirmation saved where nothing can land it would hold the document

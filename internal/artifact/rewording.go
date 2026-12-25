@@ -124,6 +124,22 @@ func DirectingItem(reason string) (string, bool) {
 // against the approval can say what was missing from the record, rather than
 // leaving the label to read as ignored.
 func (a Artifact) Rewording(revision Revision) (bool, string) {
+	if delegated, why := a.rewordingApartFromItem(revision); !delegated {
+		return false, why
+	}
+	if _, named := DirectingItem(revision.Reason); !named {
+		return false, unnamedItemReason
+	}
+	return true, ""
+}
+
+// unnamedItemReason is why a revision short only of its directing item is not
+// delegated, as Rewording says it.
+const unnamedItemReason = "its reason does not open with the work item that directed it"
+
+// rewordingApartFromItem is every test Rewording makes except the directing
+// item, so a revision short only of that can be told apart (UnnamedConsistentMark).
+func (a Artifact) rewordingApartFromItem(revision Revision) (bool, string) {
 	switch {
 	case !carriesIntent(revision.Action):
 		return false, fmt.Sprintf("it is %s rather than a creation, an amendment or a placement", revision.Action)
@@ -137,9 +153,6 @@ func (a Artifact) Rewording(revision Revision) (bool, string) {
 		return false, createdGoalsReason(a.Kind)
 	case revision.By != domain.RoleProductManager:
 		return false, fmt.Sprintf("it was recorded by the %s, and a consistent change to the product's intent is the %s's to record", revision.By.Title(), domain.RoleProductManager.Title())
-	}
-	if _, named := DirectingItem(revision.Reason); !named {
-		return false, "its reason does not open with the work item that directed it"
 	}
 	return true, ""
 }
