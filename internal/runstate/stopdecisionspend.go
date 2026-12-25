@@ -70,8 +70,17 @@ type decisionPlace struct {
 // keeps every decision with no Answer, and otherwise the run's own record, once
 // the decision has passed the one check on decisions about a stop. It is asked
 // under the item's triage lock.
+//
+// A run of the harness's own recorded under its own run identifier
+// (State.NamesItselfAsItem) has no item's record to keep anything on, so a
+// decision about it that names no stop is refused here, before anything is
+// spent, and one that does is kept on the run's record alone
+// (TriageStore.recordDecisionBeside).
 func (s *TriageStore) placeOf(workItemID string, decision TriageDecision) (*decisionPlace, error) {
 	if decision.Answer == nil {
+		if err := s.refuseUnboundOwnItem(workItemID, decision); err != nil {
+			return nil, err
+		}
 		return nil, nil
 	}
 	if s.runs == nil {
@@ -94,6 +103,22 @@ func (s *TriageStore) placeOf(workItemID string, decision TriageDecision) (*deci
 	}
 	stop, _ := state.stopOfBinding(answer.Binding)
 	return &decisionPlace{runs: s.runs, run: state, stop: stop, answer: answer}, nil
+}
+
+// refuseUnboundOwnItem refuses a decision naming no stop about a run recorded
+// under its own run identifier, which would otherwise be kept, and spent, on
+// an item's record named after the run. A run whose record cannot be read is
+// left to the checks the decision already goes through.
+func (s *TriageStore) refuseUnboundOwnItem(workItemID string, decision TriageDecision) error {
+	run := strings.TrimSpace(decision.RunID)
+	if s.runs == nil || run == "" || strings.TrimSpace(workItemID) != run {
+		return nil
+	}
+	state, err := s.runs.Load(run)
+	if err != nil || !state.NamesItselfAsItem() {
+		return nil
+	}
+	return fmt.Errorf("run %s is the harness's own, recorded under its own run identifier rather than a work item, so a decision about it is kept on its own record and names the stop it answers; this one names none, so nothing was recorded and nothing was spent", run)
 }
 
 // standingAbout is the decision standing about the run a decision is about,

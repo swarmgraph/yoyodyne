@@ -154,16 +154,98 @@ func (l HeaderLanding) Validate() error {
 // run identifier in place of a work item, which no item the tracker holds can
 // be, other than a document publication: the weekly header landing. Nothing
 // about such a run can be written to the tracker, so a decision about its stop
-// is kept on the run's own record alone, and only a wait or an escalation
-// answers it (DecisionsAccepted). A document publication is recorded the same
+// is kept on the run's own record alone, and only a wait, an escalation or,
+// for a header landing, a retirement answers it (DecisionsAccepted). A document publication is recorded the same
 // way and answered by its own two decisions (DocumentDecision).
 func (s State) NamesItselfAsItem() bool {
 	run := strings.TrimSpace(s.RunID)
 	return s.Document == nil && run != "" && strings.TrimSpace(s.WorkItemID) == run
 }
 
+// StoppedHeaderLanding reports a weekly header landing that stopped without
+// landing and has not been retired: one that ended, or one still in flight
+// with a stop on its record. One waiting in the merge queue has not stopped.
+// It is what the next week's landing retires before it is worked out
+// (docs/designs/design-document-upkeep.md, section 5).
+func (s State) StoppedHeaderLanding() bool {
+	if s.Headers == nil || s.DocumentDecision != nil || s.Status == StatusSucceeded || s.MergeQueueSays() != "" {
+		return false
+	}
+	if s.Status.Terminal() {
+		return true
+	}
+	_, stopped := s.LatestStop()
+	return stopped
+}
+
 // HoldsHeaderLanding reports a weekly header landing in flight. It holds one
 // of the document landings (HoldsDocumentLanding), never a developer slot.
 func (s State) HoldsHeaderLanding() bool {
 	return s.Status.InFlight() && s.Headers != nil
+}
+
+// RetiredCheckout is the checkout a retired header landing left, as its
+// removal left it: when it was removed and the ref any uncommitted work in it
+// was captured to.
+type RetiredCheckout struct {
+	At            time.Time
+	PreservedWork string
+}
+
+// HeaderLandingRetired records the retirement of a stopped weekly header
+// landing in one write on the run's own record: the decision, the pull
+// request as closing it left it, the checkout's removal, and, for a run still
+// in flight, its ending, which gives back the document landing it held
+// (HoldsDocumentLanding). The retirement spends nothing, and a write that fails
+// leaves the record as it was. The same retirement recorded again changes
+// nothing; any other decision on a run already retired is refused.
+type HeaderLandingRetired struct {
+	Decision DocumentDecision
+	// PullRequest is the run's pull request as closing it left it, nil where
+	// the run had none.
+	PullRequest *PullRequest
+	// Checkout is set where the run's checkout was removed.
+	Checkout *RetiredCheckout
+}
+
+func (u HeaderLandingRetired) apply(state *State) (bool, error) {
+	decision := u.Decision
+	switch {
+	case state.Headers == nil:
+		return false, fmt.Errorf("run %s is not a weekly header landing, so it is not retired as one", state.RunID)
+	case decision.Decision != DocumentDecisionRetire:
+		return false, fmt.Errorf("a weekly header landing is never run again within its week, so its only decision of this kind is %q, not %q", DocumentDecisionRetire, decision.Decision)
+	case state.DocumentDecision != nil && state.DocumentDecision.DecidedAt.Equal(decision.DecidedAt):
+		return false, nil
+	case state.DocumentDecision != nil:
+		return false, fmt.Errorf("run %s was already retired at %s, which stands", state.RunID, state.DocumentDecision.DecidedAt.UTC().Format(time.RFC3339))
+	case state.Status == StatusSucceeded:
+		return false, fmt.Errorf("run %s succeeded, so there is no stopped landing to retire", state.RunID)
+	}
+	at := decision.DecidedAt.UTC()
+	state.DocumentDecision = &decision
+	if u.PullRequest != nil {
+		published := *u.PullRequest
+		state.PullRequest = &published
+	}
+	if u.Checkout != nil {
+		swept := u.Checkout.At.UTC()
+		state.WorktreeRemoved, state.WorktreeSweptAt = true, &swept
+		if u.Checkout.PreservedWork != "" {
+			state.PreservedWorkRef = u.Checkout.PreservedWork
+		}
+	}
+	if !state.Status.Terminal() {
+		// A run that has ended carries no instruction to take it up again, so
+		// every wait it was parked on ends with it, as a retired run's do in
+		// the orchestrator (clearRecordedParks).
+		state.UsageLimitResetsAt, state.UsageLimitPausedSince, state.UsageLimitResetUnknown = nil, nil, false
+		state.PauseCause, state.ProviderStop = "", ""
+		state.DirectivePause, state.DependencyPause, state.EpicWait, state.ReadingGuardWait = nil, nil, nil, nil
+		state.CIWait, state.TrackerPause, state.OperatorHeldSince, state.RedeployStop = nil, nil, nil, nil
+		state.Status, state.CompletedAt, state.Blocker = StatusCancelled, &at, ""
+		state.Failure = fmt.Sprintf("retired by %s: %s", decision.DecidedBy, strings.TrimSpace(decision.Reason))
+	}
+	state.UpdatedAt = at
+	return true, nil
 }

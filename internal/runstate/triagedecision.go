@@ -754,7 +754,16 @@ func (s *TriageStore) recordDecisionBeside(ctx context.Context, workItemID strin
 		if _, err := s.settleReplacedRerun(ctx, workItemID, counters, standing, found, &decided); err != nil {
 			return err
 		}
-		return s.put(ctx, place, counters, standing, found, decided, carriedOut)
+		if err := s.put(ctx, place, counters, standing, found, decided, carriedOut); err != nil {
+			return err
+		}
+		// A run recorded under its own run identifier has no item's record: the
+		// decision is kept on the run's record alone, in the one write put made,
+		// and nothing is saved under the run's name.
+		if place != nil && place.run.NamesItselfAsItem() {
+			return errNoTriageChange
+		}
+		return nil
 	})
 	if err == nil {
 		counters.Replaced = replaced

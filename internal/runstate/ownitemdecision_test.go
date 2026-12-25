@@ -2,6 +2,10 @@ package runstate
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -62,21 +66,26 @@ func TestARunRecordedUnderItselfNamesItselfAsItsItem(t *testing.T) {
 	}
 }
 
-// The list offers a stopped run recorded under itself exactly the decisions
-// that ask nothing of a work item, a wait and an escalation, and the one check
-// on a decision refuses every other one saying why, before anything is
-// recorded.
-func TestAStoppedHeaderLandingIsOfferedOnlyAWaitOrAnEscalation(t *testing.T) {
+// The list offers a stopped weekly header landing exactly the decisions that
+// ask nothing of a work item, a wait and an escalation, and its retirement, and
+// the one check on a decision refuses every other one saying why, before
+// anything is recorded. Once retired, it is not offered a retirement again.
+func TestAStoppedHeaderLandingIsOfferedOnlyAWaitAnEscalationOrARetirement(t *testing.T) {
 	t.Parallel()
 	run := stoppedHeaderRun(t)
 	accepted, refused := run.runs.DecisionsAccepted(run.state)
-	if !slices.Equal(accepted, []string{TriageDecisionWait, TriageDecisionEscalate}) {
-		t.Fatalf("accepted = %v, want only a wait and an escalation", accepted)
+	if !slices.Equal(accepted, []string{TriageDecisionWait, TriageDecisionEscalate, DocumentDecisionRetire}) {
+		t.Fatalf("accepted = %v, want only a wait, an escalation and a retirement", accepted)
 	}
 	for _, decision := range []string{TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope, TriageDecisionRetireKeptChange} {
-		if why := refused[decision]; !strings.Contains(why, "recorded under its own run identifier rather than a work item") || !strings.Contains(why, "next week's header landing") {
-			t.Fatalf("%s refused for %q, want it to say the run has no work item and next week's landing redoes it", decision, why)
+		if why := refused[decision]; !strings.Contains(why, "recorded under its own run identifier rather than a work item") || !strings.Contains(why, "never run again within its week") {
+			t.Fatalf("%s refused for %q, want it to say the run has no work item and is never run again within its week", decision, why)
 		}
+	}
+	retired := run.state
+	retired.DocumentDecision = &DocumentDecision{Decision: DocumentDecisionRetire, Reason: "never run again", DecidedBy: "the development manager", DecidedAt: run.state.StartedAt.Add(2 * time.Hour)}
+	if accepted, _ := DecisionsAccepted(retired); slices.Contains(accepted, DocumentDecisionRetire) {
+		t.Fatalf("a retired header landing accepts %v, want no second retirement", accepted)
 	}
 	for _, decision := range []string{TriageDecisionWait, TriageDecisionEscalate} {
 		if err := checkDecision(run, decision, bound(t, run.state), developmentManager); err != nil {
@@ -128,4 +137,82 @@ func TestADecisionOnAStoppedHeaderLandingIsKeptOnItsRecordAndSettlesItsEntry(t *
 			}
 		})
 	}
+}
+
+// noItemRecordUnderTheRunsName fails where anything was saved on an item's
+// triage record named after the run, which no decision about such a run keeps.
+func noItemRecordUnderTheRunsName(t *testing.T, run *listedRun) {
+	t.Helper()
+	if _, err := os.Stat(run.runs.Triage().path(run.state.WorkItemID)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("an item's triage record named after run %s was written (%v)", run.state.RunID, err)
+	}
+}
+
+// A wait or an escalation on a stopped header landing is one write on the
+// run's own record: nothing is saved under the run's name anywhere else.
+func TestADecisionOnAStoppedHeaderLandingIsOneWriteOnItsRecord(t *testing.T) {
+	t.Parallel()
+	run := stoppedHeaderRun(t)
+	decided := onRun(t, run, TriageDecisionEscalate)
+	decided.EscalatedTo = "architect"
+	if _, err := run.runs.RecordTriageDecision(context.Background(), run.state.WorkItemID, decided, run.state.StartedAt.Add(2*time.Hour)); err != nil {
+		t.Fatalf("RecordTriageDecision() error = %v", err)
+	}
+	if recorded, found := standingOnRecord(t, run); !found || recorded.Decision != TriageDecisionEscalate {
+		t.Fatalf("run record keeps %+v (%v), want the escalation", recorded, found)
+	}
+	noItemRecordUnderTheRunsName(t, run)
+}
+
+// A re-run of a stopped header landing is refused before anything is
+// recorded or spent, whether it names the stop or not.
+func TestARefusedReRunOfAHeaderLandingSpendsNothing(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	run := stoppedHeaderRun(t)
+	at := run.state.StartedAt.Add(2 * time.Hour)
+	bound := onRun(t, run, TriageDecisionRerun)
+	var refused NotAcceptedError
+	if _, err := run.runs.Triage().RecordRerun(ctx, run.state.WorkItemID, bound, at, spendCaps); !errors.As(err, &refused) {
+		t.Fatalf("RecordRerun() bound to the stop = %v, want it refused as not accepted", err)
+	}
+	unbound := triageDecided(TriageDecisionRerun, run.state.RunID)
+	if _, err := run.runs.Triage().RecordRerun(ctx, run.state.WorkItemID, unbound, at, spendCaps); err == nil || !strings.Contains(err.Error(), "nothing was spent") {
+		t.Fatalf("RecordRerun() naming no stop = %v, want it refused with nothing spent", err)
+	}
+	if _, found := standingOnRecord(t, run); found {
+		t.Fatal("a refused re-run was kept on the run's record")
+	}
+	noItemRecordUnderTheRunsName(t, run)
+}
+
+// A decision whose write onto the run's record fails leaves every count as it
+// was: nothing on the run's record and nothing saved under the run's name.
+func TestAFailedRecordingOnAHeaderLandingLeavesEveryCountAsItWas(t *testing.T) {
+	t.Parallel()
+	run := stoppedHeaderRun(t)
+	path, err := run.runs.statePath(run.state.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := filepath.Dir(path)
+	if err := os.Chmod(directory, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(directory, 0o700) })
+	decided := onRun(t, run, TriageDecisionEscalate)
+	decided.EscalatedTo = "architect"
+	if _, err := run.runs.RecordTriageDecision(context.Background(), run.state.WorkItemID, decided, run.state.StartedAt.Add(2*time.Hour)); err == nil {
+		t.Fatal("RecordTriageDecision() into a record that cannot be written succeeded")
+	}
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := standingOnRecord(t, run); found {
+		t.Fatal("a decision whose write failed is kept on the run's record")
+	}
+	if reread := reload(t, run.runs, run.state.RunID); len(reread.StopDecisions) != len(run.state.StopDecisions) {
+		t.Fatalf("run record keeps %d decisions, want %d as before", len(reread.StopDecisions), len(run.state.StopDecisions))
+	}
+	noItemRecordUnderTheRunsName(t, run)
 }

@@ -9,7 +9,9 @@ package chat
 // recorded on the run. "retry" lands the same confirmed text again through a
 // fresh run, which the harness starts as a document landing frees, and closes
 // the stopped run's pull request; "retire" closes that pull request and records
-// why. Each names the run the docket entry names, and no item.
+// why. Each names the run the docket entry names, and no item. A stopped
+// weekly header landing is retired on the same path, and never retried
+// (ownitemdecision.go).
 
 import (
 	"context"
@@ -65,7 +67,17 @@ func (s *Session) carryOutDocumentDecision(ctx context.Context, outcome *Tracker
 		outcome.fail(err)
 		return
 	}
-	outcome.applied("triaged the document publication of run %s as %q: %s%s", runID, decision, said, s.closeDocketEntry(ctx, decision, runID, action.Reason))
+	outcome.applied("triaged %s of run %s as %q: %s%s", s.decidedRunKind(ctx, runID), runID, decision, said, s.closeDocketEntry(ctx, decision, runID, action.Reason))
+}
+
+// decidedRunKind names what a retirement or retry was recorded on: the
+// document publication, or the weekly header landing, whose one decision on
+// this path is its retirement (orchestrator DocumentDecider.RetireDocument).
+func (s *Session) decidedRunKind(ctx context.Context, runID string) string {
+	if document, err := s.options.Publications.DocumentRun(ctx, runID); err == nil && !document {
+		return "the weekly header landing"
+	}
+	return "the document publication"
 }
 
 // refuseDocumentRun refuses a decision that needs a work item when the run it

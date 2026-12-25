@@ -712,7 +712,11 @@ func (a TrackerAction) waitsOnProblems() []error {
 // item that still has open child items: it closes only once that whole area of
 // work is done, which hides the stoppage from her for as long as the area runs.
 // Nothing has been spent when this is asked.
-func (s *Session) refuseFinishedWaitsOn(ctx context.Context, id, waitsOn string) error {
+//
+// A run recorded under its own run identifier (ownitemdecision.go) has no item
+// in the tracker, so nothing is above it there and only the item waited on is
+// read: its run identifier is never looked up.
+func (s *Session) refuseFinishedWaitsOn(ctx context.Context, id, waitsOn string, ownRun bool) error {
 	if waitsOn == "" {
 		return nil
 	}
@@ -722,6 +726,9 @@ func (s *Session) refuseFinishedWaitsOn(ctx context.Context, id, waitsOn string)
 	}
 	if status := strings.TrimSpace(item.Status); status == closedWorkItemStatus {
 		return fmt.Errorf("%s is already closed, so a wait on it would end at once; nothing was recorded. Decide the stoppage as it now stands, or name the unfinished item the wait depends on", waitsOn)
+	}
+	if ownRun {
+		return s.refuseWaitOnOpenArea(ctx, waitsOn)
 	}
 	chain, err := beads.AncestorChain(id, waitsOn, func(other string) (beads.WorkItem, bool, error) {
 		found, err := s.options.Tracker.Show(ctx, other)
@@ -737,6 +744,12 @@ func (s *Session) refuseFinishedWaitsOn(ctx context.Context, id, waitsOn string)
 		return fmt.Errorf("a wait on %s can never end, because %s, and an item cannot close while work under it is still open; nothing was recorded. Decide the stoppage as it now stands, or name an unfinished item outside %s's own line of parents that the wait depends on",
 			waitsOn, beads.DescribeAncestry(id, chain), id)
 	}
+	return s.refuseWaitOnOpenArea(ctx, waitsOn)
+}
+
+// refuseWaitOnOpenArea refuses a wait on an item that still has open child
+// items, which closes only once that whole area of work is done.
+func (s *Session) refuseWaitOnOpenArea(ctx context.Context, waitsOn string) error {
 	children, err := s.options.Tracker.UnfinishedChildren(ctx, waitsOn)
 	if err != nil {
 		return fmt.Errorf("whether %s still has open work under it could not be read, so nothing says a wait on it ends before that whole area is done; nothing was recorded: %w", waitsOn, err)
@@ -1099,6 +1112,10 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 		}
 		answer = s.answerOnRun(checked, action, itemOpen)
 	}
+	if action.decidesOwnItemRun() && answer == nil {
+		outcome.refused(ownItemUnrecorded(run, decision))
+		return
+	}
 	if decision == decisionCauseCleared {
 		s.carryOutCauseCleared(ctx, outcome, id, run, answer)
 		return
@@ -1130,7 +1147,7 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 		return
 	}
 	waitsOn := strings.TrimSpace(action.WaitsOn)
-	if err := s.refuseFinishedWaitsOn(ctx, id, waitsOn); err != nil {
+	if err := s.refuseFinishedWaitsOn(ctx, id, waitsOn, action.decidesOwnItemRun()); err != nil {
 		outcome.refused(err)
 		return
 	}
@@ -1293,7 +1310,7 @@ func handOf(action TrackerAction, decision string) ownership.HandNeed {
 func (s *Session) carryOutRunlessTriage(ctx context.Context, outcome *TrackerOutcome, id, decision string) {
 	action := outcome.Action
 	waitsOn := strings.TrimSpace(action.WaitsOn)
-	if err := s.refuseFinishedWaitsOn(ctx, id, waitsOn); err != nil {
+	if err := s.refuseFinishedWaitsOn(ctx, id, waitsOn, false); err != nil {
 		outcome.refused(err)
 		return
 	}
