@@ -136,6 +136,14 @@ jobs:
       - name: Race
         if: steps.documents.outputs.only != 'true'
         run: make race
+      # The supervisor's forced-stop test once failed on these Linux machines
+      # alone: a killed process with several threads shows as exited a moment
+      # before its parent can collect it, which macOS never shows. Twenty runs
+      # in a row here are what says that stays fixed
+      # (docs/history/diagnoses/yoyodyne-aj78c-forced-stop-test-on-linux.md).
+      - name: Repeat the forced-stop test twenty times
+        if: steps.documents.outputs.only != 'true'
+        run: go test -trimpath -race -run '^TestAStopThatForcesKillsAProcessIgnoringTheStopAndWhatItStarted$' -count=20 ./internal/supervise
 
   vet:
     runs-on: ubuntu-latest
