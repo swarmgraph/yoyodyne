@@ -24,6 +24,9 @@ type Reached struct {
 	BinaryFrom string
 	Config     string
 	Directory  string
+	// OnBehalfOf is the words the factory's commands are run with in
+	// OnBehalfOfVariable, naming who they are for; empty, it is not set.
+	OnBehalfOf string
 	// EarlierHome is a project still kept in the earlier home whose
 	// repository nothing names, so there is nowhere to run its commands from.
 	// It is not a fault in the factory, and each reader shows it as such.
@@ -44,7 +47,7 @@ func (r Reader) Reach(project Project) (Reached, string) {
 	if project.Problem != "" {
 		return Reached{}, "its binding to a repository could not be read: " + project.Problem
 	}
-	reached := Reached{Binary: r.Self, BinaryFrom: FromDirector, Config: project.Configuration}
+	reached := Reached{Binary: r.Self, BinaryFrom: FromDirector, Config: project.Configuration, OnBehalfOf: r.OnBehalfOf}
 	if r.Locate != nil {
 		located, found, err := r.Locate(project.ID)
 		if err != nil {
@@ -80,12 +83,36 @@ func (r Reader) Reach(project Project) (Reached, string) {
 // time limit it is given. It answers what the command printed on its standard
 // output, and an error that says the command failed, ran out of time, or
 // could not be started.
+//
+// Where Reached names who the command is for, the command is run with
+// OnBehalfOfVariable set to those words, so the factory's `yoyo status` names
+// its tracker calls for the director rather than for no caller. It is an
+// environment variable rather than an option because the factory's binary may
+// be older than the director's: an older binary refuses an option it does not
+// know, and ignores a variable (docs/designs/director.md, section 2).
 func (r Reader) Command(ctx context.Context, reached Reached, limit time.Duration, args ...string) ([]byte, error) {
 	full := append([]string(nil), args...)
 	if reached.Config != "" {
 		full = append(full, "--config", reached.Config)
 	}
+	if reached.OnBehalfOf != "" {
+		ctx = context.WithValue(ctx, onBehalfOfKey{}, reached.OnBehalfOf)
+	}
 	return r.Run(ctx, reached.Binary, full, reached.Directory, limit)
+}
+
+// OnBehalfOfVariable is the environment variable a factory's `yoyo status`
+// reads for the words its tracker calls are recorded as being for. The value is
+// only words for a record a person reads; nothing decides anything on it.
+const OnBehalfOfVariable = "YOYO_ON_BEHALF_OF"
+
+type onBehalfOfKey struct{}
+
+// OnBehalfOfIn is the words Command was given for the command a Run is asked
+// to start, which the Run sets as OnBehalfOfVariable; empty where none.
+func OnBehalfOfIn(ctx context.Context) string {
+	words, _ := ctx.Value(onBehalfOfKey{}).(string)
+	return words
 }
 
 // each runs read for the factory at every index of ids, at most AtOnce at a

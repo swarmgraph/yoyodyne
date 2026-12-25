@@ -60,6 +60,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/director"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -177,7 +178,23 @@ const defaultStatusStalls = 5
 // about what has happened lately; --limit 0 reports everything.
 const defaultStatusRuns = 20
 
+// statusNoCaller is who `yoyo status` names its tracker calls as being for
+// where nothing set director.OnBehalfOfVariable.
+const statusNoCaller = "yoyo status, with no caller named"
+
+// statusCaller is who this `yoyo status`'s tracker calls are for, in the
+// factory's record of tracker calls: the words director.OnBehalfOfVariable
+// carries where it is set and not empty, such as the director's watch, and
+// statusNoCaller otherwise (docs/designs/director.md, section 2).
+func statusCaller() string {
+	if words := strings.TrimSpace(os.Getenv(director.OnBehalfOfVariable)); words != "" {
+		return words
+	}
+	return statusNoCaller
+}
+
 func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	ctx = beads.OnBehalfOf(ctx, statusCaller())
 	flags := flag.NewFlagSet("status", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
@@ -413,7 +430,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 					observeProgramManagers(resolved.Config, stateRoot, time.Now())
 				}
 			}
-			standingRead <- readmodel.ReadStanding(context.Background(), kept.Over(standingSources(*configPath)))
+			standingRead <- readmodel.ReadStanding(context.WithoutCancel(ctx), kept.Over(standingSources(*configPath)))
 		}()
 	}
 	query := runstate.RunQuery{
@@ -437,7 +454,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// What each run that stopped left is looked for in the repository rather than
 	// read off its removal flags, so this listing says what is there — and says
 	// it looked — in the words the docket and the hold use for the same run.
-	readmodel.LookForSummaries(context.Background(), statusRemains(*configPath), store, history.Runs)
+	readmodel.LookForSummaries(context.WithoutCancel(ctx), statusRemains(*configPath), store, history.Runs)
 	// The item's triage record is read only when an item was named, and it is
 	// read whatever the listing found: an item whose runs were all cleaned up
 	// still has a record of what triage gave it, and that is exactly the reader

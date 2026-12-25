@@ -28,6 +28,15 @@ var newDirectorReader = func() (director.Reader, error) {
 	return reader, nil
 }
 
+// directorReaderFor is the reader for one director command, naming the command
+// to every factory command it runs, so a factory's `yoyo status` records its
+// tracker calls as made for that command (director.OnBehalfOfVariable).
+func directorReaderFor(command string) (director.Reader, error) {
+	reader, err := newDirectorReader()
+	reader.OnBehalfOf = command
+	return reader, err
+}
+
 func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		printDirectorUsage(stdout)
@@ -73,7 +82,7 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "director status does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director status")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -82,9 +91,9 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
-	// The watch reads every factory each minute and keeps no copy of what it
-	// read beyond what it told the operator, so this command reads them
-	// itself either way, and says whether the watch is running.
+	// The watch reads each factory every five minutes and keeps no copy of
+	// what it read beyond what it told the operator, so this command reads
+	// them itself either way, and says whether the watch is running.
 	if pid, started, err := directorWatchHolder(report.Home); err == nil && pid != 0 {
 		report.WatchRunning = true
 		report.Watch = director.WatchRunning
@@ -128,7 +137,7 @@ func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "director waiting does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director waiting")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -160,7 +169,7 @@ func directorDocuments(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, "director documents does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director documents")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -203,7 +212,7 @@ func directorUpdate(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "director update: --follow must be longer than nothing")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director update")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -320,11 +329,13 @@ The director shows every factory on this machine in one place: every project
                     turn; with no open change only your message wakes it.
                     `+"`yoyo director status`"+` shows what each turn spent and the total
 
-  start             start the director's watch, which reads every factory once
-                    a minute and tells you when one is Not readable, Stopped,
-                    Paused or Stuck for two readings in a row, and when it is
-                    Working or Idle again; on macOS its launch agent
-                    com.yoyodyne.director keeps it running, and the one
+  start             start the director's watch, which reads each factory five
+                    minutes after its last reading ended, and one minute after
+                    a reading that first finds it Not readable, Stopped,
+                    Paused or Stuck after Working or Idle, and tells you when
+                    one is in one of those states for two readings in a row,
+                    and when it is Working or Idle again; on macOS its launch
+                    agent com.yoyodyne.director keeps it running, and the one
                     dashboard's own, com.yoyodyne.director.dashboard, keeps
                     the one dashboard running from the same binary. One watch
                     runs per machine: a start while its launch agent runs it

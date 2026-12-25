@@ -1304,3 +1304,69 @@ func TestGoalsCheckWithIntentReadsTheNamedDirectory(t *testing.T) {
 		t.Fatalf("check --intent code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 }
+
+// A developer run cannot open the tracker, so the migration's dry run and the
+// attribution report are read from the export the harness copies into its
+// worktree. Read that way they report what they report from the tracker, and the
+// migration refuses to run for real, because nothing appended to a copy is read.
+func TestGoalsReportsReadTheTrackersExportAndTheMigrationWritesNothingToIt(t *testing.T) {
+	t.Setenv("YOYODYNE_STATE_HOME", t.TempDir())
+	configPath := writeConfig(t, validConfig)
+	project := filepath.Dir(configPath)
+	writeArtifact(t, project, "docs/product/brief.md", revisedArtifact("brief", "brief", nil,
+		revision("created", "2026-08-01T00:00:00Z", "recorded when identity arrived"))+`
+# Brief
+
+## Goals
+
+- **Intent goes in and merged software comes out.** A person says what they want
+  and receives working software.
+`)
+	writeArtifact(t, project, "docs/product/goals/v1-goals.md", revisedArtifact("v1-goals", "goals", []string{"brief"},
+		revision("created", "2026-08-10T00:00:00Z", "recorded when identity arrived"))+`
+# Goals
+
+## Goals
+
+- [serving-the-chain] serving the chain
+  *Supports: intent goes in and merged software comes out.*
+`)
+	writeTrackerExport(t, project,
+		`{"_type":"issue","id":"item-1","title":"Named by wording","status":"open","priority":1,"issue_type":"task","notes":"Goal served: serving the chain"}`,
+		`{"_type":"issue","id":"item-2","title":"Named by identity","status":"closed","priority":2,"issue_type":"task","notes":"Goal served: [serving-the-chain] serving the chain"}`,
+		`{"_type":"issue","id":"item-3","title":"Named by old wording","status":"closed","priority":2,"issue_type":"task","notes":"Goal served: the chain as it once read"}`,
+	)
+	exported, err := os.ReadFile(filepath.Join(project, beads.ExportPath))
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+
+	stdout, stderr, code := runCLI(t, "goals", "reattribute", "--config", configPath, "--dry-run", "--from-export")
+	if code != 1 {
+		t.Fatalf("reattribute --dry-run --from-export code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	for _, want := range []string{
+		"nothing was written",
+		"3 work item(s) read: 1 would be re-attributed by identity, 1 would not be re-attributed",
+		"item-1 -> [serving-the-chain] serving the chain",
+		"item-3 left as it was",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("reattribute stdout = %q, want it to contain %q", stdout, want)
+		}
+	}
+
+	stdout, stderr, code = runCLI(t, "goals", "attribution", "--config", configPath, "--from-export")
+	if code != 0 || !strings.Contains(stdout, "3 work item(s): 2 serve a recorded goal") ||
+		!strings.Contains(stdout, "1 of those match on the goal's wording") {
+		t.Fatalf("attribution --from-export code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+
+	stdout, stderr, code = runCLI(t, "goals", "reattribute", "--config", configPath, "--from-export")
+	if code != 2 || !strings.Contains(stderr, "pass --dry-run") {
+		t.Fatalf("reattribute --from-export without --dry-run code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if after, err := os.ReadFile(filepath.Join(project, beads.ExportPath)); err != nil || !bytes.Equal(after, exported) {
+		t.Fatalf("the export changed under a reading of it: err = %v", err)
+	}
+}

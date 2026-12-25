@@ -243,10 +243,12 @@ func (c *testClock) now() time.Time {
 	return c.at
 }
 
-func (c *testClock) step() {
+func (c *testClock) step() { c.stepBy(time.Minute) }
+
+func (c *testClock) stepBy(by time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.at = c.at.Add(time.Minute)
+	c.at = c.at.Add(by)
 }
 
 func TestTheWatchGoesOnWithoutASlowFactoryAndNeverAlertsOnItForBeingSlow(t *testing.T) {
@@ -280,7 +282,8 @@ func TestTheWatchGoesOnWithoutASlowFactoryAndNeverAlertsOnItForBeingSlow(t *test
 		if err := watch.Pass(context.Background()); err != nil {
 			t.Fatalf("Pass: %v", err)
 		}
-		clock.step()
+		// Every factory is due again by the next reading.
+		clock.stepBy(ReadEvery)
 		return told.take()
 	}
 	pass()

@@ -180,8 +180,8 @@ func TestAnEscalationBlocksTheItemAndReachesTheOperator(t *testing.T) {
 }
 
 // An escalation nobody is told about is not an escalation. The harness refuses
-// it whole rather than blocking the item and leaving the operator to find it,
-// which is exactly the failure this workflow replaces.
+// it rather than blocking the item and leaving the operator to find it, which
+// is exactly the failure this workflow replaces.
 func TestAnEscalationWithNoReportIsRefusedAndChangesNothing(t *testing.T) {
 	t.Parallel()
 
@@ -210,13 +210,12 @@ func TestAnEscalationWithNoReportIsRefusedAndChangesNothing(t *testing.T) {
 			}}
 			options := triageOptions(t, tracker, nil, testCase.reply)
 			options.Reports = &fakeReports{}
-			_, err := openTestSession(t, options).Send(context.Background(), "Work the docket.")
-			escalation := &EscalationError{}
-			if !errors.As(err, &escalation) {
-				t.Fatalf("Send() error = %v, want an escalation refusal", err)
+			reply, err := openTestSession(t, options).Send(context.Background(), "Work the docket.")
+			if err != nil {
+				t.Fatalf("Send() error = %v, want the escalation refused alone and the reply carried on", err)
 			}
-			if escalation.WorkItemID != "yoyodyne-ifd.90" {
-				t.Fatalf("the refusal names %q", escalation.WorkItemID)
+			if len(reply.RefusedBlocks) != 1 || !strings.Contains(reply.RefusedBlocks[0], "the escalation of yoyodyne-ifd.90 to the operator was not recorded") {
+				t.Fatalf("refused blocks = %#v, want the escalation of yoyodyne-ifd.90 refused", reply.RefusedBlocks)
 			}
 			if len(tracker.blocked) != 0 || len(tracker.updates) != 0 {
 				t.Fatalf("a refused escalation changed the tracker: blocked %#v, updates %#v", tracker.blocked, tracker.updates)

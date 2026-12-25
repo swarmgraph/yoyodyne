@@ -334,6 +334,7 @@ func reportAttribution(ctx context.Context, args []string, stdout, stderr io.Wri
 	// own flag set rather than on the one every goals command shares.
 	scopeName := flags.set.String("scope", scopeAll,
 		"which work to read: all (every status the tracker holds) or queue (open and blocked only)")
+	fromExport := flags.fromExport()
 	if code, ok := flags.parse(args); !ok {
 		return code
 	}
@@ -354,7 +355,7 @@ func reportAttribution(ctx context.Context, args []string, stdout, stderr io.Wri
 		// this" is the answer and an empty report is not.
 		fmt.Fprintf(stderr, "warning: %v\n", err)
 	}
-	read, err := scope.workItems(ctx, parts.tracker())
+	read, err := goalsWorkItems(ctx, parts, *fromExport, scope.read)
 	if err != nil {
 		return reportGoalsError(stdout, stderr, *flags.jsonOutput, err)
 	}
@@ -594,8 +595,16 @@ func reattributeByIdentity(ctx context.Context, args []string, stdout, stderr io
 	// run, which is what this is for: the report is the same one, and nothing is
 	// written.
 	dryRun := flags.set.Bool("dry-run", false, "report what would be re-attributed and write nothing")
+	fromExport := flags.fromExport()
 	if code, ok := flags.parse(args); !ok {
 		return code
+	}
+	if *fromExport && !*dryRun {
+		// The export is a copy of the tracker, and an attribution appended to a
+		// copy is one nothing reads: the migration itself is written through the
+		// tracker, by whatever can open it.
+		fmt.Fprintln(stderr, "goals reattribute --from-export reads a copy of the tracker and can write nothing to it: pass --dry-run with it, and run the migration itself where the tracker can be opened")
+		return 2
 	}
 	parts, err := buildComponents(*flags.configPath)
 	if err != nil {
@@ -614,7 +623,7 @@ func reattributeByIdentity(ctx context.Context, args []string, stdout, stderr io
 			fmt.Errorf("nothing was re-attributed: %s", reason))
 	}
 	tracker := parts.tracker()
-	read, err := workItemsWithStatus(ctx, tracker, trackerStatuses)
+	read, err := goalsWorkItems(ctx, parts, *fromExport, trackerStatuses)
 	if err != nil {
 		return reportGoalsError(stdout, stderr, *flags.jsonOutput, err)
 	}
@@ -978,6 +987,22 @@ func admittedWorkItems(ctx context.Context, tracker beads.Client) ([]beads.WorkI
 	return workItemsWithStatus(ctx, tracker, backlogStatuses)
 }
 
+// goalsWorkItems is the work a goals report reads: from the tracker, or, with
+// --from-export, from the tracker's export in the repository, for a developer
+// run whose sandbox refuses every bd command. The export is as current as the
+// moment the worktree was made, which is why only the reading commands take it.
+func goalsWorkItems(ctx context.Context, parts components, fromExport bool, statuses []string) ([]beads.WorkItem, error) {
+	if !fromExport {
+		return workItemsWithStatus(ctx, parts.tracker(), statuses)
+	}
+	read, err := beads.ReadExport(parts.repository, statuses)
+	if err != nil {
+		return nil, err
+	}
+	backlog.Sort(read)
+	return read, nil
+}
+
 // workItemsWithStatus reads the tracker one status at a time, because that is
 // what the tracker offers, and orders what it read the way the backlog is
 // ordered so a report and a sweep walk the same items in the same order.
@@ -1185,6 +1210,12 @@ func newGoalsFlags(name string, stderr io.Writer) *goalsFlags {
 	}
 }
 
+// fromExport registers --from-export, which the commands that only read work
+// items take: "attribution", and "reattribute" with --dry-run.
+func (f *goalsFlags) fromExport() *bool {
+	return f.set.Bool("from-export", false, "read the work items from the tracker's export, "+beads.ExportPath+", instead of the tracker, for a developer run that cannot open it")
+}
+
 func (f *goalsFlags) parse(args []string) (int, bool) {
 	positional, err := parseArguments(f.set, args)
 	if err != nil {
@@ -1322,6 +1353,13 @@ reported and left exactly as it was rather than guessed at, and it exits non-zer
 while any item is left behind. "--dry-run" reports the same thing and writes
 nothing.
 
+"attribution" and "reattribute --dry-run" take "--from-export", which reads
+the work items from the tracker's export, .beads/issues.jsonl, in place of the
+tracker. It is for a developer run, whose sandbox refuses every tracker command:
+the export is a copy made when its worktree was, so it reads what was true then
+and nothing written since, and "reattribute" refuses it without "--dry-run",
+because an attribution appended to a copy is one nothing reads.
+
 "origins" is the one-time backfill of where work came from. Every admission
 now records who asked for the work and on whose behalf as fields on the item,
 in the same write as the admission; an item admitted before that reads as
@@ -1354,5 +1392,8 @@ Options:
   --scope <all|queue>   ("attribution" only) which work to read: every status the
                         tracker holds, or open and blocked alone (default: all)
   --dry-run             ("reattribute" only) report what would be re-attributed
-                        and write nothing`)
+                        and write nothing
+  --from-export         ("attribution", and "reattribute" with --dry-run) read
+                        the work items from the tracker's export, `+beads.ExportPath+`,
+                        instead of the tracker`)
 }

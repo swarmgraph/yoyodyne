@@ -54,7 +54,7 @@ func directorDashboard(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director dashboard")
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -215,7 +215,7 @@ func directorDashboardToken(ctx context.Context, args []string, stdout, stderr i
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director dashboard token")
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

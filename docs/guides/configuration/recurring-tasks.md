@@ -463,7 +463,14 @@ comes back takes it at its first pull, since the cadence is claimed durably.
 Nor does it start one with the bound less than one poll away, or past it,
 because a pass begun then would only be cut off part-way; past the bound,
 passes go on firing only while the restart waits on a promotion, a document
-landing run or a merge queue candidate's check. It waits for a pass still taking its turns before it restarts, until the
+landing run or a merge queue candidate's check. A pass already under way when
+the move falls due finishes the turn it is in and starts no further turn: it
+ends there, keeping its account as a partial pass, and the rest waits for the
+next firing. That is a pass that ended, not one the restart stopped, so it
+counts as a completed pass when the harness judges whether its role is
+available. Before this, a pass went on taking turns until the bound stopped it,
+and where builds landed more often than a pass took, every pass was stopped
+part-way and none completed. The session waits for the turn under way before it restarts, until the
 drain bound: a session restarting past the bound stops every pass still taking
 its turns, and none is recorded as failed. One that an earlier turn gave its
 account keeps it as partial, one with no account yet is recorded as a missed

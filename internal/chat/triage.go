@@ -461,10 +461,12 @@ type Stoppages interface {
 	UnlandedChange(ctx context.Context, workItemID string) (UnlandedChange, bool, error)
 }
 
-// EscalationError reports an escalation that carried no report. It is the
-// harness refusing rather than the provider failing, exactly as an authority
-// refusal is: nothing in the block was carried out, the item was not blocked,
-// and the prose the role wrote is still the operator's to read.
+// EscalationError is the refusal of one escalation that no report would carry
+// to whom it names. It is the harness refusing rather than the provider
+// failing: that escalation was not recorded and its item was not blocked,
+// while every other action and block of the reply was carried out
+// (unreportedEscalations). It says what the escalation lacks and what to add,
+// because the role reads it and sends the escalation again.
 type EscalationError struct {
 	WorkItemID string
 	// For is the role the missing report had to be addressed to, on an
@@ -475,12 +477,19 @@ type EscalationError struct {
 func (e *EscalationError) Error() string {
 	if e.For != "" {
 		return fmt.Sprintf(
-			"the development manager escalated %s to the %s without a report at %q severity or above addressed \"for\" %q; nothing was carried out, because an escalation the role it names never sees is not an escalation",
-			e.WorkItemID, e.For.Title(), report.SeverityWarning, e.For)
+			"the escalation of %s to the %s was not recorded and the item was not blocked, because no report in the reply, or filed earlier in the same message, is addressed to the %s at %q severity or above, so the %s would never be told. "+
+				"To send it again, put the same triage action in a reply that also carries a report block with a report for it, such as "+
+				"{\"reports\":[{\"severity\":%q,\"for\":%q,\"message\":\"what you need the %s to decide about %s, and why\"}]}. "+
+				"Every other action in that reply was carried out as usual",
+			e.WorkItemID, e.For.Title(), e.For.Title(), report.SeverityWarning, e.For.Title(),
+			report.SeverityWarning, e.For, e.For.Title(), e.WorkItemID)
 	}
 	return fmt.Sprintf(
-		"the development manager escalated %s without reporting it at %q severity or above; nothing was carried out, because an escalation the operator never sees is not an escalation",
-		e.WorkItemID, report.SeverityWarning)
+		"the escalation of %s to the operator was not recorded and the item was not blocked, because no report in the reply, or filed earlier in the same message, at %q severity or above is left over to tell the operator about it; each escalation needs a report of its own. "+
+			"To send it again, put the same triage action in a reply that also carries a report block with a report for it, such as "+
+			"{\"reports\":[{\"severity\":%q,\"message\":\"the escalation's operator_reason, a colon, then what only the operator can do about %s\"}]}. "+
+			"Every other action in that reply was carried out as usual",
+		e.WorkItemID, report.SeverityWarning, report.SeverityWarning, e.WorkItemID)
 }
 
 // triageProblems checks a triage decision as far as one action can be checked:
@@ -859,66 +868,154 @@ func (a TrackerAction) escalates() bool {
 	return a.Action == actionTriage && strings.TrimSpace(a.Decision) == decisionEscalate
 }
 
-// refuseUnreportedEscalation refuses an escalation the operator would never see.
-// An escalation is a durable blocker and a report, and the report half cannot be
-// checked where the action is validated, because it is in a different block of
-// the same reply.
+// refuseUnreportedEscalations takes out of one round's actions every escalation
+// no report would carry to whom it names, settles each as a refused block of its
+// own, writes what the role is told about them down for its next turn, and
+// returns that notice for the caller to hand back within this message. An
+// escalation carried out is added to escalated, and one sent again with its
+// report takes back the notice an earlier round of the message wrote down about
+// it, so the next turn is not told of a refusal already put right.
+func (s *Session) refuseUnreportedEscalations(parsed *parsedReply, earlierReports []report.Report, escalated *[]TrackerAction, carried map[string]string, reply *Reply) (string, error) {
+	kept, unreported := unreportedEscalations(parsed.Actions, parsed.Reports, earlierReports, *escalated)
+	parsed.Actions = kept
+	key := func(item string, role domain.AgentRole) string { return item + "\x00" + string(role) }
+	for _, action := range kept {
+		if !action.escalates() {
+			continue
+		}
+		*escalated = append(*escalated, action)
+		k := key(strings.TrimSpace(action.ID), action.escalatedTo())
+		if notice, ok := carried[k]; ok {
+			delete(carried, k)
+			s.state.PendingTrackerResults = strings.Replace(s.state.PendingTrackerResults, notice, "", 1)
+			if err := s.record(); err != nil {
+				return "", fmt.Errorf("take back the refusal of an escalation sent again: %w", err)
+			}
+		}
+	}
+	if len(unreported) == 0 {
+		return "", nil
+	}
+	var notice strings.Builder
+	for _, refusal := range unreported {
+		said, err := s.settleRefusedBlocks(reply, []refusedBlock{{Kind: blockEscalation, Block: fenceName(trackerFence), Err: refusal}})
+		if err != nil {
+			return "", err
+		}
+		if err := s.carryResults(said); err != nil {
+			return "", err
+		}
+		carried[key(refusal.WorkItemID, refusal.For)] = said
+		notice.WriteString(said)
+	}
+	return notice.String(), nil
+}
+
+// unreportedEscalations finds the escalations in one round's actions that no
+// report would carry to whom they name, and returns the actions with those
+// taken out beside one refusal for each. An escalation is a durable blocker and
+// a report, and the report half cannot be checked where the action is
+// validated, because it is in a different block.
+//
+// Only the escalation is refused. The rest of the tracker block, and the rest
+// of the reply, do not depend on it, and refusing them with it is what stalled
+// a development manager's passes for hours over one hand-off she kept sending
+// the same way: every other decision in the reply was thrown away each time.
+//
+// The reports that count are this round's, as the reply wrote them, and those
+// the same role filed in earlier rounds of the same message, as they were
+// recorded (earlierReports): a report already filed reaches its addressee
+// whichever round filed it. The escalations earlier rounds of the message
+// carried out (earlierEscalations) are matched to those reports first, so one
+// report never covers an escalation twice.
 //
 // The severity floor is warning rather than note for the reason the report
 // vocabulary draws that line: a note asks for nothing, and an escalation asks
-// for a person.
-func refuseUnreportedEscalation(parsed parsedReply) error {
+// for somebody to act.
+func unreportedEscalations(actions []TrackerAction, reports []report.Entry, earlierReports []report.Report, earlierEscalations []TrackerAction) ([]TrackerAction, []*EscalationError) {
 	// One escalating reply may cover several docket entries, and each blocked
 	// item needs its own account: a single report satisfying every escalation
-	// would leave the rest blocked with nothing reaching the operator about
-	// them. So the count of warning-or-above reports must cover the count of
-	// escalations, and the refusal names every item that would go unaccounted.
+	// would leave the rest blocked with nothing reaching anybody about them. So
+	// the count of warning-or-above reports must cover the count of escalations.
 	//
 	// An escalation to a role reaches that role through a report addressed to
 	// it, which is what puts it on the role's list and in front of its next
 	// pass, so each one is matched to a report "for" that role first; what is
 	// left covers the escalations to the operator.
-	var operator []string
-	byRole := map[domain.AgentRole][]string{}
-	var roles []domain.AgentRole
-	for _, action := range parsed.Actions {
+	current := false
+	for _, action := range actions {
+		current = current || action.escalates()
+	}
+	if !current {
+		return actions, nil
+	}
+	reportedFor := map[domain.AgentRole]int{}
+	count := func(severity report.Severity, addressee domain.AgentRole) {
+		if severity == report.SeverityWarning || severity == report.SeverityCritical {
+			reportedFor[addressee]++
+		}
+	}
+	for _, entry := range earlierReports {
+		count(entry.Severity, entry.For)
+	}
+	for _, entry := range reports {
+		count(entry.Severity, entry.For)
+	}
+	needed := map[domain.AgentRole]int{}
+	operatorNeeded := 0
+	for _, action := range append(slices.Clone(earlierEscalations), actions...) {
 		if !action.escalates() {
 			continue
 		}
-		role := action.escalatedTo()
-		if role == "" {
-			operator = append(operator, strings.TrimSpace(action.ID))
-			continue
-		}
-		if _, seen := byRole[role]; !seen {
-			roles = append(roles, role)
-		}
-		byRole[role] = append(byRole[role], strings.TrimSpace(action.ID))
-	}
-	if len(operator) == 0 && len(roles) == 0 {
-		return nil
-	}
-	reportedFor := map[domain.AgentRole]int{}
-	for _, entry := range parsed.Reports {
-		if entry.Severity == report.SeverityWarning || entry.Severity == report.SeverityCritical {
-			reportedFor[entry.For]++
+		if role := action.escalatedTo(); role != "" {
+			needed[role]++
+		} else {
+			operatorNeeded++
 		}
 	}
 	spare := 0
-	for addressee, count := range reportedFor {
-		if needed := len(byRole[addressee]); count > needed {
-			spare += count - needed
+	for addressee, reported := range reportedFor {
+		if reported > needed[addressee] {
+			spare += reported - needed[addressee]
 		}
 	}
-	for _, role := range roles {
-		if escalated := byRole[role]; reportedFor[role] < len(escalated) {
-			return &EscalationError{WorkItemID: strings.Join(escalated[reportedFor[role]:], ", "), For: role}
+	// What earlier rounds carried out was covered when it was carried out, and
+	// reports are only ever added, so it is covered still: it takes its cover
+	// before anything this round asks for.
+	coveredFor := map[domain.AgentRole]int{}
+	operatorCovered := 0
+	for _, action := range earlierEscalations {
+		if !action.escalates() {
+			continue
+		}
+		if role := action.escalatedTo(); role != "" {
+			coveredFor[role]++
+		} else {
+			operatorCovered++
 		}
 	}
-	if spare >= len(operator) {
-		return nil
+	kept := make([]TrackerAction, 0, len(actions))
+	var refused []*EscalationError
+	for _, action := range actions {
+		if !action.escalates() {
+			kept = append(kept, action)
+			continue
+		}
+		role := action.escalatedTo()
+		if role != "" {
+			if coveredFor[role] < reportedFor[role] {
+				coveredFor[role]++
+				kept = append(kept, action)
+				continue
+			}
+		} else if operatorCovered < spare {
+			operatorCovered++
+			kept = append(kept, action)
+			continue
+		}
+		refused = append(refused, &EscalationError{WorkItemID: strings.TrimSpace(action.ID), For: role})
 	}
-	return &EscalationError{WorkItemID: strings.Join(operator[spare:], ", ")}
+	return kept, refused
 }
 
 // carryOutTriage records one triage decision. Whether the run it names is this
