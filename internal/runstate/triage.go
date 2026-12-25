@@ -52,7 +52,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -63,6 +62,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 )
 
 // TriageCountersSchemaVersion is 1 and has never changed.
@@ -1556,7 +1556,7 @@ func (s *TriageStore) update(ctx context.Context, workItemID string, at time.Tim
 	}
 	defer release()
 
-	counters, err := s.load(id)
+	counters, kept, err := s.loadKept(id)
 	if err != nil {
 		return TriageCounters{}, err
 	}
@@ -1571,7 +1571,7 @@ func (s *TriageStore) update(ctx context.Context, workItemID string, at time.Tim
 		when = time.Now()
 	}
 	counters.UpdatedAt = when.UTC()
-	if err := s.save(id, counters); err != nil {
+	if err := s.save(id, counters, kept); err != nil {
 		return TriageCounters{}, err
 	}
 	return counters, nil
@@ -1596,13 +1596,14 @@ func (s *TriageStore) updateThen(ctx context.Context, workItemID string, at time
 	}
 	defer release()
 
-	counters, err := s.load(id)
+	counters, kept, err := s.loadKept(id)
 	if err != nil {
 		return TriageCounters{}, err
 	}
 	// A second reading rather than a copy, because a change may alter what the
-	// record's lists hold in place.
-	before, err := s.load(id)
+	// record's lists hold in place. It keeps the record as written too, so that
+	// putting it back puts back what this build does not know.
+	before, beforeKept, err := s.loadKept(id)
 	if err != nil {
 		return TriageCounters{}, err
 	}
@@ -1623,7 +1624,7 @@ func (s *TriageStore) updateThen(ctx context.Context, workItemID string, at time
 		when = time.Now()
 	}
 	counters.UpdatedAt = when.UTC()
-	if err := s.save(id, counters); err != nil {
+	if err := s.save(id, counters, kept); err != nil {
 		return TriageCounters{}, err
 	}
 	if then == nil {
@@ -1635,7 +1636,7 @@ func (s *TriageStore) updateThen(ctx context.Context, workItemID string, at time
 		if before.UpdatedAt.IsZero() {
 			before.UpdatedAt = counters.UpdatedAt
 		}
-		if restored := s.save(id, before); restored != nil {
+		if restored := s.save(id, before, beforeKept); restored != nil {
 			return TriageCounters{}, errors.Join(err, fmt.Errorf("put %s's budget back as it was: %w", id, restored))
 		}
 		return TriageCounters{}, err
@@ -1643,58 +1644,102 @@ func (s *TriageStore) updateThen(ctx context.Context, workItemID string, at time
 	return counters, nil
 }
 
-// load reads one item's counters, or the empty set an item nothing has recorded
-// anything about stands at.
+// triageKind is the item's triage record as every build of the harness running
+// at once shares it (docs/decisions/records-shared-across-builds.md). Every read
+// and save of the record goes through internal/recordjson: a read that only
+// decides steps over a field a newer build added, and a save writes such a field
+// back where it was, matched inside a list by the element's RecordKey.
+var triageKind = recordjson.Kind{Name: "the triage record", Version: 1}
+
+// load reads one item's counters for a read that only decides, or the empty set
+// an item nothing has recorded anything about stands at.
 func (s *TriageStore) load(workItemID string) (TriageCounters, error) {
-	file, err := os.Open(s.path(workItemID))
+	counters, _, err := s.read(workItemID, false)
+	return counters, err
+}
+
+// loadKept reads one item's counters before they are saved back, keeping the
+// record as it was written so that save carries every field this build does
+// not know.
+func (s *TriageStore) loadKept(workItemID string) (TriageCounters, *recordjson.Kept, error) {
+	return s.read(workItemID, true)
+}
+
+func (s *TriageStore) read(workItemID string, keep bool) (TriageCounters, *recordjson.Kept, error) {
+	path := s.path(workItemID)
+	file, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
+		var none TriageCounters
+		kept, _ := triageKind.Load(path, nil, &none)
 		return TriageCounters{
 			SchemaVersion: TriageCountersSchemaVersion,
 			ProductID:     s.productID,
 			WorkItemID:    workItemID,
-		}, nil
+		}, kept, nil
 	}
 	if err != nil {
-		return TriageCounters{}, fmt.Errorf("open triage counters: %w", err)
+		return TriageCounters{}, nil, fmt.Errorf("open triage counters: %w", err)
 	}
-	defer file.Close()
-	decoder := json.NewDecoder(io.LimitReader(file, maxEncodedStateBytes))
-	decoder.DisallowUnknownFields()
+	encoded, err := io.ReadAll(io.LimitReader(file, maxEncodedStateBytes+1))
+	file.Close()
+	if err != nil {
+		return TriageCounters{}, nil, fmt.Errorf("read triage counters for %s: %w", workItemID, err)
+	}
+	if len(encoded) > maxEncodedStateBytes {
+		return TriageCounters{}, nil, fmt.Errorf("decode triage counters for %s: the record is over %d bytes", workItemID, maxEncodedStateBytes)
+	}
 	var counters TriageCounters
-	if err := decoder.Decode(&counters); err != nil {
-		return TriageCounters{}, fmt.Errorf("decode triage counters for %s: %w", workItemID, err)
+	var kept *recordjson.Kept
+	if keep {
+		kept, err = triageKind.Load(path, encoded, &counters)
+	} else {
+		err = triageKind.Decide(path, encoded, &counters)
 	}
-	if err := ensureJSONEOF(decoder); err != nil {
-		return TriageCounters{}, fmt.Errorf("decode triage counters for %s: %w", workItemID, err)
+	if err != nil {
+		return TriageCounters{}, nil, fmt.Errorf("decode triage counters for %s: %w", workItemID, err)
 	}
 	for index := range counters.CarryOuts {
 		counters.CarryOuts[index].Gate = currentTriageGate(counters.CarryOuts[index].Gate)
 	}
 	if err := counters.Validate(); err != nil {
-		return TriageCounters{}, err
+		return TriageCounters{}, nil, err
 	}
 	if counters.ProductID != s.productID {
-		return TriageCounters{}, fmt.Errorf("triage counters belong to product %q, not %q", counters.ProductID, s.productID)
+		return TriageCounters{}, nil, fmt.Errorf("triage counters belong to product %q, not %q", counters.ProductID, s.productID)
 	}
 	// The file is named for a digest of the work item rather than for the item
 	// itself, so this is what catches two items that were ever to land on one
 	// name: the record says whose it is, and a record that is not this item's is
 	// refused rather than spent.
 	if counters.WorkItemID != workItemID {
-		return TriageCounters{}, fmt.Errorf("triage counters at %s belong to work item %q, not %q", s.path(workItemID), counters.WorkItemID, workItemID)
+		return TriageCounters{}, nil, fmt.Errorf("triage counters at %s belong to work item %q, not %q", path, counters.WorkItemID, workItemID)
 	}
-	return counters, nil
+	return counters, kept, nil
 }
 
 // save replaces one item's counters durably. The write is a temporary file and a
 // rename, as every other revised record here is, so a process that dies mid-write
 // leaves the previous counters rather than a truncated file nothing can read.
-func (s *TriageStore) save(workItemID string, counters TriageCounters) error {
+// kept is the record as loadKept read it, whose fields this build does not know
+// are written back; a save that has nowhere to put one is refused and writes
+// nothing. A nil kept is a record written whole, as for an item with none.
+func (s *TriageStore) save(workItemID string, counters TriageCounters, kept *recordjson.Kept) error {
 	counters.SchemaVersion = TriageCountersSchemaVersion
 	counters.ProductID = s.productID
 	counters.WorkItemID = workItemID
 	if err := counters.Validate(); err != nil {
 		return err
+	}
+	if kept == nil {
+		var none TriageCounters
+		kept, _ = triageKind.Load(s.path(workItemID), nil, &none)
+	}
+	encoded, err := kept.Save(counters)
+	if err != nil {
+		return err
+	}
+	if len(encoded) > maxEncodedStateBytes {
+		return StopError{Class: StopStateBound, Cause: fmt.Errorf("encoded triage counters is %d bytes, limit is %d", len(encoded), maxEncodedStateBytes)}
 	}
 	if err := os.MkdirAll(s.root, 0o700); err != nil {
 		return fmt.Errorf("create triage counter directory: %w", err)
@@ -1709,9 +1754,16 @@ func (s *TriageStore) save(workItemID string, counters TriageCounters) error {
 		temporary.Close()
 		return fmt.Errorf("secure temporary triage counters: %w", err)
 	}
-	if err := writeJSONFile(temporary, "triage counters", counters); err != nil {
+	written, err := temporary.Write(encoded)
+	if err == nil && written != len(encoded) {
+		err = io.ErrShortWrite
+	}
+	if err == nil {
+		err = temporary.Sync()
+	}
+	if err != nil {
 		temporary.Close()
-		return err
+		return fmt.Errorf("write triage counters: %w", err)
 	}
 	if err := temporary.Close(); err != nil {
 		return fmt.Errorf("close temporary triage counters: %w", err)

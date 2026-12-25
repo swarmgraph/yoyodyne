@@ -179,6 +179,11 @@ type TriageOverride struct {
 	CostSoFar *TriageGrantCost `json:"cost_so_far,omitempty"`
 }
 
+// RecordKey is the budget crossed, who crossed it, and when (recordjson.Keyed).
+func (o TriageOverride) RecordKey() string {
+	return o.Budget + "\n" + o.DecidedBy + "\n" + o.DecidedAt.UTC().Format(time.RFC3339Nano)
+}
+
 // TriageGrantCost is one item's provider-reported cost as a grant recorded it:
 // the total over every run made for the item, how many runs that is, and how many
 // of them could not be priced because their records are gone. While any could
