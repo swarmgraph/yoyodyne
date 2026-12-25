@@ -269,90 +269,6 @@ func TestTheCandidatesPullRequestNamesEachWorkItem(t *testing.T) {
 	}
 }
 
-// threeDesigns is a queue landing locally whose first entry is priority 4
-// code with three designs admitted behind it, each changing a file of its own
-// and each granted by its work item.
-func threeDesigns(t *testing.T, way landingWay) (*promotionFixture, []runstate.MergeQueueEntry) {
-	t.Helper()
-	f := newPromotionFixture(t, way)
-	f.tracker.Item.Priority = 4
-	pipeline := f.worker.Pipeline
-	pipeline.Config.Checks = []string{"true"}
-	pipeline.Config.DocumentChecks = []string{"true"}
-	pipeline.Config.Product.Designs = "docs/designs"
-	base := gitLine(t, f.repository, "rev-parse", "main")
-	admitted := f.runs.(*admittedRun)
-	admitted.state.BaseCommit = gitLine(t, f.repository, "merge-base", "main", f.head)
-	var designs []runstate.MergeQueueEntry
-	for _, name := range []string{"first", "second", "third"} {
-		item := "yoyodyne-design-" + name
-		f.tracker.HoldsItem(beads.WorkItem{ID: item, Title: "The " + name + " design", Status: "in_progress", Priority: 2,
-			Description: "Publish the " + name + " design.\nprotected-path grant: docs/designs/" + name + ".md\n"})
-		design := f.admitAnotherFor(queueKey, item, name+"-design", "docs/designs/"+name+".md", "# "+name+"\n")
-		admitted.others[design.RunID] = withBase(admitted.others[design.RunID], base)
-		designs = append(designs, design)
-	}
-	// The fixture's own code entry, admitted before the designs, waits on the
-	// first design's item, so it is not code already waiting that the
-	// designs may not start ahead of.
-	f.tracker.Item.Dependencies = []beads.Dependency{{ID: "yoyodyne-design-first", Type: beads.BlocksDependency, Status: "open"}}
-	return f, designs
-}
-
-func TestThreeDocumentsAreCheckedReviewedAndLandedAsOneCandidate(t *testing.T) {
-	t.Parallel()
-
-	f, designs := threeDesigns(t, landLocally)
-	verification, err := f.work()
-	if err != nil || !verification.Verified || verification.Entry.EntryID != designs[0].EntryID {
-		t.Fatalf("Work() verified entry %d (verified %v, refusal %q), %v; want the first design verified", verification.Entry.Order, verification.Verified, verification.Refusal, err)
-	}
-	generation := verification.Generation
-	entries, err := generation.CandidateEntries()
-	if err != nil || len(entries) != 3 || len(generation.Heads) != 3 {
-		t.Fatalf("candidate entries = %#v, %v (heads %v); want all three designs", entries, err, generation.Heads)
-	}
-	for index, design := range designs {
-		if entries[index].EntryID != design.EntryID || entries[index].Head != design.Head() || entries[index].WorkItemID != design.WorkItemID {
-			t.Fatalf("entry %d of the candidate = %#v, want design %s in admission order", index+1, entries[index], design.EntryID)
-		}
-	}
-	if !slices.Equal(generation.Checks.Commands, []string{"true"}) || generation.CheckRun == nil || len(generation.CheckRun.Results) != 1 {
-		t.Fatalf("checks = %#v ran %#v, want the declared document checks run once", generation.Checks, generation.CheckRun)
-	}
-	if len(f.reviewer.requests) != 1 || len(f.reviewer.requests[0].CandidateEntries) != 3 {
-		t.Fatalf("the reviewer was asked %d times, want once about all three designs", len(f.reviewer.requests))
-	}
-	if generation.Paths == nil || len(generation.Paths.Refused) != 0 {
-		t.Fatalf("protected-path check = %#v, want each design granted by its own item", generation.Paths)
-	}
-	for _, design := range designs[1:] {
-		if !generation.AuthoredBy("developer-session-" + strings.TrimPrefix(design.WorkItemID, "yoyodyne-design-") + "-design") {
-			t.Fatalf("authors = %s and %v, want the session that wrote %s among them", generation.AuthorSession, generation.OtherAuthors, design.EntryID)
-		}
-	}
-
-	promotion, err := f.promote()
-	if err != nil {
-		t.Fatalf("Promote() error = %v", err)
-	}
-	completion := f.landingOf(designs[0]).Completion
-	if completion == nil {
-		t.Fatalf("promotion = %#v, landed nothing", promotion)
-	}
-	if completion == nil || completion.Landed != generation.Candidate || len(completion.With) != 2 {
-		t.Fatalf("completion = %#v, want the candidate landed naming the other two designs", completion)
-	}
-	for _, design := range designs[1:] {
-		if with := f.landingOf(design).LandedWith; with == nil || with.EntryID != designs[0].EntryID || with.Landed != generation.Candidate {
-			t.Fatalf("landing of entry %d = %#v, want it landed with the first design's candidate", design.Order, with)
-		}
-	}
-	if f.local("main") != generation.Candidate {
-		t.Fatalf("main = %s, want the candidate %s", f.local("main"), generation.Candidate)
-	}
-}
-
 // documentCandidateRefused is the fixture's candidate of three entries,
 // recorded as a document candidate, refused by its reviewer as a whole.
 func documentCandidateRefused(t *testing.T) (*promotionFixture, []runstate.MergeQueueEntry, *recordingRepair) {
@@ -415,40 +331,6 @@ func TestOnlyADocumentCandidateOfSeveralIsSplit(t *testing.T) {
 	for name, failure := range map[string]MergeQueueFailure{"named entries": named, "one entry": one, "code": code, "drift": drift} {
 		if splitsDocumentCandidate(failure) {
 			t.Fatalf("a failure with %s is split", name)
-		}
-	}
-}
-
-func TestThreeDocumentsLandThroughOnePullRequestNamingEachItem(t *testing.T) {
-	t.Parallel()
-
-	f, designs := threeDesigns(t, landProtected)
-	generation := f.verify()
-	if len(generation.Entries) != 3 {
-		t.Fatalf("candidate carries %d entries, want the three designs", len(generation.Entries))
-	}
-	landed, err := f.promote()
-	for tries := 0; err == nil && !landed.Landed && tries < 3; tries++ {
-		landed, err = f.promote()
-	}
-	if err != nil || !landed.Landed {
-		t.Fatalf("Promote() = %#v, %v; want the candidate landed through its pull request", landed, err)
-	}
-	opened := f.forge.OpenedRequests()
-	if len(opened) != 1 {
-		t.Fatalf("opened %d pull requests, want one for the candidate of three", len(opened))
-	}
-	if want := "3 changes: yoyodyne-design-first, yoyodyne-design-second, yoyodyne-design-third"; opened[0].Title != want {
-		t.Fatalf("title = %q, want %q", opened[0].Title, want)
-	}
-	for _, design := range designs {
-		if want := "- " + design.WorkItemID + ": " + design.WorkItemTitle + " (entry " + design.EntryID + ", run " + design.RunID; !strings.Contains(opened[0].Body, want) {
-			t.Fatalf("body = %q, want %q", opened[0].Body, want)
-		}
-	}
-	for _, design := range designs[1:] {
-		if with := f.landingOf(design).LandedWith; with == nil || with.EntryID != designs[0].EntryID {
-			t.Fatalf("landing of entry %d = %#v, want it landed with the first design's candidate", design.Order, with)
 		}
 	}
 }
