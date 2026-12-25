@@ -67,6 +67,13 @@ func (d *diagnosis) checkMCPServer(ctx context.Context, resolved config.Resolved
 	case config.MCPCredentialFile:
 		stores := mcpcredential.Stores{StateRoot: stateRoot, Product: productID}
 		if _, err := stores.Read(ctx, name, declared); err != nil {
+			if _, legacy := os.Lstat(mcpcredential.LegacyFile(stateRoot, productID, name)); legacy == nil {
+				if _, moved := os.Lstat(mcpcredential.File(stateRoot, productID, name)); moved != nil {
+					// Still where earlier builds kept it, which every
+					// session can read: the start moves it.
+					remedy = "yoyo start"
+				}
+			}
 			return Finding{
 				Check:   check,
 				Status:  StatusWarning,

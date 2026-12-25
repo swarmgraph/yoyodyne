@@ -119,7 +119,7 @@ ok       checks                 4 checks configured, and every command resolves 
 problem  provider:claude-code   claude is installed but not authenticated, so every agent invocation would be refused
                                 fix: claude auth login
 warning  slack-sink             no sink is running for this product, so nothing is being reported
-                                fix: SLACK_BOT_TOKEN="$(security find-generic-password …
+                                fix: SLACK_BOT_TOKEN="$(cat …/services/secrets/yoyo-slack-bot.yoyodyne)" …
 ```
 
 Findings come in the order you would fix them in — the tools, then the project,

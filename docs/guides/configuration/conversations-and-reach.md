@@ -445,12 +445,14 @@ agents:
   the architect and the development manager may hold both classes; a program
   manager and a developer hold `read` tools only; a reviewer holds none. That
   table is in the harness's code, so no configuration widens it.
-- **A credential is named by its store, never by a path.** `keychain` is the
-  file `services/secrets/yoyo-mcp.<product id>.<server>` in the state
-  directory's services folder, named as its login keychain entry was in earlier
-  builds; `file` is
-  `<server>.token` in the `mcp` folder of the product's state directory,
-  readable by your user alone. Nothing else is read: a link at that path, or a
+- **A credential is named by its store, never by a path.** `keychain` and
+  `file` both mean the file `services/secrets/yoyo-mcp.<product id>.<server>`
+  in the state directory's services folder, which no session the harness starts
+  can read, readable by your user alone. Earlier builds kept a `keychain`
+  credential in the login keychain and a `file` one as `<server>.token` in the
+  `mcp` folder of the product's state directory, which every session can read;
+  the product's next start moves either into the services folder and says so in
+  its log, and until then the credential is not read. Nothing else is read: a link at that path, or a
   file other users can read, is refused. A server the harness starts is handed
   its credential in the environment variable its `credential_env` names, and
   such a server that names a credential has to name that variable too.

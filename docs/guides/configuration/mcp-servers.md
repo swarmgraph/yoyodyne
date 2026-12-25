@@ -135,11 +135,13 @@ runs the project.
   the harness started for an agent.
 - **A server whose credential you store by hand:** declare `credential: keychain`
   or `credential: file`, never a path. `yoyo mcp login <server>` then prints the
-  exact command that stores it: for `keychain`, the file
+  exact command that stores it, the same for both: the file
   `services/secrets/yoyo-mcp.<product id>.<server>` in the state directory's
-  services folder, which no agent can read, or for `file`, a file
-  `<server>.token` in the `mcp` folder of the product's state directory,
-  readable by your user alone. A server the harness starts is handed that
+  services folder, which no agent can read, readable by your user alone. A
+  `<server>.token` an earlier build kept in the `mcp` folder of the product's
+  state directory, which every session can read, is moved there by the
+  product's next start, and `yoyo doctor` names it with `yoyo start` as the
+  remedy until then. A server the harness starts is handed that
   credential in the environment variable its `credential_env` names.
 
 `yoyo doctor` names every server whose credential is missing on this machine and

@@ -13,6 +13,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const product = domain.ProductID("acme")
@@ -43,7 +44,7 @@ func TestAFileCredentialIsReadOnlyFromThePathTheServerNameDerives(t *testing.T) 
 	root := t.TempDir()
 	stores := Stores{StateRoot: root, Product: product}
 	derived := File(root, product, "tickets")
-	if want := filepath.Join(Directory(root, product), "tickets.token"); derived != want {
+	if want := filepath.Join(root, "services", "secrets", "yoyo-mcp.acme.tickets"); derived != want {
 		t.Fatalf("File() = %s, want %s", derived, want)
 	}
 
@@ -216,5 +217,74 @@ func TestTheRemedyIsTheLoginOrTheStoreCommand(t *testing.T) {
 	}
 	if got := Remedy(root, product, "tickets", fileServer()); !strings.Contains(got, File(root, product, "tickets")) || !strings.Contains(got, "umask 077") {
 		t.Errorf("Remedy() for a file = %q", got)
+	}
+}
+
+// A `file` credential an earlier build kept as <server>.token in the product's
+// MCP directory, where every session can read it, is not read from there: the
+// read names the start that moves it, and the move writes the file in the
+// services folder, reads it back, and only then removes the old one.
+func TestALegacyCredentialFileIsMovedIntoTheServicesFolder(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	stores := Stores{StateRoot: root, Product: product}
+	legacy := LegacyFile(root, product, "tickets")
+	writeCredential(t, legacy, "legacy-secret\n", 0o600)
+
+	_, err := stores.Read(context.Background(), "tickets", fileServer())
+	if !errors.Is(err, ErrMissing) || !strings.Contains(err.Error(), "yoyo start") || strings.Contains(err.Error(), "legacy-secret") {
+		t.Fatalf("Read() of a credential still in the old place = %v, want it refused naming the start that moves it", err)
+	}
+
+	moved, err := MoveLegacyFile(context.Background(), root, product, "tickets")
+	if err != nil || !moved {
+		t.Fatalf("MoveLegacyFile() = %t, %v; want it moved", moved, err)
+	}
+	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("the old file is still there after the move: %v", err)
+	}
+	info, err := os.Stat(File(root, product, "tickets"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the moved credential is %v, %v; want a file readable by its owner alone", info, err)
+	}
+	if value, err := stores.Read(context.Background(), "tickets", fileServer()); err != nil || value != "legacy-secret" {
+		t.Fatalf("Read() after the move = %q, %v", value, err)
+	}
+	if again, err := MoveLegacyFile(context.Background(), root, product, "tickets"); again || err != nil {
+		t.Fatalf("a second move = %t, %v; want nothing to move", again, err)
+	}
+}
+
+// An old credential file others can read is left where it is and the reason
+// returned, and one whose value differs from what the services folder already
+// holds is left for its owner to compare.
+func TestALegacyCredentialFileThatIsUnsafeOrDiffersIsLeftWhereItIs(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	legacy := LegacyFile(root, product, "tickets")
+	writeCredential(t, legacy, "legacy-secret\n", 0o644)
+	if moved, err := MoveLegacyFile(context.Background(), root, product, "tickets"); moved || err == nil || !strings.Contains(err.Error(), "readable by other users") {
+		t.Fatalf("MoveLegacyFile() of a file others can read = %t, %v; want it left with the reason", moved, err)
+	}
+	if _, err := os.Lstat(legacy); err != nil {
+		t.Fatalf("the refused old file was not left as it is: %v", err)
+	}
+
+	writeCredential(t, legacy, "legacy-secret\n", 0o600)
+	secrets, err := runstate.NewHarnessSecrets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Write(KeychainItem(product, "tickets"), "newer-secret"); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := MoveLegacyFile(context.Background(), root, product, "tickets"); moved || err == nil || !strings.Contains(err.Error(), "different credential") {
+		t.Fatalf("MoveLegacyFile() over a different stored value = %t, %v; want it left", moved, err)
+	}
+	if _, err := os.Lstat(legacy); err != nil {
+		t.Fatalf("an old file holding a different value was removed: %v", err)
+	}
+	if value, _ := secrets.Secret(context.Background(), KeychainItem(product, "tickets")); value != "newer-secret" {
+		t.Fatalf("the stored credential was overwritten with the old one: %q", value)
 	}
 }

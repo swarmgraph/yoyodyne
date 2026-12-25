@@ -468,6 +468,11 @@ func (p *product) reportStart(stdout, stderr io.Writer, jsonOutput bool, report 
 // could not be moved is left in the keychain and tried again then. Each entry
 // it found is said in the log, by name and file and never by value.
 func (p *product) moveKeychainSecrets(ctx context.Context, log func(string, ...any)) {
+	// A credential file an earlier build kept where every session can read it
+	// is moved on every platform, keychain or not.
+	for _, line := range harnesssecrets.MoveLegacyFiles(ctx, p.stateRoot, p.resolved.Config) {
+		log("%s", line)
+	}
 	if p.keychain == nil {
 		return
 	}

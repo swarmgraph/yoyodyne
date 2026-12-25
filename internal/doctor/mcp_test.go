@@ -51,7 +51,7 @@ func TestAMissingMCPCredentialNamesTheServerAndTheCommandToRun(t *testing.T) {
 
 	for check, want := range map[string]struct{ summary, remedy string }{
 		"mcp:mail":     {"mail", "yoyo mcp login mail"},
-		"mcp:tickets":  {"tickets", "tickets.token"},
+		"mcp:tickets":  {"tickets", "yoyo-mcp.yoyodyne.tickets"},
 		"mcp:calendar": {"yoyo-mcp.yoyodyne.calendar", "cat > " + runstate.HarnessSecretFile(world.stateRoot, "yoyo-mcp.yoyodyne.calendar")},
 	} {
 		finding, ok := findingFor(report, check)
@@ -126,5 +126,32 @@ func TestAProjectWithNoReviewThreadsSectionIsToldNothingAboutIt(t *testing.T) {
 	t.Parallel()
 	if _, found := findingFor(newWorld(t).diagnose(), "review_threads"); found {
 		t.Fatal("a project with no review_threads section was reported one")
+	}
+}
+
+// A `file` credential still where earlier builds kept it, under the product's
+// state directory, is not counted as stored, and the remedy is the start that
+// moves it into the services folder; the diagnosis moves nothing itself.
+func TestALegacyMCPCredentialFileIsNamedWithTheStartThatMovesIt(t *testing.T) {
+	t.Parallel()
+	world := newWorld(t)
+	world.configuration = mcpConfig
+	legacy := mcpcredential.LegacyFile(world.stateRoot, "yoyodyne", "tickets")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("tickets-secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report := world.diagnose()
+	finding, _ := findingFor(report, "mcp:tickets")
+	if finding.Status != StatusWarning || finding.Remedy != "yoyo start" || !strings.Contains(finding.Detail, legacy) {
+		t.Fatalf("mcp:tickets = %s %q detail %q remedy %q, want a warning naming the old file with yoyo start", finding.Status, finding.Summary, finding.Detail, finding.Remedy)
+	}
+	if strings.Contains(finding.Summary+finding.Detail, "tickets-secret") {
+		t.Fatalf("the finding carries the credential: %+v", finding)
+	}
+	if _, err := os.Lstat(legacy); err != nil {
+		t.Fatalf("the diagnosis moved the old file: %v", err)
 	}
 }

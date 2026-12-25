@@ -10,11 +10,14 @@
 package harnesssecrets
 
 import (
+	"context"
+	"fmt"
 	"sort"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
 )
 
@@ -48,4 +51,32 @@ func Names(cfg config.Config) []string {
 		names = append(names, mcpcredential.KeychainItem(product, name))
 	}
 	return names
+}
+
+// MoveLegacyFiles moves each declared MCP server's `file` credential an
+// earlier build kept under the product's state directory, which every session
+// can read, into its file in the services folder (mcpcredential.MoveLegacyFile),
+// and says in plain words what it moved or why it left one. It runs as the
+// product's supervisor starts, beside the move out of the login keychain.
+func MoveLegacyFiles(ctx context.Context, stateRoot string, cfg config.Config) []string {
+	servers := make([]string, 0, len(cfg.MCP.Servers))
+	for name, declared := range cfg.MCP.Servers {
+		if declared.Credential == config.MCPCredentialFile {
+			servers = append(servers, name)
+		}
+	}
+	sort.Strings(servers)
+	var lines []string
+	for _, server := range servers {
+		legacy := mcpcredential.LegacyFile(stateRoot, cfg.Product.ID, server)
+		moved, err := mcpcredential.MoveLegacyFile(ctx, stateRoot, cfg.Product.ID, server)
+		switch {
+		case err != nil:
+			lines = append(lines, fmt.Sprintf("left the credential of MCP server %s in %s: %v", server, legacy, err))
+		case moved:
+			lines = append(lines, fmt.Sprintf("moved the credential of MCP server %s out of %s, where every session can read it, into %s, readable by its owner alone",
+				server, legacy, runstate.HarnessSecretFile(stateRoot, mcpcredential.KeychainItem(cfg.Product.ID, server))))
+		}
+	}
+	return lines
 }

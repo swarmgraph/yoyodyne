@@ -81,8 +81,8 @@ launcher that reads **this project's own** secrets, stored under names that carr
 the product, into exactly one process:
 
 ```sh
-SLACK_BOT_TOKEN="$(security find-generic-password -s yoyo-slack-bot.<product id> -a yoyo -w)" \
-SLACK_APP_TOKEN="$(security find-generic-password -s yoyo-slack-app.<product id> -a yoyo -w)" \
+SLACK_BOT_TOKEN="$(cat <state>/services/secrets/yoyo-slack-bot.<product id>)" \
+SLACK_APP_TOKEN="$(cat <state>/services/secrets/yoyo-slack-app.<product id>)" \
 YOYO_SLACK_SECRET_NAMESPACE=<product id> \
 exec yoyo slack
 ```

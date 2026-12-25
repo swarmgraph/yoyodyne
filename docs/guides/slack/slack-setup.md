@@ -557,7 +557,7 @@ yoyo doctor
 
 | What it says | What it means |
 | --- | --- |
-| `this project's Slack secrets are not stored` | No pair under this product's names. The remedy is the two `security add-generic-password` lines, filled in for you. A generic pair, or a sibling project's, does not count and deliberately does not pass. |
+| `this project's Slack secrets are not stored` | No readable pair under this product's names in `services/secrets/`. The remedy is the two `(umask 077 && mkdir -p … && cat > …)` commands that store them, filled in for you; a file others can read is refused and counted as not stored. A generic pair, or a sibling project's, does not count and deliberately does not pass. |
 | `no sink is running for this product, so nothing is being reported` | Nobody holds this product's lease. If a sink recorded itself here before, the line names which build it was and when it started, because a sink that died and a quiet week are otherwise the same silence. |
 | `the running sink is an older build than the installed one` | The binary moved and the process did not. It is still posting what its own build knew how to post and dropping everything added since. The remedy stops it by the pid it recorded and starts the right one. |
 | `the running sink holds <other>'s secrets, not <this>'s` | It was launched from a shell carrying another project's pair, and is posting this project's work through that project's Slack app. The workspace it actually authenticated into is named beside it. |
