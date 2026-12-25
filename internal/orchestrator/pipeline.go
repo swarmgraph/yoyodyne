@@ -3656,7 +3656,9 @@ func (a *activeRun) promoteApproved(ctx context.Context) (Outcome, bool, error) 
 // stopping an approved change for a list that changed under it. The review
 // stands: the change's content is what it approved, and the checks binding the
 // evidence to that content still hold it there. A check that fails is recorded
-// and stops the run as a failing check before review does.
+// and stops the run as a failing check before review does. The new evidence is
+// saved with the record by the admission or promotion that follows, as the
+// evidence verify records before a review is.
 func (a *activeRun) recheckChangedCheckSet(ctx context.Context) error {
 	if (a.state.Document == nil && a.state.Headers == nil) || a.state.ChecksPassed == nil {
 		return nil
@@ -3675,7 +3677,7 @@ func (a *activeRun) recheckChangedCheckSet(ctx context.Context) error {
 		}
 		return err
 	}
-	return a.pipeline.Store.Save(a.state)
+	return nil
 }
 
 // handOverApproved ends a run whose integration a person approves, once its
