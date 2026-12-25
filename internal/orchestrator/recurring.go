@@ -1554,6 +1554,18 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	var named string
 	limit := task.Turns()
 	for turn := 0; turn < limit; turn++ {
+		// A session waiting to restart onto a new build is let have the turn in
+		// flight and no more (passMove). The pass ends here as partial with the
+		// account its turns gave, which is a pass that ended rather than one the
+		// restart stopped, and the rest waits for the next firing.
+		if turn > 0 && moveDueForPass(ctx) {
+			if merged != nil {
+				merged.Status = sweep.StatusMore
+			}
+			fired.Truncated = true
+			problems = append(problems, describeEndedForMove(name, task.Role, turn))
+			break
+		}
 		// Whatever sends the pass on, the turn is told again what its closing
 		// account must hold.
 		if turn > 0 {
@@ -2491,6 +2503,15 @@ func describeRestartStop(name string, role domain.AgentRole, turn int, drained R
 		return stopped + fmt.Sprintf(", so it keeps the account its earlier turns gave, recorded as partial, and is tried again once the new build is running: what turn %d found is only in the %s's conversation, and its saved writes, reports and admissions stand", turn, role)
 	}
 	return stopped + ", and no turn had given its account yet, so it is recorded as a missed pass and tried again once the new build is running; any writes it saved stand, and the pass that tries again is told of them"
+}
+
+// describeEndedForMove is the record's account of a pass that ended after turn
+// turns, before its next, because the session carrying it is waiting to
+// restart onto a new build (passMove).
+func describeEndedForMove(name string, role domain.AgentRole, turns int) string {
+	return fmt.Sprintf(
+		"the recurring task %s ended after turn %d without starting another, because the watch session is waiting to restart onto a newly deployed build and a further turn would only have been stopped part-way; the pass keeps the account its turns gave, recorded as partial, and what the %s would have gone on to do waits for the next firing",
+		name, turns, role)
 }
 
 // providerFailed reports a turn the provider did not answer: one it failed,

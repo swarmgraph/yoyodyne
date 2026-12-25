@@ -409,6 +409,56 @@ func (p *passPublications) active() int {
 	return p.running
 }
 
+// passMoveKey is the context key a session's passMove travels under, on the
+// context its recurring passes take their turns in.
+type passMoveKey struct{}
+
+// passMove is a session's move onto a new build having fallen due, as its
+// recurring passes read it between turns. A pass takes several turns, each of
+// which can run for many minutes, and a pass that went on taking them while the
+// session waited to restart ran past the drain bound and was stopped part-way,
+// to be taken again from its start on the new build. Where builds land more
+// often than a pass takes to run, every pass was stopped and none completed. So
+// from the moment the move is due a pass starts no further turn: it ends once
+// the turn it is in has given its account, keeping that account as a partial
+// pass whose rest waits for the next firing (Trigger.run), and the restart is
+// held only for the turn already under way.
+//
+// It is set from the session's goroutine and read from the passes', so it is
+// guarded.
+type passMove struct {
+	mu  sync.Mutex
+	due bool
+}
+
+func withPassMove(ctx context.Context, move *passMove) context.Context {
+	return context.WithValue(ctx, passMoveKey{}, move)
+}
+
+// begin is the session's move onto a new build falling due. A session never
+// calls a move off once it is due, so nothing clears it.
+func (m *passMove) begin() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.due = true
+}
+
+// moveDueForPass reports whether the session a pass is taking its turns in is
+// waiting to restart onto a new build, so the pass should start no further
+// turn. A pass run outside a watching session is never told so.
+func moveDueForPass(ctx context.Context) bool {
+	move, _ := ctx.Value(passMoveKey{}).(*passMove)
+	if move == nil {
+		return false
+	}
+	move.mu.Lock()
+	defer move.mu.Unlock()
+	return move.due
+}
+
 // pauseForRedeploy ends this process's part in a run its hosting session
 // stopped for a redeploy, leaving the run in flight for the session that comes
 // back.
