@@ -83,20 +83,33 @@ for the third part.
 
 ## What the move did to the binaries
 
-Timed one after the other from 23:20 PST on 2026-12-24, with
-`go test -trimpath -count=1`, one pass each, at a one-minute load between 15
-and 36. The whole `internal/orchestrator` package was not timed: one pass of it
-takes over half an hour, longer than one command may run in a developer run, so
-what was timed is the 74 moved tests themselves, before in the package and
-after in their new one, and the new package whole.
+Each package was timed whole with `go test -trimpath -count=1 -timeout 43m`,
+one pass each, one after the other on this machine on 2026-12-25: the commit
+before the change from a copy of d1731869, and then this change. The load is
+the machine's one-, five- and fifteen-minute load averages, as `uptime` gave
+them.
 
-| tree | the 74 tests in `internal/orchestrator` | `internal/orchestrator/mergequeuetests` |
+| tree | `internal/orchestrator` | `internal/orchestrator/mergequeuetests` |
 | --- | --- | --- |
-| before, d1731869 | passed, 39.2s in the binary (48s with the build) | passed, 29.0s, 73 tests |
-| after, this change | none left to run | passed, 63.6s, 147 tests |
+| before, d1731869 | passed, 1,077s in the binary (1,080s in all), 00:26 to 00:44 PST | passed, 41.0s, 73 tests, 00:44 PST |
+| after, this change | passed, 1,568s in the binary (1,570s in all), 00:48 to 01:14 PST | passed, 72.4s, 147 tests, 01:14 PST |
 
-One pass each at a load that moved is not evidence of the size of the saving.
-What it shows is that the 74 tests take about 35 to 40 seconds of the
-package's binary, and that they pass in a binary of their own, beside the
-package rather than inside it. The new package also passed under the race
-detector, in 208 seconds.
+The before pass's start and end loads were not recorded: the command that was
+to read them printed nothing here. `uptime` read 28.5, 30.8 and 24.4 at 00:36
+PST, during it. The after pass started at 24.7, 20.0 and 21.8, reached 33.2,
+45.2 and 39.7 at 00:57 PST, and ended at 16.6, 26.0 and 31.4. For about ten
+minutes of the after pass, from 00:47 PST, a loop this run started to wait for
+the timing kept a processor busy instead of pausing, which added to that load.
+A first try at the after passes, at 00:45 PST, was cut off when the harness
+restarted, and is not counted.
+
+So the after pass of the package was 491 seconds slower than the before pass,
+on a machine more loaded during it. As with the earlier groups, one pass each
+at a load that moved is not evidence of the size of the saving, and here not
+even of its direction: taking 74 tests out of the binary cannot by itself make
+it slower. What the earlier timing of the 74 tests alone, from 23:20 PST on
+2026-12-24, gives is their share: 39.2 seconds in the package's binary before
+the move, at a load between 15 and 36, and none left in it after. Both passes
+of the package finished inside the 43-minute bound, the after pass at 61
+percent of it. The new package passed whole in each tree, and under the race
+detector in 208 seconds on this change.
