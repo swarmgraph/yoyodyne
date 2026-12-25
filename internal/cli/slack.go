@@ -131,7 +131,8 @@ func runSlack(ctx context.Context, args []string, stdout, stderr io.Writer, vers
 	// running to be behind.
 	if resolved, err := loadConfiguration(*configPath); err == nil {
 		recordConfigReader(resolved, string(config.ServiceSlack), stderr)
-		recordCPUUse(ctx, resolved, string(config.ServiceSlack), stderr)
+		stopCPUUse := recordCPUUse(ctx, resolved, string(config.ServiceSlack), stderr)
+		defer stopCPUUse()
 	}
 	if err := sink.Run(ctx); err != nil {
 		fmt.Fprintf(stderr, "slack failed: %v\n", err)

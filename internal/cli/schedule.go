@@ -180,7 +180,8 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		// replaces the record.
 		if resolved, err := loadConfiguration(*configPath); err == nil {
 			recordConfigReader(resolved, string(config.ServiceScheduler), stderr)
-			recordCPUUse(ctx, resolved, string(config.ServiceScheduler), stderr)
+			stopCPUUse := recordCPUUse(ctx, resolved, string(config.ServiceScheduler), stderr)
+			defer stopCPUUse()
 		}
 		scheduler.SessionID = sessionID
 		// Each pull's start is stamped beside the watch lock, so the stall check
