@@ -285,7 +285,8 @@ fi
 # both recommendations from every install without anything failing.
 help_text="$("$yoyo" help 2>&1 || true)"
 for verb in setup doctor; do
-  if printf '%s\n' "$help_text" | grep -qE "^[[:space:]]+$verb([[:space:]]|\$)"; then
+  # grep reads a here-string, not a pipe: see has_line in scripts/race-run-test.sh.
+  if grep -qE "^[[:space:]]+$verb([[:space:]]|\$)" <<<"$help_text"; then
     pass "yoyo help lists $verb the way install.sh looks for it"
   else
     fail "yoyo help does not list $verb as an indented line, so install.sh would stop recommending it"
