@@ -225,7 +225,10 @@ first given one of its run's three reconciliation attempts rather than a stop: t
 put back live at its developer attempt, the reconciling sweep hosts it, a
 new developer session reconciles the conflict on top of the target, and the change is
 checked again and rejoins the queue by itself, charged no repair
-attempt and no fresh run. The harness compares the resolved change with Git's own
+attempt and no fresh run. A restart onto a new build that cuts off the step moving
+the change onto the target leaves the run at that step, and the session that
+comes back makes the move and the same attempt, so the restart spends none of
+the three. The harness compares the resolved change with Git's own
 merge of the approved head onto the same target: where every file outside the
 conflicting ones is exactly as that merge leaves it, the change rejoins with no
 review in between, on the approval of the head it resolves, and the queue's
