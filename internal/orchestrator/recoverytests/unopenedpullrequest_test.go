@@ -3,6 +3,7 @@ package recoverytests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -20,15 +22,16 @@ import (
 // A pull request the forge would not open, for a reason the harness does not
 // recognise, stops the run with its change kept and leaves it for the
 // development manager to decide, and the run's record and the note on its item
-// say so in those words. A forge command killed with nothing printed is such a
-// reason: nobody can tell from it whether asking again would work, so it is not
-// waited out, and it is not left for a reader to guess that a person must act.
+// say so in those words. An error from the forge that is on none of the lists
+// of failures waited out is such a reason: nobody can tell from it whether
+// asking again would work, so it is not waited out, and it is not left for a
+// reader to guess that a person must act.
 func TestAPullRequestThatCannotBeOpenedIsHeldForTheDevelopmentManager(t *testing.T) {
 	t.Parallel()
 
 	repository, remote := testharness.PublishedRepository(t)
 	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
-	forge := &orchestratortest.Forge{Remote: remote, EnsureErr: errors.New("open pull request for yoyodyne/task was killed by signal 9 (killed), and printed nothing")}
+	forge := &orchestratortest.Forge{Remote: remote, EnsureErr: errors.New("open pull request for yoyodyne/task failed with exit code 1: GraphQL: Something went wrong while executing your query (createPullRequest)")}
 	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
 		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
 	}, testharness.ApproveVerdict)
@@ -53,10 +56,51 @@ func TestAPullRequestThatCannotBeOpenedIsHeldForTheDevelopmentManager(t *testing
 		t.Fatalf("who moves next = %q, want the development manager", mover)
 	}
 	for _, record := range map[string]string{"the run's record": state.Failure, "the note on its item": tracker.Notes} {
-		for _, want := range []string{"killed by signal 9", "the change is kept on branch " + state.Branch, "the development manager decides what becomes of the run"} {
+		for _, want := range []string{"failed with exit code 1: GraphQL", "the change is kept on branch " + state.Branch, "the development manager decides what becomes of the run"} {
 			if !strings.Contains(record, want) {
 				t.Errorf("%q does not say %q", record, want)
 			}
 		}
+	}
+}
+
+// A GitHub command killed or stopped at its time limit while opening the pull
+// request is waited out and asked again, as it was when its record read "failed
+// with exit code -1:", and the run lands once the forge answers.
+func TestAKilledOrTimedOutForgeCommandIsStillWaitedOut(t *testing.T) {
+	t.Parallel()
+
+	for name, ended := range map[string]execution.ProcessResult{
+		"killed":    {Status: execution.ProcessFailed, ExitCode: -1, Signal: "9 (killed)"},
+		"timed out": {Status: execution.ProcessTimedOut, ExitCode: -1, Limit: 2 * time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			repository, remote := testharness.PublishedRepository(t)
+			tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+			failure := fmt.Errorf("open pull request for yoyodyne/task %s", execution.DescribeEnding(ended, nil, ""))
+			forge := &orchestratortest.Forge{Remote: remote, EnsureOnce: failure}
+			provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+				return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
+			}, testharness.ApproveVerdict)
+			pipeline, store := testharness.NewPublishingPipeline(t, repository, tracker, provider, forge, []string{"exit 0"})
+			pipeline = testharness.Waiting(pipeline, &testharness.PausingClock{Instant: testharness.BaseTime}, 6*time.Hour, 6*time.Hour)
+
+			outcome, err := pipeline.Run(context.Background(), "yoyodyne-task")
+			if err != nil {
+				t.Fatalf("Run() error = %v, want %q waited out", err, failure)
+			}
+			if outcome.PullRequest == nil || !outcome.PullRequest.Merged {
+				t.Fatalf("pull request = %#v, want the request opened on the second try and merged", outcome.PullRequest)
+			}
+			state, err := store.Load(outcome.RunID)
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if attempts := state.RetryAttempts(runstate.RetryOpenPullRequest); attempts != 1 {
+				t.Fatalf("waits recorded while opening the pull request = %d, want the one failure waited out: %#v", attempts, state.Retries)
+			}
+		})
 	}
 }

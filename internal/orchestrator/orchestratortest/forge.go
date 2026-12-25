@@ -80,6 +80,10 @@ type Forge struct {
 	// EnsureErr is what the forge answers, every time, instead of opening the
 	// pull request: a refusal in words the harness does not recognise.
 	EnsureErr error
+	// EnsureOnce is what the forge answers the first time it is asked to open
+	// the pull request, after which it opens it: a failure the run should wait
+	// out and ask again.
+	EnsureOnce error
 	// AfterMergeReset runs when a merge attempt is dropped, which is the moment
 	// the run then spends waiting before it asks again. It is how a test
 	// expresses the world moving during that wait.
@@ -136,6 +140,11 @@ func (f *Forge) Ensure(_ context.Context, request publish.Request) (publish.Pull
 	}
 	if f.EnsureErr != nil {
 		return publish.PullRequest{}, f.EnsureErr
+	}
+	if f.EnsureOnce != nil {
+		failed := f.EnsureOnce
+		f.EnsureOnce = nil
+		return publish.PullRequest{}, failed
 	}
 	f.Opened = append(f.Opened, request)
 	if f.OnEnsure != nil {
