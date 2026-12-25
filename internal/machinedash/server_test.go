@@ -46,7 +46,7 @@ func get(server *Server, path string, headers map[string]string) *httptest.Respo
 
 var bearer = map[string]string{"Authorization": "Bearer " + testToken}
 
-func TestTheViewIsReadAfreshForEachRequestAndCarriesTheMenuAndBlocks(t *testing.T) {
+func TestTheViewCarriesTheMenuAndBlocksAndTwoRequestsShareOneReading(t *testing.T) {
 	var reads atomic.Int32
 	server := testServer(t, func(context.Context) (director.Report, error) {
 		reads.Add(1)
@@ -68,8 +68,8 @@ func TestTheViewIsReadAfreshForEachRequestAndCarriesTheMenuAndBlocks(t *testing.
 			t.Errorf("policy = %q", policy)
 		}
 	}
-	if reads.Load() != 2 {
-		t.Errorf("read %d times for two requests, want each request read afresh and nothing kept", reads.Load())
+	if reads.Load() != 1 {
+		t.Errorf("read %d times for two requests a moment apart, want the second answered from the held reading", reads.Load())
 	}
 }
 
@@ -161,7 +161,7 @@ func TestListenRefusesAnAddressThatIsNotLoopback(t *testing.T) {
 	}
 }
 
-func TestTheTreesPageReadsEveryTreeAfreshForEachRequestBesideTheStatus(t *testing.T) {
+func TestTheTreesPageReadsTheTreesBesideTheStatusAndHoldsBoth(t *testing.T) {
 	var statuses, trees atomic.Int32
 	server := testServerWithTrees(t, func(context.Context) (director.Report, error) {
 		statuses.Add(1)
@@ -183,11 +183,11 @@ func TestTheTreesPageReadsEveryTreeAfreshForEachRequestBesideTheStatus(t *testin
 			t.Fatalf("view = %+v, want the document trees page with four trees, read again in five minutes", view)
 		}
 	}
-	if statuses.Load() != 2 || trees.Load() != 2 {
-		t.Errorf("read the status %d and the trees %d times for two requests, want each read afresh and nothing kept", statuses.Load(), trees.Load())
+	if statuses.Load() != 1 || trees.Load() != 1 {
+		t.Errorf("read the status %d and the trees %d times for two requests a moment apart, want each read once and held", statuses.Load(), trees.Load())
 	}
 	get(server, "/api/view?page=/", bearer)
-	if trees.Load() != 2 {
+	if trees.Load() != 1 {
 		t.Errorf("the All factories page read the trees too")
 	}
 }
