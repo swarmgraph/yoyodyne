@@ -221,7 +221,11 @@ func (s Standing) renderRunning() string {
 	developers, publications := s.developerRuns()
 	switch {
 	case len(s.Running) == 0 && waiting == "":
-		rendered.WriteString("Running: nothing\n")
+		if queued := queuedApartSays(s.MergeQueues); queued != "" {
+			fmt.Fprintf(&rendered, "Running: nothing; %s\n", queued)
+		} else {
+			rendered.WriteString("Running: nothing\n")
+		}
 	case len(s.Running) == 0:
 		fmt.Fprintf(&rendered, "Running: no run yet, and %s:\n", waiting)
 	case waiting == "":
@@ -426,7 +430,27 @@ func (s Standing) RunningFigure() string {
 	if len(publications) > 0 {
 		said += "; " + count(len(publications), "document publication")
 	}
+	if queued := queuedApartSays(s.MergeQueues); queued != "" {
+		said += "; " + queued
+	}
 	return said
+}
+
+// queuedApartSays is how many approved changes wait in the merge queues, said
+// beside the runs being worked on: a run whose change was admitted has ended
+// and holds no developer slot (runstate.State.HoldsDeveloperSlot), so the
+// slots counted taken never include one, and a reader who sees every slot
+// taken can tell that apart from the queue filling up. It is empty where no
+// queue holds a waiting change.
+func queuedApartSays(queues []MergeQueueStanding) string {
+	waiting := 0
+	for _, queue := range queues {
+		waiting += queue.Open
+	}
+	if waiting == 0 {
+		return ""
+	}
+	return count(waiting, "approved change") + " waiting in the merge queue, holding no developer slot"
 }
 
 // doingOf is what the developer runs in the slots are doing, counted by stage

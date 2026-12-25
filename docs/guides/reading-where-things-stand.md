@@ -204,7 +204,11 @@ has the rule.
   line, said as `waiting on GitHub's checks, no developer working`, with the
   commit and how long it has waited, and never as a run with no process behind
   it; once GitHub has decided its commit and nothing has taken the run up, the
-  line under it opens on `problem:`. `--json` carries the head's figure as
+  line under it opens on `problem:`. An approved change waiting in the merge
+  queue holds no slot either, because its run ended when the queue took it;
+  the head says how many there are apart from the slots, `; 3 approved
+  changes waiting in the merge queue, holding no developer slot`, and says so
+  after `Running: nothing` too. `--json` carries the head's figure as
   `standing.running_says`, and marks a publication with `document_publication`
   and what it publishes as `publishes`. Where any
   [developer slot prefers a label](configuration/scheduling.md#a-developer-slot-that-prefers-a-label),
