@@ -65,9 +65,6 @@ const MaxPassRequestTextBytes = 1 << 10
 // the reader so a record that was written is one that can be read back.
 const maxEncodedPassRequestBytes = 16 << 10
 
-// passRequestLockWait bounds the wait for the log's lock, as StateLockWait says.
-const passRequestLockWait = StateLockWait
-
 const passRequestFile = "requests.jsonl"
 
 // PassAsker is who asked for a pass. The set is closed at two: the design names
@@ -636,9 +633,9 @@ func (s *PassRequestStore) lock(agent string) (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the pass request lock of %s: %w", agent, err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), passRequestLockWait)
-	defer cancel()
-	if err := lockStateFile(ctx, file); err != nil {
+	// A request that could not be closed stays open and its pass is taken a
+	// second time, so the lock is waited for without a limit (lockWithoutLimit).
+	if err := lockWithoutLimit(context.Background(), file); err != nil {
 		file.Close()
 		return nil, fmt.Errorf("lock the pass requests of %s: %w", agent, err)
 	}

@@ -249,6 +249,11 @@ const (
 	ClassMissingConfig Classification = "configuration file missing"
 	// A maintenance pass failure no finding has carried to a role yet.
 	ClassUndeliveredMaintenance Classification = "maintenance failure no role was told of"
+	// A pass somebody asked for that failed, while no later pass of the same
+	// task has carried out its work. It is a condition from its first failure,
+	// unlike a pass its own triggers started, which a finding carries only once
+	// it has failed runstate.PassFailureThreshold times in a row.
+	ClassFailedRequestedPass Classification = "pass somebody asked for that failed"
 	// A finished run whose checkout the harness kept because it holds files
 	// nothing else has. Nothing is owed: it is listed so it is not mistaken
 	// for a checkout the harness forgot, and a person decides what becomes of

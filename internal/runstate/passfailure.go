@@ -164,6 +164,13 @@ func PassFailed(pass Sweep) bool {
 	return failed
 }
 
+// PassWorked is whether one pass carried out its work, by the same rule: the
+// pass that ends a run of failures.
+func PassWorked(pass Sweep) bool {
+	_, worked := passFailedOrWorked(pass)
+	return worked
+}
+
 // passFailedOrWorked says whether a pass failed, and whether it did its work.
 // A role's pass fails only where a turn's actions were not carried out, it
 // never started, it was stopped under it other than for a restart into a new
