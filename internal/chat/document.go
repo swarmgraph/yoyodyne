@@ -1298,14 +1298,23 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 // bounded where it is written as well as where documents are taken from a reply,
 // because the two bounds answer different questions: a reply is refused for
 // writing too many, and this keeps a record that grew some other way inside what
-// a state file may hold.
+// a state file may hold. What the bound leaves out is handed back to its writer
+// before the record is saved (handBackPastRecordBounds), never dropped unseen.
 func (s *Session) undecidedWrites() []runstate.PendingWrite {
+	pending, _ := s.recordableWrites()
+	return pending
+}
+
+// recordableWrites sorts the undecided writes into what the saved record keeps
+// and the records past its bounds.
+func (s *Session) recordableWrites() ([]runstate.PendingWrite, []*writeRecord) {
 	// Held documents are bounded apart from the rest, as refuseWriteCount
 	// bounds them, and each count keeps its latest. The documents keep the
 	// order they were written in, which is the order PublishDocuments goes
 	// through them, so a waiting document settles before a held one behind it
 	// asks for its room.
 	var all []runstate.PendingWrite
+	var records []*writeRecord
 	held := 0
 	for _, record := range s.writes {
 		if record.decided {
@@ -1317,6 +1326,7 @@ func (s *Session) undecidedWrites() []runstate.PendingWrite {
 			held++
 		}
 		all = append(all, recorded)
+		records = append(records, record)
 	}
 	// Waiting documents are counted as documents, so the latest revisions of the
 	// latest documents are kept: a document named among the newest
@@ -1331,18 +1341,60 @@ func (s *Session) undecidedWrites() []runstate.PendingWrite {
 		}
 	}
 	pending := make([]runstate.PendingWrite, 0, len(all))
-	for _, recorded := range all {
+	var past []*writeRecord
+	for index, recorded := range all {
 		if recorded.Held() {
 			if held > runstate.MaxHeldWrites {
 				held--
+				past = append(past, records[index])
 				continue
 			}
 		} else if !keep[recorded.Artifact] {
+			past = append(past, records[index])
 			continue
 		}
 		pending = append(pending, recorded)
 	}
-	return pending
+	return pending, past
+}
+
+// handBackPastRecordBounds settles every undecided write the saved record has
+// no room for, as handed back to its writer, and tells the writer why, before
+// the record is saved without it. Left in memory and out of the record, such a
+// write would be sent by this process if it lived and be gone without a word
+// after a restart; settled here, it is listed among the writer's documents
+// handed back, with its text, until a new revision replaces it. Its whole text
+// is in the conversation's event log, from when it was written.
+//
+// It writes the notice into the record directly rather than through
+// carryResults, which saves the record and so would come back here.
+func (s *Session) handBackPastRecordBounds() {
+	_, past := s.recordableWrites()
+	for _, record := range past {
+		bound, kind := runstate.MaxRecordedWaitingDocuments, "waiting documents"
+		if record.pending.recorded().Held() {
+			bound, kind = runstate.MaxHeldWrites, "documents held for sending or kept until there is room"
+		}
+		told := fmt.Sprintf("Document %s (%s), written at turn %d, is not sent and is handed back to you: this conversation's saved record keeps at most %d %s, the newest first, and this one is older than those, so it could not be kept to send later. Write document %s again if it is still wanted; its text is in your list of documents handed back.\n",
+			record.pending.ID, strings.TrimSpace(record.pending.Write.ID), record.pending.Turn, bound, kind, strings.TrimSpace(record.pending.Write.ID))
+		// A confirmed one may be waiting for a document landing; it is taken off
+		// that wait, as a withdrawal takes it, so no run starts for what the
+		// record no longer holds.
+		if publication := record.pending.Publication; publication != nil {
+			if withdrawer, ok := s.options.DocumentPublisher.(documentStandings); ok {
+				if err := withdrawer.WithdrawDocument(*publication); err != nil {
+					told += fmt.Sprintf("It could not be taken off the wait for its run (%v), so that run, if it starts, still decides whether it lands.\n", err)
+				}
+			}
+		}
+		record.decided = true
+		s.keepHandedBack(record, runstate.DocumentDelivery{Detail: told})
+		s.documentEnded(record)
+		if s.told != nil {
+			s.told.WriteString(told)
+		}
+		s.state.PendingTrackerResults = boundText(s.state.PendingTrackerResults+told, maxPendingResultBytes)
+	}
 }
 
 // revisedPath is the file a recorded revision's document is read from, where the

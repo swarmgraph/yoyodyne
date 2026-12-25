@@ -187,6 +187,12 @@ Not every waiting document takes one of the eight places:
 - Whatever they wait on, a conversation's record keeps at most sixteen waiting
   documents, so a document past that is kept until there is room even when it
   would otherwise take no place.
+- Documents kept until there is room are sent oldest first, each as soon as a
+  place frees, whether that happens at the role's next message or when the
+  scheduler next looks at the conversation, a restart in between included. The
+  role does not write them again. If the conversation's record cannot hold a
+  kept document at all, it is not dropped: it is handed back to the role with
+  the reason, and shown with its text among the documents handed back.
 
 The list of waiting documents and the refusal both say how many places are
 taken and by which documents, which of those wait only on epic mode, and which
