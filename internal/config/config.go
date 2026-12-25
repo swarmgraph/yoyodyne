@@ -436,6 +436,28 @@ func (e Execution) ForgeCheckEvery() time.Duration {
 	return e.ForgeCheckInterval.Duration()
 }
 
+// TempLeftoverAge is execution.temp_leftover_age_hours as a duration, with zero
+// read as the default.
+func (e Execution) TempLeftoverAge() time.Duration {
+	hours := e.TempLeftoverAgeHours
+	if hours <= 0 {
+		hours = DefaultTempLeftoverAgeHours
+	}
+	return time.Duration(hours) * time.Hour
+}
+
+// TempLeftoverAgeFloor is the least execution.temp_leftover_age_hours may be:
+// MinTempLeftoverAgeHours, or twice the longest time limit any configured check
+// has, whichever is longer. The check limits are a check's own, a check stage's,
+// a landing check's, and each environment's check.
+func (c Config) TempLeftoverAgeFloor() time.Duration {
+	longest := max(c.Execution.CheckTimeout, c.Execution.CheckStageTimeout, c.Execution.LandingCheckTimeout)
+	for _, environment := range c.Environments {
+		longest = max(longest, environment.TimeLimit)
+	}
+	return max(time.Duration(MinTempLeftoverAgeHours)*time.Hour, 2*longest.Duration())
+}
+
 // BuildCacheLimitBytes is execution.build_cache_limit_gib in bytes, with zero
 // read as the default the way ForgeCheckEvery reads it.
 func (e Execution) BuildCacheLimitBytes() int64 {
@@ -668,6 +690,15 @@ type Execution struct {
 	// configuration is read. Zero, which a configuration built in code rather
 	// than loaded carries, is the default.
 	BuildCacheLimitGiB int `yaml:"build_cache_limit_gib" json:"build_cache_limit_gib"`
+	// TempLeftoverAgeHours is how long, in hours, nothing inside a Go build
+	// temporary folder in the harness's temporary folders has to have changed
+	// before the maintenance pass removes it (docs/designs/low-disk-space.md,
+	// section 5). A test binary runs from such a folder without changing it for
+	// as long as the test runs, so the age is what keeps a folder a live check is
+	// using safe: it is refused under MinTempLeftoverAgeHours, or under twice the
+	// longest time limit any configured check has (TempLeftoverAgeFloor). Zero,
+	// which a configuration built in code carries, is the default.
+	TempLeftoverAgeHours int `yaml:"temp_leftover_age_hours" json:"temp_leftover_age_hours"`
 	// FactoryStallAfter is how long the product may go with no work pulled and
 	// no recurring pass succeeding before the harness says the factory has
 	// stalled: a critical report filed once when it begins, a note when passes
@@ -975,6 +1006,10 @@ const (
 	DefaultBuildCacheLimitGiB = 40
 	MinBuildCacheLimitGiB     = 5
 	MaxBuildCacheLimitGiB     = 1000
+	// The age past which a leftover Go build temporary folder is removed, and
+	// its lowest value, as ruled in docs/designs/low-disk-space.md, section 5.
+	DefaultTempLeftoverAgeHours = 24
+	MinTempLeftoverAgeHours     = 6
 	// defaultFactoryStallAfter is two hours: twice the development manager's
 	// hourly sweep, so one failed pass is not a stall and two in a row with
 	// nothing pulled between them is.
@@ -1673,6 +1708,14 @@ func (c Config) Validate() error {
 	// loaded configuration holds zero only where a project wrote it.
 	if c.Execution.BuildCacheLimitGiB < MinBuildCacheLimitGiB || c.Execution.BuildCacheLimitGiB > MaxBuildCacheLimitGiB {
 		problems = append(problems, fmt.Sprintf("execution.build_cache_limit_gib is %d, and the limit on the shared build cache must be at least %d and at most %d GiB", c.Execution.BuildCacheLimitGiB, MinBuildCacheLimitGiB, MaxBuildCacheLimitGiB))
+	}
+	// Zero is a configuration assembled without the key, which the maintenance
+	// pass reads as the default or the floor, whichever is longer; a negative
+	// age describes nothing anybody could mean. The floor rises with the longest
+	// check time limit, because a folder a running test binary is using changes
+	// nothing for as long as the test runs.
+	if hours, floor := c.Execution.TempLeftoverAgeHours, c.TempLeftoverAgeFloor(); hours < 0 || (hours > 0 && time.Duration(hours)*time.Hour < floor) {
+		problems = append(problems, fmt.Sprintf("execution.temp_leftover_age_hours is %d, and it must be at least %d hours and at least twice the longest time limit a configured check has, which makes it at least %s here", c.Execution.TempLeftoverAgeHours, MinTempLeftoverAgeHours, floor))
 	}
 	// Zero is a configuration assembled without the key, which reads the
 	// default; only a negative limit describes nothing anybody could mean.

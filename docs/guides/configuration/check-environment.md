@@ -113,6 +113,21 @@ project's own commands. What a check sees is:
   test repository with hooks of its own still reaches the real bd
   ([the design](../../designs/bd-inside-the-turn.md), decision 1). Every other
   process the harness launches, and its own Git commands, get the same `PATH`.
+- `TMPDIR`, pointed at a new empty folder of the check's own,
+  `yoyodyne/<the first 12 characters of the run or check record's id>/` in the
+  harness's temporary folder, replacing whatever the harness's own environment
+  said. It is made just before the check starts and removed, with everything in
+  it, as soon as the check ends, whether it passed, failed or was stopped at its
+  time limit; a link left in it is removed as a link. Where that name is already
+  taken, the check gets the same name with a random ending, so it is never
+  handed a folder another check may be using. It is in the system's temporary
+  folder rather than the state directory because a socket file's path on macOS
+  may be at most 104 characters, which the state directory's path leaves no
+  room for. A check that runs under a developer session's restrictions, such
+  as an environment's check with `where: developer`, keeps the folder that
+  session may write instead. What a check killed with the harness leaves there
+  is removed by the maintenance pass
+  ([what a check leaves in its temporary folder](#what-a-check-leaves-in-its-temporary-folder)).
 
 And whatever that list admits, a name that reads as a credential — anything
 `yoyo` would redact from a process's output: `*TOKEN*`, `*PASSWORD*`,
@@ -390,6 +405,29 @@ allowlist carries it into everything the agent starts, and it is what
 to refuse a shell an agent opened. A check the harness runs itself does not
 carry it: a check is the project's command, launched by the harness rather
 than by an agent.
+
+### What a check leaves in its temporary folder
+
+[The maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)
+clears what checks killed with the harness left behind, in its
+`temporary-folders` step ([the design](../../designs/low-disk-space.md),
+section 5). Each check's own folder under `yoyodyne/` is removed once its run
+or check is not going: a run's when nothing holds the run's lease, which the
+step holds while it removes the folder; a merge queue candidate's when nothing
+holds its queue's worker lease; and a check of the main branch's when this
+harness's run of main's checks is not under way and nothing in the folder has
+changed for the age below, since that name does not say which factory on the
+machine ran it. A folder whose run or queue entry this harness has no record
+of, which may be another factory's, or whose record cannot be read, is left,
+with the reason. In the harness's temporary folder and in Claude Code's session
+temporary folder (`/tmp/claude-<user id>`), each Go build folder (`go-build`
+followed by digits) in which nothing has changed for
+`execution.temp_leftover_age_hours`, 24 by default, is removed. A running test
+binary changes nothing in its folder for as long as it runs, so the age is what
+keeps one in use safe, and which processes have a folder open is not asked. The
+step says each folder it removed with its size, the space freed in all, and
+each folder it left with why; the supervisor's log keeps the whole list. A link
+is removed as a link. A pass a restart cuts short leaves the rest for the next.
 
 ## The environment the harness's own Git and forge commands run in
 

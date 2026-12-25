@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -15,9 +16,10 @@ import (
 // (docs/designs/low-disk-space.md, section 1).
 
 // runTemporaryFolderName is the folder inside the harness's temporary folder
-// that each check's own temporary folder is to be made in (the design's
-// section 5); it is measured whether or not anything has made it yet.
-const runTemporaryFolderName = "yoyodyne"
+// that each check's own temporary folder is made in (the design's section 5,
+// internal/checks, checktemp.go); it is measured whether or not anything has
+// made it yet.
+const runTemporaryFolderName = checks.CheckTemporaryFolder
 
 // diskPlaces is the state directory, the repository, and the harness's
 // temporary folder: each disk holding one of them is read once.

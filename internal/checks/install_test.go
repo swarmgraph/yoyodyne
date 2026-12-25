@@ -53,11 +53,16 @@ func TestAnInstallStepRunsAsACheckRunsAndAloneIsToldTheCache(t *testing.T) {
 			t.Fatalf("a check was told %s", entry)
 		}
 	}
+	// Each is given a temporary folder of its own (checktemp.go), so the two
+	// differ there too.
 	without := slices.DeleteFunc(slices.Clone(install.command.Env), func(entry string) bool {
-		return strings.HasPrefix(entry, InstallCacheVariable+"=")
+		return strings.HasPrefix(entry, InstallCacheVariable+"=") || strings.HasPrefix(entry, "TMPDIR=")
 	})
-	if !reflect.DeepEqual(without, check.command.Env) {
-		t.Fatalf("install env = %q\ncheck env = %q\nwant the same but for the cache", without, check.command.Env)
+	checkWithout := slices.DeleteFunc(slices.Clone(check.command.Env), func(entry string) bool {
+		return strings.HasPrefix(entry, "TMPDIR=")
+	})
+	if !reflect.DeepEqual(without, checkWithout) {
+		t.Fatalf("install env = %q\ncheck env = %q\nwant the same but for the cache and the temporary folder", without, checkWithout)
 	}
 }
 

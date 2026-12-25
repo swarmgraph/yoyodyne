@@ -207,6 +207,10 @@ type Runner struct {
 	// (execution.GoBuildCacheDirectory). Empty leaves GOCACHE as the allowlist
 	// left it, which is for a test that is not about the cache.
 	StateRoot string
+	// TemporaryRoot is the harness's temporary folder, in which each check is
+	// given a new empty folder of its own as TMPDIR (checktemp.go). Empty is the
+	// system's temporary folder; a test names its own.
+	TemporaryRoot string
 }
 
 func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Event) error) ([]Result, uint64, error) {
@@ -267,6 +271,10 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			started[StartedWholeModuleReason] = request.Narrowing.Reason
 		}
 	}
+	// A request that names TMPDIR itself runs its checks under a developer
+	// session's restrictions, which may write only where that session may, so
+	// its checks keep what it names rather than being given a folder of their own.
+	ownTemporary := !setsTemporary(request.Env)
 	withProviders := environment
 	environment, restore, err := withoutExecutables(environment, request.Directory, r.HiddenExecutables)
 	if err != nil {
@@ -413,6 +421,21 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			}
 		}
 		gate = gateWithPermit(gate, permit)
+		// The check's own temporary folder is made last before it launches, so
+		// nothing that refuses a launch leaves one behind, and removed as soon as
+		// the check ends, whichever way.
+		var temporary *checkTemporary
+		if ownTemporary {
+			var temporaryErr error
+			if temporary, temporaryErr = makeCheckTemporary(r.TemporaryRoot, request.RunID); temporaryErr != nil {
+				finishPermit(permit, execution.ProcessResult{}, 0)
+				if gate != nil && gate.Hold != nil {
+					_ = gate.Hold.Close()
+				}
+				return results, lastAccepted, fmt.Errorf("prepare check %q: %w", safeCommand, temporaryErr)
+			}
+			checkEnvironment = withTemporary(checkEnvironment, temporary.path)
+		}
 		launched := execution.Command{
 			Name:    shell,
 			Args:    []string{"-c", command},
@@ -432,6 +455,7 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 		if request.Wrap != nil {
 			wrapped, wrapErr := request.Wrap(launched)
 			if wrapErr != nil {
+				_ = temporary.remove()
 				finishPermit(permit, execution.ProcessResult{}, 0)
 				if gate != nil && gate.Hold != nil {
 					_ = gate.Hold.Close()
@@ -459,6 +483,18 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			}
 			lastAccepted = sequence.Last()
 		})
+		// The process runner returns once every process of the check's group has
+		// been ended, so what is in its folder is nobody's any more. A folder that
+		// could not be removed is said in the run's record and left for the
+		// maintenance pass, and judges nothing about the check.
+		if removeErr := temporary.remove(); removeErr != nil {
+			if emitErr := emit(request.RunID, sequence, clock, sink, execution.EventProcessOutput, map[string]any{
+				"kind": "check", "command": safeCommand, "stream": execution.StreamStderr,
+				"text": fmt.Sprintf("%v; the maintenance pass removes it once nothing of this run is going", removeErr),
+			}); emitErr == nil {
+				lastAccepted = sequence.Last()
+			}
+		}
 		// The place is given back before anything else is made of the result,
 		// whatever the result is, once every process the check started is gone.
 		if finishErr := finishPermit(permit, processResult, budget); finishErr != nil && err == nil {
