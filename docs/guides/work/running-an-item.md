@@ -74,6 +74,14 @@ export is ignored rather than committed, the copy arrives the same way and needs
 no holding; where it is neither committed nor ignored, none is made, because a
 copy there would arrive as a file the developer never wrote.
 
+Which of the three it is, the harness asks Git in the new worktree, and Git's
+exit code is the answer: a Git that exits 0 and lists nothing has said the
+export is not tracked, and setup carries on. A Git that gives no answer — one
+stopped at its time limit, or one that exits with an error — is asked once
+more. If the second try also gives no answer, the run stops before any
+developer starts. Its failure says which question was asked and how each try
+ended, and it goes to the development manager like any other stopped run.
+
 The hold itself is a bit in the worktree's index, which lives under `.git` — a
 directory a developer's sandbox grants writes to, so one Git command inside the
 run can undo it and hand the refreshed copy back as part of the change. The

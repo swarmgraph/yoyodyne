@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -197,35 +198,85 @@ func (m *Manager) restoreExports(ctx context.Context, path string) error {
 // tracksPath reports whether this worktree's index carries the path, which is
 // what decides whether a refreshed copy is an edit to a file the branch already
 // has or a file nobody asked for.
+//
+// Git lists the path when the index carries it and lists nothing when it does
+// not, exiting 0 either way, so an empty answer is "not tracked".
 func (m *Manager) tracksPath(ctx context.Context, path, export string) (bool, error) {
-	result, err := m.run(ctx, "-C", path, "ls-files", "--error-unmatch", "--", export)
+	result, err := m.askGit(ctx, "tracked", export, []int{0}, "-C", path, "--literal-pathspecs", "ls-files", "-z", "--", export)
 	if err != nil {
 		return false, err
 	}
-	switch {
-	case result.Status == execution.ProcessSucceeded:
-		return true, nil
-	case result.ExitCode == 1:
-		return false, nil
-	default:
-		return false, fmt.Errorf("ask whether %s is tracked failed with exit code %d: %s", export, result.ExitCode, strings.TrimSpace(result.Stderr))
-	}
+	return strings.Trim(result.Stdout, "\x00\n") != "", nil
 }
 
 // ignoresPath reports whether the project's own ignore rules already keep the
-// path out of every change made in this worktree.
+// path out of every change made in this worktree. Git answers yes with exit 0
+// and no with exit 1.
 func (m *Manager) ignoresPath(ctx context.Context, path, export string) (bool, error) {
-	result, err := m.run(ctx, "-C", path, "check-ignore", "--quiet", "--", export)
+	result, err := m.askGit(ctx, "ignored", export, []int{0, 1}, "-C", path, "check-ignore", "--quiet", "--", export)
 	if err != nil {
 		return false, err
 	}
-	switch {
-	case result.Status == execution.ProcessSucceeded:
-		return true, nil
-	case result.ExitCode == 1:
-		return false, nil
+	return result.ExitCode == 0, nil
+}
+
+// askGit asks Git one read-only question about an export and returns the
+// result of the Git that answered it.
+//
+// What counts as an answer is the exit code of a Git that ended on its own,
+// never the runner's status label. The runner can label a command timed out or
+// cancelled when its budget or the run's context ended in the instant after Git
+// had already exited 0 and printed everything it had to say, and reading that
+// label stopped runs on a question Git had answered. A Git the runner ended
+// dies by its signal and reports exit code -1, so it never reads as an answer.
+//
+// Anything else — a Git that was ended, exited with a code that is no answer,
+// or could not be started — is asked once more, because the question changes
+// nothing and a fresh Git gets a fresh time limit. A second failure is returned
+// saying in plain words what was asked and how both tries ended, and stops the
+// run's setup like any other failure there, which puts it in front of the
+// development manager.
+func (m *Manager) askGit(ctx context.Context, question, export string, answers []int, args ...string) (execution.ProcessResult, error) {
+	var first string
+	for attempt := 1; ; attempt++ {
+		result, err := m.run(ctx, args...)
+		var ended string
+		switch {
+		case err != nil:
+			ended = "Git could not be run: " + err.Error()
+		case slices.Contains(answers, result.ExitCode):
+			return result, nil
+		default:
+			ended = fmt.Sprintf("Git %s with exit code %d", gitEnding(result.Status), result.ExitCode)
+			if stderr := strings.TrimSpace(result.Stderr); stderr != "" {
+				ended += ": " + stderr
+			} else {
+				ended += " and printed nothing"
+			}
+		}
+		if attempt == 1 && ctx.Err() == nil {
+			first = ended
+			continue
+		}
+		if first == "" {
+			return execution.ProcessResult{}, fmt.Errorf("Git was asked whether %s is %s in the run's worktree and gave no answer: %s", export, question, ended)
+		}
+		return execution.ProcessResult{}, fmt.Errorf("Git was asked twice whether %s is %s in the run's worktree and gave no answer either time; the first time %s, and the second time %s", export, question, first, ended)
+	}
+}
+
+// gitEnding says how a Git that gave no answer ended, in the words a person
+// reads the failure in.
+func gitEnding(status execution.ProcessStatus) string {
+	switch status {
+	case execution.ProcessTimedOut:
+		return "was stopped at its time limit"
+	case execution.ProcessCancelled:
+		return "was stopped because the run was ending"
+	case execution.ProcessStalled:
+		return "was stopped after printing nothing for too long"
 	default:
-		return false, fmt.Errorf("ask whether %s is ignored failed with exit code %d: %s", export, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "exited"
 	}
 }
 
@@ -259,12 +310,9 @@ func (m *Manager) compareAgain(ctx context.Context, path, export string) error {
 // change. Git prints one letter per file, and the lower-case letters are its
 // ordinary states; `S` is the one this set.
 func (m *Manager) heldOutOfChange(ctx context.Context, path, export string) (bool, error) {
-	result, err := m.run(ctx, "-C", path, "ls-files", "-v", "--", export)
+	result, err := m.askGit(ctx, "held out of the change", export, []int{0}, "-C", path, "--literal-pathspecs", "ls-files", "-v", "--", export)
 	if err != nil {
 		return false, err
-	}
-	if result.Status != execution.ProcessSucceeded {
-		return false, fmt.Errorf("read the index state of %s failed with exit code %d: %s", export, result.ExitCode, strings.TrimSpace(result.Stderr))
 	}
 	for _, line := range strings.Split(result.Stdout, "\n") {
 		if strings.HasPrefix(line, "S ") {
