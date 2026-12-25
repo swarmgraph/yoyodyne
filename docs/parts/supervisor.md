@@ -14,22 +14,22 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: 05e97139d2509265418cf12962fd7e01887ddbd1
+checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
 built: built
 parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T10:08:13.291452Z
-    reason: The 'Program managers' paragraph read as if a program manager may ask the supervisor to take up a new build. On main at 22b16009 the only request a program manager can make is a restart request (internal/runstate/restartrequest.go, answered by the maintenance pass's restart-requests step); taking up a deployed build is the pass's own step (internal/maintain/maintain.go). The paragraph now says so; nothing else in the section changes.
+    at: 2026-12-25T21:46:18.582715Z
+    reason: 'yoyodyne-3o1gn: the release sections of the maintenance pass guide moved into their own guide, release-cuts-and-unpublished-tags, which names this part as its parent and is on main at 2b710afc. The part''s list of guides did not link down to it; this adds that one line and changes nothing else.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-23T10:08:13.291452Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6734, for document-6734.1 under the automatic approval policy
+    at: 2026-12-25T21:46:18.582715Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7098, for document-7098.1 under the automatic approval policy
 ---
 # Supervisor
 
@@ -114,6 +114,7 @@ Beyond starting and stopping, it does five things.
 - [Setting up, and checking the installation](../guides/setting-up.md): `yoyo setup`, `yoyo doctor`, and where the harness keeps its state.
 - [Starting and stopping](../guides/starting-and-stopping.md): `yoyo start`, `yoyo stop`, the launch agent, and moving onto a new build.
 - [The supervisor's maintenance pass, and its checks](../guides/supervisor-passes.md): what each step of the pass does and records.
+- [Cutting a decided release, and a pushed release tag that was never published](../guides/release-cuts-and-unpublished-tags.md): how a release the Lead Product Manager decided is cut, by a person or by the maintenance pass, and what the pass does about a release tag GitHub never published.
 
 ## How to test it
 
