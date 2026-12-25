@@ -266,7 +266,9 @@ waiting for the epics to the member it serves.
 revision per document and at most eight waiting documents per role, a
 document written while all eight are taken being kept until one is settled
 rather than refused (`refuseWriteCount`, `keptForRoom` and `letInForRoom` in
-`sendinghold.go`); which documents take a place is `runstate.CountWaiting`
+`sendinghold.go`, and a document past what the saved record holds is handed
+back to its writer by `handBackPastRecordBounds` in `document.go` rather than
+left out unseen); which documents take a place is `runstate.CountWaiting`
 over the marks each offer for publication sets (`InMergeQueue`, `OnEpicMode`
 in `PublishDocuments`), read through `waitingCount` and `roomFor`, with
 `readMergeQueue` reading the merge queue again before a count or a list
