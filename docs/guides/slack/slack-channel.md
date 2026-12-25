@@ -17,26 +17,26 @@ covers:
     - internal/slack/interventions.go
     - internal/slack/api.go
     - internal/slack/state.go
-checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
+checked_at: b3584d9313b58308dc7cb36de804a408d147e460
 built: built
 parent: slack
 status: active
-revision: 1
+revision: 2
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T02:00:00Z
-    reason: Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.
+    at: 2026-12-25T22:39:18.239796Z
+    reason: The bullet said a workspace that refuses the reaction is said once in the sink's log and the sink keeps posting. The code (internal/slack/sink.go, mark) also tries the mark again on every later pass until the workspace accepts it, and logs again when the refusal changes. That is the same retry the slack document describes for refusals a person must clear.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T17:42:15.380721Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5697, for document-5697.1 under the automatic approval policy
+    at: 2026-12-25T22:39:18.239796Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 59, for document-59.1 under the automatic approval policy
 ---
 # Reading the Slack channel
 
-Part of: slack
+Part of: overview > slack
 
 This guide is for the person reading the channel a project reports into: what
 the harness posts there, in which thread or at the top, at what severity, what
@@ -614,14 +614,18 @@ Three things are worth knowing about it:
   settle instead of leaving a mark behind: whatever the opener is wearing when
   the next change comes, it is one of the four and it is not the one being set,
   so it comes off.
-- **It never holds anything up, and is not even a message.** A workspace that refuses the
-  reaction costs the channel its status board and not one message: the sink says
-  so once in its own log and keeps posting.
+- **It never holds anything up, and is not even a message.** A workspace that
+  refuses the reaction costs the channel its status board and not one message:
+  the sink says so in its own log, once for each distinct refusal, and keeps
+  posting. It tries the mark again on every later pass until the workspace
+  accepts it, so the board comes back by itself once whatever the workspace
+  objected to is put right.
 
 That last one is the case to expect if you installed the app before this existed:
 the marks need the `reactions:write` scope, which the checked-in manifest asks
-for. **An app installed from an older manifest keeps reporting and silently marks
-nothing** until you reinstall it from *OAuth & Permissions*.
+for. **An app installed from an older manifest keeps reporting and marks
+nothing** until you reinstall it from *OAuth & Permissions*; the log line is the
+only place it says so.
 
 ## Coming back from a long gap
 
