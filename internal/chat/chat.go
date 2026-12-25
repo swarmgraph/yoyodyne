@@ -4723,7 +4723,7 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		s.harnessBlock(screen, func(w io.Writer) { s.reportLandedDefect(w, reply) })
 		// What it asked to change in the project's configuration, and what the
 		// check said, because a setting is the operator's to know about.
-		s.harnessBlock(screen, func(w io.Writer) { s.reportConfigWrites(w, reply) })
+		s.harnessBlock(screen, func(w io.Writer) { s.ReportConfigWrites(w, reply) })
 		// What its post-mortems counted and filed, because a report filed for it
 		// is on the pile like any other.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportStopCauses(w, reply) })

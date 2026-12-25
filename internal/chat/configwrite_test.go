@@ -136,7 +136,7 @@ func TestTheDevelopmentManagersConfigurationWriteIsCheckedAndRecorded(t *testing
 		t.Errorf("recorded result = %q, want it checked", audits[1].Result)
 	}
 	var screen bytes.Buffer
-	session.reportConfigWrites(&screen, reply)
+	session.ReportConfigWrites(&screen, reply)
 	if told := screen.String(); !strings.Contains(told, "asked to set execution.check_timeout to \"45m\"") || !strings.Contains(told, "yoyodyne-ifd.1") || !strings.Contains(told, "checks time out at 40m") {
 		t.Errorf("the operator is told:\n%s", told)
 	}
@@ -183,7 +183,7 @@ func TestARefusedConfigurationWriteIsHandedBackSayingWhy(t *testing.T) {
 				t.Fatalf("audits = %+v, want the refusal recorded with its reason", audits)
 			}
 			var screen bytes.Buffer
-			session.reportConfigWrites(&screen, reply)
+			session.ReportConfigWrites(&screen, reply)
 			if !strings.Contains(screen.String(), "it was refused") {
 				t.Errorf("the operator is told:\n%s", screen.String())
 			}
@@ -222,5 +222,34 @@ func TestOnlyTheDevelopmentManagerMayAskForAConfigurationWrite(t *testing.T) {
 				t.Errorf("the %s's contract offers the configuration write block", role)
 			}
 		})
+	}
+}
+
+// A scheduled pass of the development manager is checked and recorded the same
+// way, so the operator is told from the same record: the record, not the way
+// she was spoken to, is what internal/notify reads.
+func TestAConfigurationWriteFromAScheduledPassIsRecordedForTheOperator(t *testing.T) {
+	t.Parallel()
+
+	writes := configWriteFixture(t)
+	seen, err := config.RoleKeyDigest(writes.before, "execution.check_timeout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, _, options := configWriteSession(t, domain.RoleDevelopmentManager, writes,
+		configWriteBlock(`{"key":"execution.check_timeout","value":"45m","reason":"checks time out at 40m","item":"yoyodyne-ifd.1","seen":"`+seen+`"}`),
+		"Done.",
+	)
+	session.ForPass("development-manager-sweep")
+	reply, err := session.Send(context.Background(), "Your scheduled pass.")
+	if err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if len(reply.ConfigWrites) != 1 || !reply.ConfigWrites[0].Checked {
+		t.Fatalf("reply.ConfigWrites = %+v, want it checked", reply.ConfigWrites)
+	}
+	audits := configWriteAudits(t, options, session)
+	if len(audits) != 2 || audits[1].ID != string(execution.EventToolPerformed) || audits[1].Pass != "development-manager-sweep" || audits[0].Parameters["key"] != "execution.check_timeout" {
+		t.Fatalf("audits = %+v, want the pass's write recorded with its key", audits)
 	}
 }

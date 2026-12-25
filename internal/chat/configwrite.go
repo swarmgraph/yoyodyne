@@ -29,6 +29,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
 const configWriteFence = "```yoyodyne-config-write"
@@ -259,11 +260,17 @@ func renderConfigWriteResult(outcome ConfigWriteOutcome) string {
 	return rendered.String()
 }
 
-// reportConfigWrites tells the operator what the role asked to change in the
+// ReportConfigWrites tells the operator what the role asked to change in the
 // configuration and what the check said.
-func (s *Session) reportConfigWrites(out io.Writer, reply Reply) {
-	title := RoleTitle(s.state.Role)
-	for _, outcome := range reply.ConfigWrites {
+func (s *Session) ReportConfigWrites(out io.Writer, reply Reply) {
+	WriteConfigWrites(out, s.state.Role, reply.ConfigWrites)
+}
+
+// WriteConfigWrites is ReportConfigWrites for a caller holding only the role
+// and the outcomes, such as a command line reporting a turn that failed.
+func WriteConfigWrites(out io.Writer, role domain.AgentRole, outcomes []ConfigWriteOutcome) {
+	title := RoleTitle(role)
+	for _, outcome := range outcomes {
 		key := strings.TrimSpace(outcome.Ask.Key)
 		value := describeConfigValue(outcome.Ask.Value)
 		if outcome.Checked {

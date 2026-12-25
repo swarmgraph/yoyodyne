@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/report"
@@ -126,6 +127,12 @@ func FromConversation(conversation runstate.Conversation, events []execution.Eve
 		return fromApprovedWork(conversation, events[:index], event)
 	case execution.EventProposalRejected:
 		return fromDeclinedWork(conversation, event)
+	case execution.EventToolPerformed, execution.EventToolRefused:
+		// Of the tool calls a conversation records, only a request to change the
+		// project's configuration is said: the operator is told afterwards what
+		// the development manager asked to set and what the check said, however
+		// she was spoken to. Every other tool call is the turn at work.
+		return fromConfigWrite(conversation, event)
 	case execution.EventExchangeRound, execution.EventExchangeClosed:
 		// An ask exchange is the second thing a conversation does that an operator
 		// cannot otherwise see. It is addressed to the exchange rather than to the
@@ -833,4 +840,55 @@ func goalProposed(earlier []execution.Event, proposalID string) string {
 		}
 	}
 	return ""
+}
+
+// fromConfigWrite says what one request to set a key of the project's
+// configuration came to, read from the outcome the conversation recorded for
+// the call (internal/chat/configwrite.go). It is said in the voice of the role
+// that asked, and addressed to the work item the request named. A call to any
+// other tool says nothing.
+func fromConfigWrite(conversation runstate.Conversation, event execution.Event) (Notification, error) {
+	var audit execution.ToolAudit
+	if err := json.Unmarshal(event.Payload, &audit); err != nil {
+		return Notification{}, fmt.Errorf("read a tool call recorded in %s: %w", conversation.ConversationID, err)
+	}
+	if audit.Tool != capability.ConfigurationWriteRoleKey {
+		return Notification{}, nil
+	}
+	parameter := func(name string) string {
+		text, _ := audit.Parameters[name].(string)
+		return strings.TrimSpace(text)
+	}
+	item := parameter("item")
+	detail := Detail{Setting: parameter("key"), Reason: oneSentence(parameter("reason")), Priority: -1}
+	result := strings.TrimSpace(audit.Result)
+	switch {
+	case event.Type == execution.EventToolPerformed:
+		detail.Cause = "the check accepted it, and nothing reaches the repository until a reviewed run lands it"
+	case strings.HasPrefix(result, "refused: "):
+		detail.Cause = "it was refused, so nothing was written: " + strings.TrimPrefix(result, "refused: ")
+	default:
+		detail.Cause = "it was refused before it was checked, so nothing was written"
+	}
+	topic, err := topicForItem(item)
+	if err != nil {
+		// A request naming something that is not a work item is still said, on
+		// the product's thread.
+		topic = Product()
+	}
+	return Notification{
+		Topic:   topic,
+		Speaker: Persona(conversation.Role, conversation.Agent),
+		Event: Event{
+			Kind:     KindConfigWrite,
+			At:       event.Timestamp,
+			Severity: report.SeverityNote,
+			Text:     parameter("value"),
+			Refs: Refs{
+				ConversationID: conversation.ConversationID,
+				WorkItemID:     item,
+			},
+			Detail: detail,
+		},
+	}, nil
 }

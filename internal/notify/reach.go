@@ -104,6 +104,9 @@ var reaches = map[Kind]Reach{
 	// five. The operator is never asked for it, so he is told afterwards where he
 	// reads, with the item's thread carrying it as well.
 	KindCapGranted: ReachChannel,
+	// A setting a role asked to change. The check is made without asking the
+	// operator, so he is told where he reads, as for a raise.
+	KindConfigWrite: ReachChannel,
 	// One run's own arc, which is the largest block of narration there is. A run
 	// starting, its checks passing or failing, a verdict, a promotion, a
 	// publication and its merge are the thread's whole story and none of them is a
