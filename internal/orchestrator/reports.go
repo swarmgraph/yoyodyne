@@ -95,7 +95,7 @@ func (a *activeRun) collectReportsWithoutToolAudit(role domain.AgentRole, entrie
 			continue
 		}
 		if filed.Repeat != nil {
-			a.outcome.Repeats = append(a.outcome.Repeats, report.Counted{Repeat: *filed.Repeat, Count: filed.Count})
+			a.outcome.Repeats = append(a.outcome.Repeats, filed.Counted())
 			continue
 		}
 		if filed.NotUsed != "" {
@@ -105,9 +105,9 @@ func (a *activeRun) collectReportsWithoutToolAudit(role domain.AgentRole, entrie
 			}
 			a.outcome.ReportNotes = note
 		}
-		a.outcome.Reports = append(a.outcome.Reports, reported)
+		a.outcome.Reports = append(a.outcome.Reports, filed.Report)
 		if report.ReadersOf(a.pipeline.Config.RecurringPassRoles()).ReachesNoPass(reported.For) {
-			a.outcome.UnreadReports = append(a.outcome.UnreadReports, reported)
+			a.outcome.UnreadReports = append(a.outcome.UnreadReports, filed.Report)
 		}
 	}
 }
@@ -168,40 +168,52 @@ type StandingReports interface {
 
 // standingReportsSection is the list of standing reports handed to the
 // developer or the reviewer at its start, recording on the run which reports
-// were on it, since those are the only ones its reports may name. It is empty
-// where nothing stands or nothing could be read: a run is never held up for
-// the list.
-func (a *activeRun) standingReportsSection() string {
+// were on it, since those are the only ones its reports may name. Ahead of it
+// go the handled reports this role's earlier filings on the item said again,
+// with what answers each, so it is told once its next turn starts and does not
+// file them again (report.AnsweredFor). It is empty where nothing stands or
+// nothing could be read: a run is never held up for the list.
+func (a *activeRun) standingReportsSection(role domain.AgentRole) string {
 	pile, ok := a.pipeline.Reports.(StandingReports)
 	if !ok {
 		return ""
 	}
-	offered := offerStanding(pile)
+	offered, answered := offerStanding(pile, role, a.state.WorkItemID)
 	for _, id := range offered.IDs {
 		if len(a.state.StandingReportsOffered) < runstate.MaxStandingReportsOffered && !slices.Contains(a.state.StandingReportsOffered, id) {
 			a.state.StandingReportsOffered = append(a.state.StandingReportsOffered, id)
 		}
 	}
-	if offered.Text == "" {
-		return ""
+	var section string
+	if answered != "" {
+		section += answered + "\n"
 	}
-	return offered.Text + "\n"
+	if offered.Text != "" {
+		section += offered.Text + "\n"
+	}
+	return section
 }
 
-func offerStanding(pile StandingReports) report.Offered {
+// developerStandingReports is standingReportsSection for the developer, the
+// role every developer prompt is built for.
+func (a *activeRun) developerStandingReports() string {
+	return a.standingReportsSection(domain.RoleDeveloper)
+}
+
+func offerStanding(pile StandingReports, role domain.AgentRole, workItem string) (report.Offered, string) {
 	reports, err := pile.List()
 	if err != nil {
-		return report.Offered{}
+		return report.Offered{}, ""
 	}
 	handlings, err := pile.Handlings()
 	if err != nil {
-		return report.Offered{}
+		return report.Offered{}, ""
 	}
 	repeats, err := pile.Repeats()
 	if err != nil {
-		return report.Offered{}
+		return report.Offered{}, ""
 	}
-	return report.OfferStanding(reports, handlings, repeats)
+	return report.OfferStanding(reports, handlings, repeats), report.AnsweredFor(role, workItem, reports, handlings, repeats, nil)
 }
 
 // maxReportProblemBytes keeps one lost report to a readable line of the outcome.

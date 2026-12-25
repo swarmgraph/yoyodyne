@@ -611,12 +611,12 @@ func (b BranchReviewer) collectReportsWithoutToolAudit(outcome *BranchReviewOutc
 			continue
 		}
 		if filed.Repeat != nil {
-			outcome.Repeats = append(outcome.Repeats, report.Counted{Repeat: *filed.Repeat, Count: filed.Count})
+			outcome.Repeats = append(outcome.Repeats, filed.Counted())
 			continue
 		}
-		outcome.Reports = append(outcome.Reports, reported)
+		outcome.Reports = append(outcome.Reports, filed.Report)
 		if report.ReadersOf(b.Config.RecurringPassRoles()).ReachesNoPass(reported.For) {
-			outcome.UnreadReports = append(outcome.UnreadReports, reported)
+			outcome.UnreadReports = append(outcome.UnreadReports, filed.Report)
 		}
 	}
 }
