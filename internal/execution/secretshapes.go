@@ -61,9 +61,10 @@ func (s secretShape) replace(text string) string {
 // one, such as "credential: keychain", exactly as written. A token, key, or
 // generated password is not one: of random strings eight characters long, one
 // in a thousand is all lowercase letters with no digit or capital, and fewer
-// the longer they are. What this lets through is a password a person chose as
-// lowercase words alone, which is a weaker secret than the ordinary text that
-// masking it would rewrite.
+// the longer they are. It is asked only after a name that says where or how a
+// credential is kept (namedCredentialShape). After a name that says its value
+// is the secret, such as password or token, no value is ordinary, so a password
+// a person chose as lowercase words alone is still removed.
 func ordinaryWord(value string) bool {
 	if value == "" {
 		return false
@@ -113,7 +114,7 @@ func ordinaryWord(value string) bool {
 // the line after its name is still found and removed.
 //
 // The shapes recognized by a prefix alone begin where shapeStart says.
-var secretShapes = []secretShape{credentialHeaderShape, bearerShape, namedCredentialShape, providerKeyShape, webTokenShape, gitHubTokenShape}
+var secretShapes = []secretShape{credentialHeaderShape, bearerShape, namedSecretShape, namedCredentialShape, providerKeyShape, webTokenShape, gitHubTokenShape}
 
 var (
 	// An authorization header, in any of the forms a client prints one: HTTP,
@@ -133,17 +134,26 @@ var (
 		pattern: regexp.MustCompile(`(` + shapeStart + `(?i:bearer)(?:\s|\\[nrt])+)[A-Za-z0-9._~+/=-]{8,}`),
 		keep:    "${1}" + redactedMarker,
 	}
-	// A named credential field: an API key, any token, a secret, a password, a
-	// cookie or session key, or the account a ChatGPT login is bound to. The
-	// name may carry a prefix — x-api-key, OPENAI_API_KEY, refresh_token — and is
-	// kept; a value shorter than eight characters, such as null or a count, is
-	// not a credential and is left, and neither is an ordinary lowercase word
-	// such as the store in "credential: keychain" (ordinaryWord). The name may
-	// also begin a line of the text, right after an escaped line break or tab,
-	// as shapeStart explains; that start is not a group of its own, because the
-	// value has to stay the second group for ordinary to be asked about it.
+	// A field whose name says its value is a secret: an API key, any token, a
+	// secret, a password, a cookie or session key. The name may carry a prefix —
+	// x-api-key, OPENAI_API_KEY, refresh_token — and is kept; the last word of it
+	// decides which of the two named shapes it is. A value shorter than eight
+	// characters, such as null or a count, is not a credential and is left. Any
+	// longer value is removed whatever it looks like, ordinary lowercase words
+	// included: a name that says its value is the secret leaves nothing else the
+	// value could be, so "password: correct-horse-battery" is masked.
+	namedSecretShape = secretShape{
+		pattern: regexp.MustCompile(namedFieldStart + `(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|token|secret|password|passwd|session[_-]?key|cookie)` + namedFieldEnd),
+		keep:    "${1}" + redactedMarker,
+	}
+	// A field whose name says where or how a credential is kept, or which
+	// account a ChatGPT login is bound to, rather than that its value is the
+	// secret: credential, credentials, account_id. Its value is removed on the
+	// same terms as above, except that an ordinary lowercase word such as the
+	// store in "credential: keychain" is left (ordinaryWord), so documents and
+	// examples can show one as written.
 	namedCredentialShape = secretShape{
-		pattern:  regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9]|\\(?-i:[nrt]))(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|token|secret|password|passwd|credentials?|session[_-]?key|cookie|account[_-]?id)(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?)([^\s"',;&\\\[\]]{8,})`),
+		pattern:  regexp.MustCompile(namedFieldStart + `(?:credentials?|account[_-]?id)` + namedFieldEnd),
 		keep:     "${1}" + redactedMarker,
 		ordinary: ordinaryWord,
 	}
@@ -177,6 +187,23 @@ var (
 // the line is still JSON. A word that merely ends in n, r, or t right before
 // the prefix is not an escape and does not start one.
 const shapeStart = `(^|[^A-Za-z0-9_]|\\[nrt])`
+
+// namedFieldStart and namedFieldEnd surround the names of the two named shapes
+// (namedSecretShape, namedCredentialShape): the name begins where a word may
+// begin, or after an escaped line break or tab as a prefix shape does
+// (shapeStart), so a field on the second line of text quoted in JSON is found.
+// Only the escape's letter is matched in its own case, so \N, \R or \T is never
+// read as an escape; that start is not a group of its own, because the value
+// has to stay the second group for ordinary to be asked about it. The name
+// may carry a prefix of words joined by underscores or hyphens, and
+// it is followed by an optional quote, a colon or an equals sign, and any
+// spacing or escaped line break before the value's optional opening quote.
+// Everything up to the value is the first group and is kept; the value of eight
+// characters or more is the second.
+const (
+	namedFieldStart = `(?i)((?:^|[^A-Za-z0-9]|\\(?-i:[nrt]))(?:[A-Za-z0-9]+[_-])*`
+	namedFieldEnd   = `(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?)([^\s"',;&\\\[\]]{8,})`
+)
 
 // redactSecretShapes replaces every secret recognized by its shape.
 func redactSecretShapes(value string) string {
