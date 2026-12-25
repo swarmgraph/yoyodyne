@@ -484,13 +484,16 @@ type BuildMoves struct {
 	Moves        []MoveHeldFor `json:"moves,omitempty"`
 }
 
-// MoveHeldFor is one move: when its restart began holding new work back, when
-// the session on the new build was working again, and how long that was.
+// MoveHeldFor is one move: when its restart began holding new work back and
+// what began that hold, when the session on the new build was working again,
+// and how long that was. HeldBy is empty where nothing was held back before the
+// restart, or the record does not say.
 type MoveHeldFor struct {
-	Says        string    `json:"says"`
-	HeldFrom    time.Time `json:"held_from"`
-	WorkingFrom time.Time `json:"working_again_at,omitzero"`
-	Minutes     int       `json:"minutes"`
+	Says        string             `json:"says"`
+	HeldFrom    time.Time          `json:"held_from"`
+	HeldBy      runstate.DrainHold `json:"held_by,omitempty"`
+	WorkingFrom time.Time          `json:"working_again_at,omitzero"`
+	Minutes     int                `json:"minutes"`
 }
 
 // Part is what health.follow hands back: the next conditions an observation

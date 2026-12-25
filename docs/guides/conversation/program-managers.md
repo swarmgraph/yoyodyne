@@ -179,7 +179,9 @@ each is on, the moves onto a new build since midnight, and the pass records. The
 moves are shown under `build_moves_today`: in a sentence, how long the day's
 moves held new work back in all against the thirty minutes a day may spend on
 them, and for each move how long it held new work back, from when its restart
-began until work started again on the new build. A move is counted from the
+began until work started again on the new build, and what began its hold (a
+start into a free seat declined, a pass that was due not started, or a run
+stopped for the restart) and at what time, under `held_by` and in its line. A move is counted from the
 moment its restart began holding work back, not from when the build was found,
 so time spent waiting for a merge queue check while new work still started is
 not counted; a session that ended without recording its restart is counted

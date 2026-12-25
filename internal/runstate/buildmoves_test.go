@@ -1,6 +1,7 @@
 package runstate
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -160,5 +161,50 @@ func TestMovesTodayCountsOnlyTodaysPartOfEachMove(t *testing.T) {
 	}
 	if today.Total != 13*time.Minute {
 		t.Fatalf("Total = %s, want 7m after midnight and 6m at 09:30 PST", today.Total)
+	}
+}
+
+// Each move says what began its hold and when: the hold the session recorded,
+// the end of its bound for a drain recorded before holds were marked, or only
+// the restart where nothing was held back before it.
+func TestEachBuildMoveSaysWhatBeganItsHold(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 12, 19, 11, 0, 0, 0, time.UTC)
+	transitions := []WatchTransition{
+		{SessionID: "watch-a", State: WatchStopped, At: at.Add(10 * time.Minute), Restarting: true,
+			Draining: &WatchDrain{Since: at, BoundSeconds: 900, Until: at.Add(15 * time.Minute), PausedSince: at.Add(5 * time.Minute), PausedBy: DrainHoldDeclinedStart}},
+		{SessionID: "watch-b", State: WatchStopped, At: at.Add(40 * time.Minute), Restarting: true,
+			Draining: &WatchDrain{Since: at.Add(20 * time.Minute), BoundSeconds: 900, Until: at.Add(35 * time.Minute), BoundReached: true}},
+		{SessionID: "watch-c", State: WatchStopped, At: at.Add(50 * time.Minute), Restarting: true,
+			Draining: &WatchDrain{Since: at.Add(45 * time.Minute), BoundSeconds: 900, Until: at.Add(60 * time.Minute)}},
+		{SessionID: "watch-d", State: WatchWatching, At: at.Add(51 * time.Minute)},
+	}
+	moves := BuildMoves(transitions, nil)
+	if len(moves) != 3 {
+		t.Fatalf("BuildMoves() = %#v, want three moves", moves)
+	}
+	declined, bound, restart := moves[0], moves[1], moves[2]
+	if declined.HeldFrom != MoveHeldFromHold || declined.HeldBy != DrainHoldDeclinedStart || !declined.HeldBack.Equal(at.Add(5*time.Minute)) {
+		t.Fatalf("declined start move = %+v", declined)
+	}
+	if says := declined.HoldBeganSays(); !strings.Contains(says, at.Add(5*time.Minute).Local().Format("15:04 MST")) || !strings.Contains(says, "a start into a free seat was declined") {
+		t.Fatalf("declined start says %q", says)
+	}
+	if bound.HeldFrom != MoveHeldFromBound || bound.HeldBy != "" || !strings.Contains(bound.HoldBeganSays(), "limit for winding down ran out") {
+		t.Fatalf("bound move = %+v, says %q", bound, bound.HoldBeganSays())
+	}
+	if restart.HeldFrom != MoveHeldFromRestart || !restart.HeldBack.Equal(restart.Restarted) || !strings.Contains(restart.HoldBeganSays(), "only the restart is counted") {
+		t.Fatalf("restart-only move = %+v, says %q", restart, restart.HoldBeganSays())
+	}
+	for hold, want := range map[DrainHold]string{
+		DrainHoldPassNotStarted: "was not started",
+		DrainHoldRunStopped:     "a run was stopped",
+		"":                      "does not say",
+		"later-kind":            "does not know",
+	} {
+		if says := hold.Says(); !strings.Contains(says, want) {
+			t.Fatalf("%q says %q, want %q", hold, says, want)
+		}
 	}
 }

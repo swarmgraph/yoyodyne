@@ -37,7 +37,7 @@ func TestTheHealthCheckShowsEachMovesHeldTimeAndTheDaysTotal(t *testing.T) {
 		// Found the build at 10:30, waited for a queue check while new work
 		// still started, and began holding work at 10:52.
 		{SessionID: "watch-a", State: runstate.WatchStopped, At: at(-67), Build: "aaa", Restarting: true,
-			Draining: &runstate.WatchDrain{Since: at(-90), BoundSeconds: 900, Until: at(-75), BoundReached: true, PausedSince: at(-68)}},
+			Draining: &runstate.WatchDrain{Since: at(-90), BoundSeconds: 900, Until: at(-75), BoundReached: true, PausedSince: at(-68), PausedBy: runstate.DrainHoldRunStopped}},
 		{SessionID: "watch-b", State: runstate.WatchWatching, At: at(-64), Build: "bbb"},
 	}}
 
@@ -54,6 +54,9 @@ func TestTheHealthCheckShowsEachMovesHeldTimeAndTheDaysTotal(t *testing.T) {
 	}
 	if !strings.Contains(moves.Moves[0].Says, "held new work back for 4 minutes, from "+at(-68).Format("15:04 MST")) {
 		t.Fatalf("move says %q", moves.Moves[0].Says)
+	}
+	if moves.Moves[0].HeldBy != runstate.DrainHoldRunStopped || !strings.Contains(moves.Moves[0].Says, "its hold began at "+at(-68).Format("15:04 MST")+", when a run was stopped for the restart") {
+		t.Fatalf("move = %+v, want its line to say a stopped run began its hold at %s", moves.Moves[0], at(-68).Format("15:04 MST"))
 	}
 	if !observation.Complete {
 		t.Fatalf("observation = %+v, want it read whole", observation.Failures)
