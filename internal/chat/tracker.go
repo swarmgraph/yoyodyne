@@ -324,7 +324,7 @@ const (
 // action that names one was misunderstood, and carrying out the part of it that
 // parsed would do something nobody asked for.
 var trackerActionArguments = map[string][]string{
-	actionRead:           {"report", "offset"},
+	actionRead:           {"report", "amendment", "offset"},
 	actionSurvey:         {"offset", "text"},
 	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece"},
 	actionAttribute:      {"goal"},
@@ -1295,6 +1295,16 @@ func (a TrackerAction) Validate() error {
 func (a TrackerAction) validateSubject() error {
 	id := strings.TrimSpace(a.ID)
 	switch {
+	case a.readsReport() && a.readsAmendment():
+		return errors.New("read takes one of an item's \"id\", a \"report\" or an \"amendment\", never two")
+	case a.readsAmendment():
+		// A proposed change is to a document, not to a work item. Whether any
+		// proposal answers to the name needs the log, so that is asked as the read
+		// is carried out.
+		if id != "" {
+			return errors.New("read takes either an item's \"id\" or an \"amendment\", never both")
+		}
+		return nil
 	case a.readsReport():
 		if id != "" {
 			return errors.New("read takes either an item's \"id\" or a \"report\", never both")
@@ -1390,7 +1400,7 @@ func (a TrackerAction) validateSubject() error {
 // actsOnExistingItem reports an action about an item that already exists, which
 // is every operation but admitting new work and surveying the queue.
 func (a TrackerAction) actsOnExistingItem() bool {
-	if a.readsReport() {
+	if a.readsReport() || a.readsAmendment() {
 		return false
 	}
 	if a.decidesDocument() || a.decidesCleanup() {
@@ -1407,6 +1417,12 @@ func (a TrackerAction) actsOnExistingItem() bool {
 
 func (a TrackerAction) readsReport() bool {
 	return a.Action == actionRead && strings.TrimSpace(a.Report) != ""
+}
+
+// readsAmendment reports a read of one proposed change by its id, which reads
+// the amendment log and nothing in the tracker (amendmentread.go).
+func (a TrackerAction) readsAmendment() bool {
+	return a.Action == actionRead && strings.TrimSpace(a.Amendment) != ""
 }
 
 // changesNothing reports an action that only reads the tracker. Such an action
@@ -1448,6 +1464,9 @@ func (a TrackerAction) validateArguments() []error {
 		}
 		if a.readsReport() {
 			problems = append(problems, errors.New("read report does not take \"offset\"; offset continues an item's text"))
+		}
+		if a.readsAmendment() {
+			problems = append(problems, errors.New("read amendment does not take \"offset\"; offset continues an item's text"))
 		}
 	}
 	switch a.Action {
@@ -2100,6 +2119,12 @@ func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAc
 func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcome) {
 	if outcome.Action.readsReport() {
 		s.readReport(outcome)
+		return
+	}
+	// A read of a proposed change reads the amendment log and nothing in the
+	// tracker, so a conversation without one can still make it.
+	if outcome.Action.readsAmendment() {
+		s.readAmendment(outcome)
 		return
 	}
 	// A decision on a proposed change writes to the amendment log and reads

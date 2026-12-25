@@ -241,7 +241,7 @@ func EventPassContext(text string) Fit {
 // eventPassNote closes the briefing of a pass an event of a named epic started.
 const eventPassNote = "\n" + EventPassHeading + "\n\n" +
 	"This pass is not given the rest of the queue — the work items and the triage docket — or what the product ships, its shipped documentation and command help. " +
-	"It is about the events in this turn's message, and each of those is read by name when the pass needs it: a work item with {\"action\":\"read\",\"id\":\"beads-id\"} in your tracker block, the open queue as it stands now with {\"action\":\"survey\"}, a report with {\"action\":\"read\",\"report\":\"report-id\"}, " +
+	"It is about the events in this turn's message, and each of those is read by name when the pass needs it: a work item with {\"action\":\"read\",\"id\":\"beads-id\"} in your tracker block, the open queue as it stands now with {\"action\":\"survey\"}, a report with {\"action\":\"read\",\"report\":\"report-id\"}, a change a role proposed to a document with {\"action\":\"read\",\"amendment\":\"amendment-id\"}, " +
 	"and any document, shipped documentation included, by naming its repository path in a repository read. Until you have read what you need, say that you have not read it rather than reasoning from what you would expect it to say.\n"
 
 // fitKeeping lets every section give way but the kinds kept, and says so in
