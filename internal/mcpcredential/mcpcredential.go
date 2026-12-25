@@ -3,7 +3,7 @@
 // (docs/designs/mcp-tools-through-the-harness.md, section 1).
 //
 // A project names the store a server's credential is kept in — the keychain or
-// a file — and never a path. Every name a store uses is derived here from the
+// a file in the harness's services folder — and never a path. Every name a store uses is derived here from the
 // product and the server's name alone, so no line of configuration can point
 // the harness at another file on the machine and have it sent to a server. The
 // diagnosis that says a credential is missing and the code that reads it look
@@ -30,7 +30,9 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
 // KeychainAccount is the keychain account every credential is stored under,
@@ -38,7 +40,8 @@ import (
 const KeychainAccount = "yoyo"
 
 // DirectoryName is the directory under the product's state directory that
-// holds every server's credential file and every local server's own folder.
+// holds every local server's own folder. Credential files are not kept here
+// (CredentialDirectory).
 const DirectoryName = "mcp"
 
 // KeychainItem names one server's credential in the macOS keychain. It carries
@@ -53,12 +56,38 @@ func Directory(stateRoot string, productID domain.ProductID) string {
 	return filepath.Join(home.ProductDirectory(stateRoot, string(productID)), DirectoryName)
 }
 
-// File is where one server's file-stored credential lives: `<server>.token` in
-// the product's MCP directory. It is the only path a file credential is ever
-// read from.
-func File(stateRoot string, productID domain.ProductID, server string) string {
-	return filepath.Join(Directory(stateRoot, productID), server+".token")
+// credentialFolderPrefix names the product's folder of credential files in the
+// harness's services folder, with the product after it, so the servers of
+// several products on one machine keep their credentials apart, as the
+// dashboard's tokens do.
+const credentialFolderPrefix = "mcp-"
+
+// CredentialDirectory is the folder that holds every one of the product's
+// file-stored MCP credentials: `mcp-<product>` in the harness's services
+// folder. A credential opens a server only the harness may call, so it is kept
+// where every session the harness starts is refused, whatever its role
+// (docs/decisions/developer-runs-and-local-services.md). The product's MCP
+// directory is not such a place: every session can read it.
+func CredentialDirectory(stateRoot string, productID domain.ProductID) string {
+	return filepath.Join(filepath.Clean(stateRoot), execution.ServicesDirectoryName, credentialFolderPrefix+string(productID))
 }
+
+// File is where one server's file-stored credential lives: `<server>.token` in
+// the product's credential folder under the services folder. It is the only
+// path a file credential is ever read from.
+func File(stateRoot string, productID domain.ProductID, server string) string {
+	return filepath.Join(CredentialDirectory(stateRoot, productID), credentialFileName(server))
+}
+
+// LegacyFile is where an earlier build kept one server's file-stored
+// credential: `<server>.token` in the product's MCP directory, which every
+// session can read. A credential found there is moved to File the first time
+// it is read (Stores.Read), and nothing is read from here.
+func LegacyFile(stateRoot string, productID domain.ProductID, server string) string {
+	return filepath.Join(Directory(stateRoot, productID), credentialFileName(server))
+}
+
+func credentialFileName(server string) string { return server + ".token" }
 
 // ServerDirectoryWithin is a local server's own folder, relative to the state
 // root: its working directory and its home, so its login files are kept there
@@ -81,9 +110,11 @@ func KeychainStoreCommand(productID domain.ProductID, server string) string {
 
 // FileStoreCommand writes one server's credential file, readable by nobody but
 // the user who runs it: the credential is pasted at the terminal and ended with
-// Control-D, so it never reaches a shell history either.
+// Control-D, so it never reaches a shell history either. The folders are made
+// under the same umask as the file, because a services folder anybody else may
+// open is refused by every part of the harness that uses it.
 func FileStoreCommand(file string) string {
-	return fmt.Sprintf("mkdir -p %s && (umask 077 && cat > %s)", shellQuote(filepath.Dir(file)), shellQuote(file))
+	return fmt.Sprintf("(umask 077 && mkdir -p %s && cat > %s)", shellQuote(filepath.Dir(file)), shellQuote(file))
 }
 
 // LoginCommand is the command that logs a server in on this machine.
@@ -159,23 +190,30 @@ func (s Stores) readKeychain(ctx context.Context, server string) (string, error)
 	return oneLine(server, value)
 }
 
-// readFile reads the one file a server's credential may come from. The file is
-// opened without following a final symbolic link, and the directory holding it
-// must be a directory rather than a link, so a link planted at the derived path
-// cannot turn the read into a read of some other file on the machine. A file
-// any other user may read is refused, because the design keeps it readable by
-// the user the harness runs as alone.
+// readFile reads the one file a server's credential may come from, moving it
+// there first from where an earlier build kept it (moveLegacy). The services
+// folder and the product's credential folder in it must each be a directory
+// rather than a link, belong to the user the harness runs as, and be open to
+// nobody else, and the file is opened without following a final symbolic link,
+// so a link planted at the derived path cannot turn the read into a read of
+// some other file on the machine. A file any other user may read is refused,
+// because the design keeps it readable by the user the harness runs as alone.
 func (s Stores) readFile(server string) (string, error) {
-	directory := Directory(s.StateRoot, s.Product)
 	file := File(s.StateRoot, s.Product, server)
-	info, err := os.Lstat(directory)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return "", fmt.Errorf("%w: the file %s for mcp server %q is not there", ErrMissing, file, server)
-	case err != nil:
-		return "", fmt.Errorf("%w: the directory %s could not be read: %v", ErrMissing, directory, err)
-	case !info.IsDir():
-		return "", fmt.Errorf("%w: %s is not a directory, and a credential is read only from the file the server's name derives", ErrMissing, directory)
+	if err := s.moveLegacy(server); err != nil {
+		return "", fmt.Errorf("%w: %v", ErrMissing, err)
+	}
+	for _, directory := range []string{filepath.Dir(CredentialDirectory(s.StateRoot, s.Product)), CredentialDirectory(s.StateRoot, s.Product)} {
+		info, err := os.Lstat(directory)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return "", fmt.Errorf("%w: the file %s for mcp server %q is not there", ErrMissing, file, server)
+		case err != nil:
+			return "", fmt.Errorf("%w: the directory %s could not be read: %v", ErrMissing, directory, err)
+		}
+		if err := ownedAndPrivate(info, true); err != nil {
+			return "", fmt.Errorf("%w: the folder %s %v, and a credential is read only from the folder kept for it", ErrMissing, directory, err)
+		}
 	}
 	handle, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	switch {
@@ -202,6 +240,130 @@ func (s Stores) readFile(server string) (string, error) {
 		return "", fmt.Errorf("%w: %s holds more than %d bytes, which is not a credential", ErrMissing, file, maxCredentialBytes)
 	}
 	return oneLine(server, string(contents))
+}
+
+// moveLegacy moves a server's credential file out of the product's MCP
+// directory, where an earlier build kept it and every session can read it,
+// into the product's credential folder under the services folder, and leaves
+// nothing at the old place. Where there is no old file it does nothing.
+//
+// The credential is written to its new place, readable by its owner alone,
+// before the old file is removed, so a stop between the two leaves it in both
+// rather than in neither, and the next read finishes the move. Where the new
+// place already holds a credential, that one is what every read uses, and it is
+// never replaced: the old file is removed, since it would only ever be a copy
+// sessions can read. An old file that is a link, is not a plain file, is
+// another user's, or is readable beyond its owner is refused and left where it
+// is rather than moved or repaired, and the read is refused with it, naming
+// both places so a person can move it by hand.
+//
+// Every change goes through the confined writer: the folders are held open and
+// never reached again by path, so a link put in place of one between the look
+// and the change cannot send the write, or the removal, anywhere else.
+func (s Stores) moveLegacy(server string) error {
+	legacy := LegacyFile(s.StateRoot, s.Product, server)
+	if _, err := os.Lstat(legacy); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	stateRoot, err := filepath.EvalSymlinks(s.StateRoot)
+	if err != nil {
+		return fmt.Errorf("resolve the state directory %s to move %s out of it: %v", s.StateRoot, legacy, err)
+	}
+	state, err := repowrite.OpenPinnedRoot(stateRoot)
+	if err != nil {
+		return fmt.Errorf("open the state directory %s to move %s out of it: %v", stateRoot, legacy, err)
+	}
+	defer state.Close()
+	old, err := state.OpenDirectory(filepath.Join(filepath.FromSlash(home.ProductDirectoryWithin(stateRoot, string(s.Product))), DirectoryName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open %s to move %s out of it: %v", Directory(s.StateRoot, s.Product), legacy, err)
+	}
+	defer old.Close()
+	name := credentialFileName(server)
+	info, err := old.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("look at %s: %v", legacy, err)
+	}
+	target := File(s.StateRoot, s.Product, server)
+	if err := ownedAndPrivate(info, false); err != nil {
+		return fmt.Errorf("the credential file %s, kept where every session the harness starts can read it, %v; move it to %s by hand, readable by its owner alone", legacy, err, target)
+	}
+	content, err := old.ReadFile(name)
+	if err != nil {
+		return fmt.Errorf("read %s: %v", legacy, err)
+	}
+	if len(content) > maxCredentialBytes {
+		return fmt.Errorf("%s holds more than %d bytes, which is not a credential, so it is not moved", legacy, maxCredentialBytes)
+	}
+	folder, err := s.openCredentialFolder()
+	if err != nil {
+		return err
+	}
+	defer folder.Close()
+	// CreateFile publishes by a hard link, which refuses a name already taken,
+	// so a credential already in the services folder is never replaced.
+	if err := folder.CreateFile(name, content, 0o600); err != nil && !errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("move %s to %s: %v", legacy, target, err)
+	}
+	if err := folder.Sync(); err != nil {
+		return fmt.Errorf("flush %s: %v", CredentialDirectory(s.StateRoot, s.Product), err)
+	}
+	if err := old.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s was moved to %s and could not be removed from where it was, where every session can read it: %v", legacy, target, err)
+	}
+	return old.Sync()
+}
+
+// openCredentialFolder holds the product's credential folder under the services
+// folder open for writing, creating both with access for their owner alone
+// where they are not there, and refuses either where it is a link, is not a
+// directory, is another user's, or is open to anybody but its owner.
+func (s Stores) openCredentialFolder() (*repowrite.PinnedRoot, error) {
+	services, err := execution.PrepareServicesDirectory(s.StateRoot)
+	if err != nil {
+		return nil, err
+	}
+	root, err := repowrite.OpenPinnedRoot(services)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %v", services, err)
+	}
+	defer root.Close()
+	name := credentialFolderPrefix + string(s.Product)
+	if err := root.MakeDirectory(name, 0o700); err != nil {
+		return nil, fmt.Errorf("create %s: %v", filepath.Join(services, name), err)
+	}
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, fmt.Errorf("look at %s: %v", filepath.Join(services, name), err)
+	}
+	if err := ownedAndPrivate(info, true); err != nil {
+		return nil, fmt.Errorf("the folder %s %v", filepath.Join(services, name), err)
+	}
+	return root.OpenDirectory(name)
+}
+
+// ownedAndPrivate refuses a file or folder that is a link, is not what it
+// should be, belongs to another user, or is open to anybody but its owner.
+func ownedAndPrivate(info fs.FileInfo, directory bool) error {
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		return errors.New("is a symbolic link, which is refused rather than followed")
+	case directory && !info.IsDir():
+		return errors.New("is not a directory")
+	case !directory && !info.Mode().IsRegular():
+		return errors.New("is not a plain file")
+	case !ownedByThisUser(info):
+		return errors.New("is owned by another user")
+	case info.Mode().Perm()&0o077 != 0:
+		return fmt.Errorf("has mode %04o, open to other users on this machine", info.Mode().Perm())
+	}
+	return nil
 }
 
 // oneLine is the stored value as a credential: trimmed of the newline a store

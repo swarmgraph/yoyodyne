@@ -28,7 +28,7 @@ const (
 func testStores(t *testing.T, servers ...string) mcpcredential.Stores {
 	t.Helper()
 	stores := mcpcredential.Stores{StateRoot: t.TempDir(), Product: testProduct}
-	if err := os.MkdirAll(mcpcredential.Directory(stores.StateRoot, testProduct), 0o700); err != nil {
+	if err := os.MkdirAll(mcpcredential.CredentialDirectory(stores.StateRoot, testProduct), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, server := range servers {

@@ -11,6 +11,7 @@ import (
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
 )
 
 // These are Git's files, without a subprocess or a second real worktree. Spaces
@@ -310,4 +311,35 @@ func developerFilesystemArgument(writable ...string) string {
 		}
 	}
 	return "permissions.yoyodyne-developer.filesystem=" + table + "}"
+}
+
+// An MCP server's hand-stored credential file is in a folder every Codex
+// session's profile denies, a developer's and every other role's, fresh and
+// resumed; the old place in the product's state directory, which the file was
+// moved out of, is denied to none of them.
+func TestAnMCPCredentialFileIsDeniedToEveryCodexSession(t *testing.T) {
+	t.Parallel()
+	repository, worktree := sandboxRepository(t, true)
+	state := filepath.Dir(filepath.Dir(testScratch))
+	stored := mcpcredential.File(state, "acme", "tickets")
+	legacy := mcpcredential.LegacyFile(state, "acme", "tickets")
+	denied := func(filesystem map[string]string, path string) bool {
+		for root, access := range filesystem {
+			if access == "deny" && (path == root || strings.HasPrefix(path, root+string(filepath.Separator))) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, role := range domain.Roles() {
+		for _, session := range []string{"", "session-one"} {
+			filesystem := profileFilesystem(t, sandboxCommand(t, repository, worktree, "", session, role).Args)
+			if !denied(filesystem, stored) {
+				t.Errorf("%s (session %q): file system = %q, which leaves %s readable", role, session, filesystem, stored)
+			}
+			if denied(filesystem, legacy) {
+				t.Fatalf("%s (session %q): the old place %s is denied too, so this test could not tell the two apart", role, session, legacy)
+			}
+		}
+	}
 }

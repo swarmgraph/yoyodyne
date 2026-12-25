@@ -13,6 +13,8 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/home"
 )
 
 const product = domain.ProductID("acme")
@@ -43,7 +45,7 @@ func TestAFileCredentialIsReadOnlyFromThePathTheServerNameDerives(t *testing.T) 
 	root := t.TempDir()
 	stores := Stores{StateRoot: root, Product: product}
 	derived := File(root, product, "tickets")
-	if want := filepath.Join(Directory(root, product), "tickets.token"); derived != want {
+	if want := filepath.Join(root, "services", "mcp-acme", "tickets.token"); derived != want {
 		t.Fatalf("File() = %s, want %s", derived, want)
 	}
 
@@ -214,7 +216,159 @@ func TestTheRemedyIsTheLoginOrTheStoreCommand(t *testing.T) {
 	if got := Remedy(root, product, "tickets", keychainOnly); got != "security add-generic-password -s yoyo-mcp.acme.tickets -a yoyo -w" {
 		t.Errorf("Remedy() for the keychain = %q", got)
 	}
-	if got := Remedy(root, product, "tickets", fileServer()); !strings.Contains(got, File(root, product, "tickets")) || !strings.Contains(got, "umask 077") {
+	if got := Remedy(root, product, "tickets", fileServer()); !strings.Contains(got, File(root, product, "tickets")) || !strings.HasPrefix(got, "(umask 077 && mkdir -p ") {
 		t.Errorf("Remedy() for a file = %q", got)
+	}
+}
+
+// stateRoot is a state directory with its links resolved, as the harness's is.
+func stateRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// A file credential is kept in the product's own folder under the harness's
+// services folder, the folder every session the harness starts is refused, and
+// not in the product's state directory, which every session can read.
+func TestAFileCredentialIsKeptInTheServicesFolder(t *testing.T) {
+	t.Parallel()
+	root := stateRoot(t)
+	file := File(root, product, "tickets")
+	denied, err := execution.ServicesDirectoryDenied(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(file, denied+string(filepath.Separator)) {
+		t.Errorf("File() = %s, which is not in the folder sessions are refused, %s", file, denied)
+	}
+	if productDirectory := home.ProductDirectory(root, string(product)); strings.HasPrefix(file, productDirectory+string(filepath.Separator)) {
+		t.Errorf("File() = %s, which is in the product's state directory %s", file, productDirectory)
+	}
+	if legacy := LegacyFile(root, product, "tickets"); legacy != filepath.Join(Directory(root, product), "tickets.token") {
+		t.Errorf("LegacyFile() = %s, want the earlier build's place in the MCP directory", legacy)
+	}
+}
+
+// A credential an earlier build kept in the product's MCP directory is moved
+// into the services folder the first time it is read: the read gets it, the
+// new file and both folders are open to their owner alone, and nothing is left
+// at the old place. The next read finds it where it now is.
+func TestACredentialAtTheOldPlaceIsMovedOnItsFirstRead(t *testing.T) {
+	t.Parallel()
+	root := stateRoot(t)
+	stores := Stores{StateRoot: root, Product: product}
+	legacy := LegacyFile(root, product, "tickets")
+	writeCredential(t, legacy, "secret-moved\n", 0o600)
+
+	for read := 1; read <= 2; read++ {
+		value, err := stores.Read(context.Background(), "tickets", fileServer())
+		if err != nil || value != "secret-moved" {
+			t.Fatalf("read %d: Read() = %q, %v; want the moved credential", read, value, err)
+		}
+	}
+	if _, err := os.Lstat(legacy); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the old file %s is still there (%v), want nothing left at the old place", legacy, err)
+	}
+	moved := File(root, product, "tickets")
+	for path, want := range map[string]os.FileMode{
+		filepath.Join(root, "services"):    0o700,
+		CredentialDirectory(root, product): 0o700,
+		moved:                              0o600,
+	} {
+		info, err := os.Lstat(path)
+		if err != nil || info.Mode().Perm() != want || info.Mode()&os.ModeSymlink != 0 {
+			t.Errorf("%s = %v, %v; want mode %04o", path, info, err, want)
+		}
+	}
+	if content, err := os.ReadFile(moved); err != nil || string(content) != "secret-moved\n" {
+		t.Errorf("the moved file holds %q, %v; want what the old one held", content, err)
+	}
+}
+
+// Where the services folder already holds a credential, it is the one read and
+// it is never replaced; the old file, which sessions could read, is removed.
+func TestACredentialAlreadyMovedIsKeptAndTheOldCopyRemoved(t *testing.T) {
+	t.Parallel()
+	root := stateRoot(t)
+	stores := Stores{StateRoot: root, Product: product}
+	writeCredential(t, File(root, product, "tickets"), "secret-current\n", 0o600)
+	legacy := LegacyFile(root, product, "tickets")
+	writeCredential(t, legacy, "secret-old\n", 0o600)
+	value, err := stores.Read(context.Background(), "tickets", fileServer())
+	if err != nil || value != "secret-current" {
+		t.Fatalf("Read() = %q, %v; want the credential already in the services folder", value, err)
+	}
+	if _, err := os.Lstat(legacy); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the old file %s is still there (%v), want it removed", legacy, err)
+	}
+}
+
+// An old file that is a link, or that other users could read, is not moved or
+// repaired: the read is refused naming both places, the old file is left as it
+// is, and nothing is written to the services folder.
+func TestAnUnsafeOldCredentialIsRefusedAndLeftWhereItIs(t *testing.T) {
+	t.Parallel()
+	for name, plant := range map[string]func(t *testing.T, legacy string){
+		"readable by others": func(t *testing.T, legacy string) { writeCredential(t, legacy, "secret-open\n", 0o644) },
+		"a link": func(t *testing.T, legacy string) {
+			elsewhere := filepath.Join(t.TempDir(), "elsewhere.token")
+			writeCredential(t, elsewhere, "secret-elsewhere\n", 0o600)
+			if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(elsewhere, legacy); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := stateRoot(t)
+			legacy := LegacyFile(root, product, "tickets")
+			plant(t, legacy)
+			value, err := Stores{StateRoot: root, Product: product}.Read(context.Background(), "tickets", fileServer())
+			if !errors.Is(err, ErrMissing) || value != "" || !strings.Contains(err.Error(), legacy) || !strings.Contains(err.Error(), File(root, product, "tickets")) || strings.Contains(err.Error(), "secret") {
+				t.Fatalf("Read() = %q, %v; want it refused naming both places and not the value", value, err)
+			}
+			if _, err := os.Lstat(legacy); err != nil {
+				t.Errorf("the old file was not left where it is: %v", err)
+			}
+			if _, err := os.Lstat(File(root, product, "tickets")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("a credential was written to the services folder (%v), want nothing", err)
+			}
+		})
+	}
+}
+
+// A credential folder other users may open, or a link in its place, is not
+// read from.
+func TestACredentialIsNotReadFromAFolderOthersCanOpen(t *testing.T) {
+	t.Parallel()
+	root := stateRoot(t)
+	stores := Stores{StateRoot: root, Product: product}
+	writeCredential(t, File(root, product, "tickets"), "secret-kept\n", 0o600)
+	folder := CredentialDirectory(root, product)
+	if err := os.Chmod(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stores.Read(context.Background(), "tickets", fileServer()); !errors.Is(err, ErrMissing) || !strings.Contains(err.Error(), folder) {
+		t.Fatalf("Read() from a folder others can open = %v, want it refused naming the folder", err)
+	}
+	if err := os.Chmod(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(root, "moved")
+	if err := os.Rename(folder, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(moved, folder); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := stores.Read(context.Background(), "tickets", fileServer()); !errors.Is(err, ErrMissing) || value != "" {
+		t.Fatalf("Read() through a linked folder = %q, %v; want it refused", value, err)
 	}
 }

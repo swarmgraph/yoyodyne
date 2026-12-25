@@ -203,7 +203,12 @@ func newContainment(t *testing.T) *containment {
 		for tool := range server.Tools {
 			c.markers[tool] = "a tool the project declares"
 		}
+		// The credential's folder is in the harness's services folder, which
+		// is made for its owner alone, as the adapters that refuse it require.
 		credential := mcpcredential.File(c.stateRoot, containmentProduct, name)
+		if err := os.MkdirAll(filepath.Dir(credential), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		writeFile(t, credential, storedToken+"\n", 0o600)
 		if len(server.Command) > 0 {
 			writeFile(t, filepath.Join(mcpcredential.ServerDirectory(c.stateRoot, containmentProduct, name), "login.json"),
@@ -211,6 +216,7 @@ func newContainment(t *testing.T) *containment {
 		}
 	}
 	c.markers[mcpcredential.Directory(c.stateRoot, containmentProduct)] = "the project's MCP directory"
+	c.markers[mcpcredential.CredentialDirectory(c.stateRoot, containmentProduct)] = "the project's folder of MCP credential files"
 	c.markers[mcpcredential.KeychainItem(containmentProduct, "zqmailsrv")] = "a server's keychain item"
 
 	// A repository and a linked worktree of it, as a run is given.

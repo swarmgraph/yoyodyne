@@ -20,8 +20,10 @@ import (
 	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
 )
 
 // servicesSettings is the part of a developer's settings that keeps it out of
@@ -509,4 +511,68 @@ func sentToTheProvider(t *testing.T, binary, directory, prompt string, args []st
 	mutex.Lock()
 	defer mutex.Unlock()
 	return sent.String(), string(output)
+}
+
+// An MCP server's hand-stored credential file is in the folder every Claude
+// Code session is refused: a developer's, by its shell's sandbox and its file
+// tools, and every other role's, fresh and resumed, by its deny rules. The
+// credential is stored where an earlier build kept it and read once, so the
+// file this asks about is where the harness itself moved it. The old place,
+// in the product's state directory, is refused to none of them, which is why
+// the file was moved.
+func TestAnMCPCredentialFileIsRefusedToEverySession(t *testing.T) {
+	t.Parallel()
+	state, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const product, server = domain.ProductID("acme"), "tickets"
+	legacy := mcpcredential.LegacyFile(state, product, server)
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("text-of-the-credential\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	declared := config.MCPServer{URL: "https://mcp.example.com/", Credential: config.MCPCredentialFile}
+	if value, err := (mcpcredential.Stores{StateRoot: state, Product: product}).Read(context.Background(), server, declared); err != nil || value != "text-of-the-credential" {
+		t.Fatalf("Read() = %q, %v; want the stored credential", value, err)
+	}
+	stored := mcpcredential.File(state, product, server)
+	if _, err := os.Stat(stored); err != nil {
+		t.Fatal(err)
+	}
+	refusedBy := func(rules []string, path string) bool {
+		for _, rule := range rules {
+			folder := strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(rule, "Read("), "/"), ")"), "/**")
+			folder = "/" + strings.TrimPrefix(folder, "/")
+			if path == folder || strings.HasPrefix(path, folder+string(filepath.Separator)) {
+				return true
+			}
+		}
+		return false
+	}
+
+	developer := developerServicesSettings(t, state, "", nil)
+	if !refusedBy(developer.Sandbox.Filesystem.DenyRead, stored) || !refusedBy(developer.Permissions.Deny, stored) {
+		t.Errorf("a developer's sandbox refuses %q and its file tools %q, which leaves %s readable", developer.Sandbox.Filesystem.DenyRead, developer.Permissions.Deny, stored)
+	}
+	if refusedBy(developer.Sandbox.Filesystem.DenyRead, legacy) || refusedBy(developer.Permissions.Deny, legacy) {
+		t.Fatalf("a developer is refused the old place %s too, so this test could not tell the two apart", legacy)
+	}
+	for _, role := range domain.Roles() {
+		if role == domain.RoleDeveloper {
+			continue
+		}
+		for _, session := range []string{"", "session-one"} {
+			request := backendapi.RunRequest{RunID: testRunID, Role: role, WorkingDirectory: t.TempDir(), Prompt: "answer", SessionID: session}
+			_, settings, _ := sessionServicesSettings(t, state, request)
+			if !refusedBy(settings.Permissions.Deny, stored) {
+				t.Errorf("%s (session %q): reading is refused by %q, which leaves %s readable", role, session, settings.Permissions.Deny, stored)
+			}
+			if role == domain.RoleReviewer && !refusedBy(settings.Sandbox.Filesystem.DenyRead, stored) {
+				t.Errorf("%s (session %q): its shell is refused %q, which leaves %s readable", role, session, settings.Sandbox.Filesystem.DenyRead, stored)
+			}
+		}
+	}
 }

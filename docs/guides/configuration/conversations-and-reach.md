@@ -447,9 +447,14 @@ agents:
   table is in the harness's code, so no configuration widens it.
 - **A credential is named by its store, never by a path.** `keychain` is the
   item `yoyo-mcp.<product id>.<server>` under the account `yoyo`; `file` is
-  `<server>.token` in the `mcp` folder of the product's state directory,
-  readable by your user alone. Nothing else is read: a link at that path, or a
-  file other users can read, is refused. A server the harness starts is handed
+  `<state root>/services/mcp-<product id>/<server>.token`, in the harness's
+  services folder, which no session the harness starts can read, and readable
+  by your user alone. Nothing else is read: a link at that path, a file other
+  users can read, or a folder on the way that other users can open, is
+  refused. A file an earlier build kept at `<server>.token` in the `mcp`
+  folder of the product's state directory is moved there the first time it is
+  read, and nothing is left at the old place; one there that is a link or that
+  other users can read is refused and left alone, for you to move by hand. A server the harness starts is handed
   its credential in the environment variable its `credential_env` names, and
   such a server that names a credential has to name that variable too.
 - **A local server's login** is kept in its own folder, `mcp/<server>/` in the
