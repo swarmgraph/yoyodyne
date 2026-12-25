@@ -1321,6 +1321,12 @@ func printConvergence(stdout, stderr io.Writer, convergence orchestrator.Converg
 		case publication.Closed:
 			fmt.Fprintf(stdout, "pull request #%d of %s closed: %s superseded it\n",
 				publication.Number, publication.WorkItemID, publication.SupersededBy.Vehicle())
+			// A branch kept because it moved is said once, as the request is
+			// closed; it is the development manager's finding from then on, and not
+			// a failure of this sweep.
+			if publication.BranchKept != "" {
+				fmt.Fprintf(stdout, "  branch kept: %s\n", publication.BranchKept)
+			}
 		}
 	}
 	for _, closed := range convergence.ClosedItems {

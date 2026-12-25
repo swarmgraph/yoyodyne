@@ -252,8 +252,11 @@ func reconcileFindingResolved(state runstate.State, step runstate.ReconcileStep)
 	case runstate.ReconcileSuperseded:
 		// A request the harness closed records what replaced it; one somebody
 		// closed or merged by hand records only the forge's answer, and is just as
-		// settled: nothing is left open for anybody to decide.
-		return published != nil && (published.Superseded != "" || published.Merged || strings.EqualFold(strings.TrimSpace(published.State), "CLOSED"))
+		// settled: nothing is left open for anybody to decide. A branch kept
+		// because it moved is still the development manager's until the sweep
+		// lets it go (retryKeptBranch).
+		return published != nil && strings.TrimSpace(published.BranchKept) == "" &&
+			(published.Superseded != "" || published.Merged || strings.EqualFold(strings.TrimSpace(published.State), "CLOSED"))
 	case runstate.ReconcileWorktree:
 		return state.WorktreeRemoved && !state.PreservedWorkNotePending()
 	case runstate.ReconcileEscalation:
