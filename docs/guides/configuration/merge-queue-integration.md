@@ -66,7 +66,12 @@ admitted as the queue's next entry, and the run ends succeeded with its item
 still claimed and its branch and worktree kept, because the queue may hand the
 change back to it. A run waiting in the queue holds no developer slot, so the
 next item starts beside it, and the claim audit leaves its item alone. The
-item's notes say which queue and entry the change waits in.
+item's notes say which queue and entry the change waits in. Once the queue holds
+the entry, nothing ends the run as failed while the entry stands: where the
+run's own record will not take the admission, or the ending after it, the run
+is left in flight, and the next sweep of interrupted runs finds the entry,
+writes it onto the run, and ends the run waiting on the queue. Only the queue
+ends the wait, by landing the change, handing it back, or withdrawing it.
 
 **The queue lands only a candidate it verified itself.** For the first waiting
 entry, in the order the queue is worked, the harness builds a candidate in a

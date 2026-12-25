@@ -215,3 +215,41 @@ func (r Reconciler) stopLeftByMergeQueue(ctx context.Context, state runstate.Sta
 	result.DocketProblem = r.docketStoppedRun(state)
 	return result, nil
 }
+
+// admissionUnrecorded reports a run in flight at its integrating phase, with
+// its approval standing and nothing landed, whose record names no merge queue
+// admission. A process that admitted the change to the queue and then could
+// not write the admission onto the run leaves exactly this behind
+// (leftInFlightForQueue), and so does one that died between the two writes.
+func admissionUnrecorded(state runstate.State) bool {
+	return state.MergeQueue == nil && state.Integration == nil && state.Status.InFlight() &&
+		state.Phase == runstate.PhaseIntegrating && state.ApprovedAwaitingIntegration() &&
+		strings.TrimSpace(state.RepositoryID) != "" && strings.TrimSpace(state.TargetBranch) != ""
+}
+
+// adoptUnrecordedAdmission asks the queue of the run's target whether it holds
+// an entry for the run, and reports whether it decided the run. Where the entry
+// stands, the admission is written onto the run and the run ended waiting on
+// the queue, which is what the process that admitted it had left to do; a run
+// whose change the queue holds is never read as interrupted and failed. Where
+// no entry stands, or the queue cannot be read, the run is left to the rest of
+// the sweep exactly as before.
+func (r Reconciler) adoptUnrecordedAdmission(ctx context.Context, state runstate.State) (Reconciliation, bool, error) {
+	key := runstate.MergeQueueKey{Repository: state.RepositoryID, TargetBranch: state.TargetBranch}
+	entry, standing, err := r.MergeQueues.Standing(key, state.RunID)
+	if err != nil || !standing {
+		return Reconciliation{}, false, nil
+	}
+	now := r.clock().Now()
+	if _, err := r.Store.Update(ctx, state.RunID, runstate.MergeQueueAdmitted{Record: entry.AdmissionRecord(), At: now}); err != nil {
+		return reconciliationOf(state, ActionUnsettled), true, fmt.Errorf("record on run %s the merge queue entry that holds its change: %w", state.RunID, err)
+	}
+	ended, err := r.Store.Update(ctx, state.RunID, runstate.QueuedRunCompleted{At: now})
+	if err != nil {
+		return reconciliationOf(state, ActionUnsettled), true, fmt.Errorf("end run %s as waiting on the merge queue: %w", state.RunID, err)
+	}
+	result := reconciliationOf(ended, ActionQueued)
+	result.Detail = fmt.Sprintf("the run is waiting on the merge queue: its approved change is entry %d in the %s merge queue for %s, which its record did not yet name; the admission is now recorded, and the queue lands the change or hands it back to this run",
+		entry.Order, modeName(entry.Mode), entry.TargetBranch)
+	return result, true, nil
+}
