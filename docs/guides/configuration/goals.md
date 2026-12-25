@@ -425,7 +425,12 @@ left exactly as it was rather than guessed at — the first is a claim somebody 
 to correct and the second is a document somebody has to amend — and the command
 exits non-zero while any item is left behind. `--dry-run` reports the same thing
 and writes nothing, which is worth reading before a run over a live backlog. Like
-the sweep it walks every status the tracker holds.
+the sweep it walks every status the tracker holds. With `--from-export` the dry run, and `yoyo goals attribution`
+too, read the work items from the tracker's export, `.beads/issues.jsonl`,
+instead of the tracker: that is for a developer run, which cannot open the
+tracker, and it reads what was true when the run's worktree was made. The
+migration itself refuses `--from-export`, because nothing appended to a copy of
+the tracker is read.
 
 **`yoyo goals origins` backfills where older work came from.** Every admission
 now records who asked for the work, and on whose behalf, as fields on the item in

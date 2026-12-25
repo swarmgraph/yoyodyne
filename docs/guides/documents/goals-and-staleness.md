@@ -124,7 +124,12 @@ the goal is the one the item already named. An item whose recorded goal resolves
 to nothing, or whose goal carries no identity yet, is reported and left exactly
 as it was rather than guessed at, and the command exits non-zero while any item
 is left behind. `--dry-run` reports what it would do and writes nothing, which
-is worth reading before a run over a live backlog.
+is worth reading before a run over a live backlog. With `--from-export` the dry run, and `yoyo goals attribution`
+too, read the work items from the tracker's export, `.beads/issues.jsonl`,
+instead of the tracker: that is for a developer run, which cannot open the
+tracker, and it reads what was true when the run's worktree was made. The
+migration itself refuses `--from-export`, because nothing appended to a copy of
+the tracker is read.
 
 The witness is what survives a loss; `yoyo goals guard` stops the write that
 causes one. It reads a tool call an agent session is about to make and
