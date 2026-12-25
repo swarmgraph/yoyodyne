@@ -205,6 +205,8 @@ var starts = map[string]launch{
 	"internal/runstate/exchange.go ExchangeStore.Hold TryLeasePath":                                     because("a lease on something other than a run"),
 	"internal/runstate/lease.go TryLeasePathNamingHolder TryLeasePath":                                  because("a lease on something other than a run"),
 	"internal/runstate/homemigrate.go HomeInFlight TryLeasePath":                                        because("looks whether a run is held, and starts nothing"),
+	"internal/runstate/homemove.go CarryOutHomeMove TryLeasePath":                                       because("a lease on the move of the home, not on a run; it keeps two movers apart and starts nothing"),
+	"internal/runstate/homemove.go HomeMoveUnderWay TryLeasePath":                                       because("looks whether another process is moving the home, and starts nothing"),
 	"internal/runstate/sidestream.go SideStreamStore.Hold TryLeasePath":                                 because("a lease on something other than a run"),
 	"internal/runstate/sidestream.go SideStreamStore.Open TryLeasePath":                                 because("a lease on something other than a run"),
 	"internal/runstate/slotrelease.go Store.releaseSlot takeReleaseLease":                               because("gives back the slot of a run whose process is gone"),

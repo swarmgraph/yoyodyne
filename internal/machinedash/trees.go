@@ -113,7 +113,7 @@ func BuildTrees(report director.Report, documents director.DocumentsReport, zone
 	if len(documents.LeftOut) > 0 {
 		view.Notes = append(view.Notes, "Left out by the director's configuration: "+strings.Join(documents.LeftOut, ", ")+".")
 	}
-	view.Notes = append(view.Notes, "Each factory's tree is its own `yoyo document tree` answer. It is read when this page opens and again every five minutes while it is open.")
+	view.Notes = append(view.Notes, "Each factory's tree is its own `yoyo document tree` answer. It is read when a page first needs it, and read again once that reading is five minutes old.")
 	if len(documents.Factories) == 0 {
 		view.Notes = append(view.Notes, "No factory on this machine is covered by the director.")
 	}

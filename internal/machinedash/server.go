@@ -84,38 +84,75 @@ type Server struct {
 	// base is what a reading runs under, so a page closed while its reading
 	// is under way does not cancel the reading another page shares.
 	base context.Context
+	// now is the clock a reading's end and when it falls due are told by.
+	now func() time.Time
 
 	statuses shared[director.Report]
 	trees    shared[director.DocumentsReport]
 }
 
-// shared is the reading of one kind under way, joined by every request that
-// arrives while it is, and dropped once it is answered: nothing is kept.
+// shared is the latest reading of one kind, held with the time it ended and
+// answered to every request until it falls due (docs/designs/one-dashboard.md,
+// section 7), and the reading under way once it has, joined by every request
+// that arrives while it runs. Nothing is held before the first reading ends.
 type shared[T any] struct {
+	// again is how long after a reading ended it falls due, judged from what
+	// it found.
+	again   func(T, error) time.Duration
 	lock    sync.Mutex
 	current *reading[T]
+	held    *reading[T]
 }
 
 type reading[T any] struct {
 	done  chan struct{}
 	value T
 	err   error
+	ended time.Time
 }
 
-// join joins the reading under way, or starts one under base, and waits for
-// it or for ctx to end. The reading runs under the server's lifetime and the
-// director's own time limits, so a page closed while it is under way does not
-// cancel the reading another page shares.
-func (s *shared[T]) join(ctx, base context.Context, read func(context.Context) (T, error)) (T, error) {
+// statusAgain is when a held status reading falls due: ReadAgainAfter where
+// the reading failed or found any factory out of Working or Idle, so a stop
+// shows about a minute after it is first seen, as the watch tells it, and
+// ReadEvery otherwise. Both are the director's own, so the one dashboard
+// reads a factory no more often than the watch does.
+func statusAgain(report director.Report, err error) time.Duration {
+	if err != nil {
+		return director.ReadAgainAfter
+	}
+	for _, factory := range report.Factories {
+		if factory.State != director.Working && factory.State != director.Idle {
+			return director.ReadAgainAfter
+		}
+	}
+	return director.ReadEvery
+}
+
+// treesAgain is when held trees fall due: ReadEvery after they ended,
+// whatever they found, because each reading runs every factory's tree command.
+func treesAgain(director.DocumentsReport, error) time.Duration { return director.ReadEvery }
+
+// join answers the held reading, and when it ended, while it is not due. Otherwise it joins the
+// reading under way, or starts one under base, and waits for it or for ctx to
+// end. The reading runs under the server's lifetime and the director's own
+// time limits, so a page closed while it is under way does not cancel the
+// reading another page shares, and what it finds is held all the same.
+func (s *shared[T]) join(ctx, base context.Context, now func() time.Time, read func(context.Context) (T, error)) (T, time.Time, error) {
 	s.lock.Lock()
+	if held := s.held; held != nil && s.current == nil && now().Before(held.ended.Add(s.again(held.value, held.err))) {
+		s.lock.Unlock()
+		return held.value, held.ended, held.err
+	}
 	current := s.current
 	if current == nil {
 		current = &reading[T]{done: make(chan struct{})}
 		s.current = current
 		go func() {
-			current.value, current.err = read(base)
+			value, err := read(base)
+			ended := now()
 			s.lock.Lock()
-			s.current = nil
+			current.value, current.err, current.ended = value, err, ended
+			s.current, s.held = nil, current
 			s.lock.Unlock()
 			close(current.done)
 		}()
@@ -123,10 +160,10 @@ func (s *shared[T]) join(ctx, base context.Context, read func(context.Context) (
 	s.lock.Unlock()
 	select {
 	case <-current.done:
-		return current.value, current.err
+		return current.value, current.ended, current.err
 	case <-ctx.Done():
 		var none T
-		return none, ctx.Err()
+		return none, time.Time{}, ctx.Err()
 	}
 }
 
@@ -142,7 +179,10 @@ func New(read Read, documents ReadDocuments, token string, zone *time.Location) 
 	if zone == nil {
 		zone = time.Local
 	}
-	return &Server{read: read, documents: documents, token: token, zone: zone, base: context.Background()}, nil
+	return &Server{read: read, documents: documents, token: token, zone: zone, base: context.Background(), now: time.Now,
+		statuses: shared[director.Report]{again: statusAgain},
+		trees:    shared[director.DocumentsReport]{again: treesAgain},
+	}, nil
 }
 
 // BindPeople replaces, whole, who has a token of their own. It may be called
@@ -307,23 +347,24 @@ func (s *Server) serveView(writer http.ResponseWriter, request *http.Request) {
 	}
 	var documents director.DocumentsReport
 	var documentsErr error
+	var documentsEnded time.Time
 	var both sync.WaitGroup
 	if parsed.Trees {
 		// The trees are read beside the status the menu needs, not after it.
 		both.Add(1)
 		go func() {
 			defer both.Done()
-			documents, documentsErr = s.trees.join(request.Context(), s.base, s.documents)
+			documents, documentsEnded, documentsErr = s.trees.join(request.Context(), s.base, s.now, s.documents)
 		}()
 	}
-	report, err := s.statuses.join(request.Context(), s.base, s.read)
+	report, ended, err := s.statuses.join(request.Context(), s.base, s.now, s.read)
 	both.Wait()
 	if err != nil {
-		refuse(writer, request, http.StatusBadGateway, "the factories could not be read: "+err.Error())
+		refuse(writer, request, http.StatusBadGateway, "the factories could not be read"+s.at(ended)+": "+err.Error())
 		return
 	}
 	if documentsErr != nil {
-		refuse(writer, request, http.StatusBadGateway, "the document trees could not be read: "+documentsErr.Error())
+		refuse(writer, request, http.StatusBadGateway, "the document trees could not be read"+s.at(documentsEnded)+": "+documentsErr.Error())
 		return
 	}
 	var view View
@@ -351,6 +392,15 @@ func (s *Server) serveView(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write(body)
+}
+
+// at is when a failed reading ended, in words, so a page answered from a
+// held failure says when it happened; empty where the request ended first.
+func (s *Server) at(ended time.Time) string {
+	if ended.IsZero() {
+		return ""
+	}
+	return " at " + ended.In(s.zone).Format(timeLayout)
 }
 
 func serveAsset(writer http.ResponseWriter, name, contentType string) {

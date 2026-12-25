@@ -8,10 +8,10 @@
 // factory's state as the director judges it, its four status lines in brief as
 // the factory printed them, and how many of the decisions its status lists are
 // the operator's. Its document trees page shows every factory's document tree,
-// as `yoyo director documents --json` gives it (trees.go). It reads them afresh
-// for each request a page makes, which the page does every 30 seconds while it
-// is open, or every five minutes on the document trees page, and keeps nothing
-// it read once the answer is sent. It opens no factory's state directory, tracker or
+// as `yoyo director documents --json` gives it (trees.go). A page asks every 30
+// seconds while it is open, or every five minutes on the document trees page,
+// and is answered from the latest reading of each kind, held in memory and read
+// again only once it falls due (server.go). It opens no factory's state directory, tracker or
 // documents folder: every fact comes through internal/director, which reaches a
 // factory only through that factory's own commands.
 //

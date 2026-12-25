@@ -104,7 +104,7 @@ Beyond starting and stopping, it does five things.
 - `internal/maintenancejob`: finding and removing the operator's old maintenance job.
 - `internal/launchd`: the macOS launch agent.
 - `internal/doctor`: `yoyo doctor`. Its Slack check is described with [Slack](slack.md).
-- `internal/home`: the machine home and the machine's identity.
+- `internal/home`: the machine home and the machine's identity, and the seven steps of moving the state into the machine home, carried out from `home-move.json` (`move.go`), which `yoyo home migrate` and the supervisor's move reach through run state's `CarryOutHomeMove`.
 - `internal/redeploy`: which file a process was started from, whether it has been replaced, and re-executing into it.
 - `internal/shutdown`: what a stop signal does.
 - `internal/watchdog`: the stall reading.
