@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1412,6 +1414,32 @@ func writeProjectConfig(t *testing.T, content string) string {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 	return path
+}
+
+// ownProducts numbers the product ids withOwnProduct hands out, so no two
+// calls in one test binary share one, repeated runs of a test included.
+var ownProducts atomic.Int64
+
+// withOwnProduct is content with its product id replaced by one no other
+// call in this test binary is given. Every test here shares one state folder
+// (TestMain), and the first command that resolves a product's state there
+// records which Git repository its id belongs to; a later test reusing the
+// id with a repository of its own, or the same test run again with -count,
+// is then refused because the recorded repository is another, or gone. A
+// test that runs Git in its project and cannot set a state folder of its own
+// (one that calls t.Parallel) names its product through this.
+func withOwnProduct(content, prefix string) string {
+	id := fmt.Sprintf("%s-%d", prefix, ownProducts.Add(1))
+	start := strings.Index(content, "\n  id: ")
+	if start < 0 {
+		panic("withOwnProduct: the configuration names no product id")
+	}
+	start += len("\n  id: ")
+	end := strings.IndexByte(content[start:], '\n')
+	if end < 0 {
+		panic("withOwnProduct: the product id line does not end")
+	}
+	return content[:start] + id + content[start+end:]
 }
 
 func writeConfig(t *testing.T, content string) string {

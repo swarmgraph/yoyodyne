@@ -47,7 +47,9 @@ func coveringDesign(id string, covers []string, checkedAt string) string {
 func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 	t.Parallel()
 
-	configPath := writeConfig(t, validConfig)
+	// A product of its own (withOwnProduct), so the repository its state
+	// records is no other test's, nor this test's on an earlier run.
+	configPath := writeConfig(t, withOwnProduct(validConfig, "headers-and-history"))
 	project := filepath.Dir(configPath)
 	gitIn(t, project, "init", "-q", "-b", "main")
 	writeArtifact(t, project, "internal/queue/order.go", "package queue\n")
@@ -101,7 +103,7 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 func TestArtifactCheckRefusesAHeaderCoveringAPathThatDoesNotExist(t *testing.T) {
 	t.Parallel()
 
-	configPath := writeConfig(t, validConfig)
+	configPath := writeConfig(t, withOwnProduct(validConfig, "missing-cover"))
 	project := filepath.Dir(configPath)
 	gitIn(t, project, "init", "-q", "-b", "main")
 	writeArtifact(t, project, "internal/queue/order.go", "package queue\n")
@@ -126,10 +128,7 @@ func TestArtifactCheckRefusesAHeaderCoveringAPathThatDoesNotExist(t *testing.T) 
 func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
 	t.Parallel()
 
-	// A product id of its own: every test in this package shares one state
-	// folder, where reading the documents binds the product to this test's
-	// repository, and a test binding the shared id would refuse the others.
-	configPath := writeConfig(t, strings.Replace(validConfig, "id: yoyodyne\n", "id: held-documents\n", 1))
+	configPath := writeConfig(t, withOwnProduct(validConfig, "held-documents"))
 	project := filepath.Dir(configPath)
 	gitIn(t, project, "init", "-q", "-b", "main")
 	writeArtifact(t, project, "internal/queue/order.go", "package queue\n")
