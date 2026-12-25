@@ -49,7 +49,9 @@ Waiting out a provider, a network, or a limit:
   time budget, and a Git command that runs out of time.
 - [Checks and review limits](guides/checks-and-review-limits.md): for the
   operator — a run that says more than the harness keeps, a change too large
-  for the reviewer, and what a check stage may cost.
+  for the reviewer, the whole of what the reviewer is shown measured before
+  any check runs and the 64 KiB kept for check results, the 32 KiB limit on the
+  lists that describe a change, and what a check stage may cost.
 
 Recovering after something was interrupted:
 

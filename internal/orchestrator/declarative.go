@@ -649,6 +649,11 @@ func (a *activeRun) observeCheckEnded(ctx context.Context, err error, unrepaired
 	// A change too large for the reviewer's copy is refused by the same state. It
 	// is handed back once, and the refusal that stops the run is unrepaired
 	// whatever budget is left.
+	var outsideChange reviewCopyOutsideChange
+	if errors.As(err, &outsideChange) {
+		a.observe(ctx, deliveryCheck, "refused-unrepaired")
+		return
+	}
 	var overBound reviewBoundRefusal
 	if errors.As(err, &overBound) {
 		if unrepaired {

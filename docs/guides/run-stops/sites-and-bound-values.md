@@ -121,6 +121,8 @@ These are the Go expressions behind the figures in
 | `internal/checks/runner.go` | `DefaultLandingCheckTimeout` | `2 * time.Hour` |
 | `internal/review/reviewer.go` | `defaultReviewTimeout` | `15 * time.Minute` |
 | `internal/review/reviewer.go` | `MaxReviewInputBytes` | `gitworktree.MaxReviewInputBytes` |
+| `internal/review/copysize.go` | `PostCheckReserveBytes` | `64 << 10` |
+| `internal/review/copysize.go` | `MaxChangeListBytes` | `32 << 10` |
 | `internal/gitworktree/reviewlimits.go` | `MaxReviewInputBytes` | `768 << 10` |
 | `internal/gitworktree/reviewlimits.go` | `MinReviewDiffBytes` | `64 << 10` |
 | `internal/gitworktree/reviewlimits.go` | `MaxReviewDiffBytes` | `512 << 10` |

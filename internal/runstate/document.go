@@ -219,6 +219,11 @@ func (s State) DocumentJudged() bool {
 	switch s.RecordedStopClass() {
 	case StopReview:
 		return true
+	case StopReviewBound:
+		// A document whose reviewer's copy would be too large cannot be published
+		// as it stands, so it goes back to its owner like a refused one
+		// (docs/decisions/review-size-limits.md, decision 4).
+		return true
 	case StopChecks:
 		return s.CheckFailure != nil
 	}

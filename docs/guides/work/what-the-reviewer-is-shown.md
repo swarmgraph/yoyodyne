@@ -67,7 +67,13 @@ the check's own output and untrusted, because a check runs the change's code and
 what it prints is the change's to choose; and every one that was cut says the
 bound that cut it and that the whole is in the run's event log, which keeps
 every line every check printed. A pass alone could not answer a criterion like
-"the run quotes the test's run line".
+"the run quotes the test's run line". The check results together — the forge's,
+this machine's, the run's record of checks that passed, the tests that failed
+and then passed, and the environments' results — are held to the 64 KiB of the
+review kept for them: past it the quoted output is left out oldest check first,
+every check's command and result still shown, and each cut says how much it left
+out and where the whole is ([checks and review
+limits](../checks-and-review-limits.md#the-whole-copy-is-measured-before-the-checks)).
 
 **What a reviewer is shown for a continued run** — a repair round, a grant
 carried out on a preserved worktree, a run picked up after its process died —
@@ -255,6 +261,12 @@ A truncation the evidence cannot explain at all — a branch whose history the
 bound clipped, which reports itself cut and names no file — still refuses the
 approval, for the original reason: a reviewer shown part of a sequence cannot
 say what the whole of it did.
+
+The status listing, the diff stat and the list of new files above the patch
+are held to 32 KiB together, cut in that order from the other end — new files
+first, then the diff stat, then the status listing — and each list that was cut
+says how many entries it left out; a cut list proves only that the paths it
+shows are there.
 
 Above the patch is also a listing of every file
 the change touches, with Git's status, the file's size at the tip, whether it is

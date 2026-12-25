@@ -137,6 +137,66 @@ making the change fit, and the run's record keeps the refusal under
 once it has been handed back. [The ruling on the reviewer's size
 limits](../decisions/review-size-limits.md) says why.
 
+### The whole copy is measured before the checks
+
+Everything one review is shown together is held to 768 KiB, which no project
+sets. The size check measures that too, before any check runs, so that no run
+passes its size check and its checks and is then stopped before review for the
+size of its copy. It builds the copy with the same code that builds it for the
+reviewer — the reviewer's instructions and persona, the work item context with
+its intent, the invariants, the developer's claim, record and summaries, the
+records of its tool calls, the standing reports, and the change — and compares
+it with 768 KiB less 64 KiB kept for what exists only once the checks have run.
+The listing of the repository and the copies of project files are not counted:
+they take whatever room is left, as they always have, and are cut to it.
+
+The 64 KiB kept back is for the check results: the forge's checks, this
+machine's checks, the checks the run's record shows passed, the tests that
+failed and then passed, and the environments' results. Once the checks have
+run those are held to the 64 KiB together. Past it, the output quoted under
+each check is left out first, oldest check first, and each check that lost it
+says how many bytes were left out and that the whole is in the run's event log.
+Every check's command and result is always shown. Only once no check's output is
+left are the tests that failed and then passed, the environments' results and
+the forge's results cut, in that order, each saying how much it left out and
+that the whole is on the run's record.
+
+Where the copy is too large, who is handed the refusal depends on what makes it
+so:
+
+- If the parts that do not come from the change, with the 64 KiB kept back,
+  leave less than the project's diff limit of the 768 KiB, no smaller change
+  would fit. The run stops for the development manager at once, nothing checked
+  or reviewed and no repair attempt spent, and the item and her list of stopped
+  runs name the largest of those parts with their sizes — the work item
+  context, the reviewer's instructions and persona, the developer's summaries,
+  and so on. Most often the item, or what it names, has to be made smaller.
+- Otherwise the change is the cause, and it is handled as a change over the
+  limits above: the first refusal goes back to the developer, naming the size of
+  the copy, how much smaller the change has to be, and the largest files in the
+  change, and spends one repair attempt; the second stops the run.
+
+A run that publishes a document is not held to the three limits on files, but
+its copy is measured the same way, and a copy too large fails the run before any
+check, so the document goes back to its owner as any document run that did not
+land does. A candidate in the merge queue that is to be reviewed again is
+measured by the same code before its checks run, and one that is too large is
+handed back, charged no repair, with the sizes on its entry; a candidate whose
+review stands on the approval of an identical head is not reviewed and not
+measured.
+
+### The lists that describe a change
+
+Above the patch the reviewer is shown three lists: the status listing, the diff
+stat and the list of new files. They are held to 32 KiB together, which no
+project sets. Past it the list of new files is cut first, then the diff stat,
+whose closing line with its totals is kept, then the status listing, each from
+its end, and each list that was cut ends with a line saying how many entries it
+left out. These lists only help a reviewer see the shape of the change: the
+patch, which is whole, and the files kept out of it are never cut by this, and a
+cut list says nothing about a path it does not show. The list of every file in
+the change keeps its own limit of 1,000 paths.
+
 ## What a check stage may cost, and where the whole suite runs
 
 A run's checks are bounded twice, and the two bounds answer different

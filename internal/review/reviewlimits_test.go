@@ -29,11 +29,13 @@ const largestItemsMeasured = 12
 // changedLine is the line every file of a measured change is given.
 const changedLine = "a line the change adds to the file\n"
 
-// This test is a measurement (docs/decisions/review-size-limits.md, section 6):
-// it rebuilds the largest review this repository would send, from what the
-// repository holds, beside a diff at the highest limit a project may set today,
-// in the two shapes a change at that limit can take, and reports its figures.
-// The review is not required to fit the fixed total.
+// This test rebuilds the largest review this repository would send, from what
+// the repository holds, beside a diff at the highest limit a project may set
+// today, in the two shapes a change at that limit can take, and holds each to
+// the size check (docs/decisions/review-size-limits.md, decision 4): the copy is
+// either refused before its checks run, or, once its checks have run and their
+// results are held to the part kept for them, fits the whole limit. No shape is
+// let through the size check and its checks and then stopped before review.
 //
 // The evidence that does not depend on the change:
 //   - the work item context: assembled, as a review assembles it, for each of
@@ -42,8 +44,8 @@ const changedLine = "a line the change adds to the file\n"
 //   - every invariant this repository records, whatever its scope;
 //   - the reviewer persona this project binds (.yoyodyne/personas/reviewer.md);
 //   - every check this project configures, each failing with both streams at
-//     the length a review quotes, and the forge's checks and the passed reruns
-//     of failing tests at a few KiB each;
+//     twice the length a review quotes, and the forge's checks and the passed
+//     reruns of failing tests at a few KiB each;
 //   - the developer's latest summary and one earlier one for each repair
 //     attempt this project allows (execution.repair_attempts_before_replan),
 //     each at the length the run record keeps;
@@ -51,18 +53,11 @@ const changedLine = "a line the change adds to the file\n"
 //
 // The change itself, rendered by gitworktree.Manager.UnifiedChanges over a real
 // repository exactly as a review renders it, in two shapes, each with nothing
-// kept out so the size check lets it through:
-//   - one file whose diff fills the limit, which is the least a change adds
-//     beside its patch;
-//   - many small files whose diffs together fill the limit. Its status
-//     listing, diff stat and list of changed files are shown whole beside the
-//     patch, and they grow with the number of files rather than with any limit
-//     a project sets.
-//
-// For each shape the test reports how large the review is and the highest diff
-// limit that shape really fits. What is asserted is that the evidence could be
-// assembled whole and that the size check lets the change through.
-func TestTheReviewEvidenceBesideTheHighestDiffLimitIsMeasured(t *testing.T) {
+// kept out by the limits on files:
+//   - one file whose diff fills the limit;
+//   - about 1,100 small files whose diffs together fill the limit, whose status
+//     listing, diff stat and list of files are held to their own limits.
+func TestALargeChangeIsReviewedOrRefusedBeforeItsChecksNeverAfter(t *testing.T) {
 	t.Parallel()
 
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -143,29 +138,33 @@ func TestTheReviewEvidenceBesideTheHighestDiffLimitIsMeasured(t *testing.T) {
 
 	ceiling := min(gitworktree.MaxReviewDiffBytes, gitworktree.MaxReviewDiffAndContextBytes-gitworktree.WorkItemContextBytes)
 	system := len(reviewSystemPrompt(ScopeWorkItem, string(persona)))
-	// What a review is shown beside the rendered change, with the MCP share
-	// counted whole.
-	besideChange := func(changes gitworktree.ChangeDiff) int {
-		with := request
-		with.Changes = changes
-		return system + len(reviewEvidencePrompt(with)) - len(renderChanges(changes, with.evidenceLocation())) + MaxMCPCallEvidenceBytes
-	}
-	fixed := besideChange(gitworktree.ChangeDiff{})
-	t.Logf("the review evidence that does not depend on the change is %d bytes: work item context %d (for %s), contract and persona %d, invariants %d, checks %d, developer summaries %d, MCP share %d",
-		fixed, len(largestContext), largestItem, system, len(request.Invariants), len(renderChecks(results, nil, "", nil)), len(summary)*(1+len(earlier)), MaxMCPCallEvidenceBytes)
-
-	// measure reports one shape's review against the total.
+	reviewer := Reviewer{Persona: string(persona)}
+	// measure holds one shape to the size check and, where the check lets it
+	// through, the whole copy with its checks to the fixed total. The MCP share
+	// is counted whole in both.
 	measure := func(shape string, changes gitworktree.ChangeDiff) {
 		t.Helper()
 		if over := changes.OverReviewBound(); len(over) != 0 || len(changes.Patch) < ceiling*3/4 {
-			t.Fatalf("%s: patch %d bytes, %d files kept out; want a patch filling the %d-byte limit with nothing kept out, a change the size check lets through", shape, len(changes.Patch), len(over), ceiling)
+			t.Fatalf("%s: patch %d bytes, %d files kept out; want a patch filling the %d-byte limit with nothing kept out by the limits on files", shape, len(changes.Patch), len(over), ceiling)
 		}
-		rendered := len(renderChanges(changes, request.evidenceLocation()))
-		alongside := rendered - len(changes.Patch)
-		total := besideChange(changes) + rendered
-		highest := int(float64(MaxReviewInputBytes-fixed) / (1 + float64(alongside)/float64(len(changes.Patch))))
-		t.Logf("%s: %d files, a %d-byte patch rendered to %d bytes (status %d, diff stat %d); the review is %d bytes of the %d allowed, and the highest diff limit this shape fits is about %d KiB",
-			shape, len(changes.Files)+changes.FilesOmitted, len(changes.Patch), rendered, len(changes.Status), len(changes.DiffStat), total, MaxReviewInputBytes, highest>>10)
+		with := request
+		with.Changes = changes
+		size := reviewer.MeasureCopy(with)
+		size.Bytes += MaxMCPCallEvidenceBytes
+		results := len(boundedCheckResults(with))
+		if results > PostCheckReserveBytes {
+			t.Fatalf("%s: the check results are %d bytes, past the %d kept for them", shape, results, PostCheckReserveBytes)
+		}
+		whole := system + len(reviewEvidencePrompt(with)) + MaxMCPCallEvidenceBytes
+		t.Logf("%s: %d files, a %d-byte patch; the copy is %d bytes before checks (%d from the change; largest other parts: %s) against %d, and %d with its %d bytes of check results against %d",
+			shape, len(changes.Files)+changes.FilesOmitted, len(changes.Patch), size.Bytes, size.ChangeBytes, size.Largest(3), size.Limit(), whole, results, MaxReviewInputBytes)
+		if size.TooLarge() {
+			// Refused before any check runs, which is one of the two outcomes allowed.
+			return
+		}
+		if whole > MaxReviewInputBytes {
+			t.Fatalf("%s: the size check let through a copy that is %d bytes once its checks ran, past the %d-byte limit, so it would be stopped after its checks", shape, whole, MaxReviewInputBytes)
+		}
 	}
 
 	measure("one file", renderedChange(t, ceiling, 1, (ceiling-8<<10)/(len(changedLine)+1)))
@@ -174,7 +173,11 @@ func TestTheReviewEvidenceBesideTheHighestDiffLimitIsMeasured(t *testing.T) {
 	// repository on whatever machine runs the suite.
 	const sampled = 10
 	sample := renderedChange(t, ceiling, sampled, 1)
-	measure("many small files", renderedChange(t, ceiling, (ceiling-8<<10)/(len(sample.Patch)/sampled), 1))
+	many := renderedChange(t, ceiling, (ceiling-8<<10)/(len(sample.Patch)/sampled), 1)
+	if files := len(many.Files) + many.FilesOmitted; files < 1000 {
+		t.Fatalf("the many-files shape has %d files, want about 1,100", files)
+	}
+	measure("many small files", many)
 }
 
 // renderedChange is a change to the given number of existing files, each given
