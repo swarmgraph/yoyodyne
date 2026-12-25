@@ -189,7 +189,7 @@ const (
 // ObserveDescriptor and FollowDescriptor are the two tools' descriptors.
 func ObserveDescriptor() action.Tool {
 	return action.Tool{ID: capability.HealthObserve, Block: strings.TrimPrefix(Fence, "```"), Class: action.ToolRead,
-		Parameters: fmt.Sprintf(`JSON such as {"requests":[{"action":"observe"}]} or {"requests":[{"action":"observe","runs":["run-1a2b3c4d"]}]}, optionally naming the product, which must be this one, and at most %d runs to restrict the run conditions to. It returns an observation identifier and its time; every source read and whether it was read whole; each read failure; every condition found, actionable ones first, each with its identity (product, run, and condition), when it was first seen, when last seen, how many passes it has been put to, its classification, whose it is, and what it needs; and each supervised service with every running copy's build, start time, and whether that build is current, the search path the copy runs with and whether each provider command is found on it, and the configuration file it names and whether that exists; every run the harness counts against the developer slots or that records a slot number, with whether it counts now, since when, any provider attempt that may still be executing under it, and why; every entry each merge queue has not finished with, in the order it is worked, with its place, what the queue is doing with it, the time that step began, and whether it is a problem; and the maintenance failures since your last pass and whether each has been delivered. At most %d conditions are rendered; the rest are counted exactly, named, and read with health.follow.`, MaxRuns, MaxRendered),
+		Parameters: fmt.Sprintf(`JSON such as {"requests":[{"action":"observe"}]} or {"requests":[{"action":"observe","runs":["run-1a2b3c4d"]}]}, optionally naming the product, which must be this one, and at most %d runs to restrict the run conditions to. It returns an observation identifier and its time; every source read and whether it was read whole; each read failure; every condition found, actionable ones first, each with its identity (product, run, and condition), when it was first seen, when last seen, how many passes it has been put to, its classification, whose it is, and what it needs; what starts the supervisor when the operator logs in (the launch agent, nothing, the agent turned off by its owner, or that it could not be read); and each supervised service with every running copy's build, start time, and whether that build is current, the search path the copy runs with and whether each provider command is found on it, and the configuration file it names and whether that exists; every run the harness counts against the developer slots or that records a slot number, with whether it counts now, since when, any provider attempt that may still be executing under it, and why; every entry each merge queue has not finished with, in the order it is worked, with its place, what the queue is doing with it, the time that step began, and whether it is a problem; and the maintenance failures since your last pass and whether each has been delivered. At most %d conditions are rendered; the rest are counted exactly, named, and read with health.follow.`, MaxRuns, MaxRendered),
 		Bounds:     action.ToolBounds{RequestsPerReply: MaxRequestsPerReply, RoundsPerMessage: MaxRoundsPerMessage, BytesPerRequest: MaxResultBytes, BytesPerReply: MaxBytesPerReply},
 		Scope:      scope, Gates: gates, Framing: framing}
 }
@@ -259,6 +259,11 @@ const (
 	// A developer slot the scheduler left empty while ready work waited, with
 	// the reason it recorded (readmodel.EmptySlots).
 	ClassEmptySlot Classification = "developer slot empty while ready work waits"
+	// Nothing starts the supervisor when the operator logs in, while the
+	// configuration enables services for it to run, and the owner did not turn
+	// that off: after the machine restarts the product stays down until a
+	// person starts it.
+	ClassNotStartedAtLogin Classification = "nothing starts the product at login"
 )
 
 // Actionable is whether the classification asks a role for a decision or an
@@ -446,10 +451,25 @@ type Observation struct {
 	// BuildMoves is how long each move onto a new build since midnight held
 	// new work back, and the day's total, where the watch log was read.
 	BuildMoves *BuildMoves `json:"build_moves_today,omitempty"`
+	// AtLogin is what starts the product's supervisor when the operator logs
+	// in, the same answer as the `at login:` line of `yoyo status`. It is
+	// absent where nothing could be asked, which is every platform but macOS.
+	AtLogin *LoginStart `json:"at_login,omitempty"`
 	// Roles is every management role, each saying whether it is unavailable,
 	// since when in the operator's local time and for which reason. It is absent
 	// where the reading was given no role to decide.
 	Roles []readmodel.RoleAvailability `json:"management_roles,omitempty"`
+}
+
+// LoginStart is what starts the supervisor at login. State is one of "starts",
+// "turned off" (the owner turned the launch agent off on this machine),
+// "nothing starts", or "not read" (readmodel.LoginStart.LoginState), Label the
+// launch agent's, and Says the `at login:` line's words, or why it could not
+// be read.
+type LoginStart struct {
+	State string `json:"state"`
+	Label string `json:"label,omitempty"`
+	Says  string `json:"says"`
 }
 
 // BuildMoves is the day's moves onto a new build, each with the time its

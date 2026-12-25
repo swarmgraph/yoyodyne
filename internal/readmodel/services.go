@@ -30,17 +30,63 @@ type Supervision interface {
 }
 
 // AtLogin is what starts the product's supervisor when the operator logs in:
-// on macOS, the launch agent `yoyo setup` installs. Starts reports whether one
-// is installed for this checkout, and Label names it. It is satisfied in
-// internal/cli, over internal/launchd.
+// on macOS, the launch agent `yoyo setup` installs. It answers whether one is
+// installed for this checkout, whether the owner turned it off, and its label.
+// It is satisfied in internal/cli, over internal/launchd.
 type AtLogin interface {
-	StartsAtLogin() (starts bool, label string, err error)
+	StartsAtLogin() (LoginStart, error)
 }
 
 // LoginStart is whether the supervisor starts when the operator logs in.
 type LoginStart struct {
 	Starts bool   `json:"starts"`
 	Label  string `json:"label,omitempty"`
+	// TurnedOff is the owner having turned the agent off on this machine with
+	// `launchctl disable`, which launchd keeps across restarts. Nothing starts
+	// the supervisor then either, and that is the owner's choice rather than a
+	// setup left undone.
+	TurnedOff bool `json:"turned_off,omitempty"`
+	// Problem is why the answer could not be read; Starts and TurnedOff say
+	// nothing where it is set.
+	Problem string `json:"problem,omitempty"`
+}
+
+// LoginState is the answer in one word, for a reader that compares rather
+// than reads: "starts", "turned off", "nothing starts", or "not read".
+func (l LoginStart) LoginState() string {
+	switch {
+	case l.Problem != "":
+		return LoginNotRead
+	case l.Starts:
+		return LoginStarts
+	case l.TurnedOff:
+		return LoginTurnedOff
+	default:
+		return LoginNothingStarts
+	}
+}
+
+// The four answers LoginState gives.
+const (
+	LoginStarts        = "starts"
+	LoginTurnedOff     = "turned off"
+	LoginNothingStarts = "nothing starts"
+	LoginNotRead       = "not read"
+)
+
+// Says is the answer in the words the `at login:` line prints, which the
+// health observation hands the roles as well.
+func (l LoginStart) Says() string {
+	switch l.LoginState() {
+	case LoginNotRead:
+		return "whether anything starts the supervisor when you log in could not be read: " + l.Problem
+	case LoginStarts:
+		return fmt.Sprintf("the launch agent %s starts the supervisor when you log in, so a restart of the machine brings the product back by itself", l.Label)
+	case LoginTurnedOff:
+		return fmt.Sprintf("the launch agent %s is turned off on this machine (launchctl disable), so nothing starts the supervisor when you log in and after a restart the product stays down until `yoyo start`; `launchctl enable gui/$(id -u)/%s` and then `yoyo setup --launch-agent` turn it back on", l.Label, l.Label)
+	default:
+		return "nothing starts the supervisor when you log in, so after a restart of the machine the product stays down until `yoyo start`; `yoyo setup --launch-agent` installs the launch agent that starts it"
+	}
 }
 
 // ConfigReaders is what the running parts of the product recorded about the
@@ -175,12 +221,12 @@ func readServices(sources Sources) (*Services, string) {
 		}
 	}
 	if sources.AtLogin != nil {
-		starts, label, err := sources.AtLogin.StartsAtLogin()
+		login, err := sources.AtLogin.StartsAtLogin()
 		if err != nil {
 			problem = joinProblems(problem, fmt.Sprintf("whether the supervisor starts when you log in could not be read: %v", err))
-		} else {
-			services.AtLogin = &LoginStart{Starts: starts, Label: label}
+			login = LoginStart{Label: login.Label, Problem: err.Error()}
 		}
+		services.AtLogin = &login
 	}
 	if sources.Machine != nil {
 		availability := ReadWatchAvailability(sources)
@@ -290,12 +336,10 @@ func (s Standing) RenderServices() string {
 		}
 		rendered.WriteString("\n")
 	}
-	if login := services.AtLogin; login != nil {
-		if login.Starts {
-			fmt.Fprintf(&rendered, "  at login: the launch agent %s starts the supervisor when you log in, so a restart of the machine brings the product back by itself\n", login.Label)
-		} else {
-			rendered.WriteString("  at login: nothing starts the supervisor when you log in, so after a restart of the machine the product stays down until `yoyo start`; `yoyo setup --launch-agent` installs the launch agent that starts it\n")
-		}
+	// An answer that could not be read is said once, on the partial-read line
+	// below, rather than here as well.
+	if login := services.AtLogin; login != nil && login.Problem == "" {
+		rendered.WriteString("  at login: " + login.Says() + "\n")
 	}
 	if availability := services.Availability; availability != nil {
 		if !availability.LastSleep.IsZero() {

@@ -212,7 +212,15 @@ rm ~/Library/LaunchAgents/com.yoyodyne.supervisor.<product>.plist
 
 - `yoyo status` has an `at login:` line under the services section saying the
   launch agent starts the supervisor when you log in. If it says nothing starts
-  it, run `yoyo setup --launch-agent` from an ordinary terminal.
+  it, run `yoyo setup --launch-agent` from an ordinary terminal: an AI
+  session's sandbox cannot write `~/Library/LaunchAgents` or load the agent.
+  Running it again where the agent is already installed changes nothing and
+  says it is already installed.
+- The management roles are told the same thing. The factory health reading they
+  are handed carries the same answer, and where nothing starts the supervisor
+  while any service is enabled it lists that as one problem for the development
+  manager, naming the command, until the agent is installed. It is not listed
+  where you turned the agent off.
 - `launchctl print gui/$(id -u)/com.yoyodyne.supervisor.<product>` prints the
   job; it fails with "Could not find service" when the agent is not loaded.
 
@@ -220,10 +228,22 @@ After the machine restarts and you log in, the `supervisor:` line in
 `yoyo status` says the launch agent started it when you logged in, and when the
 machine started, so you can see the product came back by itself.
 
-**Turning it off.** Remove the agent with the two commands above. The product
-then stays down after each restart until `yoyo start` is typed, and `yoyo
-status` says so. `yoyo stop` on its own stops the product until the next login
-or `yoyo start`, and leaves the agent installed.
+**Turning it off.** Unload the agent and turn it off in launchd, which keeps
+that across restarts:
+
+```sh
+launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.<product>
+launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.<product>
+```
+
+The product then stays down after each restart until `yoyo start` is typed,
+`yoyo status` says the agent is turned off, and the health check does not ask
+anybody to install it. Removing the agent with the two commands above instead
+also stops it starting, but then the harness cannot tell your choice from a
+setup never finished, so the health check asks for `yoyo setup --launch-agent`.
+To turn it back on, run `launchctl enable gui/$(id -u)/com.yoyodyne.supervisor.<product>`
+and then `yoyo setup --launch-agent`. `yoyo stop` on its own stops the product
+until the next login or `yoyo start`, and leaves the agent installed.
 
 On a platform without launchd, the step says so and `yoyo start` is typed after
 each restart.
@@ -488,7 +508,8 @@ deployed build, or `yoyo start --foreground` run directly. With no supervisor
 running it says when the last one started. The `at login:` line, on macOS,
 says whether the launch agent is installed for this checkout; where it is not,
 it says the product stays down after a restart until `yoyo start`, and names
-`yoyo setup --launch-agent`.
+`yoyo setup --launch-agent`. Where you turned the agent off with
+`launchctl disable`, it says so and how to turn it back on.
 
 The services section also shows the last machine sleep and wake, in local time
 with the zone named, and the last recorded interval without the harness
