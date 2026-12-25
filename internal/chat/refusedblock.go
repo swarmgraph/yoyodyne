@@ -35,6 +35,9 @@ const (
 	blockPassRequest    = "pass request"
 	blockHandStep       = "hand step"
 	blockDocument       = "document"
+	// blockEscalation is one escalation in a tracker block, refused alone while
+	// the block's other actions are carried out (unreportedEscalations).
+	blockEscalation = "escalation"
 )
 
 // refusedBlock is one block of a reply that was not carried out while the rest
@@ -205,8 +208,11 @@ func (s *Session) settleRefusedBlocks(reply *Reply, refused []refusedBlock) (str
 		}); err != nil {
 			return owed.String(), fmt.Errorf("record the refused %s block: %w", block.Kind, err)
 		}
-		reply.RefusedBlocks = append(reply.RefusedBlocks,
-			fmt.Sprintf("the %s's %s block was refused and nothing in it was carried out: %s", RoleTitle(s.state.Role), block.Kind, singleLine(problem, runstate.MaxTrackerRefusalProblemBytes)))
+		said := fmt.Sprintf("the %s's %s block was refused and nothing in it was carried out: %s", RoleTitle(s.state.Role), block.Kind, singleLine(problem, runstate.MaxTrackerRefusalProblemBytes))
+		if block.Kind == blockEscalation {
+			said = fmt.Sprintf("one escalation by the %s was refused, and the rest of its reply was carried out: %s", RoleTitle(s.state.Role), singleLine(problem, runstate.MaxTrackerRefusalProblemBytes))
+		}
+		reply.RefusedBlocks = append(reply.RefusedBlocks, said)
 		owed.WriteString(renderRefusedBlock(block))
 	}
 	return owed.String(), nil
@@ -217,11 +223,27 @@ func (s *Session) settleRefusedBlocks(reply *Reply, refused []refusedBlock) (str
 // tracker block's are, because what is wrong with the block is what the role
 // needs to send it again.
 func renderRefusedBlock(block refusedBlock) string {
+	if block.Kind == blockEscalation {
+		return renderRefusedEscalation(block.Err)
+	}
 	return fmt.Sprintf("# A block in your last reply was refused\n\n"+
 		"Your %s block (%s) was refused: %s\n\n"+
 		"Nothing in that block happened, so do not describe it as done. Everything else in your reply was carried out. "+
 		"If you still want what that block asked for, send the block again, corrected.\n\n",
 		block.Kind, block.Block, singleLine(block.Err.Error(), runstate.MaxTrackerRefusalProblemBytes))
+}
+
+// renderRefusedEscalation is what the role is told about one escalation of its
+// reply that was refused for want of a report: that escalation did not happen,
+// everything else did, and how to send it again. It is told in the same message
+// and again at the start of the role's next turn, because a recurring pass that
+// ends before it reads the first is the one that writes the same reply again.
+func renderRefusedEscalation(err error) string {
+	return fmt.Sprintf("# An escalation in your last reply was refused\n\n"+
+		"%s.\n\n"+
+		"Only that escalation was refused: do not describe it as done, and do not send again the other actions of that reply, which were carried out. "+
+		"If you have already sent the escalation again with its report, and it was carried out, nothing more is needed.\n\n",
+		singleLine(err.Error(), runstate.MaxTrackerRefusalProblemBytes))
 }
 
 // refusedAskUnread reports whether a reply's refused blocks include a question
