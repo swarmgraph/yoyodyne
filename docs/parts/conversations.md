@@ -114,7 +114,7 @@ Run the project's Go tests for the chats folder and the context bundle folder. A
 
 ## Known traps
 
-- **Read the folder's map first.** The conversation code's main file is about 4,500 lines and its tracker file about 2,800. The map names each function to search for.
+- **Read the folder's map first.** The conversation code's main file is about 6,900 lines and its tracker file about 2,800. The map names each function to search for.
 - **The unchanging opening of a pass's briefing is cached by the provider.** It is sent after the instructions on every round of a pass so later passes read it from the provider's cache. Changing its text every pass spends that saving.
 - **Notes with no heading of their own.** Some notes the briefing writes follow the shipped documentation with no heading. Splitting on headings alone would attach them to the last document above them, so fitting cuts a section short where one begins.
 - **Work item notes are append only.** A note may name a path outside the repository or a document that has since grown. That must never stop a run from starting, which is why such a reference is stated as left out and never fails the briefing.

@@ -1,6 +1,6 @@
 # internal/chat — code map
 
-Read this before paging through `chat.go` (about 4,500 lines) or `tracker.go`
+Read this before paging through `chat.go` (about 6,900 lines) or `tracker.go`
 (about 2,800). It names symbols, not line numbers; find them with
 `rg -n 'func \(s \*Session\) takeTurn' internal/chat`.
 
@@ -43,9 +43,23 @@ message from the command line, and every recurring role pass
 6. **Opening and the hold.** `Open`, `adopt`, `reload`, `releaseHold`,
    `retakeHold`, `Resumed`, `TurnCostUSD`, `Evidence`, `requestedModel`,
    `servedByAlternate`.
-7. **`Send`** — one message, start to finish (see below).
+7. **`Send`** — one message, start to finish (see below). `send` and its
+   steps: `openMessage`, `resetMessageAccounts`, `statePictureAge`,
+   `messageRounds` (what a message keeps across rounds) and `messageSpent`,
+   `nextRound`, `settleTurn`, `closeMessage`; then one round's steps,
+   `replyRound`, `carryOutRound`, `judgeReply`, `judgeTrackerBlock`,
+   `refuseRoundWrites`, `recordRoundConcerns`, `recordRoundProposals`,
+   `recordRoundWrites`, `performRoundTrackerActions`, `gatherRoundEvidence`,
+   `performRoundRunTools`, `recordRoundEvaluation`, `performRoundMemories`,
+   `recordRoundRequests`, `handBackOrCarry`, `continueMessage`.
+   `continueAfterResults`, `closingTurnNotice`, `noteToolLimit`,
+   `recordMessageStopped`.
 8. **`takeTurn`** — one provider invocation with its waits, failover,
-   compaction and recording (see below). `recordOperatorMessage` (marks a
+   compaction and recording (see below). Its steps: `conversationTurn` (what
+   they share), `assembleTurnPrompt`, `recordTurnOpening`,
+   `compactionWithSave`, `buildTurnRequest`, `invokeTurn`,
+   `rebuildAfterWait`, `keepFailureOutput`, `settleInvocation`,
+   `recordServedTurn`, `settleDelivered`. `recordOperatorMessage` (marks a
    message typed at the console prompt), `typedMessages` (reads those back
    from the event log for up to recall at the prompt).
 9. **Splitting a reply.** `parsedReply`, `splitReply`, `collectReply`,
@@ -94,32 +108,47 @@ message from the command line, and every recurring role pass
 ## Questions developer runs keep asking
 
 ### Where is the turn loop?
-`Session.Send`. It validates the message, measures the picture
+`Session.Send`, whose body is `send`. It validates the message
+(`openMessage`), measures the picture
 (`measurePicture`, `freshness.go`, which also gathers the picture a first turn
 or a recurring turn's fresh session carries, through `openingBriefing`; a
 rebuild gathers its own the same way, in `workingBriefing`), readies and holds the architect's clean
 checkout for the whole message (`holdReadCheckout`, `readcheckout.go`; nil for
 every other role), builds the prompt with `turnPrompt`, then
-loops: `takeTurn` → `splitReply` → `collectReply` → `authorize` (`role.go`)
-→ `refuseWrites` / `recordWrites` (`document.go`) → `recordConcerns` →
-`verifyProposalGoals` / `verifyProposalConditions` /
-`verifyProposalReferences` → `recordProposals` → `admit` →
-`performTrackerActions` (`tracker.go`, at most `maxTrackerRounds`) →
+loops: `takeTurn`, then `settleTurn`, then `carryOutRound`, which runs one
+round's steps in order and returns the next round's prompt, or nil when the
+message is finished; `closeMessage` ends it. Per-message counters live on
+`messageRounds`, per-round state on `replyRound`. Inside a round:
+`judgeReply` (`splitReply` → `collectReply` → `judgeTrackerBlock` →
+`authorize` in `role.go` → `settleRefusedBlocks` →
+`refuseUnreportedEscalations`) → `refuseRoundWrites`
+(`refuseWrites`, `document.go`) → `recordRoundConcerns` (`recordConcerns`) →
+`recordRoundProposals` (`verifyProposalGoals` / `verifyProposalConditions` /
+`verifyProposalReferences` → `recordProposals` → `admit`) →
+`recordRoundWrites` (`recordWrites`) → `performRoundTrackerActions`
+(`performTrackerActions`, `tracker.go`, at most `maxTrackerRounds`) →
+`gatherRoundEvidence`:
 `performResearch` → `performRepositoryReads` → `performRepositoryAsk`
 (`repositoryask.go`: one question for the reading helper, a session the
 harness runs on the lightest model through this conversation's meter) →
 `performLogReads` →
 `performMCPCalls` (`mcp.go`: MCP calls through `internal/mcpcall`, each
 recorded as `tool.requested` then `tool.performed` or `tool.refused`) →
-`performRunReads` / `performHealthReads` (`tool.go`, `runinspect.go`,
-`health.go`) → `recordEvaluation` →
-`performMemoryWrites` and `performMemoryLoads` → `writeLaneReport` → `performRestartRequest` →
+`performRoundRunTools`: `performRunReads` / `performHealthReads` (`tool.go`,
+`runinspect.go`, `health.go`) → `performRecoveries` → `performReadModelAsk` →
+`recordRoundEvaluation` (`recordEvaluation`) → `performRoundMemories`
+(`performMemoryWrites` and `performMemoryLoads`) → `recordRoundRequests`:
+`writeLaneReport` → `performRestartRequest` →
 `performLandedDefect` (`landeddefect.go`: the development manager's record of
 a defect after landing on a run of the cheaper-model trial) →
 `performConfigWrite` (`configwrite.go`: the development manager's request to
 set one key of the project's configuration, checked by `config.WriteRoleKey`
 through `Options.ConfigurationWrites` and handed back within the message) →
-`conductAsk` (`exchange.go`). A call the turn made to a tool named after one
+`performStopCauses` → `performPassRequest` → `performObserved`, each result
+put beside what the round hands back or written down for the next turn by
+`handBackOrCarry` → `continueMessage`, which hands a refused question back or
+asks another role with `conductAsk` (`exchange.go`) and decides the next
+round. A call the turn made to a tool named after one
 of the harness's blocks is handed back ahead of the rest (`blockcalls.go`: the
 turn's tool-use observer is wrapped to keep such calls, the next turn's reply
 settles whether the block was resent, and `Send` settles whatever the message
@@ -137,14 +166,19 @@ is allowed; a stop is recorded by `recordMessageStopped` as `message.stopped`
 and on `Reply.Stopped`.
 
 ### What does one provider turn do?
-`takeTurn`: asks `attemptPermitted` (`hold.go`), which reads the operator's
-pause and asks `budget.Permission.Attempt`; builds the system prompt
-with `SystemPrompt` + `WithRemit` (`role.go`) and the user prompt with
-`renderMemories`; records the operator's message; checks `compactionDue`
-and, if due, `saveBeforeCompaction` then `compact` (`compact.go`); records
-what of its memory the turn was given (`recordMemoryBriefing`); builds the
+`takeTurn`, whose steps share a `conversationTurn`: asks `attemptPermitted`
+(`hold.go`), which reads the operator's
+pause and asks `budget.Permission.Attempt`; `assembleTurnPrompt` builds the
+system prompt with `SystemPrompt` + `WithRemit` (`role.go`) and the user
+prompt with `renderMemories`; `recordTurnOpening` records the operator's
+message and asks `compactionWithSave`, which checks `compactionDue` and, if
+due and the role keeps memory, runs `saveBeforeCompaction` and builds the
+prompt again after it; `takeTurn` then runs `compact` (`compact.go`) where
+one is due and records
+what of its memory the turn was given (`recordMemoryBriefing`);
+`buildTurnRequest` builds the
 `backend.RunRequest` (`resumableSession`, `invocationEffort`,
-`options.timeout`); picks the provider through `failoverPolicy` /
+`options.timeout`) and picks the provider through `failoverPolicy` /
 `meteredFailover` (`usagelimit.go`) and `rebuildForOwnEndpoint`
 (`rebuild.go`). `requestBounded` (`requestsize.go`) measures the selected
 endpoint's actual prompt, shortens replayed history to leave a margin below its
@@ -159,14 +193,19 @@ that way (`modelfailover.ErrNotStarted`) without recording a substitution. The
 reading helper's call asks the same way (`usageLimitNoting`,
 `repositoryask.go`).
 Capacity waits retain the effective prompt and spent size retry; an intervening
-turn rebuilds from the latest record with the reduced history allowance.
+turn rebuilds from the latest record with the reduced history allowance
+(`rebuildAfterWait`, which asks `compactionWithSave` again).
 A failed reconstruction returns its error and keeps the event position after
-any recorded session replacement. It then invokes in a loop that
-handles other refusals (below), and
-finally `measureSession` and `record`.
+any recorded session replacement. `invokeTurn` invokes in a loop that
+handles other refusals (below); then `keepFailureOutput` keeps the end of what
+a failed invocation printed, `settleInvocation` records what the ending says
+about the provider and returns the error a turn not served ends with,
+`recordServedTurn` moves the record to the endpoint that served it (with
+`measureSession`), and `settleDelivered` clears what the turn delivered and
+calls `record`.
 
 ### What happens when the provider refuses for a usage limit or outage?
-Inside `takeTurn`'s loop: `noteUsageLimit` then `waitOutUsageLimit`
+Inside `invokeTurn`'s loop: `noteUsageLimit` then `waitOutUsageLimit`
 (`usagelimit.go`), or `noteProviderOutage` then `waitOutProviderOutage`
 (`providerwait.go`). Both wait through `waitForProvider`, which calls
 `releaseHold` before sleeping and `retakeHold` + `reload` after, so another
@@ -181,8 +220,8 @@ in `internal/cli/recurring.go`). If another process holds it,
 `runstate.ErrConversationHeld` comes back, and `Trigger.run` in
 `internal/orchestrator/recurring.go` records a miss
 (`runstate.MissConversationHeld`) instead of a failure. A recurring pass is
-marked with `ForPass` (`lanereport.go`); `Send` uses `s.pass` to pick the
-message size limit.
+marked with `ForPass` (`lanereport.go`); `openMessage` uses `s.pass` to
+pick the message size limit.
 
 ### How does a pass that forgot its closing report get asked again?
 `roleConversation.Wake` in `internal/cli/recurring.go`: if the reply has no
@@ -213,8 +252,8 @@ starts the session (`withPassMessageCache`, also called from `requestBounded`,
 which sets `backend.RunRequest.CachedPromptBytes`), records each part's digest and the first part that differs
 from the previous pass (`PassStartParts` on the record), holds the start to
 its bound with `boundPassStart` before anything is recorded, and
-records the provider's compactions with `recordProviderCompactions`. `Send`
-keeps the account with `carryPassForward`. `EndPass` (called by
+records the provider's compactions with `recordProviderCompactions`.
+`closeMessage` keeps the account with `carryPassForward`. `EndPass` (called by
 `roleConversation.Wake`) puts the conversation's session back, and `Open`
 does the same for a pass whose process died. A pass an event of a named epic started is armed with `ForEventPass`
 instead, which sets `eventPass`: `boundPassStart` keeps
@@ -254,7 +293,7 @@ turn's message with `messageNames`; and `recordMemoryBriefing`, the turn's
 leading nowhere does not refuse a document held for sending: it is kept in
 `heldLinks` and said with the answer to its write (`heldLinksSaid`); a refusal is
 rendered by `renderDocumentRefusal` and handed back to the role with
-`carryResults` in `Send`. `refuseUnnamedMarks` refuses a revision of the
+`carryResults` in `refuseRoundWrites`. `refuseUnnamedMarks` refuses a revision of the
 product's intent marked consistent whose reason opens with no work item, where
 that is all that keeps it from being the Lead Product Manager's
 (`artifact.Store.UnnamedConsistentMark`). Accepted writes become `PendingWrite` through
@@ -349,8 +388,8 @@ provider's executable that cannot run) is `internal/modelfailover`.
 
 ### Where do tracker results reach the role's next turn?
 `carryResults` stores them on the record (`PendingTrackerResults`) so a
-later process can deliver them; `turnPrompt` includes them; `takeTurn`
-removes them from the record once a turn has delivered them.
+later process can deliver them; `turnPrompt` includes them; `settleDelivered`
+(in `takeTurn`) removes them from the record once a turn has delivered them.
 Kept block calls (`UnsentBlockCalls`) are rendered just before them, and leave
 the record only when written or dropped (`unsentcalls.go`).
 
