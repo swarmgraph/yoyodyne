@@ -2,11 +2,13 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
@@ -166,5 +168,39 @@ func TestARestartFindsTheDiskHoldStanding(t *testing.T) {
 	}
 	if len(schedule.FollowUpReleased) != 1 || !strings.Contains(schedule.FollowUpReleased[0], "freed space by hand") {
 		t.Fatalf("released = %q, want the release said with the closing reason", schedule.FollowUpReleased)
+	}
+}
+
+// The hold stops the harness starting work and never stops it closing work
+// that has already landed, as no hold on new work does: a conversation-carried
+// item whose document landed is closed on the held pull, by a drain and a
+// watching session alike, with nothing started.
+func TestAConversationsItemWhoseDesignLandedIsClosedWhileTheDiskHoldStands(t *testing.T) {
+	t.Parallel()
+
+	for _, watching := range []bool{false, true} {
+		t.Run(fmt.Sprintf("watching=%t", watching), func(t *testing.T) {
+			t.Parallel()
+			landed := architectItemLanded()
+			harness := newScheduleHarness(landed, beads.WorkItem{ID: "yoyodyne-one", Title: "Ready work", Status: "open", Priority: 2})
+			started := 0
+			harness.run = func(h *scheduleHarness, id string) (Outcome, error) { started++; return h.complete(id), nil }
+			harness.onSleep = func(_ *scheduleHarness, sleeps int) bool { return sleeps < 1 }
+			sweep := &landedOnPull{harness: harness, landed: map[string]bool{landed.ID: true}}
+			harness.landings = sweep
+			disk := &lowDisk{free: 10 << 30}
+			scheduler := Scheduler{Open: onDisk(harness, disk), Watching: watching, Sleep: harness.sleep, besideTurns: harness.beside, Now: harness.clock,
+				FollowUps: &checkrun.Runner{Store: followUpStore(t), Environment: disk.environment()}}
+			schedule, err := scheduler.Schedule(context.Background())
+			if err != nil {
+				t.Fatalf("Schedule() error = %v", err)
+			}
+			if started != 0 || len(schedule.DiskHoldPlaced) != 1 {
+				t.Fatalf("started %d runs, placed %q; want the hold placed and nothing started", started, schedule.DiskHoldPlaced)
+			}
+			if len(schedule.Landed) != 1 || schedule.Landed[0].WorkItemID != landed.ID || sweep.settles < 1 {
+				t.Fatalf("landed = %#v after %d sweeps, want the item closed although new work was held", schedule.Landed, sweep.settles)
+			}
+		})
 	}
 }

@@ -3489,6 +3489,20 @@ pulling:
 			if pullSlots.free > 0 {
 				pullSlots.say(pullSlots.diskHoldAccount(said))
 			}
+			// Closing an item whose work has already landed starts nothing,
+			// so the hold does not stop it, as no hold on new work does: the
+			// queue is read for the landing sweep alone, and only the
+			// operator's pause of everything the harness spends reads nothing.
+			s.landWithoutChoosing(ctx, &schedule, pull, func() *pulled {
+				if paused {
+					return nil
+				}
+				read, err := pull.queue(ctx, claimed, claimedRead)
+				if err != nil {
+					return nil
+				}
+				return &read
+			})
 			if !s.Watching {
 				schedule.Stopped = ScheduleBlocked
 				break

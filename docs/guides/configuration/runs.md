@@ -858,8 +858,9 @@ to the Lead Product Manager after four. While the hold stands, no developer
 run, repair, continuation or document run starts, and no heavy check is given
 a place, whether for a run's checks or the merge queue's. A run waiting for a
 place keeps its developer slot and keeps waiting, and `yoyo status` says it is
-held by the hold for low disk space. Runs already going carry on, and the merge
-queue goes on landing. A free slot meanwhile is recorded as left empty for a
+held by the hold for low disk space. Runs already going carry on, the merge
+queue goes on landing, and an item carried in a conversation whose document has
+landed is still closed. A free slot meanwhile is recorded as left empty for a
 hold on new work, which is not a fault.
 
 The follow-up's check passes only once the disk has
