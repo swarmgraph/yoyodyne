@@ -58,7 +58,9 @@ func TestAWriteCutOffPartwayLeavesTheOldFileWhole(t *testing.T) {
 	pinned, err := runstate.PinStateRoot(filepath.Dir(pathOf(root, begunName)))
 	must(t, err)
 	defer pinned.Close()
-	must(t, write(pinned, begunName, list, func(b Begun) error { return b.validate(product) }))
+	kept, err := begunKind.Load(pathOf(root, begunName), nil, &Begun{})
+	must(t, err)
+	must(t, write(pinned, begunName, kept, list, func(b Begun) error { return b.validate(product) }))
 	entries, listed := contents(t, root, progressName), contents(t, root, begunName)
 	joinCutOff(t, root, 200)
 	if contents(t, root, progressName) != entries || contents(t, root, begunName) != listed {
