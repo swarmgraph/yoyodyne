@@ -1,13 +1,18 @@
 package cli
 
 import (
+	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/timemachine"
 )
 
 // The folders whose disks are read for free space, and the folders the
@@ -47,6 +52,36 @@ func diskFolders(worktreeRoot, stateRoot string) []diskspace.Place {
 type diskReader []diskspace.Place
 
 func (r diskReader) Read() diskspace.Reading { return diskspace.Read(r) }
+
+// localSnapshotTimeout bounds the one tmutil call a status reading makes for a
+// disk under the warning level, so a stuck tmutil holds a reading for seconds
+// rather than the half minute setup and doctor allow it.
+const localSnapshotTimeout = 10 * time.Second
+
+// localSnapshotReader says a disk's local snapshots through tmutil, for the
+// low disk space condition (docs/designs/low-disk-space.md, section 1). Where
+// the machine has no tmutil it says nothing. tmutil reports no size for local
+// snapshots, so none is said.
+type localSnapshotReader struct{ tool timemachine.Tool }
+
+func newLocalSnapshotReader() localSnapshotReader {
+	return localSnapshotReader{tool: timemachine.Tool{Runner: execution.OSProcessRunner{}, LookPath: exec.LookPath, Timeout: localSnapshotTimeout}}
+}
+
+func (r localSnapshotReader) LocalSnapshots(folder string) string {
+	if _, present := r.tool.Present(); !present {
+		return ""
+	}
+	mount, err := timemachine.MountPoint(folder)
+	if err != nil {
+		return fmt.Sprintf("the disk's local snapshots could not be read: where it is mounted could not be found: %v", err)
+	}
+	snapshots, err := r.tool.LocalSnapshots(context.Background(), mount)
+	if err != nil {
+		return fmt.Sprintf("the local snapshots of the disk at %s could not be read: %v", mount, err)
+	}
+	return fmt.Sprintf("the disk at %s has %s", mount, snapshots.Describe())
+}
 
 // worktreeRootIn is where the product's run checkouts are cut, read the way
 // resolveRoots reads it under a state directory already resolved, and empty

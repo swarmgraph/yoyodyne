@@ -176,7 +176,8 @@ Each pass takes seventeen steps, in this order, and each is recorded:
   measured. It measures at most once an hour, and a folder that takes over 30
   seconds is recorded as at least what was found, saying so. `yoyo status` and
   the health check say these figures when the disk with least free space is
-  under `execution.disk_low_free_gib`
+  under `execution.disk_low_free_gib`, with that disk's local Time Machine
+  snapshots where the machine has `tmutil`
   ([the design](../designs/low-disk-space.md)).
 - **cleanup** — the work tracker's store in the primary checkout
   cleaned up with `bd gc --skip-decay`, which bd never does on its own. Every
