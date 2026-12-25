@@ -6032,6 +6032,7 @@ func (s *Session) record() error {
 	s.state.UpdatedAt = s.options.clock().Now()
 	s.state.PendingProposals = s.undecidedProposals()
 	s.state.PendingConcerns = s.unansweredConcerns()
+	s.handBackPastRecordBounds()
 	s.state.PendingWrites = s.undecidedWrites()
 	s.state.PendingNotices = s.notices
 	s.state.PendingNoticesDropped = s.noticesDropped
