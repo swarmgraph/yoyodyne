@@ -77,6 +77,10 @@ func (d buildLandings) Unbuilt(ctx context.Context, build string) (slack.Unbuilt
 type supervisedInstallation struct {
 	supervision *runstate.SupervisionStore
 	landings    buildLandings
+	// day is what the supervisor's rebuilder reads before it builds a landing,
+	// read here to tell a landing it keeps on purpose from one it cannot build;
+	// nil reads every unbuilt landing as one it cannot build.
+	day func(time.Time) (runstate.BuildMoveDay, error)
 }
 
 func (i supervisedInstallation) Installed(context.Context) (slack.Installed, error) {
@@ -102,6 +106,17 @@ func (i supervisedInstallation) Installed(context.Context) (slack.Installed, err
 	return installed, nil
 }
 
+// Unbuilt is the repository's account of what has landed and not been built,
+// with why the rebuilder keeps it where the day has no room for the move a
+// build would cause. A day that cannot be read is left out, so the landing
+// reads as unbuilt as it did before landings were kept.
 func (i supervisedInstallation) Unbuilt(ctx context.Context, build string) (slack.Unbuilt, error) {
-	return i.landings.Unbuilt(ctx, build)
+	unbuilt, err := i.landings.Unbuilt(ctx, build)
+	if err != nil || unbuilt.Since.IsZero() || i.day == nil {
+		return unbuilt, err
+	}
+	if day, err := i.day(time.Now().Local()); err == nil && day.Wait() != runstate.BuildNow {
+		unbuilt.Kept = day.Says()
+	}
+	return unbuilt, nil
 }

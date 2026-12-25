@@ -249,7 +249,10 @@ stands, only where something has stopped:
 - a landing that changes the build has stood unbuilt and uninstalled for twenty
   minutes, past the time a build takes: a warning that the main line's build is
   failing, or that the checkout holds uncommitted changes to what gets built,
-  which the supervisor will not build over;
+  which the supervisor will not build over. A landing the supervisor keeps on
+  purpose, because the day's moves onto new builds have no room for the move a
+  build would cause, is not said, however long it waits
+  ([starting and stopping](../starting-and-stopping.md));
 - the move is past its limit: a note while what holds it is named on the
   supervisor's record, or the supervisor is about to restart the session, and
   a warning once the limit is twenty minutes past with nothing named;

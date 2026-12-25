@@ -381,7 +381,8 @@ Each pass takes nineteen steps, in this order, and each is recorded:
   with every note.
 - **rebuild** — what the supervisor's rebuilder last came to. It builds the
   binary on its own thirty-second look when the branch lands something the
-  binary is made of (above), so a deploy has a build to take up.
+  binary is made of and the day has room for its move (above), so a deploy
+  has a build to take up; a landing kept meanwhile is said, with why.
 - **restart-requests** — the restarts program managers asked for, each answered
   on the request with what was done (above).
 - **redeploy** — the deployed build taken up. The parts are moved onto it by the

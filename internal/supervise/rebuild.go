@@ -11,7 +11,8 @@ package supervise
 // it is installed (internal/maintenancejob), and this is the one duty of it the
 // product still needs: the supervisor looks, on its own poll, at where the
 // checkout's branch stands and at the revision the binary was built from, and
-// builds when a landing touched what the binary is made of. What takes the
+// builds when a landing touched what the binary is made of and the day has
+// room for the move the build causes (Rebuilder.Day). What takes the
 // build up is deploy.go: the supervisor moves every part it hosts onto the
 // binary, and the watch re-executes itself into it between runs
 // (internal/redeploy).
@@ -30,6 +31,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // Resident is work the supervisor hosts beside its children: looked at on the
@@ -43,7 +45,8 @@ type Resident interface {
 
 const (
 	// DefaultRebuildEvery is how often the rebuilder asks where the branch
-	// stands. A landing waits at most this long to be built.
+	// stands. A landing the day allows building waits at most this long to be
+	// built.
 	DefaultRebuildEvery = 30 * time.Second
 	// DefaultRebuildTimeout bounds one build.
 	DefaultRebuildTimeout = 10 * time.Minute
@@ -79,6 +82,12 @@ type Rebuilder struct {
 	BuiltFrom func(path string) (string, error)
 	// Log is where what the rebuilder does is said.
 	Log func(format string, args ...any)
+	// Day reads, at a check, how many developer runs a move now would stop and
+	// how long the day's moves have held work back, the day beginning at
+	// midnight in the operator's local time. A landing is built only where the
+	// day allows it (runstate.BuildMoveDay.Wait), and otherwise kept for the
+	// first check that does. Nil builds every landing at once.
+	Day func(now time.Time) (runstate.BuildMoveDay, error)
 
 	lastLook   time.Time
 	considered string
@@ -168,6 +177,23 @@ func (r *Rebuilder) Look(ctx context.Context, now time.Time) {
 	if dirty != "" {
 		r.say("not rebuilding %s after %s landed at %s: the checkout has uncommitted changes to what it is built from, which a build would deploy: %s", r.Binary, branch, short(tip), oneLine(dirty))
 		return
+	}
+	// Every build is a move of every part onto it, and a move that stops a
+	// developer run holds new work back for about a quarter of an hour, so a
+	// landing is built only when the day has room for the move it would cause
+	// (docs/decisions/how-often-the-factory-moves-onto-a-new-build.md). A kept
+	// landing leaves the tip unconsidered, so the next check asks again, and
+	// whatever has landed since is built with it.
+	if r.Day != nil {
+		day, err := r.Day(now)
+		if err != nil {
+			r.fail("not rebuilding %s after %s landed at %s yet: whether a move now would stop a developer run, or how long today's moves have held work back, could not be read, so the landing is kept for the next check: %v", r.Binary, branch, short(tip), err)
+			return
+		}
+		if day.Wait() != runstate.BuildNow {
+			r.say("not rebuilding %s after %s landed at %s yet: %s", r.Binary, branch, short(tip), day.Says())
+			return
+		}
 	}
 	r.build(ctx, branch, tip, built)
 }

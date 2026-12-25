@@ -183,6 +183,132 @@ func BuildMoves(transitions []WatchTransition, queues map[string][]MergeQueuePas
 // most a day of ten landings, each of which deploys a build, may spend on them.
 const BuildMoveBudget = 30 * time.Minute
 
+// What the product allows for a move it would start itself by building a
+// landing, against BuildMoveBudget, as the decision on how often the factory
+// moves onto a new build sets them
+// (docs/decisions/how-often-the-factory-moves-onto-a-new-build.md). They are
+// limits on throughput, held in code rather than settings.
+const (
+	// BuildMoveStoppingNoRun is what a move that stops no developer run is
+	// allowed for: such moves held a few minutes each.
+	BuildMoveStoppingNoRun = 5 * time.Minute
+	// BuildMoveStoppingARun is what a move that stops a developer run is
+	// allowed for: the fifteen minutes a session may wind down, and the
+	// restart. Against the day's thirty it allows about one such move a day.
+	BuildMoveStoppingARun = 20 * time.Minute
+)
+
+// BuildWait is why a landing waiting to be built is not built yet, and empty
+// where it may be built now.
+type BuildWait string
+
+const (
+	// BuildNow is a landing that may be built at once.
+	BuildNow BuildWait = ""
+	// BuildWaitsForNoRun is a landing kept until a check at which no developer
+	// run is counted against a developer slot, because a move now would stop
+	// one and the day has no room left for that.
+	BuildWaitsForNoRun BuildWait = "no-run"
+	// BuildWaitsForTheNextDay is a landing kept until midnight, because the day
+	// has no room left even for a move that stops no run.
+	BuildWaitsForTheNextDay BuildWait = "next-day"
+)
+
+// BuildMoveDay is what decides whether the product may build a landing now:
+// how many developer runs a move now would stop, and how long the day's moves
+// have held work back so far.
+type BuildMoveDay struct {
+	// Counted is the runs counted against the developer slots now, by the rule
+	// every reservation counts by (Store.HoldsDeveloperSlotNow). A run waiting
+	// for the forge's checks, or whose change waits in a merge queue, is not.
+	Counted int
+	// Held is the time the day's moves have held work back, and Midnight when
+	// the day began, in the zone the day was read in (MovesToday).
+	Held     time.Duration
+	Midnight time.Time
+}
+
+// Wait is whether a landing may be built now: at once where no run is counted
+// and the day has room for a move that stops none; where runs are counted,
+// only while the day has room for a move that stops one; and otherwise kept,
+// for a moment with no run counted or for the next day.
+func (d BuildMoveDay) Wait() BuildWait {
+	quietRoom := d.Held+BuildMoveStoppingNoRun <= BuildMoveBudget
+	if d.Counted == 0 && quietRoom {
+		return BuildNow
+	}
+	if d.Counted > 0 && d.Held+BuildMoveStoppingARun <= BuildMoveBudget {
+		return BuildNow
+	}
+	if quietRoom {
+		return BuildWaitsForNoRun
+	}
+	return BuildWaitsForTheNextDay
+}
+
+// Says is the day in a sentence: what Wait came to, and why.
+func (d BuildMoveDay) Says() string {
+	held := fmt.Sprintf("today's moves onto a new build have held work back for %d of %d minutes", int(d.Held/time.Minute), int(BuildMoveBudget/time.Minute))
+	runs := "no developer run is going"
+	if d.Counted == 1 {
+		runs = "1 developer run is going"
+	} else if d.Counted > 1 {
+		runs = fmt.Sprintf("%d developer runs are going", d.Counted)
+	}
+	switch d.Wait() {
+	case BuildWaitsForNoRun:
+		return fmt.Sprintf("it waits for a moment when no developer run is going, because %s and a move that stops one is allowed %d minutes; %s", runs, int(BuildMoveStoppingARun/time.Minute), held)
+	case BuildWaitsForTheNextDay:
+		return fmt.Sprintf("it waits until midnight, because %s and a move is allowed %d minutes even when it stops no run; %s", held, int(BuildMoveStoppingNoRun/time.Minute), runs)
+	}
+	return fmt.Sprintf("it may be built now: %s, and %s", runs, held)
+}
+
+// BuildMoveSources is where BuildMoveDay is read from: the runs in flight, the
+// watch log, and the merge queues' passes. Queues may be nil.
+type BuildMoveSources struct {
+	Runs   *Store
+	Watch  *WatchStore
+	Queues *MergeQueueStore
+}
+
+// Read is the day as it stands at now, the day beginning at midnight in now's
+// zone. The day's held time is MovesToday's, so it is the same total the
+// factory health check says. A merge queue whose passes cannot be read only
+// leaves a move short, as it does there.
+func (s BuildMoveSources) Read(now time.Time) (BuildMoveDay, error) {
+	if s.Runs == nil || s.Watch == nil {
+		return BuildMoveDay{}, fmt.Errorf("the run records or the watch log were not given")
+	}
+	states, err := s.Runs.Incomplete()
+	if err != nil {
+		return BuildMoveDay{}, fmt.Errorf("the runs in flight could not be read: %w", err)
+	}
+	counted := 0
+	for _, holder := range s.Runs.SlotHolders(states, now) {
+		if holder.Counted {
+			counted++
+		}
+	}
+	transitions, err := s.Watch.List()
+	if err != nil {
+		return BuildMoveDay{}, fmt.Errorf("the watch log could not be read: %w", err)
+	}
+	var queues map[string][]MergeQueuePass
+	if s.Queues != nil {
+		if keys, err := s.Queues.Keys(); err == nil {
+			queues = map[string][]MergeQueuePass{}
+			for _, key := range keys {
+				if history, err := s.Queues.PassHistory(key); err == nil {
+					queues[key.TargetBranch] = history
+				}
+			}
+		}
+	}
+	today := MovesToday(transitions, queues, now)
+	return BuildMoveDay{Counted: counted, Held: today.Total, Midnight: today.Midnight}, nil
+}
+
 // BuildMovesToday is the moves onto a new build since midnight in now's zone,
 // each with the part of its held time before midnight left out, and the time
 // they held work back together. A move counts towards the day it restarted in.

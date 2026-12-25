@@ -10,6 +10,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // fakeCheckout answers the Git questions the rebuilder asks about a checkout
@@ -205,5 +206,145 @@ func TestAFailedBuildIsNotRetriedUntilTheBranchMoves(t *testing.T) {
 	}
 	if len(said) == 0 {
 		t.Fatal("a failed build said nothing")
+	}
+}
+
+// fixedDay is a day the rebuilder reads: the runs counted against the slots
+// and the day's held time, as the test sets them.
+func fixedDay(counted *int, held *time.Duration) func(time.Time) (runstate.BuildMoveDay, error) {
+	return func(time.Time) (runstate.BuildMoveDay, error) {
+		return runstate.BuildMoveDay{Counted: *counted, Held: *held}, nil
+	}
+}
+
+// A landing touching the code while no developer run is counted is built at
+// the first check after it lands.
+func TestALandingIsBuiltAtOnceWhenNoRunIsCounted(t *testing.T) {
+	t.Parallel()
+
+	built := "aaaa"
+	checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "internal/cli/product.go\n"}
+	counted, held := 0, 20*time.Minute
+	rebuilder := newRebuilder(t, checkout, &built)
+	rebuilder.Day = fixedDay(&counted, &held)
+	rebuilder.Look(context.Background(), time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC))
+	if len(checkout.builds) != 1 {
+		t.Fatalf("built %d times with no run counted and 20 minutes held, want once", len(checkout.builds))
+	}
+}
+
+// A landing while a run is counted is built at the next check when the day
+// has held nothing, and kept while it has held 12 minutes, until no run is
+// counted.
+func TestALandingWhileARunIsCountedIsBuiltOnlyWhileTheDayHasRoom(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	built := "aaaa"
+	checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "internal/cli/product.go\n"}
+	counted, held := 1, time.Duration(0)
+	rebuilder := newRebuilder(t, checkout, &built)
+	rebuilder.Day = fixedDay(&counted, &held)
+	rebuilder.Look(context.Background(), start)
+	if len(checkout.builds) != 1 {
+		t.Fatalf("built %d times with a run counted and nothing held today, want once", len(checkout.builds))
+	}
+
+	built, checkout.tip, held = "bbbb", "cccc", 12*time.Minute
+	rebuilder.Look(context.Background(), start.Add(time.Minute))
+	rebuilder.Look(context.Background(), start.Add(2*time.Minute))
+	if len(checkout.builds) != 1 {
+		t.Fatalf("built %d times with a run counted and 12 minutes held, want the landing kept", len(checkout.builds))
+	}
+	if standing, failed := rebuilder.Standing(); failed || !strings.Contains(standing, "no developer run is going") {
+		t.Errorf("standing = %q (failed %v), want it to say the landing waits for no run to be going", standing, failed)
+	}
+
+	counted = 0
+	rebuilder.Look(context.Background(), start.Add(3*time.Minute))
+	if len(checkout.builds) != 2 {
+		t.Fatalf("built %d times once no run was counted, want the kept landing built", len(checkout.builds))
+	}
+}
+
+// A landing kept at 23:50 in the operator's local time, the day's moves
+// having held 15 minutes, is built after midnight, when a new day has held
+// nothing. The day is read as the health check reads it.
+func TestALandingKeptLateInTheDayIsBuiltAfterMidnight(t *testing.T) {
+	t.Parallel()
+
+	pst := time.FixedZone("PST", -8*60*60)
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 12, day, hour, minute, 0, 0, pst) }
+	transitions := []runstate.WatchTransition{
+		{SessionID: "watch-one", State: runstate.WatchWatching, At: at(25, 9, 0), Build: "aaa"},
+		{SessionID: "watch-one", State: runstate.WatchStopped, At: at(25, 10, 15), Build: "aaa", Restarting: true,
+			Draining: &runstate.WatchDrain{Since: at(25, 9, 50), BoundSeconds: 900, Until: at(25, 10, 5), PausedSince: at(25, 10, 0)}},
+		{SessionID: "watch-two", State: runstate.WatchWatching, At: at(25, 10, 15), Build: "bbb"},
+	}
+	built := "aaaa"
+	checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "internal/cli/product.go\n"}
+	rebuilder := newRebuilder(t, checkout, &built)
+	rebuilder.Day = func(now time.Time) (runstate.BuildMoveDay, error) {
+		today := runstate.MovesToday(transitions, nil, now.In(pst))
+		return runstate.BuildMoveDay{Counted: 1, Held: today.Total, Midnight: today.Midnight}, nil
+	}
+	rebuilder.Look(context.Background(), at(25, 23, 50))
+	rebuilder.Look(context.Background(), at(25, 23, 59))
+	if len(checkout.builds) != 0 {
+		t.Fatalf("built %d times at 23:50 with a run counted and 15 minutes held, want the landing kept", len(checkout.builds))
+	}
+	rebuilder.Look(context.Background(), at(26, 0, 0).Add(30*time.Second))
+	if len(checkout.builds) != 1 {
+		t.Fatalf("built %d times after midnight, want the kept landing built once", len(checkout.builds))
+	}
+}
+
+// Landings that arrive while one is kept join it: the build, when the day
+// allows it, is one build of the branch as it stands then.
+func TestLandingsKeptTogetherAreOneBuild(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	built := "aaaa"
+	checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "internal/cli/product.go\n"}
+	counted, held := 2, 12*time.Minute
+	rebuilder := newRebuilder(t, checkout, &built)
+	rebuilder.Day = fixedDay(&counted, &held)
+	for index, tip := range []string{"bbbb", "cccc", "dddd"} {
+		checkout.tip = tip
+		rebuilder.Look(context.Background(), start.Add(time.Duration(index)*time.Minute))
+	}
+	if len(checkout.builds) != 0 {
+		t.Fatalf("built %d times while the landings were kept, want none", len(checkout.builds))
+	}
+	counted = 0
+	rebuilder.Look(context.Background(), start.Add(5*time.Minute))
+	built = "dddd"
+	rebuilder.Look(context.Background(), start.Add(6*time.Minute))
+	if len(checkout.builds) != 1 {
+		t.Fatalf("built %d times over three kept landings, want one build", len(checkout.builds))
+	}
+	if standing, _ := rebuilder.Standing(); !strings.Contains(standing, "dddd") {
+		t.Errorf("standing = %q, want the build of the newest landing, dddd", standing)
+	}
+}
+
+// A day that cannot be read keeps the landing rather than building into runs
+// a move might stop, and says so as a failed look.
+func TestALandingIsKeptWhenTheDayCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	built := "aaaa"
+	checkout := &fakeCheckout{branch: "main", tip: "bbbb", changed: "internal/cli/product.go\n"}
+	rebuilder := newRebuilder(t, checkout, &built)
+	rebuilder.Day = func(time.Time) (runstate.BuildMoveDay, error) {
+		return runstate.BuildMoveDay{}, os.ErrPermission
+	}
+	rebuilder.Look(context.Background(), time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC))
+	if len(checkout.builds) != 0 {
+		t.Fatal("built with the day unreadable")
+	}
+	if _, failed := rebuilder.Standing(); !failed {
+		t.Error("an unreadable day was not said as a failed look")
 	}
 }
