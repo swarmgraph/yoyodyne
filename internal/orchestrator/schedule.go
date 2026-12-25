@@ -1927,7 +1927,10 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// publications is the document landing runs those firings have going, which
 	// a restart waits for rather than stops; see passPublications.
 	publications := &passPublications{}
-	firings := newRecurringFirings(withPassPublications(session.passingBeside(ctx), publications))
+	// passesMove tells those firings when a move onto a new build falls due, so
+	// each starts no further turn from then; see passMove.
+	passesMove := &passMove{}
+	firings := newRecurringFirings(withPassMove(withPassPublications(session.passingBeside(ctx), publications), passesMove))
 	firings.taken = s.besideTurns
 	defer firings.cancel(nil)
 	// queuePasses is the merge queue passes in flight, one per queue, worked
@@ -2764,6 +2767,9 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 		// for the checks already running always ends; those run to their own
 		// end or limit and are never cut off (queueCheckStages).
 		queuePasses.checks.moveDue()
+		// A recurring pass ends once the turn it is in has given its account,
+		// rather than taking more turns until the bound stops it part-way.
+		passesMove.begin()
 		schedule.Drain = &ScheduleDrain{Since: drain.since, Bound: drain.limit}
 		session.draining(drain.record(running))
 		session.note(drain.found(running), running)

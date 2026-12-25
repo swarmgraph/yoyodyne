@@ -721,6 +721,72 @@ func TestAPassStoppedForARestartIsTriedAgainRatherThanFailed(t *testing.T) {
 	}
 }
 
+// A pass whose session begins waiting to restart onto a new build while a turn
+// is under way takes no further turn. It ends as soon as that turn has given its
+// account, which is a pass that ended rather than one the restart stopped: its
+// account is kept as partial, it is not one of the passes that did not finish,
+// and its task is settled rather than owed. Taking more turns is what ran passes
+// past the restart's bound until the restart stopped every one part-way, so a
+// role whose passes take longer than the time between builds never completed
+// one. The next firing, on the new build, starts and completes as usual.
+func TestAPassTakesNoFurtherTurnOnceARestartOntoANewBuildIsDue(t *testing.T) {
+	t.Parallel()
+
+	store := sweepStore(t)
+	move := &passMove{}
+	ctx := withPassMove(context.Background(), move)
+	role := &wokenRole{answers: []scriptedTurn{
+		{result: &sweep.Result{Status: sweep.StatusMore, Summary: "one finding", Findings: []sweep.Finding{{Issue: "an import", Disposition: sweep.DispositionLeft, Detail: "in the lane report"}}}, during: move.begin},
+		{result: complete("a second turn nobody should have asked for")},
+	}}
+	trigger := Trigger{Tasks: hourlyTask("sweep"), Claims: store, Reports: store, Roles: role, Clock: recurringClock{}}
+
+	fired, err := trigger.Fire(ctx)
+	if err != nil || len(fired.Fired) != 1 {
+		t.Fatalf("Fire() = %+v, %v", fired, err)
+	}
+	if len(role.messages) != 1 {
+		t.Fatalf("messages = %q, want the pass to take no turn after the move fell due", role.messages)
+	}
+	if !fired.Fired[0].Truncated {
+		t.Errorf("fired = %+v, want a partial pass", fired.Fired[0])
+	}
+	recorded, _, err := store.List()
+	if err != nil || len(recorded) != 1 {
+		t.Fatalf("List() = %+v, %v", recorded, err)
+	}
+	pass := recorded[0]
+	if pass.Failed || pass.StoppedForRestart || pass.Unfinished() || runstate.PassFailed(pass) {
+		t.Fatalf("recorded = %+v, want a pass that ended, neither failed nor stopped for the restart", pass)
+	}
+	if pass.Result == nil || pass.Result.Summary != "one finding" || pass.Result.Status != sweep.StatusMore || pass.Turns != 1 {
+		t.Fatalf("recorded = %+v, want the first turn's account kept as partial", pass)
+	}
+	if !strings.Contains(pass.Problem, "ended after turn 1 without starting another, because the watch session is waiting to restart onto a newly deployed build") {
+		t.Errorf("problem = %q, want it to say the pass ended for the restart", pass.Problem)
+	}
+	claim, found, err := store.Find("a-sweep")
+	if err != nil || !found || claim.Owed || !claim.Settled() {
+		t.Fatalf("claim = %+v, %v, %v; want the task settled, not owed again", claim, found, err)
+	}
+
+	// The session on the new build carries no move, so its next due pass takes
+	// every turn it needs and completes.
+	role.answers, role.messages = []scriptedTurn{
+		{result: &sweep.Result{Status: sweep.StatusMore, Summary: "carried on"}},
+		{result: complete("looked again")},
+	}, nil
+	trigger.Clock = &movingRecurringClock{now: recurringNow.Add(2 * time.Hour)}
+	fired, err = trigger.Fire(context.Background())
+	if err != nil || len(fired.Fired) != 1 || len(role.messages) != 2 {
+		t.Fatalf("Fire() = %+v, %v, messages %d; want the next pass to take both its turns", fired, err, len(role.messages))
+	}
+	recorded, _, _ = store.List()
+	if next := recorded[len(recorded)-1]; next.Unfinished() || next.Result == nil || next.Result.Status != sweep.StatusComplete {
+		t.Fatalf("recorded = %+v, want the next pass complete", next)
+	}
+}
+
 // Every follow-up is told the whole of what the first turn was told about its
 // block: an instance its audits, and a pass handed waiting work its "left".
 func TestTheClosingContractCarriesWhatTheFirstTurnWasTold(t *testing.T) {

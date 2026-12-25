@@ -49,6 +49,10 @@ starts no new pass, since a pass begun then would only hold the restart; the
 session that comes back takes it. Nor does it start a pass with the bound less
 than one poll away, or past the bound, which is the test a pull into a free
 seat meets: a pass begun then would only be cut off part-way by the restart.
+A pass already taking its turns when the move falls due finishes the turn it is
+in and takes no other: it ends with the account it has, recorded as partial,
+and the next firing does the rest, so the restart waits for one turn rather
+than for the whole pass, and the pass counts as completed rather than stopped.
 The one exception is the same as for a free seat: past the bound, while the
 restart waits on a promotion, a document landing run or a merge queue
 candidate's check, which nothing started then can make longer, passes go on
