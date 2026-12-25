@@ -40,8 +40,10 @@ run, something runs a post-mortem on it.
   window, a lost integration race, and so on.
 - File one report per cause at warning severity. Give the count, the runs, and
   which one was at fault: the bound, the work, or the environment. Name the
-  remedy. A cause that repeats across passes is one report with an updated
-  count, not a new report each time.
+  remedy. Each stop cause gets one report, filed the first time you see it,
+  and that report is never edited afterwards. When the cause comes back on a
+  later pass, file nothing new for it: your digest for that pass carries the
+  cause's running count against the report it names.
 - Admit the remedy in your lane when it is factory-flow work. Put it in your
   digest for the Lead Product Manager otherwise.
 
