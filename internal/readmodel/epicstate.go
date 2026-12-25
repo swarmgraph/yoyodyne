@@ -1010,7 +1010,10 @@ func (s *epicStandings) childrenDoneAt(epic epicscope.Epic, entry epicprogress.E
 
 // questionOpenAt reports a question between roles that names an item and was
 // waiting for its answer at a moment, or a directive that names it and was not
-// settled then. An answered question held nothing, as in questions.
+// settled then. For an epic the operator ended, this counts only a question
+// still waiting for its answer at that moment, by choice: one whose round had
+// come back is not counted, unlike in questions, which reads where an open epic
+// stands now.
 func (s *epicStandings) questionOpenAt(id string, at time.Time) bool {
 	open := func(since time.Time, settled ...*time.Time) bool {
 		return !since.After(at) && !slices.ContainsFunc(settled, func(end *time.Time) bool { return end != nil && !end.After(at) })
