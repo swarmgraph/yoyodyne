@@ -1752,8 +1752,8 @@ type ScheduleDrain struct {
 	ChecksWaited []string `json:"checks_waited,omitempty"`
 	// ChecksCut names the work items whose runs were being waited on for a
 	// running check past the bound and were stopped part-way through it instead,
-	// because another developer slot was sitting empty with work for it
-	// (cutCheckWaits). Each is in Stopped too; the check runs again from its
+	// because another developer slot was held by a run stopped for the restart,
+	// which only the new build can continue (cutCheckWaits). Each is in Stopped too; the check runs again from its
 	// start on the new build, and the checks it had passed keep their results.
 	ChecksCut []string `json:"checks_cut,omitempty"`
 	// Unreported names the work items whose runs the bound stopped and which had
@@ -3531,17 +3531,14 @@ pulling:
 		// a carried-out decision took before the queue was read.
 		freeAtPoll, filledByCarryOut := max(free, 0), 0
 
-		// Past the drain bound, waiting for a running check keeps every other
-		// developer slot empty until the check ends, because nothing new is started
-		// past the bound and the session that would fill them is the one the
-		// restart brings up. So where a slot is sitting empty with work for it, the
-		// wait is given up: the runs it was for are stopped part-way through their
+		// Past the drain bound, a free slot is filled while a running check is
+		// waited for (redeployDrain.declinesDeveloperStarts), but a slot still
+		// held by a run stopped for this restart can only be continued by the
+		// session the restart brings up. So where such a slot sits idle, the wait
+		// is given up: the runs it was for are stopped part-way through their
 		// check, and the restart follows at the next look (idleBesideCheckWaits).
 		if drain.boundReached {
-			keptDue := func() bool {
-				return s.keptWorkWaiting(ctx, pull, occupied, mine, refusedContinuations, free, len(schedule.Started))
-			}
-			if idle := s.idleBesideCheckWaits(ctx, &drain, pull, occupied, gone, mine, hosted, free, held || paused, claimed, claimedRead, keptDue); idle > 0 {
+			if idle := s.idleBesideCheckWaits(&drain, occupied, gone, mine, hosted); idle > 0 {
 				if runs := s.cutCheckWaits(&schedule, &drain, hosted, mine); len(runs) > 0 {
 					session.draining(drain.record(running))
 					session.note(cutCheckWaitsSays(idle, runs), running)
@@ -4348,13 +4345,12 @@ pulling:
 		// with two exceptions it says out loud. A pull made with the bound closer
 		// than one poll away would start a run only to stop it, so the seat is
 		// left for the session that comes back; and past the bound, while a run
-		// finishing a running check, recording a finished check stage, or still
-		// being stopped is waited out, a run started now would be stopped at the
-		// next look. A seat that sat empty with work for it past the bound would
-		// already have ended the wait on a running check (idleBesideCheckWaits),
-		// and while a promotion or a document landing is waited out the seats are
-		// pulled into as before (declinesDeveloperStarts), so neither leaves a seat
-		// empty for longer than a poll. Skipped rather than found empty, and said as skipped,
+		// recording a finished check stage or still being stopped is waited out,
+		// a run started now would be stopped at the next look. While a promotion,
+		// a document landing, or a check running in a merge queue candidate or in
+		// one of the session's own runs is waited out, the seats are pulled into
+		// as before (declinesDeveloperStarts): the restart cannot come before it
+		// ends, and a run started then is paused with the others once it has. Skipped rather than found empty, and said as skipped,
 		// because the two are otherwise the same silence — and marked on the
 		// drain as well as said, so the read model names the poll as the session
 		// restarting rather than as an idle session over a queue with work in it.
@@ -5195,7 +5191,7 @@ func stopping(schedule Schedule) string {
 				len(schedule.Drain.ChecksWaited), strings.Join(schedule.Drain.ChecksWaited, ", "))
 		}
 		if len(schedule.Drain.ChecksCut) > 0 {
-			said += fmt.Sprintf("; the check running in %d run(s) was stopped part-way rather than waited for, because a developer slot was sitting empty with work for it, so that check runs again from its start on the new build: %s",
+			said += fmt.Sprintf("; the check running in %d run(s) was stopped part-way rather than waited for, because a developer slot was held by a run stopped for the restart, so that check runs again from its start on the new build: %s",
 				len(schedule.Drain.ChecksCut), strings.Join(schedule.Drain.ChecksCut, ", "))
 		}
 		if len(schedule.Drain.Landings) > 0 {
@@ -8493,9 +8489,9 @@ func (d redeployDrain) deadline() time.Time { return d.since.Add(d.limit) }
 
 // redeployCheckWaitCeiling is how long past the drain bound a session waits for
 // checks already running in its runs before it stops them too and restarts.
-// Without it the wait runs to each check's own limit, which can be an hour;
-// nothing is pulled once the bound has run out, so every developer slot the
-// drain emptied stays empty for all of it. A check stopped here runs again on
+// Without it the wait runs to each check's own limit, which can be an hour,
+// and the scheduler stays on the old build for all of it, filling its free
+// developer slots meanwhile (declinesDeveloperStarts). A check stopped here runs again on
 // the new build, which costs the machine that check's time; ten minutes is
 // long enough for a check that is nearly done to finish and short enough that
 // the scheduler is on a landed build within the drain bound and this of
@@ -8641,12 +8637,15 @@ func (d redeployDrain) declinesStarts(poll time.Duration, now time.Time) (time.D
 // meanwhile is a slot idle with work waiting. A run started then is at its
 // developer attempt, which the session leaves going until nothing of that
 // kind is left and then stops for the session that comes back to continue
-// (stopHosted). The same holds while the restart waits for a merge queue
-// candidate's check (waitingOnQueue): the runs started then are left working
-// beside the session's others until that check ends, and are stopped with
-// them for the restart.
+// (stopHosted). The same holds while the restart waits for a running check,
+// a merge queue candidate's (waitingOnQueue) or one inside one of the
+// session's own runs (waitForRunningCheck), which can last up to
+// redeployCheckWaitCeiling past the bound: the restart cannot come before that
+// check ends, so a run started then is left working beside the session's
+// others until it does, and is then stopped with them for the restart,
+// keeping its work for the session that comes back.
 func (d redeployDrain) declinesDeveloperStarts(poll time.Duration, now time.Time) (time.Duration, bool) {
-	if d.boundReached && (d.unstoppable > 0 || d.waitingOnQueue()) {
+	if d.boundReached && (d.unstoppable > 0 || len(d.checkWaits) > 0) {
 		return 0, false
 	}
 	return d.declinesStarts(poll, now)
@@ -8659,12 +8658,18 @@ func (d redeployDrain) declinesDeveloperStarts(poll time.Duration, now time.Time
 // restart and have to be taken again on the new build. Past the bound it
 // declines nothing while the restart waits on a promotion, a document landing
 // or a merge queue candidate's check, because the restart is not coming at the
-// next look whatever is started.
+// next look whatever is started. Unlike a developer start, it is still
+// declined while only a check inside one of the session's own runs is waited
+// for: a pass started then would be cut off when that check ends, while a run
+// started then is paused with its work kept.
 func (d redeployDrain) declinesPasses(poll time.Duration, now time.Time) (time.Duration, bool) {
 	if !d.active {
 		return 0, false
 	}
-	return d.declinesDeveloperStarts(poll, now)
+	if d.boundReached && (d.unstoppable > 0 || d.waitingOnQueue()) {
+		return 0, false
+	}
+	return d.declinesStarts(poll, now)
 }
 
 // stopPassesForRestart stops every recurring pass a session restarting past its
@@ -9108,10 +9113,10 @@ func unworkedSays(unworked []string) string {
 }
 
 // cutCheckWaitsSays is the line a session writes when it gives up waiting on
-// checks running in its runs because a developer slot sat empty with work for
-// it.
+// checks running in its runs because a developer slot held by a run stopped
+// for the restart sat idle.
 func cutCheckWaitsSays(idle int, runs []string) string {
-	return fmt.Sprintf("the watch session is past its drain bound with %s sitting empty with work for it, so it stopped waiting for running checks and stopped %s part-way through its check (%s), which runs that check again from its start and keeps the results of the checks it had passed; it restarts into the new build at its next look, unless a merge queue check is still running, which is always let finish, and the session that comes back fills the empty slot",
+	return fmt.Sprintf("the watch session is past its drain bound with %s held by a run stopped for the restart, which only the new build can continue, so it stopped waiting for running checks and stopped %s part-way through its check (%s), which runs that check again from its start and keeps the results of the checks it had passed; it restarts into the new build at its next look, unless a merge queue check is still running, which is always let finish, and the session that comes back continues the stopped runs",
 		plural(idle, "developer slot", "developer slots"), plural(len(runs), "run", "runs"), strings.Join(runs, ", "))
 }
 
@@ -9167,36 +9172,31 @@ func (s Scheduler) waitForRunningCheck(state runstate.State, index int, landings
 	return runstate.WatchCheckWait{RunID: state.RunID, WorkItemID: state.WorkItemID, Check: check, Until: until}, true
 }
 
-// idleBesideCheckWaits is how many developer slots are sitting empty with work
-// for them while the session, past its drain bound, waits for a check running
-// in a run it hosts. It is nothing where no such wait is going on, and nothing
-// where giving the wait up would not let the restart follow at the next look.
+// idleBesideCheckWaits is how many developer slots are sitting empty while the
+// session, past its drain bound, waits for a check running in a run it hosts,
+// in a way the old build cannot fill. It is nothing where no such wait is going
+// on, and nothing where giving the wait up would not let the restart follow at
+// the next look.
 //
-// Two kinds of slot count. One is a free slot while work waits for it and
-// nothing — the intake hold or the operator's pause — stops it being started:
-// ready work in the queue, or work on a change a run already wrote, which is a
-// decided re-run or repair or a paused run due to be continued
-// (keptWorkWaiting). A free slot with nothing waiting for it is not kept empty
-// by the wait, so it does not count. The other is a slot still held by a run stopped for
-// this restart, by this session or one before it, and no longer live here:
-// nothing runs in it, and only the session the restart brings up can continue
-// it, so it is as idle as a free one.
+// The slot that counts is one still held by a run stopped for this restart, by
+// this session or one before it, and no longer live here: nothing runs in it,
+// and only the session the restart brings up can continue it. The wait on a
+// check exists so the check is not run again on the new build, which saves at
+// most that check's run time, and a check's limit can be most of an hour; that
+// trade is the wrong way round while such a slot stands idle, so the wait is
+// given up and the new build continues the stopped run.
 //
-// The wait on a check exists so the check is not run again on the new build,
-// which saves at most that check's run time; a check's limit can be most of an
-// hour, and past the bound nothing new is started while it runs, so no other
-// slot can be filled. That trade is the wrong way round whenever a slot is
-// empty with work for it, so the wait is given up and the new build fills the
-// slot.
+// A free slot does not count. The old build fills it while the check runs
+// (redeployDrain.declinesDeveloperStarts), and the run started into it is left
+// working until the check ends and then paused with the others, so the wait
+// keeps no free slot empty and giving it up would only start the check over.
 //
 // Giving the wait up gains nothing while the restart is held by something else
 // too: a promotion or a document landing still going, which is never stopped
-// part-way, or a hosted run not yet at a phase it can be stopped at. In that
-// case the check is left to finish, and a free slot is filled meanwhile by the
-// old build (redeployDrain.declinesDeveloperStarts) rather than by cutting it.
-// The same is true while a merge queue candidate's check is waited for: the
-// move never cuts that check off, and the old build fills free seats meanwhile.
-func (s Scheduler) idleBesideCheckWaits(ctx context.Context, drain *redeployDrain, pull Pull, occupied map[string]runstate.State, gone map[string]bool, mine map[string]int, hosted map[int]context.CancelCauseFunc, free int, closed bool, claimed []beads.WorkItem, claimedRead bool, keptDue func() bool) int {
+// part-way, a merge queue candidate's check, which the move never cuts off, or
+// a hosted run not yet at a phase it can be stopped at. In those cases the
+// check is left to finish.
+func (s Scheduler) idleBesideCheckWaits(drain *redeployDrain, occupied map[string]runstate.State, gone map[string]bool, mine map[string]int, hosted map[int]context.CancelCauseFunc) int {
 	if len(drain.checkWaits) == 0 || drain.unstoppable > 0 || drain.waitingOnQueue() {
 		return 0
 	}
@@ -9215,58 +9215,7 @@ func (s Scheduler) idleBesideCheckWaits(ctx context.Context, drain *redeployDrai
 		}
 		idle++
 	}
-	if free > 0 && !closed {
-		// A queue that cannot be read is not evidence of work waiting, so the
-		// wait goes on and the next look asks again. An entry already in flight
-		// is not work for a free slot, whatever the queue says of it.
-		waiting := false
-		if read, err := pull.queue(ctx, claimed, claimedRead); err == nil {
-			for _, entry := range read.queue.Entries {
-				if _, inFlight := occupied[entry.ID]; entry.Ready && !inFlight {
-					waiting = true
-					break
-				}
-			}
-		}
-		// Work on a change a run already wrote is work for the slot too, and
-		// the work a freed slot takes first: a decided re-run or repair, or a
-		// paused run due to be continued. None of it is in the queue, because
-		// its item is claimed or its run is in flight.
-		if !waiting && keptDue != nil {
-			waiting = keptDue()
-		}
-		if waiting {
-			idle += free
-		}
-	}
 	return idle
-}
-
-// keptWorkWaiting reports work on a change a run already wrote waiting for a
-// free developer slot: a decision the development manager made about an item
-// with no run going, or a paused run due to be continued now (nextContinuations,
-// read exactly as the pull reads it). A continuation that already holds a slot
-// needs no free one, so it does not count.
-func (s Scheduler) keptWorkWaiting(ctx context.Context, pull Pull, occupied map[string]runstate.State, mine map[string]int, refused map[string]refusedContinuation, free, started int) bool {
-	if pull.CarryOut != nil {
-		if outstanding, err := pull.CarryOut.Outstanding(); err == nil {
-			for _, task := range outstanding {
-				if _, inFlight := occupied[task.WorkItemID]; !inFlight {
-					return true
-				}
-			}
-		}
-	}
-	continuations, err := s.nextContinuations(ctx, pull, occupied, mine, refused, free, started, func(string, string) {})
-	if err != nil {
-		return false
-	}
-	for _, continuation := range continuations {
-		if !continuation.holdsOne {
-			return true
-		}
-	}
-	return false
 }
 
 // cutCheckWaits gives up every wait on a check running in a hosted run past
@@ -10612,7 +10561,7 @@ func (s Schedule) Render() string {
 				len(s.Drain.ChecksWaited), strings.Join(s.Drain.ChecksWaited, ", "))
 		}
 		if len(s.Drain.ChecksCut) > 0 {
-			fmt.Fprintf(&rendered, "the check running in %d run(s) was stopped part-way rather than waited for, because a developer slot was sitting empty with work for it: %s\n",
+			fmt.Fprintf(&rendered, "the check running in %d run(s) was stopped part-way rather than waited for, because a developer slot was held by a run stopped for the restart: %s\n",
 				len(s.Drain.ChecksCut), strings.Join(s.Drain.ChecksCut, ", "))
 		}
 		if s.Drain.BoundReached && len(s.Drain.Landings) > 0 {

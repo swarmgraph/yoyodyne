@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -49,13 +50,13 @@ func (r *restartCheckRun) stoppedWith() *RedeployDrain {
 }
 
 // A build move past its wait limit, with one developer slot free and work
-// ready for it, does not keep that slot empty while a check runs in another
-// slot: the session stops waiting for the check, stops that run part-way
-// through it for the session that comes back, and restarts at once, so the
-// new build fills the free slot. Before this the session waited out the
-// check's own limit with the slot empty, which on October 31 was 14:46 to
-// 15:02 PDT with 231 items ready.
-func TestARestartPastItsBoundStopsWaitingForACheckWhileAFreeSlotHasReadyWork(t *testing.T) {
+// ready for it while a check runs inside one of the session's own runs, fills
+// that slot rather than leaving it empty for up to ten minutes: the old build
+// starts the ready item, leaves it working until the check ends, and then
+// pauses it with the others for the restart, keeping its work. The check is
+// let finish rather than cut short, no run is ended, and the session that
+// comes back continues the run started meanwhile.
+func TestARestartPastItsBoundFillsAFreeSlotWhileACheckInOneOfItsRunsFinishes(t *testing.T) {
 	t.Parallel()
 
 	const checking, next = "yoyodyne-racing", "yoyodyne-next"
@@ -69,40 +70,79 @@ func TestARestartPastItsBoundStopsWaitingForACheckWhileAFreeSlotHasReadyWork(t *
 	deployment := &deployedOver{}
 	sessions := &recordedSessions{}
 	began := harness.clock()
-	run := &restartCheckRun{began: began, running: make(chan struct{}, 1)}
+	launched := began
+	running := make(chan context.Context, 1)
+	finish := make(chan struct{})
+	filled := &hostedDeveloperRun{signal: make(chan struct{}, 1)}
 	var stage atomic.Int32
-	var pullsPast atomic.Int32
-	var readyAt time.Time
+	var checkEnded, filledStoppedEarly atomic.Bool
+	var secondSession atomic.Bool
+	var checkRun context.Context
 	harness.onPull = func(h *scheduleHarness, pulls int) {
-		if pulls == 0 {
+		if pulls == 0 || secondSession.Load() {
 			return
 		}
 		switch stage.Load() {
 		case 0:
-			<-run.running
+			checkRun = <-running
 			stage.Store(1)
 		case 1:
 			h.mu.Lock()
 			h.now = began.Add(h.drainLimit)
 			h.mu.Unlock()
 			if _, said := waitedOnCheck(sessions); said {
-				// While the free slot has nothing ready, the check is let run.
-				if pullsPast.Add(1) < 4 {
-					return
-				}
-				if stopped := run.stoppedWith(); stopped != nil {
-					t.Errorf("the check was stopped with %+v before the free slot had work", stopped)
-				}
 				h.mu.Lock()
 				h.ReadyItems[next] = true
-				readyAt = h.now
 				h.mu.Unlock()
 				stage.Store(2)
 			}
+		case 2:
+			select {
+			case <-filled.signal:
+			default:
+				return
+			}
+			if checkRun.Err() != nil {
+				t.Errorf("the running check was stopped while the free slot was filled: %v", context.Cause(checkRun))
+			}
+			// The check ends a few minutes past the bound, inside the ceiling.
+			h.mu.Lock()
+			h.now = began.Add(h.drainLimit + 3*time.Minute)
+			h.mu.Unlock()
+			checkEnded.Store(true)
+			stage.Store(3)
+			close(finish)
 		}
 	}
 	harness.hostedRun = func(ctx context.Context, h *scheduleHarness, id string) (Outcome, error) {
-		return run.run(ctx, h, id, deployment)
+		if secondSession.Load() {
+			return h.complete(id), nil
+		}
+		if id == next {
+			outcome, err := filled.run(ctx, h, id)
+			if !checkEnded.Load() {
+				filledStoppedEarly.Store(true)
+			}
+			return outcome, err
+		}
+		h.mu.Lock()
+		state := h.inFlight[id]
+		state.Phase = runstate.PhaseChecking
+		state.CheckStage = &runstate.CheckStage{StartedAt: began, BoundSeconds: int64((5 * time.Hour) / time.Second), Command: "make race", CheckLimitSeconds: int64((45 * time.Minute) / time.Second), CheckStartedAt: &launched}
+		h.inFlight[id] = state
+		h.mu.Unlock()
+		deployment.deploy()
+		running <- ctx
+		select {
+		case <-finish:
+		case <-ctx.Done():
+			return pausedAtChecks(ctx, id)
+		}
+		if !yieldBetweenChecks(ctx) {
+			t.Error("the run was not asked to stop before its next check")
+			return h.complete(id), nil
+		}
+		return pausedAtChecks(ctx, id)
 	}
 
 	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-drain", Deployment: deployment}
@@ -111,43 +151,60 @@ func TestARestartPastItsBoundStopsWaitingForACheckWhileAFreeSlotHasReadyWork(t *
 		t.Fatalf("Schedule() error = %v", err)
 	}
 	if schedule.Stopped != ScheduleRedeployed || !sessions.restarted() {
-		t.Fatalf("stopped = %q, want the session restarted: %s", schedule.Stopped, schedule.Render())
+		t.Fatalf("stopped = %q at stage %d, want the session restarted: %s", schedule.Stopped, stage.Load(), schedule.Render())
 	}
-	if stage.Load() != 2 {
-		t.Fatalf("the session restarted before the free slot had ready work (stage %d)", stage.Load())
+	if order := harness.pullOrder(); !slices.Equal(order, []string{checking, next}) {
+		t.Fatalf("started = %v, want the ready item started into the free slot by the old build", order)
 	}
-	// The restart is the next look after the slot had work: within the wait
-	// limit and one poll of the move beginning, and nowhere near the check's
-	// own 45-minute limit.
-	if waited := harness.clock().Sub(readyAt); waited > time.Minute {
-		t.Fatalf("the session restarted %s after work was ready for the free slot, want within one poll", waited)
+	if filledStoppedEarly.Load() {
+		t.Fatal("the run started into the free slot was stopped before the check it was waiting beside had ended")
 	}
-	if elapsed := harness.clock().Sub(began); elapsed > harness.drainLimit+time.Minute {
-		t.Fatalf("the session restarted %s after the move began, want within its %s limit and one poll", elapsed, harness.drainLimit)
+	if got := schedule.Drain.ChecksCut; len(got) != 0 {
+		t.Fatalf("checks cut = %v, want none: the free slot was filled, so the check was let finish", got)
 	}
-	if got := schedule.Drain.ChecksCut; !slices.Equal(got, []string{checking}) {
-		t.Fatalf("checks cut = %v, want the run whose check kept the slot empty", got)
+	if got := schedule.Drain.ChecksWaited; !slices.Equal(got, []string{checking}) {
+		t.Fatalf("checks waited = %v, want the check let finish", got)
 	}
-	if len(schedule.Drain.ChecksWaited) != 0 {
-		t.Fatalf("checks waited = %v, want none once the wait was given up", schedule.Drain.ChecksWaited)
+	if !slices.Contains(schedule.Drain.Stopped, next) {
+		t.Fatalf("drain stopped = %v, want the run started meanwhile paused for the session that comes back", schedule.Drain.Stopped)
 	}
-	if !slices.Contains(schedule.Drain.Stopped, checking) {
-		t.Fatalf("drain stopped = %v, want the checking run stopped for the session that comes back", schedule.Drain.Stopped)
+	cause, ended := filled.endedWith()
+	var drained RedeployDrain
+	if !ended || !errors.As(cause, &drained) {
+		t.Fatalf("the run started into the free slot ended with %v, want it paused for the move, not cancelled", cause)
 	}
-	// The old build starts nothing past its bound: the free slot is left to the
-	// session the restart brings up.
-	if order := harness.pullOrder(); !slices.Equal(order, []string{checking}) {
-		t.Fatalf("started = %v, want only the checking run started by the old build", order)
+	for _, started := range schedule.Started {
+		if started.Outcome.Status != runstate.StatusRunning || !started.Outcome.Paused || started.Outcome.RedeployStop == nil {
+			t.Fatalf("%s = %#v, want every run paused with its work kept, none ended", started.WorkItemID, started.Outcome)
+		}
 	}
-	stopped := run.stoppedWith()
-	if stopped == nil || stopped.WaitedFor != "" {
-		t.Fatalf("the run was stopped with %+v, want a stop cutting its check short rather than one that waited for it", stopped)
+	harness.mu.Lock()
+	left := harness.inFlight[next]
+	harness.mu.Unlock()
+	if left.Status != runstate.StatusRunning || left.RedeployStop == nil || left.RedeployStop.Phase != runstate.PhaseDeveloping || left.ProviderSessionID == "" {
+		t.Fatalf("%s left as %#v, want it in flight carrying its stop at the developer attempt and its developer session", next, left)
 	}
-	if started := schedule.Started[0]; started.Outcome.RedeployStop == nil || started.Outcome.RedeployStop.Phase != runstate.PhaseChecking {
-		t.Fatalf("started = %#v, want the run stopped at its checks for the session that comes back", started)
+
+	// The session that comes back, on the build deployed over the last one,
+	// continues both runs rather than starting either afresh.
+	secondSession.Store(true)
+	harness.mu.Lock()
+	harness.order = nil
+	harness.onSleep = func(*scheduleHarness, int) bool { return false }
+	harness.mu.Unlock()
+	second := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Now: harness.clock, SessionID: "watch-after"}
+	after, err := scheduleWithin(second, time.Minute)
+	if err != nil {
+		t.Fatalf("second Schedule() error = %v", err)
 	}
-	if reason := sessions.said(runstate.WatchStopped); !strings.Contains(reason, "stopped part-way") || !strings.Contains(reason, checking) {
-		t.Fatalf("stopped reason = %q, want the cut check named", reason)
+	readopted := map[string]bool{}
+	for _, started := range after.Started {
+		if started.Readopted != "" {
+			readopted[started.WorkItemID] = true
+		}
+	}
+	if !readopted[next] || !readopted[checking] {
+		t.Fatalf("started = %#v, want both paused runs continued by the session that comes back", after.Started)
 	}
 }
 
@@ -165,7 +222,7 @@ func TestAWaitOnACheckCountsASlotHeldByARunAnEarlierSessionStopped(t *testing.T)
 	waiting := []runstate.WatchCheckWait{{RunID: "run-racing", WorkItemID: "yoyodyne-racing", Check: "make race"}}
 	ask := func(drain redeployDrain, occupied map[string]runstate.State, hosted map[int]context.CancelCauseFunc) int {
 		drain.checkWaits = waiting
-		return Scheduler{}.idleBesideCheckWaits(context.Background(), &drain, Pull{}, occupied, map[string]bool{}, mine, hosted, 0, false, nil, false, nil)
+		return Scheduler{}.idleBesideCheckWaits(&drain, occupied, map[string]bool{}, mine, hosted)
 	}
 
 	if got := ask(redeployDrain{}, occupied, hosted); got != 1 {
@@ -183,7 +240,7 @@ func TestAWaitOnACheckCountsASlotHeldByARunAnEarlierSessionStopped(t *testing.T)
 	live := map[int]context.CancelCauseFunc{0: func(error) {}, 1: func(error) {}}
 	both := map[string]int{"yoyodyne-racing": 0, "yoyodyne-stopped": 1}
 	drain := redeployDrain{checkWaits: waiting}
-	if got := (Scheduler{}).idleBesideCheckWaits(context.Background(), &drain, Pull{}, occupied, map[string]bool{}, both, live, 0, false, nil, false, nil); got != 0 {
+	if got := (Scheduler{}).idleBesideCheckWaits(&drain, occupied, map[string]bool{}, both, live); got != 0 {
 		t.Fatalf("idle slots = %d, want none for a stopped run this session hosts again", got)
 	}
 }
