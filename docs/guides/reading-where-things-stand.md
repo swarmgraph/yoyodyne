@@ -406,8 +406,8 @@ has the rule.
 
   **A run with no process behind it is named as one rather than as running.**
   Its record says `running` until something writes its ending, and a process
-  that dies writes nothing, so it stays on this line, but in place of the
-  phase the line says so, with what ends it, and the head counts it.
+  that dies writes nothing, so the head still counts it, but it is listed on
+  the waiting line, saying no process works on it and what ends it.
   A run parked on a wait that holds no developer slot — GitHub's checks, work
   its item depends on, a hold on its review, or GitHub being unreachable at
   its merge step — has no process behind it by design, so it is never said to
