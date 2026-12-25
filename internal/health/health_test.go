@@ -411,6 +411,47 @@ func TestAnUndeliveredMaintenanceFailureIsReported(t *testing.T) {
 	}
 }
 
+// A program manager pass somebody asked for that failed is a condition the
+// first time it fails, naming the instance, when, and why; a pass of another
+// instance its own triggers started, failing once, raises nothing; and a later
+// pass of the asked-for instance that carries out its work ends the condition.
+func TestAFailedRequestedPassIsSaidTheFirstTimeAndATriggeredOneIsNot(t *testing.T) {
+	t.Parallel()
+
+	failedAt := observedAt.Add(-7 * time.Hour)
+	requested := runstate.Sweep{Task: "program-manager:technical-health", Role: domain.RoleProgramManager, Agent: "technical-health",
+		StartedAt: failedAt, EndedAt: failedAt.Add(time.Minute), Turns: 1, Failed: true,
+		Problem: "turn 1 of the recurring task program-manager:technical-health failed: provider exited 1",
+		Request: "pass-request-1", AskedBy: runstate.PassAskerProductManager}
+	triggered := runstate.Sweep{Task: "program-manager:factory-flow", Role: domain.RoleProgramManager, Agent: "factory-flow",
+		StartedAt: failedAt, EndedAt: failedAt.Add(time.Minute), Turns: 1, Failed: true, Problem: "provider exited 1"}
+	key := "yoyodyne/-/requested-pass-failure:pass-request-1"
+
+	observer, _ := whole(t)
+	observer.Sources.Passes = fakePasses{passes: []runstate.Sweep{requested, triggered}}
+	observation := observer.Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, nil)
+	failure := find(t, observation, key)
+	if failure.Classification != ClassFailedRequestedPass || !failure.Actionable || failure.Owner != ownership.MoverDevelopmentManager {
+		t.Fatalf("failed requested pass = %+v", failure)
+	}
+	for _, want := range []string{"technical-health", "the Lead Product Manager", failedAt.Local().Format("2006-01-02 15:04 MST"), "provider exited 1"} {
+		if !strings.Contains(failure.Says, want) {
+			t.Fatalf("the condition says %q, which does not name %q", failure.Says, want)
+		}
+	}
+	if observation.Totals.Conditions != 1 {
+		t.Fatalf("conditions = %+v; the triggered pass's single failure is not one", observation.Anomalies)
+	}
+
+	worked := runstate.Sweep{Task: requested.Task, Role: domain.RoleProgramManager, Agent: "technical-health",
+		StartedAt: failedAt.Add(time.Hour), EndedAt: failedAt.Add(time.Hour + time.Minute), Turns: 1,
+		Result: &sweep.Result{Status: sweep.StatusComplete, Summary: "done"}}
+	observer.Sources.Passes = fakePasses{passes: []runstate.Sweep{requested, triggered, worked}}
+	if again := observer.Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, nil); again.Totals.Conditions != 0 {
+		t.Fatalf("conditions after the instance's pass worked = %+v", again.Anomalies)
+	}
+}
+
 // A result larger than the rendering bound carries exact totals, the
 // identities it left out, and a cursor; health.follow returns the rest part by
 // part; and an observation older than fifteen minutes is refused.

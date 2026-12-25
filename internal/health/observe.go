@@ -183,6 +183,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 	roles := o.readRoles(r, standing)
 	passes := o.readPasses(r)
 	maintenance, since := o.readMaintenance(r, caller, passes)
+	readFailedRequests(r, passes)
 
 	all := order(dedupe(r.found))
 	history(all, passes, now)
@@ -1085,6 +1086,54 @@ func (o Observer) readMaintenance(r *reading, caller Caller, passes []runstate.S
 	return failures, &since
 }
 
+// readFailedRequests raises a condition for each pass somebody asked for that
+// failed, from its first failure, while no later pass of the same task has
+// carried out its work. A pass its own triggers started is left to the rule of
+// runstate.PassFailureThreshold failures in a row, so one failed hourly pass
+// raises nothing here; a requested one has somebody waiting on its answer, so
+// a single failure is said at once. A missed record is not a failure, except a
+// pass cancelled before it completed, by the rule runstate.PassFailuresOf
+// counts by.
+func readFailedRequests(r *reading, passes []runstate.Sweep) {
+	if len(r.restricted) > 0 {
+		return
+	}
+	ordered := append([]runstate.Sweep(nil), passes...)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].StartedAt.Before(ordered[j].StartedAt) })
+	standing := map[string][]runstate.Sweep{}
+	for _, pass := range ordered {
+		if pass.Missed != nil && pass.Missed.How != runstate.MissCancelled {
+			continue
+		}
+		switch {
+		case runstate.PassFailed(pass):
+			if pass.Request != "" {
+				standing[pass.Task] = append(standing[pass.Task], pass)
+			}
+		case runstate.PassWorked(pass):
+			delete(standing, pass.Task)
+		}
+	}
+	for _, failed := range standing {
+		for _, pass := range failed {
+			instance := pass.Agent
+			if instance == "" {
+				instance = pass.Task
+			}
+			problem := oneLine(pass.Problem)
+			if problem == "" {
+				problem = "its record names no further cause"
+			}
+			r.add(Anomaly{Classification: ClassFailedRequestedPass,
+				Identity: Identity{Condition: "requested-pass-failure:" + pass.Request},
+				Says: fmt.Sprintf("the pass %s asked of %s (request %s) failed at %s: %s; %s", pass.AskedBy.Describe(), instance, pass.Request,
+					pass.StartedAt.Local().Format("2006-01-02 15:04 MST"), runstate.PassWentWrong(pass), problem),
+				Owner: ownership.MoverDevelopmentManager,
+				Needs: fmt.Sprintf("a pass somebody asked for is said here from its first failure, and no finding carries it until %s's passes have failed %d times in a row; the development manager resolves its cause, and it is gone once a later pass of %s carries out its work", instance, runstate.PassFailureThreshold, instance)})
+		}
+	}
+}
+
 // history sets when each condition was first seen and how many passes it has
 // been put to, from the pass records, and when it was last seen: now.
 func history(all []Anomaly, passes []runstate.Sweep, now time.Time) {
@@ -1113,7 +1162,7 @@ func history(all []Anomaly, passes []runstate.Sweep, now time.Time) {
 // classOrder is the order conditions are listed in: what needs a decision on a
 // run first, then the factory around the runs, then the waits.
 var classOrder = map[Classification]int{
-	ClassSlotReleased: 0, ClassWorkerless: 1, ClassWorkerUncertain: 2, ClassHeldStoppage: 3, ClassMergeQueueHandback: 3, ClassUnendedDecision: 3, ClassUndeliveredMaintenance: 4,
+	ClassSlotReleased: 0, ClassWorkerless: 1, ClassWorkerUncertain: 2, ClassHeldStoppage: 3, ClassMergeQueueHandback: 3, ClassUnendedDecision: 3, ClassUndeliveredMaintenance: 4, ClassFailedRequestedPass: 4,
 	ClassMissingCommand: 5, ClassMissingConfig: 6, ClassServiceDown: 7, ClassOldBuild: 8, ClassExtraCopy: 9, ClassNotStartedAtLogin: 9,
 	ClassFactoryProblem: 10, ClassDependencyWait: 11, ClassWait: 12, ClassMergeQueueWait: 13, ClassKeptCheckout: 14,
 }

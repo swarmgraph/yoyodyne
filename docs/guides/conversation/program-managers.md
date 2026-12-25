@@ -195,6 +195,13 @@ back returns the next twenty. An observation can be followed for fifteen
 minutes; after that, observe again. One with a source not read whole says so
 first, and is never said to be healthy.
 
+A pass somebody asked for, with `yoyo agent pass` or from the Lead Product
+Manager's conversation, that failed is a condition the first time it fails,
+naming the instance, who asked, when it failed, and why, and the development
+manager resolves its cause; it is gone once a later pass of that instance
+carries out its work. A pass an instance's own triggers started is said only
+once it has failed three times in a row, when a finding carries it.
+
 A developer slot the scheduler left empty while ready work waited is a
 condition too, needing an action: it carries the reason the scheduler recorded
 — a hold on new work and who placed it, a rule keeping work out and which item
