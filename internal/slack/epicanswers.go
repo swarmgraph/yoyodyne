@@ -53,10 +53,24 @@ const answeredWindow = 7 * 24 * time.Hour
 // maxAnswerWords bounds the words carried from an answer into its note.
 const maxAnswerWords = 600
 
+// sentDirectly reports a report the harness marks to be sent to the operators
+// directly. It is the one place that mark is decided, and the feed reads it for
+// both halves of saying such a report: it is posted in the channel, in its
+// item's thread or, where it names no work item, in a thread of its own
+// (notify.FromQuestionReport), and the direct message goes with that post. A
+// report marked here is therefore never kept to the record for naming no item.
+//
+// Today the marked reports are the questions about an epic's scope that a step
+// waits on the operator's answer to (waitsOnTheOperator). Marking another kind
+// is adding it here, and it is then posted and answered in its thread the same
+// way.
+func sentDirectly(reported report.Report) bool {
+	return reported.Role == report.HarnessReporter && waitsOnTheOperator(reported.RunID)
+}
+
 // waitsOnTheOperator reports a question about an epic's scope that a step
-// waits on the operator's answer to, which is said to him directly as well as
-// where it is filed. One that names no work item, the question about a document
-// kept waiting, is posted in a thread of its own (notify.FromQuestionReport).
+// waits on the operator's answer to: a piece of a named epic his answer starts,
+// and a document epic mode keeps from landing, which names no work item.
 func waitsOnTheOperator(runID string) bool {
 	return strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) || strings.HasPrefix(runID, report.HeldDocumentQuestionRun)
 }
