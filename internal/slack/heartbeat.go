@@ -165,6 +165,11 @@ type Unbuilt struct {
 	// Uncommitted is the checkout's uncommitted changes to what gets built, in
 	// Git's short form, and empty where there are none.
 	Uncommitted string
+	// Kept is why the supervisor is keeping the landing unbuilt on purpose,
+	// because the day has no room for the move a build would cause
+	// (runstate.BuildMoveDay), and empty where it is not. A kept landing is
+	// not a build that cannot be made.
+	Kept string
 }
 
 // switches is the operator's two holds as one reading. They are read once per
@@ -624,7 +629,7 @@ func (f *HarnessFeed) staleBuild(ctx context.Context, build string, behind int, 
 		switch {
 		case !unbuilt.Since.IsZero() && now.Sub(unbuilt.Since) >= f.buildGrace() && strings.TrimSpace(unbuilt.Uncommitted) != "":
 			cause = ownership.StaleBuildUncommitted
-		case !unbuilt.Since.IsZero() && now.Sub(unbuilt.Since) >= f.buildGrace():
+		case !unbuilt.Since.IsZero() && now.Sub(unbuilt.Since) >= f.buildGrace() && unbuilt.Kept == "":
 			cause = ownership.StaleBuildNotBuilt
 		case installed.Build == build, installed.Moving:
 			// On the installed build while the next is being made, or moving

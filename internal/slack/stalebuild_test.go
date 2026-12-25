@@ -53,6 +53,23 @@ func TestASessionOnTheInstalledBuildWhileTheNextIsMadeSaysNothing(t *testing.T) 
 	harness.poll(t, harness.start())
 }
 
+// A landing the supervisor keeps unbuilt on purpose, because the day has no
+// room for the move a build would cause, is the harness doing what it was
+// built to rather than a build that cannot be made, however long it waits.
+func TestALandingKeptForTheDaysMovesSaysNothing(t *testing.T) {
+	t.Parallel()
+	harness := newTestHarness(t, time.Time{})
+	harness.ready(1)
+	harness.deployed(2)
+	harness.feed.Installation = &fakeInstallation{
+		installed: Installed{Supervised: true, Build: staleResidentBuild},
+		unbuilt:   Unbuilt{Since: harness.now.Add(-3 * time.Hour), Kept: "it waits for a moment when no developer run is going"},
+	}
+	harness.watchedBuild(t, runstate.WatchWatching, "watching the backlog until stopped", moment, staleResidentBuild)
+
+	harness.poll(t, harness.start())
+}
+
 // A newer build is installed and the session is moving onto it within its
 // limit, which is the harness doing what it was built to rather than a fault.
 func TestANewerBuildWaitingInsideTheMoveIntervalSaysNothing(t *testing.T) {

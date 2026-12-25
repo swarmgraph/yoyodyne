@@ -666,7 +666,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 			// installed and of the session's move onto it. A session waiting out
 			// the least time between two moves, or one on the installed build while
 			// the next is made, is behind by design and nothing is said about it.
-			Installation: supervisedInstallation{supervision: supervision, landings: landings},
+			Installation: supervisedInstallation{supervision: supervision, landings: landings, day: runstate.BuildMoveSources{Runs: runs, Watch: watch, Queues: slackMergeQueues(stateRoot, productID)}.Read},
 			// Whether anything is happening at all. Every message above this is read
 			// from something a process wrote about itself, which leaves one state
 			// unreported: the process that would have written it being dead. The
@@ -1263,4 +1263,14 @@ func slackDocket(stateRoot string, productID domain.ProductID, stuckMergeAge tim
 // conversation the channel reaches, or the harness's figure.
 func slackTurnLimit(cfg config.Config) time.Duration {
 	return agentForRole(cfg, domain.RoleProductManager).TimeLimits.SlackTurnLimit()
+}
+
+// slackMergeQueues is the merge queues the sink reads the day's moves with,
+// and nil where they cannot be opened, which only leaves a move short.
+func slackMergeQueues(stateRoot string, productID domain.ProductID) *runstate.MergeQueueStore {
+	queues, err := runstate.NewMergeQueueStore(stateRoot, productID)
+	if err != nil {
+		return nil
+	}
+	return queues
 }
