@@ -146,7 +146,7 @@ func acceptSchedulingWait(ctx context.Context, tracker any, id string, now time.
 // holds no item under by leaving it out. Read with a show of each word, every
 // held decision cost the store one call per hyphenated word, repeats included,
 // on every pull
-// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-44-slow-listings.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-44-slow-listings-whole-hour.md).
 func carryOutWaitReason(ctx context.Context, tracker interface {
 	Show(context.Context, string) (beads.WorkItem, error)
 }, reason string) string {
