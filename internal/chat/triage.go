@@ -82,6 +82,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -974,6 +975,10 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 		return
 	}
 	if err := s.refuseTransposedStoppage(ctx, id, run); err != nil {
+		if errors.As(err, new(runNotRecordedError)) {
+			outcome.refused(err)
+			return
+		}
 		outcome.fail(err)
 		return
 	}
@@ -1061,6 +1066,10 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 	// spend to be made twice.
 	if spent.landed != "" {
 		outcome.noteLanded("%s", spent.landed)
+	}
+	if action.decidesOwnItemRun() {
+		recordedOnOwnItemRun(outcome, decision, run, waitsOn, spent.clause, s.settleEntry(ctx, answer, decision, run, action.Reason, waitsOn))
+		return
 	}
 	verb := triageVerbs[decision]
 	switch decision {
@@ -1678,6 +1687,9 @@ func (s *Session) refuseTransposedStoppage(ctx context.Context, workItemID, runI
 		return nil
 	}
 	stoppedFor, err := s.options.Stoppages.WorkItemOf(ctx, runID)
+	if errors.Is(err, fs.ErrNotExist) {
+		return runNotRecordedError{runID: runID}
+	}
 	if err != nil {
 		return fmt.Errorf("run %s could not be read, so nothing says it is %s's stopped work; nothing was recorded and nothing was spent: %w",
 			runID, workItemID, err)
