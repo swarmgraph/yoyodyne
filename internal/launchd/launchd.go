@@ -323,20 +323,33 @@ func (a *Agent) Bootout(ctx context.Context) error {
 	return a.expectSuccess(ctx, "bootout", a.target())
 }
 
+// Enable takes the job off launchd's list of jobs turned off, which
+// `launchctl disable` put it on, so it can be loaded again.
+func (a *Agent) Enable(ctx context.Context) error {
+	return a.expectSuccess(ctx, "enable", a.target())
+}
+
 // Kickstart starts the job's process if it is not running, and does nothing
 // to one that is.
 func (a *Agent) Kickstart(ctx context.Context) error {
 	return a.expectSuccess(ctx, "kickstart", a.target())
 }
 
-// BootstrapCommand and UninstallCommand are the two things an operator types
-// about the agent, for a remedy and for the documentation.
+// BootstrapCommand, EnableCommand and UninstallCommand are the things an
+// operator types about the agent, for a remedy and for the documentation.
+// Removing the file alone no longer keeps the agent away, because the
+// supervisor writes a missing one back, so UninstallCommand also turns it off
+// in launchd, which the supervisor leaves alone.
 func (a *Agent) BootstrapCommand() string {
 	return fmt.Sprintf("launchctl bootstrap gui/$(id -u) %s", shellQuote(a.Path))
 }
 
+func (a *Agent) EnableCommand() string {
+	return fmt.Sprintf("launchctl enable gui/$(id -u)/%s", a.Label)
+}
+
 func (a *Agent) UninstallCommand() string {
-	return fmt.Sprintf("launchctl bootout gui/$(id -u)/%s; rm %s", a.Label, shellQuote(a.Path))
+	return fmt.Sprintf("launchctl bootout gui/$(id -u)/%s; launchctl disable gui/$(id -u)/%s; rm %s", a.Label, a.Label, shellQuote(a.Path))
 }
 
 func (a *Agent) domain() string {

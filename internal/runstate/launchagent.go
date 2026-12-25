@@ -187,6 +187,32 @@ func (s *LaunchAgentStore) Record(keeping LaunchAgentKeeping) (LaunchAgentRecord
 	return record, s.write(record)
 }
 
+// Decline records a person's no to the launch agent, as `yoyo setup` takes it,
+// keeping every keeping in the record as it stands. A record that cannot be
+// read is an error rather than replaced, as Record's is.
+func (s *LaunchAgentStore) Decline(at time.Time, by string) (LaunchAgentRecord, error) {
+	record, err := s.Read()
+	if err != nil {
+		return record, err
+	}
+	record.Decline = &LaunchAgentDecline{At: at.UTC(), By: by}
+	return record, s.write(record)
+}
+
+// ClearDecline removes a decline, as `yoyo setup --launch-agent` does, and
+// reports whether there was one. Where there was none nothing is written.
+func (s *LaunchAgentStore) ClearDecline() (bool, error) {
+	record, err := s.Read()
+	if err != nil {
+		return false, err
+	}
+	if record.Decline == nil {
+		return false, nil
+	}
+	record.Decline = nil
+	return true, s.write(record)
+}
+
 func (s *LaunchAgentStore) write(record LaunchAgentRecord) error {
 	record.SchemaVersion, record.ProductID = LaunchAgentSchemaVersion, s.productID
 	encoded, err := encodeRecord("launch agent record", record)

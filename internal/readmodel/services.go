@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/supervise"
 )
@@ -30,29 +31,57 @@ type Supervision interface {
 }
 
 // AtLogin is what starts the product's supervisor when the operator logs in:
-// on macOS, the launch agent `yoyo setup` installs. It answers whether one is
-// installed for this checkout, whether the owner turned it off, and its label.
-// It is satisfied in internal/cli, over internal/launchd.
+// on macOS, the launch agent `yoyo setup` installs and the supervisor's
+// maintenance pass keeps written. It answers whether one is installed for this
+// checkout, whether the owner turned it off, and its label. It is satisfied in
+// internal/cli, over internal/launchd.
 type AtLogin interface {
 	StartsAtLogin() (LoginStart, error)
+}
+
+// LaunchAgentKept is the supervisor's record of keeping the launch agent
+// written (docs/designs/launch-agent-kept-by-the-supervisor.md). It is
+// satisfied by *runstate.LaunchAgentStore.
+type LaunchAgentKept interface {
+	Read() (runstate.LaunchAgentRecord, error)
 }
 
 // LoginStart is whether the supervisor starts when the operator logs in.
 type LoginStart struct {
 	Starts bool   `json:"starts"`
 	Label  string `json:"label,omitempty"`
+	// Path is the launch agent's file, where it is known.
+	Path string `json:"path,omitempty"`
 	// TurnedOff is the owner having turned the agent off on this machine with
 	// `launchctl disable`, which launchd keeps across restarts. Nothing starts
 	// the supervisor then either, and that is the owner's choice rather than a
 	// setup left undone.
 	TurnedOff bool `json:"turned_off,omitempty"`
+	// NoLaunchd names the system this runs on where it has no launchd, such as
+	// "linux": nothing can start the supervisor at login there.
+	NoLaunchd string `json:"no_launchd,omitempty"`
 	// Problem is why the answer could not be read; Starts and TurnedOff say
 	// nothing where it is set.
 	Problem string `json:"problem,omitempty"`
+	// Latest, LatestWrite and LatestFailure are the supervisor's latest keeping
+	// of the agent whatever it came to, its latest write, and its latest
+	// failure, and Declined a person's no recorded by `yoyo setup`, all as the
+	// launch agent record holds them.
+	Latest        *runstate.LaunchAgentKeeping `json:"latest_keeping,omitempty"`
+	LatestWrite   *runstate.LaunchAgentKeeping `json:"latest_write,omitempty"`
+	LatestFailure *runstate.LaunchAgentKeeping `json:"latest_failure,omitempty"`
+	Declined      *runstate.LaunchAgentDecline `json:"declined,omitempty"`
+	// JustWritten is the latest write being less than 24 hours before the
+	// reading, which is when the line says it.
+	JustWritten bool `json:"just_written,omitempty"`
+	// SupervisorKeeps is the supervisor running with nothing in its latest
+	// keeping holding it back, so its next pass writes an agent that is missing.
+	SupervisorKeeps bool `json:"supervisor_keeps_it,omitempty"`
 }
 
 // LoginState is the answer in one word, for a reader that compares rather
-// than reads: "starts", "turned off", "nothing starts", or "not read".
+// than reads: "starts", "turned off", "no launchd", "declined",
+// "nothing starts", or "not read".
 func (l LoginStart) LoginState() string {
 	switch {
 	case l.Problem != "":
@@ -61,18 +90,67 @@ func (l LoginStart) LoginState() string {
 		return LoginStarts
 	case l.TurnedOff:
 		return LoginTurnedOff
+	case l.NoLaunchd != "":
+		return LoginNoLaunchd
+	case l.Declined != nil:
+		return LoginDeclined
 	default:
 		return LoginNothingStarts
 	}
 }
 
-// The four answers LoginState gives.
+// The answers LoginState gives.
 const (
 	LoginStarts        = "starts"
 	LoginTurnedOff     = "turned off"
+	LoginNoLaunchd     = "no launchd"
+	LoginDeclined      = "declined"
 	LoginNothingStarts = "nothing starts"
 	LoginNotRead       = "not read"
 )
+
+// HeldBack is why the supervisor does not write an agent that is missing, as
+// its latest keeping recorded it: one of launchd's Keep reasons for a failure,
+// the limit of writes a day, a temporary folder, or another checkout's agent.
+// It is empty where nothing holds the supervisor back.
+func (l LoginStart) HeldBack() string {
+	if l.Latest == nil {
+		return ""
+	}
+	if l.Latest.Outcome == runstate.LaunchAgentFailed {
+		return l.Latest.Reason
+	}
+	switch l.Latest.Reason {
+	case launchd.KeepWriteLimit, launchd.KeepTemporaryFolder, launchd.KeepOtherCheckout:
+		return l.Latest.Reason
+	}
+	return ""
+}
+
+// carry adds the launch agent record to the answer, read at now, with whether
+// the supervisor is running to write a missing agent.
+func (l *LoginStart) carry(record runstate.LaunchAgentRecord, now time.Time, supervisorRunning bool) {
+	l.Latest, l.LatestWrite, l.LatestFailure, l.Declined = record.Latest, record.LatestWrite, record.LatestFailure, record.Decline
+	l.JustWritten = l.LatestWrite != nil && now.Sub(l.LatestWrite.At) < runstate.LaunchAgentWindow
+	l.SupervisorKeeps = supervisorRunning && l.LoginState() == LoginNothingStarts && l.HeldBack() == ""
+}
+
+// wroteBecause is why the supervisor wrote the agent, in words.
+func wroteBecause(write runstate.LaunchAgentKeeping) string {
+	because := "it was out of date"
+	switch write.Reason {
+	case launchd.KeepMissing:
+		because = "it was missing"
+	case launchd.KeepMissingProgram:
+		because = "it named a binary that no longer exists"
+	case launchd.KeepMissingOtherConf:
+		because = "it named a configuration file that no longer exists"
+	}
+	if write.Previous != "" {
+		because += " (it named " + write.Previous + ")"
+	}
+	return because
+}
 
 // Says is the answer in the words the `at login:` line prints, which the
 // health observation hands the roles as well.
@@ -81,12 +159,28 @@ func (l LoginStart) Says() string {
 	case LoginNotRead:
 		return "whether anything starts the supervisor when you log in could not be read: " + l.Problem
 	case LoginStarts:
+		if l.JustWritten && l.LatestWrite != nil {
+			path := l.LatestWrite.Path
+			if path == "" {
+				path = l.Path
+			}
+			return fmt.Sprintf("the supervisor wrote the launch agent %s at %s at %s, because %s; the factory now starts when you log in", l.Label, path, localMoment(l.LatestWrite.At), wroteBecause(*l.LatestWrite))
+		}
 		return fmt.Sprintf("the launch agent %s starts the supervisor when you log in, so a restart of the machine brings the product back by itself", l.Label)
 	case LoginTurnedOff:
-		return fmt.Sprintf("the launch agent %s is turned off on this machine (launchctl disable), so nothing starts the supervisor when you log in and after a restart the product stays down until `yoyo start`; `launchctl enable gui/$(id -u)/%s` and then `yoyo setup --launch-agent` turn it back on", l.Label, l.Label)
-	default:
-		return "nothing starts the supervisor when you log in, so after a restart of the machine the product stays down until `yoyo start`; `yoyo setup --launch-agent` installs the launch agent that starts it"
+		return fmt.Sprintf("the launch agent %s is turned off on this machine (launchctl disable), so nothing starts the supervisor when you log in, and after a restart the product stays down until `yoyo start`; the supervisor leaves it off, and `yoyo setup --launch-agent` turns it back on", l.Label)
+	case LoginNoLaunchd:
+		return fmt.Sprintf("this system (%s) has no launchd, so nothing starts the supervisor when you log in, and after a restart the product stays down until `yoyo start`", l.NoLaunchd)
+	case LoginDeclined:
+		return fmt.Sprintf("nothing starts the supervisor when you log in, because a person declined the launch agent %s in `yoyo setup` at %s; the supervisor does not install it either, and `yoyo setup --launch-agent` changes that", l.Label, localMoment(l.Declined.At))
 	}
+	if l.HeldBack() != "" {
+		return "nothing starts the supervisor when you log in, so after a restart of the machine the product stays down until `yoyo start`: " + l.Latest.Says
+	}
+	if l.SupervisorKeeps {
+		return "nothing starts the supervisor when you log in yet; the supervisor writes the launch agent at its next maintenance pass, and until then a restart of the machine leaves the product down until `yoyo start`"
+	}
+	return "nothing starts the supervisor when you log in, so after a restart of the machine the product stays down until `yoyo start`; `yoyo setup --launch-agent` installs the launch agent that starts it"
 }
 
 // ConfigReaders is what the running parts of the product recorded about the
@@ -225,6 +319,14 @@ func readServices(sources Sources) (*Services, string) {
 		if err != nil {
 			problem = joinProblems(problem, fmt.Sprintf("whether the supervisor starts when you log in could not be read: %v", err))
 			login = LoginStart{Label: login.Label, Problem: err.Error()}
+		}
+		if sources.LaunchAgent != nil && login.Problem == "" {
+			record, err := sources.LaunchAgent.Read()
+			if err != nil {
+				problem = joinProblems(problem, fmt.Sprintf("the supervisor's record of keeping the launch agent written could not be read: %v", err))
+			} else {
+				login.carry(record, sources.now(), running)
+			}
 		}
 		services.AtLogin = &login
 	}

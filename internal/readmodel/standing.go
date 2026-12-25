@@ -487,6 +487,10 @@ type Sources struct {
 	// the operator logs in. It is optional, and nil on a platform with no such
 	// thing to ask about.
 	AtLogin AtLogin
+	// LaunchAgent is the supervisor's record of keeping the launch agent
+	// written, which the `at login:` answer carries. It is optional, and read
+	// only where AtLogin is set.
+	LaunchAgent LaunchAgentKept
 	// ConfigReaders is what each running part of the product recorded, as it
 	// started, about the configuration keys its build reads, compared against
 	// the file each reads now. It is optional, and a reading without it says
