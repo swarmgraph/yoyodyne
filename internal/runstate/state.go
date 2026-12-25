@@ -6733,10 +6733,15 @@ func (s State) Discharges() bool {
 		!s.LeavesEnvironmentsToCheck()
 }
 
-// OwesReleaseTag reports a run whose item is left open only because its release
-// tag is still owed: every reader of the change would have discharged it.
+// OwesReleaseTag reports a run whose item is left open because its release
+// notes landed and its tag is still owed. Whether the developer claimed the
+// landing as the work or as evidence, and whether the reviewer approved it as
+// either, does not change that: the notes are on the target branch, and the cut
+// itself refuses notes that are not ready, so the item is parked in the form
+// the release step cuts (releasecut.TagOwedParking). A raise, a raise for
+// design, and a claim that could not be read are each something else.
 func (s State) OwesReleaseTag() bool {
-	return strings.TrimSpace(s.ReleaseTagOwed) != "" && s.LandingDischarges() && s.ApprovalDischarges() && !s.Escalated()
+	return strings.TrimSpace(s.ReleaseTagOwed) != "" && !s.Escalated() && !s.RaisedForDesign() && s.LandingProblem == ""
 }
 
 // DiedBeforeClaiming reports a run that failed before it took its work item.
@@ -6944,6 +6949,11 @@ func (s State) LandingImpediment() string {
 // An item whose settlement found a reason to leave it open for a fresh run
 // (LandingLeftOpen) is not parked either.
 func (s State) Parks() bool {
+	// A release owed its tag is parked for it whatever else its landing named,
+	// because that parking is what the release step reads to cut it.
+	if s.OwesReleaseTag() {
+		return true
+	}
 	return !s.Discharges() && !s.RaisedForDesign() && s.LandingImpediment() == "" && strings.TrimSpace(s.LandingLeftOpen) == ""
 }
 

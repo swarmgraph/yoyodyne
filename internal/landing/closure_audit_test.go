@@ -95,11 +95,12 @@ const (
 	// way, only noted.
 	kindFiledForPublication closureKind = "filed-for-publication"
 	// kindReleaseTagged is the release step closing a release item its own run
-	// left open only because the release's tag was still owed, once the remote
-	// holds that tag. The run's settlement already asked whether the change
-	// discharges the item, and parked it rather than closing it only where both
-	// readers said it would (runstate.State.OwesReleaseTag); what is read here is
-	// that parking, and the tag on the remote, which is the rest of the work.
+	// left open because the release's tag was still owed, once the remote holds
+	// that tag. The run's settlement parks a release whose notes landed for its
+	// tag whatever either reader called the landing (runstate.State.OwesReleaseTag),
+	// because a release's work is its tag; what is read here is that parking, or
+	// the ordinary evidence parking a run wrote on a release, and the tag on the
+	// remote, which is the rest of the work.
 	kindReleaseTagged closureKind = "release-tagged"
 )
 
@@ -132,7 +133,7 @@ var auditedClosures = []closureSite{
 	{
 		File: "internal/releasecut/owed.go", Declaration: "(*Cutter) settleOwed", Calls: 1,
 		ConsultsDischarge: false, Kind: kindReleaseTagged,
-		Why: "the maintenance pass's release step closing a decided release whose run left it parked under releasecut.TagOwedParking, once the remote holds the tag, recording the tag and the commit it names. That parking is written only by a run's settlement, and only where the developer's claim and the reviewer's approval would both have discharged the item and the tag alone was owed, so the discharge was asked there; a release parked for any other reason carries another reason and is never closed here.",
+		Why: "the maintenance pass's release step closing a decided release whose run left it parked under releasecut.TagOwedParking, or under the ordinary parking a run writes when its developer or reviewer called the landing evidence, once the remote holds the tag, recording the tag and the commit it names. Either parking is written only by a run's settlement after the release's notes integrated, and what a release item asks for beyond its notes is its tag, which the cut checks the notes for before it writes; a raise, an unreadable claim, and a release parked by a role carry another reason and are never closed here.",
 	},
 	{
 		File: "internal/chat/tracker.go", Declaration: "(*Session) carryOutTrackerAction", Calls: 2,

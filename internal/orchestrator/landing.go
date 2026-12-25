@@ -304,7 +304,7 @@ func (o Outcome) Discharges() bool {
 
 // OwesReleaseTag is the outcome's half of runstate.State.OwesReleaseTag.
 func (o Outcome) OwesReleaseTag() bool {
-	return strings.TrimSpace(o.ReleaseTagOwed) != "" && o.LandingDischarges() && o.ApprovalDischarges() && !o.Escalated()
+	return strings.TrimSpace(o.ReleaseTagOwed) != "" && !o.Escalated() && !o.RaisedForDesign() && o.LandingProblem == ""
 }
 
 // Escalated is the outcome's half of runstate.State.Escalated, answered over the
@@ -554,8 +554,8 @@ func undischargedParking(state runstate.State) domain.WorkItemParking {
 	if state.OwesReleaseTag() {
 		return releasecut.TagOwedParking(state.ReleaseTagOwed, state.RunID)
 	}
-	reason := fmt.Sprintf("yoyodyne run %s landed evidence for this item rather than the work, and did not discharge it: %s",
-		state.RunID, state.LandingReason)
+	reason := fmt.Sprintf("%s, and did not discharge it: %s",
+		runstate.DeveloperEvidenceParkingOpening(state.RunID), state.LandingReason)
 	// An escalated item is parked in the words of whichever role raised it, and
 	// says who releases it. That last part is what makes this parking different
 	// from the others: every other one waits for anybody who reads it to decide,
@@ -575,8 +575,8 @@ func undischargedParking(state runstate.State) domain.WorkItemParking {
 	// ordinary landing, and the sentence a person deciding whether to pick this item
 	// up needs is the one that says why the change was not the work.
 	if state.LandingDischarges() && !state.ApprovalDischarges() {
-		reason = fmt.Sprintf("yoyodyne run %s landed a change its independent reviewer approved as evidence rather than the work, so it does not discharge this item: %s",
-			state.RunID, state.ReviewSummary)
+		reason = fmt.Sprintf("%s, so it does not discharge this item: %s",
+			runstate.ReviewerEvidenceParkingOpening(state.RunID), state.ReviewSummary)
 	}
 	// A landing that asked to wait on something and could not is parked with the
 	// request named, so the parking does not read as one nobody asked anything
@@ -657,6 +657,11 @@ func settleUndischarged(ctx context.Context, tracker WorkTracker, state runstate
 func arrangeUndischarged(ctx context.Context, tracker WorkTracker, state runstate.State) (runstate.State, beads.WorkItem, error) {
 	settled := state
 	impediment := state.LandingImpediment()
+	// A release owed its tag is parked for the tag rather than made to wait on
+	// what its landing named (runstate.State.Parks).
+	if state.OwesReleaseTag() {
+		impediment = ""
+	}
 	// The item is read for what it already says about itself. The leave-open path
 	// cannot proceed without that — both the duplicate check and the parking it
 	// must not lift come from here — while the parking path uses it only to carry

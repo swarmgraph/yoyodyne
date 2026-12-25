@@ -461,8 +461,14 @@ cut after the notes land, so the item is left open and parked with a reason
 beginning "The notes for `<version>` landed through run …", which keeps any
 other run from being started on it. Under either setting, the maintenance
 pass's release step closes the item once origin holds the tag, and the close
-records the tag and the commit it names. A release the Lead Product Manager
-parks for any other reason carries her reason instead and is left alone.
+records the tag and the commit it names. A release whose run left it parked
+in the ordinary words a run uses when its developer or reviewer called the
+landing evidence, beginning "yoyodyne run `<run>` landed evidence for this
+item …" or "… landed a change its independent reviewer approved as
+evidence …", is read the same way: its notes landed, and what it waits on is
+its tag. A release the Lead Product Manager parks for any other reason, and
+one a run parked because it was raised or its claim could not be read,
+carries its own reason instead and is left alone.
 
 **Under `human`** the cut is yours, exactly as
 [cutting a release](developing-yoyo/cutting-a-release.md#cutting-a-release) describes:
@@ -562,7 +568,8 @@ What it will not do:
 - **Act on a parked release item.** While the Lead Product Manager has the
   release item parked, the step runs none of the release checks, writes no tag, finishes no cut
   recorded for it, and writes no note or report on it; the pass's own record
-  says it is parked and why. Once she releases it, the next pass takes it up.
+  says it is parked, who parked it, why, and that it waits until she releases
+  it from parking. Once she does, the next pass takes it up.
 - **Cut after a failed check.** A failed walkthrough, `make check`, or release
   build writes no tag. The refusal names the check and the failures it printed:
   the walkthrough's `FAIL:` lines, or the tests and packages that failed. Where

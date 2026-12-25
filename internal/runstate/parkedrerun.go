@@ -84,3 +84,40 @@ func ParkedBy(item beads.WorkItem) string {
 	}
 	return "somebody the item's notes do not name"
 }
+
+// What follows the run in the two parkings an evidence landing places: the
+// developer's claim, and the reviewer's approval of evidence. orchestrator's
+// undischargedParking writes them, and the release step reads them back, so a
+// release parked in either form before its run could be told its tag was owed
+// is still cut (releasecut's OwesTag).
+const (
+	developerEvidenceParking = " landed evidence for this item rather than the work"
+	reviewerEvidenceParking  = " landed a change its independent reviewer approved as evidence rather than the work"
+)
+
+// DeveloperEvidenceParkingOpening is how the parking of a run whose developer
+// claimed evidence begins.
+func DeveloperEvidenceParkingOpening(runID string) string {
+	return runParkingOpening + runID + developerEvidenceParking
+}
+
+// ReviewerEvidenceParkingOpening is how the parking of a run whose reviewer
+// approved its change as evidence begins.
+func ReviewerEvidenceParkingOpening(runID string) string {
+	return runParkingOpening + runID + reviewerEvidenceParking
+}
+
+// EvidenceParkingRun reports the run whose evidence landing placed a parking,
+// in either of the two forms above, and whether the parking is one. A raise, a
+// claim that could not be read, and a parking a role wrote report nothing.
+func EvidenceParkingRun(parking string) (string, bool) {
+	runID, byRun := ParkingRun(parking)
+	if !byRun {
+		return "", false
+	}
+	trimmed := strings.TrimSpace(parking)
+	if strings.HasPrefix(trimmed, DeveloperEvidenceParkingOpening(runID)) || strings.HasPrefix(trimmed, ReviewerEvidenceParkingOpening(runID)) {
+		return runID, true
+	}
+	return "", false
+}
