@@ -453,10 +453,13 @@ func (m *mover) leaveMarker() {
 		}
 	}
 	if m.options.FollowRootMarkers != nil {
+		// A marker that could not be reached is named, NOT MOVED, and does not
+		// fail the step: that checkout follows the state to its new place on its
+		// next command, because the marker left in the earlier home says where.
 		moved, left := m.options.FollowRootMarkers(m.from, m.to)
 		m.migration.Moved = append(m.migration.Moved, moved...)
 		for _, l := range left {
-			m.fail(l)
+			m.leave(l)
 		}
 	}
 }
