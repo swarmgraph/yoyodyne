@@ -846,6 +846,31 @@ whether the checks can run again, and starts nothing else until that run ends.
 If the checks ran, work goes on as normal; if not, it holds again for the same
 interval. The operator's own pause is never released by a follow-up.
 
+A disk running out of space holds new work the same way. At every pull the
+scheduler reads free space on the disks holding the state directory, the
+repository and the temporary folder. When the one with least free space has
+less than `execution.disk_hold_free_gib` (20 GiB by default), it places a hold
+on new work and, in the same step, writes the hold's follow-up. It says so once
+in the channel and on `yoyo status`, naming the disk and its free space. The
+follow-up is the development manager's, because freeing space is hers to see
+to, and it counts as priority 0 for its deadlines: back to her after an hour,
+to the Lead Product Manager after four. While the hold stands, no developer
+run, repair, continuation or document run starts, and no heavy check is given
+a place, whether for a run's checks or the merge queue's. A run waiting for a
+place keeps its developer slot and keeps waiting, and `yoyo status` says it is
+held by the hold for low disk space. Runs already going carry on, and the merge
+queue goes on landing. A free slot meanwhile is recorded as left empty for a
+hold on new work, which is not a fault.
+
+The follow-up's check passes only once the disk has
+`execution.disk_low_free_gib` free (40 GiB by default), the warning level and
+not the hold level, so the hold does not lift and fall again around one
+figure. The check runs every 10 minutes; when it passes the harness releases
+the hold, says why, and starts work again. The development manager may also
+close the follow-up with a reason, which releases the hold at the next pull,
+with her reason said. The hold is kept only as its open follow-up, so a
+scheduler that restarts finds it standing.
+
 A real failure is still a failure: a check that ran and exited non-zero without
 that line is handed back to the developer exactly as before, whatever another
 check said. So is a check that printed the line and whose output also names a

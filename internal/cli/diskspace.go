@@ -11,6 +11,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/timemachine"
 )
@@ -54,6 +55,18 @@ func diskFolders(worktreeRoot, stateRoot string) []diskspace.Place {
 		diskspace.Place{Name: "scratch folders", Path: execution.ScratchFolder(stateRoot)},
 		diskspace.Place{Name: "run temporary folders", Path: filepath.Join(os.TempDir(), runTemporaryFolderName)},
 	)
+}
+
+// diskHoldReader says the hold on new work for low disk space, read from the
+// product's follow-ups where the hold is kept, for status.
+type diskHoldReader struct{ followUps checkrun.Lister }
+
+func (r diskHoldReader) DiskHeld() string {
+	hold, standing, _ := checkrun.ReadDiskHold(r.followUps)
+	if !standing {
+		return ""
+	}
+	return "follow-up " + hold.FollowUp + ", the development manager's, placed " + hold.Since.Local().Format("Jan 2 15:04 MST")
 }
 
 // diskReader reads free space on the disks holding places.

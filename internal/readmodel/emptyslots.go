@@ -127,7 +127,10 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 		return nil, ""
 	}
 	record := ownership.Record{EmptySlot: account.Cause}
-	if account.Cause == ownership.EmptySlotHold && reading.held {
+	switch {
+	case account.Cause == ownership.EmptySlotHold && account.Hold != "":
+		record.Hold = account.Hold
+	case account.Cause == ownership.EmptySlotHold && reading.held:
 		record = intakeHoldRecord(reading.intake)
 		record.EmptySlot = account.Cause
 	}

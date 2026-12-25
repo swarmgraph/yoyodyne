@@ -607,8 +607,10 @@ func openCheckRunner(configPath string) (*checkrun.Runner, error) {
 		logins[string(developer)] = pipelineFrom(parts).Backend
 	}
 	return &checkrun.Runner{
-		Store:       store,
-		Environment: checkrun.Environment{Logins: logins},
+		Store: store,
+		// The check for enough space free reads the same folders the pull
+		// reads, and passes at the warning level.
+		Environment: checkrun.Environment{Logins: logins, DiskFolders: diskPlaces(parts.stateRoot, parts.repository), DiskLevel: parts.config.Execution.DiskLowFreeBytes()},
 		Commands:    checkrun.Commands{Directory: parts.repository},
 		// The wait an unknown result of carrying a decision out leaves ends
 		// once the run's record reads again.
@@ -946,6 +948,11 @@ func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestr
 		Outages:     parts.outages,
 		Provider:    pipelineFrom(parts).Backend,
 		OutageProbe: parts.config.Execution.UsageLimitUnknownResetPause.Duration(),
+		// Free space on the disks the factory uses, read at every pull: under
+		// execution.disk_hold_free_gib the pull holds new work for low disk
+		// space (docs/designs/low-disk-space.md, section 4).
+		DiskSpace:    diskReader(diskPlaces(parts.stateRoot, parts.repository)),
+		DiskHoldFree: parts.config.Execution.DiskHoldFreeBytes(),
 		// The usage windows the harness has recorded, read at every pull against
 		// every endpoint a developer's turn can end on, so a session started inside
 		// a window the record already holds chooses nothing from its first poll.
