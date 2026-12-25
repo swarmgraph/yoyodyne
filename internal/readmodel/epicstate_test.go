@@ -17,6 +17,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/followup"
@@ -372,20 +373,72 @@ func TestAnEpicWithACancelledMemberOrAnOpenQuestionIsNeverDelivered(t *testing.T
 	asked := exchange.Exchange{ID: "exchange-1", Asker: exchange.Party{Role: domain.RoleDevelopmentManager}, Answerer: exchange.Party{Role: domain.RoleArchitect}, Question: "Is " + stateOne + "0 enough?"}
 	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
 	b.wants(EpicIntegrated)
-	asked.Question = "Is " + stateOne + " enough?"
+	// It names an item still open as well, so it is not settled by its items.
+	asked.Question = "Is " + stateOne + " enough without " + stateOther + "?"
 	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
 	b.wants(EpicWorking, "Waiting on the architect: Title "+stateOne+" ("+stateOne+") has a question between roles that is not answered")
 
-	// An answered question nobody closed holds nothing: the asker may ask again
-	// or close it, and owes neither.
+	// An answered question nobody closed is the asker's to ask again or close,
+	// and not the answerer's.
 	answered := hours(5)
 	asked.Rounds = []exchange.Round{{Number: 1, Question: asked.Question, AskedAt: hours(4), Answer: "Yes.", AnsweredAt: &answered}}
 	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
-	b.wants(EpicIntegrated)
+	b.wants(EpicWorking, "Waiting on the development manager: Title "+stateOne+" ("+stateOne+") has a question between roles, exchange-1, that the architect answered and nobody closed")
 	// A further question in the same thread waits on the architect again.
 	asked.Rounds = append(asked.Rounds, exchange.Round{Number: 2, Question: "And " + stateOne + " alone?", AskedAt: hours(6)})
 	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
 	b.wants(EpicWorking, "Waiting on the architect: Title "+stateOne+" ("+stateOne+") has a question between roles that is not answered")
+	// Once every item it names is closed it holds nothing, before maintenance
+	// has closed it.
+	b.status(stateOther, "closed")
+	b.wants(EpicIntegrated)
+}
+
+// The question that held two epics for hours: the architect asked the
+// development manager about proposals two pieces need, naming both pieces, one
+// in this epic and one in another; its one round came back failed, with no
+// answer, and nobody closed it. While the other piece is open it is the
+// architect's to ask again or close, never the development manager's; once both
+// pieces are closed it holds neither the epic nor any role's pass, though the
+// record still says it is open.
+func TestAQuestionWhoseItemsAreAllClosedHoldsNothingAndOneThatCameBackIsTheAskers(t *testing.T) {
+	t.Parallel()
+	b := newStateBench(t)
+	b.landed(stateOne, stateTwo)
+	b.check(epicprogress.FoundAllMet, hours(2))
+	question := "These nine proposals are listed as waiting on me against documents that the forwarding piece (" + stateOther + ") and part 2e (" + stateOne + ") need. What does each one ask to change?"
+	came := hours(1)
+	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{{
+		ID:       "exchange-0d0602566241adbd90a6576b9fd27009",
+		Asker:    exchange.Party{Role: domain.RoleArchitect},
+		Answerer: exchange.Party{Role: domain.RoleDevelopmentManager},
+		Question: question, OpenedAt: hours(1),
+		Refers: []exchange.Reference{{What: string(exchange.EvidenceWorkItem), ID: stateOther}},
+		Rounds: []exchange.Round{{Number: 1, Question: question, AskedAt: hours(1), AnsweredAt: &came, Problem: "the development manager reported failure: cancelled"}},
+	}}}
+
+	events, standing := b.events()
+	wantSaid(t, standing.render(), "Waiting on the architect: Title "+stateOne+" ("+stateOne+") has a question between roles, exchange-0d0602566241adbd90a6576b9fd27009, whose round 1 came back from the development manager with no answer (the development manager reported failure: cancelled): the architect asks again or closes it")
+	if slices.ContainsFunc(standing.Waits, func(wait EpicWait) bool { return wait.Owner == MoverDevelopmentManager }) {
+		t.Errorf("a question that came back is put to the role that answered it: %+v", standing.Waits)
+	}
+	if !slices.ContainsFunc(events, func(event epicwake.Event) bool {
+		return event.Role == domain.RoleArchitect && strings.Contains(event.Says, "exchange-0d0602566241adbd90a6576b9fd27009")
+	}) {
+		t.Errorf("no event wakes the architect for the question; events = %+v", events)
+	}
+
+	b.status(stateOther, "closed")
+	events, standing = b.events()
+	if standing.State != EpicIntegrated {
+		t.Errorf("the state is %q, want it delivered; it says\n%s", standing.State, standing.render())
+	}
+	if strings.Contains(standing.render(), "question between roles") {
+		t.Errorf("status still names the question:\n%s", standing.render())
+	}
+	if len(events) != 0 {
+		t.Errorf("events = %+v, want none: nothing is owed", events)
+	}
 }
 
 func TestAMemberIsJudgedByItsSummaryOnlyOnACompleteApprovedRunWithNoChange(t *testing.T) {

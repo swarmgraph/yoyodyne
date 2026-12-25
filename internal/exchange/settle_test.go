@@ -77,6 +77,38 @@ func TestAQuestionAwaitsAnAnswerOnlyUntilOneComesBack(t *testing.T) {
 	}
 }
 
+// A round comes back to the asker once it has an answer or a failure; one still
+// being taken, or none taken, has not, and a closed exchange has nothing to come
+// back.
+func TestARoundComesBackAnsweredOrFailed(t *testing.T) {
+	t.Parallel()
+
+	thread := open("exchange-"+strings.Repeat("a", 32), 3)
+	if _, back := thread.CameBack(); back {
+		t.Error("an exchange with no round taken came back")
+	}
+	thread.Rounds = []Round{asked(1, "yoyo pid 1")}
+	if _, back := thread.CameBack(); back {
+		t.Error("a round being taken came back")
+	}
+	thread.Rounds = []Round{answered(1, "", "the development manager reported failure: cancelled")}
+	if round, back := thread.CameBack(); !back || round.Problem == "" {
+		t.Errorf("CameBack() = %+v, %v; want the failed round back", round, back)
+	}
+	thread.Rounds = []Round{answered(1, "yes", "")}
+	if round, back := thread.CameBack(); !back || round.Answer != "yes" {
+		t.Errorf("CameBack() = %+v, %v; want the answered round back", round, back)
+	}
+	closedAt := time.Now()
+	thread.Outcome, thread.ClosedAt = OutcomeResolved, &closedAt
+	if _, back := thread.CameBack(); back {
+		t.Error("a closed exchange came back")
+	}
+	if _, settled := thread.SettledByItems([]string{"yoyodyne"}, map[string]string{}); settled {
+		t.Error("a closed exchange is settled again by its items")
+	}
+}
+
 // The work items an exchange names are found in every round's question and in
 // the work items any round rests on, each once.
 func TestAnExchangeNamesTheWorkItemsItsQuestionsAndRecordsName(t *testing.T) {
