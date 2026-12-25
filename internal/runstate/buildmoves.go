@@ -212,7 +212,47 @@ const (
 	// BuildWaitsForTheNextDay is a landing kept until midnight, because the day
 	// has no room left even for a move that stops no run.
 	BuildWaitsForTheNextDay BuildWait = "next-day"
+	// BuildWaitsForTheDayToBeRead is a landing kept because the runs a move
+	// would stop, or the day's held time, could not be read, so whether the day
+	// has room is not known. It is never what Wait answers: the rebuilder
+	// records it where reading the day failed.
+	BuildWaitsForTheDayToBeRead BuildWait = "day-unread"
 )
+
+// KeptLanding is the newest landing the product's rebuilder is keeping
+// unbuilt because the day has no room for the move a build would cause, or
+// could not be read: the branch and the landing, since when the rebuilder has
+// kept a landing unbuilt without building between, and why, in words that
+// follow "the landing is kept unbuilt:". The supervisor carries it on its
+// record, which is how `yoyo status` and the factory health check read it.
+type KeptLanding struct {
+	Branch  string    `json:"branch"`
+	Landing string    `json:"landing"`
+	Since   time.Time `json:"since"`
+	Wait    BuildWait `json:"wait"`
+	Why     string    `json:"why"`
+}
+
+// Says is the kept landing in one line: which landing, since when in the
+// operator's local time and how long that is at now, and why. A zero now
+// leaves out how long.
+func (k KeptLanding) Says(now time.Time) string {
+	landing := k.Landing
+	if len(landing) > 12 {
+		landing = landing[:12]
+	}
+	since := LocalStamp(k.Since)
+	// A zero now is the rebuilder's own standing, said without how long ago
+	// so the line is the same from one look to the next.
+	switch held := now.Sub(k.Since); {
+	case now.IsZero():
+	case held >= time.Minute:
+		since += fmt.Sprintf(", %d minutes ago", int(held/time.Minute))
+	case held >= 0:
+		since += ", under a minute ago"
+	}
+	return fmt.Sprintf("the newest landing on %s, %s, is kept unbuilt since %s: %s", k.Branch, landing, since, k.Why)
+}
 
 // BuildMoveDay is what decides whether the product may build a landing now:
 // how many developer runs a move now would stop, and how long the day's moves

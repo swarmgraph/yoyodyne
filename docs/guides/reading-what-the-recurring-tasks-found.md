@@ -278,7 +278,12 @@ free seat. The factory health check shows the same moves and the same total,
 from the same reading, and each move's line there says what began its hold and
 at what time; a move recorded before holds were named says the record does not
 say, and one that held nothing back before its restart says only the restart is
-counted. A queue is working again once a pass on the new build starts a
+counted. While the supervisor keeps a landing unbuilt because the day has no
+room for the move its build would cause, or could not be read, the factory
+health check also carries, as `landing_kept_unbuilt`, the line `yoyo status`
+says for it: the newest landing kept, since when, and why
+([starting and stopping](starting-and-stopping.md)). It is not a condition,
+because the landing is kept on purpose. A queue is working again once a pass on the new build starts a
 candidate's checks or review, lands or hands back an entry, or finds nothing to
 move; each queue keeps its last 720 passes beside it, in `pass-history.json`,
 each saying when it got the queue moving (`moved`) and whether it ended because

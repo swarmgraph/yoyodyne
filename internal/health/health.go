@@ -451,6 +451,12 @@ type Observation struct {
 	// BuildMoves is how long each move onto a new build since midnight held
 	// new work back, and the day's total, where the watch log was read.
 	BuildMoves *BuildMoves `json:"build_moves_today,omitempty"`
+	// KeptLanding is the newest landing the supervisor's rebuilder keeps
+	// unbuilt, since when and why, the same line `yoyo status` says
+	// (readmodel.Services.KeptLanding). It is absent while none is kept. A
+	// landing kept this way is the decision on how often the factory moves
+	// onto a new build at work, not a condition.
+	KeptLanding *KeptLanding `json:"landing_kept_unbuilt,omitempty"`
 	// AtLogin is what starts the product's supervisor when the operator logs
 	// in, the same answer as the `at login:` line of `yoyo status`. It is
 	// absent where nothing could be asked.
@@ -472,6 +478,16 @@ type LoginStart struct {
 	State string `json:"state"`
 	Label string `json:"label,omitempty"`
 	Says  string `json:"says"`
+}
+
+// KeptLanding is a landing kept unbuilt: the line that says it, and its parts.
+// Wait is runstate.BuildWait's value: "no-run", "next-day" or "day-unread".
+type KeptLanding struct {
+	Says    string             `json:"says"`
+	Branch  string             `json:"branch"`
+	Landing string             `json:"landing"`
+	Since   time.Time          `json:"since"`
+	Wait    runstate.BuildWait `json:"wait"`
 }
 
 // BuildMoves is the day's moves onto a new build, each with the time its

@@ -180,6 +180,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 	o.readServices(r, standing)
 	queues, leftOut := o.readMergeQueues(r, standing)
 	moves := o.readBuildMoves(r)
+	unbuilt := readKeptLanding(r, standing)
 	roles := o.readRoles(r, standing)
 	passes := o.readPasses(r)
 	maintenance, since := o.readMaintenance(r, caller, passes)
@@ -191,7 +192,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 		Sources: r.sources, Failures: r.failures, Services: r.services, Slots: r.slots,
 		Maintenance: maintenance, MaintenanceSince: since,
 		MergeQueues: queues, QueueEntriesLeftOut: leftOut,
-		BuildMoves: moves, Roles: roles, AtLogin: r.atLogin,
+		BuildMoves: moves, KeptLanding: unbuilt, Roles: roles, AtLogin: r.atLogin,
 	}
 	if len(runs) > 0 {
 		observation.RestrictedTo = append([]string(nil), runs...)
@@ -652,6 +653,17 @@ func (o Observer) readBuildMoves(r *reading) *BuildMoves {
 		moves.Moves = append(moves.Moves, shown)
 	}
 	return moves
+}
+
+// readKeptLanding is the newest landing the supervisor's rebuilder keeps
+// unbuilt, as the supervisor's record carries it and `yoyo status` says it.
+func readKeptLanding(r *reading, standing readmodel.Standing) *KeptLanding {
+	says, ok := standing.Services.KeptLanding(r.now)
+	if !ok {
+		return nil
+	}
+	recorded := standing.Services.Record.KeptLanding
+	return &KeptLanding{Says: says, Branch: recorded.Branch, Landing: recorded.Landing, Since: recorded.Since, Wait: recorded.Wait}
 }
 
 // queuePasses is every merge queue's recent passes by target branch, read to
@@ -1202,6 +1214,10 @@ func redact(o *Observation, all []Anomaly, redact func(string) string) {
 	}
 	for i := range o.MergeQueues {
 		o.MergeQueues[i].Title, o.MergeQueues[i].Step = redact(o.MergeQueues[i].Title), redact(o.MergeQueues[i].Step)
+	}
+	if o.KeptLanding != nil {
+		// Its reason can carry a reading's failure, which can name a path.
+		o.KeptLanding.Says = cut(redact(o.KeptLanding.Says), MaxTextBytes)
 	}
 	for i := range o.Roles {
 		role := &o.Roles[i]

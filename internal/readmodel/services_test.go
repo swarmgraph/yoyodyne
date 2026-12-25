@@ -494,3 +494,28 @@ func TestTheAtLoginLineSaysWhatTheSupervisorWroteAndWhyNothingStarts(t *testing.
 type fixedAtLogin struct{ login LoginStart }
 
 func (f fixedAtLogin) StartsAtLogin() (LoginStart, error) { return f.login, nil }
+
+// A landing the supervisor's rebuilder keeps unbuilt is one line under the
+// services: which landing, since when and how long ago, and why. A record a
+// stopped supervisor left says nothing of it, because nothing keeps it now.
+func TestStatusSaysTheLandingKeptUnbuilt(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 12, 25, 18, 2, 0, 0, time.UTC)
+	record := runstate.Supervision{PID: 7045, Deployed: "3ca5a10bbbbbbbbb", KeptLanding: &runstate.KeptLanding{
+		Branch: "main", Landing: "9f8e7d6c5b4a3a2a", Since: since, Wait: runstate.BuildWaitsForNoRun,
+		Why: "it waits for a moment when no developer run is going, because 1 developer run is going and a move that stops one is allowed 20 minutes; today's moves onto a new build have held work back for 22 of 30 minutes"}}
+	running := Standing{ObservedAt: since.Add(12 * time.Minute), Services: &Services{Recorded: true, SupervisorRunning: true, Record: record}}
+	want := "  rebuild: the newest landing on main, 9f8e7d6c5b4a, is kept unbuilt since " + localMoment(since) + ", 12 minutes ago: it waits for a moment when no developer run is going"
+	if rendered := running.RenderServices(); !strings.Contains(rendered, want) {
+		t.Errorf("services = %s\nwant %q in it", rendered, want)
+	}
+	stopped := running
+	stopped.Services = &Services{Recorded: true, Record: record}
+	if rendered := stopped.RenderServices(); strings.Contains(rendered, "rebuild:") {
+		t.Errorf("services = %s, want no kept landing from a stopped supervisor's record", rendered)
+	}
+	record.KeptLanding = nil
+	if rendered := (Standing{Services: &Services{Recorded: true, SupervisorRunning: true, Record: record}}).RenderServices(); strings.Contains(rendered, "rebuild:") {
+		t.Errorf("services = %s, want no line while nothing is kept", rendered)
+	}
+}

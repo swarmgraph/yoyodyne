@@ -52,6 +52,9 @@ const (
 	DefaultRebuildTimeout = 10 * time.Minute
 	// rebuildGitTimeout bounds each Git question, which answers at once.
 	rebuildGitTimeout = 30 * time.Second
+	// maxKeptWhyBytes bounds a reading's failure said on a kept landing, well
+	// inside what the supervisor's record allows (runstate.MaxChildReasonBytes).
+	maxKeptWhyBytes = 1 << 10
 )
 
 // RebuildSources are the paths a landing has to touch for the binary to be
@@ -97,11 +100,38 @@ type Rebuilder struct {
 	// pass records as its rebuild step.
 	standing string
 	failed   bool
+	// kept is the newest landing the rebuilder keeps unbuilt for the day, and
+	// nil while it keeps none.
+	kept *runstate.KeptLanding
 }
 
 // Standing is what the rebuilder's latest look came to, and whether it failed.
 // It is empty before the first look.
 func (r *Rebuilder) Standing() (string, bool) { return r.standing, r.failed }
+
+// KeptLanding is the newest landing the rebuilder keeps unbuilt because the
+// day has no room for the move a build would cause, or could not be read, and
+// nil while it keeps none. The supervisor carries it on its record.
+func (r *Rebuilder) KeptLanding() *runstate.KeptLanding {
+	if r.kept == nil {
+		return nil
+	}
+	kept := *r.kept
+	return &kept
+}
+
+// keep records the landing at tip as kept unbuilt, from the first look of an
+// unbroken stretch in which the rebuilder kept a landing and built nothing:
+// a newer landing joins the one kept and does not start the wait again. Its
+// standing is the same line `yoyo status` says, without how long ago.
+func (r *Rebuilder) keep(now time.Time, branch, tip string, wait runstate.BuildWait, why string, failed bool) {
+	since := now.UTC()
+	if r.kept != nil && r.kept.Branch == branch {
+		since = r.kept.Since
+	}
+	r.kept = &runstate.KeptLanding{Branch: branch, Landing: tip, Since: since, Wait: wait, Why: why}
+	r.settle(failed, "%s", r.kept.Says(time.Time{}))
+}
 
 // NewRebuilder is the rebuilder for a product whose binary lives inside the
 // checkout that builds it, and nothing where it does not: a binary installed
@@ -154,14 +184,14 @@ func (r *Rebuilder) Look(ctx context.Context, now time.Time) {
 	}
 	built, err := r.builtFrom(r.Binary)
 	if err == nil && built == tip {
-		r.considered = tip
+		r.considered, r.kept = tip, nil
 		r.standing, r.failed = fmt.Sprintf("%s is built from %s's tip %s", r.Binary, branch, short(tip)), false
 		return
 	}
 	if err == nil && built != "" {
 		changed, diffErr := r.git(ctx, append([]string{"diff", "--name-only", built, tip, "--"}, RebuildSources...)...)
 		if diffErr == nil && changed == "" {
-			r.considered = tip
+			r.considered, r.kept = tip, nil
 			r.say("%s landed at %s touching nothing %s is built from, so it is not rebuilt", branch, short(tip), r.Binary)
 			return
 		}
@@ -175,6 +205,7 @@ func (r *Rebuilder) Look(ctx context.Context, now time.Time) {
 		return
 	}
 	if dirty != "" {
+		r.kept = nil
 		r.say("not rebuilding %s after %s landed at %s: the checkout has uncommitted changes to what it is built from, which a build would deploy: %s", r.Binary, branch, short(tip), oneLine(dirty))
 		return
 	}
@@ -187,11 +218,15 @@ func (r *Rebuilder) Look(ctx context.Context, now time.Time) {
 	if r.Day != nil {
 		day, err := r.Day(now)
 		if err != nil {
-			r.fail("not rebuilding %s after %s landed at %s yet: whether a move now would stop a developer run, or how long today's moves have held work back, could not be read, so the landing is kept for the next check: %v", r.Binary, branch, short(tip), err)
+			why := oneLine(fmt.Sprintf("it waits for the next check, because whether a move now would stop a developer run, or how long today's moves have held work back, could not be read: %v", err))
+			if len(why) > maxKeptWhyBytes {
+				why = why[:maxKeptWhyBytes]
+			}
+			r.keep(now, branch, tip, runstate.BuildWaitsForTheDayToBeRead, why, true)
 			return
 		}
-		if day.Wait() != runstate.BuildNow {
-			r.say("not rebuilding %s after %s landed at %s yet: %s", r.Binary, branch, short(tip), day.Says())
+		if wait := day.Wait(); wait != runstate.BuildNow {
+			r.keep(now, branch, tip, wait, day.Says(), false)
 			return
 		}
 	}
@@ -212,7 +247,7 @@ func (r *Rebuilder) build(ctx context.Context, branch, tip, built string) {
 	}, nil)
 	// A build that failed is not tried again until the branch moves: the same
 	// tree fails the same way, and a build every poll is load for nothing.
-	r.considered = tip
+	r.considered, r.kept = tip, nil
 	if err != nil || result.Status != execution.ProcessSucceeded {
 		r.fail("could not rebuild %s after %s landed at %s: %s; it is tried again when %s next moves", r.Binary, branch, short(tip), describeFailure(result, err), branch)
 		return

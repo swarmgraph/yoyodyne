@@ -359,8 +359,20 @@ is kept until the first look that allows it, and newer landings join it, so
 the build is always of the branch as it stands then; a new day starts at
 midnight in your local time. Those limits are in the harness, not settings
 ([how often the factory moves onto a new build](../decisions/how-often-the-factory-moves-onto-a-new-build.md)).
-A day that cannot be read keeps the landing too, and the supervisor's rebuild
-step says why. A build you make yourself, with `make build`, is taken up as
+A day that cannot be read keeps the landing too, until a check that can read
+it. While a landing is kept, for any of those three reasons, `yoyo status`
+says so on a `rebuild:` line under the services, and the factory health check
+carries the same line as `landing_kept_unbuilt`: the newest landing kept,
+since when in your local time and how long ago, and why, such as
+`rebuild: the newest landing on main, 9f8e7d6c5b4a, is kept unbuilt since
+2026-12-25 10:02 PST, 12 minutes ago: it waits for a moment when no developer
+run is going, because 1 developer run is going and a move that stops one is
+allowed 20 minutes; today's moves onto a new build have held work back for 22
+of 30 minutes`. The time is when the supervisor first kept a landing without
+building since; a newer landing joins the wait rather than starting it again,
+and a supervisor that restarts starts the time again at its first look. The
+supervisor's rebuild step on the maintenance pass record says the same,
+without how long ago. A build you make yourself, with `make build`, is taken up as
 before. A landing of only documentation builds
 nothing, a checkout with uncommitted changes to those paths is not built over
 until they are gone, and a build that fails is tried again when the branch next

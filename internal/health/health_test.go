@@ -1245,3 +1245,29 @@ func TestARerunWaitingOnTheNamedEpicsIsAWaitAndNotActionable(t *testing.T) {
 		}
 	}
 }
+
+// The factory health check says the landing the supervisor's rebuilder keeps
+// unbuilt in the same line `yoyo status` does, and raises no condition for it.
+func TestTheHealthCheckSaysTheLandingKeptUnbuilt(t *testing.T) {
+	t.Parallel()
+
+	observer, _ := whole(t)
+	since := observedAt.Add(-12 * time.Minute)
+	kept := &runstate.KeptLanding{Branch: "main", Landing: "9f8e7d6c5b4a3a2a", Since: since, Wait: runstate.BuildWaitsForTheNextDay,
+		Why: "it waits until midnight, because today's moves onto a new build have held work back for 27 of 30 minutes"}
+	services := &readmodel.Services{SupervisorRunning: true, Recorded: true, Record: runstate.Supervision{PID: 100, KeptLanding: kept,
+		Children: []runstate.SupervisedChild{{Service: config.ServiceScheduler, State: runstate.ChildRunning, PID: 200}}}}
+	observation := withStanding(observer, readmodel.Standing{Services: services}).Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, nil)
+	got := observation.KeptLanding
+	if got == nil || got.Landing != kept.Landing || got.Wait != runstate.BuildWaitsForTheNextDay || !got.Since.Equal(since) {
+		t.Fatalf("kept landing = %+v, want the landing kept until midnight", got)
+	}
+	if want := kept.Says(observedAt); got.Says != want {
+		t.Errorf("says = %q, want %q, the line yoyo status says", got.Says, want)
+	}
+	for _, anomaly := range observation.Anomalies {
+		if strings.Contains(anomaly.Says, "kept unbuilt") {
+			t.Errorf("a kept landing was raised as a condition: %+v", anomaly)
+		}
+	}
+}
