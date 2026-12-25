@@ -13,6 +13,14 @@ package orchestrator
 // request and lands nothing. Either way the closed request carries a comment
 // saying who decided what and why, and the run's record says the same.
 //
+// A stopped weekly header landing is never run again within its week, so its
+// one decision here is "retire", carried out through the same steps: its pull
+// request is closed and its branch deleted, its checkout is removed, a run still
+// in flight is ended so its document landing is given back, and the decision is
+// recorded on the run's own record in the same write that ends it
+// (docs/designs/design-document-upkeep.md, section 5). The record of document
+// checks then says the landing was handed back (internal/doccheck, headers.go).
+//
 // Starting the fresh run is the scheduler's, not this file's: nothing here
 // invokes a role or reserves a run.
 
@@ -39,6 +47,9 @@ type DocumentDecisionRuns interface {
 	Load(runID string) (runstate.State, error)
 	AdoptRun(ctx context.Context, runID string) (runstate.State, *runstate.Lease, error)
 	Save(state runstate.State) error
+	// Update makes one narrow change to the run as it is stored, which is how a
+	// weekly header landing's retirement is recorded and the run ended.
+	Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error)
 	WaitForSlot(ctx context.Context, document runstate.DocumentPublication, attempt int, at time.Time) (runstate.DocumentWait, bool, error)
 }
 
@@ -58,10 +69,23 @@ type DocumentDecider struct {
 	// whose target branch is that repository's and not the project's. A decider
 	// without it does not ask about such a run, and never asks Copies.
 	IntentCopies DocumentCopies
-	Clock        execution.Clock
+	// Checkouts removes a retired weekly header landing's checkout. A decider
+	// without it leaves the checkout for the convergence sweep or a person, and
+	// says so on the decision.
+	Checkouts RetiredCheckouts
+	// StateRoot is where a retired header landing's scratch folder is removed
+	// from, beside its checkout. Empty leaves it.
+	StateRoot string
+	Clock     execution.Clock
 	// Factory names the factory in the hidden line its close comments end with
 	// (forgeMark). Nil names the run's product alone.
 	Factory FactoryIdentities
+}
+
+// RetiredCheckouts removes the checkout a retired run left. It is satisfied by
+// gitworktree.Manager.
+type RetiredCheckouts interface {
+	RemovePreservedWorktree(ctx context.Context, worktree gitworktree.Worktree, uncommitted gitworktree.UncommittedWork) (gitworktree.WorktreeRemoval, error)
 }
 
 // DocumentCopies reads one file as a commit or branch holds it. It is
@@ -205,6 +229,9 @@ func (d DocumentDecider) RetireDocument(ctx context.Context, runID string, decis
 		return said, err
 	}
 	defer lease.Release()
+	if state.Headers != nil {
+		return d.retireHeaders(ctx, state, decision)
+	}
 	decision.DecidedAt = d.now()
 	decision.PublicationAt = publicationDecided(state, decision.DecidedAt)
 	d.closeDecided(ctx, &state, &decision, retiredComment(state, decision))
@@ -235,6 +262,9 @@ func (d DocumentDecider) adopt(ctx context.Context, runID, decision string) (run
 		lease.Release()
 		return runstate.State{}, nil, "", fmt.Errorf(format, args...)
 	}
+	if state.Headers != nil {
+		return d.adoptHeaders(state, lease, decision)
+	}
 	switch {
 	case state.Document == nil:
 		return refuse("run %s is a run of work item %s, not a document publication; %q and %q answer only a document publication, which has no work item", runID, state.WorkItemID, runstate.DocumentDecisionRetry, runstate.DocumentDecisionRetire)
@@ -249,6 +279,81 @@ func (d DocumentDecider) adopt(ctx context.Context, runID, decision string) (run
 		return refuse("run %s succeeded, so its document is landed or waiting for its merge; nothing was recorded", runID)
 	}
 	return state, lease, "", nil
+}
+
+// adoptHeaders is adopt for a weekly header landing, whose one decision is a
+// retirement. A run still in flight with nobody behind it may be retired, since
+// that is what ends it; one waiting in the merge queue has not stopped.
+func (d DocumentDecider) adoptHeaders(state runstate.State, lease *runstate.Lease, decision string) (runstate.State, *runstate.Lease, string, error) {
+	refuse := func(format string, args ...any) (runstate.State, *runstate.Lease, string, error) {
+		lease.Release()
+		return runstate.State{}, nil, "", fmt.Errorf(format, args...)
+	}
+	switch {
+	case decision != runstate.DocumentDecisionRetire:
+		return refuse("run %s is a weekly header landing, which is never run again within its week, so %q does not answer it; %q, %q or %q does", state.RunID, decision, runstate.TriageDecisionWait, runstate.TriageDecisionEscalate, runstate.DocumentDecisionRetire)
+	case state.DocumentDecision != nil:
+		lease.Release()
+		return runstate.State{}, nil, fmt.Sprintf("run %s was already retired at %s, so nothing more was done", state.RunID, state.DocumentDecision.DecidedAt.Local().Format("2006-01-02 15:04 MST")), nil
+	case state.Status == runstate.StatusSucceeded:
+		return refuse("run %s succeeded, so its header moves are landed or waiting for their merge; nothing was recorded", state.RunID)
+	case state.MergeQueueSays() != "":
+		return refuse("run %s has not stopped: %s; nothing was recorded", state.RunID, state.MergeQueueSays())
+	}
+	return state, lease, "", nil
+}
+
+// retireHeaders ends a stopped weekly header landing: its pull request is
+// closed and the branch it carried deleted, its checkout removed, and the run,
+// where it is still in flight, ended, which gives back the document landing it
+// held. The decision is recorded in the same write that ends the run, and a
+// request that cannot be closed records nothing, so the run stays where it was
+// to be decided again. Every header on the target branch stays as it was.
+func (d DocumentDecider) retireHeaders(ctx context.Context, state runstate.State, decision runstate.DocumentDecision) (string, error) {
+	now := d.now()
+	decision.DecidedAt = now
+	decision.PublicationAt = publicationDecided(state, now)
+	d.closeDecided(ctx, &state, &decision, headersRetiredComment(state, decision))
+	if openDocumentPublication(state) {
+		return "", fmt.Errorf("pull request #%d of run %s was not closed, so the retirement was not recorded: %s", state.PullRequest.Number, state.RunID, decision.Problem)
+	}
+	checkout, problem := d.removeRetiredCheckout(ctx, state, now)
+	decision.Problem = joinProblems(decision.Problem, problem)
+	ended := ""
+	if !state.Status.Terminal() {
+		ended = "; the run is ended, so the document landing it held is given back"
+	}
+	if _, err := d.Runs.Update(ctx, state.RunID, runstate.HeaderLandingRetired{Decision: decision, PullRequest: state.PullRequest, Checkout: checkout}); err != nil {
+		return "", fmt.Errorf("record the retirement of run %s: %w", state.RunID, err)
+	}
+	return fmt.Sprintf("the weekly header landing for the week of %s is not landed by run %s, and every header stays as it was%s; %s",
+		state.Headers.Week.Format("January 2, 2006"), state.RunID, ended, publicationClause(state, decision)), nil
+}
+
+// removeRetiredCheckout removes the checkout and scratch folder a retired
+// header landing left, and returns the removal for its record, nil where
+// nothing was removed, with what it could not do.
+func (d DocumentDecider) removeRetiredCheckout(ctx context.Context, state runstate.State, at time.Time) (*runstate.RetiredCheckout, string) {
+	if strings.TrimSpace(state.WorktreePath) == "" || state.WorktreeRemoved {
+		return nil, ""
+	}
+	if d.Checkouts == nil {
+		return nil, fmt.Sprintf("nothing is wired to remove its checkout at %s", state.WorktreePath)
+	}
+	removal, err := d.Checkouts.RemovePreservedWorktree(ctx, worktreeOf(state), gitworktree.CaptureUncommittedWork)
+	switch {
+	case err != nil:
+		return nil, fmt.Sprintf("its checkout at %s was not removed: %v", state.WorktreePath, err)
+	case removal.Kept != "":
+		return nil, fmt.Sprintf("its checkout was kept: %s", removal.Kept)
+	case !removal.Removed:
+		return nil, fmt.Sprintf("its checkout at %s was not removed", state.WorktreePath)
+	}
+	removed := &runstate.RetiredCheckout{At: at, PreservedWork: removal.PreservedWork}
+	if err := removeRunScratch(d.StateRoot, state.RunID); err != nil {
+		return removed, fmt.Sprintf("its scratch folder was not removed: %v", err)
+	}
+	return removed, ""
 }
 
 // closeDecided closes the run's pull request where it is still open, with the
@@ -342,6 +447,17 @@ func retiredComment(state runstate.State, decision runstate.DocumentDecision) st
 		"",
 		"- This publication: run `" + state.RunID + "`, which stopped without landing the document",
 		"- The document was " + d.Origin(),
+	}, "\n")
+}
+
+func headersRetiredComment(state runstate.State, decision runstate.DocumentDecision) string {
+	return strings.Join([]string{
+		fmt.Sprintf("Yoyodyne closed this pull request: %s retired the weekly header landing for the week of %s, so it will not be merged and every header stays as it was.", decision.DecidedBy, state.Headers.Week.Format("January 2, 2006")),
+		"",
+		"Reason: " + strings.TrimSpace(decision.Reason),
+		"",
+		"- This landing: run `" + state.RunID + "`, which stopped without landing",
+		"- A header landing is never run again within its week; the next week's landing works its header moves out afresh",
 	}, "\n")
 }
 

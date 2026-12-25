@@ -308,7 +308,8 @@ func (s State) StopDecisionOf(stop RunStop) (RecordedStopDecision, bool) {
 // (closedByRoleDecision).
 //
 // An entry of a document run is closed by her retry or retirement of the run,
-// recorded on its record, where that decision is bound to the publication the
+// and an entry of a weekly header landing by its retirement, recorded on its
+// record, where that decision is bound to the publication the
 // entry is about (closedByDocumentDecision).
 func closedOnRunRecord(entry *triage.Entry, state State, productID domain.ProductID) {
 	if closedByDocumentDecision(entry, state, productID) {
@@ -377,7 +378,7 @@ func closedByRoleDecision(entry *triage.Entry, state State, productID domain.Pro
 // decision log already joined to the entry, which is the same decision written
 // there before, is left where it is; so is any later closure there that holds.
 func closedByDocumentDecision(entry *triage.Entry, state State, productID domain.ProductID) bool {
-	if state.Document == nil || state.DocumentDecision == nil || entry.Class == triage.ClassProductDecision {
+	if (state.Document == nil && state.Headers == nil) || state.DocumentDecision == nil || entry.Class == triage.ClassProductDecision {
 		return false
 	}
 	at := entry.RecordedAt

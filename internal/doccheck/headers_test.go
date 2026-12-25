@@ -3,6 +3,8 @@ package doccheck
 import (
 	"context"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,10 +19,13 @@ type lander struct {
 	ending runstate.State
 	wait   bool
 	runs   map[string]runstate.State
+	// calls is each landing worked out and each run retired, in order.
+	calls []string
 }
 
 func (l *lander) LandDocumentHeaders(_ context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error) {
 	l.asked = append(l.asked, landing)
+	l.calls = append(l.calls, "land "+landing.RunID())
 	if l.wait {
 		return runstate.State{}, false, nil
 	}
@@ -34,6 +39,18 @@ func (l *lander) LandDocumentHeaders(_ context.Context, landing runstate.HeaderL
 }
 
 func (l *lander) Load(runID string) (runstate.State, error) { return l.runs[runID], nil }
+
+// RetireHeaderLanding ends the run and records the retirement on it, as the
+// development manager's retirement does.
+func (l *lander) RetireHeaderLanding(_ context.Context, runID string, week time.Time) (string, error) {
+	l.calls = append(l.calls, "retire "+runID)
+	state := l.runs[runID]
+	state.Status = runstate.StatusCancelled
+	state.DocumentDecision = &runstate.DocumentDecision{Decision: runstate.DocumentDecisionRetire, DecidedAt: week,
+		DecidedBy: "the harness", Reason: "a weekly header landing is never run again within its week"}
+	l.runs[runID] = state
+	return "retired " + runID, nil
+}
 
 // headerFixture is a repository where the document queue's header says it was
 // checked at the first commit and the record found it still true at the
@@ -232,5 +249,71 @@ func TestInEpicModeTheWeeklyLandingMovesOnlyHeadersInsideAnOpenEpic(t *testing.T
 	}
 	if len(land.asked) != 1 || len(land.asked[0].Moves) != 1 || land.asked[0].Moves[0].DocumentID != "queue" {
 		t.Fatalf("landings = %+v, want only the queue's header moved", land.asked)
+	}
+}
+
+// When the next week's landing is worked out, an earlier week's landing that
+// stopped and is still in flight is retired first, and recorded as handed
+// back, naming the retirement; one that landed, or that waits in the merge
+// queue, is left alone, and none is retired by a later pass of the same week.
+func TestTheNextWeeksLandingRetiresAnEarlierStoppedOneFirst(t *testing.T) {
+	t.Parallel()
+
+	repo, documents, _, _, record := headerFixture(t)
+	monday := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	stopped := runstate.State{Status: runstate.StatusRunning, Stops: []runstate.RunStop{{Attempt: 1, StoppedAt: at}}}
+	land := &lander{ending: stopped}
+	if _, err := headerPass(t, repo, documents, record, monday, land, at).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	earlier := land.asked[0].RunID()
+	if _, err := headerPass(t, repo, documents, record, monday, land, at.Add(24*time.Hour)).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(land.calls, "retire "+earlier) {
+		t.Fatalf("calls = %v: a later pass of the same week retired its own landing", land.calls)
+	}
+
+	next := monday.AddDate(0, 0, 7)
+	land.calls = nil
+	result, err := headerPass(t, repo, documents, record, next, land, at.Add(7*24*time.Hour)).Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh := runstate.HeaderLanding{Week: next}.RunID()
+	if want := []string{"retire " + earlier, "land " + fresh}; !slices.Equal(land.calls, want) {
+		t.Fatalf("calls = %v, want %v: the earlier stopped landing retired before the next week's is worked out", land.calls, want)
+	}
+	if len(result.Headers.Retired) != 1 {
+		t.Fatalf("retired = %v, want the earlier landing", result.Headers.Retired)
+	}
+	lines, err := record.Headers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handedBack := false
+	for _, line := range lines {
+		if line.RunID == earlier && line.Outcome == HeaderHandedBack {
+			handedBack = strings.Contains(line.Reason, "retired by the harness")
+		}
+	}
+	if !handedBack {
+		t.Fatalf("record = %+v, want the earlier landing recorded as handed back by its retirement", lines)
+	}
+
+	// A third week retires nothing more: the one retired stays retired, and
+	// the week of December 28's landing, waiting in the merge queue, has not
+	// stopped.
+	queued := land.runs[fresh]
+	queued.Status, queued.PullRequest = runstate.StatusSucceeded, &runstate.PullRequest{Number: 9, MergeQueued: true}
+	land.runs[fresh] = queued
+	land.calls = nil
+	if _, err := headerPass(t, repo, documents, record, next.AddDate(0, 0, 7), land, at.Add(14*24*time.Hour)).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range land.calls {
+		if strings.HasPrefix(call, "retire ") {
+			t.Fatalf("calls = %v, want nothing retired", land.calls)
+		}
 	}
 }
