@@ -80,18 +80,38 @@ func TestClearLapsedWaitsClearsOnlyCausesThatHaveGone(t *testing.T) {
 		entry("yoyodyne-sequenced", runstate.PassedOverSequencedBehindWork),
 		{ID: "yoyodyne-nothing", Ready: true},
 	}
-	cleared := map[string]bool{}
-	clearLapsedWaits(entries,
+	lapsed := lapsedWaits(entries,
 		func(id string) bool { return id == "yoyodyne-tried-now" },
-		func(id string) bool { return id == "yoyodyne-outside" },
-		func(id string, _ runstate.PassedOverClass, reason string) {
-			if reason != "" {
-				t.Fatalf("kept %q on %s; want only clearing", reason, id)
-			}
-			cleared[id] = true
-		})
-	if len(cleared) != 2 || !cleared["yoyodyne-tried-before"] || !cleared["yoyodyne-added"] {
-		t.Fatalf("cleared = %v; want the attempt no longer held and the item the epics now take", cleared)
+		func(id string) bool { return id == "yoyodyne-outside" })
+	cleared := map[string]bool{}
+	left := clearLapsedWaits(lapsed, nil, len(lapsed), func(id string, _ runstate.PassedOverClass, reason string) {
+		if reason != "" {
+			t.Fatalf("kept %q on %s; want only clearing", reason, id)
+		}
+		cleared[id] = true
+	})
+	if left != 0 || len(cleared) != 2 || !cleared["yoyodyne-tried-before"] || !cleared["yoyodyne-added"] {
+		t.Fatalf("cleared = %v, left %d; want the attempt no longer held and the item the epics now take", cleared, left)
+	}
+}
+
+// Clearing is bounded: past the limit the rest are counted as left, and an
+// item the pull has already kept a reason for is neither cleared nor counted.
+func TestClearLapsedWaitsClearsOnlyUpToItsLimit(t *testing.T) {
+	t.Parallel()
+	lapsed := []lapsedWait{
+		{id: "yoyodyne-a", class: runstate.PassedOverOutsideNamedEpics},
+		{id: "yoyodyne-kept", class: runstate.PassedOverOutsideNamedEpics},
+		{id: "yoyodyne-b", class: runstate.PassedOverOutsideNamedEpics},
+		{id: "yoyodyne-c", class: runstate.PassedOverAlreadyTried},
+		{id: "yoyodyne-d", class: runstate.PassedOverOutsideNamedEpics},
+	}
+	var cleared []string
+	left := clearLapsedWaits(lapsed, map[string]bool{"yoyodyne-kept": true}, 2, func(id string, _ runstate.PassedOverClass, _ string) {
+		cleared = append(cleared, id)
+	})
+	if strings.Join(cleared, ",") != "yoyodyne-a,yoyodyne-b" || left != 2 {
+		t.Fatalf("cleared %v, left %d; want the first two in order and two left", cleared, left)
 	}
 }
 

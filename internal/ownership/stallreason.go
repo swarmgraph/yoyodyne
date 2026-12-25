@@ -57,6 +57,13 @@ const (
 	// the session had found nothing to start would be sent to look at a queue that
 	// is fine.
 	StallTrackerWait StallReason = "tracker"
+	// StallClearingReasons is a live session that has found nothing it can start
+	// while it clears old reasons for not starting items that no longer hold, a
+	// few at each pull once its free developer slots are filled. It is distinct
+	// from an idle session because the session is busy and the clearing ends by
+	// itself: a reader told the line had stalled would be sent to look at a
+	// queue that is fine.
+	StallClearingReasons StallReason = "clearing-reasons"
 	// StallStoreUnreadable is a live session whose last poll could not read the
 	// harness's store at all and is reading it again. It is distinct from an idle
 	// session because the queue was never read: a reader told the session had found
@@ -110,6 +117,7 @@ func StallReasons() []StallReason {
 		StallNoCapacity,
 		StallProviderWindow,
 		StallTrackerWait,
+		StallClearingReasons,
 		StallStoreUnreadable,
 		StallSessionBlocked,
 		StallSessionIdle,
@@ -176,6 +184,8 @@ func (r StallReason) settles(answer Answer) string {
 		return "the harness asks again when the provider's usage limit resets"
 	case StallTrackerWait:
 		return "the dispatch asks the tracker again on its own, and puts the item on the development manager's docket only once the recovery window is spent"
+	case StallClearingReasons:
+		return "the session clears a few at each pull, after it has filled its free developer slots, and stops once none is left; nothing here needs a person"
 	case StallStoreUnreadable:
 		return "the queue could not be read, and it is read again until it answers or the session gives up on it"
 	case StallSessionBlocked:
