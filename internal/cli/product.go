@@ -920,6 +920,20 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 	if mainCheck != nil {
 		pass.MainCheck = mainCheck
 	}
+	queues, err := runstate.NewMergeQueueStore(p.stateRoot, productID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pass.TemporaryFolders = &maintain.TemporaryFolders{
+		SessionFolders: maintain.ProviderSessionTemporaryFolders(os.Getuid()),
+		Runs:           runIndex,
+		Queues:         queues,
+		MainCheck:      pass.MainCheck,
+		// Never under the floor loading holds a set age to, which an age left
+		// unset is not held to.
+		Age: max(p.resolved.Config.Execution.TempLeftoverAge(), p.resolved.Config.TempLeftoverAgeFloor()),
+		Now: p.now,
+	}
 	if p.runner != nil {
 		cutter, err := p.releaseCutter(repository, reports)
 		if err != nil {
