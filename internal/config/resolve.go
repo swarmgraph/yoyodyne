@@ -184,8 +184,20 @@ func loadResolved(path string, mode loadMode, activations RoleActivationReader) 
 		return Resolved{}, fmt.Errorf("open config %q: %w", path, err)
 	}
 	defer file.Close()
+	return loadResolvedSource(absolute, file, olderThanRepository(absolute), mode, activations)
+}
 
-	document, err := decodeDocumentAt(file, absolute, olderThanRepository(absolute), newerSettingsLog)
+// loadResolvedSource is loadResolved for content read from source as though it
+// were the file at absolute: personas, role definitions and install paths are
+// resolved beside absolute. A nil older refuses every setting this build does
+// not know rather than leaving it out, which is how content the harness wrote
+// itself is checked (rolewrite.go).
+func loadResolvedSource(absolute string, source io.Reader, older olderBuild, mode loadMode, activations RoleActivationReader) (Resolved, error) {
+	var log io.Writer
+	if older != nil {
+		log = newerSettingsLog
+	}
+	document, err := decodeDocumentAt(source, absolute, older, log)
 	if err != nil {
 		return Resolved{}, err
 	}
