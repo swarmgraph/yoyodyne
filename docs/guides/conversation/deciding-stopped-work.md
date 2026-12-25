@@ -394,6 +394,11 @@ saying which decisions that stop accepts and what each names:
       Decisions this stop accepts: repair, rerun, rescope, wait, escalate; each one names it as "stop": {"attempt":1,"stopped_at":"2026-12-21T18:04:11Z","status":"failed","step":"developing"}
 ```
 
+A run that died before it reached any step, such as one whose worktree could
+not be set up, is listed as having stopped before its first step, and its
+`"stop"` names `"step":"before-first-step"` rather than a blank step; she
+decides it like any other stop.
+
 Her decision copies that `"stop"` into the action, and is refused, with nothing
 recorded or spent, where:
 

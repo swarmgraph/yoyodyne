@@ -751,7 +751,7 @@ func (u HarnessClosureRecorded) apply(state *State) (bool, error) {
 	if !found {
 		return false, StopNotRecordedError{RunID: state.RunID, Binding: decision.Stop}
 	}
-	decision.Stop = StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt, Status: state.Status, Step: state.Phase}
+	decision.Stop = StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt, Status: state.Status, Step: BoundStep(state.Phase)}
 	if err := decision.Validate(); err != nil {
 		return false, fmt.Errorf("record the harness's closure of run %s's stop: %w", state.RunID, err)
 	}
