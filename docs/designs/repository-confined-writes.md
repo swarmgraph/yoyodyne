@@ -8,21 +8,22 @@ covers:
     - internal/repowrite
     - internal/slack/launch.go
     - internal/slack/state.go
-checked_at: 981b735c0b8d1580b935e9f09a24159b985985ba
+checked_at: 500b84f18bb3d5b98c16cc95115ea820b97c0638
+built: partly built
 parent: developer-runs
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-19T04:39:58.397056Z
-    reason: 'Slack log and Slack state item (yoyodyne-k5w): writes down the November 24 ruling, which was never sent. The process that starts a program often exits first, so a hidden yoyo command copies each started program''s output from a pipe. It runs in its own session, holds no secrets, is never restarted, appends in batches of at most 64 KiB, and writes one stop file then discards if its checks stop it. Programs receive and discard the broken pipe signal rather than ignoring it. The rule covers everything internal/slack/launch.go starts: the Slack service, dashboard, scheduler and supervisor. Build step 1 also moves Slack''s state store onto the confined writer. Rejected: the starter, the program itself, the supervisor, or a named pipe copying the output. Checked against main 981b735c; the code list adds launch.go and state.go.'
+    at: 2026-12-25T22:25:17.986073Z
+    reason: The section said the launcher starts the Slack service, dashboard, scheduler and supervisor, which read as the launcher doing the supervisor's job and contradicted the overview. The supervisor starts Slack, the dashboard and the scheduler through the launcher, and yoyo start detaches the supervisor through it. The rule and the rest of the section are unchanged.
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-19T04:39:58.397056Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6386, for document-6386.1 under the automatic approval policy
+    at: 2026-12-25T22:25:17.986073Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 53, for document-53.1 under the automatic approval policy
 ---
 # Repository-confined writes: physical containment for every owned writer
 
@@ -146,7 +147,7 @@ The batch already written when a link appeared is not undone, because undoing it
 
 ### Output of a child process
 
-The launcher in internal/slack/launch.go starts programs that must outlive whatever started them: the Slack service, the dashboard, the scheduler, and the supervisor when `yoyo start` detaches it. The process that calls the launcher, such as a short maintenance pass, often exits within seconds. So the process that started a program cannot be the one that copies its output: once it exits, nothing reads the pipe. This rule covers every program that launcher starts, and any program a later change has it start.
+The launcher in internal/slack/launch.go is the one way the product starts programs that must outlive whatever started them. The supervisor starts the Slack service, the dashboard and the scheduler through it, and `yoyo start` starts the supervisor itself through it when it detaches it. The process that calls the launcher, such as a short maintenance pass or `yoyo start`, often exits within seconds. So the process that started a program cannot be the one that copies its output: once it exits, nothing reads the pipe. This rule covers every program that launcher starts, and any program a later change has it start.
 
 The started program is never given a descriptor for its log, because a program writing to it directly would skip the checks above. Instead, for each program it starts, the launcher:
 
