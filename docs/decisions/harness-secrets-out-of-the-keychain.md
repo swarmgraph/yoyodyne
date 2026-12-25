@@ -8,22 +8,23 @@ covers:
     - internal/cli/setup.go
     - internal/dashboard/token.go
     - internal/slack/supervise.go
-checked_at: b80655a50191a1e3f367181b5245bcd42dc84e43
+    - internal/mcpcredential
+checked_at: c4bbc0146c2005d45626425671311e1214ef8f20
 built: proposed
 parent: developer-runs
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-25T00:58:29.927241Z
-    reason: 'Two warnings from the live services-folder confirmation (yoyodyne-ifd.428.126.4.38): a developer run reaches the operator''s keychain, where the Slack tokens are kept, and the socket check tried a path where nothing was listening. This decides where the harness keeps its secrets and how the live check must be run.'
+    at: 2026-12-25T14:23:18.548462Z
+    reason: The reviewer of the item that moves secrets out of the keychain (yoyodyne-awr8t) asked whether a tool server's file-stored credential and its own login folder count as harness secrets. They do; this adds point 4, saying where each is kept and how existing ones move, and adds internal/mcpcredential to what the decision covers.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-25T00:58:29.927241Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6909, for document-6909.1 under the automatic approval policy
+    at: 2026-12-25T14:23:18.548462Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7039, for document-7039.1 under the automatic approval policy
 ---
 # The harness keeps no secret in the keychain a session can reach, and a live check shows a refusal against something that exists
 
@@ -60,6 +61,11 @@ Not tried: reading a password with `-w` from inside a session. This decision doe
    - it makes a throwaway keychain entry the way setup used to, holding no secret, and deletes it afterwards;
    - it starts a session on each provider and records what each attempt returned: connecting to the socket, reading the file, and reading the keychain entry's password with `-w`.
    The result counts as a refusal only when the thing tried was there and the sandbox refused it. 'No such file or directory' against a path the harness made is a failure of the check, and so is any answer from the keychain entry.
+4. **An outside tool server's credential and its own login folder are kept in the services folder too.** Both are secrets the harness keeps on the operator's behalf, so point 1 covers them, whichever store the project's configuration names. This was asked on December 25, 2026 by the reviewer of the item that moves the harness's secrets out of the keychain, who found both under the product's state folder at `projects/<product>/mcp/`, which every session can read.
+   - The credential is the owner-only file `services/secrets/yoyo-mcp.<product>.<server>`. The `keychain` and `file` stores both read and write that one file, and nothing is kept under `projects/<product>/mcp/` any longer.
+   - A local server's own folder, its working directory and home, where it keeps the login files it writes for itself, is `services/mcp/<product>/<server>/`, readable by its owner only. The harness starts the server there, outside any session, as it does now.
+   - What is already under `projects/<product>/mcp/` is moved at start as point 2 moves keychain entries: written to its new place, read back, and only then removed. `yoyo doctor` names anything still left there.
+   This belongs to build pieces 1 and 2, and so to the item that builds them (yoyodyne-awr8t). Leaving the login folder where it is, because the server rather than the harness writes it, was rejected: the session that could read it is the one the services folder keeps out, and a refresh token in it opens the service as surely as one the harness wrote. A reviewer can check that no code path reads or writes a tool server's credential or folder under `projects/<product>/mcp/` except to move it.
 
 ## Why
 
