@@ -79,6 +79,50 @@ func (c Client) ShowMany(ctx context.Context, ids []string) (map[string]WorkItem
 	return read, nil
 }
 
+// ItemsAsListed reads the work items named as a listing gives them, in one
+// `bd list --id=…` for each fifty, and reports them by id. Each item carries
+// its own fields, its closed time and parent among them, and its own links as
+// edges naming the item linked, but not the linked item's status or title:
+// unlike ShowMany it does not read the items they link to, so it costs the
+// store one listing however many items it names, where ShowMany costs about
+// two. It is for a caller that needs an item's status and where it sits under
+// its parents (DecomposedFrom), and no more. An id the tracker holds no item
+// under is absent from the answer, as in ShowMany.
+//
+// The reading of the development manager's decisions to wait reads every held
+// item and the work it waits on, each status reading and each pull, and with
+// ShowMany that was half the store's time in an hour with no slow listing
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-43-slow-listings.md).
+func (c Client) ItemsAsListed(ctx context.Context, ids []string) (map[string]WorkItem, error) {
+	wanted := make([]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if err := validateIssueID(id); err != nil {
+			return nil, err
+		}
+		if !seen[id] {
+			seen[id] = true
+			wanted = append(wanted, id)
+		}
+	}
+	if len(wanted) == 0 {
+		return map[string]WorkItem{}, nil
+	}
+	read, err := c.listByID(ctx, wanted)
+	if err != nil {
+		return nil, err
+	}
+	for id, item := range read {
+		if !seen[id] {
+			delete(read, id)
+			continue
+		}
+		item.Dependencies = ownDependencies(item)
+		read[id] = item
+	}
+	return read, nil
+}
+
 // Statuses reads the status of each work item named, in one `bd list --id=…`
 // for each fifty, and reports it by id. It is for a caller that needs only
 // whether items are closed: unlike ShowMany it does not read the items they
