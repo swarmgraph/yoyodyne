@@ -34,6 +34,8 @@ func (p productHealth) observer() health.Observer {
 		ProviderCommands: providerCommands(p.parts.config),
 		InstallFolders:   adapters.UsualInstallFolders(),
 		FolderCommands:   folderCommands(p.parts.config),
+		ServicesEnabled:  len(p.parts.config.Services.EnabledServices()) > 0,
+		SetupCommand:     setupLaunchAgentCommand(p.parts.configPath),
 		RedactValues:     p.parts.redactValues,
 	}
 	// An interface holding a nil store is not nil, so the keeper is set only

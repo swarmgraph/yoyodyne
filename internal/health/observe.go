@@ -82,9 +82,16 @@ type Observer struct {
 	// command found there is one the part will start, so it is not missing.
 	InstallFolders []string
 	FolderCommands map[string]bool
-	Keeper         Keeper
-	RedactValues   []string
-	Now            func() time.Time
+	// ServicesEnabled is whether the configuration enables any of the
+	// product's services, so a supervisor is meant to be running them; and
+	// SetupCommand is the command that installs the launch agent for this
+	// checkout. Nothing starting the supervisor at login is a condition only
+	// where ServicesEnabled is set.
+	ServicesEnabled bool
+	SetupCommand    string
+	Keeper          Keeper
+	RedactValues    []string
+	Now             func() time.Time
 	// Stat and Executable are seams over the file system, for a test that
 	// arranges a missing file without touching the machine's.
 	Stat func(string) (fs.FileInfo, error)
@@ -128,6 +135,7 @@ type reading struct {
 	found      []Anomaly
 	services   []Service
 	slots      []runstate.SlotHolder
+	atLogin    *LoginStart
 }
 
 func (r *reading) source(name, problem string) {
@@ -182,7 +190,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 		Sources: r.sources, Failures: r.failures, Services: r.services, Slots: r.slots,
 		Maintenance: maintenance, MaintenanceSince: since,
 		MergeQueues: queues, QueueEntriesLeftOut: leftOut,
-		BuildMoves: moves, Roles: roles,
+		BuildMoves: moves, Roles: roles, AtLogin: r.atLogin,
 	}
 	if len(runs) > 0 {
 		observation.RestrictedTo = append([]string(nil), runs...)
@@ -711,6 +719,7 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 	default:
 		r.source(SourceServices, standing.ServicesProblem)
 	}
+	o.readAtLogin(r, services)
 	var record runstate.Supervision
 	if services != nil && services.Recorded {
 		record = services.Record
@@ -860,6 +869,46 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 		sort.Slice(byName[name].Copies, func(i, j int) bool { return byName[name].Copies[i].StartedAt.Before(byName[name].Copies[j].StartedAt) })
 	}
 	r.source(SourceEnvironment, strings.Join(problems, "; "))
+}
+
+// readAtLogin carries what starts the supervisor at login, and raises nothing
+// starting it as one condition where the configuration enables services for
+// it to run. An agent its owner turned off is the owner's choice and is not
+// raised; an answer that could not be read is already a source not read whole
+// (readmodel's readServices joins it into the services problem), so it is
+// carried and not raised either. The condition's identity is the agent's
+// label, so it is the same condition from pass to pass and is gone from the
+// first observation after the agent is installed.
+func (o Observer) readAtLogin(r *reading, services *readmodel.Services) {
+	if services == nil || services.AtLogin == nil {
+		return
+	}
+	login := *services.AtLogin
+	r.atLogin = &LoginStart{State: login.LoginState(), Label: login.Label, Says: login.Says()}
+	if login.LoginState() != readmodel.LoginNothingStarts || !o.ServicesEnabled || len(r.restricted) > 0 {
+		return
+	}
+	command := o.SetupCommand
+	if command == "" {
+		command = "yoyo setup --launch-agent"
+	}
+	r.add(Anomaly{Classification: ClassNotStartedAtLogin, Identity: Identity{Condition: "not-started-at-login:" + login.Label},
+		Says:  NotStartedAtLoginSays(login.Label),
+		Owner: ownership.MoverDevelopmentManager, Needs: NotStartedAtLoginNeeds(command, login.Label)})
+}
+
+// NotStartedAtLoginSays and NotStartedAtLoginNeeds are the condition's words:
+// what is wrong, and what puts it right, including whether the command is
+// safe to run where the agent is already installed, which ensureLaunchAgent
+// in internal/cli is what makes true.
+func NotStartedAtLoginSays(label string) string {
+	return fmt.Sprintf("nothing starts the product's supervisor when the operator logs in on this machine: the launch agent %s is not installed for this checkout, so after the machine restarts the product stays down, and no work runs, until somebody types `yoyo start`", label)
+}
+
+func NotStartedAtLoginNeeds(command, label string) string {
+	return fmt.Sprintf("a person runs `%s` from an ordinary terminal, outside any AI session: it writes the launch agent into ~/Library/LaunchAgents and loads it with launchctl, and an AI session's sandbox allows neither, so no role can run it and a role asks a person to. "+
+		"It is safe to run again: where the agent is already installed and loaded for this checkout it changes nothing and says it is already installed, and where an older one is there it asks before replacing it, and a replacement restarts the supervisor and leaves the running parts running. "+
+		"This condition clears at the first observation after the agent is installed. An owner who wants nothing to start the product at login turns the agent off with `launchctl disable gui/$(id -u)/%s` instead, and it is not raised then.", command, label)
 }
 
 // lookOn looks for a command on a search path as the part would: a command
@@ -1018,7 +1067,7 @@ func history(all []Anomaly, passes []runstate.Sweep, now time.Time) {
 // run first, then the factory around the runs, then the waits.
 var classOrder = map[Classification]int{
 	ClassSlotReleased: 0, ClassWorkerless: 1, ClassWorkerUncertain: 2, ClassHeldStoppage: 3, ClassMergeQueueHandback: 3, ClassUnendedDecision: 3, ClassUndeliveredMaintenance: 4,
-	ClassMissingCommand: 5, ClassMissingConfig: 6, ClassServiceDown: 7, ClassOldBuild: 8, ClassExtraCopy: 9,
+	ClassMissingCommand: 5, ClassMissingConfig: 6, ClassServiceDown: 7, ClassOldBuild: 8, ClassExtraCopy: 9, ClassNotStartedAtLogin: 9,
 	ClassFactoryProblem: 10, ClassDependencyWait: 11, ClassWait: 12, ClassMergeQueueWait: 13, ClassKeptCheckout: 14,
 }
 

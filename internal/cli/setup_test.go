@@ -1405,6 +1405,22 @@ func TestSetupInstallsTheLaunchAgentThatStartsTheSupervisor(t *testing.T) {
 	if world.runner.ran("launchctl bootout") {
 		t.Errorf("a working agent was unloaded over its PATH")
 	}
+
+	// Run again where the agent is installed, as the health check's condition
+	// for a missing agent says is safe: it says so and changes nothing — the
+	// file is not rewritten and launchd is neither unloaded nor loaded again.
+	world.environ = []string{"PATH=/opt/homebrew/bin:/usr/bin"}
+	world.runner.commands = nil
+	third := world.step(world.walk(), stepLaunchAgent)
+	if third.Status != setupAlready || !strings.Contains(third.Summary, "already starts with the machine") {
+		t.Errorf("a walk run again where the agent is installed = %+v, want it reported already installed", third)
+	}
+	if world.runner.ran("launchctl bootout") || world.runner.ran("launchctl bootstrap") {
+		t.Errorf("a walk run again where the agent is installed drove launchd: %v", world.runner.commands)
+	}
+	if after, err := os.ReadFile(plist); err != nil || string(after) != string(content) {
+		t.Errorf("a walk run again where the agent is installed rewrote its property list (%v):\n%s", err, after)
+	}
 }
 
 // A walk answering itself does not leave a resident behind unless it was asked

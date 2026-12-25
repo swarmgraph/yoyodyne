@@ -240,6 +240,45 @@ func (a *Agent) Runs(configPath string) (bool, error) {
 	return bytes.Contains(content, []byte("<string>--config</string>\n    <string>"+escape(configPath)+"</string>")), nil
 }
 
+// Disabled reports whether the job's label is on launchd's own list of jobs
+// turned off for this user, which `launchctl disable` writes and which outlives
+// a restart. A job on that list is not loaded at login whether or not its
+// property list is installed, so it is how the owner turns the agent off and
+// is told apart from an agent nobody installed.
+func (a *Agent) Disabled(ctx context.Context) (bool, error) {
+	result, err := a.launchctl(ctx, "print-disabled", a.domain())
+	if err != nil {
+		return false, err
+	}
+	if result.Status != execution.ProcessSucceeded {
+		message := strings.TrimSpace(result.Stderr)
+		if message == "" {
+			message = strings.TrimSpace(result.Stdout)
+		}
+		return false, fmt.Errorf("launchctl print-disabled %s: %s (exit %d)", a.domain(), message, result.ExitCode)
+	}
+	return disabledIn(result.Stdout, a.Label), nil
+}
+
+// disabledIn reads one label's entry from `launchctl print-disabled`, whose
+// lines read `"label" => disabled` on current macOS and `"label" => true` on
+// older releases. A label not listed is not turned off.
+func disabledIn(listing, label string) bool {
+	quoted := `"` + label + `"`
+	for _, line := range strings.Split(listing, "\n") {
+		name, value, found := strings.Cut(strings.TrimSpace(line), "=>")
+		if !found || strings.TrimSpace(name) != quoted {
+			continue
+		}
+		switch strings.TrimSpace(value) {
+		case "disabled", "true":
+			return true
+		}
+		return false
+	}
+	return false
+}
+
 // Install writes the property list, confined to the user's launch agents
 // directory: a path string proves nothing about where a write lands, and this
 // one is under the home directory where a symlink is ordinary.

@@ -337,12 +337,13 @@ func TestTheSchedulerHeldPastItsLimitSaysWhatHoldsIt(t *testing.T) {
 }
 
 type fakeAtLogin struct {
-	starts bool
-	err    error
+	starts    bool
+	turnedOff bool
+	err       error
 }
 
-func (f fakeAtLogin) StartsAtLogin() (bool, string, error) {
-	return f.starts, "com.yoyodyne.supervisor.yoyodyne", f.err
+func (f fakeAtLogin) StartsAtLogin() (LoginStart, error) {
+	return LoginStart{Starts: f.starts, TurnedOff: f.turnedOff, Label: "com.yoyodyne.supervisor.yoyodyne"}, f.err
 }
 
 // After a restart the status says when the supervisor last started and why,
@@ -384,9 +385,21 @@ func TestTheServicesLineSaysWhenTheSupervisorStartedWhyAndWhetherItStartsAtLogin
 		}
 	}
 
+	sources.AtLogin = fakeAtLogin{turnedOff: true}
+	rendered = ReadStanding(context.Background(), sources).RenderServices()
+	if want := "  at login: the launch agent com.yoyodyne.supervisor.yoyodyne is turned off on this machine (launchctl disable), so nothing starts the supervisor"; !strings.Contains(rendered, want) {
+		t.Errorf("rendered:\n%s\nwant it to contain %q", rendered, want)
+	}
+
 	sources.AtLogin = fakeAtLogin{err: errors.New("permission denied")}
 	standing = ReadStanding(context.Background(), sources)
 	if !strings.Contains(standing.ServicesProblem, "whether the supervisor starts when you log in could not be read: permission denied") {
 		t.Errorf("ServicesProblem = %q, want the unreadable launch agent named", standing.ServicesProblem)
+	}
+	if login := standing.Services.AtLogin; login == nil || login.LoginState() != LoginNotRead || login.Problem != "permission denied" {
+		t.Errorf("Services.AtLogin = %+v, want the unreadable answer carried for every surface", login)
+	}
+	if rendered := standing.RenderServices(); strings.Contains(rendered, "  at login:") {
+		t.Errorf("rendered:\n%s\nwant the unreadable answer said once, on the partial-read line", rendered)
 	}
 }

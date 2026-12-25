@@ -1160,6 +1160,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// The same docket for whichever role closes or retires an item, so the
 		// entries standing for that item are closed with it.
 		ClosedItems: conversationClosedItems(parts),
+		// The hand-back of a stop escalated to the Lead Product Manager once she
+		// acts on its item. Wired for her conversation alone.
+		EscalationAnswers: conversationEscalationAnswers(parts, role),
 		// The changes other roles have proposed to the documents this one owns.
 		// They are read here so the owner hears the argument; deciding them is the
 		// operator's, through `yoyo amendment`.

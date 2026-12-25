@@ -290,6 +290,7 @@ func (read standing) of(workItemID string, run runstate.State) decidedStanding {
 		reading.rerun = decision.Decision == runstate.TriageDecisionRerun
 		reading.decidedAt = decision.DecidedAt
 		reading.waits = decision.Decision == runstate.TriageDecisionWait
+		reading.awaitsLead = standing.Decided && decision.EscalatesToLeadProductManager()
 		if decision.Decision == runstate.TriageDecisionWait {
 			reading.waitsOn = strings.TrimSpace(decision.WaitsOn)
 		}
@@ -329,7 +330,13 @@ type decidedStanding struct {
 	waits bool
 	// waitsOn is the work item a wait standing about the run names.
 	waitsOn string
-	problem string
+	// awaitsLead is an escalation to the Lead Product Manager standing about the
+	// run, which nothing has yet handed back to the development manager. It
+	// holds the item whatever the run kept: a fresh run started while she has
+	// not answered decides the question before she does, and ends the way the
+	// escalated one did.
+	awaitsLead bool
+	problem    string
 }
 
 // carriedOutBy reads a re-run decided about run as carried out where the item's
@@ -417,6 +424,9 @@ const (
 	// endWaits replaces once that work is closed, or where nothing could say
 	// whether it is.
 	awaitingWorkClause = "the development manager decided to wait on %s, and once it is closed the stoppage is back on her docket for a decision"
+	// awaitingLeadClause closes the hold of a stoppage the development manager
+	// escalated to the Lead Product Manager and that nothing has handed back.
+	awaitingLeadClause = "the development manager escalated it to the Lead Product Manager, and nothing starts the item until she answers; her next note, update, release from parking or grant on the item puts the stoppage back on the development manager's list for a decision"
 	// harnessContinuesStallClause closes the hold of a first silent-stream stall,
 	// which nobody decides: the harness continues it itself, once.
 	harnessContinuesStallClause = "the harness stopped its provider for a silent stream and nothing was judged, so the harness continues the run itself, in its own session and at the phase it stalled in, at the next pull with a developer slot free — it waits on the harness rather than on a decision"
@@ -453,6 +463,8 @@ func heldFor(runID, account string, reading decidedStanding, since time.Time) ba
 		return backlog.Hold{Reason: account + "; " + awaitingCarryOutClause, Decided: true, Since: since, RunID: runID}
 	case reading.waitsOn != "":
 		return backlog.Hold{Reason: account + "; " + waitStands(reading.waitsOn), Since: since, RunID: runID, WaitsOn: reading.waitsOn}
+	case reading.awaitsLead:
+		return backlog.Hold{Reason: account + "; " + awaitingLeadClause, Since: since, RunID: runID}
 	case reading.carriedOut:
 		return backlog.Hold{Reason: account + "; " + carriedOutRepairClause + awaitingDecisionClause, Since: since, RunID: runID}
 	default:
@@ -791,12 +803,14 @@ func heldReasons(runs []runstate.State, escalated []runstate.Escalation, decided
 		// A decision the harness was refused carrying out still stands, so it holds
 		// the item as surely as one it has still to carry out — except a re-run
 		// refused for good over a run that left nothing, which releasesRerun lets go,
-		// and a re-run a later run has already carried out (carriedOutBy).
+		// and a re-run a later run has already carried out (carriedOutBy). An
+		// escalation to the Lead Product Manager she has not answered holds it
+		// too: the question is hers, and a fresh pull would answer it for her.
 		reading := decided.of(run.WorkItemID, run).carriedOutBy(run, latest[run.WorkItemID])
 		if reading.releasesRerun(found) {
 			return false
 		}
-		return reading.carryOut || reading.parked || reading.refused != nil
+		return reading.carryOut || reading.parked || reading.refused != nil || reading.awaitsLead
 	}) {
 		found := looked[run.RunID]
 		reasons[workItemID] = stoppageHold(run, latest[workItemID], decided, found)

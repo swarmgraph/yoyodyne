@@ -283,11 +283,18 @@ func (e Entry) refusedForClosedItem(at time.Time) bool {
 // carrying out by a gate that will not clear on its own. A product decision about
 // a run in flight is the third: the run spends for as long as the question waits,
 // so it is not left behind older stoppages that spend nothing while they wait.
+// An escalation handed back to her is the fourth (Closure.ReturnsEscalation):
+// it was answered, by the Lead Product Manager or by the escalation being found
+// not the operator's, and the work behind it has already waited once, so it is
+// in front of her at her next pass rather than wherever the walk has got to.
 //
 // A stopped carry-out is critical among the decided entries only: it leads
 // them, and it never goes ahead of a stoppage nobody has decided (Walk).
 func (e Entry) Critical() bool {
 	if e.Class == ClassEscalation || e.Class == ClassProductDecision {
+		return true
+	}
+	if e.Closed != nil && e.Closed.ReturnsEscalation() {
 		return true
 	}
 	// A legacy grant with no decision record has no closure, but its permanent

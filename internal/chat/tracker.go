@@ -2027,6 +2027,7 @@ func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAc
 		if action.Action == actionCreate && outcome.Applied && outcome.WorkItemID != "" {
 			admitted[strings.TrimSpace(action.Title)] = outcome.WorkItemID
 		}
+		s.returnAnsweredEscalation(ctx, &outcome)
 		eventType := execution.EventTrackerActionFailed
 		if outcome.Applied {
 			eventType = execution.EventTrackerActionApplied

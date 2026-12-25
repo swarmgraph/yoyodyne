@@ -448,6 +448,33 @@ func conversationClosedItems(parts components) chat.ClosedItemEntries {
 	return conversationClosedItemLog{docketer: orchestrator.Docketer{Docket: parts.docket}}
 }
 
+// conversationEscalationAnswers wires the hand-back of a stop escalated to the
+// Lead Product Manager, for her conversation and for no other: her note, update,
+// release from parking or grant on the item puts the stop back on the
+// development manager's list. A product whose parts carry no docket or run store
+// wires nothing.
+func conversationEscalationAnswers(parts components, role domain.AgentRole) chat.EscalationAnswers {
+	if role != domain.RoleProductManager || parts.docket == nil || parts.store == nil {
+		return nil
+	}
+	return conversationEscalationAnswerer{answers: orchestrator.EscalationAnswers{
+		Docket:    parts.docket,
+		Runs:      parts.store,
+		Decisions: parts.store.Triage(),
+	}}
+}
+
+// conversationEscalationAnswerer hands an answered escalation back through the
+// orchestrator, which is where the harness's own closures of docket entries are
+// made.
+type conversationEscalationAnswerer struct {
+	answers orchestrator.EscalationAnswers
+}
+
+func (a conversationEscalationAnswerer) ReturnAnswered(_ context.Context, answer chat.EscalationAnswer) (int, error) {
+	return a.answers.Return(orchestrator.LeadAnswer{WorkItemID: answer.WorkItemID, Act: answer.Act, Where: answer.Where, At: answer.At})
+}
+
 // conversationClosedItemLog closes the entries of one closed item through the
 // docketer, which is the one place the harness closes an entry with its item.
 type conversationClosedItemLog struct {
