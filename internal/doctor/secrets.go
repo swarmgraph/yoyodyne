@@ -21,7 +21,9 @@ import (
 )
 
 // missingSecrets names which of the given secrets have no file the harness
-// would accept, read exactly as the parts that use them read them.
+// would accept, held to the checks the parts that use them make. It never
+// opens a file, so the diagnosis reads no credential's value
+// (runstate.HarnessSecrets.Stored).
 func (d *diagnosis) missingSecrets(ctx context.Context, names ...string) []string {
 	root, err := d.stateRootPath()
 	if err != nil {
@@ -30,7 +32,7 @@ func (d *diagnosis) missingSecrets(ctx context.Context, names ...string) []strin
 	secrets := runstate.SecretFiles{Root: root}
 	var missing []string
 	for _, name := range names {
-		if _, err := secrets.Secret(ctx, name); err != nil {
+		if err := secrets.Stored(name); err != nil {
 			missing = append(missing, name)
 		}
 	}

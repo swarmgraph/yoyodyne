@@ -245,3 +245,55 @@ func TestAKeychainEntryDifferentFromItsFileIsLeftForTheOwner(t *testing.T) {
 		t.Fatalf("the file was overwritten with the keychain's value: %q", value)
 	}
 }
+
+// Stored answers whether a secret's file would be accepted without opening
+// it: a file its owner may write but not read still counts as stored, which a
+// check that read it could not say, and every file a reading refuses is
+// refused here too.
+func TestStoredAnswersWithoutReadingTheFile(t *testing.T) {
+	t.Parallel()
+	secrets, root := newTestSecrets(t)
+	if err := secrets.Write("written-only", "token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(secrets.Path("written-only"), 0o200); err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Stored("written-only"); err != nil {
+		t.Fatalf("Stored() of a file it never opens = %v, want it counted as stored", err)
+	}
+	if _, err := secrets.Secret(context.Background(), "written-only"); err == nil {
+		t.Fatal("the file was readable, so the test shows nothing")
+	}
+	if err := (SecretFiles{Root: root}).Stored("written-only"); err != nil {
+		t.Fatalf("SecretFiles.Stored() = %v", err)
+	}
+
+	if err := secrets.Stored("missing"); !errors.Is(err, ErrHarnessSecretUnavailable) || !strings.Contains(err.Error(), "umask 077") {
+		t.Fatalf("Stored() of a missing secret = %v, want the store command", err)
+	}
+	if err := secrets.Write("open", "token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(secrets.Path("open"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Stored("open"); err == nil || !strings.Contains(err.Error(), "readable beyond its owner") {
+		t.Fatalf("Stored() of a file others can read = %v, want it refused", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "outside"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "outside"), secrets.Path("linked")); err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Stored("linked"); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Fatalf("Stored() of a link = %v, want it refused", err)
+	}
+	if err := os.WriteFile(secrets.Path("empty"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Stored("empty"); err == nil || !strings.Contains(err.Error(), "holds no value") {
+		t.Fatalf("Stored() of an empty file = %v, want it refused", err)
+	}
+}

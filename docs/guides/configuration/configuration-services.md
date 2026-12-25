@@ -246,8 +246,8 @@ you trust.
 
 `yoyo doctor` reports the dashboard under `service:dashboard`: off, on with a
 generated token, or on with a supplied token that it looks for in the store the
-entry names, read as the dashboard reads it, a file others can read refused —
-without ever printing the token. A supplied token that is not there is a warning
+entry names, held to the checks the dashboard makes, a file others can read
+refused — without ever opening the file or printing the token. A supplied token that is not there is a warning
 carrying the command that stores it.
 
 It reports Node separately, under `node`, and asks about it whether or not the

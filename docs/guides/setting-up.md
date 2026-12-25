@@ -438,9 +438,10 @@ whose confirmation failed is compared when a later sweep confirms its
 publication.
 
 It changes nothing. Nothing here installs, authenticates, restarts, or edits a
-configuration, and no credential is ever printed: whether a secret is stored is
-asked by reading its file as the part that uses it reads it, and nothing in it
-reaches a finding; the keychain is asked only whether an entry is there.
+configuration, and no credential is ever read: whether a secret is stored is
+asked by looking at its file and its folders, held to the checks the part that
+uses it makes, without opening the file; the keychain is asked only whether an
+entry is there.
 
 The two checks worth calling out are the ones that catch an installation that
 was working and stopped. **A long-running sink is started from a binary that

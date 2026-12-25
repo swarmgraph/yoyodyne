@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -178,5 +179,33 @@ func TestWhatIsLeftInTheOldMCPFolderIsNamedWithTheStartThatMovesIt(t *testing.T)
 	}
 	if _, err := os.Lstat(folder); err != nil {
 		t.Fatalf("the diagnosis moved the old folder: %v", err)
+	}
+}
+
+// The diagnosis asks whether a secret is stored without reading it: a file its
+// owner may write but not read is reported as stored, which a check that
+// opened the file could not report, so no credential's value is read.
+func TestTheDiagnosisReadsNoSecretsValue(t *testing.T) {
+	t.Parallel()
+	world := newWorld(t)
+	world.configuration = mcpConfig
+	world.storeSecrets()
+	for _, name := range []string{"yoyo-mcp.yoyodyne.calendar", "yoyo-mcp.yoyodyne.tickets"} {
+		file := runstate.HarnessSecretFile(world.stateRoot, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("not-a-real-secret\n"), 0o200); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(file, 0o200); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report := Diagnose(context.Background(), world.environment())
+	for _, check := range []string{"mcp:calendar", "mcp:tickets"} {
+		if finding, _ := findingFor(report, check); finding.Status != StatusOK {
+			t.Errorf("%s = %s %q %q, want ok from a file it never opened", check, finding.Status, finding.Summary, finding.Detail)
+		}
 	}
 }

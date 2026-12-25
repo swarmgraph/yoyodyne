@@ -105,6 +105,16 @@ func (f SecretFiles) Secret(ctx context.Context, name string) (string, error) {
 	return secrets.Secret(ctx, name)
 }
 
+// Stored says whether the secret named name has a file a reading would
+// accept, without opening it (HarnessSecrets.Stored).
+func (f SecretFiles) Stored(name string) error {
+	secrets, err := NewHarnessSecrets(f.Root)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrHarnessSecretUnavailable, err)
+	}
+	return secrets.Stored(name)
+}
+
 // Path is the secret named name's file, for a message to name.
 func (s *HarnessSecrets) Path(name string) string { return HarnessSecretFile(s.named, name) }
 
@@ -164,12 +174,43 @@ func (s *HarnessSecrets) Secret(_ context.Context, name string) (string, error) 
 	return value, nil
 }
 
-// Stored says whether the secret named name has a file that a reading would
-// accept, without producing the value, for a diagnosis to ask. A refusal says
-// why in words that never carry the value.
-func (s *HarnessSecrets) Stored(ctx context.Context, name string) error {
-	_, err := s.Secret(ctx, name)
-	return err
+// Stored says whether the secret named name has a file a reading would
+// accept, for a diagnosis to ask, and never opens the file: it looks at the
+// file and its folders and holds them to the checks a reading makes (no link,
+// a plain file, this user's, readable by nobody else) and to a size above
+// nothing and within the bound. What the file holds is never read, so a
+// diagnosis that asks this reads no credential's value. A refusal says why in
+// words that never carry the value.
+func (s *HarnessSecrets) Stored(name string) error {
+	if err := validHarnessSecretName(name); err != nil {
+		return fmt.Errorf("%w: %v", ErrHarnessSecretUnavailable, err)
+	}
+	path := s.Path(name)
+	folder, err := s.existing()
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: the file %s is not there; store it with: %s", ErrHarnessSecretUnavailable, path, s.StoreCommand(name))
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrHarnessSecretUnavailable, err)
+	}
+	defer folder.Close()
+	info, err := folder.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: the file %s is not there; store it with: %s", ErrHarnessSecretUnavailable, path, s.StoreCommand(name))
+	}
+	if err != nil {
+		return fmt.Errorf("%w: look at %s: %v", ErrHarnessSecretUnavailable, path, err)
+	}
+	if err := s.safe(info, false); err != nil {
+		return fmt.Errorf("%w: the file %s %v", ErrHarnessSecretUnavailable, path, err)
+	}
+	switch {
+	case info.Size() == 0:
+		return fmt.Errorf("%w: the file %s holds no value; store it with: %s", ErrHarnessSecretUnavailable, path, s.StoreCommand(name))
+	case info.Size() > maxHarnessSecretBytes:
+		return fmt.Errorf("%w: the file %s holds more than %d bytes, which is not a secret", ErrHarnessSecretUnavailable, path, maxHarnessSecretBytes)
+	}
+	return nil
 }
 
 // Write keeps value as the secret named name, replacing what the file held.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // checkMCPServers reports each declared MCP server whose credential or login is
@@ -77,13 +78,17 @@ func (d *diagnosis) checkMCPServer(ctx context.Context, resolved config.Resolved
 		}
 		return Finding{Check: check, Status: StatusOK, Summary: fmt.Sprintf("MCP server %s has its credential stored in %s", name, d.secretFile(item))}
 	case config.MCPCredentialFile:
-		stores := mcpcredential.Stores{StateRoot: stateRoot, Product: productID}
-		if _, err := stores.Read(ctx, name, declared); err != nil {
-			if _, legacy := os.Lstat(mcpcredential.LegacyFile(stateRoot, productID, name)); legacy == nil {
+		// Asked of the file without opening it, so the diagnosis reads no
+		// credential's value (runstate.HarnessSecrets.Stored).
+		item := mcpcredential.KeychainItem(productID, name)
+		if err := (runstate.SecretFiles{Root: stateRoot}).Stored(item); err != nil {
+			legacy := mcpcredential.LegacyFile(stateRoot, productID, name)
+			if _, old := os.Lstat(legacy); old == nil {
 				if _, moved := os.Lstat(mcpcredential.File(stateRoot, productID, name)); moved != nil {
 					// Still where earlier builds kept it, which every
 					// session can read: the start moves it.
 					remedy = "yoyo start"
+					err = fmt.Errorf("the credential for mcp server %q is still in %s, where earlier builds kept it and every session can read it; the product's next start (yoyo start) moves it into %s", name, legacy, mcpcredential.File(stateRoot, productID, name))
 				}
 			}
 			return Finding{

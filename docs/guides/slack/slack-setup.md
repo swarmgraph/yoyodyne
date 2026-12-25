@@ -610,6 +610,6 @@ still see nothing; its sink is the one that is wrong.
 
 Nothing else on your machine ever reads these secrets. `yoyo doctor` asks whether
 they are *stored*, in the form that answers without producing the value — each
-file is read as the sink would read it, and nothing in it is printed — because a
+file is looked at and held to the checks the sink makes, and never opened — because a
 diagnostic that helpfully printed a token would put it in a terminal, a
 scrollback, and whatever collects them.
