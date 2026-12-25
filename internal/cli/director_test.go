@@ -179,6 +179,9 @@ func withDirectorWatchFakes(t *testing.T) *recordedLaunches {
 	t.Cleanup(func() { oneDashboardAgent = previousDashboardAgent })
 	directorLauncher = launches
 	directorInterval = 5 * time.Millisecond
+	previousEvery, previousAgain := directorReadEvery, directorReadAgain
+	directorReadEvery, directorReadAgain = 5*time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { directorReadEvery, directorReadAgain = previousEvery, previousAgain })
 	directorRunning = func() (*redeploy.Binary, error) { return nil, redeploy.ErrUnsupported }
 	t.Cleanup(func() {
 		directorAgent, directorLauncher, directorInterval, directorRunning = previousAgent, previousLauncher, previousInterval, previousRunning

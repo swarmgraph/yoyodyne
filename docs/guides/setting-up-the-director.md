@@ -93,7 +93,7 @@ yoyo director start
 
 On macOS this changes three things.
 
-- **The watch's launch agent.** It installs `~/Library/LaunchAgents/com.yoyodyne.director.plist`, which runs the director's watch now and again each time you log in, and starts it again if it crashes. The watch reads every factory once a minute and tells you when one stops, pauses, gets stuck or cannot be read. It needs no AI provider, so you are still told when every factory's provider login has lapsed.
+- **The watch's launch agent.** It installs `~/Library/LaunchAgents/com.yoyodyne.director.plist`, which runs the director's watch now and again each time you log in, and starts it again if it crashes. The watch reads each factory five minutes after its last reading ended, and one minute after a reading that first finds it Not readable, Stopped, Paused or Stuck after Working or Idle, and tells you when one stops, pauses, gets stuck or cannot be read. It needs no AI provider, so you are still told when every factory's provider login has lapsed.
 - **The one dashboard's launch agent.** It then installs `~/Library/LaunchAgents/com.yoyodyne.director.dashboard.plist` from the same binary, which serves one page for every factory at `http://127.0.0.1:8760/`, on this machine only.
 - **Each factory's own page gives way to the one dashboard.** Every factory whose configuration does not state `services.dashboard.serve` stops serving a page of its own address, and serves its pages only through the one dashboard, under `/factories/<name>/`. Its supervisor makes that move by itself when the one dashboard starts, and moves back when `yoyo director stop` removes it. A factory that should keep its own page states `serve: own` under `services.dashboard` in its configuration. `yoyo doctor`, run in a factory, says which it does and why.
 
@@ -168,7 +168,7 @@ dashboard:
 
 `leave_out`, `slack_webhook`, `model` and `dashboard.people` are the only keys this build takes; a later build may take more, and its own copy of this guide lists them. There is no setting for how hard the AI director thinks, and none for its tools. A key the build does not know makes the whole file refused. The watch goes on running, but every reading then fails and nothing is told to you, and `watch.log` says why each minute, so check the file after every change with `yoyo director status`, which reads it too and shows the error. Because the file holds the webhook, keep it readable only by you: `chmod 600 ~/.yoyodyne/director/config.yaml`.
 
-When a change takes effect depends on the key. The watch reads `leave_out` and `slack_webhook` afresh at every reading, once a minute. The AI director reads `model` afresh at every turn it takes. The one dashboard reads `dashboard.people` again every ten seconds while it runs, so a change to it needs no restart.
+When a change takes effect depends on the key. The watch reads `leave_out` and `slack_webhook` afresh each time it wakes, at least once a minute, even when no factory is due to be read. The AI director reads `model` afresh at every turn it takes. The one dashboard reads `dashboard.people` again every ten seconds while it runs, so a change to it needs no restart.
 
 The folder also holds what the director keeps for itself, none of which you edit: `alerts.json` (what the watch last told you about each factory), `watch.lease`, `watch.log` and `dashboard.log`, `changes/` for changes that span products, and the AI director's own records, `conversation.jsonl`, `turns.jsonl` and `calls.jsonl`.
 
