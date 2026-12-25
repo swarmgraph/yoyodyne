@@ -255,7 +255,7 @@ func (r Reader) read(root *os.Root, request Request, redactor execution.Redactor
 				windowOver = true
 				break
 			}
-			if !at.Before(request.Since) && at.Before(request.Until) && (request.Task == "" || recordTask(entry) == request.Task) {
+			if !at.Before(request.Since) && at.Before(request.Until) && (request.Task == "" || passOf(entry, request.Task)) {
 				omitted++
 			}
 			continue
@@ -274,7 +274,7 @@ func (r Reader) read(root *os.Root, request Request, redactor execution.Redactor
 			skip = at.Before(request.Since) || !at.Before(request.Until)
 		}
 		if !skip && request.Task != "" {
-			skip = recordTask(entry) != request.Task
+			skip = !passOf(entry, request.Task)
 		}
 		if skip {
 			if atCursor && request.Offset > 0 {
@@ -469,16 +469,20 @@ func characterStart(value string, index int) int {
 	return index
 }
 
-// recordTask is the recurring task a pass record names, or empty where it
-// names none.
-func recordTask(data []byte) string {
+// passOf is whether a pass record is one of the named task's or the named
+// role's. A role's passes are recorded under a task named for the role but not
+// the same as it, such as development-manager-sweep for the development
+// manager, so a read naming the role finds them rather than reporting a window
+// that held none of its passes.
+func passOf(data []byte, name string) bool {
 	var record struct {
 		Task string `json:"task"`
+		Role string `json:"role"`
 	}
 	if json.Unmarshal(data, &record) != nil {
-		return ""
+		return false
 	}
-	return record.Task
+	return record.Task == name || record.Role == name
 }
 
 func recordTime(data []byte) (time.Time, error) {

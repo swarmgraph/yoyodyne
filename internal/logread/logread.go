@@ -28,7 +28,7 @@ const MaxWindow = 24 * time.Hour
 
 // Request chooses one closed record class. Name is a run id for run, and must
 // be empty for the product's other records. Task narrows a pass read to one
-// recurring task's passes. Cursor is a raw byte offset at a record boundary;
+// recurring task's passes, or to one role's where it names a role. Cursor is a raw byte offset at a record boundary;
 // time windows are inclusive at since and exclusive at until, and a cursor
 // given with a window carries a window read on from where the last one stopped.
 // Offset reads the record at the cursor from that many bytes in, counted after
@@ -63,7 +63,7 @@ func (r Request) Validate() error {
 		return errors.New("record must be pass, watch, docket, run, usage-limit, provider-outage, or intervention")
 	}
 	if r.Task != "" && (r.Record != "pass" || domain.ValidateIdentifier("task", r.Task) != nil) {
-		return errors.New("only a pass read accepts a task, and it must be a recurring task's name")
+		return errors.New("only a pass read accepts a task, and it must be a recurring task's name or a role's")
 	}
 	if r.MaxBytes < 1 || r.MaxBytes > MaxContentBytes {
 		return fmt.Errorf("max_bytes must be between 1 and %d", MaxContentBytes)
@@ -90,7 +90,7 @@ func plainIdentifier(value string) bool {
 
 func Descriptor() action.Tool {
 	return action.Tool{ID: capability.LogRead, Block: "yoyodyne-log", Class: action.ToolRead,
-		Parameters: `JSON such as {"requests":[{"record":"watch","cursor":0,"max_bytes":4096}]}. Records: pass (task narrows it to one recurring task's passes), watch (name output reads scheduler output), docket, run (requires name), usage-limit, provider-outage, intervention (the operator's recorded hand steps and messages). Supply a nonnegative byte cursor at a record boundary, or since and until as RFC3339 times spanning at most 24 hours, or both to carry a window read on from a cursor. A window read with no cursor finds where its window starts however long the record is. A window read's note says when the window held no entries, when the read stopped before reaching the window's end, and how many entries in the window it left out, with omitted giving that count. Unknown fields and invalid requests refuse the whole block. Results name the next cursor, bytes returned, the record's whole size, any truncation, and the next read to ask for. A record longer than one read returns comes back in parts: each part names where it starts and how many bytes of the record remain, and its next read carries on with an offset into the record at the cursor. A pass entry returned in parts, or one too long to return at all, also comes with a summary: whose pass it was, when it started, when it ended, and how it ended.`,
+		Parameters: `JSON such as {"requests":[{"record":"watch","cursor":0,"max_bytes":4096}]}. Records: pass (task narrows it to one recurring task's passes, or names a role, such as development-manager, for that role's passes), watch (name output reads scheduler output), docket, run (requires name), usage-limit, provider-outage, intervention (the operator's recorded hand steps and messages). Supply a nonnegative byte cursor at a record boundary, or since and until as RFC3339 times spanning at most 24 hours, or both to carry a window read on from a cursor. A window read with no cursor finds where its window starts however long the record is. A window read's note says when the window held no entries, when the read stopped before reaching the window's end, and how many entries in the window it left out, with omitted giving that count. Unknown fields and invalid requests refuse the whole block. Results name the next cursor, bytes returned, the record's whole size, any truncation, and the next read to ask for. A record longer than one read returns comes back in parts: each part names where it starts and how many bytes of the record remain, and its next read carries on with an offset into the record at the cursor. A pass entry returned in parts, or one too long to return at all, also comes with a summary: whose pass it was, when it started, when it ended, and how it ended.`,
 		Bounds:     action.ToolBounds{RequestsPerReply: MaxRequestsPerReply, RoundsPerMessage: MaxRoundsPerMessage, BytesPerRequest: MaxContentBytes, BytesPerReply: MaxBytesPerReply},
 		Scope:      "one named record the product keeps of its own running, under its state directory; never a path, a credential, a memory, a conversation, or the repository's files",
 		Gates:      "that your role is allowed to use it, and that spending is not paused. One request reads through at most 8 MiB of a record.",

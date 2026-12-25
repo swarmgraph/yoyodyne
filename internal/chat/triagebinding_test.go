@@ -59,6 +59,35 @@ func TestADecisionOnAStopIsCheckedBeforeItIsRecorded(t *testing.T) {
 	}
 }
 
+// A stop of a run that stopped before it reached any step, which the entry
+// shows as runstate.StepBeforeFirst, is read and reaches the check like any
+// other, rather than the whole block being refused as unreadable, which left
+// every decision in it, and each pass that carried one, unrecorded.
+func TestADecisionOnAStopBeforeTheFirstStepReachesTheCheck(t *testing.T) {
+	t.Parallel()
+
+	budgets := newTriageBudgetGate(t, runstate.TriageCaps{ReviewRounds: 4, RepairGrants: 1, Reruns: 1, MergeRearms: 1}, 2)
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{
+		"yoyodyne-ifd.90": {ID: "yoyodyne-ifd.90", Title: "the item that stopped", Status: "open"},
+	}}
+	check := &recordingStopDecisions{refusal: errors.New("the check's own answer")}
+	options := triageOptions(t, tracker, budgets, trackerReply("Run it again.",
+		`{"action":"triage","id":"yoyodyne-ifd.90","run":"`+stoppedRun+`","decision":"rerun","stop":{"attempt":1,"stopped_at":"2026-12-25T07:07:10.30026Z","status":"failed","step":"before-first-step"},"reason":"the run died making its worktree, before any step"}`))
+	options.Reports = &fakeReports{}
+	options.StopDecisions = check
+	reply := triageSend(t, options)
+
+	if len(check.asked) != 1 {
+		t.Fatalf("the check was asked %d times, want once; actions = %#v", len(check.asked), reply.Actions)
+	}
+	if asked := check.asked[0]; asked.Binding == nil || asked.Binding.Step != runstate.StepBeforeFirst || asked.Binding.Status != runstate.StatusFailed {
+		t.Fatalf("the check was asked %+v, want the stop before its first step", asked)
+	}
+	if len(reply.Actions) != 1 || !strings.Contains(reply.Actions[0].Failure, "the check's own answer") {
+		t.Fatalf("actions = %#v, want the decision answered by the check", reply.Actions)
+	}
+}
+
 // "attempts" is a repair's alone, and "stop" belongs to a decision that answers
 // a stop of a named run.
 func TestAttemptsAndStopAreTakenOnlyWhereTheyMeanSomething(t *testing.T) {
