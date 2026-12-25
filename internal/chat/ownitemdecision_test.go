@@ -300,3 +300,80 @@ func TestADecisionNamingARunThatDoesNotExistIsRefused(t *testing.T) {
 		t.Fatalf("a refused decision wrote to the tracker: updates %#v, blocked %#v", tracker.updates, tracker.blocked)
 	}
 }
+
+// actionNamingRunAlone is a decision on the run that names the run and no item,
+// as the development manager wrote her wait on the weekly header landing.
+func (r ownItemRun) actionNamingRunAlone(decision string) string {
+	return `{"action":"triage","run":"` + r.state.RunID + `","decision":"` + decision + `","stop":` + r.stop +
+		`,"reason":"the header moves are worked out afresh next week"}`
+}
+
+// The development manager's pass at 10:12 PST on December 25 failed on a reply
+// whose tracker block held a note on an item and a wait on the stopped weekly
+// header landing that named the run and no item. That one decision got the
+// whole block refused, so the note went undone with it, and the pass failed.
+// The same block is now carried out whole: the note lands, and the wait is kept
+// on the run's own record as a wait naming the run as its item is.
+func TestAWaitNamingARunRecordedUnderItselfAndNoItemIsCarriedOutBesideTheRestOfItsBlock(t *testing.T) {
+	t.Parallel()
+	run := newOwnItemRun(t)
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{
+		"yoyodyne-cw6": {ID: "yoyodyne-cw6", Title: "the split that now only coordinates", Status: "open"},
+	}}
+	reply := triageSend(t, run.options(t, tracker, trackerReply("Cut the split, and the header run waits again.",
+		`{"action":"update","id":"yoyodyne-cw6","note":"split into five chained pieces","reason":"cut as the Lead Product Manager asked"}`,
+		run.actionNamingRunAlone(decisionWait))))
+
+	if len(reply.Actions) != 2 {
+		t.Fatalf("actions = %#v, want both of the block's actions carried out rather than the block refused", reply.Actions)
+	}
+	for _, action := range reply.Actions {
+		if !action.Applied {
+			t.Fatalf("action %#v was not applied", action)
+		}
+	}
+	if said := reply.Actions[1].Summary; !strings.Contains(said, `triaged run `+run.state.RunID+` as "wait"`) ||
+		!strings.Contains(said, "recorded under its own run identifier rather than a work item") {
+		t.Fatalf("the wait's summary reads %q, want it recorded on the run as its own item", said)
+	}
+	if len(tracker.updates) != 1 || tracker.blocked != nil {
+		t.Fatalf("updates = %#v, blocked = %#v, want only the note on yoyodyne-cw6", tracker.updates, tracker.blocked)
+	}
+	state, err := run.runs.Load(run.state.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	stop, _ := state.LatestStop()
+	if recorded, found := state.StopDecisionOf(stop); !found || recorded.Decision != decisionWait {
+		t.Fatalf("run record keeps %+v (%v), want her wait", recorded, found)
+	}
+}
+
+// A decision naming alone a run that was made for a work item is refused by
+// itself, naming the item to put in "id", and the rest of its block is still
+// carried out.
+func TestADecisionNamingAnItemsRunAndNoItemIsRefusedAloneNamingTheItem(t *testing.T) {
+	t.Parallel()
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{
+		"yoyodyne-ifd.90": {ID: "yoyodyne-ifd.90", Title: "the item whose run stopped", Status: "open"},
+		"yoyodyne-cw6":    {ID: "yoyodyne-cw6", Title: "another item", Status: "open"},
+	}}
+	options := triageOptions(t, tracker, newTriageBudgetGate(t, runstate.TriageCaps{ReviewRounds: 4, RepairGrants: 1, Reruns: 1, MergeRearms: 1}, 2),
+		trackerReply("Wait on it, and note the other.",
+			`{"action":"triage","run":"`+stoppedRun+`","decision":"wait","reason":"its fix is in the merge queue"}`,
+			`{"action":"update","id":"yoyodyne-cw6","note":"split into pieces","reason":"cut as asked"}`))
+	options.Reports = &fakeReports{}
+	options.Stoppages = fakeStoppedRuns{items: map[string]string{stoppedRun: "yoyodyne-ifd.90"}}
+	reply := triageSend(t, options)
+
+	if len(reply.Actions) != 2 {
+		t.Fatalf("actions = %#v, want each action settled on its own rather than the block refused", reply.Actions)
+	}
+	if refusal := reply.Actions[0].Failure; reply.Actions[0].Applied || !strings.Contains(refusal, "the run was made for yoyodyne-ifd.90") ||
+		!strings.Contains(refusal, `Name yoyodyne-ifd.90 in "id"`) {
+		t.Fatalf("the decision = %#v, want it refused naming the item its run was made for", reply.Actions[0])
+	}
+	if !reply.Actions[1].Applied || len(tracker.updates) != 1 {
+		t.Fatalf("the note = %#v, updates = %#v, want it carried out", reply.Actions[1], tracker.updates)
+	}
+}
