@@ -135,11 +135,7 @@ func describeFailure(name string, timeout time.Duration, result execution.Proces
 	case execution.ProcessCancelled:
 		return fmt.Sprintf("the %s source was stopped before it answered", name)
 	default:
-		problem := fmt.Sprintf("the %s source failed with exit code %d", name, result.ExitCode)
-		if detail := singleLine(result.Stderr); detail != "" {
-			problem += ": " + detail
-		}
-		return problem
+		return fmt.Sprintf("the %s source %s", name, execution.DescribeEnding(result, nil, singleLine(result.Stderr)))
 	}
 }
 

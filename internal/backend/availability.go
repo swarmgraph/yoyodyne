@@ -80,6 +80,6 @@ func VersionCheckFailed(ctx context.Context, binary string, timeout time.Duratio
 		}
 		return fmt.Errorf("%s exited with status %d: %s", command, result.ExitCode, stderr)
 	default:
-		return fmt.Errorf("%s ended %s with exit code %d", command, result.Status, result.ExitCode)
+		return fmt.Errorf("%s %s", command, execution.DescribeEnding(result, nil, ""))
 	}
 }

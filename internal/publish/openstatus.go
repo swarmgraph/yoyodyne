@@ -75,7 +75,7 @@ func (g GitHub) ListOpenStatus(ctx context.Context) ([]OpenPullRequestStatus, er
 		return nil, fmt.Errorf("list open pull requests with their checks: %w", err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list open pull requests with their checks failed with exit code %d: %s", result.ExitCode, g.redact(strings.TrimSpace(result.Stderr)))
+		return nil, fmt.Errorf("list open pull requests with their checks %s", execution.DescribeEnding(result, nil, g.redact(strings.TrimSpace(result.Stderr))))
 	}
 	var reported []struct {
 		Number            int             `json:"number"`

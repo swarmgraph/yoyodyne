@@ -167,8 +167,8 @@ func (m *Manager) CatchUpTarget(ctx context.Context, targetBranch string) (Catch
 		return catchup, err
 	}
 	if merged.Status != execution.ProcessSucceeded {
-		return catchup, fmt.Errorf("%w: catch %s up to %s from %s failed with exit code %d: %s",
-			ErrNotFastForward, targetBranch, published, m.remote, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+		return catchup, fmt.Errorf("%w: catch %s up to %s from %s %s",
+			ErrNotFastForward, targetBranch, published, m.remote, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 	}
 	arrived, err := m.resolveBranchCommit(ctx, targetBranch)
 	if err != nil {
@@ -197,8 +197,8 @@ func (m *Manager) advanceRef(ctx context.Context, branch, commit, previous strin
 		return err
 	}
 	if updated.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("%w: catch %s up to %s failed with exit code %d: %s",
-			ErrNotFastForward, branch, commit, updated.ExitCode, strings.TrimSpace(updated.Stderr))
+		return fmt.Errorf("%w: catch %s up to %s %s",
+			ErrNotFastForward, branch, commit, execution.DescribeEnding(updated, nil, strings.TrimSpace(updated.Stderr)))
 	}
 	return nil
 }
@@ -246,8 +246,8 @@ func (m *Manager) clearCatchUpPath(ctx context.Context, local, published string)
 		return nil, "", err
 	}
 	if restored.Status != execution.ProcessSucceeded {
-		return nil, "", fmt.Errorf("discard export churn in %s failed with exit code %d: %s",
-			strings.Join(churn, ", "), restored.ExitCode, strings.TrimSpace(restored.Stderr))
+		return nil, "", fmt.Errorf("discard export churn in %s %s",
+			strings.Join(churn, ", "), execution.DescribeEnding(restored, nil, strings.TrimSpace(restored.Stderr)))
 	}
 	return churn, "", nil
 }
@@ -262,8 +262,8 @@ func (m *Manager) changedBetween(ctx context.Context, from, to string) ([]string
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the incoming changes between %s and %s failed with exit code %d: %s",
-			from, to, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the incoming changes between %s and %s %s",
+			from, to, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var paths []string
 	for _, path := range strings.Split(result.Stdout, "\x00") {
@@ -364,7 +364,7 @@ func (m *Manager) primaryChanges(ctx context.Context) (primaryStatus, error) {
 		return primaryStatus{}, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return primaryStatus{}, fmt.Errorf("inspect primary Git status failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return primaryStatus{}, fmt.Errorf("inspect primary Git status %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var status primaryStatus
 	for _, line := range strings.Split(strings.TrimSuffix(result.Stdout, "\n"), "\n") {

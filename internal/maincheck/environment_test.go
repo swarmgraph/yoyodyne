@@ -59,7 +59,7 @@ func TestAnInstallStepThatDoesNotPassMeansTheTestCouldNotRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ended.Outcome != runstate.MainCheckCouldNotRun || !strings.Contains(ended.Detail, `install step "dashboard browser packages", which this environment needs, did not pass: it ended failed with exit code 1`) {
+	if ended.Outcome != runstate.MainCheckCouldNotRun || !strings.Contains(ended.Detail, `install step "dashboard browser packages", which this environment needs, did not pass: it failed with exit code 1`) {
 		t.Fatalf("the test ended %+v", ended)
 	}
 	if len(f.checks.requests) != 1 {
@@ -75,7 +75,7 @@ func TestAnEnvironmentsTestThatFailsIsAResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ended.Outcome != runstate.MainCheckFailed || ended.Detail != "it ended failed with exit code 2 and named no failing test" {
+	if ended.Outcome != runstate.MainCheckFailed || ended.Detail != "it failed with exit code 2 and named no failing test" {
 		t.Fatalf("the test ended %+v", ended)
 	}
 }

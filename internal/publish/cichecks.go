@@ -158,14 +158,14 @@ func (g GitHub) PushBranch(ctx context.Context, request PushRequest) error {
 		return fmt.Errorf("push %s to %s: %w", request.Branch, remote, err)
 	}
 	if pushed.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("push %s to %s was refused with exit code %d: %s", request.Branch, remote, pushed.ExitCode, g.redact(firstLine(strings.TrimSpace(pushed.Stderr))))
+		return fmt.Errorf("push %s to %s %s", request.Branch, remote, execution.DescribeEnding(pushed, nil, g.redact(firstLine(strings.TrimSpace(pushed.Stderr)))))
 	}
 	listed, err := g.runGit(ctx, "-C", g.Dir, "ls-remote", "--heads", remote, ref)
 	if err != nil {
 		return fmt.Errorf("read %s on %s after the push: %w", request.Branch, remote, err)
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("read %s on %s after the push: exit code %d: %s", request.Branch, remote, listed.ExitCode, g.redact(firstLine(strings.TrimSpace(listed.Stderr))))
+		return fmt.Errorf("read %s on %s after the push: %s", request.Branch, remote, execution.DescribeEnding(listed, nil, g.redact(firstLine(strings.TrimSpace(listed.Stderr)))))
 	}
 	fields := strings.Fields(listed.Stdout)
 	if len(fields) == 0 || !strings.EqualFold(fields[0], request.Commit) {

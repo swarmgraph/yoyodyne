@@ -39,8 +39,8 @@ func (g GitHub) UpToDateRequired(ctx context.Context, branch string) (UpToDateRe
 		return UpToDateRequirement{}, fmt.Errorf("ask GitHub which rulesets apply to %s: %w", branch, err)
 	}
 	if rules.Status != execution.ProcessSucceeded {
-		return UpToDateRequirement{}, fmt.Errorf("ask GitHub which rulesets apply to %s: exit code %d: %s",
-			branch, rules.ExitCode, g.redact(firstLine(strings.TrimSpace(rules.Stderr))))
+		return UpToDateRequirement{}, fmt.Errorf("ask GitHub which rulesets apply to %s: %s",
+			branch, execution.DescribeEnding(rules, nil, g.redact(firstLine(strings.TrimSpace(rules.Stderr)))))
 	}
 	var applied []struct {
 		Type       string `json:"type"`
@@ -74,8 +74,8 @@ func (g GitHub) UpToDateRequired(ctx context.Context, branch string) (UpToDateRe
 		if strings.Contains(said, "Required status checks not enabled") {
 			return UpToDateRequirement{}, nil
 		}
-		return UpToDateRequirement{}, fmt.Errorf("ask GitHub which status checks %s requires (reading branch protection needs administrator rights on the repository): exit code %d: %s",
-			branch, checks.ExitCode, g.redact(firstLine(said)))
+		return UpToDateRequirement{}, fmt.Errorf("ask GitHub which status checks %s requires (reading branch protection needs administrator rights on the repository): %s",
+			branch, execution.DescribeEnding(checks, nil, g.redact(firstLine(said))))
 	}
 	var required struct {
 		Strict *bool `json:"strict"`

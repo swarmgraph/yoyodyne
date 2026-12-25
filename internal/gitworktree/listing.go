@@ -33,7 +33,7 @@ func (m *Manager) FilesAtCommit(ctx context.Context, commit string, maxFiles, ma
 		return CommitListing{}, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return CommitListing{}, fmt.Errorf("list files at %s failed with exit code %d: %s", commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return CommitListing{}, fmt.Errorf("list files at %s %s", commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	if result.OutputTruncation != "" {
 		return CommitListing{}, fmt.Errorf("repository listing could not be read whole: %s", result.OutputTruncation)
@@ -89,7 +89,7 @@ func (m *Manager) FilesUnderAtCommit(ctx context.Context, commit, folder string)
 		return nil, fmt.Errorf("list %s at %s: %w", folder, commit, err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list %s at %s failed with exit code %d: %s", folder, commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list %s at %s %s", folder, commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	if result.OutputTruncation != "" {
 		return nil, fmt.Errorf("%s could not be read whole at %s: %s", folder, commit, result.OutputTruncation)

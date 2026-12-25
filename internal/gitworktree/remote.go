@@ -63,13 +63,6 @@ func remoteRefusedRef(stderr string) bool {
 	return false
 }
 
-func nonEmptyText(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
-}
-
 // ErrRemoteTargetDrift reports a remote target branch carrying work the
 // promotion was not written against. It is the remote half of ErrTargetDrift:
 // the merge must fail rather than have the forge reconcile a change nobody saw.
@@ -325,8 +318,8 @@ func (m *Manager) RepublishBranch(ctx context.Context, worktree Worktree, previo
 		return publication, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return publication, fmt.Errorf("%w: replace %s with %s on %s failed with exit code %d: %s",
-			ErrRemotePushRejected, previousCommit, head, worktree.Branch, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return publication, fmt.Errorf("%w: replace %s with %s on %s %s",
+			ErrRemotePushRejected, previousCommit, head, worktree.Branch, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	published, exists, err := m.remoteCommit(ctx, m.pushRemote, worktree.Branch)
 	if err != nil {
@@ -397,8 +390,8 @@ func (m *Manager) ReplaceBranch(ctx context.Context, worktree Worktree, branch, 
 		return publication, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return publication, fmt.Errorf("%w: replace %s with %s on %s failed with exit code %d: %s",
-			ErrRemotePushRejected, previousCommit, commit, branch, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return publication, fmt.Errorf("%w: replace %s with %s on %s %s",
+			ErrRemotePushRejected, previousCommit, commit, branch, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	published, exists, err := m.remoteCommit(ctx, m.pushRemote, branch)
 	if err != nil {
@@ -666,7 +659,7 @@ func (m *Manager) parentsOf(ctx context.Context, commit string) ([]string, error
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the parents of %s failed with exit code %d: %s", commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the parents of %s %s", commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	fields := strings.Fields(result.Stdout)
 	if len(fields) == 0 || fields[0] != commit {
@@ -695,7 +688,7 @@ func (m *Manager) mergeOf(ctx context.Context, promoted, tip string) (string, er
 		return "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("list the merges between %s and %s failed with exit code %d: %s", promoted, tip, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("list the merges between %s and %s %s", promoted, tip, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	merge := ""
 	for _, line := range strings.Split(result.Stdout, "\n") {
@@ -728,7 +721,7 @@ func (m *Manager) fetchRemoteBranch(ctx context.Context, branch, commit string) 
 	case execution.ProcessCancelled, execution.ProcessTimedOut:
 		return fmt.Errorf("fetch %s from %s was cut short (%s) before it finished: %s", branch, m.remote, result.Status, strings.TrimSpace(result.Stderr))
 	default:
-		return fmt.Errorf("fetch %s from %s failed with exit code %d: %s", branch, m.remote, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("fetch %s from %s %s", branch, m.remote, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	fetched, err := m.resolveCommit(ctx, "refs/"+fetchedRemoteTarget)
 	if err != nil {
@@ -786,7 +779,7 @@ func (m *Manager) resolveCommit(ctx context.Context, revision string) (string, e
 		return "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("resolve %s failed with exit code %d: %s", revision, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("resolve %s %s", revision, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	resolved := strings.TrimSpace(result.Stdout)
 	if !commitPattern.MatchString(resolved) {
@@ -880,7 +873,7 @@ func (m *Manager) DeleteRemoteBranch(ctx context.Context, worktree Worktree, com
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("delete remote branch %s failed with exit code %d: %s", worktree.Branch, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("delete remote branch %s %s", worktree.Branch, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return nil
 }
@@ -900,8 +893,8 @@ func (m *Manager) pushBranch(ctx context.Context, branch, commit string) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("%w: push %s to %s on %s failed with exit code %d: %s",
-			ErrRemotePushRejected, commit, branch, m.pushRemote, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("%w: push %s to %s on %s %s",
+			ErrRemotePushRejected, commit, branch, m.pushRemote, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	published, exists, err := m.remoteCommit(ctx, m.pushRemote, branch)
 	if err != nil {
@@ -927,7 +920,7 @@ func (m *Manager) remoteCommit(ctx context.Context, remote, branch string) (stri
 	case result.ExitCode == 2:
 		return "", false, nil
 	case result.Status != execution.ProcessSucceeded:
-		return "", false, fmt.Errorf("resolve %s on %s failed with exit code %d: %s", branch, remote, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", false, fmt.Errorf("resolve %s on %s %s", branch, remote, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	fields := strings.Fields(result.Stdout)
 	if len(fields) == 0 {

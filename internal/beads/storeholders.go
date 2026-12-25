@@ -235,7 +235,7 @@ func lsofProcesses(result execution.ProcessResult) ([]StoreHolder, error) {
 	}
 	said := strings.TrimSpace(firstNonBlank(result.Stderr, result.Stdout))
 	if said == "" {
-		said = fmt.Sprintf("it ended %s with exit code %d and said nothing", result.Status, result.ExitCode)
+		said = "it " + execution.DescribeEnding(result, nil, "")
 	}
 	return nil, fmt.Errorf("lsof did not answer: %s", said)
 }

@@ -78,7 +78,7 @@ func (m *Manager) RecordsRepository(ctx context.Context, dir string) (*RecordsRe
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("create the records repository %s failed with exit code %d: %s", dir, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("create the records repository %s %s", dir, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return &RecordsRepository{manager: m, dir: dir}, nil
 }
@@ -148,7 +148,7 @@ func (r *RecordsRepository) remoteSettings(ctx context.Context) ([]string, error
 		// Git's answer for no setting matched.
 		return nil, nil
 	case result.Status != execution.ProcessSucceeded:
-		return nil, fmt.Errorf("read the settings for reaching the remote from %s failed with exit code %d: %s", m.repositoryRoot, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("read the settings for reaching the remote from %s %s", m.repositoryRoot, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return parseRemoteSettings(out.String()), nil
 }
@@ -231,7 +231,7 @@ func (r *RecordsRepository) Fetch(ctx context.Context) (string, error) {
 			return "", err
 		}
 		if dropped.Status != execution.ProcessSucceeded {
-			return "", fmt.Errorf("drop the fetched records reference failed with exit code %d: %s", dropped.ExitCode, strings.TrimSpace(dropped.Stderr))
+			return "", fmt.Errorf("drop the fetched records reference %s", execution.DescribeEnding(dropped, nil, strings.TrimSpace(dropped.Stderr)))
 		}
 		return "", nil
 	}
@@ -243,7 +243,7 @@ func (r *RecordsRepository) Fetch(ctx context.Context) (string, error) {
 		return "", r.recordsRemoteFailure("fetched from", err)
 	}
 	if fetched.Status != execution.ProcessSucceeded {
-		return "", r.recordsRemoteFailure("fetched from", fmt.Errorf("git fetch from %s failed with exit code %d: %s", url, fetched.ExitCode, strings.TrimSpace(fetched.Stderr)))
+		return "", r.recordsRemoteFailure("fetched from", fmt.Errorf("git fetch from %s %s", url, execution.DescribeEnding(fetched, nil, strings.TrimSpace(fetched.Stderr))))
 	}
 	// The reference may have moved between reading it and fetching it, so the
 	// commit returned is the one that was fetched.
@@ -258,7 +258,7 @@ func (r *RecordsRepository) revParse(ctx context.Context, name string) (string, 
 	}
 	commit := strings.TrimSpace(resolved.Stdout)
 	if resolved.Status != execution.ProcessSucceeded || !commitPattern.MatchString(commit) {
-		return "", fmt.Errorf("resolve %s in the records repository failed with exit code %d: %s", name, resolved.ExitCode, strings.TrimSpace(resolved.Stderr))
+		return "", fmt.Errorf("resolve %s in the records repository %s", name, execution.DescribeEnding(resolved, nil, strings.TrimSpace(resolved.Stderr)))
 	}
 	return commit, nil
 }
@@ -277,7 +277,7 @@ func (r *RecordsRepository) Paths(ctx context.Context, commit string) (map[strin
 		return nil, err
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the records in %s failed with exit code %d: %s", commit, listed.ExitCode, strings.TrimSpace(listed.Stderr))
+		return nil, fmt.Errorf("list the records in %s %s", commit, execution.DescribeEnding(listed, nil, strings.TrimSpace(listed.Stderr)))
 	}
 	for _, path := range strings.Split(listed.Stdout, "\n") {
 		if path != "" {
@@ -310,7 +310,7 @@ func (r *RecordsRepository) Read(ctx context.Context, commit string, paths []str
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("read the records in %s failed with exit code %d: %s", commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("read the records in %s %s", commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	// Each answer is "<id> <type> <size>\n<content>\n", or "<name> missing\n".
 	reader := bufio.NewReader(&out)
@@ -421,7 +421,7 @@ func (r *RecordsRepository) Build(ctx context.Context, parent string, files map[
 		return "", err
 	}
 	if made.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("write the records commit failed with exit code %d: %s", made.ExitCode, strings.TrimSpace(made.Stderr))
+		return "", fmt.Errorf("write the records commit %s", execution.DescribeEnding(made, nil, strings.TrimSpace(made.Stderr)))
 	}
 	commit, err := r.revParse(ctx, building+"^{commit}")
 	if err != nil {
@@ -432,7 +432,7 @@ func (r *RecordsRepository) Build(ctx context.Context, parent string, files map[
 		return "", err
 	}
 	if dropped.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("drop the temporary reference %s failed with exit code %d: %s", building, dropped.ExitCode, strings.TrimSpace(dropped.Stderr))
+		return "", fmt.Errorf("drop the temporary reference %s %s", building, execution.DescribeEnding(dropped, nil, strings.TrimSpace(dropped.Stderr)))
 	}
 	return commit, nil
 }

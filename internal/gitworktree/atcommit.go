@@ -49,7 +49,7 @@ func (m *Manager) FileAtCommit(ctx context.Context, commit, path string, maxByte
 		return FileAt{}, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return FileAt{}, fmt.Errorf("read %s at %s failed with exit code %d: %s", path, commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return FileAt{}, fmt.Errorf("read %s at %s %s", path, commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	entry, _, _ := strings.Cut(result.Stdout, "\x00")
 	if entry == "" {
@@ -79,7 +79,7 @@ func (m *Manager) FileAtCommit(ctx context.Context, commit, path string, maxByte
 		return FileAt{}, err
 	}
 	if blob.Status != execution.ProcessSucceeded {
-		return FileAt{}, fmt.Errorf("read %s at %s failed with exit code %d: %s", path, commit, blob.ExitCode, strings.TrimSpace(blob.Stderr))
+		return FileAt{}, fmt.Errorf("read %s at %s %s", path, commit, execution.DescribeEnding(blob, nil, strings.TrimSpace(blob.Stderr)))
 	}
 	content := blob.Stdout
 	// The runner ends every line it returns with a newline, the last one included,
@@ -110,7 +110,7 @@ func (m *Manager) CommitsChanging(ctx context.Context, ref, path string, maxComm
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the changes to %s from %s failed with exit code %d: %s", path, ref, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the changes to %s from %s %s", path, ref, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return strings.Fields(result.Stdout), nil
 }

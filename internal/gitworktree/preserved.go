@@ -233,7 +233,7 @@ func (m *Manager) RemovePreservedWorktree(ctx context.Context, worktree Worktree
 		return removal, err
 	}
 	if removed.Status != execution.ProcessSucceeded {
-		return removal, fmt.Errorf("remove preserved worktree failed with exit code %d: %s", removed.ExitCode, strings.TrimSpace(removed.Stderr))
+		return removal, fmt.Errorf("remove preserved worktree %s", execution.DescribeEnding(removed, nil, strings.TrimSpace(removed.Stderr)))
 	}
 	// As the integrated cleanup does, a removal that succeeded stays reported as
 	// one even where the confirmation cannot run: the artifact is gone whether or
@@ -389,14 +389,14 @@ func (m *Manager) capturePreservedWork(ctx context.Context, worktree Worktree, p
 		return "", err
 	}
 	if staged.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("stage the preserved work failed with exit code %d: %s", staged.ExitCode, strings.TrimSpace(staged.Stderr))
+		return "", fmt.Errorf("stage the preserved work %s", execution.DescribeEnding(staged, nil, strings.TrimSpace(staged.Stderr)))
 	}
 	written, err := m.run(ctx, "-C", path, "write-tree")
 	if err != nil {
 		return "", err
 	}
 	if written.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("record the preserved tree failed with exit code %d: %s", written.ExitCode, strings.TrimSpace(written.Stderr))
+		return "", fmt.Errorf("record the preserved tree %s", execution.DescribeEnding(written, nil, strings.TrimSpace(written.Stderr)))
 	}
 	tree := strings.TrimSpace(written.Stdout)
 	if !commitPattern.MatchString(tree) {
@@ -419,7 +419,7 @@ func (m *Manager) capturePreservedWork(ctx context.Context, worktree Worktree, p
 		return "", err
 	}
 	if committed.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("record the preserved work failed with exit code %d: %s", committed.ExitCode, strings.TrimSpace(committed.Stderr))
+		return "", fmt.Errorf("record the preserved work %s", execution.DescribeEnding(committed, nil, strings.TrimSpace(committed.Stderr)))
 	}
 	commit := strings.TrimSpace(committed.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -433,7 +433,7 @@ func (m *Manager) capturePreservedWork(ctx context.Context, worktree Worktree, p
 		return "", err
 	}
 	if updated.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("point %s at the preserved work failed with exit code %d: %s", ref, updated.ExitCode, strings.TrimSpace(updated.Stderr))
+		return "", fmt.Errorf("point %s at the preserved work %s", ref, execution.DescribeEnding(updated, nil, strings.TrimSpace(updated.Stderr)))
 	}
 	// The removal below is irreversible, so the ref is read back before it runs
 	// rather than assumed from an exit code. Anything short of the exact commit
@@ -443,7 +443,7 @@ func (m *Manager) capturePreservedWork(ctx context.Context, worktree Worktree, p
 		return "", err
 	}
 	if stored.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("verify %s failed with exit code %d: %s", ref, stored.ExitCode, strings.TrimSpace(stored.Stderr))
+		return "", fmt.Errorf("verify %s %s", ref, execution.DescribeEnding(stored, nil, strings.TrimSpace(stored.Stderr)))
 	}
 	if strings.TrimSpace(stored.Stdout) != commit {
 		return "", fmt.Errorf("%s is at %s after recording the preserved work, want %s", ref, strings.TrimSpace(stored.Stdout), commit)
@@ -530,7 +530,7 @@ func (m *Manager) PruneRegistrations(ctx context.Context) (Prune, error) {
 		return prune, err
 	}
 	if pruned.Status != execution.ProcessSucceeded {
-		return prune, fmt.Errorf("prune stale worktree registrations failed with exit code %d: %s", pruned.ExitCode, strings.TrimSpace(pruned.Stderr))
+		return prune, fmt.Errorf("prune stale worktree registrations %s", execution.DescribeEnding(pruned, nil, strings.TrimSpace(pruned.Stderr)))
 	}
 	after, err := m.listWorktrees(ctx)
 	if err != nil {

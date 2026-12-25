@@ -123,7 +123,7 @@ func (m *Manager) ContentIdentity(ctx context.Context, worktree Worktree) (strin
 			return "", err
 		}
 		if result.Status != execution.ProcessSucceeded {
-			return "", fmt.Errorf("hash changed worktree files failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+			return "", fmt.Errorf("hash changed worktree files %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 		}
 		blobs := strings.Fields(result.Stdout)
 		if len(blobs) != end-start {
@@ -161,7 +161,7 @@ func (m *Manager) changedEntries(ctx context.Context, path, baseCommit string) (
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list changed worktree paths failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list changed worktree paths %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	// Each entry is a metadata field (old/new modes, old/new blobs, status) and
 	// then a path field, both NUL-terminated; with renames off there is never a
