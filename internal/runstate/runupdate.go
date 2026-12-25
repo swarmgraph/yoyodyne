@@ -916,6 +916,35 @@ func (u QueueRerunRecorded) apply(state *State) (bool, error) {
 	return true, nil
 }
 
+// CheckoutSwept records that a run's checkout was removed, and with Branch its
+// branch too, as the maintenance sweep records it, each with the time At. It
+// only ever marks an artifact removed, never back, and changes nothing where the
+// record already says so. WorktreeRebuilt is the way back for the checkout.
+type CheckoutSwept struct {
+	Branch bool
+	At     time.Time
+}
+
+func (u CheckoutSwept) apply(state *State) (bool, error) {
+	changed := false
+	if !state.WorktreeRemoved || state.WorktreeSweptAt == nil {
+		at := u.At
+		state.WorktreeRemoved = true
+		state.WorktreeSweptAt = &at
+		changed = true
+	}
+	if u.Branch && (!state.BranchRemoved || state.BranchSweptAt == nil) {
+		at := u.At
+		state.BranchRemoved = true
+		state.BranchSweptAt = &at
+		changed = true
+	}
+	if changed {
+		state.UpdatedAt = u.At
+	}
+	return changed, nil
+}
+
 // WorktreeRebuilt records that the checkout the maintenance sweep removed from a
 // run was put back at the path the run records, from its branch at the head the
 // run recorded, so the record no longer says it is gone. It changes nothing on a

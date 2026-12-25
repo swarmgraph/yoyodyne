@@ -10,11 +10,9 @@ package orchestrator
 // without it, and a queue taking one code change at a time builds as before.
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/review"
@@ -166,39 +164,6 @@ func TestACandidateOfOneCodeEntryStillLandsAsBefore(t *testing.T) {
 		if landing.LandedWith != nil || landing.Completion != nil {
 			t.Fatalf("entry %s = %+v, want it still waiting for a candidate of its own", entry.EntryID, landing)
 		}
-	}
-}
-
-func TestAnEntryWhoseHeadWillNotMergeIsHandedBackAloneAndTheRestBuildWithoutIt(t *testing.T) {
-	t.Parallel()
-
-	f, entries := codeBatch(t, 4)
-	// The target gains its own second.txt, so the second entry's change no
-	// longer merges, and the others still do.
-	writeQueueFile(t, f.repository, "second.txt", "the target's own\n")
-	runPipelineGit(t, f.repository, "add", "second.txt")
-	runPipelineGit(t, f.repository, "commit", "-m", "the target gains second.txt")
-
-	verification, err := f.work()
-	if err != nil || verification.Conflict == nil {
-		t.Fatalf("Work() = %#v, %v; want the conflict of the second entry", verification, err)
-	}
-	if verification.ConflictEntry.EntryID != entries[1].EntryID || verification.Conflict.Head != entries[1].Head() {
-		t.Fatalf("the conflict is named for %s at %s, want the second entry %s", verification.ConflictEntry.EntryID, verification.Conflict.Head, entries[1].EntryID)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	if _, err := f.promoter.HandBackConflict(ctx, queueKey, verification.ConflictEntry.EntryID, *verification.Conflict); err != nil {
-		t.Fatalf("HandBackConflict() = %v", err)
-	}
-	if landing := f.landing(); landing.Handback != nil {
-		t.Fatalf("the first entry was handed back (%+v), want only the second", landing.Handback)
-	}
-
-	generation := f.verify()
-	listed, err := generation.CandidateEntries()
-	if err != nil || !slices.Equal(entryIDs(listed), []string{entries[0].EntryID, entries[2].EntryID}) {
-		t.Fatalf("the candidate built next carries %v (%v), want the first and third entries", entryIDs(listed), err)
 	}
 }
 

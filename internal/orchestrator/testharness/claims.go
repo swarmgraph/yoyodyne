@@ -2,6 +2,7 @@ package testharness
 
 import (
 	"context"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -43,3 +44,7 @@ func (h *ScheduleHarness) Save(state runstate.State) error {
 	h.InFlight[state.WorkItemID] = state
 	return nil
 }
+
+type FixedClock struct{ At time.Time }
+
+func (c FixedClock) Now() time.Time { return c.At }
