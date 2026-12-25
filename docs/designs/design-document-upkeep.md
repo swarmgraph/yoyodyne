@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
+checked_at: ab8f78d2fcb843c0350975be1be35c77d424adb3
 built: partly built
 parent: documents
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T20:29:03.380886Z
-    reason: 'yoyodyne-qt3ml: rules how the operator lets in one document he asked a role to write while epic mode is on, without opening the same way to roles'' own writes or to the scheduled document run. Met on December 21, 2026, when the director goals document he asked for was refused because it served none of the open epics.'
+    at: 2026-12-25T15:53:50.368736Z
+    reason: 'yoyodyne-arenz: rules what a stopped weekly header landing is offered. It is never run again within its week. The development manager may wait, escalate or retire it, and the next week''s landing retires an earlier week''s stopped one before it starts. No decision on it writes to the tracker, and a decision that is not recorded spends nothing. Met on December 25, 2026, when a re-run of the header landing for the week of December 21 was counted and then failed writing to a work item that does not exist.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-24T20:29:03.380886Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6878, for document-6878.1 under the automatic approval policy
+    at: 2026-12-25T15:53:50.368736Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7051, for document-7051.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -167,9 +167,10 @@ Status shows how many documents are in each of the first two states and the olde
 - **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, which clears it from the list.
 - **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the documents still due stay on the list and the run stops for the day, saying so on status. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
 - **One document per turn.** A second document written in the same turn is refused and stays due.
-- **Not asked again.** A document whose latest recorded answer is untrue, and whose covered paths have not changed since, is taken straight to a turn with no further quick check.
 
-The run is the architect's: what it writes is recorded under the architect, and a document it cannot settle from the code is left on the list as needs update with what it found, for the architect's next pass. It never takes a developer seat. A turn stopped by a restart leaves its document due.
+A turn stopped by a restart leaves its document due.
+
+The run is the architect's: what it writes is recorded under the architect, and a document it cannot settle from the code is left on the list as needs update with what it found, for the architect's next pass. It never takes a developer seat.
 
 **The command that writes one document.** `yoyo document update` (section 8) is one turn of the same upkeep conversation on the one document named, through the same route and the same budget, and revises a large document one section at a time the same way. It is built with the revision writing, in the second half of piece 4 (yoyodyne-ihd7.5.1), not in the epic mode piece (yoyodyne-ihd7.7), which lands without it; nothing waits for it. Until it is built, the command is not offered.
 
@@ -180,6 +181,18 @@ The run is the architect's: what it writes is recorded under the architect, and 
 - **The harness's own write, not a role's.** In each file it makes only those three edits, and each only where the landing names it for that file. It starts from no conversation and needs no confirmation. It is not a revision of any document: it does not raise `revision`, and it adds no entry to any document's revision log or approvals, so what the documents rule says each revision write raises is untouched by it. It is recorded in the harness's record of document checks with each file and the commit it moved to.
 - **Still reviewed.** It goes through the route for landing documents and runs the document checks. Before any check runs, the harness refuses a change that does anything to a file beyond those edits, and its reviewer is told that only those three edits may change and refuses the landing if anything else did.
 - **Handed back.** Every header stays as it was. The record of document checks still says what was checked when, so nothing is lost, and the next week's landing tries again.
+
+**A stopped header landing is never run again within its week (yoyodyne-arenz).** At about 07:00 PST on December 25, 2026, the development manager re-ran the stopped header landing for the week of December 21 (run c010fbcf, pull request #5711). The part that recorded the decision was still on a build from before the change that refuses such a decision (yoyodyne-ud9aa, landed 06:49 PST). The re-run was counted against the run, and writing the decision onto a work item named after the run then failed, because the tracker holds no such item. This settles what such a stop is offered.
+
+- **Nothing is written to the tracker.** The run is recorded under its own run identifier in place of a work item, so a decision on it is kept on the run's own record alone, as `internal/chat/ownitemdecision.go` already does.
+- **Its answers are wait, escalate and retire.** A `retire` ends the run at once, through the same steps as a document publication's `retire` (`runstate.DocumentDecisionRetire`, carried out in `internal/orchestrator/documentdecision.go`). Its open pull request is closed, its branch and checkout are removed, and its document landing place is given back. The record of document checks gets the line saying the landing was handed back, so every header stays as it was. A re-run, a repair and a re-scope stay refused (`ownItemRefusal` in `internal/runstate/stopdecision.go`).
+- **The next week ends what was left.** When the next week's landing is worked out, the harness first retires, through the same steps, any earlier week's header landing that is still stopped. So a `wait` is never left with nobody to end it, and the development manager never has to come back to it.
+- **A decision that is not recorded spends nothing.** What a decision spends on the run's record changes only in the write that records the decision. A decision refused before that write, or a write that fails, leaves every count on the record as it was.
+- **The re-run spent on December 25 is not given back.** A re-run no longer answers that stop. Run c010fbcf is retired, either by the development manager or by the landing for the week of December 28, and that landing carries whatever header moves are still due.
+
+Rejected: a re-run of the header landing within its week. It would need a second run identifier for the week, and its moves would have to be worked out from a later commit of the target branch. That makes it a new landing rather than this one again. The next week's landing already works the moves out afresh from the commit it starts at, and headers that wait a few days cost nothing: the record of document checks keeps what was checked when. Also rejected: leaving `wait` as the only way to end such a stop. That keeps a pull request open and a stop on the development manager's list until a person or a pass remembers it.
+
+**Build piece (yoyodyne-arenz), about 350 to 500 changed lines.** It covers four things. `retire` is offered for a header landing in `runstate.DecisionsAccepted` and carried out through the publication's retire steps. The next week's landing retires an earlier week's stopped header landing before it starts. A decision is recorded and its spend counted in one write on the run's record. Tests show a refused re-run that writes nothing to the tracker and spends nothing, a failed recording that leaves every count as it was, a `retire` that closes the pull request and gives back the landing place, and the next week's landing retiring the earlier stopped one.
 
 **Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing. For large documents: raising the 64 KiB a turn is handed, because the limit is what keeps a turn on the standard model within its window, and the largest designs would outgrow any fixed figure; and revising every untrue part in one turn, because a document has one waiting revision at a time, and one section per landing keeps each revision small enough to review against the part the check named.
 
