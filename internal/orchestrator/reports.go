@@ -194,6 +194,12 @@ func (a *activeRun) standingReportsSection(role domain.AgentRole) string {
 	return section
 }
 
+// developerStandingReports is standingReportsSection for the developer, the
+// role every developer prompt is built for.
+func (a *activeRun) developerStandingReports() string {
+	return a.standingReportsSection(domain.RoleDeveloper)
+}
+
 func offerStanding(pile StandingReports, role domain.AgentRole, workItem string) (report.Offered, string) {
 	reports, err := pile.List()
 	if err != nil {
