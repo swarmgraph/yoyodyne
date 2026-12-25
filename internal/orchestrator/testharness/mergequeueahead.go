@@ -1,6 +1,9 @@
 package testharness
 
 import (
+	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -48,4 +51,19 @@ func (f *PromotionFixture) AssertRebuiltUncharged(entry runstate.MergeQueueEntry
 	if run := f.Run.AdmittedRun.Others[entry.RunID]; run.RepairAttempts != 0 {
 		f.T.Fatalf("the run behind spent %d repair attempts, want none", run.RepairAttempts)
 	}
+}
+
+// PriorityFixture is a queue landing locally whose first change is priority 0
+// code, with a priority 2 change admitted behind it, checked ahead by a check
+// every candidate passes.
+func PriorityFixture(t *testing.T) (*PromotionFixture, runstate.MergeQueueEntry) {
+	t.Helper()
+	f := NewPromotionFixture(t, LandLocally)
+	f.Worker.CheckAhead = true
+	f.Worker.Pipeline.Config.Checks = []string{"true"}
+	f.Tracker.Item.Priority = 0
+	f.Tracker.HoldsItem(beads.WorkItem{ID: "yoyodyne-older", Title: "Older work", Status: "open", Priority: 2})
+	f.Tracker.HoldsItem(beads.WorkItem{ID: "yoyodyne-urgent", Title: "Urgent work", Status: "open", Priority: 0})
+	older := f.AdmitAnotherFor(QueueKey, "yoyodyne-older", "older", "older.txt", "priority 2 code\n")
+	return f, older
 }

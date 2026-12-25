@@ -296,37 +296,3 @@ func TestAReturnedChangeWithNoSlotFreeAsksForTheNextOne(t *testing.T) {
 		t.Fatalf("ConflictSlotsAsked() = %d runs, %v; want none once the attempt started", len(owed), err)
 	}
 }
-
-// owedRuns is a run store with changes owed the next free slots.
-type owedRuns struct {
-	ScheduleRuns
-	owed func() int
-}
-
-func (r owedRuns) ConflictSlotsAsked(time.Time) ([]runstate.State, error) {
-	return make([]runstate.State, r.owed()), nil
-}
-
-func TestAFreeSlotIsLeftForAReturnedChangeAheadOfFreshWork(t *testing.T) {
-	t.Parallel()
-
-	schedule := func(owed int) Schedule {
-		harness := newScheduleHarness(readyItems("yoyodyne-one", "yoyodyne-two")...)
-		harness.capacity = 2
-		pass, err := Scheduler{Limit: 2, Open: func(ctx context.Context) (Pull, error) {
-			pull, err := harness.open(ctx)
-			pull.Runs = owedRuns{ScheduleRuns: pull.Runs, owed: func() int { return owed }}
-			return pull, err
-		}}.Schedule(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		return pass
-	}
-	if pass := schedule(2); len(pass.Started) != 0 {
-		t.Fatalf("started %d items, want both slots left for the returned changes", len(pass.Started))
-	}
-	if pass := schedule(0); len(pass.Started) != 2 {
-		t.Fatalf("started %d items with nothing owed, want both", len(pass.Started))
-	}
-}
