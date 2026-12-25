@@ -15,8 +15,9 @@ import (
 // (docs/designs/mcp-tools-through-the-harness.md, section 2), or nil where
 // the project declares no MCP server: then nothing is built, nothing is
 // written under the state directory, and every role's instructions are
-// exactly what they were. Credentials are read from the stores the
-// declaration names, the keychain only on macOS, and the operator's pause is
+// exactly what they were. Credentials are read from each server's owner-only
+// file in the services folder, whichever store the declaration names and on
+// every platform (mcpcredential), and the operator's pause is
 // the same switch every provider invocation reads.
 func conversationMCP(parts components, stderr io.Writer) chat.MCPCalls {
 	if !parts.config.MCP.Declared() {

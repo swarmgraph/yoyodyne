@@ -155,3 +155,28 @@ func TestALegacyMCPCredentialFileIsNamedWithTheStartThatMovesIt(t *testing.T) {
 		t.Fatalf("the diagnosis moved the old file: %v", err)
 	}
 }
+
+// Anything still in the product's MCP folder, where earlier builds kept
+// servers' credentials and login files and every session can read them, is
+// named with the start that moves it, and nothing is read or moved.
+func TestWhatIsLeftInTheOldMCPFolderIsNamedWithTheStartThatMovesIt(t *testing.T) {
+	t.Parallel()
+	world := newWorld(t)
+	world.configuration = mcpConfig
+	folder := mcpcredential.LegacyServerDirectory(world.stateRoot, "yoyodyne", "mail")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	report := world.diagnose()
+	finding, found := findingFor(report, "mcp-old-folder")
+	if !found || finding.Status != StatusWarning || finding.Remedy != "yoyo start" || !strings.Contains(finding.Summary, folder) {
+		t.Fatalf("mcp-old-folder = %+v, want a warning naming %s with yoyo start", finding, folder)
+	}
+	mail, _ := findingFor(report, "mcp:mail")
+	if mail.Remedy != "yoyo start" {
+		t.Fatalf("mcp:mail remedy = %q, want the start that moves its old folder", mail.Remedy)
+	}
+	if _, err := os.Lstat(folder); err != nil {
+		t.Fatalf("the diagnosis moved the old folder: %v", err)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
@@ -31,9 +32,20 @@ func (d *diagnosis) checkMCPServers(ctx context.Context, resolved config.Resolve
 	}
 	sort.Strings(names)
 	stateRoot, rootErr := d.stateRootPath()
-	findings := make([]Finding, 0, len(names))
+	findings := make([]Finding, 0, len(names)+1)
 	for _, name := range names {
 		findings = append(findings, d.checkMCPServer(ctx, resolved, name, servers[name], stateRoot, rootErr))
+	}
+	if rootErr == nil {
+		if left := mcpcredential.LegacyLeftovers(stateRoot, resolved.Config.Product.ID); len(left) > 0 {
+			findings = append(findings, Finding{
+				Check:   "mcp-old-folder",
+				Status:  StatusWarning,
+				Summary: fmt.Sprintf("%s is still in the product's MCP folder, where earlier builds kept servers' credentials and login files and every session can read them", strings.Join(left, " and ")),
+				Detail:  fmt.Sprintf("the harness keeps a server's credential in services/secrets and its own folder in services/mcp/%s/, both refused to every session; the next start moves what it can and says in its log what it moved or why it left something", resolved.Config.Product.ID),
+				Remedy:  "yoyo start",
+			})
+		}
 	}
 	return findings
 }
@@ -92,6 +104,11 @@ func (d *diagnosis) checkMCPServer(ctx context.Context, resolved config.Resolved
 	if len(declared.Login) > 0 {
 		directory := mcpcredential.ServerDirectory(stateRoot, productID, name)
 		if info, err := os.Lstat(directory); err != nil || !info.IsDir() {
+			if info, err := os.Lstat(mcpcredential.LegacyServerDirectory(stateRoot, productID, name)); err == nil && info.IsDir() {
+				// Logged in by an earlier build, in the folder every session
+				// can read: the start moves it.
+				remedy = "yoyo start"
+			}
 			return Finding{
 				Check:   check,
 				Status:  StatusWarning,

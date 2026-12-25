@@ -72,8 +72,10 @@ mcp:
 
 - **How to reach it.** `command` is a program the harness starts on this
   machine, once for each batch of calls, and stops afterwards; it runs as your
-  user, outside every sandbox, with its own folder under the state directory
-  as its working directory and its home. `url` is a server somewhere else, at
+  user, outside every sandbox, with its own folder,
+  `services/mcp/<product id>/<server>/` in the state directory's services
+  folder, open to your user alone and refused to every agent, as its working
+  directory and its home. `url` is a server somewhere else, at
   an `https` address with no user name or password in it. A server has one or
   the other.
 - **Which repository it reads.** A server the harness starts is given the
@@ -131,7 +133,12 @@ runs the project.
 - **A server that declares `login`:** run `yoyo mcp login mail` at your own
   terminal. It runs the declared login with the server's own folder as its
   working directory and its home, so the files it writes stay where the server
-  will find them and where no agent can read them. It is refused from a process
+  will find them and where no agent can read them. A folder an earlier build
+  kept as `mcp/<server>/` under the product's state directory, which every
+  session can read, is moved there by the product's next start, which says so
+  in its log; one that others can open, or whose new place already holds files,
+  is left and the reason given. `yoyo doctor` names anything still left in that
+  old `mcp` folder, under `mcp-old-folder`, with `yoyo start` as the remedy. It is refused from a process
   the harness started for an agent.
 - **A server whose credential you store by hand:** declare `credential: keychain`
   or `credential: file`, never a path. `yoyo mcp login <server>` then prints the

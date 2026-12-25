@@ -288,3 +288,71 @@ func TestALegacyCredentialFileThatIsUnsafeOrDiffersIsLeftWhereItIs(t *testing.T)
 		t.Fatalf("the stored credential was overwritten with the old one: %q", value)
 	}
 }
+
+// A local server's own folder is in the services folder, and one an earlier
+// build kept in the product's MCP directory, where every session can read it,
+// is moved there whole, its login files with it.
+func TestALegacyServerFolderIsMovedIntoTheServicesFolder(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if want := filepath.Join(root, "services", "mcp", "acme", "mail"); ServerDirectory(root, product, "mail") != want {
+		t.Fatalf("ServerDirectory() = %s, want %s", ServerDirectory(root, product, "mail"), want)
+	}
+	legacy := LegacyServerDirectory(root, product, "mail")
+	writeCredential(t, filepath.Join(legacy, "login.json"), `{"refresh_token":"not-real"}`, 0o600)
+	if err := os.Chmod(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := MoveLegacyServerDirectory(root, product, "mail")
+	if err != nil || !moved {
+		t.Fatalf("MoveLegacyServerDirectory() = %t, %v; want it moved", moved, err)
+	}
+	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("the old folder is still there: %v", err)
+	}
+	content, err := os.ReadFile(filepath.Join(ServerDirectory(root, product, "mail"), "login.json"))
+	if err != nil || !strings.Contains(string(content), "not-real") {
+		t.Fatalf("the login file did not move with its folder: %q, %v", content, err)
+	}
+	for _, folder := range []string{filepath.Join(root, "services", "mcp"), filepath.Join(root, "services", "mcp", "acme")} {
+		if info, err := os.Stat(folder); err != nil || info.Mode().Perm()&0o077 != 0 {
+			t.Fatalf("%s is %v, %v; want it open to its owner alone", folder, info, err)
+		}
+	}
+	if len(LegacyLeftovers(root, product)) != 0 {
+		t.Fatalf("leftovers after the move: %v", LegacyLeftovers(root, product))
+	}
+	if again, err := MoveLegacyServerDirectory(root, product, "mail"); again || err != nil {
+		t.Fatalf("a second move = %t, %v; want nothing to move", again, err)
+	}
+}
+
+// An old server folder that others can open, or whose new place already holds
+// files, is left where it is with the reason, and named as left over.
+func TestALegacyServerFolderThatIsUnsafeOrAlreadyReplacedIsLeft(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	legacy := LegacyServerDirectory(root, product, "mail")
+	writeCredential(t, filepath.Join(legacy, "login.json"), "old", 0o600)
+	if err := os.Chmod(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := MoveLegacyServerDirectory(root, product, "mail"); moved || err == nil || !strings.Contains(err.Error(), "open to other users") {
+		t.Fatalf("MoveLegacyServerDirectory() of a folder others can open = %t, %v; want it left with the reason", moved, err)
+	}
+	if left := LegacyLeftovers(root, product); len(left) != 1 || left[0] != legacy {
+		t.Fatalf("LegacyLeftovers() = %v, want the old folder named", left)
+	}
+
+	if err := os.Chmod(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeCredential(t, filepath.Join(ServerDirectory(root, product, "mail"), "login.json"), "new", 0o600)
+	if moved, err := MoveLegacyServerDirectory(root, product, "mail"); moved || err == nil || !strings.Contains(err.Error(), "already holds files") {
+		t.Fatalf("MoveLegacyServerDirectory() over a folder in use = %t, %v; want it left", moved, err)
+	}
+	if content, _ := os.ReadFile(filepath.Join(ServerDirectory(root, product, "mail"), "login.json")); string(content) != "new" {
+		t.Fatalf("the folder in use was replaced: %q", content)
+	}
+}

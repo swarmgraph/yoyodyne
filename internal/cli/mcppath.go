@@ -14,8 +14,8 @@ import (
 // of the block, read every reply as they always have, and show the reviewer
 // nothing about MCP. The record is built once and is the same one the path
 // writes to. The path's record lives under the state root, its credentials come
-// from this machine's stores (the keychain on macOS, the file under the state
-// root everywhere), and the operator's pause is the same one every run reads.
+// from each server's owner-only file in the services folder on every platform
+// (mcpcredential), and the operator's pause is the same one every run reads.
 //
 // The two are returned as interfaces, each nil as a value, so that no caller
 // holds a typed nil pointer that compares as set.

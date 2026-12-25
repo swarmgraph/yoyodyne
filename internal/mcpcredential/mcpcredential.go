@@ -30,12 +30,14 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"syscall"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -57,7 +59,10 @@ func KeychainItem(productID domain.ProductID, server string) string {
 	return "yoyo-mcp." + string(productID) + "." + server
 }
 
-// Directory is the product's MCP directory under a state root.
+// Directory is the product's MCP directory under a state root, where earlier
+// builds kept every server's credential file and own folder. Nothing is kept
+// there any longer: the start moves what it holds into the services folder,
+// and `yoyo doctor` names anything left (LegacyLeftovers).
 func Directory(stateRoot string, productID domain.ProductID) string {
 	return filepath.Join(home.ProductDirectory(stateRoot, string(productID)), DirectoryName)
 }
@@ -78,15 +83,102 @@ func LegacyFile(stateRoot string, productID domain.ProductID, server string) str
 }
 
 // ServerDirectoryWithin is a local server's own folder, relative to the state
-// root: its working directory and its home, so its login files are kept there
-// and nowhere an agent can read them.
+// root: its working directory and its home, where it keeps the login files it
+// writes for itself. It is `services/mcp/<product>/<server>/`, in the services
+// folder every session the harness starts is refused, made readable by its
+// owner alone, so no agent can read a refresh token the server keeps there.
 func ServerDirectoryWithin(stateRoot string, productID domain.ProductID, server string) string {
-	return filepath.ToSlash(filepath.Join(filepath.FromSlash(home.ProductDirectoryWithin(stateRoot, string(productID))), DirectoryName, server))
+	return path.Join(execution.ServicesDirectoryName, DirectoryName, string(productID), server)
 }
 
 // ServerDirectory is that folder as an absolute path.
 func ServerDirectory(stateRoot string, productID domain.ProductID, server string) string {
+	return filepath.Join(filepath.Clean(stateRoot), filepath.FromSlash(ServerDirectoryWithin(stateRoot, productID, server)))
+}
+
+// LegacyServerDirectoryWithin is where earlier builds kept a local server's own
+// folder, relative to the state root: `<server>/` in the product's MCP
+// directory, which every session can read. Nothing is kept there any longer;
+// MoveLegacyServerDirectory moves it.
+func LegacyServerDirectoryWithin(stateRoot string, productID domain.ProductID, server string) string {
+	return path.Join(home.ProductDirectoryWithin(stateRoot, string(productID)), DirectoryName, server)
+}
+
+// LegacyServerDirectory is that folder as an absolute path.
+func LegacyServerDirectory(stateRoot string, productID domain.ProductID, server string) string {
 	return filepath.Join(Directory(stateRoot, productID), server)
+}
+
+// MoveLegacyServerDirectory moves a local server's own folder an earlier build
+// kept in the product's MCP directory into its place in the services folder,
+// and reports whether it moved one. The move is one rename within the state
+// directory, so it is made whole or not at all, and the folder is looked at in
+// its new place before the move is counted. An old folder that is a link, is
+// not a folder, is another user's, or is open to anybody else is left as it
+// is and the reason returned: a folder others could open may already have been
+// read. Where the new place already holds something, the old folder is left
+// for its owner to compare; an empty new folder, as a start of the server made
+// before the move, is replaced. It runs as the product starts, outside any
+// session, and is safe to run again.
+func MoveLegacyServerDirectory(stateRoot string, productID domain.ProductID, server string) (bool, error) {
+	if err := domain.ValidateIdentifier("mcp server name", server); err != nil {
+		return false, err
+	}
+	legacy := LegacyServerDirectory(stateRoot, productID, server)
+	info, err := os.Lstat(legacy)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("%s could not be looked at: %v", legacy, err)
+	case info.Mode()&fs.ModeSymlink != 0:
+		return false, fmt.Errorf("%s is a link, so it is left as it is", legacy)
+	case !info.IsDir():
+		return false, fmt.Errorf("%s is not a folder, so it is left as it is", legacy)
+	case !ownedByThisUser(info):
+		return false, fmt.Errorf("%s is owned by another user, so it is left as it is", legacy)
+	case info.Mode().Perm()&0o077 != 0:
+		return false, fmt.Errorf("%s is mode %04o, open to other users on this machine, so it is left as it is rather than moved; what it holds may already have been read", legacy, info.Mode().Perm())
+	}
+	root, err := repowrite.NewRoot(stateRoot)
+	if err != nil {
+		return false, err
+	}
+	target := ServerDirectoryWithin(stateRoot, productID, server)
+	if entries, err := os.ReadDir(ServerDirectory(stateRoot, productID, server)); err == nil {
+		if len(entries) > 0 {
+			return false, fmt.Errorf("%s already holds files, which are the ones the server uses; compare the two and remove %s yourself once you know which is right", ServerDirectory(stateRoot, productID, server), legacy)
+		}
+		if _, err := root.RemoveDirectory(target); err != nil {
+			return false, err
+		}
+	}
+	if _, err := root.MakeDirectory(path.Dir(target), 0o700); err != nil {
+		return false, err
+	}
+	moved, err := repowrite.Move(root, LegacyServerDirectoryWithin(stateRoot, productID, server), root, target, 0o700)
+	if err != nil {
+		return false, fmt.Errorf("%s could not be moved, so it is left and the move is tried again at the next start: %v", legacy, err)
+	}
+	if info, err := os.Lstat(moved); err != nil || !info.IsDir() {
+		return false, fmt.Errorf("%s was moved to %s and is not there now: %v", legacy, moved, err)
+	}
+	return true, nil
+}
+
+// LegacyLeftovers names what is still in the product's MCP directory, where
+// earlier builds kept every server's credential and own folder and every
+// session can read it, so a diagnosis can name it. It names and never reads.
+func LegacyLeftovers(stateRoot string, productID domain.ProductID) []string {
+	entries, err := os.ReadDir(Directory(stateRoot, productID))
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, filepath.Join(Directory(stateRoot, productID), entry.Name()))
+	}
+	return names
 }
 
 // KeychainStoreCommand stores one server's credential for the `keychain`

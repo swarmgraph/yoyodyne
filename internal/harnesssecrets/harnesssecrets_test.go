@@ -35,7 +35,19 @@ func TestMoveLegacyFilesSaysWhatItMoved(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	folder := mcpcredential.LegacyServerDirectory(root, "acme", "mail")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "login.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	lines := MoveLegacyFiles(context.Background(), root, cfg)
+	if len(lines) != 2 || !strings.Contains(lines[0], "moved the own folder of MCP server mail") || !strings.Contains(lines[0], "out of "+folder) || !strings.Contains(lines[0], mcpcredential.ServerDirectory(root, "acme", "mail")) {
+		t.Fatalf("the move said %q, want mail's folder named first", lines)
+	}
+	lines = lines[1:]
 	if len(lines) != 1 || !strings.Contains(lines[0], "moved the credential of MCP server tickets out of "+legacy) || !strings.Contains(lines[0], mcpcredential.File(root, "acme", "tickets")) {
 		t.Fatalf("the move said %q, want one line naming tickets' old and new files", lines)
 	}
