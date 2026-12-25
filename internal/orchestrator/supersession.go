@@ -35,11 +35,13 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -85,7 +87,12 @@ type PublicationRetirement struct {
 	Branch        string `json:"branch"`
 	Closed        bool   `json:"closed"`
 	BranchDeleted bool   `json:"branch_deleted"`
-	Failure       string `json:"failure,omitempty"`
+	// BranchKept says why the branch was kept rather than deleted: somebody
+	// moved it to a tip the target does not contain, so it is left for the
+	// development manager. It is not a failure: the retirement is recorded and
+	// the sweep carries on.
+	BranchKept string `json:"branch_kept,omitempty"`
+	Failure    string `json:"failure,omitempty"`
 	// Wrote is the forge's identifier for the comment the close left, for the
 	// run's record of the request (runstate.PullRequest.Wrote); empty where the
 	// forge named none.
@@ -400,14 +407,69 @@ func retirePublication(ctx context.Context, forge SupersededPublications, branch
 	// The branch deleted is the one the request was published on, at the commit
 	// the harness last pushed there: a remote branch anything else has moved is
 	// refused by the manager and left for a person.
+	//
+	// A branch somebody moved to a tip the target does not contain is not a
+	// failure of this retirement: the request is closed, which is the whole of
+	// what the supersession is about, and the branch now carries work nothing has
+	// landed. It is kept for the development manager with the reason, and the
+	// retirement is recorded, so the sweep goes on to every other run rather than
+	// asking the forge about this one again on every pass.
+	deleted, kept, err := deleteSupersededBranch(ctx, branches, superseded, published)
+	switch {
+	case err != nil:
+		retirement.Failure = fmt.Errorf("delete the branch pull request %d published: %w", published.Number, err).Error()
+	case kept != "":
+		retirement.BranchKept = kept
+	default:
+		retirement.BranchDeleted = deleted
+	}
+	return retirement
+}
+
+// deleteSupersededBranch deletes the branch a superseded request carried, at
+// the commit the harness last pushed there, and says why it kept it where the
+// branch moved past that commit to a tip the target does not contain.
+func deleteSupersededBranch(ctx context.Context, branches SupersededBranches, superseded runstate.State, published runstate.PullRequest) (bool, string, error) {
 	worktree := worktreeOf(superseded)
 	worktree.Branch = published.Branch
-	if err := branches.DeleteRemoteBranch(ctx, worktree, published.HeadCommit); err != nil {
-		retirement.Failure = fmt.Errorf("delete the branch pull request %d published: %w", published.Number, err).Error()
-		return retirement
+	err := branches.DeleteRemoteBranch(ctx, worktree, published.HeadCommit)
+	var moved *gitworktree.RemoteBranchMoved
+	switch {
+	case errors.As(err, &moved):
+		return false, keptBranchReason(published.Number, moved), nil
+	case err != nil:
+		return false, "", err
 	}
-	retirement.BranchDeleted = true
-	return retirement
+	return true, "", nil
+}
+
+// keptBranchReason is the sentence a kept branch is recorded and shown with. It
+// carries ownership.PublicationBranchKeptForDecision, which is what makes the
+// finding the development manager's.
+func keptBranchReason(number int, moved *gitworktree.RemoteBranchMoved) string {
+	return fmt.Sprintf("pull request #%d was closed, and its branch %s %s: the branch moved to commit %s after the harness published %s, and %s on %s does not contain that commit, so it may carry work nothing has landed",
+		number, moved.Branch, ownership.PublicationBranchKeptForDecision, moved.At, moved.Published, moved.TargetBranch, moved.Remote)
+}
+
+// recordRetirement writes a retirement onto the run's record of the request:
+// the comment the close left, the vehicle that superseded it, the forge's
+// closed state, and the reason its branch was kept where it was.
+func recordRetirement(state *runstate.State, retirement PublicationRetirement, by Supersession) {
+	published := *state.PullRequest
+	published.RecordWrite(retirement.Wrote)
+	published.Superseded = by.Vehicle()
+	// The forge's last word is recorded beside it, so a reader of the record is
+	// not told the request is open under the line saying what closed it.
+	published.State = "CLOSED"
+	published.BranchKept = retirement.BranchKept
+	state.PullRequest = &published
+}
+
+// keptBranchPublication reports a retired request whose branch was kept because
+// it moved, which the sweep checks again on every pass (retryKeptBranch).
+func keptBranchPublication(state runstate.State) bool {
+	published := state.PullRequest
+	return published != nil && strings.TrimSpace(published.Superseded) != "" && strings.TrimSpace(published.BranchKept) != ""
 }
 
 // renderSupersededComment is what the closed pull request is left carrying. It

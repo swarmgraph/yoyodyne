@@ -1766,11 +1766,12 @@ func (r Rerunner) retirePublication(ctx context.Context, stopped *runstate.State
 		result.note(retirement.Failure)
 		return false
 	}
-	published := *stopped.PullRequest
-	published.RecordWrite(retirement.Wrote)
-	published.Superseded = by.Vehicle()
-	published.State = "CLOSED"
-	stopped.PullRequest = &published
+	// A branch kept because it moved is recorded with the retirement, and the
+	// convergence sweep puts it in front of the development manager.
+	if retirement.BranchKept != "" {
+		result.note(retirement.BranchKept)
+	}
+	recordRetirement(stopped, retirement, by)
 	return true
 }
 
