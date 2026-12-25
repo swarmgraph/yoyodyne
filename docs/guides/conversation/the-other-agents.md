@@ -155,7 +155,9 @@ that decides what becomes of work that stopped moving, which is the [triage
 docket](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) below.
 
 The architect owns the designs, the decision records, and the invariants. It
-still cannot write — no tools on Claude Code, reads only on Codex — and a design
+still cannot write — on Claude Code it can only read its clean checkout of the
+target branch, with the reviewer's reading tools, and on Codex it reads only —
+and a design
 or a decision record it writes reaches the
 repository anyway: it emits the document as a typed action. With an automatic
 design approval policy, the harness confirms it without asking you and sends

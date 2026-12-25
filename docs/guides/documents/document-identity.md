@@ -61,12 +61,16 @@ The homes keep their names; every reader of them, from `yoyo artifact list` to
 the context a developer and a reviewer are handed and the management
 conversations' picture of the product, resolves them in the companion repository
 where the configuration names one and in the project's repository otherwise.
-What they are does not change: a write that lands, an approval, and a revision
-recorded from the command line land in that repository's checkout, for you to
-commit there. The command says so, naming that repository rather than the
-project's checkout; no run starts from it, so it does not say a run will refuse
-to start over the uncommitted file the way it does for a write in the project's
-own checkout.
+What they are does not change. A document the harness confirms, and an approval
+you give, land in that repository through a run cut from its target branch,
+with that repository's own checks and an independent review
+([the companion intent repository's checks](../configuration/runs.md#the-companion-intent-repositorys-checks)).
+Where no such run can be cut, because the repository is not at the path
+`intent.repository` names or no reviewer is configured, a write lands in that
+repository's checkout instead, for you to commit there. The command says so,
+naming that repository rather than the project's checkout; no developer run
+starts from that checkout, so it does not say a run will refuse to start over
+the uncommitted file the way it does for a write in the project's own checkout.
 
 **The specifications directory is authoritative whole.** Everything filed under
 `product.specifications` — `docs/product` by default — is authoritative product
