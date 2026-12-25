@@ -379,6 +379,11 @@ execution:
   # the folder is at 80%% of this; a file changed in the last two hours is never
   # removed. At least 5 and at most 1000.
   build_cache_limit_gib: %d
+  # How long, in hours, nothing inside a temporary folder the Go command made
+  # for its build work in the harness's temporary folders must have changed
+  # before maintenance removes it. At least 6, and at least twice the longest
+  # time limit a configured check has.
+  temp_leftover_age_hours: %d
   # No work pulled and no recurring pass succeeding for this long is a factory
   # stall. The supervisor files it as a critical report once when it begins,
   # files a note when passes succeed or work is pulled again, and "yoyo status"
@@ -597,6 +602,7 @@ approvals:
 		renderScaffoldDuration(effective.Execution.MainCheckInterval),
 		renderScaffoldDuration(effective.Execution.RedeployDrainLimit),
 		effective.Execution.BuildCacheLimitGiB,
+		effective.Execution.TempLeftoverAgeHours,
 		renderScaffoldDuration(effective.Execution.FactoryStallAfter),
 		effective.Execution.CouldNotRunBeforeStatus,
 		effective.Execution.UsageWindowDegradedPercent,

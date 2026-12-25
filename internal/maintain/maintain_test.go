@@ -235,7 +235,7 @@ func TestAPassRecordsEveryStepAndWhySkippedOnesWereSkipped(t *testing.T) {
 			t.Errorf("step %s was %s and says nothing about why", step.Name, step.Outcome)
 		}
 	}
-	want := []string{StepProvider, StepRunIndex, StepReconcile, StepOldScratch, StepLeftovers, StepBuildCache, StepDisk, StepTrackerCleanup, StepTrackerMeasure, StepTrackerStoreRebuild, StepTrackerLimits, StepTrackerSecrets, StepRebuild, StepRestartRequests, StepRedeploy, StepSlack, StepRelease}
+	want := []string{StepProvider, StepRunIndex, StepReconcile, StepOldScratch, StepLeftovers, StepTemporaryFolders, StepBuildCache, StepDisk, StepTrackerCleanup, StepTrackerMeasure, StepTrackerStoreRebuild, StepTrackerLimits, StepTrackerSecrets, StepRebuild, StepRestartRequests, StepRedeploy, StepSlack, StepRelease}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("steps = %v, want %v", names, want)
 	}
