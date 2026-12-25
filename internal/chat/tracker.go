@@ -1390,6 +1390,10 @@ func (a TrackerAction) validateSubject() error {
 			return fmt.Errorf("triage %q takes no id: it answers a document publication, which has no work item, so it names the run alone", strings.TrimSpace(a.Decision))
 		}
 		return nil
+	case a.namesRunAlone():
+		// Whether the run is recorded under itself is the run record's to say, so
+		// it is asked as the decision is carried out (takeRunAsItsOwnItem).
+		return nil
 	case id == "":
 		return fmt.Errorf("%s requires the id of the item to act on", a.Action)
 	default:
@@ -1403,7 +1407,7 @@ func (a TrackerAction) actsOnExistingItem() bool {
 	if a.readsReport() || a.readsAmendment() {
 		return false
 	}
-	if a.decidesDocument() || a.decidesCleanup() || a.decidesOwnItemRun() {
+	if a.decidesDocument() || a.decidesCleanup() || a.decidesOwnItemRun() || a.namesRunAlone() {
 		return false
 	}
 	switch a.Action {
@@ -2188,6 +2192,9 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 		// Whatever this action writes, a read after it is of the tracker as it now
 		// stands (see ancestorReads).
 		s.ancestors.clear()
+	}
+	if outcome.Action.namesRunAlone() && !s.takeRunAsItsOwnItem(ctx, outcome) {
+		return
 	}
 	if outcome.Action.readsTargetFirst() {
 		s.readActionTarget(ctx, outcome)
