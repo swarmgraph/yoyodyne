@@ -1,13 +1,19 @@
 package orchestrator
 
 import (
+	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -171,5 +177,79 @@ func TestAWeeklyHeaderLandingWritesBuiltAndThePartOfLineAndNothingElse(t *testin
 	}
 	if !strings.Contains(headerReview, "a built line that was already there changed") {
 		t.Fatalf("the reviewer is not told to refuse a change to a built line already there: %s", headerReview)
+	}
+}
+
+// headerLandingFixture is an automatic pipeline over a repository holding one
+// design whose header is checked at headerFromCommit, with the document checks
+// declared, and the landing that moves it.
+func headerLandingFixture(t *testing.T) (Pipeline, *orchestratortest.Backend, runstate.HeaderLanding, []string) {
+	t.Helper()
+	repository, _, provider, pipeline, _ := automaticFixture(t)
+	writeCommitted(t, repository, "docs/designs/queue.md", string(headerFile(headerFromCommit, "# The queue\n")))
+	pipeline.Config.Product.Specifications, pipeline.Config.Product.Designs, pipeline.Config.Product.Decisions, pipeline.Config.Product.Invariants = "docs/product", "docs/designs", "docs/decisions", "docs/decisions/invariants"
+	_, marker, _, documentChecks := documentCheckMarkers(t)
+	pipeline.Config.DocumentChecks = documentChecks
+	landing := runstate.HeaderLanding{Week: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), TargetCommit: headerToCommit, Moves: []runstate.HeaderMove{
+		{DocumentID: "queue", Path: "docs/designs/queue.md", From: headerFromCommit, To: headerToCommit},
+	}}
+	return pipeline, provider, landing, []string{marker}
+}
+
+// The weekly header landing records the list of checks it passed as, as a
+// confirmed document does, so the promotion's reading of the gate finds the
+// evidence it holds the landing to and lands the approved change. Recorded as
+// empty, the promotion refused it: "the checks passed as check set "" and the
+// document's landing now runs ...".
+func TestAnApprovedWeeklyHeaderLandingLandsOnTheDocumentChecksItPassed(t *testing.T) {
+	t.Parallel()
+
+	pipeline, _, landing, _ := headerLandingFixture(t)
+	state, started, err := pipeline.LandDocumentHeaders(context.Background(), landing)
+	if err != nil || !started {
+		t.Fatalf("LandDocumentHeaders() = %v, %v", started, err)
+	}
+	if state.Status != runstate.StatusSucceeded || state.Integration == nil {
+		t.Fatalf("run = %s, failure %q, want the header landing landed", state.Status, state.Failure)
+	}
+	if passed := state.ChecksPassed; passed == nil || passed.CheckSet != config.CheckSetDigest(pipeline.Config.DocumentChecks) {
+		t.Fatalf("evidence = %+v, want the document checks' set digest", passed)
+	}
+}
+
+// A document landing whose list of checks changed after its checks passed and
+// its review approved it is checked again by the harness over the approved
+// change, with the list now in force, and lands without a second review; it is
+// not stopped for evidence of the list it no longer runs.
+func TestAnApprovedDocumentLandingWhoseChecksChangedIsCheckedAgainAndLands(t *testing.T) {
+	t.Parallel()
+
+	pipeline, provider, landing, _ := headerLandingFixture(t)
+	changedTo := filepath.Join(t.TempDir(), "changed-checks-ran")
+	// The landing's document checks change while its review is under way: the
+	// list the run holds shares its backing array with this one.
+	documentChecks := pipeline.Config.DocumentChecks
+	original := provider.Respond
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleReviewer {
+			documentChecks[0] = "touch " + changedTo
+		}
+		return original(request)
+	}
+	state, _, err := pipeline.LandDocumentHeaders(context.Background(), landing)
+	if err != nil {
+		t.Fatalf("LandDocumentHeaders() error = %v", err)
+	}
+	if state.Status != runstate.StatusSucceeded || state.Integration == nil {
+		t.Fatalf("run = %s, failure %q, want it checked again and landed", state.Status, state.Failure)
+	}
+	if _, err := os.Stat(changedTo); err != nil {
+		t.Fatalf("the changed document checks were not run over the approved change: %v", err)
+	}
+	if passed := state.ChecksPassed; passed == nil || passed.CheckSet != config.CheckSetDigest([]string{"touch " + changedTo}) {
+		t.Fatalf("evidence = %+v, want the changed list's digest", passed)
+	}
+	if reviews := len(provider.RequestsForRole(domain.RoleReviewer)); reviews != 1 {
+		t.Fatalf("reviewed %d times, want the one approval to stand", reviews)
 	}
 }

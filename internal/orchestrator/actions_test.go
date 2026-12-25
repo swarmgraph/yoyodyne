@@ -1192,6 +1192,7 @@ var notAStep = map[string]string{
 	"checkCandidateWhole":             "decides, after an approval, whether candidate.check runs again over the merge candidate told the whole module or the merge queue's checks stand in for it, and hands its failure back as candidate.check's own would be",
 	"keepChecks":                      "chooses, inside candidate.check, which checks a stage picked up after a restart onto a new build still runs",
 	"wholeCheckOwedHere":              "decides, at the promotion, whether a change left to the merge queue's whole check is checked whole by candidate.check after all",
+	"recheckChangedCheckSet":          "decides, at the promotion, whether a document or weekly header landing whose list of checks changed after they passed runs candidate.check again over the approved change, and records its failure as candidate.check's own would be",
 	"checkLimit":                      "works out one check's own time limit as it begins, inside candidate.check",
 	"testEnvironmentsAtSubmittedHead": "runs, inside candidate.check once the configured checks pass, the test of each environment whose check passed at the submitted commit, and hands a failure back as candidate.check's own would be",
 	"rerunUntouched":                  "runs, inside candidate.check, the one rerun of a failure confined to tests the change does not touch and the checks after it, so the stage reaches its verdict",

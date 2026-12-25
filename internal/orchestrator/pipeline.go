@@ -3564,6 +3564,10 @@ func (a *activeRun) promoteApproved(ctx context.Context) (Outcome, bool, error) 
 		outcome, err := a.stop(ctx, err)
 		return outcome, false, err
 	}
+	if err := a.recheckChangedCheckSet(ctx); err != nil {
+		outcome, err := a.stop(ctx, err)
+		return outcome, false, err
+	}
 	// A change whose run left its whole check to the harness's queue is checked
 	// whole here first where the queue will not do it after all: the switch has
 	// been turned off since, or admission chose the forge's own queue for it
@@ -3643,6 +3647,37 @@ func (a *activeRun) promoteApproved(ctx context.Context) (Outcome, bool, error) 
 		return outcome, false, err
 	}
 	return Outcome{}, true, nil
+}
+
+// recheckChangedCheckSet runs a confirmed document's checks, or the weekly
+// header landing's, again over the approved change where the list of checks its
+// landing runs is no longer the one they passed as, so the promotion's reading
+// of the gate (earned) finds evidence for the list now in force rather than
+// stopping an approved change for a list that changed under it. The review
+// stands: the change's content is what it approved, and the checks binding the
+// evidence to that content still hold it there. A check that fails is recorded
+// and stops the run as a failing check before review does. The new evidence is
+// saved with the record by the admission or promotion that follows, as the
+// evidence verify records before a review is.
+func (a *activeRun) recheckChangedCheckSet(ctx context.Context) error {
+	if (a.state.Document == nil && a.state.Headers == nil) || a.state.ChecksPassed == nil {
+		return nil
+	}
+	changed, err := a.gateProtectedPaths(ctx)
+	if err != nil {
+		return err
+	}
+	if a.state.ChecksPassed.CheckSet == a.documentCheckSet(changed) {
+		return nil
+	}
+	if err := a.verify(ctx); err != nil {
+		var failing checkFailure
+		if errors.As(err, &failing) {
+			a.recordCheckFailure(failing)
+		}
+		return err
+	}
+	return nil
 }
 
 // handOverApproved ends a run whose integration a person approves, once its
@@ -8220,8 +8255,10 @@ func (a *activeRun) verify(ctx context.Context) error {
 		Ran: recordChecks(checkResults),
 		At:  p.clock().Now().UTC(),
 	}
-	if a.state.Document != nil {
-		// The list is what documentCheckSet reads it back as at the promotion.
+	if a.state.Document != nil || a.state.Headers != nil {
+		// The list is what documentCheckSet reads it back as at the promotion,
+		// which holds the weekly header landing to it as it holds a confirmed
+		// document (earned), so both record it.
 		a.state.ChecksPassed.CheckSet = config.CheckSetDigest(stageCommands)
 	}
 	// A replay conflict is cleared here too, and this is the moment it stops
