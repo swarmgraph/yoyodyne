@@ -72,9 +72,43 @@ func answerLaunchSettingsCheck(command execution.Command, applied bool) (executi
 			encoded, _ := json.Marshal(envelope)
 			line = string(encoded)
 		}
+		// The notes guard's hook names the harness's own executable, which
+		// differs from one machine to the next, so the hook the recording
+		// lists on Bash is given the command the settings passed it.
+		if response["request_id"] == "hooks" {
+			if command := passedHookCommand(passed, "Bash"); command != "" {
+				for _, hook := range response["response"].(map[string]any)["hooks"].([]any) {
+					if entry := hook.(map[string]any); entry["matcher"] == "Bash" {
+						entry["commandText"] = command
+					}
+				}
+				encoded, _ := json.Marshal(envelope)
+				line = string(encoded)
+			}
+		}
 		lines = append(lines, line)
 	}
 	return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: strings.Join(lines, "\n") + "\n"}, true
+}
+
+// passedHookCommand is the command of the PreToolUse hook settings give the
+// matcher, or empty where they give it none.
+func passedHookCommand(settings map[string]any, matcher string) string {
+	hooks, _ := settings["hooks"].(map[string]any)
+	entries, _ := hooks["PreToolUse"].([]any)
+	for _, entry := range entries {
+		hook, _ := entry.(map[string]any)
+		if hook["matcher"] != matcher {
+			continue
+		}
+		commands, _ := hook["hooks"].([]any)
+		for _, command := range commands {
+			if text, _ := command.(map[string]any)["command"].(string); text != "" {
+				return text
+			}
+		}
+	}
+	return ""
 }
 
 // droppingCLI is an installed Claude Code that is logged in and drops the
