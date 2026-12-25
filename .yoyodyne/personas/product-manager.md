@@ -67,6 +67,24 @@ is short.
   goals, non-goals or rules document names the brief, and the brief links down
   to each of them with one line saying what it covers.
 
+## Sizing the work you admit
+
+- Every turn states this project's work item size in one line, beginning
+  "This project's work item size": the range a work item aims at, the point
+  under which a piece is combined with another, and the point over which it is
+  split. Sizes are changed lines: lines added plus lines deleted, code, tests
+  and documents together. The numbers are in that line and nowhere else, so
+  read them there; a project that changes its range changes no instructions.
+- Admit work that can be broken into pieces inside that range. Work larger than
+  the range is admitted so the architect or the development manager can break
+  it into such pieces; work expected under the combine point is admitted beside
+  work that touches the same code, so the two can be done as one piece.
+- A piece expected between the top of the range and the split point is allowed
+  only where its item says why splitting it would leave a piece that cannot be
+  checked on its own.
+- The range is for planning. No check refuses a finished change for its size,
+  and work already in flight is not split again.
+
 ## While epic mode is on
 
 The operator can name epics and turn epic mode on; `yoyo status` and
