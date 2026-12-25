@@ -61,10 +61,11 @@ func TestAReportThatRepeatsAStandingOneIsKeptAsARepeatOfIt(t *testing.T) {
 	}
 }
 
-// A handling of the standing report covers its repeats: a matching report
-// filed after it is a new report, because the unhandled check is made again
-// under the lock the repeat would be written under.
-func TestAReportFiledAfterTheStandingOneWasHandledIsANewReport(t *testing.T) {
+// A handling of the standing report covers its repeats. A matching report
+// filed after it on an unrelated work item is a new report, because the
+// unhandled check is made again under the lock the repeat would be written
+// under.
+func TestAReportFiledAfterTheStandingOneWasHandledIsANewReportOnAnotherItem(t *testing.T) {
 	t.Parallel()
 
 	store := newTestReportStore(t, t.TempDir())
@@ -76,12 +77,69 @@ func TestAReportFiledAfterTheStandingOneWasHandledIsANewReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := testReport("report-fedcba9876543210fedcba9876543210", report.SeverityWarning, "the sandbox refused the temporary folder")
+	again.WorkItemID = "yoyodyne-elsewhere"
 	filed, err := store.File(again, standing.ID, []string{standing.ID})
 	if err != nil || filed.Repeat != nil || !strings.Contains(filed.NotUsed, "handled since") {
 		t.Fatalf("File(after handling) = %#v, %v", filed, err)
 	}
 	if reports, err := store.List(); err != nil || len(reports) != 2 {
 		t.Fatalf("List() = %d, %v", len(reports), err)
+	}
+}
+
+// A report handled by admitting work, then three filings on the same item: the
+// same fact again, the same fact with more, and something else. The first is
+// kept as a repeat of the handled report, saying which item answers it, and is
+// not in the pile; the second is a new report naming the handled one; the third
+// is a new report naming nothing.
+func TestAReportRepeatingOneAlreadyHandledIsMatchedToItsHandling(t *testing.T) {
+	t.Parallel()
+
+	store := newTestReportStore(t, t.TempDir())
+	handled := testReport("report-0123456789abcdef0123456789abcdef", report.SeverityWarning, "the tracker stalled for 41 seconds")
+	if _, err := store.File(handled, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	handling := testHandling(handled.ID, "admitted as work")
+	handling.Requests = []report.Request{{Request: "stop the stall", Admitted: "yoyodyne-stall"}}
+	if err := store.Handle(handling); err != nil {
+		t.Fatal(err)
+	}
+
+	repeat := testReport("report-fedcba9876543210fedcba9876543210", report.SeverityWarning, "the tracker stalled for 93 seconds")
+	filed, err := store.File(repeat, "", nil)
+	if err != nil || filed.Repeat == nil || filed.Repeat.ReportID != handled.ID || !filed.Repeat.Answered || !strings.Contains(filed.Answer, "answered by yoyodyne-stall") {
+		t.Fatalf("File(repeat of handled) = %#v, %v", filed, err)
+	}
+	if says := filed.Counted().Says(); !strings.Contains(says, "which was already handled") || !strings.Contains(says, "answered by yoyodyne-stall") {
+		t.Fatalf("closing line = %q", says)
+	}
+
+	adds := testReport("report-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", report.SeverityWarning, "the tracker stalled for 93 seconds, and the pull after it timed out")
+	filed, err = store.File(adds, "", nil)
+	if err != nil || filed.Repeat != nil || filed.Report.Earlier != handled.ID {
+		t.Fatalf("File(adds to handled) = %#v, %v", filed, err)
+	}
+
+	unrelated := testReport("report-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", report.SeverityWarning, "a test server was left running")
+	filed, err = store.File(unrelated, "", nil)
+	if err != nil || filed.Repeat != nil || filed.Report.Earlier != "" {
+		t.Fatalf("File(unrelated) = %#v, %v", filed, err)
+	}
+
+	reports, err := store.List()
+	if err != nil || len(reports) != 3 || reports[1].Earlier != handled.ID || reports[2].Earlier != "" {
+		t.Fatalf("List() = %#v, %v", reports, err)
+	}
+	handlings, err := store.Handlings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The repeat is not offered to anybody as a new report.
+	for _, open := range report.Unhandled(reports, handlings) {
+		if open.ID == repeat.ID || open.ID == handled.ID {
+			t.Fatalf("%s is offered as unhandled", open.ID)
+		}
 	}
 }
 

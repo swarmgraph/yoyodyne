@@ -206,6 +206,7 @@ func writeReports(out io.Writer, theme console.Theme, collected []report.Report,
 		text := words.Render(titles.Cite(reported.RenderAgainst(gauge)))
 		fmt.Fprint(out, theme.Severity(console.Severity(reported.Severity), text))
 		fmt.Fprint(out, report.RepeatLine(repeated[reported.ID], time.Local))
+		fmt.Fprint(out, words.Render(titles.Cite(report.EarlierLine(reported, handled, time.Local))))
 		if !reported.ReferencesKept {
 			unresolved += titles.Unresolved(reported.Message)
 		}

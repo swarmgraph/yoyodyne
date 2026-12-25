@@ -94,3 +94,68 @@ func TestADeveloperAndAReviewerRepeatAStandingReportRatherThanFilingItAgain(t *t
 		t.Fatalf("offered on the record = %#v, %v", recorded.StandingReportsOffered, err)
 	}
 }
+
+// A report on the item was handled by admitting work, and an earlier run's
+// developer already said it again. The next developer is told at its start
+// which item answers it; a copy it files anyway is counted on the handled
+// report, with that item on the outcome, and is not filed as new.
+func TestADeveloperIsToldWhichItemAnswersAReportItRepeatsAfterItWasHandled(t *testing.T) {
+	t.Parallel()
+
+	const handledID = "report-0123456789abcdef0123456789abcdef"
+	repository := pipelineRepository(t)
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "feature.txt"), []byte("implemented\n"), 0o600)
+	}, approveVerdict)
+	provider.DeveloperFinalText = "implemented the work item\n\n" + reportBlock(
+		`{"severity":"warning","message":"the tracker stalled for 93 seconds during run run-3333","for":"development-manager"}`,
+	)
+	pipeline, _ := newAutomaticPipeline(t, repository, tracker, provider, []string{"exit 0"})
+	pile, err := runstate.NewReportStore(t.TempDir(), pipeline.Config.Product.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handled := report.Report{
+		SchemaVersion: report.SchemaVersion, ID: handledID, Role: domain.RoleDeveloper, RunID: "run-1111", WorkItemID: tracker.Item.ID,
+		ProductID: pipeline.Config.Product.ID, RepositoryID: string(pipeline.Config.Product.RepositoryID),
+		Severity: report.SeverityWarning, Message: "the tracker stalled for 41 seconds during run run-1111",
+		For: domain.RoleDevelopmentManager, RecordedAt: time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC),
+	}
+	if err := pile.Append(handled); err != nil {
+		t.Fatal(err)
+	}
+	if err := pile.Handle(report.Handling{
+		SchemaVersion: report.HandlingSchemaVersion, ReportID: handledID, Role: domain.RoleProductManager, RunID: "chat-1",
+		ProductID: pipeline.Config.Product.ID, RepositoryID: string(pipeline.Config.Product.RepositoryID), Reason: "admitted as work",
+		Requests: []report.Request{{Request: "stop the stall", Admitted: "yoyodyne-stall"}}, RecordedAt: time.Date(2026, 11, 26, 13, 0, 0, 0, time.UTC),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	earlier := handled
+	earlier.ID, earlier.RunID, earlier.Message, earlier.RecordedAt = "report-fedcba9876543210fedcba9876543210", "run-2222", "the tracker stalled for 60 seconds during run run-2222", time.Date(2026, 11, 26, 14, 0, 0, 0, time.UTC)
+	if filed, err := pile.File(earlier, "", nil); err != nil || filed.Repeat == nil || !filed.Repeat.Answered {
+		t.Fatalf("File(earlier repeat) = %#v, %v", filed, err)
+	}
+	pipeline.Reports = pile
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if outcome.Status != runstate.StatusSucceeded || outcome.ReportProblem != "" {
+		t.Fatalf("outcome = %s, report problem %q", outcome.Status, outcome.ReportProblem)
+	}
+	var developerPrompt string
+	for _, request := range provider.Requests {
+		if request.Role == domain.RoleDeveloper {
+			developerPrompt = request.Prompt
+		}
+	}
+	if !strings.Contains(developerPrompt, "# Reports you filed on this item that were already answered") || !strings.Contains(developerPrompt, "- "+handledID+": the tracker stalled") || !strings.Contains(developerPrompt, "answered by yoyodyne-stall") {
+		t.Fatalf("the developer was not told which item answers its report:\n%s", developerPrompt)
+	}
+	if len(outcome.Reports) != 0 || len(outcome.Repeats) != 1 || outcome.Repeats[0].Repeat.ReportID != handledID || outcome.Repeats[0].Count != 2 || !strings.Contains(outcome.Repeats[0].Answer, "answered by yoyodyne-stall") {
+		t.Fatalf("reports = %#v, repeats = %#v", outcome.Reports, outcome.Repeats)
+	}
+}

@@ -126,8 +126,40 @@ with a line under it such as `repeated 16 times, the latest by run run-… on
 <item-id> at 14:02 PST on Nov 27`, in your local time; `yoyo reports
 --json` carries the repeat records under the report, as `repeats`. A run's
 closing lines say it repeated that report and give the new count. A handling of
-the standing report covers its repeats; a matching report filed after it is a
-new report. Reports filed before repeats were kept are not folded together.
+the standing report covers its repeats. Reports filed before repeats were kept
+are not folded together.
+
+### A report that says again what a handled one says
+
+A report a run files on a work item is also compared with the reports already
+handled about that item: those filed on it, and those whose handling named it,
+as the item answering one of the report's requests or in the handling's reason.
+Only a report for the same role, or both for none, in the same project is
+compared, and a report filed with no work item, such as a branch review's, is
+compared with none.
+
+- **The same thing again**, equal in plain form as above, or naming the handled
+  report from the list the run was handed, at the same severity or lower, is
+  kept as a repeat of the handled report, marked as filed after it was handled
+  (`answered` in `yoyo reports --json`). It is not offered to any role as a new
+  report. The run's closing lines say which report it repeated and what answers
+  it: `answered by <item-id>, handled by the Lead Product Manager at 14:02 PST
+  on Nov 27, 2026: …`, or, where the handling named no item, the start of its
+  reason. The next developer or reviewer invocation on the same item by the
+  same role is handed, at its start, the handled reports its earlier copies
+  said again, at most five, each with what answers it, and is told not to file
+  them again. The listings count such a repeat on the handled report, with
+  `after it was handled` in the line under it.
+- **The same thing and more**, a message whose plain form holds the handled
+  one's whole and adds to it, or the same thing at a higher severity, is filed
+  as a new report naming the handled one (`earlier` in `--json`). Every listing,
+  and the Lead Product Manager's pass, shows under it `adds to report-…,
+  already answered by <item-id>, …`, so whoever handles it reads what was
+  decided before.
+- **Anything else** about the item is filed as a new report, as it always was.
+
+A report matching a report still waiting is a repeat of that one, as above;
+only where none matches is it compared with the handled ones.
 
 ### Whom a report is for
 

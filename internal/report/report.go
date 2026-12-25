@@ -292,6 +292,10 @@ type Report struct {
 	// on a filed one: where the report stands for several of the harness's
 	// filings of one finding, how many and since when (Fold).
 	Filings *Filings `json:"filings,omitempty"`
+	// Earlier is a report already handled that this one says again and adds to,
+	// set as a run files it (MatchHandled). Every listing shows that handling
+	// beside this report, so whoever handles it reads what was decided before.
+	Earlier string `json:"earlier,omitempty"`
 }
 
 // Addressees is the roles a report may be addressed to: the ones that hold a
@@ -452,6 +456,9 @@ func (r Report) Validate() error {
 	problems = append(problems, validateFinding(r)...)
 	if r.Filings != nil {
 		problems = append(problems, errors.New("filings is how a reading of the pile folds the harness's filings of one finding, and is never filed"))
+	}
+	if r.Earlier != "" && (!idPattern.MatchString(r.Earlier) || r.Earlier == r.ID) {
+		problems = append(problems, errors.New("earlier must name another report"))
 	}
 	if r.EpicCommand != "" && r.Role == HarnessReporter {
 		problems = append(problems, errors.New("a command for the operator is recorded by the role that asks him for it, never by the harness"))
