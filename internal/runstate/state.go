@@ -2503,6 +2503,9 @@ func (s *State) recordedTexts() []recordedText {
 	if s.HomeMigration != nil {
 		unstated("home_migration.by", "home_migration.by", &s.HomeMigration.By, MaxHomeMigrationByBytes)
 	}
+	if s.HomeMigrationUndone != nil {
+		unstated("home_migration_undone.by", "home_migration_undone.by", &s.HomeMigrationUndone.By, MaxHomeMigrationByBytes)
+	}
 	if s.StartingTarget != nil {
 		unstated("starting_target.remote", "starting_target.remote", &s.StartingTarget.Remote, MaxRecordedTextBytes)
 		unstated("starting_target.held", "starting_target.held", &s.StartingTarget.Held, MaxRecordedTextBytes)
@@ -5241,6 +5244,10 @@ type State struct {
 	// and rewriting WorktreePath to where it now is, with the path it had kept
 	// here beside it.
 	HomeMigration *HomeMigration `json:"home_migration,omitempty"`
+	// HomeMigrationUndone is the second note a move of the home that gave up
+	// leaves: WorktreePath restored to the path it had before, with the path in
+	// the new home it was moved back from kept here.
+	HomeMigrationUndone *HomeMigration `json:"home_migration_undone,omitempty"`
 	// StallContinuationRefused is why the harness declined to continue a first
 	// silent-stream stall itself, where what declined it is something only a
 	// person settles — a worktree somebody has been in, a change that is no
@@ -6162,6 +6169,11 @@ func (s State) Validate() error {
 	if s.HomeMigration != nil {
 		if err := s.HomeMigration.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("home_migration: %w", err))
+		}
+	}
+	if s.HomeMigrationUndone != nil {
+		if err := s.HomeMigrationUndone.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("home_migration_undone: %w", err))
 		}
 	}
 	if s.RedeployStop != nil {

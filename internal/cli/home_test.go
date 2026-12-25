@@ -168,3 +168,61 @@ func TestTheEarlierMachineFileIsReadUntilTheMigrationMovesIt(t *testing.T) {
 		t.Fatalf("project list --home = %q (%d), want the machine home's file, %s", stdout, code, current)
 	}
 }
+
+// `yoyo home migrate` refuses, before touching anything, while the
+// supervisor's move is under way, naming it. A move home-move.json shows was
+// interrupted stops every other command in both homes, and the migration
+// finishes it from the record, in the homes it began with.
+func TestHomeMigrateRefusesDuringTheSupervisorsMoveAndFinishesAnInterruptedOne(t *testing.T) {
+	// Not parallel: the home every command resolves is set for this process.
+	user := onAMachineNobodyConfigured(t)
+	_, configPath := stateRootProject(t)
+	earlier, err := home.EarlierDefault(os.Getenv, os.UserHomeDir, runtime.GOOS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(earlier, "products", "yoyodyne"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, stderr, code := runCLI(t, "reports", "--config", configPath); code != 0 {
+		t.Fatalf("reports on the earlier home code = %d, stderr = %q", code, stderr)
+	}
+	machineHome := filepath.Join(user, home.DirectoryName)
+
+	moving := filepath.Join(earlier, home.MovingFileName)
+	if err := os.WriteFile(moving, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, stderr, code := runCLI(t, "home", "migrate", "--config", configPath); code == 0 || !strings.Contains(stderr, "moved nothing") || !strings.Contains(stderr, moving) {
+		t.Fatalf("migrate during the supervisor's move: code = %d, stderr = %q; want it refused naming %s", code, stderr, moving)
+	}
+	if _, err := os.Stat(machineHome); !os.IsNotExist(err) || !home.EarlierLayout(earlier) {
+		t.Fatalf("the refused migration moved something (machine home: %v)", err)
+	}
+	if err := os.Remove(moving); err != nil {
+		t.Fatal(err)
+	}
+
+	steps := home.CarryOutOptions{MigrateOptions: home.MigrateOptions{From: earlier, To: machineHome}}
+	for _, step := range home.MoveSteps[:2] {
+		if _, err := home.CarryOutStep(steps, step); err != nil {
+			t.Fatalf("CarryOutStep(%q) = %v", step, err)
+		}
+	}
+	if _, stderr, code := runCLI(t, "reports", "--config", configPath); code == 0 || !strings.Contains(stderr, "is being moved") {
+		t.Fatalf("reports during an interrupted move code = %d, stderr = %q; want it to do nothing and say why", code, stderr)
+	}
+	stdout, stderr, code := runCLI(t, "home", "migrate", "--config", configPath)
+	if code != 0 || !strings.Contains(stderr, "finishing the move") {
+		t.Fatalf("migrate of an interrupted move code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if _, found, err := home.ReadMoveRecord(machineHome); found || err != nil {
+		t.Fatalf("home-move.json after the move was finished: found %v, %v", found, err)
+	}
+	if movedTo, ok := home.MovedTo(earlier); !ok || !home.SameDirectory(movedTo, machineHome) {
+		t.Fatalf("the earlier home's marker names %q, %v; want %s", movedTo, ok, machineHome)
+	}
+	if _, stderr, code := runCLI(t, "reports", "--config", configPath); code != 0 {
+		t.Fatalf("reports after the move code = %d, stderr = %q", code, stderr)
+	}
+}

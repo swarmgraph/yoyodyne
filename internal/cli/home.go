@@ -1,16 +1,20 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -56,6 +60,15 @@ func migrateHome(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	// A move another process is carrying out, or the supervisor's drain before
+	// one, is refused before anything else is read.
+	underWay, err := runstate.HomeMoveUnderWay(plan.From, plan.To)
+	if err != nil {
+		return fail(err)
+	}
+	if len(underWay) > 0 {
+		return fail(&runstate.HomeMoveUnderWayError{What: underWay})
+	}
 	// Both homes are read for what is in flight: a migration run again after one
 	// that stopped part way has records on both sides.
 	var inFlight []string
@@ -69,11 +82,18 @@ func migrateHome(args []string, stdout, stderr io.Writer) int {
 	if len(inFlight) > 0 {
 		return fail(&runstate.InFlightError{Home: plan.From, InFlight: inFlight})
 	}
+	if plan.Interrupted {
+		fmt.Fprintf(stderr, "finishing the move of the state from %s to %s that %s shows was interrupted\n",
+			plan.From, plan.To, filepath.Join(plan.To, home.MoveRecordName))
+	}
 
 	// The checkout this was run from, where a configuration is found for it, is
 	// the one the binding of its product is written from.
 	checkouts := map[string]string{}
+	var reportProduct domain.ProductID
+	var repositoryID string
 	if resolved, err := loadConfiguration(*configPath); err == nil {
+		reportProduct, repositoryID = resolved.Config.Product.ID, string(resolved.Config.Product.RepositoryID)
 		if repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository); err == nil {
 			checkouts[string(resolved.Config.Product.ID)] = repository
 		}
@@ -86,15 +106,23 @@ func migrateHome(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stderr, handStartedDashboardWarning)
 	now := time.Now()
 	by := home.ProcessAccount()
-	migration, err := home.MoveHome(home.MigrateOptions{
-		From:              plan.From,
-		To:                plan.To,
-		ConfigurationHome: plan.ConfigurationHome,
-		MachineFrom:       plan.MachineFrom,
-		MachineTo:         plan.MachineTo,
-		Checkouts:         checkouts,
-		Now:               func() time.Time { return now },
-		BoundBy:           by,
+	migration, outcome, err := runstate.CarryOutHomeMove(context.Background(), runstate.HomeMoveOptions{
+		MigrateOptions: home.MigrateOptions{
+			From:              plan.From,
+			To:                plan.To,
+			ConfigurationHome: plan.ConfigurationHome,
+			MachineFrom:       plan.MachineFrom,
+			MachineTo:         plan.MachineTo,
+			Checkouts:         checkouts,
+			Now:               func() time.Time { return now },
+			BoundBy:           by,
+		},
+		ReportProduct: reportProduct,
+		RepositoryID:  repositoryID,
+		Build:         buildinfo.Commit(),
+		Tried: func(step string, err error, next time.Duration) {
+			fmt.Fprintf(stderr, "the step %q failed (%v); trying it again at %s\n", step, err, time.Now().Add(next).Format("15:04 MST"))
+		},
 	})
 	if err != nil {
 		var conflict *home.ConflictError
@@ -103,23 +131,32 @@ func migrateHome(args []string, stdout, stderr io.Writer) int {
 		}
 		return fail(err)
 	}
-	rewritten, left, err := runstate.RewriteMigratedWorktrees(plan.From, plan.To, migration.Products, now, by)
-	migration.Moved = append(migration.Moved, rewritten...)
-	migration.LeftBehind = append(migration.LeftBehind, left...)
-	if err != nil {
-		migration.LeftBehind = append(migration.LeftBehind, home.LeftBehind{What: "the recorded worktree paths", Path: plan.To,
-			Why: err.Error() + "; running the migration again rewrites what is left", Failed: true})
+	if outcome.Undone || outcome.UndoFailed {
+		return fail(&homeMoveGaveUp{migration: migration, outcome: outcome})
 	}
-	// Each bound repository's state-root marker names the machine home from
-	// here on, so a build that resolves the emptied home is refused at once.
-	followed, unfollowed := runstate.FollowMovedRootMarkers(plan.From, plan.To)
-	migration.Moved = append(migration.Moved, followed...)
-	migration.LeftBehind = append(migration.LeftBehind, unfollowed...)
 	code := reportMigration(stdout, stderr, *jsonOutput, migration)
 	if code == 0 && migration.Failed() {
 		return 1
 	}
 	return code
+}
+
+// homeMoveGaveUp is a migration whose step failed past its last try: what was
+// done is taken back, or taking it back failed too, and the report says which.
+type homeMoveGaveUp struct {
+	migration home.Migration
+	outcome   home.MoveOutcome
+}
+
+func (e *homeMoveGaveUp) Error() string {
+	if e.outcome.UndoFailed {
+		return fmt.Sprintf("the step %q failed four times (%s), and taking the move back failed too (%s); nothing starts in either home until it is finished: "+
+			"%s holds %s, and %s holds %s; once the cause is mended, `%s` finishes it from %s",
+			e.outcome.FailedStep, e.outcome.StepError, e.outcome.UndoError, e.migration.From, strings.Join(e.outcome.FromHolds, ", "),
+			e.migration.To, strings.Join(e.outcome.ToHolds, ", "), home.MigrateCommand, filepath.Join(e.migration.To, home.MoveRecordName))
+	}
+	return fmt.Sprintf("the step %q failed four times (%s), so every step already done was taken back and the state is in %s as before; "+
+		"the development manager has been sent a report", e.outcome.FailedStep, e.outcome.StepError, e.migration.From)
 }
 
 // handStartedDashboardWarning is what the migration says before it moves
@@ -136,6 +173,9 @@ type homeMigrationPlan struct {
 	From, To               string
 	ConfigurationHome      string
 	MachineFrom, MachineTo string
+	// Interrupted is a move home-move.json shows was begun and not finished,
+	// whose homes are the ones the record names.
+	Interrupted bool
 }
 
 // planHomeMigration decides where the state is and where it goes. A home the
@@ -174,6 +214,17 @@ func planHomeMigration(getenv func(string) string, homeDir func() (string, error
 	}
 	if plan.MachineTo, err = home.MachinePath(homeDir); err != nil {
 		return homeMigrationPlan{}, err
+	}
+	// A move begun and not finished is finished in the homes it began with,
+	// which may no longer be the ones resolved: once its records have left the
+	// earlier home, that home no longer reads as one laid out the earlier way.
+	for _, candidate := range uniqueHomes(plan.To, fresh) {
+		if record, found, err := home.ReadMoveRecord(candidate); err != nil {
+			return homeMigrationPlan{}, err
+		} else if found {
+			return homeMigrationPlan{From: record.From, To: record.To, ConfigurationHome: record.ConfigurationHome,
+				MachineFrom: record.MachineFrom, MachineTo: record.MachineTo, Interrupted: true}, nil
+		}
 	}
 	return plan, nil
 }
@@ -251,7 +302,13 @@ so a build that still resolves the earlier home is refused rather than started
 there. It then says what it moved and what it left behind.
 
 It moves nothing while any run, conversation turn, or recurring pass is in
-flight, and says which. Nothing else moves the state: a build that finds it in
+flight, or while the supervisor's own move of the state is under way, and says
+which. Each step is recorded as done in home-move.json in the machine home as
+soon as it is, and every other command does nothing while that record is there,
+so a move that was interrupted is finished by running this again. A step that
+fails is tried again after one, five and fifteen minutes; if it fails a fourth
+time, every step already done is moved back, a report goes to the development
+manager, and the state stays where it was. Nothing else moves the state: a build that finds it in
 the earlier home keeps using it there until this is run. It cannot see a
 dashboard you started by hand with yoyo dashboard, so stop that first: one left
 running goes on reading the earlier home after its records have moved. Do not create

@@ -614,7 +614,9 @@ yoyo home migrate        # from the product's checkout, so its binding is writte
 It moves nothing while any run, conversation turn, or recurring pass is in
 flight, and says in one sentence which ones and in which product — a run a live
 process holds, a turn a live process is taking, the watch session and the passes
-it has claimed, the supervisor, the Slack sink. A run a redeploy preserved, or
+it has claimed, the supervisor, the Slack sink. It also moves nothing while the supervisor's
+own move of the state is under way — `moving.json` in the earlier home, or
+another process carrying out a move — and says so. A run a redeploy preserved, or
 one stopped for a restart when its process was asked to stop, has no process
 behind it, is not in flight, and moves with everything else. So let the runs
 finish, or stop the product with `yoyo stop`, knowing that stopping the watch
@@ -641,9 +643,26 @@ of every repository bound into `~/.yoyodyne` at the new home before it ends, so
 a build from before the machine home, which still resolves the emptied home, is
 refused naming `~/.yoyodyne` rather than started there; a checkout whose marker
 it could not reach follows the state to its new place on its next command.
-Every step is one move that is made or not, so a migration that stops part way
-names what it did not move, marked `NOT MOVED`, and running it again finishes
-it. A home `state_root` or `XDG_STATE_HOME` names is laid out the new way where
+The supervisor's move runs these same steps through the same code. Each step
+is one or more renames that are made or not, and each first looks for what is
+left for it to do, so carrying one out again changes nothing that is done.
+`home-move.json` at the top of `~/.yoyodyne` lists the seven steps and marks
+each done as soon as it is; while it is there every other command, in either
+home, refuses to start and names the step not done, so a migration that stops
+part way is finished by running it again, which says it is finishing it. A step
+that fails is tried again after one, five and fifteen minutes, saying when on
+standard error; what it could not move is marked `NOT MOVED`. If it fails a
+fourth time, every step already done is taken back, latest first, each as a
+rename: worktrees go back to their old paths and are repaired there, and each
+rewritten run record gains a second note restoring its old path. Then
+`home-move.json` and `moving.json` are removed, the state is where it was, the
+command exits 1, and one warning report goes to the development manager naming
+the step, its error, and both homes. If taking the move back fails too,
+`home-move.json` stays, so nothing starts in either home; one critical report
+goes to the development manager naming the step, both homes, and what each
+holds, and once the cause is mended `yoyo home migrate` finishes the move. No
+step deletes anything: what the earlier home held is in one of the two homes
+however the move ends. A home `state_root` or `XDG_STATE_HOME` names is laid out the new way where
 it stands, and `YOYODYNE_STATE_HOME` set in the shell keeps the migration
 deferred: the command refuses rather than move a home that shell chose.
 

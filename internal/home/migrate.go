@@ -1,11 +1,11 @@
 package home
 
 // The migration's half of the machine home: where earlier builds kept what this
-// one keeps in the home, and the moves that bring it there. `yoyo home migrate`
-// is the one thing that makes them, and it makes them only once it has found
-// nothing in flight, which run state decides because only it can read the runs;
-// this file moves files and knows nothing about what is in them beyond a
-// configuration's product id. docs/designs/machine-home.md is the design.
+// one keeps in the home, and the steps that bring it there, which move.go
+// carries out from home-move.json for `yoyo home migrate` and the supervisor
+// alike, once nothing is in flight, which run state decides because only it can
+// read the runs. This file moves files and knows nothing about what is in them
+// beyond a configuration's product id. docs/designs/machine-home.md is the design.
 //
 // It is also the one place allowed to name the configurations home earlier
 // builds kept at ~/.config/yoyodyne, which the configuration package's
@@ -186,159 +186,279 @@ func (e *ConflictError) Error() string {
 		strings.Join(e.Conflicts, "; "))
 }
 
-// MoveHome makes the migration's moves, in the design's order: the home
-// created, each product's records into its project directory, each external
-// configuration into the project directory its product id names, the worktrees
-// under their project with Git told where each now is, the machine-wide records
-// — the record of heavy check places among them — to the top, the machine file
-// into the home, and a marker left in the emptied home naming the new one. Writing each binding comes after the records it
-// binds. Run records naming a worktree path are run state's to rewrite, from
-// MigratedWorktreePath, once this returns.
-//
-// Every step is one rename that is made or not, so a migration that fails part
-// way leaves each thing either moved or where it was, says which, and is safe
-// to run again. What it refuses before moving anything is a product whose
-// records would land on records already there.
-func MoveHome(options MigrateOptions) (Migration, error) {
-	from, to := filepath.Clean(options.From), filepath.Clean(options.To)
-	migration := Migration{From: from, To: to, Moved: []Moved{}, LeftBehind: []LeftBehind{}, Products: []string{}}
-	inPlace := SameDirectory(from, to)
-	products, err := earlierProducts(from)
+// mover is one try of one step of the move: the homes it reads and writes, the
+// account a person reads, and the step's record in home-move.json, saved after
+// every rename so an undo knows each one however the try ends.
+type mover struct {
+	record           *MoveRecord
+	step             *StepRecord
+	migration        *Migration
+	options          CarryOutOptions
+	save             func() error
+	from, to         string
+	inPlace          bool
+	fromRoot, toRoot repowrite.Root
+	failures         []string
+}
+
+// fail names a move attempted and not made, which fails the step's try.
+func (m *mover) fail(left LeftBehind) {
+	left.Failed = true
+	m.migration.LeftBehind = append(m.migration.LeftBehind, left)
+	m.failures = append(m.failures, fmt.Sprintf("%s (%s): %s", left.What, left.Path, left.Why))
+}
+
+// leave names something left on purpose, which does not fail the step.
+func (m *mover) leave(left LeftBehind) {
+	m.migration.LeftBehind = append(m.migration.LeftBehind, left)
+}
+
+func (m *mover) move(what string, source repowrite.Root, sourcePath string, target repowrite.Root, targetPath string, worktree bool) bool {
+	from := filepath.Join(source.Path(), filepath.FromSlash(sourcePath))
+	landed, err := repowrite.Move(source, sourcePath, target, targetPath, homeDirectoryMode)
 	if err != nil {
-		return migration, err
+		m.fail(LeftBehind{What: what, Path: from, Why: err.Error()})
+		return false
 	}
-	var conflicts []string
-	for _, id := range products {
-		if destination := filepath.Join(ProjectDirectory(to, id), StateDirectoryName); exists(destination) {
-			conflicts = append(conflicts, fmt.Sprintf("the records of %s would go to %s, which exists", id, destination))
+	m.migration.Moved = append(m.migration.Moved, Moved{What: what, From: from, To: landed})
+	m.step.Renames = append(m.step.Renames, Rename{From: from, To: filepath.Join(target.Path(), filepath.FromSlash(targetPath)),
+		FromRoot: source.Path(), ToRoot: target.Path(), Worktree: worktree})
+	if err := m.save(); err != nil {
+		m.fail(LeftBehind{What: "the record of " + what, Path: filepath.Join(m.to, MoveRecordName), Why: err.Error()})
+	}
+	return true
+}
+
+// created records a file the move itself wrote, which an undo removes.
+func (m *mover) created(target string) {
+	m.step.Created = append(m.step.Created, target)
+	if err := m.save(); err != nil {
+		m.fail(LeftBehind{What: "the record of " + target, Path: filepath.Join(m.to, MoveRecordName), Why: err.Error()})
+	}
+}
+
+// runStep carries out one try of one step. Every step first looks for what is
+// left for it to do — a source still where it was, a binding not yet written —
+// and does only that, so a step tried again, or carried out again on a move
+// finished from its record, changes nothing that is done. A try fails where any
+// move it attempted was not made.
+func runStep(record *MoveRecord, step *StepRecord, migration *Migration, options CarryOutOptions, save func() error) error {
+	m := &mover{record: record, step: step, migration: migration, options: options, save: save,
+		from: filepath.Clean(record.From), to: filepath.Clean(record.To)}
+	m.inPlace = SameDirectory(m.from, m.to)
+	var err error
+	if step.Name != StepCreateHome {
+		if m.fromRoot, err = repowrite.NewRoot(m.from); err != nil {
+			return fmt.Errorf("open the earlier home %s: %w", m.from, err)
 		}
 	}
-	if len(conflicts) > 0 {
-		return migration, &ConflictError{Conflicts: conflicts}
+	if err := os.MkdirAll(m.to, homeDirectoryMode); err != nil {
+		return fmt.Errorf("create the machine home %s: %w", m.to, err)
 	}
-	if err := os.MkdirAll(to, homeDirectoryMode); err != nil {
-		return migration, fmt.Errorf("create the machine home %s: %w", to, err)
+	if m.toRoot, err = repowrite.NewRoot(m.to); err != nil {
+		return fmt.Errorf("open the machine home %s: %w", m.to, err)
 	}
-	fromRoot, err := repowrite.NewRoot(from)
+	switch step.Name {
+	case StepCreateHome:
+	case StepProducts:
+		m.moveProducts()
+	case StepConfigurations:
+		m.moveExternalConfigurations()
+	case StepWorktrees:
+		m.moveWorktrees()
+	case StepRunRecords:
+		if options.RewriteRunRecords != nil {
+			moved, left, err := options.RewriteRunRecords(m.from, m.to, record.Products)
+			migration.Moved = append(migration.Moved, moved...)
+			for _, l := range left {
+				if l.Failed {
+					m.fail(l)
+				} else {
+					m.leave(l)
+				}
+			}
+			if err != nil {
+				m.fail(LeftBehind{What: "the recorded worktree paths", Path: m.to, Why: err.Error()})
+			}
+		}
+	case StepMachineWide:
+		m.moveMachineWide()
+	case StepMarker:
+		m.leaveMarker()
+	default:
+		return fmt.Errorf("%q is not a step of the move this build knows", step.Name)
+	}
+	if len(m.failures) > 0 {
+		return errors.New(strings.Join(m.failures, "; "))
+	}
+	return nil
+}
+
+// moveProducts is step 2: each product's records into its project directory,
+// and its binding written from the checkout its records name.
+func (m *mover) moveProducts() {
+	products, err := earlierProducts(m.from)
 	if err != nil {
-		return migration, fmt.Errorf("open the earlier home %s: %w", from, err)
+		m.fail(LeftBehind{What: "the products' records", Path: m.from, Why: err.Error()})
+		return
 	}
-	toRoot, err := repowrite.NewRoot(to)
-	if err != nil {
-		return migration, fmt.Errorf("open the machine home %s: %w", to, err)
+	for _, id := range products {
+		if m.move("the records of "+id, m.fromRoot, path.Join(earlierProductsDirectoryName, id),
+			m.toRoot, path.Join(ProjectsDirectoryName, id, StateDirectoryName), false) && !contains(m.record.Products, id) {
+			m.record.Products = append(m.record.Products, id)
+			_ = m.save()
+		}
 	}
-	move := func(what string, source repowrite.Root, sourcePath string, target repowrite.Root, targetPath string) bool {
-		landed, err := repowrite.Move(source, sourcePath, target, targetPath, homeDirectoryMode)
+	removeIfEmpty(m.fromRoot, earlierProductsDirectoryName)
+	m.bind(m.record.Products)
+}
+
+// bind writes the binding of each product id that has none yet, from the
+// checkout the moved records name. One with no checkout named is left for its
+// first start to bind, as a first start binds any project.
+func (m *mover) bind(ids []string) {
+	checkouts := m.checkouts()
+	for _, id := range ids {
+		if exists(BindingPath(m.to, id)) {
+			continue
+		}
+		checkout, known := checkouts[id]
+		if !known {
+			m.leave(LeftBehind{What: "the binding of " + id, Path: BindingPath(m.to, id),
+				Why: fmt.Sprintf("nothing moved names a checkout of %s's repository, so its first start from that repository binds it and says so", id)})
+			continue
+		}
+		agreement, err := Agree(AgreeOptions{Root: m.to, ProductID: id, Checkout: checkout, Now: m.options.Now, BoundBy: m.options.BoundBy})
 		if err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: what, Path: filepath.Join(source.Path(), filepath.FromSlash(sourcePath)),
-				Why: err.Error(), Failed: true})
-			return false
+			m.fail(LeftBehind{What: "the binding of " + id, Path: BindingPath(m.to, id), Why: err.Error()})
+			continue
 		}
-		migration.Moved = append(migration.Moved, Moved{What: what, From: filepath.Join(source.Path(), filepath.FromSlash(sourcePath)), To: landed})
-		return true
-	}
-
-	// Each product's records.
-	for _, id := range products {
-		if move("the records of "+id, fromRoot, path.Join(earlierProductsDirectoryName, id),
-			toRoot, path.Join(ProjectsDirectoryName, id, StateDirectoryName)) {
-			migration.Products = append(migration.Products, id)
+		if agreement.Bound {
+			m.migration.Bound = append(m.migration.Bound, agreement.Says(id))
+			m.created(BindingPath(m.to, id))
 		}
 	}
-	removeIfEmpty(fromRoot, earlierProductsDirectoryName)
+}
 
-	// Each external configuration, under the id it names.
+// checkouts is the checkout each product's binding is written from: the one
+// the command was run from, else the repository an external configuration
+// names outright, else the repository a worktree of the product belongs to,
+// read where the worktree is now, before or after it moved.
+func (m *mover) checkouts() map[string]string {
 	checkouts := map[string]string{}
-	for id, checkout := range options.Checkouts {
+	for id, checkout := range m.record.Checkouts {
 		checkouts[id] = checkout
 	}
-	if configurations := strings.TrimSpace(options.ConfigurationHome); configurations != "" {
-		moveExternalConfigurations(&migration, configurations, toRoot, checkouts, move)
+	for _, configuration := range m.externalConfigurations() {
+		if _, known := checkouts[configuration.id]; !known && filepath.IsAbs(configuration.repository) {
+			if common, err := CommonGitDirectory(configuration.repository); err == nil && common != "" {
+				checkouts[configuration.id] = configuration.repository
+			}
+		}
 	}
+	for _, id := range m.record.Products {
+		if _, known := checkouts[id]; known {
+			continue
+		}
+		if repository := EarlierRepository(m.from, id); repository != "" {
+			checkouts[id] = repository
+		} else if repository := movedRepository(m.to, id); repository != "" {
+			checkouts[id] = repository
+		}
+	}
+	return checkouts
+}
 
-	// The worktrees, under their project, each re-registered with its repository
-	// at the path it now has.
-	moveWorktrees(&migration, fromRoot, toRoot, checkouts, move)
+// movedRepository is EarlierRepository for a worktree already under its
+// project.
+func movedRepository(root, productID string) string {
+	directory := filepath.Join(ProjectDirectory(root, productID), WorktreesDirectoryName)
+	worktrees, err := os.ReadDir(directory)
+	if err != nil {
+		return ""
+	}
+	for _, worktree := range worktrees {
+		candidate := filepath.Join(directory, worktree.Name())
+		if !worktree.IsDir() || !isLinkedWorktree(candidate) {
+			continue
+		}
+		if common, err := CommonGitDirectory(candidate); err == nil && common != "" {
+			checkout := RepositoryOf(common)
+			if info, err := os.Stat(checkout); err == nil && info.IsDir() && !SameDirectory(checkout, common) {
+				return checkout
+			}
+		}
+	}
+	return ""
+}
 
-	// The machine-wide records, which are already at the top of a home laid out
-	// in place.
-	if !inPlace {
+// moveMachineWide is step 6: the machine-wide records to the top, which they
+// already are in a home laid out in place, and the machine file into the home.
+func (m *mover) moveMachineWide() {
+	if !m.inPlace {
 		for _, name := range []string{OperatorHoldFileName, AccountsDirectoryName, LogsDirectoryName, HeavyChecksDirectoryName, MachineIdentityFileName} {
-			if !exists(filepath.Join(from, name)) {
+			if !exists(filepath.Join(m.from, name)) {
 				continue
 			}
-			move(machineWideWhat(name), fromRoot, name, toRoot, name)
+			m.move(machineWideWhat(name), m.fromRoot, name, m.toRoot, name, false)
 		}
 	}
-
-	// The machine file.
-	if machineFrom := strings.TrimSpace(options.MachineFrom); machineFrom != "" && exists(machineFrom) {
-		machineTo := filepath.Clean(options.MachineTo)
+	if machineFrom := strings.TrimSpace(m.record.MachineFrom); machineFrom != "" && exists(machineFrom) {
+		machineTo := filepath.Clean(m.record.MachineTo)
 		if exists(machineTo) {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the earlier machine file", Path: machineFrom,
+			m.leave(LeftBehind{What: "the earlier machine file", Path: machineFrom,
 				Why: fmt.Sprintf("%s already exists and is the one read, so the earlier file is left for you to compare and remove", machineTo)})
 		} else if sourceRoot, err := repowrite.NewRoot(filepath.Dir(machineFrom)); err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the machine file", Path: machineFrom, Why: err.Error(), Failed: true})
+			m.fail(LeftBehind{What: "the machine file", Path: machineFrom, Why: err.Error()})
 		} else if targetRoot, err := ensureRoot(filepath.Dir(machineTo)); err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the machine file", Path: machineFrom, Why: err.Error(), Failed: true})
+			m.fail(LeftBehind{What: "the machine file", Path: machineFrom, Why: err.Error()})
 		} else {
-			move("the machine file", sourceRoot, filepath.Base(machineFrom), targetRoot, filepath.Base(machineTo))
+			m.move("the machine file", sourceRoot, filepath.Base(machineFrom), targetRoot, filepath.Base(machineTo), false)
 		}
 	}
-	if configurations := strings.TrimSpace(options.ConfigurationHome); configurations != "" {
+	if configurations := strings.TrimSpace(m.record.ConfigurationHome); configurations != "" {
 		if root, err := repowrite.NewRoot(configurations); err == nil {
 			removeIfEmpty(root, ProjectsDirectoryName)
 		}
 		removeEmptyDirectory(configurations)
 	}
+}
 
-	// The bindings, from the checkouts the records name: every product whose
-	// records moved, and every one whose external configuration did, which is
-	// found by its binding and by nothing else.
-	toBind := append([]string(nil), migration.Products...)
-	for id := range checkouts {
-		if !contains(toBind, id) && exists(ProjectDirectory(to, id)) {
-			toBind = append(toBind, id)
-		}
+// leaveMarker is step 7: name what is left in the earlier home, leave the
+// marker naming the new one there, and point every bound repository's
+// state-root marker at the new home.
+func (m *mover) leaveMarker() {
+	if m.inPlace {
+		return
 	}
-	sort.Strings(toBind)
-	for _, id := range toBind {
-		checkout, known := checkouts[id]
-		if !known {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the binding of " + id, Path: BindingPath(to, id),
-				Why: fmt.Sprintf("nothing moved names a checkout of %s's repository, so its first start from that repository binds it and says so", id)})
-			continue
-		}
-		agreement, err := Agree(AgreeOptions{Root: to, ProductID: id, Checkout: checkout, Now: options.Now, BoundBy: options.BoundBy})
-		if err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the binding of " + id, Path: BindingPath(to, id), Why: err.Error(), Failed: true})
-			continue
-		}
-		if agreement.Bound {
-			migration.Bound = append(migration.Bound, agreement.Says(id))
-		}
-	}
-
-	// What is left in the earlier home is named rather than moved: it is not a
-	// record any product or the machine keeps.
-	if !inPlace {
-		if entries, err := os.ReadDir(from); err == nil {
-			for _, entry := range entries {
-				if entry.Name() == MovedMarkerName || leftAlready(migration, filepath.Join(from, entry.Name())) {
-					continue
-				}
-				migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: entry.Name(), Path: filepath.Join(from, entry.Name()),
-					Why: "it is not a record the harness keeps for a product or for the machine, so it is yours to keep or remove"})
+	if entries, err := os.ReadDir(m.from); err == nil {
+		for _, entry := range entries {
+			if entry.Name() == MovedMarkerName || entry.Name() == MovingFileName {
+				continue
 			}
-		}
-		marker := fmt.Sprintf("%s\nThe harness's state was moved from here to %s by `%s`. Nothing reads this directory any more.\n", to, to, MigrateCommand)
-		if _, err := fromRoot.WriteFile(MovedMarkerName, []byte(marker)); err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the marker naming the machine home", Path: filepath.Join(from, MovedMarkerName),
-				Why: err.Error(), Failed: true})
+			m.leave(LeftBehind{What: entry.Name(), Path: filepath.Join(m.from, entry.Name()),
+				Why: "it is not a record the harness keeps for a product or for the machine, so it is yours to keep or remove"})
 		}
 	}
-	sort.Strings(migration.Products)
-	return migration, nil
+	markerPath := filepath.Join(m.from, MovedMarkerName)
+	if moved, ok := MovedTo(m.from); !ok || !SameDirectory(moved, m.to) {
+		existed := exists(markerPath)
+		marker := fmt.Sprintf("%s\nThe harness's state was moved from here to %s by `%s`. Nothing reads this directory any more.\n", m.to, m.to, MigrateCommand)
+		if _, err := m.fromRoot.WriteFile(MovedMarkerName, []byte(marker)); err != nil {
+			m.fail(LeftBehind{What: "the marker naming the machine home", Path: markerPath, Why: err.Error()})
+			return
+		}
+		if !existed {
+			m.created(markerPath)
+		}
+	}
+	if m.options.FollowRootMarkers != nil {
+		moved, left := m.options.FollowRootMarkers(m.from, m.to)
+		m.migration.Moved = append(m.migration.Moved, moved...)
+		for _, l := range left {
+			m.fail(l)
+		}
+	}
 }
 
 // ProductIDs lists the products a home keeps records for, in whichever layout
@@ -374,23 +494,53 @@ func productDirectories(listing string) ([]string, error) {
 	return products, nil
 }
 
-// moveExternalConfigurations moves each repository's directory in the earlier
-// configurations home into the project directory of the product id its
+// externalConfiguration is one external configuration, where it is now —
+// still in the earlier configurations home, or already in its project
+// directory — with the product id and repository it names.
+type externalConfiguration struct {
+	id, repository string
+}
+
+// externalConfigurations reads every external configuration a move carries,
+// before or after it moved, for the checkouts their bindings are written from.
+func (m *mover) externalConfigurations() []externalConfiguration {
+	var found []externalConfiguration
+	if configurations := strings.TrimSpace(m.record.ConfigurationHome); configurations != "" {
+		keys, _ := os.ReadDir(filepath.Join(configurations, ProjectsDirectoryName))
+		for _, key := range keys {
+			if id, repository, err := externalProductID(filepath.Join(configurations, ProjectsDirectoryName, key.Name(), ConfigFileName)); err == nil {
+				found = append(found, externalConfiguration{id: id, repository: repository})
+			}
+		}
+	}
+	for _, id := range m.record.Configured {
+		if _, repository, err := externalProductID(filepath.Join(ProjectDirectory(m.to, id), ConfigFileName)); err == nil {
+			found = append(found, externalConfiguration{id: id, repository: repository})
+		}
+	}
+	return found
+}
+
+// moveExternalConfigurations is step 3: each repository's directory in the
+// earlier configurations home into the project directory of the product id its
 // configuration names, entry by entry, so personas kept beside a configuration
-// stay beside it. A configuration naming its repository outright, as `yoyo init
-// --external` wrote one, names the checkout its binding is written from.
-func moveExternalConfigurations(migration *Migration, configurations string, toRoot repowrite.Root, checkouts map[string]string,
-	move func(string, repowrite.Root, string, repowrite.Root, string) bool) {
+// stay beside it, and the binding of each such project that has none written.
+func (m *mover) moveExternalConfigurations() {
+	configurations := strings.TrimSpace(m.record.ConfigurationHome)
+	if configurations == "" {
+		return
+	}
 	keys, err := os.ReadDir(filepath.Join(configurations, ProjectsDirectoryName))
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the external configurations", Path: configurations, Why: err.Error(), Failed: true})
+			m.fail(LeftBehind{What: "the external configurations", Path: configurations, Why: err.Error()})
 		}
+		m.bind(m.record.Configured)
 		return
 	}
 	root, err := repowrite.NewRoot(configurations)
 	if err != nil {
-		migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the external configurations", Path: configurations, Why: err.Error(), Failed: true})
+		m.fail(LeftBehind{What: "the external configurations", Path: configurations, Why: err.Error()})
 		return
 	}
 	for _, key := range keys {
@@ -398,15 +548,15 @@ func moveExternalConfigurations(migration *Migration, configurations string, toR
 			continue
 		}
 		directory := filepath.Join(configurations, ProjectsDirectoryName, key.Name())
-		id, repository, err := externalProductID(filepath.Join(directory, ConfigFileName))
+		id, _, err := externalProductID(filepath.Join(directory, ConfigFileName))
 		if err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the external configuration " + key.Name(), Path: directory,
+			m.leave(LeftBehind{What: "the external configuration " + key.Name(), Path: directory,
 				Why: "its product id could not be read, so there is no project directory to move it into: " + err.Error()})
 			continue
 		}
 		entries, err := os.ReadDir(directory)
 		if err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the external configuration of " + id, Path: directory, Why: err.Error(), Failed: true})
+			m.fail(LeftBehind{What: "the external configuration of " + id, Path: directory, Why: err.Error()})
 			continue
 		}
 		for _, entry := range entries {
@@ -414,15 +564,15 @@ func moveExternalConfigurations(migration *Migration, configurations string, toR
 			if entry.Name() != ConfigFileName {
 				what = fmt.Sprintf("%s, kept beside the external configuration of %s", entry.Name(), id)
 			}
-			move(what, root, path.Join(ProjectsDirectoryName, key.Name(), entry.Name()), toRoot, path.Join(ProjectsDirectoryName, id, entry.Name()))
-		}
-		removeIfEmpty(root, path.Join(ProjectsDirectoryName, key.Name()))
-		if _, known := checkouts[id]; !known && filepath.IsAbs(repository) {
-			if common, err := CommonGitDirectory(repository); err == nil && common != "" {
-				checkouts[id] = repository
+			if m.move(what, root, path.Join(ProjectsDirectoryName, key.Name(), entry.Name()), m.toRoot, path.Join(ProjectsDirectoryName, id, entry.Name()), false) &&
+				entry.Name() == ConfigFileName && !contains(m.record.Configured, id) {
+				m.record.Configured = append(m.record.Configured, id)
+				_ = m.save()
 			}
 		}
+		removeIfEmpty(root, path.Join(ProjectsDirectoryName, key.Name()))
 	}
+	m.bind(m.record.Configured)
 }
 
 // externalProductID reads the product id, and the repository where it is named
@@ -449,20 +599,17 @@ func externalProductID(configuration string) (string, string, error) {
 	return id, strings.TrimSpace(document.Product.Repository), nil
 }
 
-// moveWorktrees moves every worktree the earlier layout cut under
-// worktrees/<product id>/<repository id>/ to its project's worktrees/, and asks
-// Git, from inside each, to record the path it now has: a linked worktree that
-// moved still names its repository, and `git worktree repair` run in it rewrites
-// the repository's record of where it is. The first worktree of a product names
-// the checkout its binding is written from, where nothing else did.
-func moveWorktrees(migration *Migration, fromRoot, toRoot repowrite.Root, checkouts map[string]string,
-	move func(string, repowrite.Root, string, repowrite.Root, string) bool) {
-	from := fromRoot.Path()
+// moveWorktrees is step 4: every worktree the earlier layout cut under
+// worktrees/<product id>/<repository id>/ to its project's worktrees/, with
+// Git asked, from inside each, to record the path it now has: a linked worktree
+// that moved still names its repository, and `git worktree repair` run in it
+// rewrites both its own link and the repository's record of where it is.
+func (m *mover) moveWorktrees() {
+	from := m.from
 	products, err := os.ReadDir(filepath.Join(from, earlierWorktreesDirectoryName))
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the worktrees", Path: filepath.Join(from, earlierWorktreesDirectoryName),
-				Why: err.Error(), Failed: true})
+			m.fail(LeftBehind{What: "the worktrees", Path: filepath.Join(from, earlierWorktreesDirectoryName), Why: err.Error()})
 		}
 		return
 	}
@@ -473,8 +620,7 @@ func moveWorktrees(migration *Migration, fromRoot, toRoot repowrite.Root, checko
 		}
 		repositories, err := os.ReadDir(filepath.Join(from, earlierWorktreesDirectoryName, id))
 		if err != nil {
-			migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the worktrees of " + id,
-				Path: filepath.Join(from, earlierWorktreesDirectoryName, id), Why: err.Error(), Failed: true})
+			m.fail(LeftBehind{What: "the worktrees of " + id, Path: filepath.Join(from, earlierWorktreesDirectoryName, id), Why: err.Error()})
 			continue
 		}
 		for _, repository := range repositories {
@@ -484,36 +630,36 @@ func moveWorktrees(migration *Migration, fromRoot, toRoot repowrite.Root, checko
 			within := path.Join(earlierWorktreesDirectoryName, id, repository.Name())
 			worktrees, err := os.ReadDir(filepath.Join(from, filepath.FromSlash(within)))
 			if err != nil {
-				migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the worktrees of " + id,
-					Path: filepath.Join(from, filepath.FromSlash(within)), Why: err.Error(), Failed: true})
+				m.fail(LeftBehind{What: "the worktrees of " + id, Path: filepath.Join(from, filepath.FromSlash(within)), Why: err.Error()})
 				continue
 			}
 			for _, worktree := range worktrees {
 				what := fmt.Sprintf("the worktree %s of %s", worktree.Name(), id)
-				if !move(what, fromRoot, path.Join(within, worktree.Name()), toRoot, path.Join(ProjectsDirectoryName, id, WorktreesDirectoryName, worktree.Name())) {
-					continue
-				}
-				moved := filepath.Join(ProjectDirectory(toRoot.Path(), id), WorktreesDirectoryName, worktree.Name())
-				if !isLinkedWorktree(moved) {
-					continue
-				}
-				if err := repairWorktree(moved); err != nil {
-					migration.LeftBehind = append(migration.LeftBehind, LeftBehind{What: "the repository's record of " + what, Path: moved,
-						Why:    fmt.Sprintf("the worktree moved and Git could not be told where it is now (%v); `git worktree repair %s` run from its repository records it", err, moved),
-						Failed: true})
-					continue
-				}
-				if _, known := checkouts[id]; !known {
-					checkouts[id] = moved
-				}
+				m.move(what, m.fromRoot, path.Join(within, worktree.Name()), m.toRoot, path.Join(ProjectsDirectoryName, id, WorktreesDirectoryName, worktree.Name()), true)
 			}
-			removeIfEmpty(fromRoot, within)
+			removeIfEmpty(m.fromRoot, within)
 		}
-		removeIfEmpty(fromRoot, path.Join(earlierWorktreesDirectoryName, id))
+		removeIfEmpty(m.fromRoot, path.Join(earlierWorktreesDirectoryName, id))
 	}
 	// worktrees/ is the earlier layout's alone, in a home laid out in place as
 	// in the one emptied; the machine home keeps worktrees under each project.
-	removeIfEmpty(fromRoot, earlierWorktreesDirectoryName)
+	removeIfEmpty(m.fromRoot, earlierWorktreesDirectoryName)
+	m.repairMoved()
+}
+
+// repairMoved tells Git where every worktree this step has moved now is, on
+// every try, including one moved by an earlier try whose repair failed: `git
+// worktree repair` changes nothing where Git already knows.
+func (m *mover) repairMoved() {
+	for _, rename := range m.step.Renames {
+		if !rename.Worktree || !isLinkedWorktree(rename.To) {
+			continue
+		}
+		if err := repairWorktree(rename.To); err != nil {
+			m.fail(LeftBehind{What: "the repository's record of the worktree " + filepath.Base(rename.To), Path: rename.To,
+				Why: fmt.Sprintf("the worktree moved and Git could not be told where it is now (%v); `git worktree repair %s` run from its repository records it", err, rename.To)})
+		}
+	}
 }
 
 // MigratedWorktreePath is where a worktree path a run recorded in the earlier
@@ -583,16 +729,6 @@ func machineWideWhat(name string) string {
 	default:
 		return "the harness's logs"
 	}
-}
-
-// leftAlready reports a path the migration has already named as left behind.
-func leftAlready(migration Migration, target string) bool {
-	for _, left := range migration.LeftBehind {
-		if left.Path == target {
-			return true
-		}
-	}
-	return false
 }
 
 func contains(values []string, value string) bool {
