@@ -717,3 +717,90 @@ func TestRedactorStillRemovesACredentialBesideAnOrdinaryValue(t *testing.T) {
 		}
 	}
 }
+
+// A path to a file in the repository is never a secret, whatever words its
+// names carry, so a document line naming one reaches whoever reads it exactly
+// as written: on its own, after a name such as token or secret, in backticks,
+// and quoted inside a provider's JSON output. The first line is the one a
+// published decision lost, "How the dashboard keeps its token: [REDACTED]".
+func TestRedactorLeavesARepositoryPathAsWritten(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{
+		"How the dashboard keeps its token: internal/dashboard/token.go",
+		"How the dashboard keeps its token: `internal/dashboard/token.go`, and the server.",
+		"internal/dashboard/token.go",
+		"the token: internal/dashboard/token.go.",
+		"secret: internal/secrets/secret_key.go",
+		"api_key: ./config/api-keys/README.md",
+		"private_key: docs/decisions/harness-secrets-out-of-the-keychain.md",
+		"password=internal/password/check",
+		"credentials: internal/backend/credentials.go",
+		`{"token": "internal/dashboard/token.go"}`,
+		"token:\n  internal/dashboard/token.go\n",
+	} {
+		for _, line := range []string{text, mustJSONString(t, text)} {
+			redactor := NewRedactor().WithSecretShapes()
+			if got := redactor.Redact(line); got != line {
+				t.Errorf("Redact() changed a repository path:\n got %s\nwant %s", got, line)
+			}
+			if spans := redactor.Spans(line); len(spans) != 0 {
+				t.Errorf("Spans(%q) = %v, want none", line, spans)
+			}
+		}
+	}
+}
+
+// A document that shows the form of a header, with a placeholder where the
+// value goes, is not carrying a secret, so the line passes through as written
+// with its punctuation whole: the closing backtick of the second line below is
+// what a published guide lost, with its placeholder, to "[REDACTED],".
+func TestRedactorLeavesAHeaderShownWithAPlaceholderAsWritten(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{
+		"a tool sends it as `Authorization: Bearer <token>` to /api/standing",
+		"That port answers only a request carrying, as `Authorization: Bearer <secret>`, the secret",
+		"`Authorization: Bearer [REDACTED]`",
+		"Authorization: Bearer <token>",
+		"Authorization: Bearer ${DASHBOARD_TOKEN}",
+		"Authorization: Bearer $GITHUB_TOKEN.",
+		"Authorization: Basic <base64-credentials>",
+		"token: <dashboard-token>",
+		"client_secret: ${CLIENT_SECRET}",
+		`{"Authorization": "Bearer <token>"}`,
+	} {
+		for _, line := range []string{text, mustJSONString(t, text)} {
+			redactor := NewRedactor().WithSecretShapes()
+			if got := redactor.Redact(line); got != line {
+				t.Errorf("Redact() changed a header shown with a placeholder:\n got %s\nwant %s", got, line)
+			}
+		}
+	}
+}
+
+// Leaving paths and placeholders alone lets no real value through: a token in
+// backticks, a key carrying slashes as base64 does, and a bearer token in a
+// header are still removed, and the punctuation around them is kept.
+func TestRedactorStillRemovesARealValueBesideAPathOrPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	token := sampleKey("", "QmVhcmVyVG9r", 40)
+	slashed := sampleKey("wJal", "rXUtnFEMI/K7MDENG/", 36)
+	for _, test := range []struct {
+		line, secret, want string
+	}{
+		{line: "as `Authorization: Bearer " + token + "`, the secret", secret: token, want: "as `Authorization: Bearer [REDACTED]`, the secret"},
+		{line: "token: `" + token + "`", secret: token, want: "token: `[REDACTED]`"},
+		{line: "aws_secret_access_key=" + slashed, secret: slashed, want: "aws_secret_access_key=[REDACTED]"},
+		{line: "secret: " + slashed + "/key.go", secret: slashed, want: "secret: [REDACTED]"},
+		{line: "token: internal/dashboard/token.go\npassword: hunter2hunter2", secret: "hunter2hunter2", want: "token: internal/dashboard/token.go\npassword: [REDACTED]"},
+		{line: "token: <" + token + "!>", secret: token, want: "token: [REDACTED]"},
+		{line: "token: $lowercase" + token, secret: token, want: "token: [REDACTED]"},
+	} {
+		got := NewRedactor().WithSecretShapes().Redact(test.line)
+		if strings.Contains(got, test.secret) || got != test.want {
+			t.Errorf("Redact(%q)\n got %q\nwant %q", test.line, got, test.want)
+		}
+	}
+}
