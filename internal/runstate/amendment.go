@@ -21,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/recordjson"
 )
 
 // maxEncodedAmendmentBytes bounds one encoded record, including the trailing
@@ -174,7 +175,7 @@ func (s *AmendmentStore) Scan() ([]amendment.Record, []SkippedLine, error) {
 
 	var records []amendment.Record
 	skipped, err := scanLog(file, maxEncodedAmendmentBytes, func(line []byte) error {
-		decoded, err := decodeAmendmentRecord(line)
+		decoded, err := decodeAmendmentRecord(s.Path(), line)
 		if errors.Is(err, errNewerAmendmentKind) {
 			return nil
 		}
@@ -202,7 +203,7 @@ func (s *AmendmentStore) write(record amendment.Record) error {
 	if err := record.Validate(); err != nil {
 		return err
 	}
-	encoded, err := encodeAmendmentRecord(record)
+	encoded, err := encodeAmendmentRecord(s.Path(), record)
 	if err != nil {
 		return err
 	}
@@ -256,9 +257,18 @@ var errNewerAmendmentKind = errors.New("amendment record of a kind this build do
 // knownAmendmentKinds are the keys of amendment.Record.
 var knownAmendmentKinds = []string{"proposal", "decision", "landing", "carriage"}
 
-func decodeAmendmentRecord(data []byte) (amendment.Record, error) {
+// amendmentKind is one line of the amendment log as every build of the harness
+// running at once shares it (docs/decisions/records-shared-across-builds.md).
+// Every line is read and written through internal/recordjson. A read steps over
+// a field a newer build added to a proposal, a decision, a landing or a
+// carriage, and says once per process which ones, rather than refusing the log.
+// A write only appends: no line once written is read back into this build's
+// types and saved again, so a field this build does not know is never dropped.
+var amendmentKind = recordjson.Kind{Name: "the amendment log", Version: 1}
+
+func decodeAmendmentRecord(path string, data []byte) (amendment.Record, error) {
 	var decoded amendment.Record
-	if err := json.Unmarshal(data, &decoded); err != nil {
+	if err := amendmentKind.Decide(path, data, &decoded); err != nil {
 		return amendment.Record{}, err
 	}
 	if decoded.Proposal == nil && decoded.Decision == nil && decoded.Landing == nil && decoded.Carriage == nil {
@@ -281,12 +291,22 @@ func decodeAmendmentRecord(data []byte) (amendment.Record, error) {
 	return decoded, nil
 }
 
-func encodeAmendmentRecord(record amendment.Record) ([]byte, error) {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(record); err != nil {
+// encodeAmendmentRecord is one line of the log: the record as the shared
+// reader saves it, on one line.
+func encodeAmendmentRecord(path string, record amendment.Record) ([]byte, error) {
+	var none amendment.Record
+	kept, err := amendmentKind.Load(path, nil, &none)
+	if err != nil {
+		return nil, err
+	}
+	saved, err := kept.Save(record)
+	if err != nil {
+		return nil, err
+	}
+	var line bytes.Buffer
+	if err := json.Compact(&line, saved); err != nil {
 		return nil, fmt.Errorf("encode amendment record: %w", err)
 	}
-	return buffer.Bytes(), nil
+	line.WriteByte('\n')
+	return line.Bytes(), nil
 }

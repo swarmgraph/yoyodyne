@@ -220,6 +220,10 @@ type TriageCarryOut struct {
 	SlowTracker int `json:"slow_tracker,omitempty"`
 }
 
+// RecordKey is the stopped run whose decision was being carried out, which the
+// record holds one finding for (recordjson.Keyed).
+func (t TriageCarryOut) RecordKey() string { return t.RunID }
+
 // Validate reports every contract violation in the record at once.
 func (t TriageCarryOut) Validate() error {
 	var problems []error
@@ -525,6 +529,11 @@ type UndeliverableCarryOutNote struct {
 	Note     string    `json:"note"`
 	Reason   string    `json:"reason"`
 	SetAside time.Time `json:"set_aside_at"`
+}
+
+// RecordKey is when the note was set aside and what it said (recordjson.Keyed).
+func (n UndeliverableCarryOutNote) RecordKey() string {
+	return n.SetAside.UTC().Format(time.RFC3339Nano) + "\n" + n.Note
 }
 
 // SetAsideCarryOutNotes moves every pending note on the record into its
