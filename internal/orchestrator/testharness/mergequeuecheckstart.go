@@ -2,6 +2,7 @@ package testharness
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -50,4 +51,28 @@ func (f *PromotionFixture) AdmitAgain(head string) runstate.MergeQueueEntry {
 		f.T.Fatalf("Promote() = %#v, %v; want the merge queued with the forge again", waiting, err)
 	}
 	return again
+}
+
+// AskingForge records each request to run a check again.
+type AskingForge struct {
+	Mu    sync.Mutex
+	Asked []string
+}
+
+func (a *AskingForge) AskChecksAgain(_ context.Context, commit string, checkRun int64) (string, error) {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	a.Asked = append(a.Asked, commit)
+	return "asked GitHub to run workflow run 9 (ci) again", nil
+}
+
+func (a *AskingForge) Count() int {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	return len(a.Asked)
+}
+
+func CurrentCandidate(f *PromotionFixture) string {
+	attempt, _ := f.Landing().Current()
+	return attempt.Candidate
 }

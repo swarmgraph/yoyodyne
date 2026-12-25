@@ -1,4 +1,4 @@
-package orchestrator
+package mergequeuetests
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
 )
 
 // slowFirstCheckout ends the first `git worktree add` it is handed as a loaded
@@ -127,31 +128,31 @@ func holdFirstCheckout(started, released string) string {
 func TestACandidateCheckoutCutOffByItsLimitIsRetriedAndItsChecksStartInTheSamePass(t *testing.T) {
 	t.Parallel()
 
-	f := newQueueFixture(t)
+	f := testharness.NewQueueFixture(t)
 	// The target's tree is slow to check out: every file under slow/ passes
 	// through a filter that holds the first checkout until it is ended.
-	writeQueueFile(t, f.repository, ".gitattributes", "slow/* filter=slow\n")
+	testharness.WriteQueueFile(t, f.Repository, ".gitattributes", "slow/* filter=slow\n")
 	for index := 0; index < 20; index++ {
-		writeQueueFile(t, f.repository, fmt.Sprintf("slow/file-%02d.txt", index), "slowly written\n")
+		testharness.WriteQueueFile(t, f.Repository, fmt.Sprintf("slow/file-%02d.txt", index), "slowly written\n")
 	}
-	runPipelineGit(t, f.repository, "add", "--all")
-	runPipelineGit(t, f.repository, "commit", "-m", "a tree that is slow to check out")
+	testharness.RunPipelineGit(t, f.Repository, "add", "--all")
+	testharness.RunPipelineGit(t, f.Repository, "commit", "-m", "a tree that is slow to check out")
 	marks := t.TempDir()
 	runner := &slowFirstCheckout{delegate: execution.OSProcessRunner{}, started: filepath.Join(marks, "started"), released: filepath.Join(marks, "released")}
-	runPipelineGit(t, f.repository, "config", "filter.slow.smudge", holdFirstCheckout(runner.started, runner.released))
-	runPipelineGit(t, f.repository, "config", "filter.slow.clean", "cat")
+	testharness.RunPipelineGit(t, f.Repository, "config", "filter.slow.smudge", holdFirstCheckout(runner.started, runner.released))
+	testharness.RunPipelineGit(t, f.Repository, "config", "filter.slow.clean", "cat")
 	candidates, err := gitworktree.New(gitworktree.Options{
 		Runner:         runner,
-		RepositoryRoot: f.repository,
+		RepositoryRoot: f.Repository,
 		WorktreeRoot:   filepath.Join(t.TempDir(), "queue"),
-		Timeout:        testGitBudget,
+		Timeout:        testharness.TestGitBudget,
 	})
 	if err != nil {
 		t.Fatalf("gitworktree.New() error = %v", err)
 	}
-	f.worker.Candidates = candidates
+	f.Worker.Candidates = candidates
 
-	verification, err := f.work()
+	verification, err := f.Work()
 	if err != nil {
 		t.Fatalf("Work() error = %v, want the cut-off checkout retried and the candidate verified", err)
 	}
@@ -161,10 +162,10 @@ func TestACandidateCheckoutCutOffByItsLimitIsRetriedAndItsChecksStartInTheSamePa
 	if runner.count() != 2 {
 		t.Fatalf("checkout asked for %d times, want the cut-off one and its retry", runner.count())
 	}
-	if f.checks.calls() != 1 || f.checks.directory() != verification.Generation.Checkout {
-		t.Fatalf("checks ran %d times in %s, want once in the retried checkout %s", f.checks.calls(), f.checks.directory(), verification.Generation.Checkout)
+	if f.Checks.Calls() != 1 || f.Checks.Directory() != verification.Generation.Checkout {
+		t.Fatalf("checks ran %d times in %s, want once in the retried checkout %s", f.Checks.Calls(), f.Checks.Directory(), verification.Generation.Checkout)
 	}
-	if readQueueFile(t, verification.Generation.Checkout, "slow/file-19.txt") != "slowly written\n" {
+	if testharness.ReadQueueFile(t, verification.Generation.Checkout, "slow/file-19.txt") != "slowly written\n" {
 		t.Fatal("the retried checkout does not hold the whole tree")
 	}
 	if len(verification.CheckoutRetries) != 1 {
