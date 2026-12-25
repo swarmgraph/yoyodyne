@@ -9,10 +9,12 @@ import (
 )
 
 // WaitedOnMany is a reading of waited work that can read several work items
-// in one call. It is satisfied by beads.Client, whose ShowMany answers an id it
-// holds no item under by leaving it out.
+// in one call, as a listing gives them: each with its status, closed time and
+// own links, but not the items it links to, which endWaits never asks about. It
+// is satisfied by beads.Client, whose ItemsAsListed answers an id it holds no
+// item under by leaving it out.
 type WaitedOnMany interface {
-	ShowMany(ctx context.Context, ids []string) (map[string]beads.WorkItem, error)
+	ItemsAsListed(ctx context.Context, ids []string) (map[string]beads.WorkItem, error)
 }
 
 // maxWaitAncestry bounds how many levels above a held item its parents are
@@ -22,7 +24,7 @@ const maxWaitAncestry = 16
 
 // waitReads is what endWaits read ahead of need: the work each standing wait
 // names, and every held item with a wait and its parents up to the top, each
-// level in one batched call (beads.Client.ShowMany).
+// level in one batched call (beads.Client.ItemsAsListed).
 //
 // endWaits runs in every pull of `yoyo work --watch` and every reading of the
 // holds, and asked the tracker for each of those items with a `bd show` of its
@@ -31,6 +33,14 @@ const maxWaitAncestry = 16
 // listing waited behind them
 // (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). Read together,
 // they wait once for each level of the deepest chain.
+//
+// Each level is read as a listing gives it and not as a show would
+// (beads.Client.ShowMany), which reads every item linked to in one more call
+// for each fifty: endWaits needs an item's status, its closed time and its
+// parent, and a listing carries all three. Read with ShowMany, these reads were
+// half the store's time in an hour with no slow listing, and about half of that
+// was the linked items nothing here reads
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-43-slow-listings.md).
 //
 // items holds what was read. failed is the error of a batch that went
 // unanswered: every item not yet read is then said to be unreadable with it,
@@ -75,7 +85,7 @@ func readWaitsAhead(ctx context.Context, held map[string]backlog.Hold, waited Wa
 		if len(wanted) == 0 {
 			break
 		}
-		items, err := many.ShowMany(ctx, wanted)
+		items, err := many.ItemsAsListed(ctx, wanted)
 		if err != nil {
 			reads.failed = err
 			return reads
@@ -142,10 +152,10 @@ type boundedWaitedOnMany struct {
 	many WaitedOnMany
 }
 
-func (b boundedWaitedOnMany) ShowMany(ctx context.Context, ids []string) (map[string]beads.WorkItem, error) {
+func (b boundedWaitedOnMany) ItemsAsListed(ctx context.Context, ids []string) (map[string]beads.WorkItem, error) {
 	bounded, cancel := b.bound(ctx)
 	defer cancel()
-	return b.many.ShowMany(bounded, ids)
+	return b.many.ItemsAsListed(bounded, ids)
 }
 
 // The pull and the conversations read the holds through beads.Client; were it
