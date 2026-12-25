@@ -199,6 +199,29 @@ func TestAWaiterOnTheSharedListingStopsWithItsOwnContext(t *testing.T) {
 	}
 }
 
+// A caller whose context has already ended gets its own context's end even
+// where the shared listing has already answered, every time rather than on
+// whichever way a select between the two falls.
+func TestAWaiterWhoseContextEndedGetsItsEndEvenWhenTheListingHasAnswered(t *testing.T) {
+	t.Parallel()
+	every, ready := sharedListingItems()
+	tracker := newCountingTracker(every, ready)
+	sources, shared := Sources{Tracker: tracker}.sharing()
+	if _, err := shared.List(context.Background(), "open"); err != nil {
+		t.Fatalf("open: %v; want the listing answered", err)
+	}
+	waiting, cancel := context.WithCancel(context.Background())
+	cancel()
+	for range 200 {
+		if _, err := sources.Tracker.List(waiting, "open"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("a cancelled waiter got %v; want its own context's end", err)
+		}
+		if _, err := sources.Tracker.Ready(waiting); !errors.Is(err, context.Canceled) {
+			t.Fatalf("a cancelled waiter on the readiness query got %v; want its own context's end", err)
+		}
+	}
+}
+
 // slowReadyTracker fails its listing at once and answers its readiness query
 // only after a pause, recording when that query ended.
 type slowReadyTracker struct {

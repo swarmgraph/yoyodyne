@@ -430,7 +430,14 @@ func (r *sharedRead) read(ctx context.Context, bound func(context.Context) (cont
 	close(r.done)
 }
 
+// wait is the shared answer, or the caller's own context's end where that came
+// first. A context already ended is checked before the answer, because a select
+// with both ready picks either at random: without the check, a caller whose
+// context had ended would be handed the answer as often as its own end.
 func (r *sharedRead) wait(ctx context.Context) ([]beads.WorkItem, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	select {
 	case <-r.done:
 		return r.items, r.err
