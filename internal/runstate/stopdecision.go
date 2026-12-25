@@ -37,8 +37,11 @@ type StopBinding struct {
 // StepBeforeFirst is the step a binding names for a run that stopped before it
 // reached any step, such as one that died while its worktree was being set up.
 // Its record saves no phase, and a binding never names a blank step, so the
-// binding names this instead. It is not a phase: nothing continues a run at it.
-const StepBeforeFirst Phase = "before-first-step"
+// binding names this instead. It is not a phase: no run is saved at it and
+// nothing continues a run at it, so it is declared without the Phase type and
+// is not among the phases every registered action is held to covering
+// (TestEveryRunPhaseHasARegisteredAction in internal/orchestrator).
+const StepBeforeFirst = "before-first-step"
 
 // BoundStep is the step a binding names for a run saved at that phase: the
 // phase itself, or StepBeforeFirst where none is saved. Every binding is built
