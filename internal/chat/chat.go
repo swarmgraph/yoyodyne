@@ -446,6 +446,11 @@ type Options struct {
 	// document held after returned runs reaches its writer's conversation
 	// (documentreturns.go). It is wired into her conversation and no other.
 	ReturnedDocuments ReturnedDocuments
+	// HeldConversations lists the recorded conversations, so every ordinary turn
+	// of the development manager's conversation carries the documents held for
+	// her decision (documentreturns.go, renderHeldForDecision). It is wired
+	// beside ReturnedDocuments and for the same role; nil lists none.
+	HeldConversations func() ([]runstate.Conversation, error)
 	// TeamConflicts is how the development manager's decision that a run of one
 	// item resolves a conflict in bringing the target branch up to date with the
 	// team's branch is recorded (teamconflict.go). It is wired into her
@@ -5869,6 +5874,9 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	var prompt strings.Builder
 	s.clearCarriedChanges()
 	s.passAccountInPrompt = false
+	// briefed says this turn carries a whole picture, which already lists the
+	// documents held for the development manager (renderHeldForDecision).
+	briefed := false
 	switch {
 	case s.freshPass && s.refresh != nil:
 		// A recurring turn starts a session of its own, which has never held a
@@ -5889,6 +5897,7 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 		s.carried = &s.refresh.briefing
 		prompt.WriteString(s.refresh.briefing.Text)
 		prompt.WriteString("\n")
+		briefed = true
 	case s.refresh != nil:
 		s.carried = &s.refresh.briefing
 		prompt.WriteString(s.refreshPrompt())
@@ -5896,6 +5905,12 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 		s.carried = &s.options.Briefing
 		prompt.WriteString(s.options.Briefing.Text)
 		prompt.WriteString("\n")
+		briefed = true
+	}
+	// A recurring pass is given the held documents by the pass itself; every
+	// other turn of hers that carries no whole picture is given them here.
+	if s.pass == "" && !briefed {
+		prompt.WriteString(s.renderHeldForDecision())
 	}
 	if picture != nil {
 		prompt.WriteString(picture.prompt())

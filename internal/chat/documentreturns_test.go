@@ -2,10 +2,15 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -56,6 +61,90 @@ func TestAHeldDocumentDecisionNamesItsDocumentDecisionAndReason(t *testing.T) {
 	} {
 		if _, _, err := decodeTrackerActions(`{"actions":[` + invalid + `]}`); err == nil {
 			t.Errorf("%s validated, want it refused", invalid)
+		}
+	}
+}
+
+// heldConversation is a writer's conversation holding one revision for the
+// development manager, with the findings of the run that last returned it.
+func heldConversation() runstate.Conversation {
+	return runstate.Conversation{ConversationID: "chat-writer", Role: domain.RoleArchitect, PendingWrites: []runstate.PendingWrite{{
+		ID: "document-4.1", Artifact: "held-design", Body: "# Held design\n\nThe revised text.", Reason: "answers the reviewer",
+		ReturnedFindings: "the design never says who decides a stop",
+		ReturnsHold:      &runstate.DocumentReturnsHold{Why: "it was written against the same copy", LastRun: "run-returned", HeldAt: time.Now()},
+	}}}
+}
+
+// heldDocumentTurns sends the development manager's conversation two ordinary
+// messages with held lists from heldConversations, and gives back both prompts.
+func heldDocumentTurns(t *testing.T, heldConversations func() ([]runstate.Conversation, error)) (first, second string) {
+	t.Helper()
+
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "session-1", FinalText: "Noted."},
+		{SessionID: "session-1", FinalText: "Released, on the findings shown."},
+	}}
+	options := testOptions(t, provider)
+	options.Role = domain.RoleDevelopmentManager
+	options.Agent = string(domain.RoleDevelopmentManager)
+	options.HeldConversations = heldConversations
+	session := openTestSession(t, options)
+	for _, message := range []string{"What is waiting?", "Decide the held design."} {
+		if _, err := session.Send(context.Background(), message); err != nil {
+			t.Fatalf("Send(%q) error = %v", message, err)
+		}
+	}
+	if len(provider.requests) != 2 {
+		t.Fatalf("%d provider requests, want 2", len(provider.requests))
+	}
+	return provider.requests[0].Prompt, provider.requests[1].Prompt
+}
+
+// An ordinary turn after the first, which carries no picture, still puts the
+// held document in front of her with its revision and why its run returned it:
+// the same list her pass is given.
+func TestAnOrdinaryTurnOfTheDevelopmentManagerListsTheDocumentsHeldForHer(t *testing.T) {
+	t.Parallel()
+
+	_, second := heldDocumentTurns(t, func() ([]runstate.Conversation, error) {
+		return []runstate.Conversation{heldConversation()}, nil
+	})
+	want := readmodel.RenderHeldDocuments(readmodel.HeldDocuments([]runstate.Conversation{heldConversation()}))
+	if !strings.Contains(second, want) {
+		t.Fatalf("the later turn does not carry her pass's list:\n%s", second)
+	}
+	for _, said := range []string{"chat-writer/document-4.1", "The revised text.", "the design never says who decides a stop", "run-returned", "answers the reviewer"} {
+		if !strings.Contains(second, said) {
+			t.Errorf("the later turn does not say %q", said)
+		}
+	}
+}
+
+// With nothing held, no turn carries the section.
+func TestATurnWithNothingHeldListsNoHeldDocuments(t *testing.T) {
+	t.Parallel()
+
+	first, second := heldDocumentTurns(t, func() ([]runstate.Conversation, error) {
+		return []runstate.Conversation{{ConversationID: "chat-writer", Role: domain.RoleArchitect}}, nil
+	})
+	for _, prompt := range []string{first, second} {
+		if strings.Contains(prompt, "Documents held for your decision") {
+			t.Fatalf("a turn with nothing held lists held documents:\n%s", prompt)
+		}
+	}
+}
+
+// A list that cannot be read is said plainly, so she does not take its absence
+// for nothing being held.
+func TestATurnSaysPlainlyWhenTheHeldDocumentsCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	_, second := heldDocumentTurns(t, func() ([]runstate.Conversation, error) {
+		return nil, errors.New("conversations folder unreadable")
+	})
+	for _, said := range []string{"could not be read", "conversations folder unreadable", "Do not release or decline a held document"} {
+		if !strings.Contains(second, said) {
+			t.Errorf("the turn does not say %q:\n%s", said, second)
 		}
 	}
 }

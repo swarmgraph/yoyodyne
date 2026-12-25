@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -148,4 +149,26 @@ func handedBackBy(runID string) string {
 		return ""
 	}
 	return " by run " + runID
+}
+
+// renderHeldForDecision is the list of documents held for the development
+// manager's decision, the same list her pass is given
+// (readmodel.RenderHeldDocuments): each held document, its revision, and what
+// its last returned run said. It is put in front of every ordinary turn of her
+// conversation, so a document she is asked to decide there is decided on that
+// evidence and not from memory. It is empty where nothing is held, and says so
+// plainly where the list cannot be read.
+func (s *Session) renderHeldForDecision() string {
+	if s.options.HeldConversations == nil {
+		return ""
+	}
+	recorded, err := s.options.HeldConversations()
+	if err != nil {
+		return fmt.Sprintf("## Documents held for your decision\n\nThe list of documents held for your decision could not be read, so this turn does not show any of them, their revisions, or why their runs were returned: %v. Do not release or decline a held document until a later turn shows it to you.\n\n", err)
+	}
+	held := readmodel.RenderHeldDocuments(readmodel.HeldDocuments(recorded))
+	if held == "" {
+		return ""
+	}
+	return held + "\n"
 }
