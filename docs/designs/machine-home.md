@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
+checked_at: 233b1ceb7fc535bf1353322719be0b92d31989d9
 built: partly built
 parent: configuration
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T21:43:21.386919Z
-    reason: 'Answers the reviewer''s report on the move code (yoyodyne-ifd.434.29.1): states why home-move.json fits none of the four lists, as the rule on new records of waiting work asks. Also carries the landed ruling that moving.json is marked ended rather than removed into this section, for the unreadable file and for an undone move.'
+    at: 2026-12-25T23:27:21.609289Z
+    reason: 'Carries amendment-4bcf92b3: the one writing function for moving.json gains a fourth condition, that the file still names this supervisor as the one carrying the attempt, so the supervisor that started a move can set stopping and moving and mark the attempt ended; without it piece 1 (yoyodyne-ifd.434.29.2) could not be built as written. The size line is updated for the added condition.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-25T21:43:21.386919Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7096, for document-7096.1 under the automatic approval policy
+    at: 2026-12-25T23:27:21.609289Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7113, for document-7113.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -411,23 +411,39 @@ start.
 
 - The supervisor that starts an attempt. It creates the file, or turns an
   `ended` one back to `draining`, because it is the one that decided to move;
-  it alone sets the later phases and marks the attempt `ended` when it gives
-  up.
+  it alone sets the later phases, `stopping` and `moving`, and marks the
+  attempt `ended`, whether it gives up or the move is done.
 - A supervisor that finds the file naming a supervisor that is no longer
   running, and takes the attempt on in its place, as the section on an
-  interrupted move says. It rewrites only the name of the supervisor, and only
-  if the file still names the one that is gone, so that a wait already under
-  way is neither lost nor restarted.
+  interrupted move says. Taking it on rewrites only the name of the
+  supervisor, and only if the file still names the one that is gone, so that a
+  wait already under way is neither lost nor restarted. From then on it is the
+  supervisor the file names, and it sets the later phases and marks the
+  attempt `ended` as the first writer does.
 - Each product's supervisor, recording that it has stopped its children in
   step 5, because only it knows that its own children are stopped.
 
 All three write through one function in the code that owns the file, which
-holds a lock on it, reads it, checks the condition its caller names (no file
-or an ended one; still naming the supervisor that is gone; the phase is
-`stopping`), and writes only if that condition holds, reporting whether it
-did. Nothing else writes the file: the scheduler, the dispatchers, the
+holds a lock on it, reads it, checks the condition its caller names, and writes
+only if that condition holds, reporting whether it did. There are four
+conditions, and each write names exactly one:
+
+1. No file, or one in the phase `ended`: creating an attempt, or starting a
+   new one.
+2. The file still names this supervisor as the one carrying the attempt:
+   setting `stopping` from `draining`, setting `moving` from `stopping`, and
+   marking the attempt `ended` when it gives up or once the move is done. The
+   write is refused if another supervisor has taken the attempt on in the
+   meantime.
+3. The file still names a supervisor that is no longer running: taking the
+   attempt on, which rewrites the name and nothing else.
+4. The phase is `stopping`: a product's supervisor recording that its
+   children are stopped.
+
+Nothing else writes the file: the scheduler, the dispatchers, the
 conversations, the dashboard, the command line and the Slack sink only read
-it. A reviewer refuses a change that writes it any other way.
+it. A reviewer refuses a change that writes it any other way, or that writes it
+under a condition other than the one listed for that write.
 
 **Kept rather than removed.** An attempt that gives up marks the file `ended`
 instead of deleting it, so the count of attempts in a row that gave up, and
@@ -444,10 +460,10 @@ kept: keeping it would need a new store for something that happens once on a
 machine, and the person is at the terminal to read the line.
 
 **Size.** Piece 1 of What is built (yoyodyne-ifd.434.29.2) is expected at about
-450 changed lines: the one writing function and its tests, about 150; the
-reads in the scheduler, the dispatchers and the forward progress reason, about
-150; the refusals at the terminal, the dashboard and the command line, and the
-line the dashboard and Slack show, about 150.
+480 changed lines: the one writing function with its four conditions and their
+tests, about 180; the reads in the scheduler, the dispatchers and the forward
+progress reason, about 150; the refusals at the terminal, the dashboard and the
+command line, and the line the dashboard and Slack show, about 150.
 
 ### The steps of the move
 
