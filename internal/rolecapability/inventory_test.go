@@ -130,7 +130,7 @@ var expresses = map[string]expression{
 			capability.WorkItemAdmit, capability.WorkItemAttribute, capability.WorkItemUpdate,
 			capability.WorkItemLabel, capability.WorkItemReprioritize, capability.WorkItemPark,
 			capability.WorkItemUnpark, capability.WorkItemLink, capability.WorkItemUnlink,
-			capability.WorkItemReparent, capability.WorkItemAgreementNote,
+			capability.WorkItemReparent, capability.WorkItemAgreementNote, capability.WorkItemFinishedNote,
 		},
 		gap: "which named tracker action falls under which capability is a mapping this registry does not carry; the conversion wrote it down where the actions are, as `trackerCapabilities`",
 	},

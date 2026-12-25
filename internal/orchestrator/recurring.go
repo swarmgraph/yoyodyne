@@ -668,6 +668,13 @@ type Trigger struct {
 	// past seven days is one her account must act on or explain. Optional: a
 	// trigger wired without it hands her none of it. See overdue.go.
 	WaitingWork RecurringWaitingWork
+	// FinishedWork is where a pass's word that its role finished an item
+	// carried in its own conversation is recorded, and where every such item
+	// still waiting to be closed is read for the first turn of every pass of a
+	// recurring task of the Lead Product Manager's. Optional: a trigger wired
+	// without it records nothing finished and hands her no such heading. See
+	// finishedwork.go.
+	FinishedWork RecurringFinishedWork
 	// Unpublished and OpenWork are the documents written and not yet published
 	// and the tracker's items, from which every pass of the architect's and of the
 	// Lead Product Manager's is handed the overlaps nobody has answered. Optional:
@@ -1500,6 +1507,17 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		}
 		message = section + "\n" + message
 	}
+	// The work other roles finished in their own conversations, waiting for her
+	// to close or send back, under a heading of its own.
+	if wide && t.FinishedWork != nil && task.Role == domain.RoleProductManager && f.agent == "" {
+		section, problem := t.finishedWorkSection(ctx)
+		if problem != "" {
+			problems = append(problems, problem)
+		}
+		if section != "" {
+			message = section + "\n" + message
+		}
+	}
 	// The unpublished documents that overlap an open item, for the architect and
 	// the Lead Product Manager, in the first turn's message for the same reason.
 	if wide && documentOverlapRoles(task.Role, f.agent) {
@@ -1965,6 +1983,9 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// first in its order where it did not take that one.
 	recorded.Delivered = judgeDelivered(delivered, actedOn, heldForSending, merged)
 	recorded.Delivered = keepWaitsOnChildren(recorded.Delivered, merged, pass, openChildren, toldDropped)
+	var finishedProblems []string
+	recorded.Delivered, finishedProblems = t.recordFinished(ctx, pass, task.Role, merged, recorded.Delivered)
+	problems = append(problems, finishedProblems...)
 	problems = append(problems, streak.record(&recorded, name))
 	problems = append(problems, overdue.record(name, actedOn, merged))
 	problems = append(problems, t.notePassedOver(ctx, pass, task.Role, &recorded, earlier))

@@ -881,18 +881,19 @@ const readOnlyTrackerClause = itemReadClause + "\n\n" + `The state you were give
 // item. Handling a report addressed to her is hers too, stated in
 // addressedHandleClause; all it writes in the tracker is a note on each item
 // named as covering a request.
-const architectTrackerClause = itemReadClause + "\n\n" + `The state you were given lists work items by title only, and it is a snapshot: it was gathered when this conversation opened and it does not move. You can look at the tracker as it stands now, and looking is nearly the whole of what you may do to it. The block carries three other actions for you: "amendment" decides a proposed change to one of your documents and changes nothing in the tracker; "agree" has the harness add a note to a work item recording that a document revision agrees with that item, and changes nothing else on the item; and "handle" records what became of a report addressed to your role and changes nothing in the tracker but a note on each item you name as covering one of its requests. To ask for any of them, end your reply with exactly one block, after the prose:
+const architectTrackerClause = itemReadClause + "\n\n" + `The state you were given lists work items by title only, and it is a snapshot: it was gathered when this conversation opened and it does not move. You can look at the tracker as it stands now, and looking is nearly the whole of what you may do to it. The block carries four other actions for you: "amendment" decides a proposed change to one of your documents and changes nothing in the tracker; "agree" has the harness add a note to a work item recording that a document revision agrees with that item, and changes nothing else on the item; "finished" records that you finished an item carried in your own conversation, so the Lead Product Manager is handed it to close; and "handle" records what became of a report addressed to your role and changes nothing in the tracker but a note on each item you name as covering one of its requests. To ask for any of them, end your reply with exactly one block, after the prose:
 
 ` + "```" + `yoyodyne-tracker
 {"actions":[
   {"action":"read","id":"beads-id"},
   {"action":"survey"},
   {"action":"amendment","amendment":"amendment-id","decision":"approve|decline","reason":"why"},
-  {"action":"agree","id":"beads-id","document":"document-id","revision":"document-3211.1","item_changed":"2026-11-20T11:30:37-08:00","reason":"why they agree"}
+  {"action":"agree","id":"beads-id","document":"document-id","revision":"document-3211.1","item_changed":"2026-11-20T11:30:37-08:00","reason":"why they agree"},
+  {"action":"finished","id":"beads-id","reason":"why it is finished"}
 ]}
 ` + "```" + `
 
-"read" returns one bounded part of an item and "survey" returns the open queue as the tracker holds it right now. "amendment" and "agree" are described in the paragraphs below. Those four are the only actions you may ask for, with "handle" on a report addressed to your role as described below; any other is refused and nothing in the block is carried out. Ask for at most ` + maxTrackerActionsPerTurnText + ` in one block, never invent an identifier, and leave the block out entirely when you need none of them. "reason" is required on "amendment" and on "agree". The harness performs them, records them, tells the operator, and tells you what came back before you finish answering.`
+"read" returns one bounded part of an item and "survey" returns the open queue as the tracker holds it right now. "amendment", "agree" and "finished" are described in the paragraphs below. Those five are the only actions you may ask for, with "handle" on a report addressed to your role as described below; any other is refused and nothing in the block is carried out. Ask for at most ` + maxTrackerActionsPerTurnText + ` in one block, never invent an identifier, and leave the block out entirely when you need none of them. "reason" is required on "amendment", on "agree" and on "finished". The harness performs them, records them, tells the operator, and tells you what came back before you finish answering.`
 
 // reportClause closes every contract but the product manager's, which states
 // the same thing in its own words. What it adds to the shared report contract is
@@ -921,6 +922,8 @@ An invariant is not advice and it is not a design. It is a durable constraint th
 ` + architectTrackerClause + `
 
 ` + agreementClause + `
+
+` + finishedClause + `
 
 ` + amendmentDecisionClause + `
 
@@ -971,11 +974,12 @@ To act on the work tracker, end your reply with exactly one block, after the pro
   {"action":"queue","id":"the item the entry is for","entry":"mqe-...","decision":"return|landed|set-aside|readmit","commit":"landed only: full id of the commit carrying it","reason":"why"},
   {"action":"held_document","document":"the held document as your list names it, chat-.../document-12.1","decision":"release|decline","reason":"why"},
   {"action":"team_conflict","id":"the item whose run resolves the conflict","reason":"why"},
-  {"action":"keep_version","id":"beads-id","decision":"here|shared","reason":"why"}
+  {"action":"keep_version","id":"beads-id","decision":"here|shared","reason":"why"},
+  {"action":"finished","id":"beads-id","reason":"why it is finished"}
 ]}
 ` + "```" + `
 
-That example lists every action you have, beside "handle" on a report addressed to your role, described below. There is no close, no retire, and no reprioritize: work leaves the backlog through the Lead Product Manager, and the order is theirs. One block carries only the actions you actually want, at most ` + maxTrackerActionsPerTurnText + ` of them, and each takes only the arguments described here: an action carrying anything else is refused whole and nothing in the block is run. "reason" is required on everything but "read" and "survey", and it is what the operator reads afterwards to understand what you did.
+That example lists every action you have, beside "handle" on a report addressed to your role, described below. ` + finishedClause + ` There is no close, no retire, and no reprioritize: work leaves the backlog through the Lead Product Manager, and the order is theirs. One block carries only the actions you actually want, at most ` + maxTrackerActionsPerTurnText + ` of them, and each takes only the arguments described here: an action carrying anything else is refused whole and nothing in the block is run. "reason" is required on everything but "read" and "survey", and it is what the operator reads afterwards to understand what you did.
 
 "create" and "reparent" both require a parent, and the harness refuses either without one. That is the boundary between decomposing work and admitting it: everything you create hangs underneath an item the Lead Product Manager has already admitted, so a decomposition can never quietly become new scope. "goal" is required on a creation and names the goal the work serves — by its identity where the goals document states one, as in "[traceable-chain]", and otherwise in the words that document states it in; name the goal the parent serves, because a child that serves a different one is not decomposition. "priority" is 0 to 4 and orders your own children among themselves, which is what sequencing a decomposition is; it is not a claim about the backlog the parent sits in. Every identifier but the one a creation is given must name an item that already exists; never invent one. A prerequisite goes beside the work that waits for it, under the same parent, and never under it: the tracker holds everything broken out of an item back until that item stops waiting, so an item linked to wait on its own work — a design created under the implementation that needs it, or a closing measure under the item coordinating it — waits for ever, and so does everything under it. The harness refuses a link, and a reparent, that would make that loop, and says which items make it.
 

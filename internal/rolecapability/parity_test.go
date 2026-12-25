@@ -317,10 +317,17 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // question about an intake message, section 7 of the scheduled message intake
 // design (yoyodyne-ifd.435.55): whether a message falls under the intake rules
 // she owns is a judgment about what work may enter, held under backlog.admit.
+//
+// The architect's and the development manager's `finished` records that the
+// role finished an item carried in its own conversation, so the Lead Product
+// Manager, who alone closes work, is handed it to close
+// (docs/designs/finished-conversation-work.md, yoyodyne-ifd.430.57). It closes
+// nothing, so it is held under work-item.finished-note and grants no other
+// tracker write.
 var grantedSinceTheConversion = map[domain.AgentRole][]string{
 	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back", "intake.test", "intake.answer"},
-	domain.RoleArchitect:          {"handle", "amendment", "agree"},
-	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle"},
+	domain.RoleArchitect:          {"handle", "amendment", "agree", "finished"},
+	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle", "finished"},
 }
 
 func TestConversationAuthorityDecidesWhatItDecidedBeforeTheConversion(t *testing.T) {

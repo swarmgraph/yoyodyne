@@ -299,6 +299,12 @@ const (
 	// writes that one note and nothing else on the item, notes are only added to,
 	// and only the harness writes it, from the architect's action.
 	WorkItemAgreementNote Capability = "work-item.agreement-note"
+	// WorkItemFinishedNote is having the harness record that the role finished
+	// a work item carried in its own conversation: one note on the item and one
+	// follow-up owned by the Lead Product Manager, who closes the item or sends
+	// it back (docs/designs/finished-conversation-work.md). It closes nothing and
+	// writes nothing else on the item.
+	WorkItemFinishedNote Capability = "work-item.finished-note"
 	// ReadModelRead is being handed the one read model's queries: the standing,
 	// the throughput windows, the capacity state, the docket and the reports pile
 	// as counts, and the other instances' status lines. It reads the record the
@@ -421,6 +427,7 @@ var declared = []Capability{
 	WorkItemUnlink,
 	WorkItemReparent,
 	WorkItemAgreementNote,
+	WorkItemFinishedNote,
 	ReadModelRead,
 	LaneReportWrite,
 	StopCauseRecord,

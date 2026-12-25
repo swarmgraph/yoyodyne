@@ -118,6 +118,10 @@ func bundles() []Bundle {
 				// The harness writes the note from her action; she writes no other
 				// part of the item.
 				capability.WorkItemAgreementNote,
+				// Recording that she finished an item carried in her own
+				// conversation, so the Lead Product Manager is handed it to close
+				// (docs/designs/finished-conversation-work.md). It closes nothing.
+				capability.WorkItemFinishedNote,
 				capability.ReportFile,
 				// Recording what became of a report addressed to the architect by
 				// name, so one she has answered leaves her own list without the Lead
@@ -161,6 +165,9 @@ func bundles() []Bundle {
 				// architect and the program manager do for theirs.
 				capability.ReportHandleAddressed,
 				capability.WorkItemMutate,
+				// Recording that she finished an item carried in her own
+				// conversation, as the architect does for hers.
+				capability.WorkItemFinishedNote,
 				capability.RepositoryRead,
 				capability.RepositoryList,
 				capability.ProviderInvoke,

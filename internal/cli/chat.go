@@ -1107,6 +1107,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// Where work of a named epic that moved up to her goes back to the role
 		// that carried it.
 		EpicSendBack: conversationEpicSendBack(parts, role),
+		// Where a role records an item carried in its own conversation as
+		// finished, and the Lead Product Manager sends one back.
+		FollowUps: conversationFollowUps(parts),
 		// The run records those decisions are checked against, so a decision lands
 		// on the item whose work actually stopped: the run a docket entry names is
 		// the run the decision has to be about. They are also what says where a

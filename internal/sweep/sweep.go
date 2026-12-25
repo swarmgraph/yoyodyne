@@ -418,12 +418,18 @@ type Left struct {
 	// its own open child items, and empty otherwise. The harness keeps the word
 	// only for an item with an open child, and then lists the item apart from
 	// the work to take until its last open child closes
-	// (docs/designs/waiting-apart-in-a-pass.md).
+	// (docs/designs/waiting-apart-in-a-pass.md). It is LeftWaitsOnClose where
+	// the role says it finished the item and it waits only for the Lead Product
+	// Manager to close it, and the reason is then why it is finished
+	// (docs/designs/finished-conversation-work.md).
 	WaitsOn string `json:"waits_on,omitempty"`
 }
 
-// LeftWaitsOnChildren is the one value a "left" entry's waits_on may take.
-const LeftWaitsOnChildren = "children"
+// The values a "left" entry's waits_on may take.
+const (
+	LeftWaitsOnChildren = "children"
+	LeftWaitsOnClose    = "close"
+)
 
 // Validate reports every contract violation in the entry at once.
 func (l Left) Validate() error {
@@ -440,8 +446,8 @@ func (l Left) Validate() error {
 	case len(reason) > maxLeftBytes:
 		problems = append(problems, fmt.Errorf("reason is %d bytes, limit is %d", len(reason), maxLeftBytes))
 	}
-	if waits := strings.TrimSpace(l.WaitsOn); waits != "" && waits != LeftWaitsOnChildren {
-		problems = append(problems, fmt.Errorf("waits_on is %q, and the only value it takes is %q", waits, LeftWaitsOnChildren))
+	if waits := strings.TrimSpace(l.WaitsOn); waits != "" && waits != LeftWaitsOnChildren && waits != LeftWaitsOnClose {
+		problems = append(problems, fmt.Errorf("waits_on is %q, and the only values it takes are %q and %q", waits, LeftWaitsOnChildren, LeftWaitsOnClose))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid left item: %w", err)
@@ -462,6 +468,26 @@ func (r Result) LeftReason(item string) (string, bool) {
 func (r Result) LeftWaitingOnChildren(item string) bool {
 	left, found := r.leftEntry(item)
 	return found && strings.TrimSpace(left.WaitsOn) == LeftWaitsOnChildren
+}
+
+// LeftFinished is every item the account's "left" entries say the role
+// finished and waits only for the Lead Product Manager to close, with the
+// reason each gives, in the order the entries name them, read as LeftReason
+// reads the reason.
+func (r Result) LeftFinished() []Left {
+	var finished []Left
+	seen := map[string]bool{}
+	for _, left := range r.Left {
+		item := strings.TrimSpace(left.Item)
+		if seen[item] {
+			continue
+		}
+		seen[item] = true
+		if latest, found := r.leftEntry(item); found && strings.TrimSpace(latest.WaitsOn) == LeftWaitsOnClose {
+			finished = append(finished, latest)
+		}
+	}
+	return finished
 }
 
 func (r Result) leftEntry(item string) (Left, bool) {
@@ -1133,6 +1159,8 @@ func LeftContract() string {
 		`"left":[{"item":"beads-id","reason":"why you did not take it on this pass, in a sentence"}]`,
 		"",
 		`Where you leave an item because it waits only on its own open child items, such as a coordinating item whose pieces are still being built, add "waits_on":"children" to its entry. The harness keeps that only for an item with at least one open child item, and then lists the item apart from your work to take, naming its open children, until the last of them closes; it comes back to your work to take on the next pass after that. Items listed apart need no entry here.`,
+		"",
+		`Where you finished an item carried in your own conversation and only the Lead Product Manager's closing it is left, add "waits_on":"close" to its entry and say in "reason" why it is finished. Only she closes work: the harness writes a note on the item and hands it to her next sweep to close or send back, and lists it apart from your work to take while it waits. It refuses an item not carried in your own conversation, a closed item, and one already recorded finished.`,
 		"",
 		`The harness judges which items you took from the tracker actions you took on them and from this block. Where the first item in the order is not taken, the harness writes a note on that item naming this pass and the time, with your reason or, where you gave none, "no reason given". A person reads that note, so write the reason for them.`,
 		"",
