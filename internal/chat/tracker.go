@@ -325,7 +325,7 @@ const (
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "offset"},
 	actionSurvey:         {"offset", "text"},
-	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding"},
+	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding", "epic_build_piece"},
 	actionAttribute:      {"goal"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
 	actionLabel:          {"add", "remove"},
@@ -635,6 +635,12 @@ type TrackerAction struct {
 	// alone. A reviewer session then judges whether that epic already asks for it,
 	// and it joins only where it does (epicfinding.go).
 	EpicFinding string `json:"epic_finding,omitempty"`
+	// EpicBuildPiece names the one build piece of a member's landed design or
+	// ruling an item the Lead Product Manager admits carries out, while epic mode is
+	// on, and is taken by a creation alone. A reviewer session then judges whether
+	// the epic already asks for it, and it joins only where it does
+	// (epicbuildpiece.go).
+	EpicBuildPiece *EpicBuildPiece `json:"epic_build_piece,omitempty"`
 	// DeliveredBy names the one work item whose own landed change did a member's
 	// work, and is taken by a close and by nothing else. The harness checks that
 	// item's change is on the target branch and records the tie before it closes
@@ -1502,6 +1508,7 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.correctionProblems()...)
 		problems = append(problems, a.epicCheckProblems()...)
 		problems = append(problems, a.epicFindingProblems()...)
+		problems = append(problems, a.epicBuildPieceProblems()...)
 	case actionClose:
 		problems = append(problems, a.deliveredByProblems()...)
 	case actionWithdraw:
@@ -1802,6 +1809,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.EpicFinding) != "" {
 		carried = append(carried, "epic_finding")
+	}
+	if a.EpicBuildPiece != nil {
+		carried = append(carried, "epic_build_piece")
 	}
 	if strings.TrimSpace(a.DeliveredBy) != "" {
 		carried = append(carried, "delivered_by")
@@ -2466,6 +2476,13 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.Failure = refusal
 			return
 		}
+		// So is a build piece of a member's design, and where the document is not
+		// on the target branch or that build piece was admitted already.
+		buildPiece, refusal := s.mayAdmitBuildPiece(ctx, action)
+		if refusal != "" {
+			outcome.Failure = refusal
+			return
+		}
 		// Work created under an item in a named epic is outside that epic, so it is
 		// refused unless it is a piece judged for joining in this same act.
 		if !s.createsJoiningPiece(action) {
@@ -2540,7 +2557,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		// that happened rather than as one that did not: the item is in the queue
 		// either way, and saying otherwise would be worse than saying nothing.
 		s.recordDirectiveOutcome(ctx, outcome, prompting, creation, created)
-		linked := s.linkCorrection(ctx, action, created.ID) + s.linkFinding(action, created)
+		linked := s.linkCorrection(ctx, action, created.ID) + s.linkFinding(action, created) + s.linkBuildPiece(action, created, buildPiece)
 		// A child of work whose change is still on a preserved branch is told where
 		// that change is, whatever the role decomposing believed about where the
 		// substrate is, and the result says whether the child is held for it. The

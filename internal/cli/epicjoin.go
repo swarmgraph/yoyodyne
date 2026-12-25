@@ -115,6 +115,12 @@ func (e epicJoins) joiner(spent func(runstate.Spend)) (epicjoin.Joiner, error) {
 		Judge: func(ctx context.Context, request epicjoin.Request) (backend.RunResult, error) {
 			return e.judge(ctx, request, spent)
 		},
+		// A build piece's judgment is given its document as the commit its
+		// admission recorded holds it, in the repository documents are kept in.
+		Document: func(ctx context.Context, commit, path string) (string, error) {
+			file, err := conversationDocumentLandings(e.parts).AtCommit(ctx, commit, path)
+			return string(file.Content), err
+		},
 		MayStart: e.parts.wouldStart(),
 		Paused:   e.paused,
 		Now:      time.Now,

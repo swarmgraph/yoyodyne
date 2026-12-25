@@ -203,6 +203,10 @@ type Piece struct {
 	// epic was admitted from (finding.go). Its question, where its first judgment
 	// does not let it join, is the one the harness puts to the operator.
 	Finding string `json:"finding,omitempty"`
+	// Build is the build piece of a member's landed design or ruling the Lead
+	// Product Manager admitted this piece to carry out (buildpiece.go). Its From is
+	// that member, and its question, as a finding's, is the operator's.
+	Build *BuildPiece `json:"build,omitempty"`
 }
 
 // Reread is a question about scope that a judgment made once more answers. Judged
@@ -974,6 +978,7 @@ func (e Entry) validate() error {
 		part("piece", p.WorkItemID, beads.ValidIssueID(p.WorkItemID) && p.WorkItemID != e.WorkItemID && p.From != "" && p.Judgment != "" && !p.At.IsZero() &&
 			(p.Outcome == nil || p.Outcome.valid()) && (p.Question == "" || p.asksQuestion()) &&
 			(p.Finding == "" || report.ValidID(p.Finding) && p.From == FromFinding(p.Finding)) &&
+			p.Build.valid() && (p.Build == nil || p.Finding == "" && p.From == p.Build.Member) &&
 			p.Answered.valid() && (p.Answered == nil || p.Question != "") &&
 			!slices.ContainsFunc(p.Earlier, func(earlier EarlierJudgment) bool { return earlier.Judgment == "" || !earlier.Outcome.valid() }) &&
 			!slices.ContainsFunc(p.Seen, func(seen Seen) bool { return seen.Digest == "" || seen.At.IsZero() }) &&

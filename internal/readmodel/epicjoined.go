@@ -10,10 +10,10 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 )
 
-// What joined an epic without the operator, by any of the four acts, and each
-// finding admitted naming it that did not join, which the harness asked him about
-// (docs/designs/epic-mode-design.md, section 5, "A finding admitted while epic
-// mode is on").
+// What joined an epic without the operator, by any of the five acts, and each
+// finding or build piece admitted naming it that did not join, which the harness
+// asked him about (docs/designs/epic-mode-design.md, section 5, "A finding
+// admitted while epic mode is on" and "A build piece a member's design names").
 
 // EpicJoined is one item that joined without the operator: what it came from, by
 // which act, and the reviewer's reason.
@@ -26,11 +26,16 @@ type EpicJoined struct {
 	Title string `json:"title,omitempty"`
 }
 
-// EpicFindingQuestion is a finding admitted naming the epic that did not join, and
-// the question the harness put to the operator about it. Nothing waits on it.
+// EpicFindingQuestion is a finding or a build piece admitted naming the epic that
+// did not join, and the question the harness put to the operator about it.
+// Nothing waits on it.
 type EpicFindingQuestion struct {
 	WorkItemID string `json:"work_item_id"`
-	Report     string `json:"report"`
+	// Report is the report a finding was admitted from; a build piece has none.
+	Report string `json:"report"`
+	// BuildPiece names the build piece, its document and member, for one admitted
+	// to carry out a build piece of a member's design.
+	BuildPiece string `json:"build_piece,omitempty"`
 	Question   string `json:"question"`
 	Why        string `json:"why"`
 	Add        string `json:"add"`
@@ -56,16 +61,22 @@ func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) 
 		if !entry.AsksOperator(piece) || piece.Question == "" || s.done(id) || s.gone(id) || s.inside(id) || epic.TakenOut(id) {
 			continue
 		}
-		findings = append(findings, EpicFindingQuestion{WorkItemID: id, Report: piece.Finding, Question: piece.Question,
-			Why: singleLine(piece.Outcome.FindingWhy(), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID),
-			KeepOut: epicprogress.KeepOutCommand(epic.WorkItemID, id)})
+		question := EpicFindingQuestion{WorkItemID: id, Report: piece.Finding, Question: piece.Question,
+			Why: singleLine(piece.WhyNotJoined(), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID),
+			KeepOut: epicprogress.KeepOutCommand(epic.WorkItemID, id)}
+		if piece.Build != nil {
+			question.BuildPiece = singleLine(piece.Build.Describe(), maxEpicReasonBytes)
+		}
+		findings = append(findings, question)
 	}
 	return joined, findings
 }
 
-// joinedAct says which of the four acts made a joined piece and what it came from.
+// joinedAct says which of the five acts made a joined piece and what it came from.
 func joinedAct(entry epicprogress.Entry, joined epicprogress.Joined, piece epicprogress.Piece) string {
 	switch from := joined.From; {
+	case piece.Build != nil:
+		return fmt.Sprintf("%s, read at commit %s, that the Lead Product Manager admitted", piece.Build.Describe(), shortCommit(piece.Build.Commit))
 	case piece.Finding != "":
 		return "a finding the Lead Product Manager admitted from " + piece.Finding
 	case strings.HasPrefix(from, epicprogress.FromCheck("")):
@@ -89,10 +100,26 @@ func (s EpicStanding) renderJoined(rendered *strings.Builder) {
 	}
 }
 
-// Line is what status says of a finding that did not join.
+// Line is what status says of a finding or a build piece that did not join.
 func (f EpicFindingQuestion) Line() string {
-	return fmt.Sprintf("Asked you in %s: %s, a finding admitted from %s, did not join, because %s. It starts nothing and the epic carries on; `%s` puts it in, and `%s` keeps it out.",
-		f.Question, f.WorkItemID, f.Report, f.Why, f.Add, f.KeepOut)
+	return fmt.Sprintf("Asked you in %s: %s, %s, did not join, because %s. It starts nothing and the epic carries on; `%s` puts it in, and `%s` keeps it out.",
+		f.Question, f.WorkItemID, f.admitted(), f.Why, f.Add, f.KeepOut)
+}
+
+// admitted is what the item was admitted as.
+func (f EpicFindingQuestion) admitted() string {
+	if f.BuildPiece != "" {
+		return "admitted to carry out " + f.BuildPiece
+	}
+	return "a finding admitted from " + f.Report
+}
+
+// foundBy is who found the question.
+func (f EpicFindingQuestion) foundBy() string {
+	if f.BuildPiece != "" {
+		return "the harness, judging a build piece of a member's design the Lead Product Manager admitted"
+	}
+	return "the harness, judging a finding the Lead Product Manager admitted"
 }
 
 // The two answers a finding's question takes, and what each causes.
@@ -125,7 +152,7 @@ func (e *Epics) findingAttention() []Attention {
 						{Answer: "no", Command: keepOut, Causes: findingKeepOutCauses},
 					},
 				},
-				Reason: ownership.OperatorOwnHold, RecordedIn: "report " + finding.Question, FoundBy: "the harness, judging a finding the Lead Product Manager admitted",
+				Reason: ownership.OperatorOwnHold, RecordedIn: "report " + finding.Question, FoundBy: finding.foundBy(),
 				Ends: "adding it to the epic, keeping it out, or its being closed, ends it",
 			}))
 		}
