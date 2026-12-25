@@ -7,28 +7,29 @@ supports:
 covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
-checked_at: 20d6ba39017af286c5b2eed6db84581b98886854
+    - internal/orchestrator/leasewait.go
+checked_at: 56ea04fe92d03c8aeaf56db7c4efe7eb0f7e18de
 built: partly built
 parent: stopped-runs-design
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-25T07:43:47.525552Z
-    reason: The stopped runs design is over its size limit, so its build pieces cannot be rewritten (yoyodyne-cyffj). This moves sections 2 and 3, on what is waited out and the rerun of untouched tests, unchanged into a child design; the parent's revision drops them and links down once this lands.
+    at: 2026-12-25T10:30:46.217934Z
+    reason: 'The Lead Product Manager reported (report-f2d1eb70) that build piece 1 is built. Confirmed at main 56ea04fe: the provider window of thirty minutes is ProviderWindow in internal/recovery/recovery.go, and the fifteen-minute limit on waits while holding the promotion lease is leaseHeldWaitBound in internal/orchestrator/leasewait.go. Both move to Built, piece 1 is dropped, and leasewait.go joins what the design covers.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-25T07:43:47.525552Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6974, for document-6974.1 under the automatic approval policy
+    at: 2026-12-25T10:30:46.217934Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7017, for document-7017.1 under the automatic approval policy
 ---
 # What is waited out, and the rerun of untouched tests
 
 Part of: overview > stopped-runs > stopped-runs-design
 
-This design holds two sections split out of [the stopped runs design](stopped-runs-design.md), which had passed its size limit: which failures the harness waits out instead of stopping a run, and the single rerun of a check failure confined to tests the change does not touch. The text is moved unchanged from that design as it stood at main 20d6ba39, apart from the section numbers. Everything else about a stopped run, from the stop itself to carrying out the development manager's decision, stays in the parent.
+This design holds two sections split out of [the stopped runs design](stopped-runs-design.md), which had passed its size limit: which failures the harness waits out instead of stopping a run, and the single rerun of a check failure confined to tests the change does not touch. The text was moved unchanged from that design as it stood at main 20d6ba39, apart from the section numbers. Everything else about a stopped run, from the stop itself to carrying out the development manager's decision, stays in the parent.
 
 It serves the autonomy goal, and the operator's standing rules that the harness never fails outright on anything that can recover, and that a run is never killed for a flaky network or a sleeping laptop.
 
@@ -37,12 +38,12 @@ It serves the autonomy goal, and the operator's standing rules that the harness 
 Built:
 
 - The waits out of dropped connections, with their closed list of phrases and the recovery series, in `internal/recovery`. A forge outage gives the promotion lease back before it waits, in `internal/orchestrator/forgewait.go`.
+- The provider boundary's window of thirty minutes, `ProviderWindow` in `internal/recovery/recovery.go`.
+- The limit of fifteen minutes on waits taken while holding the promotion lease, in `internal/orchestrator/leasewait.go`. A wait that would pass it is taken with the lease given back, and the run record says so.
 - The two reruns of a check stopped by its time limit, and the single rerun of a failure confined to untouched tests on the same candidate commit.
 
 Not built:
 
-- The provider boundary's window of thirty minutes: the shared window of two hours still applies.
-- The limit of fifteen minutes on waits taken while holding the promotion lease. The fifteen minutes in `internal/runstate/promotion.go` limits only the wait to get the lease.
 - Running failing tests on the base commit after a second failure. The stop cause for tests that also fail on the base exists, but nothing sets it.
 - The count across runs of tests that failed and then passed, and its dashboard entry.
 
@@ -95,10 +96,9 @@ Nothing is hidden. The reviewer's evidence lists every test that failed and then
 
 ## Build pieces not yet built
 
-Each piece carries a test that walks its step from the failure to the checked outcome in a test home. Turning them into work items is the development manager's. Both are expected inside the project's work item range.
+The piece carries a test that walks its step from the failure to the checked outcome in a test home. Turning it into work items is the development manager's. It is expected inside the project's work item range, about 300 to 600 changed lines.
 
-1. **The provider window of thirty minutes,** and **the limit of fifteen minutes while holding the promotion lease,** with the lease given back and the state recorded.
-2. **The base commit run** after a second failure confined to untouched tests, with its warning report; then the count across runs and its dashboard entry; later, the same rule for checks on CI.
+1. **The base commit run** after a second failure confined to untouched tests, with its warning report; then the count across runs and its dashboard entry; later, the same rule for checks on CI.
 
 ## Rejected
 
