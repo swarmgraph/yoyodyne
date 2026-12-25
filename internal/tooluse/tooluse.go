@@ -365,12 +365,17 @@ func callMessage(request backend.RunRequest, result backend.RunResult, call back
 		identity += fmt.Sprintf(", made inside call %s", call.Parent)
 	}
 	consequence := "This is reported only: the invocation carried on and its outcome is unchanged, so somebody has to read its event log to see why the tool was used."
-	if call.Kind == backend.ToolKindExternal {
+	switch {
+	case call.Kind == backend.ToolKindExternal:
 		// Every adapter launches every role with no MCP server or connector, and
 		// the harness's own MCP calls never appear in a provider's stream
 		// (docs/designs/mcp-tools-through-the-harness.md, section 6), so a call
 		// of this kind means an adapter let a server reach the session.
 		consequence = "Every role is launched with no MCP server or connector, so this means one reached the session; the invocation carried on and its outcome is unchanged, and somebody has to find how the server got there."
+	case call.Outcome == backend.ToolDenied:
+		// A refused call did nothing, so the report says so to the end rather
+		// than closing on why the tool "was used".
+		consequence = "The call was refused, so the tool did nothing. This is reported only: the invocation carried on and its outcome is unchanged, so somebody has to read its event log to see why the tool was asked for."
 	}
 	return fmt.Sprintf("%s The %s %s %s (%s) on %s%s, though it was launched with %s. %s",
 		ErrorLabel, speakerWords(request), outcomeWords(call.Outcome), tool, kindWords(call.Kind), invocation, identity, policyWords(result, request), consequence)

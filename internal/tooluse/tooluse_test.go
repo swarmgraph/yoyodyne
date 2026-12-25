@@ -153,6 +153,37 @@ func TestAForbiddenCallIsOneLabelledError(t *testing.T) {
 	if !strings.Contains(executed.Message, `used the "Edit" tool`) {
 		t.Errorf("executed call reported as %q", executed.Message)
 	}
+	if strings.Contains(denied.Message, "was used") || !strings.Contains(denied.Message, "The call was refused, so the tool did nothing.") {
+		t.Errorf("denied call reported as %q, want it said as refused to the end", denied.Message)
+	}
+}
+
+// A developer without sub-agents whose sub-agent call ran, and whose web read
+// inside it was refused, gets two reports: the sub-agent call said as used, and
+// the web read said as refused, made inside that call, and nowhere as used.
+func TestARefusedCallInsideASubagentCallIsSaidAsRefused(t *testing.T) {
+	t.Parallel()
+	reports := &pile{}
+	request := backend.RunRequest{RunID: "run-1", Role: domain.RoleDeveloper}
+	inner := call("call-fetch", "WebFetch", backend.ToolKindWeb, backend.ToolDenied)
+	inner.Parent = "call-agent"
+	result := read(backend.ToolPolicyDeveloper, call("call-agent", "Agent", backend.ToolKindAgent, backend.ToolExecuted), inner)
+	watch(reports).ObserveToolUse(runAttribution(), request, result)
+	if len(reports.reports) != 2 {
+		t.Fatalf("filed %d reports, want one for each call", len(reports.reports))
+	}
+	agent, fetch := reports.reports[0].Message, reports.reports[1].Message
+	if !strings.Contains(agent, `used the "Agent" tool`) || !strings.Contains(agent, "why the tool was used") {
+		t.Errorf("sub-agent call reported as %q, want it said as used", agent)
+	}
+	for _, want := range []string{`tried to use, and was refused, the "WebFetch" tool`, "made inside call call-agent", "The call was refused, so the tool did nothing.", "why the tool was asked for"} {
+		if !strings.Contains(fetch, want) {
+			t.Errorf("refused call reported as %q, want it to say %q", fetch, want)
+		}
+	}
+	if strings.Contains(fetch, "was used") || strings.Contains(fetch, " used the") {
+		t.Errorf("refused call reported as %q, which says the tool was used", fetch)
+	}
 }
 
 // The same call observed again -- a replayed stream, a resumed read of the
