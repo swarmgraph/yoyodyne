@@ -45,12 +45,13 @@ The design it builds is [management and supervision](../designs/management-and-s
 
 Each product has one supervisor: one long-running process, started by `yoyo start`. It starts every part of the product that the configuration's services section turns on, keeps each one running, and stops restarting one that keeps failing. The parts it starts are the Slack process, the dashboard and the scheduler. Each is a process of its own that records that it is running and holds a lease. The supervisor also runs the tracker's server where the project uses one.
 
-Beyond starting and stopping, it does four things.
+Beyond starting and stopping, it does five things.
 
 - **It moves the parts onto a new build.** It watches the binary the parts are started from. When that file is replaced, it moves each part onto the new build, then re-executes itself into the new build. `yoyo update` says how far that move has got, from the supervisor's record; it records and stops nothing, because the move needs no asking.
 - **It rebuilds the binary.** In a harness developing itself, the binary is built from the checkout it develops. It is built again when main lands a change under `cmd`, `internal`, `go.mod` or `go.sum`. A change that touches only documents builds nothing.
 - **It runs the maintenance pass.** This is a pass the supervisor takes itself, by default every ten minutes. Each pass is written down with every step it took and every step it skipped, and why.
 - **It notices when the harness has gone quiet.** The stall reading is taken by plain code reading the records, which keeps running whatever else stops.
+- **It writes the bd script.** Before any part of the product starts, it writes a small script named `bd` into `tools/path` in the state directory, and it looks again every five minutes, writing it again where it differs (`internal/cli/bdscript.go`, `internal/hookbd`). Every process the harness launches has that folder first on its search path, so bd's own Git hooks do nothing in the managed repository and every other bd call reaches the real bd. `yoyo doctor` reports a missing or wrong script under `bd-script`.
 
 `yoyo doctor` belongs to this part too. It answers whether work can run on this machine and, where it cannot, gives a command that puts it right. Also here are the machine home, where the harness keeps what it keeps on this machine, and the launch agent that starts the supervisor with the machine on macOS.
 
