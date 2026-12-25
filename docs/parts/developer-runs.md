@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/orchestrator
     - internal/execution
-checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
+checked_at: 8015b14b618bc4b5f0ccb779dae31e3b5c1f0501
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:45:08.373064Z
-    reason: 'yoyodyne-fq4h: twenty-one documents name the developer runs part as their parent, and its ''What it connects to'' section linked to none of them. The five existing points stay word for word; one new point lists the designs, decision records and guides filed under the part, checked against main at 61a93cbe36a0. The covers list is sent again unchanged.'
+    at: 2026-12-25T05:39:32.401303Z
+    reason: 'Rule 6 now says what the reviewer-copy size change (yoyodyne-ifd.429.295) built, read at main 8015b14b: the whole copy is measured before checks, a copy too large for reasons outside the change goes to the development manager at once with no repair attempt spent, and document runs and merge-queue candidates are measured too. This matches the review-size-limits decision revision waiting in the merge queue. Every other rule is unchanged word for word.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T08:17:02.268443Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5854, for document-5854.1 under the automatic approval policy
+    at: 2026-12-25T05:39:32.401303Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6942, for document-6942.1 under the automatic approval policy
 ---
 # Developer runs
 
@@ -40,7 +40,7 @@ A developer run takes one work item from claim to closure. It claims the item, c
 3. Every developer run records a slot. A run started without one takes the first free slot in the order slot assignment gives. A run taken up again while another run holds its slot is moved to a free slot, unless it is tied to that slot's pair of accounts, in which case it waits for the slot. (code map)
 4. Taking up a waiting run is limited to ten minutes by default; past that, taking it up ends with the run's work kept. A refusal before the run is under way puts its wait back and gives its slot back at once. (code map)
 5. A record of checks passing is bound to the fingerprint of the change's content. Landing compares the fingerprint again and refuses evidence from checks that were told less than the whole project. (code map)
-6. A path refusal, missing verification by the developer, or a failing check goes back to the developer with a matching prompt while the repair budget lasts. A change too large for review goes back once; a second time, or with the budget spent, ends the run. (code map)
+6. A path refusal, missing verification by the developer, or a failing check goes back to the developer with a matching prompt while the repair budget lasts. Before any check runs, the size check builds the reviewer's whole copy with the code that builds it for the review and measures it, keeping 64 KiB for check results and holding the lists that describe the change to 32 KiB together. A change too large for review goes back once; a second time, or with the budget spent, ends the run. A copy too large because of what does not come from the change ends the run at once and goes to the development manager with the sizes, spending no repair attempt. A run publishing a document is measured the same way, and the merge queue measures a candidate before its checks and hands one too large back. (code map; `internal/review/copysize.go` read at 8015b14b)
 7. A change is never landed when the developer's session and the reviewer's session are not distinct. (code map)
 8. Before a missing checkout is restored from its branch, the run's record is saved with its passed checks, its landing and any approving review cleared, so that a process dying part way can never reuse old checks. A restored checkout counts as restored only once it is registered, on the recorded branch, and holds no uncommitted changes. (code)
 9. A claim spent on running an item again goes back only where the development manager decided so, or where the harness can prove the fresh run bought nothing. It is never given back while the fresh run may still be going, or once the item has been run again since by another run. Giving a claim back starts nothing; the next pull fires the run again under every condition such a run already meets. (code)
