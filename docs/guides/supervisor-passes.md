@@ -56,7 +56,7 @@ services:
       max_hold: 15s        # the longest one cleanup holds the store; 20s at most
 ```
 
-Each pass takes eighteen steps, in this order, and each is recorded:
+Each pass takes nineteen steps, in this order, and each is recorded:
 
 - **provider** — whether the provider is answering, read from the product's
   [outage record](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach). While it stands,
@@ -181,6 +181,9 @@ Each pass takes eighteen steps, in this order, and each is recorded:
   under `execution.disk_low_free_gib`, with that disk's local Time Machine
   snapshots where the machine has `tmutil`
   ([the design](../designs/low-disk-space.md)).
+- **`launch-agent`** — the product's login launch agent written again where
+  it is missing or stale, never loaded, and recorded in `launch-agent.json`
+  ([starting and stopping](starting-and-stopping.md)).
 - **cleanup** — the work tracker's store in the primary checkout
   cleaned up with `bd gc --skip-decay`, which bd never does on its own. Every
   tracker call opens the whole store, so one nobody cleans up makes every call

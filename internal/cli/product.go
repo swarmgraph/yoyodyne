@@ -912,6 +912,42 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 	}
 	pass.Disk = disk
 	pass.DiskFolders = diskFolders(worktreeRootIn(p.resolved, p.stateRoot), p.stateRoot)
+	// The product's login launch agent, kept written as `yoyo setup` would
+	// write it (docs/designs/launch-agent-kept-by-the-supervisor.md). The agent
+	// is nil off macOS, and the step then says nothing starts at login there.
+	agentRecords, err := runstate.NewLaunchAgentStore(p.stateRoot, productID)
+	if err != nil {
+		return nil, nil, err
+	}
+	agentLog := ""
+	if p.store != nil {
+		logRoot, logPath := p.store.SupervisorLog()
+		agentLog = filepath.Join(logRoot, filepath.FromSlash(logPath))
+	}
+	label := launchd.Label(productID)
+	if p.agent != nil {
+		label = p.agent.Label
+	}
+	keeper := &maintain.LaunchAgent{
+		Agent: p.agent,
+		Wanted: launchd.Spec{
+			Label:            label,
+			Program:          p.program,
+			Args:             []string{"start", "--foreground", "--config", p.resolved.Path},
+			WorkingDirectory: config.ProjectDirectory(p.resolved.Path),
+			Log:              agentLog,
+			Environment:      launchd.Environment(p.environ),
+		},
+		Config:     p.resolved.Path,
+		GOOS:       p.goos,
+		ServicesOn: len(p.resolved.Config.Services.EnabledServices()) > 0,
+		Records:    agentRecords,
+	}
+	// A product a test assembled on macOS carries no agent, and its pass keeps
+	// none rather than reporting a home it cannot resolve.
+	if p.agent != nil || p.goos != "darwin" {
+		pass.LaunchAgent = keeper
+	}
 	// Assigned only where there is one: an interface holding a nil pointer is
 	// not nil, and the pass reads a nil rebuilder as the reason above.
 	if rebuilder != nil {
