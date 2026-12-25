@@ -1330,14 +1330,7 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	var notCaught string
 	if !h.handedBack(state, marker) {
 		var caught bool
-		if handback.Conflict == nil && handback.BasePassed {
-			// A check that failed only on the target with the change merged onto
-			// it gets the run's one attempt to catch up too
-			// (mergequeuecheckcatchup.go).
-			caught, notCaught, err = h.catchUpFailedCheck(ctx, entry, handback, state, marker)
-		} else {
-			caught, notCaught, err = h.catchUp(ctx, entry, handback, state, marker)
-		}
+		caught, notCaught, err = h.catchUp(ctx, entry, handback, state, marker)
 		if caught || err != nil {
 			return err
 		}

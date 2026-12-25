@@ -2705,16 +2705,12 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// before: a move cut off because the session restarted is that restart, and
 	// leaves the run in flight at this step with its attempt as it was, for the
 	// session that comes back to move it again (pauseForRedeploy).
-	if state.Phase == runstate.PhaseDeveloping && run.state.ReplayConflict != nil && !run.state.ReplayConflict.Moved {
-		if err := run.moveOntoTargetForRepair(ctx); err != nil && !errors.Is(err, gitworktree.ErrNoChanges) {
-			return run.stop(ctx, err)
-		}
-		state = run.state
-	}
 	// A run the merge queue put back because a check failed only with the
 	// change merged onto its target is moved onto that target before its
 	// attempt, for the same reason, and once (mergequeuecheckcatchup.go).
-	if state.Phase == runstate.PhaseDeveloping && run.state.MakingQueueCheckCatchUp() && !run.state.QueueCheckCatchUp.Moved {
+	conflictOwed := run.state.ReplayConflict != nil && !run.state.ReplayConflict.Moved
+	checkCatchUpOwed := run.state.MakingQueueCheckCatchUp() && !run.state.QueueCheckCatchUp.Moved
+	if state.Phase == runstate.PhaseDeveloping && (conflictOwed || checkCatchUpOwed) {
 		if err := run.moveOntoTargetForRepair(ctx); err != nil && !errors.Is(err, gitworktree.ErrNoChanges) {
 			return run.stop(ctx, err)
 		}

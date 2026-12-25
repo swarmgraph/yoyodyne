@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 // QueueCheckCatchUp is the one attempt a run gets to bring its approved change
@@ -98,10 +100,7 @@ func BoundQueueCheckCatchUpTests(tests []string) []string {
 		if len(kept) == MaxRecordedFailingChecks*8 {
 			break
 		}
-		if len(test) > maxQueueCheckCatchUpTestBytes {
-			test = test[:maxQueueCheckCatchUpTestBytes]
-		}
-		kept = append(kept, test)
+		kept = append(kept, oneline.Bound(test, maxQueueCheckCatchUpTestBytes))
 	}
 	return kept
 }
