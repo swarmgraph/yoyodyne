@@ -2698,9 +2698,13 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// worktree back on the recorded change before it moves it, so a worktree
 	// holding none of the change has nothing to move, and is left to the handback
 	// check below, which stops it as a missing change.
+	// A move that fails ends through stop, like the developer attempt it comes
+	// before: a move cut off because the session restarted is that restart, and
+	// leaves the run in flight at this step with its attempt as it was, for the
+	// session that comes back to move it again (pauseForRedeploy).
 	if state.Phase == runstate.PhaseDeveloping && run.state.ReplayConflict != nil && !run.state.ReplayConflict.Moved {
 		if err := run.moveOntoTargetForRepair(ctx); err != nil && !errors.Is(err, gitworktree.ErrNoChanges) {
-			return run.fail(err, failureStatus(ctx, err))
+			return run.stop(ctx, err)
 		}
 		state = run.state
 	}
