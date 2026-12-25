@@ -62,14 +62,14 @@ func (m *Manager) CompareResolution(ctx context.Context, target, approvedHead, r
 	case ancestor.ExitCode == 1:
 		return ResolutionComparison{}, fmt.Errorf("the resolved head %s is not built on %s", resolvedHead, target)
 	case ancestor.Status != execution.ProcessSucceeded:
-		return ResolutionComparison{}, fmt.Errorf("ask whether %s is built on %s: exit code %d: %s", resolvedHead, target, ancestor.ExitCode, strings.TrimSpace(ancestor.Stderr))
+		return ResolutionComparison{}, fmt.Errorf("ask whether %s is built on %s: %s", resolvedHead, target, execution.DescribeEnding(ancestor, nil, strings.TrimSpace(ancestor.Stderr)))
 	}
 	merged, err := m.run(ctx, "-C", m.repositoryRoot, "merge-tree", "--write-tree", "--no-messages", "-z", target, approvedHead)
 	if err != nil {
 		return ResolutionComparison{}, err
 	}
 	if merged.ExitCode != 0 && merged.ExitCode != 1 {
-		return ResolutionComparison{}, fmt.Errorf("merge %s onto %s in memory failed with exit code %d: %s", approvedHead, target, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+		return ResolutionComparison{}, fmt.Errorf("merge %s onto %s in memory %s", approvedHead, target, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 	}
 	tree, rest, _ := strings.Cut(merged.Stdout, "\x00")
 	tree = strings.TrimSpace(tree)
@@ -85,7 +85,7 @@ func (m *Manager) CompareResolution(ctx context.Context, target, approvedHead, r
 		return ResolutionComparison{}, err
 	}
 	if differing.Status != execution.ProcessSucceeded {
-		return ResolutionComparison{}, fmt.Errorf("compare %s with Git's merge: exit code %d: %s", resolvedHead, differing.ExitCode, strings.TrimSpace(differing.Stderr))
+		return ResolutionComparison{}, fmt.Errorf("compare %s with Git's merge: %s", resolvedHead, execution.DescribeEnding(differing, nil, strings.TrimSpace(differing.Stderr)))
 	}
 	// Each path is ended by a NUL; the output's own last line ending is not one.
 	for _, path := range strings.Split(strings.TrimSuffix(differing.Stdout, "\n"), "\x00") {
@@ -102,7 +102,7 @@ func (m *Manager) CompareResolution(ctx context.Context, target, approvedHead, r
 		return ResolutionComparison{}, err
 	}
 	if resolved.Status != execution.ProcessSucceeded {
-		return ResolutionComparison{}, fmt.Errorf("show how the conflicts were resolved: exit code %d: %s", resolved.ExitCode, strings.TrimSpace(resolved.Stderr))
+		return ResolutionComparison{}, fmt.Errorf("show how the conflicts were resolved: %s", execution.DescribeEnding(resolved, nil, strings.TrimSpace(resolved.Stderr)))
 	}
 	comparison.Resolutions = resolved.Stdout
 	if len(comparison.Resolutions) > maxResolutionDiffBytes {

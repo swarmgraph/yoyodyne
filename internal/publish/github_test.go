@@ -713,7 +713,7 @@ func TestGitHubAvailabilityTellsAnAnswerAboutTheLoginFromAFailureToAsk(t *testin
 		},
 		"a failure that printed nothing": {
 			status:     execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1},
-			unanswered: "it printed nothing",
+			unanswered: "failed with exit code 1, and printed nothing",
 		},
 		"a command that could not be run": {
 			runErr:     errors.New("context deadline exceeded"),

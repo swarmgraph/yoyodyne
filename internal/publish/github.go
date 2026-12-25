@@ -406,8 +406,8 @@ func (g GitHub) Availability(ctx context.Context) (Availability, error) {
 		availability.NotLoggedIn = said
 		return availability, nil
 	}
-	return availability, fmt.Errorf("%w: `gh auth status` ended with exit code %d without saying the tool is not logged in: %s",
-		ErrLoginUnanswered, status.ExitCode, nonEmptyWords(said))
+	return availability, fmt.Errorf("%w: `gh auth status` %s, without saying the tool is not logged in",
+		ErrLoginUnanswered, execution.DescribeEnding(status, nil, said))
 }
 
 // authStatusArgs asks gh about the login for the host the configured remote
@@ -460,13 +460,6 @@ func notLoggedIn(said string) bool {
 		(strings.Contains(lowered, "token") && strings.Contains(lowered, "is invalid"))
 }
 
-func nonEmptyWords(said string) string {
-	if said == "" {
-		return "it printed nothing"
-	}
-	return said
-}
-
 // Ensure returns the pull request for a published branch, opening one if the
 // branch does not have it yet. It is called after every developer attempt, so
 // it has to be idempotent: a repair attempt updates the pull request its first
@@ -515,7 +508,7 @@ func (g GitHub) open(ctx context.Context, request Request, draft bool) (PullRequ
 		return PullRequest{}, fmt.Errorf("open pull request for %s: %w", request.Head, err)
 	}
 	if created.Status != execution.ProcessSucceeded {
-		return PullRequest{}, fmt.Errorf("open pull request for %s failed with exit code %d: %s", request.Head, created.ExitCode, g.redact(strings.TrimSpace(created.Stderr)))
+		return PullRequest{}, fmt.Errorf("open pull request for %s %s", request.Head, execution.DescribeEnding(created, nil, g.redact(strings.TrimSpace(created.Stderr))))
 	}
 	opened, found, err := g.find(ctx, request.Head)
 	if err != nil {
@@ -575,8 +568,8 @@ func (g GitHub) Close(ctx context.Context, request CloseRequest) (Closure, error
 		return closure, fmt.Errorf("comment on pull request %d before closing it: %w", request.Number, err)
 	}
 	if commented.Status != execution.ProcessSucceeded {
-		return closure, fmt.Errorf("comment on pull request %d before closing it failed with exit code %d: %s",
-			request.Number, commented.ExitCode, g.redact(strings.TrimSpace(commented.Stderr)))
+		return closure, fmt.Errorf("comment on pull request %d before closing it %s",
+			request.Number, execution.DescribeEnding(commented, nil, g.redact(strings.TrimSpace(commented.Stderr))))
 	}
 	if id, err := strconv.ParseInt(strings.TrimSpace(commented.Stdout), 10, 64); err == nil && id > 0 {
 		closure.CommentID = id
@@ -586,8 +579,8 @@ func (g GitHub) Close(ctx context.Context, request CloseRequest) (Closure, error
 		return closure, fmt.Errorf("close pull request %d: %w", request.Number, err)
 	}
 	if closed.Status != execution.ProcessSucceeded {
-		return closure, fmt.Errorf("close pull request %d failed with exit code %d: %s",
-			request.Number, closed.ExitCode, g.redact(strings.TrimSpace(closed.Stderr)))
+		return closure, fmt.Errorf("close pull request %d %s",
+			request.Number, execution.DescribeEnding(closed, nil, g.redact(strings.TrimSpace(closed.Stderr))))
 	}
 	closure.Closed = true
 	closure.State = "CLOSED"
@@ -806,8 +799,8 @@ func (g GitHub) MergeState(ctx context.Context, number int) (string, error) {
 		return "", fmt.Errorf("ask the forge for the merge state of pull request %d: %w", number, err)
 	}
 	if viewed.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("ask the forge for the merge state of pull request %d: exit code %d: %s",
-			number, viewed.ExitCode, g.redact(strings.TrimSpace(viewed.Stderr)))
+		return "", fmt.Errorf("ask the forge for the merge state of pull request %d: %s",
+			number, execution.DescribeEnding(viewed, nil, g.redact(strings.TrimSpace(viewed.Stderr))))
 	}
 	var reported struct {
 		MergeStateStatus string `json:"mergeStateStatus"`
@@ -1017,7 +1010,7 @@ func (g GitHub) ListOpen(ctx context.Context) ([]PullRequest, error) {
 		return nil, fmt.Errorf("list open pull requests: %w", err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list open pull requests failed with exit code %d: %s", result.ExitCode, g.redact(strings.TrimSpace(result.Stderr)))
+		return nil, fmt.Errorf("list open pull requests %s", execution.DescribeEnding(result, nil, g.redact(strings.TrimSpace(result.Stderr))))
 	}
 	var reported []struct {
 		Number      int    `json:"number"`
@@ -1092,7 +1085,7 @@ func (g GitHub) Contains(ctx context.Context, base, commit string) (bool, error)
 		return false, fmt.Errorf("compare %s with %s: %w", base, commit, err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return false, fmt.Errorf("compare %s with %s failed with exit code %d: %s", base, commit, result.ExitCode, g.redact(strings.TrimSpace(result.Stderr)))
+		return false, fmt.Errorf("compare %s with %s %s", base, commit, execution.DescribeEnding(result, nil, g.redact(strings.TrimSpace(result.Stderr))))
 	}
 	var compared struct {
 		AheadBy *int `json:"ahead_by"`
@@ -1146,8 +1139,8 @@ func (g GitHub) Protection(ctx context.Context, branch string) (BranchProtection
 		return BranchProtection{}, fmt.Errorf("ask the forge whether %s is protected: %w", branch, err)
 	}
 	if branchInfo.Status != execution.ProcessSucceeded {
-		return BranchProtection{}, fmt.Errorf("ask the forge whether %s is protected: exit code %d: %s",
-			branch, branchInfo.ExitCode, g.redact(firstLine(strings.TrimSpace(branchInfo.Stderr+"\n"+branchInfo.Stdout))))
+		return BranchProtection{}, fmt.Errorf("ask the forge whether %s is protected: %s",
+			branch, execution.DescribeEnding(branchInfo, nil, g.redact(firstLine(strings.TrimSpace(branchInfo.Stderr+"\n"+branchInfo.Stdout)))))
 	}
 	var reported struct {
 		Protected *bool `json:"protected"`
@@ -1166,8 +1159,8 @@ func (g GitHub) Protection(ctx context.Context, branch string) (BranchProtection
 		return BranchProtection{}, fmt.Errorf("ask the forge which rulesets apply to %s: %w", branch, err)
 	}
 	if rules.Status != execution.ProcessSucceeded {
-		return BranchProtection{}, fmt.Errorf("ask the forge which rulesets apply to %s: exit code %d: %s",
-			branch, rules.ExitCode, g.redact(firstLine(strings.TrimSpace(rules.Stderr))))
+		return BranchProtection{}, fmt.Errorf("ask the forge which rulesets apply to %s: %s",
+			branch, execution.DescribeEnding(rules, nil, g.redact(firstLine(strings.TrimSpace(rules.Stderr)))))
 	}
 	var applied []struct {
 		Type string `json:"type"`
@@ -1196,7 +1189,7 @@ func (g GitHub) Account(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("read the forge account: %w", err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("read the forge account: exit code %d: %s", result.ExitCode, g.redact(firstLine(strings.TrimSpace(result.Stderr))))
+		return "", fmt.Errorf("read the forge account: %s", execution.DescribeEnding(result, nil, g.redact(firstLine(strings.TrimSpace(result.Stderr)))))
 	}
 	login := strings.TrimSpace(result.Stdout)
 	if login == "" || strings.ContainsAny(login, " \t\r\n") {
@@ -1265,7 +1258,7 @@ func (g GitHub) find(ctx context.Context, head string) (PullRequest, bool, error
 		return PullRequest{}, false, fmt.Errorf("list pull requests for %s: %w", head, err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		failure := fmt.Errorf("list pull requests for %s failed with exit code %d: %s", head, result.ExitCode, g.redact(strings.TrimSpace(result.Stderr)))
+		failure := fmt.Errorf("list pull requests for %s %s", head, execution.DescribeEnding(result, nil, g.redact(strings.TrimSpace(result.Stderr))))
 		if accessRefused(result.Stderr) {
 			failure = fmt.Errorf("%w: %w", failure, ErrForgeAccessRefused)
 		}
@@ -1497,7 +1490,7 @@ func (g GitHub) remoteURL(ctx context.Context, remote string) (string, error) {
 		return "", fmt.Errorf("resolve remote %s: %w", remote, err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("resolve remote %s failed with exit code %d: %s", remote, result.ExitCode, g.redact(strings.TrimSpace(result.Stderr)))
+		return "", fmt.Errorf("resolve remote %s %s", remote, execution.DescribeEnding(result, nil, g.redact(strings.TrimSpace(result.Stderr))))
 	}
 	url := strings.TrimSpace(result.Stdout)
 	if url == "" {

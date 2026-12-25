@@ -74,7 +74,7 @@ func (m *Manager) dirtyPaths(ctx context.Context, path string) ([]dirtyPath, err
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("inspect Git status failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("inspect Git status %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var paths []dirtyPath
 	fields := strings.Split(result.Stdout, "\x00")
@@ -147,14 +147,14 @@ func (m *Manager) unmergedCommits(ctx context.Context, commit, target string) ([
 		return nil, nil
 	}
 	if contained.ExitCode != 1 {
-		return nil, fmt.Errorf("compare %s with %s failed with exit code %d: %s", commit, target, contained.ExitCode, strings.TrimSpace(contained.Stderr))
+		return nil, fmt.Errorf("compare %s with %s %s", commit, target, execution.DescribeEnding(contained, nil, strings.TrimSpace(contained.Stderr)))
 	}
 	cherry, err := m.run(ctx, "-C", m.repositoryRoot, "cherry", "-v", "refs/heads/"+target, commit)
 	if err != nil {
 		return nil, err
 	}
 	if cherry.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("compare %s with %s by patch failed with exit code %d: %s", commit, target, cherry.ExitCode, strings.TrimSpace(cherry.Stderr))
+		return nil, fmt.Errorf("compare %s with %s by patch %s", commit, target, execution.DescribeEnding(cherry, nil, strings.TrimSpace(cherry.Stderr)))
 	}
 	var unmerged []string
 	for _, line := range strings.Split(cherry.Stdout, "\n") {

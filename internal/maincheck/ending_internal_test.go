@@ -49,7 +49,7 @@ func TestACheckThatNamedNoFailingTestSaysWhatStoppedIt(t *testing.T) {
 		},
 		"exited by itself": {
 			checks.Result{Process: process(execution.ProcessFailed, 2, time.Minute)},
-			"it ended failed with exit code 2 and named no failing test",
+			"it failed with exit code 2 and named no failing test",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

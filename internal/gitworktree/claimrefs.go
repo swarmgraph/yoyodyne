@@ -92,7 +92,7 @@ func (m *Manager) FetchClaims(ctx context.Context) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("fetch the claims from %s failed with exit code %d: %s", m.remote, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("fetch the claims from %s %s", m.remote, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return nil
 }
@@ -118,7 +118,7 @@ func (m *Manager) FetchedClaim(ctx context.Context, workItemID string) (ClaimRea
 		return ClaimReading{}, err
 	}
 	if message.Status != execution.ProcessSucceeded {
-		return ClaimReading{}, fmt.Errorf("read the claim on %s failed with exit code %d: %s", workItemID, message.ExitCode, strings.TrimSpace(message.Stderr))
+		return ClaimReading{}, fmt.Errorf("read the claim on %s %s", workItemID, execution.DescribeEnding(message, nil, strings.TrimSpace(message.Stderr)))
 	}
 	stamp, record, _ := strings.Cut(message.Stdout, "\n")
 	reading := ClaimReading{Exists: true, Commit: commit, Record: strings.TrimSpace(record)}
@@ -193,7 +193,7 @@ func (m *Manager) claimCommit(ctx context.Context, record, parent string, now ti
 		return "", err
 	}
 	if tree.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("write the empty tree failed with exit code %d: %s", tree.ExitCode, strings.TrimSpace(tree.Stderr))
+		return "", fmt.Errorf("write the empty tree %s", execution.DescribeEnding(tree, nil, strings.TrimSpace(tree.Stderr)))
 	}
 	args := []string{"-C", m.repositoryRoot, "commit-tree", "--no-gpg-sign", strings.TrimSpace(tree.Stdout)}
 	if parent != "" {
@@ -210,7 +210,7 @@ func (m *Manager) claimCommit(ctx context.Context, record, parent string, now ti
 		return "", err
 	}
 	if made.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("write the claim commit failed with exit code %d: %s", made.ExitCode, strings.TrimSpace(made.Stderr))
+		return "", fmt.Errorf("write the claim commit %s", execution.DescribeEnding(made, nil, strings.TrimSpace(made.Stderr)))
 	}
 	commit := strings.TrimSpace(made.Stdout)
 	if !commitPattern.MatchString(commit) {
@@ -318,7 +318,7 @@ func (m *Manager) pushLeasedOnce(ctx context.Context, target leasedPush, ref, co
 	}
 	line, found := porcelainRefLine(result.Stdout, ref)
 	if !found || !strings.HasPrefix(line, "!") {
-		return "", fmt.Errorf("push %s to %s failed with exit code %d: %s", ref, target.url, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("push %s to %s %s", ref, target.url, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	if strings.Contains(line, "stale info") {
 		return "", fmt.Errorf("%w: %s on %s", target.lease, ref, target.url)
@@ -343,7 +343,7 @@ func (m *Manager) remoteRefAt(ctx context.Context, git []string, url, ref string
 	case result.ExitCode == 2:
 		return "", nil
 	case result.Status != execution.ProcessSucceeded:
-		return "", fmt.Errorf("read %s on %s failed with exit code %d: %s", ref, url, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("read %s on %s %s", ref, url, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	for _, line := range strings.Split(result.Stdout, "\n") {
 		fields := strings.Fields(line)

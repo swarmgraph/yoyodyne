@@ -60,9 +60,9 @@ func accessRefused(stderr string) bool {
 func (g GitHub) forgeFailure(what string, result execution.ProcessResult) error {
 	stderr := g.redact(firstLine(strings.TrimSpace(result.Stderr)))
 	if accessRefused(result.Stderr) {
-		return fmt.Errorf("%s: exit code %d: %s: %w", what, result.ExitCode, stderr, ErrForgeAccessRefused)
+		return fmt.Errorf("%s: %s: %w", what, execution.DescribeEnding(result, nil, stderr), ErrForgeAccessRefused)
 	}
-	return fmt.Errorf("%s: exit code %d: %s", what, result.ExitCode, stderr)
+	return fmt.Errorf("%s: %s", what, execution.DescribeEnding(result, nil, stderr))
 }
 
 // Annotation is one annotation the forge made on a check run: where, how
@@ -152,8 +152,8 @@ func (g GitHub) Checks(ctx context.Context, number int, base string) (CheckReadi
 		return CheckReading{}, fmt.Errorf("ask the forge about the head of pull request %d: %w", number, err)
 	}
 	if viewed.Status != execution.ProcessSucceeded {
-		return CheckReading{}, fmt.Errorf("ask the forge about the head of pull request %d: exit code %d: %s",
-			number, viewed.ExitCode, g.redact(strings.TrimSpace(viewed.Stderr)))
+		return CheckReading{}, fmt.Errorf("ask the forge about the head of pull request %d: %s",
+			number, execution.DescribeEnding(viewed, nil, g.redact(strings.TrimSpace(viewed.Stderr))))
 	}
 	var request struct {
 		HeadRefOid string `json:"headRefOid"`
@@ -190,8 +190,8 @@ func (g GitHub) Checks(ctx context.Context, number int, base string) (CheckReadi
 		return CheckReading{}, fmt.Errorf("compare %s with %s: %w", head, base, err)
 	}
 	if compared.Status != execution.ProcessSucceeded {
-		return CheckReading{}, fmt.Errorf("compare %s with %s: exit code %d: %s",
-			head, base, compared.ExitCode, g.redact(firstLine(strings.TrimSpace(compared.Stderr))))
+		return CheckReading{}, fmt.Errorf("compare %s with %s: %s",
+			head, base, execution.DescribeEnding(compared, nil, g.redact(firstLine(strings.TrimSpace(compared.Stderr)))))
 	}
 	if compared.OutputTruncation != "" {
 		return CheckReading{}, fmt.Errorf("the comparison of %s with %s was cut and is not read: %s", head, base, compared.OutputTruncation)
@@ -250,8 +250,8 @@ func (g GitHub) checkRuns(ctx context.Context, commit string) (failing []FailedC
 		return nil, nil, 0, fmt.Errorf("ask the forge for the checks on %s: %w", commit, err)
 	}
 	if runs.Status != execution.ProcessSucceeded {
-		return nil, nil, 0, fmt.Errorf("ask the forge for the checks on %s: exit code %d: %s",
-			commit, runs.ExitCode, g.redact(firstLine(strings.TrimSpace(runs.Stderr))))
+		return nil, nil, 0, fmt.Errorf("ask the forge for the checks on %s: %s",
+			commit, execution.DescribeEnding(runs, nil, g.redact(firstLine(strings.TrimSpace(runs.Stderr)))))
 	}
 	var reported struct {
 		CheckRuns []struct {
@@ -314,8 +314,8 @@ func (g GitHub) BranchChecks(ctx context.Context, branch string) (BranchCheckRea
 		return BranchCheckReading{}, fmt.Errorf("ask the forge for the checks on %s: %w", branch, err)
 	}
 	if runs.Status != execution.ProcessSucceeded {
-		return BranchCheckReading{}, fmt.Errorf("ask the forge for the checks on %s: exit code %d: %s",
-			branch, runs.ExitCode, g.redact(firstLine(strings.TrimSpace(runs.Stderr))))
+		return BranchCheckReading{}, fmt.Errorf("ask the forge for the checks on %s: %s",
+			branch, execution.DescribeEnding(runs, nil, g.redact(firstLine(strings.TrimSpace(runs.Stderr)))))
 	}
 	var reported struct {
 		CheckRuns []struct {
@@ -354,7 +354,7 @@ func (g GitHub) annotations(ctx context.Context, checkRun int64) ([]string, []An
 		return nil, nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, nil, fmt.Errorf("exit code %d: %s", result.ExitCode, g.redact(firstLine(strings.TrimSpace(result.Stderr))))
+		return nil, nil, fmt.Errorf("read the annotations %s", execution.DescribeEnding(result, nil, g.redact(firstLine(strings.TrimSpace(result.Stderr)))))
 	}
 	var reported []struct {
 		Path      string `json:"path"`

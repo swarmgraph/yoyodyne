@@ -243,7 +243,7 @@ func (p OSServerProbe) Reach(ctx context.Context, address string) SandboxReach {
 	reach.Tried = true
 	reach.Reached = sandboxed.Status == execution.ProcessSucceeded
 	if !reach.Reached {
-		reach.Said = oneline.Fold(firstNonBlank(strings.TrimSpace(sandboxed.Stderr), strings.TrimSpace(sandboxed.Stdout), fmt.Sprintf("it ended %s with exit code %d", sandboxed.Status, sandboxed.ExitCode)), maxMeasureSaid)
+		reach.Said = oneline.Fold(firstNonBlank(strings.TrimSpace(sandboxed.Stderr), strings.TrimSpace(sandboxed.Stdout), "it "+execution.DescribeEnding(sandboxed, nil, "")), maxMeasureSaid)
 	}
 	return reach
 }

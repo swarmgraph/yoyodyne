@@ -348,7 +348,7 @@ func (a Asker) run(ctx context.Context, args []string, stdin *strings.Reader, ra
 	if result.Status != execution.ProcessSucceeded {
 		detail := singleLine(result.Stderr)
 		if detail == "" {
-			detail = fmt.Sprintf("exit code %d", result.ExitCode)
+			detail = "it " + execution.DescribeEnding(result, nil, "")
 		}
 		return "", fmt.Errorf("git %s failed: %s", args[0], detail)
 	}

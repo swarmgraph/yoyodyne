@@ -533,7 +533,10 @@ evidence (`ErrIntegrationUnearned`). The fingerprint itself is
 `gitworktree.Manager.ContentIdentity` (`internal/gitworktree/identity.go`).
 
 ### Where is the change committed, pushed, merged, and the item closed?
-`commitAttempt` and `publishAttempt` (`publish.go`, called from `develop`);
+`commitAttempt` and `publishAttempt` (`publish.go`, called from `develop`;
+a pull request the forge would not open for a reason the harness does not
+recognise stops the run with words naming the branch its change is kept on and
+the development manager as the one to decide, `pullRequestNotOpened`);
 `integrate` (promotion lease, fast-forward, `publishIntegration`,
 `awaitMerge`); `finish` → `complete` (`Tracker.RecordOutcome`,
 `Tracker.Complete`, `closeDocketWithItem`) → `cleanUp`. What the developer

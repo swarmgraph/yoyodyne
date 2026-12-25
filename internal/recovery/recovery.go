@@ -188,6 +188,25 @@ var recoverablePhrases = []string{
 	// read as a process that was.
 	"failed with status cancelled",
 	"exit code -1:",
+	// The same endings as execution.DescribeEnding words them for a Git or
+	// GitHub command: killed by a signal, stopped at its time limit, cancelled,
+	// or ended with no exit code at all. Each of these used to
+	// be recorded as "failed with exit code -1:" and was waited out on the phrase
+	// above, so they are listed here to keep waiting them out exactly as before;
+	// whether each should be is the architect's ruling (waiting-out-failures),
+	// not this list's. A command that could not be started is deliberately
+	// absent: it never read as exit code -1. So is one stopped for going quiet,
+	// because no Git or GitHub command is given that bound, and its words would
+	// match the AI session's own stop. The phrases are the formatter's
+	// exact words, and TestTheSharedEndingsOfAKilledCommandAreStillWaitedOut
+	// fails if the two drift apart.
+	"was killed by signal ",
+	"timed out after its limit of ",
+	"timed out: it ran past the deadline it was given",
+	"was cancelled by ",
+	"was cancelled, and printed nothing",
+	"was cancelled: ",
+	"ended with no exit code and no signal the harness could read",
 }
 
 // Unreachable reports a recoverable failure in which the remote was never

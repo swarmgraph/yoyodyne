@@ -125,8 +125,12 @@ func (p heavyCheckPermit) MeasureProblem() error { return p.grant.MeasureProblem
 // in, and gives its place back once its processes are gone.
 func (p heavyCheckPermit) Finish(result execution.ProcessResult, budget time.Duration) error {
 	ended := "not started"
-	if result.Status != "" {
+	switch result.Status {
+	case "":
+	case execution.ProcessSucceeded:
 		ended = fmt.Sprintf("%s, exit code %d", result.Status, result.ExitCode)
+	default:
+		ended = execution.Ending(result, nil)
 	}
 	p.grant.Measure(heavyCheckOutcome(result.Status), budget)
 	_, err := p.grant.Finish(ended)

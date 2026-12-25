@@ -63,7 +63,7 @@ func (m *Manager) RevertsOn(ctx context.Context, branch string, since time.Time)
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("read the reverts on %s failed with exit code %d: %s", ref, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("read the reverts on %s %s", ref, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return parseReverts(result.Stdout)
 }

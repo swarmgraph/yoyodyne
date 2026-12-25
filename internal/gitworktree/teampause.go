@@ -68,7 +68,7 @@ func (m *Manager) FetchedTeamPause(ctx context.Context) (TeamPauseReading, error
 		return TeamPauseReading{}, err
 	}
 	if message.Status != execution.ProcessSucceeded {
-		return TeamPauseReading{}, fmt.Errorf("read the team pause failed with exit code %d: %s", message.ExitCode, strings.TrimSpace(message.Stderr))
+		return TeamPauseReading{}, fmt.Errorf("read the team pause %s", execution.DescribeEnding(message, nil, strings.TrimSpace(message.Stderr)))
 	}
 	stamp, record, _ := strings.Cut(message.Stdout, "\n")
 	reading := TeamPauseReading{Set: true, Commit: commit, Record: strings.TrimSpace(record)}

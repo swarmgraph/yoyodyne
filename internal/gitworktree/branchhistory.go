@@ -23,7 +23,7 @@ func (m *Manager) BranchHistory(ctx context.Context, branch string) (map[string]
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the history of %s failed with exit code %d: %s", branch, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the history of %s %s", branch, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	if result.OutputTruncation != "" {
 		return nil, fmt.Errorf("the history of %s is longer than one listing keeps", branch)

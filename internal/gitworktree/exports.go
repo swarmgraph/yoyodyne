@@ -289,7 +289,7 @@ func (m *Manager) holdOutOfChange(ctx context.Context, path, export string) erro
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("hold %s out of the change failed with exit code %d: %s", export, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("hold %s out of the change %s", export, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return nil
 }
@@ -301,7 +301,7 @@ func (m *Manager) compareAgain(ctx context.Context, path, export string) error {
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("compare %s again failed with exit code %d: %s", export, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("compare %s again %s", export, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return nil
 }
@@ -332,7 +332,7 @@ func (m *Manager) restoreCommitted(ctx context.Context, path, export string) err
 		return err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("put %s back failed with exit code %d: %s", export, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return fmt.Errorf("put %s back %s", export, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return nil
 }
