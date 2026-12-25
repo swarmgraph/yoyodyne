@@ -344,3 +344,85 @@ func (r *queueRun) queueRepository(t *testing.T) string {
 	}
 	return keys[0].Repository
 }
+
+// refusesOnce is a run store that refuses one write after the merge queue has
+// taken the run's change and then takes every write again, as a store that
+// failed for a moment does: the save that first carries the admission, or the
+// update that ends the run as queued.
+type refusesOnce struct {
+	StateStore
+	admission, ending bool
+	refused           bool
+}
+
+func (s *refusesOnce) Save(state runstate.State) error {
+	if s.admission && !s.refused && state.MergeQueue != nil {
+		s.refused = true
+		return errors.New("state store is unavailable for a moment")
+	}
+	return s.StateStore.Save(state)
+}
+
+func (s *refusesOnce) Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error) {
+	if _, ending := update.(runstate.QueuedRunCompleted); ending && s.ending && !s.refused {
+		s.refused = true
+		return runstate.State{}, errors.New("state store is unavailable for a moment")
+	}
+	return s.StateStore.Update(ctx, runID, update)
+}
+
+// A write of the run's own record that fails once the queue holds its change
+// never ends the run as failed: the entry stands, so the run is left in flight
+// and the next sweep ends it waiting on the queue, whether or not the record
+// took the admission.
+func TestARunWhoseChangeTheQueueHoldsIsNeverEndedAsFailedByAWriteThatFails(t *testing.T) {
+	t.Parallel()
+
+	for name, store := range map[string]func(StateStore) *refusesOnce{
+		"the admission is not saved": func(inner StateStore) *refusesOnce { return &refusesOnce{StateStore: inner, admission: true} },
+		"the ending is not saved":    func(inner StateStore) *refusesOnce { return &refusesOnce{StateStore: inner, ending: true} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			r := newQueueRun(t, false)
+			r.pipeline.Config.Execution.MergeQueue = true
+			refusing := store(r.pipeline.Store)
+			r.pipeline.Store = refusing
+			_, err := r.pipeline.Run(context.Background(), "yoyodyne-task")
+			if !refusing.refused {
+				t.Fatal("the store never refused a write, so the test proves nothing")
+			}
+			runErr := err
+			entries, err := r.queue.Entries(runstate.MergeQueueKey{Repository: r.queueRepository(t), TargetBranch: "main"})
+			if err != nil || len(entries) != 1 {
+				t.Fatalf("entries = %#v, %v; want the run's change standing in the queue", entries, err)
+			}
+			left, err := r.runs.Load(entries[0].RunID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if left.Status.Terminal() || left.Failure != "" || left.Blocker != "" || r.tracker.Blocked {
+				t.Fatalf("run = %s %q, blocker %q, item blocked %t; want it left in flight with nothing failing it while its entry stands", left.Status, left.Failure, left.Blocker, r.tracker.Blocked)
+			}
+			if runErr == nil || !strings.Contains(runErr.Error(), "not ended as failed") {
+				t.Fatalf("Run() error = %v, want it to say the run is left for the sweep rather than failed", runErr)
+			}
+
+			result := reconcileOne(t, r.reconciler(r.runs, r.queue))
+			if result.Action != ActionQueued || result.Failure != "" || !strings.Contains(result.Detail, "waiting on the merge queue") {
+				t.Fatalf("reconciliation = %#v, want the run ended waiting on the queue", result)
+			}
+			saved, err := r.runs.Load(left.RunID)
+			if err != nil || !saved.AwaitingMergeQueue() || saved.Status != runstate.StatusSucceeded || saved.Failure != "" || saved.Blocker != "" {
+				t.Fatalf("run = %#v, %v; want it ended succeeded and waiting on its entry", saved, err)
+			}
+			if saved.MergeQueue == nil || saved.MergeQueue.EntryID != entries[0].EntryID {
+				t.Fatalf("admission = %#v, want the standing entry %s named on the run", saved.MergeQueue, entries[0].EntryID)
+			}
+			if r.tracker.Blocked {
+				t.Fatal("the sweep blocked the item of a change waiting in the queue")
+			}
+		})
+	}
+}

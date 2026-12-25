@@ -58,7 +58,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 
 ## What it connects to
 
-- Developer runs: admission happens where a run would otherwise land its change. A change handed back returns to its run for repair. A change that stopped merging only because the target moved gets the run's next attempt at catching up, ahead of fresh work.
+- Developer runs: admission happens where a run would otherwise land its change. Once the queue holds an entry, a run whose own record will not take the admission or its ending is left in flight rather than failed, and the sweep of interrupted runs ends it waiting on the entry (`leftInFlightForQueue`, `adoptUnrecordedAdmission`). A change handed back returns to its run for repair. A change that stopped merging only because the target moved gets the run's next attempt at catching up, ahead of fresh work.
 - Checks: the project's configured checks, its declared document checks, and an added race check narrowed to the packages a change touches where the approved head has no passing result of it.
 - Independent review: the reviewer judges the exact candidate. A candidate of several entries names each entry, and the reviewer may refuse some by name.
 - The tracker: each waiting entry's item is read when the order is chosen; a note is written on admission; the item is closed when its change lands.

@@ -526,7 +526,7 @@ func (a *activeRun) completeQueued(ctx context.Context, entry runstate.MergeQueu
 	a.outcome.MergeQueue = &admitted
 	a.state.UpdatedAt = p.clock().Now()
 	if err := p.Store.Save(a.state); err != nil {
-		return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("record the merge queue admission: %w", err)), runstate.StatusFailed)
+		return a.leftInFlightForQueue(entry, fmt.Errorf("record the merge queue admission: %w", err))
 	}
 	// The queue owns the entry from here, and may record on the run while this
 	// process waits on the tracker, so every retry from now on is written as a
@@ -541,7 +541,7 @@ func (a *activeRun) completeQueued(ctx context.Context, entry runstate.MergeQueu
 	// recorded on it — its landing, or a transfer.
 	ended, err := p.Store.Update(ctx, a.state.RunID, runstate.QueuedRunCompleted{At: p.clock().Now()})
 	if err != nil {
-		return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("save the run its change was queued by: %w", err)), runstate.StatusFailed)
+		return a.leftInFlightForQueue(entry, fmt.Errorf("save the run its change was queued by: %w", err))
 	}
 	a.state = ended
 	notes := fmt.Sprintf("Approved and admitted to the %s%s queue), at %s. %s The queue builds a candidate from %s as it then stands with this change merged onto it, runs the configured checks on it, has an independent reviewer approve it, and lands exactly that candidate; this item is settled when it lands, or the change is handed back to this run if the candidate fails on the change.",
@@ -567,4 +567,23 @@ func (a *activeRun) completeQueued(ctx context.Context, entry runstate.MergeQueu
 	a.outcome.Status = runstate.StatusSucceeded
 	a.outcome.Phase = a.state.Phase
 	return a.outcome, nil
+}
+
+// leftInFlightForQueue is how completeQueued ends when the run's own record
+// will not take the admission or the ending after it. The queue already holds
+// the change as entry, and only the queue ends the entry — by landing it,
+// handing it back or withdrawing it — so the run is not ended as failed here:
+// a failed run whose change then lands reads as a failure that was not one, and
+// puts a stop on the development manager's list for a change still waiting.
+// Nothing more is written; the run is left in flight at its integrating phase,
+// and the next sweep, holding the run's lease, finds the entry standing and
+// ends the run waiting on the queue as this process would have
+// (settleMergeQueueWait, and adoptUnrecordedAdmission where the record never
+// took the admission).
+func (a *activeRun) leftInFlightForQueue(entry runstate.MergeQueueEntry, cause error) (Outcome, error) {
+	admitted := entry.AdmissionRecord()
+	a.outcome.MergeQueue = &admitted
+	a.outcome.Phase = a.state.Phase
+	return a.outcome, fmt.Errorf("the %s merge queue for %s holds the approved change as entry %d, so the run is not ended as failed; it is left in flight for the next sweep to end it waiting on the queue: %w",
+		modeName(entry.Mode), entry.TargetBranch, entry.Order, cause)
 }
