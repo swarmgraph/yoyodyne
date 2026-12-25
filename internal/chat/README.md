@@ -95,7 +95,9 @@ message from the command line, and every recurring role pass
 
 ### Where is the turn loop?
 `Session.Send`. It validates the message, measures the picture
-(`measurePicture`, `freshness.go`), readies and holds the architect's clean
+(`measurePicture`, `freshness.go`, which also gathers the picture a first turn
+or a recurring turn's fresh session carries, through `openingBriefing`; a
+rebuild gathers its own the same way, in `workingBriefing`), readies and holds the architect's clean
 checkout for the whole message (`holdReadCheckout`, `readcheckout.go`; nil for
 every other role), builds the prompt with `turnPrompt`, then
 loops: `takeTurn` → `splitReply` → `collectReply` → `authorize` (`role.go`)

@@ -241,9 +241,8 @@ type PictureAge struct {
 	// Read says what this turn read of the product beside the measurement, one
 	// of the PictureRead constants: a whole picture gathered for the turn to
 	// carry, a re-read, or nothing but the measurement. A turn later rebuilt for
-	// a provider holding no session, or compacted, gathers a picture then, and
-	// that is recorded by the session.replaced or session.compacted event that
-	// says why.
+	// a provider holding no session, or compacted, gathers a picture then, for
+	// the rebuild (workingBriefing), after this was recorded.
 	Read string `json:"read,omitempty"`
 }
 

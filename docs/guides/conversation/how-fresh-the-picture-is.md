@@ -32,13 +32,28 @@ it opened. It answers how old the picture a role reasons from may be, when the
 harness reads it again, how `/refresh` works, and how a long session is kept
 under the size a provider accepts.
 
-The specifications and tracker the Lead Product Manager reads are gathered once, when
-a conversation opens, and sent on its first turn only. Every later turn resumes a
+The specifications and tracker the Lead Product Manager reads are gathered once,
+for a conversation's first turn, and sent on that turn only. Every later turn resumes a
 provider session that already holds them, so re-sending would pay to restate what
 it was already told. The consequence is worth knowing before it surprises you:
 **a resumed conversation keeps the snapshot it opened with.** Change a
 specification, and a conversation started beforehand will still describe the old
 one, confidently, because that is genuinely the evidence it has.
+
+**What a resumed turn reads.** Opening a conversation reads nothing of the
+product. A `yoyo chat --message`, a Slack delivery, or a recurring turn that
+continues its own session resumes a session that already holds a picture, so
+before it is answered the harness takes only the freshness measurement described
+below: what the target branch and the tracker have done since the picture was
+taken. It does not list the tracker, read the development manager's list of
+stopped work, or put together the product context. The whole picture is
+gathered only where the turn carries it: a conversation's first turn, a
+recurring turn starting a session of its own, a turn rebuilt for a provider
+holding no session, a compacted session, and a re-read past the threshold or
+asked for with `/refresh`. A conversation opened and not yet spoken to says
+`no context gathered yet; the first message gathers it and carries it.` on its
+freshness line, and what that first gathering could not read is printed as a
+warning when the message is sent.
 
 So the conversation says so itself, on one line, as it opens and as it resumes:
 
@@ -222,8 +237,12 @@ you open, since the session that turn resumes never saw it.
 the harness measures how far the picture has fallen behind the target branch,
 in landings rather than hours, and writes the answer to the conversation's log
 as a `context.measured` event: when the picture was gathered, against which
-commit, how many landings and tracker changes since, the threshold, and what
-was done about it. Past the threshold — `conversation.refresh_after_landings`,
+commit, how many landings and tracker changes since, the threshold, what
+was done about it, and what the turn read beside the measurement, as `read`:
+`briefing` for a turn carrying a whole picture gathered for it, `re-read` for
+one carrying a re-read, and `measurement` for a resumed turn that read nothing
+else. A turn rebuilt or compacted after that measurement gathers its picture
+then, once, for the rebuild. Past the threshold — `conversation.refresh_after_landings`,
 20 unless [you set it](../configuration/conversations-and-reach.md#how-far-behind-a-conversations-picture-may-fall)
 — the harness re-reads the repository and the tracker before the turn is
 answered, exactly as `/refresh` does and with the same framing to the role, and
