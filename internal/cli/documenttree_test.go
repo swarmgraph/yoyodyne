@@ -35,9 +35,7 @@ func placedDocument(id, kind, parent string, covers, chain []string, text string
 func TestDocumentTreePrintsTheTreeAndCoversPrintsTheChain(t *testing.T) {
 	t.Parallel()
 
-	// A product of its own, so the binding its state folder records is not
-	// another test's working in parallel.
-	configPath := writeConfig(t, strings.Replace(validConfig, "id: yoyodyne", "id: document-tree", 1))
+	configPath := writeConfig(t, withOwnProduct(validConfig, "document-tree"))
 	project := filepath.Dir(configPath)
 	gitIn(t, project, "init", "-q", "-b", "main")
 	writeArtifact(t, project, "internal/queue/order.go", "package queue\n")
