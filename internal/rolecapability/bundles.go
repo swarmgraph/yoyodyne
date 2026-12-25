@@ -188,6 +188,10 @@ func bundles() []Bundle {
 				// decide on, and a defect traced to a landed run's change is what
 				// stops it; recording one is hers too.
 				capability.RunRecordLandedDefect,
+				// The settings a role may apply to the project's configuration
+				// are hers to decide (docs/designs/portable-agent-configuration.md,
+				// section 6), so asking for one to change is hers alone.
+				capability.ConfigurationWriteRoleKey,
 				capability.ExchangeAsk,
 				capability.ExchangeAnswer,
 				capability.AgentContextMutate,

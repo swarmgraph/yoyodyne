@@ -30,6 +30,7 @@ const (
 	blockMemory         = "memory"
 	blockRestart        = "restart request"
 	blockLandedDefect   = "defect after landing"
+	blockConfigWrite    = "configuration write"
 	blockPostMortem     = "post-mortem"
 	blockPassRequest    = "pass request"
 	blockHandStep       = "hand step"
@@ -88,6 +89,8 @@ func blockRefusal(authority Authority, kind string) *AuthorityError {
 		return refused("a part of the product to be restarted", "asking the supervisor to restart a part is the program manager's, and this role says what it found in prose instead")
 	case blockLandedDefect:
 		return refused("a defect after landing to be recorded on a run", "recording a defect against the trial of starting developers on the cheaper model is the development manager's, and this role says what it found in prose instead")
+	case blockConfigWrite:
+		return refused("a setting of the project's configuration to be changed", "the settings a role may apply are the development manager's to decide, so this role proposes the value to her instead")
 	case blockPostMortem:
 		return refused("stopped runs to be counted against their causes", "the post-mortem of stopped runs is the program manager's, and this role says what it found in prose instead")
 	case blockPassRequest:
@@ -135,6 +138,8 @@ func (s *Session) refusedBlockAuthority(authority Authority, kind string) error 
 		held = authority.RestartRequests
 	case blockLandedDefect:
 		held = authority.LandedDefects
+	case blockConfigWrite:
+		held = authority.ConfigurationWrites
 	case blockPostMortem:
 		held = authority.StopCauses
 	case blockPassRequest:

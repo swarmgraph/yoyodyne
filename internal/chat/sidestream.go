@@ -83,6 +83,7 @@ func (a Authority) OnSideStream() Authority {
 	narrowed.Memory = a.Memory && sidestream.Permits(capability.AgentContextMutate)
 	narrowed.RestartRequests = a.RestartRequests && sidestream.Permits(capability.ServiceRequestRestart)
 	narrowed.LandedDefects = a.LandedDefects && sidestream.Permits(capability.RunRecordLandedDefect)
+	narrowed.ConfigurationWrites = a.ConfigurationWrites && sidestream.Permits(capability.ConfigurationWriteRoleKey)
 	narrowed.PassRequests = a.PassRequests && sidestream.Permits(capability.PassRequest)
 	narrowed.StopCauses = a.StopCauses && sidestream.Permits(capability.StopCauseRecord)
 	narrowed.Interventions = a.Interventions && sidestream.Permits(capability.ReportFile)

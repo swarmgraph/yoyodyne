@@ -170,6 +170,7 @@ var harnessVoice = voice{
 		KindWorkCarriedOut:           "{item} was closed by the conversation carrying it: {why}",
 		KindCapCrossed:               "The {budget} cap for {item} was crossed to {cap} by the development manager on delegated authority, which is {crossing} for this item: {why}",
 		KindCapGranted:               "The {budget} cap for {item} was raised to {cap} by the Lead Product Manager, past the development manager's own raises, which is {raise} for this item, with the item at {cost} so far: {why}",
+		KindConfigWrite:              "A request was made to set {setting} to {text} in the project's configuration, for {item}, and {cause}. The reason given: {why}",
 		KindRunStarted:               "{item} claimed and started as {run}, on account {account} at configuration {config}. Selected by {by}: {reason}",
 		KindChecksPassed:             "Checks passed on {item} in {checks}.",
 		KindChecksFailed:             "Checks failed on {item}: {command} exited {exit}.",
@@ -256,6 +257,7 @@ var developerVoice = voice{
 		KindWorkCarriedOut:           "{item} is finished without a change of mine ever being written: {why}",
 		KindCapCrossed:               "The {budget} cap on {item} was crossed to {cap} without the operator being asked first — {crossing} — so what I was refused is something I can be handed now: {why}",
 		KindCapGranted:               "The {budget} cap on {item} was raised to {cap} by the Lead Product Manager — {raise}, with the item at {cost} so far — so what I was refused is something I can be handed now: {why}",
+		KindConfigWrite:              "A change to how I am run was asked for: {setting} to {text} in the project's configuration, for {item}, and {cause}. The reason given: {why}",
 		KindRunStarted:               "I've picked up {item} as {run}, on account {account} at configuration {config}. It came to me from {by}: {reason}",
 		KindChecksPassed:             "Checks are green on {item} in {checks}. I ran them before calling anything done.",
 		KindChecksFailed:             "Checks are red on {item}: {command} exited {exit}. That is my next attempt, not somebody else's problem.",
@@ -342,6 +344,7 @@ var reviewerVoice = voice{
 		KindWorkCarriedOut:           "{item} is done and was never judged, because there was no change to judge: {why}",
 		KindCapCrossed:               "{item} has been given more room than the project configured: the {budget} cap now stands at {cap}, on {crossing}. I judge the change and not the budget, and the budget is why it comes back to me again: {why}",
 		KindCapGranted:               "{item} has been given more room than the project configured: the {budget} cap now stands at {cap}, on {raise}, with the item at {cost} so far. I judge the change and not the budget: {why}",
+		KindConfigWrite:              "A change to the project's configuration was asked for, {setting} to {text} for {item}, and {cause}. I will judge the run that lands it like any other change: {why}",
 		KindRunStarted:               "{item} is under way as {run}, on account {account} at configuration {config}, chosen by {by}: {reason}. I'll judge what comes back rather than how it got here.",
 		KindChecksPassed:             "The checks behind {item} pass, in {checks}. Passing checks are evidence, not a verdict.",
 		KindChecksFailed:             "The checks behind {item} fail: {command} exited {exit}. There is nothing for me to judge yet.",
@@ -427,6 +430,7 @@ var developmentManagerVoice = voice{
 		KindWorkCarriedOut:           "{item} is done, closed by the conversation that carried it rather than by a run: {why}",
 		KindCapCrossed:               "I crossed the {budget} cap on {item} to {cap} myself rather than waiting to be granted it — {crossing} of the ones that are mine to take. Overrule me if I have this wrong: {why}",
 		KindCapGranted:               "The Lead Product Manager granted {item} another raise past my own: the {budget} cap stands at {cap}, on {raise}, with the item at {cost} so far, and recording the decision it permits is mine: {why}",
+		KindConfigWrite:              "I asked to set {setting} to {text} in the project's configuration, for {item}, and {cause}. You were not asked first; overrule me if I have this wrong: {why}",
 		KindRunStarted:               "I've pulled {item} off the queue, and it is claimed and started as {run}, on account {account} at configuration {config}: {reason}",
 		KindChecksPassed:             "{item} cleared its checks in {checks} and is on to review.",
 		KindChecksFailed:             "{item} came back from its checks: {command} exited {exit}. It routes to repair with that intact.",
@@ -513,6 +517,7 @@ var productManagerVoice = voice{
 		KindWorkCarriedOut:           "{item} is delivered, in a conversation rather than in a change: {why}",
 		KindCapCrossed:               "More room went to {item} than the queue budgeted for it: the {budget} cap stands at {cap}, on {crossing}. The item is no closer to being decided for it: {why}",
 		KindCapGranted:               "I granted {item} another raise of its {budget} cap, to {cap} — {raise} — with the item at {cost} so far. You were not asked first; overrule me if I have this wrong: {why}",
+		KindConfigWrite:              "I asked to set {setting} to {text} in the project's configuration, for {item}, and {cause}. Setting values is the development manager's, so this is hers to answer for: {why}",
 		KindRunStarted:               "Work started on {item} as {run}, on account {account} at configuration {config}, chosen by {by}: {reason}. That reason is the operator's to disagree with.",
 		KindChecksPassed:             "{item} passed its checks in {checks} — progress on what it was admitted for.",
 		KindChecksFailed:             "{item} failed its checks: {command} exited {exit}. Nothing about what it is for has changed.",
@@ -599,6 +604,7 @@ var architectVoice = voice{
 		KindWorkCarriedOut:           "{item} is carried out, and what it settled is in the documents rather than in a promotion: {why}",
 		KindCapCrossed:               "A budget the project set has been crossed rather than argued with: {item} now has a {budget} cap of {cap}, on {crossing}. A cap crossed repeatedly is a cap that is wrong or work that is: {why}",
 		KindCapGranted:               "{item} now has a {budget} cap of {cap}, on {raise}, with the item at {cost} so far. An item raised this often may have a design worth reading again: {why}",
+		KindConfigWrite:              "I asked to set {setting} to {text} in the project's configuration, for {item}, and {cause}. A setting that keeps needing changes may have a design worth reading again: {why}",
 		KindRunStarted:               "{item} is under way as {run}, on account {account} at configuration {config}, chosen by {by}: {reason}. The design it derives from is unchanged.",
 		KindChecksPassed:             "{item} passed its checks in {checks}. They held.",
 		KindChecksFailed:             "{item} failed its checks: {command} exited {exit}. Checks that catch this are checks doing their job.",
@@ -686,6 +692,7 @@ var programManagerVoice = voice{
 		KindWorkCarriedOut:           "{item} is carried out, and the record of it is what the conversation settled: {why}",
 		KindCapCrossed:               "{item} now has a {budget} cap of {cap}, on {crossing}. One crossing is a decision; the same cap crossed again and again is a pattern worth somebody's attention: {why}",
 		KindCapGranted:               "{item} now has a {budget} cap of {cap}, on {raise}, with the item at {cost} so far. Ten raises in all is the limit no role passes: {why}",
+		KindConfigWrite:              "I asked to set {setting} to {text} in the project's configuration, for {item}, and {cause}. A program manager proposes values and does not set them: {why}",
 		KindRunStarted:               "{item} started as {run}, on account {account} at configuration {config}, chosen by {by}: {reason}. The line is moving here.",
 		KindChecksPassed:             "{item} passed its checks in {checks}, one step nearer landing. A stage creeping toward its bound across items is a cost I watch.",
 		KindChecksFailed:             "{item} failed its checks: {command} exited {exit}. One failure is the checks working; the same command failing across items is a cause somebody should look for.",
@@ -831,6 +838,10 @@ var nextMoves = map[Kind]string{
 	// nothing to do about the one kind of message they were promised a say in.
 	KindCapCrossed: "the operator's, only if they disagree — the cap is crossed already, and the decision it makes recordable is the development manager's to record next.",
 	KindCapGranted: "the operator's, only if they disagree — the raise is granted already, and the decision it permits is the development manager's to record next.",
+	// A configuration write is checked already and lands only through a
+	// reviewed run, so nobody has to act for it; the operator is told so he can
+	// say no while it is still on its way.
+	KindConfigWrite: "the operator's, only if they disagree — a write the check accepted lands only through a reviewed run, and a refused one is the development manager's to send again or drop.",
 	// One run's own arc. Each of these is followed by the next by itself, so what
 	// they say is who is working rather than who is being waited on.
 	KindRunStarted:     "the developer's, until the checks say otherwise.",
