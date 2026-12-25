@@ -674,6 +674,8 @@ These are all errors, reported before any work is claimed:
 - an `execution.merge_queue_step_overdue_after` that is negative, which
   describes no bound anybody could mean; zero reads the two-hour default;
 - an `execution.merge_queue_code_batch` that is not a whole number from 1 to 8;
+- a `work_items.size` point outside its bounds, written as zero, or out of
+  order ([how large a work item should be](runs.md#how-large-a-work-item-should-be));
 - an `execution.could_not_run_before_status` that is negative, which describes
   no number of changes; zero reads the default of three;
 - an `execution.usage_window_degraded_percent` that is negative or over 100,

@@ -236,6 +236,45 @@ are among the values the development manager may apply under
 [section 6 of the portable agent configuration design](../../designs/portable-agent-configuration.md#6-values-the-harness-recommends-applied-by-a-role),
 by the same reviewed change to this file.
 
+### How large a work item should be
+
+The management roles plan work to a range of changed lines: lines added plus
+lines deleted, as Git counts them against the change's base, across every file
+the change touches, code, tests, configuration and documents together. The range
+is planning advice. No check refuses, returns or charges a repair for a finished
+change of any size; the limits on what the reviewer is shown, above, still hold
+whatever range a project sets. [The decision on work item
+size](../../decisions/work-item-size.md) says why. A project sets the range under
+`work_items.size`; each point left out keeps its default:
+
+```yaml
+work_items:
+  size:
+    combine_below: 100   # a piece expected under this is combined with a neighbour
+    target_low: 250      # the range a planner aims for starts here
+    target_high: 500     # and ends here
+    split_above: 1000    # a piece expected over this is split
+```
+
+| Key | Default | Lowest | Highest |
+| --- | --- | --- | --- |
+| `work_items.size.combine_below` | 150 | 50 | 300 |
+| `work_items.size.target_low` | 300 | 100 | 1000 |
+| `work_items.size.target_high` | 600 | 200 | 2000 |
+| `work_items.size.split_above` | 1200 | 400 | 4000 |
+
+The bounds are held in the harness's code (`internal/config/workitemsize.go`),
+and no configuration moves them. The four must also stand in the order the table
+lists them, each smaller than the next, counting a point left out at its default:
+`target_low: 700` alone is refused, because the default `target_high` is 600. A
+value outside its bounds, written as zero, or out of order is refused as the
+configuration loads, and so when the development manager's write of it is
+checked, naming the setting, the value and the bound.
+
+The four are among the values the development manager may apply under
+[section 6 of the portable agent configuration design](../../designs/portable-agent-configuration.md#6-values-the-harness-recommends-applied-by-a-role),
+by the same reviewed change to this file.
+
 ### Which provider authentication is supported
 
 **A provider authenticates by its own login, held in its provider home, and by

@@ -142,6 +142,12 @@ type Config struct {
 	// while empty, so a project that says nothing keeps the revision it had
 	// before the key existed.
 	ReviewLimits gitworktree.ReviewLimits `yaml:"review_limits,omitempty" json:"review_limits,omitzero"`
+	// WorkItems holds how large a work item should be, in changed lines, each
+	// point held to bounds kept in code (workitemsize.go,
+	// docs/decisions/work-item-size.md). A point left out takes its default, and
+	// the section is omitted from the serialized form while empty, so a project
+	// that says nothing keeps the revision it had before the key existed.
+	WorkItems WorkItems `yaml:"work_items,omitempty" json:"work_items,omitzero"`
 	// MCP is the MCP servers the project declares and every tool of each it will
 	// use (mcp.go). It is the operator's, as an account is, and empty unless the
 	// project names one; omitted from the serialized form while empty, so a
@@ -1753,6 +1759,7 @@ func (c Config) Validate() error {
 	problems = append(problems, c.Research.problems()...)
 	problems = append(problems, c.OutsideFiles.problems()...)
 	problems = append(problems, c.ReviewLimits.Problems("review_limits")...)
+	problems = append(problems, c.WorkItems.Size.Problems()...)
 	problems = append(problems, c.mcpProblems()...)
 	problems = append(problems, c.intakeProblems()...)
 	problems = append(problems, c.reviewThreadProblems()...)
