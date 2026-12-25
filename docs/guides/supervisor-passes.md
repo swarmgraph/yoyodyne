@@ -795,7 +795,16 @@ starts on time while it does. A check that cannot reach the forge, or whose
 tracker write does not go through, changes nothing it could not finish, says so
 in the supervisor's log, and leaves it for the next check, which reads the same
 change and acts on it again without writing a second note. Neither stops a run
-or holds back other work. Run `yoyo forge-check` yourself to check the forge
+or holds back other work.
+
+A check, like a maintenance pass's `yoyo reconcile`, is given fifteen minutes,
+the runs it hosts included. At that limit it is asked to stop, and killed only
+if it has not ended a little over two minutes later. Asked, it ends the
+developer session of each run it is hosting and puts the run down for a
+restart, with its branch, worktree and session kept, and a watching
+`yoyo work` session takes the run up again. A session left running by a check
+or pass that was killed anyway is ended by whichever process next takes its run
+up, and the run goes on from there. Run `yoyo forge-check` yourself to check the forge
 now; it is safe to run beside the supervisor's own checks.
 
 ### Confirming what a pull request landed

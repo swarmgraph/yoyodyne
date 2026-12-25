@@ -3,6 +3,7 @@ package beads
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -51,14 +52,29 @@ func TestAReadStoppedAtItsLimitNamesTheItemAndWhoAsked(t *testing.T) {
 	}
 }
 
+// callersDeadline is the span a timeout account says its caller's own deadline
+// allowed.
+var callersDeadline = regexp.MustCompile(`when its caller's own deadline of (\S+) ran out before the `)
+
 // A write its caller gave less time than the tracker's limit says that it was
 // the caller's deadline and how long that was, which is the difference between
 // a slow tracker and a caller that did not wait for one.
+//
+// The span the account names is the time left on the caller's deadline when bd
+// was started, so it is read off the account and held to the deadline the test
+// gave rather than to an exact figure: on a loaded machine the moments between
+// setting the deadline and starting bd are not a fixed length, and a figure
+// rounded from them is not either. The exact wording is held below from fixed
+// times, which no load can move.
 func TestAWriteStoppedByItsCallersDeadlineSaysSo(t *testing.T) {
 	t.Parallel()
-	runner := &deadlineRunner{}
-	client := Client{Runner: runner}
-	ctx, cancel := context.WithTimeout(OnBehalfOf(context.Background(), "the architect's recurring pass architect-pass#313"), 2*time.Second)
+	// bd is reported stopped at once, as the runner reports one whose caller's
+	// deadline ended it, and the deadline is long enough that no delay in
+	// starting it can use it up, so the call always counts as started.
+	runner := &fakeRunner{results: []execution.ProcessResult{timedOutCall()}}
+	client := Client{Runner: runner, listingPause: func(context.Context, time.Duration) bool { return false }}
+	const allowed = time.Minute
+	ctx, cancel := context.WithTimeout(OnBehalfOf(context.Background(), "the architect's recurring pass architect-pass#313"), allowed)
 	defer cancel()
 
 	_, err := client.RecordOutcome(ctx, "yoyodyne-ifd.429.43", "Passed over.")
@@ -68,11 +84,24 @@ func TestAWriteStoppedByItsCallersDeadlineSaysSo(t *testing.T) {
 	for _, want := range []string{
 		"bd update failed with status timed_out and exit code -1: ",
 		"changing work item yoyodyne-ifd.429.43 (bd update) for the architect's recurring pass architect-pass#313",
-		"when its caller's own deadline of 2s ran out before the " + DefaultTimeout.String() + " limit each tracker call is given",
+		" ran out before the " + DefaultTimeout.String() + " limit each tracker call is given",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("RecordOutcome() error = %q, want it to say %q", err, want)
 		}
+	}
+	said := callersDeadline.FindStringSubmatch(err.Error())
+	if said == nil {
+		t.Fatalf("RecordOutcome() error = %q, want it to name the caller's own deadline", err)
+	}
+	if span, parseErr := time.ParseDuration(said[1]); parseErr != nil || span <= 0 || span > allowed {
+		t.Errorf("RecordOutcome() error names a deadline of %s, want a span above zero and at most the %s the caller gave", said[1], allowed)
+	}
+
+	started := time.Date(2026, 11, 26, 16, 6, 0, 0, time.UTC)
+	account := timeoutAccount([]string{"update", "yoyodyne-ifd.429.43", "--json"}, "the architect's recurring pass architect-pass#313", 2*time.Second, DefaultTimeout, started.Add(2*time.Second), true, started)
+	if want := "changing work item yoyodyne-ifd.429.43 (bd update) for the architect's recurring pass architect-pass#313 was stopped after 2s, when its caller's own deadline of 2s ran out before the " + DefaultTimeout.String() + " limit each tracker call is given"; account != want {
+		t.Errorf("timeoutAccount() = %q, want %q", account, want)
 	}
 }
 

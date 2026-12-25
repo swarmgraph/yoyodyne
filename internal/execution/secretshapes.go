@@ -125,9 +125,12 @@ var (
 		pattern: regexp.MustCompile(`(?i)((?:proxy-)?authorization(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?(?:(?:bearer|basic|token|digest)(?:\s|\\[nrt])+)?)(?:\[REDACTED\]|[^\s"',;\\\[\]]+)`),
 		keep:    "${1}" + redactedMarker,
 	}
-	// A bearer token wherever it appears without its header.
+	// A bearer token wherever it appears without its header. It begins where
+	// shapeStart says, so one that begins a line of the text is found after the
+	// escaped line break, and the token may follow its scheme across one too.
+	// Only the scheme ignores case, so the escape is never read as \N, \R or \T.
 	bearerShape = secretShape{
-		pattern: regexp.MustCompile(`(?i)(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}`),
+		pattern: regexp.MustCompile(`(` + shapeStart + `(?i:bearer)(?:\s|\\[nrt])+)[A-Za-z0-9._~+/=-]{8,}`),
 		keep:    "${1}" + redactedMarker,
 	}
 	// A named credential field: an API key, any token, a secret, a password, a
@@ -135,9 +138,12 @@ var (
 	// name may carry a prefix — x-api-key, OPENAI_API_KEY, refresh_token — and is
 	// kept; a value shorter than eight characters, such as null or a count, is
 	// not a credential and is left, and neither is an ordinary lowercase word
-	// such as the store in "credential: keychain" (ordinaryWord).
+	// such as the store in "credential: keychain" (ordinaryWord). The name may
+	// also begin a line of the text, right after an escaped line break or tab,
+	// as shapeStart explains; that start is not a group of its own, because the
+	// value has to stay the second group for ordinary to be asked about it.
 	namedCredentialShape = secretShape{
-		pattern:  regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|token|secret|password|passwd|credentials?|session[_-]?key|cookie|account[_-]?id)(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?)([^\s"',;&\\\[\]]{8,})`),
+		pattern:  regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9]|\\(?-i:[nrt]))(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|token|secret|password|passwd|credentials?|session[_-]?key|cookie|account[_-]?id)(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?)([^\s"',;&\\\[\]]{8,})`),
 		keep:     "${1}" + redactedMarker,
 		ordinary: ordinaryWord,
 	}
@@ -162,7 +168,7 @@ var (
 )
 
 // shapeStart is where a shape recognized by its prefix alone — a provider key,
-// a JSON web token, a GitHub token — may begin: the start of the text, a
+// a JSON web token, a GitHub token, a bearer token — may begin: the start of the text, a
 // character that cannot be part of a word, or an escaped line break or tab
 // (\n, \r, \t). A word boundary alone is not enough: on a raw stream line a
 // secret that begins a line of the text follows the letter of the escape, as

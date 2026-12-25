@@ -37,6 +37,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/shutdown"
 )
 
 // Name is how the check is named in what the supervisor says.
@@ -264,6 +265,10 @@ func (c *Check) run(ctx context.Context, started *check) Result {
 		Dir:     c.Repository,
 		Env:     execution.WithStartedBy(c.Environ, StartedBy),
 		Timeout: CheckTimeout,
+		// Asked to stop rather than killed, so a run it hosts has its developer
+		// session ended and recorded rather than left running unread, as
+		// maintain.Pass.reconcile does for the same reason.
+		StopGrace: shutdown.KillAfter,
 	}, observer)
 	ended := Result{StartedAt: started.started, EndedAt: c.now()}
 	switch {

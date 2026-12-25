@@ -367,7 +367,7 @@ func TestAWriteDuringAStoreCleanupIsKeptConformance(t *testing.T) {
 
 	const hold = 4 * time.Second
 	cleaner := Client{Runner: execution.OSProcessRunner{}, Binary: os.Args[0], Dir: project,
-		Holders: fixedHolders{holders: []StoreHolder{{PID: 4242, Command: "bd update"}}}}
+		Holders: fixedHolders{holders: []StoreHolder{{PID: otherProcess(4242), Command: "bd update"}}}}
 	type ended struct {
 		cleanup StoreCleanup
 		err     error
@@ -423,7 +423,7 @@ func TestAWriteDuringAStoreCleanupIsKeptConformance(t *testing.T) {
 func TestWritesBesideARealStoreCleanupAreKeptConformance(t *testing.T) {
 	t.Parallel()
 	_, client, ids := trackerWithHistory(t)
-	client.Holders = fixedHolders{holders: []StoreHolder{{PID: 4242}}}
+	client.Holders = fixedHolders{holders: []StoreHolder{{PID: otherProcess(4242)}}}
 
 	var wrote sync.WaitGroup
 	errs := make(chan error, len(ids))

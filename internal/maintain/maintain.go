@@ -165,6 +165,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/releasecut"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/shutdown"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
 )
 
@@ -764,6 +765,10 @@ func (p *Pass) reconcile(ctx context.Context) runstate.SweepStep {
 		Dir:     p.Repository,
 		Env:     execution.WithStartedBy(p.Environ, StartedByMaintenance),
 		Timeout: ReconcileTimeout,
+		// The verb hosts runs, and each developer session it starts is a process
+		// group of its own that killing the verb would leave running with nothing
+		// reading it. Asked to stop, it ends them and records how they ended.
+		StopGrace: shutdown.KillAfter,
 	}, nil)
 	switch {
 	case err != nil:

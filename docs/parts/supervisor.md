@@ -124,3 +124,4 @@ The tests were not read for this description. What the code read shows is how it
 - **A process cannot replace itself on every platform.** Where it cannot, a session keeps running on its old build and does everything else as before.
 - **The machine's sleep history is read only on macOS.**
 - **The maintenance pass measures the tracker's store for a while.** The weekly measurement holds the pass up while it runs, which is why it runs only weekly.
+- **`yoyo reconcile` and `yoyo forge-check` host runs, and are asked to stop at their limit rather than killed.** Each is given fifteen minutes. At that limit it is sent the stop signal and given just over two minutes (`shutdown.KillAfter`) before it is killed, because every developer session a run it hosts starts is a process group of its own: killed outright, it would leave those sessions running with nothing reading them. Asked, it ends them and puts each run down for a restart, which a watching session takes up.
