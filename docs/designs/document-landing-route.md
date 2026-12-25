@@ -15,26 +15,26 @@ covers:
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
     - internal/runstate/store.go
-checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
+checked_at: 7cbc6ecfe75daa4bb35aa3aed3651c863463d24c
 built: built
 parent: writing-and-publishing-documents
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T00:52:33.813264Z
-    reason: 'yoyodyne-175t: rule 8''s closing paragraph said the code did not yet check held documents'' links. It now says where the change does each step, read at its branch commit 82f0dd7a9a, and adds that a project keeping its documents in a companion repository gets the notice for a check that cannot be run. The design is marked built, which it was before rule 8 was added. Rules 1 to 7 are unchanged.'
+    at: 2026-12-25T06:01:10.124981Z
+    reason: 'Reviewer report 5cc4df0a: rule 5 still said only that a role keeps at most eight waiting documents. The landed change yoyodyne-ifd.430.110 (commits 78cd5615, 2f12b152) also makes a document waiting only in the merge queue take no place, keeps an epic-answering document from being held back by ones waiting only on epic mode, and bounds the record at sixteen. Rule 5 and the matching reviewer line now say so, read from internal/runstate/conversation.go at main 7cbc6ecf. Rule 7 says ''the operator''s decision'' instead of ''his''. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-08T00:52:33.813264Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5493, for document-5493.1 under the automatic approval policy
+    at: 2026-12-25T06:01:10.124981Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6947, for document-6947.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
-Part of: writing-and-publishing-documents
+Part of: overview > writing-and-publishing-documents
 
 ## What this is for
 
@@ -50,9 +50,14 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
 4. **Unchanged: review and the protected merge.** An independent reviewer judges every document against the intent it claims to serve. The merge goes through the pull request, and through the merge queue when it is switched on. No document lands on the say of the role that wrote it.
 5. **What replaces the two-document limit.**
    - One waiting revision per document per role: a new revision replaces an unstarted waiting one, and otherwise waits behind the one already started.
-   - At most eight waiting documents per role.
+   - At most eight waiting documents per role take a place. A document that has passed its checks and its review and only waits in the merge queue takes no place. If the queue hands it back, it takes a place again; the role keeps every document it has, and only a further new document is refused until the role is back under eight.
+   - A document that waits only because epic mode will not publish it takes a place from every new document except one that answers an item of an open epic, which is never kept back behind it.
+   - Whatever each one waits on, the record keeps at most sixteen waiting documents per role, twice the eight places.
+   - Documents held for sending until a work item closes, or kept until a place frees, are counted apart from these, at most four per role.
    - A typed withdraw action, with which a role takes back its own unstarted waiting document.
    - Every write is answered by the end of the writing role's next pass: confirmed, refused with the reason, or waiting with the reason. A write left unanswered past that is reported as a harness defect.
+
+   The places are counted by `CountWaiting` and `WaitingCount.HasRoom` in `internal/runstate/conversation.go`, built under yoyodyne-ifd.430.110 and read at main 7cbc6ecf. Rejected: counting a document in the merge queue against the eight, because a role whose documents had all passed review would then be stopped from writing while nothing it could do would move them; dropping the bound on the record altogether, because the record has one megabyte and a role could otherwise fill it with documents the queue had not yet landed.
 6. **Its own deadline.** A landing's time limit is set by its document check set, and is never inherited from the message that confirmed the document (built under yoyodyne-trt).
 7. **The stop after three returned runs, and how it is lifted.** A run is returned to its writer when its checks fail, when its reviewer refuses it, or when it conflicts with the target branch while it is being landed, as point 5 of the [artifact contract](artifact-contract.md) says. A run stopped by something outside the work is not a return. After three returned runs for one document in one conversation, automatic publication of that document stops and the writer revises its plan. Two things let it be sent again:
    - a revision written against a newer copy of the document on the target branch than the last returned run used, which starts a fresh count, as built under yoyodyne-fp3.6;
@@ -68,7 +73,7 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
    - A released revision starts its run at its writer's next message, as it was written.
    - A declined revision is not sent, and its waiting place is given back. A further revision by its writer is held for her in its turn.
 
-   Rejected: a fresh count whenever the revision's text differs from the returned runs' text, because a trivial edit would then loop without limit, which is what the stop prevents; a fresh count after a waiting time, because it retries with nobody looking at why the runs failed; handing the document to a developer, because no developer rewrites a document; asking the operator, because it is not his decision and would break the autonomy goal.
+   Rejected: a fresh count whenever the revision's text differs from the returned runs' text, because a trivial edit would then loop without limit, which is what the stop prevents; a fresh count after a waiting time, because it retries with nobody looking at why the runs failed; handing the document to a developer, because no developer rewrites a document; asking the operator, because it is not the operator's decision and would break the autonomy goal.
 8. **A document held until a work item closes has its links checked when it is sent.** A role may finish a document and hold its sending until a named work item closes, so that the document can describe what that item lands: a design pointed at a guide that a pending move creates, for example. The link check made when a document is written refuses such a document for the very links the hold is waiting for, and its writer then has to remember it and write it again by hand once the item lands. So, for a held document only:
    - **At writing.** A link to a file or heading that is not there does not refuse it. The writer is told in the same message each such link and its line, and that the links are checked again when the document is sent, so a mistyped link is still caught while the writer holds the reasoning. A word the register of terms does not define still refuses it, as before.
    - **When the hold lifts.** Once the named item has closed, and before the document is confirmed or any run is opened, the harness checks its links again against the target branch as it stands at that moment: the commit the item's change landed on or a later one, never a working tree that may lag behind it. Where every link resolves, the document goes on as any other document does, without being written again.
@@ -108,5 +113,5 @@ When this design was written, the item's description named four things in the co
 - A document landing runs the declared document checks and not the race check; with none declared, it runs the full checks.
 - The evidence names the candidate commit and the document check set's digest.
 - Every landing has an independent review and merges through the pull request.
-- A role can hold up to eight waiting documents, one per document, and can withdraw an unstarted one.
+- A role can hold up to eight waiting documents that take a place, one per document, and can withdraw an unstarted one. A document waiting only in the merge queue takes no place, one waiting only on epic mode takes none from a document answering an open epic, and the record keeps at most sixteen.
 - A write left unanswered past the role's next pass produces a report.
