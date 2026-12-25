@@ -230,3 +230,65 @@ func TestMovingUnderwayReadsEndedExactlyAsNoFile(t *testing.T) {
 		t.Fatalf("path = %s", store.Path())
 	}
 }
+
+func TestMovingStillCarriedByWritesOnlyForTheSupervisorCarryingTheAttempt(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := newTestMovingStore(t)
+	phase := func(to MovingPhase) func(Moving, bool) Moving {
+		return func(current Moving, _ bool) Moving {
+			current.Phase = to
+			return current
+		}
+	}
+
+	// No file: there is no attempt to carry.
+	if _, wrote, err := store.Write(ctx, MovingStillCarriedBy(movingCreator), phase(MovingStopping)); err != nil || wrote {
+		t.Fatalf("no file: wrote %v, %v; want nothing written", wrote, err)
+	}
+	if _, _, err := store.Write(ctx, MovingAbsentOrEnded(), begin(movingCreator)); err != nil {
+		t.Fatal(err)
+	}
+	// Another supervisor does not carry it.
+	other := MovingSupervisor{ProductID: "beta", Process: 202}
+	if _, wrote, err := store.Write(ctx, MovingStillCarriedBy(other), phase(MovingStopping)); err != nil || wrote {
+		t.Fatalf("another supervisor: wrote %v, %v; want nothing written", wrote, err)
+	}
+	// The carrier sets stopping, then moving, then marks the attempt ended.
+	for _, to := range []MovingPhase{MovingStopping, MovingMoving, MovingEnded} {
+		written, wrote, err := store.Write(ctx, MovingStillCarriedBy(movingCreator), phase(to))
+		if err != nil || !wrote || written.Phase != to {
+			t.Fatalf("set %s: wrote %v, %+v, %v; want it written", to, wrote, written, err)
+		}
+	}
+	// An ended attempt is carried by nobody.
+	if _, wrote, err := store.Write(ctx, MovingStillCarriedBy(movingCreator), phase(MovingDraining)); err != nil || wrote {
+		t.Fatalf("ended: wrote %v, %v; want nothing written", wrote, err)
+	}
+
+	// After a take-over, the supervisor that began the attempt carries it no
+	// longer, and cannot give it up; the one that took it over can.
+	if _, _, err := store.Write(ctx, MovingAbsentOrEnded(), begin(movingCreator)); err != nil {
+		t.Fatal(err)
+	}
+	if _, wrote, err := store.Write(ctx, MovingStillNaming(movingCreator), func(current Moving, _ bool) Moving {
+		current.CreatedBy = other
+		return current
+	}); err != nil || !wrote {
+		t.Fatalf("take over: wrote %v, %v", wrote, err)
+	}
+	if _, wrote, err := store.Write(ctx, MovingStillCarriedBy(movingCreator), phase(MovingEnded)); err != nil || wrote {
+		t.Fatalf("after a take-over, the first supervisor: wrote %v, %v; want it refused", wrote, err)
+	}
+	if _, wrote, err := store.Write(ctx, MovingStillCarriedBy(other), phase(MovingStopping)); err != nil || !wrote {
+		t.Fatalf("after a take-over, the taker: wrote %v, %v; want it written", wrote, err)
+	}
+	// Carrying an attempt is not a way to rename the supervisor it names.
+	_, wrote, err := store.Write(ctx, MovingStillCarriedBy(other), func(current Moving, _ bool) Moving {
+		current.CreatedBy = movingCreator
+		return current
+	})
+	if err == nil || wrote {
+		t.Fatalf("renaming under the carrier's condition: wrote %v, %v; want it refused", wrote, err)
+	}
+}

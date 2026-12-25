@@ -61,7 +61,7 @@ each drawn from the read model and from nothing else, and each figure shown in
 one section only. Above them, one banner and only one, while it stands: the same sentence
 the terminal prints above the four lines when the harness is paused on the
 provider's usage limit until it resets, when every role is held by one, or when the provider
-is answering nobody, and, where none of those stands, when no new work is
+is answering nobody, and, where none of those stands, while the state is being moved to the new home or no new work is
 starting because as many pull requests as the limit allows are waiting for a
 person to merge, each named by number and by its work item. Beside the product's name the page says when the reading
 was taken and how old the dashboard's snapshot of it was when it was served —

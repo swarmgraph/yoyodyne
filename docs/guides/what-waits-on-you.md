@@ -408,6 +408,10 @@ Not startable (3 of 7 admitted items):
   ...
 ```
 
+Where no provider wait is said there, the banner says instead that the
+harness's state is being moved to the new home, naming the supervisor that
+began the move and when, while that move stands.
+
 It is a banner rather than a fifth line — the four are unchanged and are all
 still printed — and it is there because a reading is one of the messages that
 reaches you when you want to know why nothing is happening, and the reason for it

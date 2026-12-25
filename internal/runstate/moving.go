@@ -16,11 +16,12 @@ package runstate
 // file.
 //
 // It has three writers, all supervisors, and all write through the one
-// function here, MovingStore.Write: the supervisor that starts an attempt, a
-// supervisor taking over an attempt from one that is gone, and each product's
+// function here, MovingStore.Write: the supervisor carrying an attempt, which
+// starts it, sets its later phases and marks it ended; a supervisor taking over
+// an attempt from one that is gone, which then carries it; and each product's
 // supervisor recording its children stopped. Write holds a lock on the file,
-// reads it, checks the condition its caller names, and writes only if that
-// condition holds. Nothing else writes the file; the scheduler, the
+// reads it, checks the one of four conditions its caller names, and writes only
+// if that condition holds. Nothing else writes the file; the scheduler, the
 // dispatchers, the conversations, the dashboard, the command line and the
 // Slack sink only read it.
 //
@@ -150,16 +151,17 @@ func (m Moving) Validate() error {
 }
 
 // MovingCondition is what has to hold of the file for Write to write it. There
-// are three, one for each writer, made by the functions below.
+// are four, made by the functions below, and each write names exactly one.
 type MovingCondition struct {
-	kind movingConditionKind
-	gone MovingSupervisor
+	kind  movingConditionKind
+	named MovingSupervisor
 }
 
 type movingConditionKind int
 
 const (
 	movingAbsentOrEnded movingConditionKind = iota + 1
+	movingCarriedBy
 	movingStillNaming
 	movingStopping
 )
@@ -168,17 +170,25 @@ const (
 // the supervisor starting an attempt.
 func MovingAbsentOrEnded() MovingCondition { return MovingCondition{kind: movingAbsentOrEnded} }
 
+// MovingStillCarriedBy holds where the file is not ended and still names me
+// as the supervisor carrying the attempt: setting stopping from draining,
+// setting moving from stopping, and marking the attempt ended when it gives up
+// or once the move is done. It no longer holds once another supervisor has
+// taken the attempt over.
+func MovingStillCarriedBy(me MovingSupervisor) MovingCondition {
+	return MovingCondition{kind: movingCarriedBy, named: me}
+}
+
 // MovingStillNaming holds where the file is not ended and still names gone as
 // the supervisor that created it: a supervisor taking over from one that is no
 // longer running. The write may change only the supervisor it names, so a wait
 // already under way is neither lost nor restarted.
 func MovingStillNaming(gone MovingSupervisor) MovingCondition {
-	return MovingCondition{kind: movingStillNaming, gone: gone}
+	return MovingCondition{kind: movingStillNaming, named: gone}
 }
 
-// MovingInStopping holds where the file is in the phase stopping: each
-// product's supervisor recording its children stopped, and the creator moving
-// the phase on.
+// MovingInStopping holds where the file is in the phase stopping: a product's
+// supervisor recording that its children are stopped.
 func MovingInStopping() MovingCondition { return MovingCondition{kind: movingStopping} }
 
 // holds reports whether the condition holds of what the file holds now.
@@ -186,8 +196,8 @@ func (c MovingCondition) holds(current Moving, found bool) bool {
 	switch c.kind {
 	case movingAbsentOrEnded:
 		return !found || current.Phase == MovingEnded
-	case movingStillNaming:
-		return found && current.Underway() && current.CreatedBy == c.gone
+	case movingCarriedBy, movingStillNaming:
+		return found && current.Underway() && current.CreatedBy == c.named
 	case movingStopping:
 		return found && current.Phase == MovingStopping
 	}
@@ -292,6 +302,9 @@ func (s *MovingStore) Write(ctx context.Context, condition MovingCondition, chan
 	next := change(cloneMoving(current), found)
 	if err := next.Validate(); err != nil {
 		return current, false, fmt.Errorf("the record of the move to the new home was not written: %w", err)
+	}
+	if condition.kind == movingCarriedBy && next.CreatedBy != current.CreatedBy {
+		return current, false, errors.New("the record of the move to the new home was not written: the supervisor carrying an attempt may not rename the supervisor it names; taking an attempt over is its own write")
 	}
 	if condition.kind == movingStillNaming {
 		taken := cloneMoving(next)
