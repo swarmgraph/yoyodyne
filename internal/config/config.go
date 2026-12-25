@@ -283,7 +283,9 @@ type Config struct {
 	// role is given none: the skills, plugins, and instruction files in the
 	// account's own provider home are kept out either way. See
 	// internal/backend/codex/context.go and docs/guides/providers/what-a-provider-session-is-held-to.md.
-	Codex backend.NamedContext `yaml:"codex,omitempty" json:"codex,omitempty"`
+	// It also says how a Codex run reaches its model where that is not Codex's
+	// own service, since nothing in the account's own Codex settings reaches a run.
+	Codex backend.CodexSettings `yaml:"codex,omitempty" json:"codex,omitempty"`
 	// ClaudeCode is the same for a Claude Code invocation. A Claude Code role is
 	// given none of the account's own settings, memory, skills, plugins,
 	// connectors, or instruction files either way. See
@@ -1562,7 +1564,8 @@ func (c Config) Validate() error {
 	problems = append(problems, c.productProblems()...)
 	problems = append(problems, documentsProblems(c.Documents)...)
 	problems = append(problems, releaseProblems(c.Release)...)
-	problems = append(problems, namedContextProblems("codex", c.Codex)...)
+	problems = append(problems, namedContextProblems("codex", c.Codex.NamedContext)...)
+	problems = append(problems, c.Codex.ModelProvider.Problems("codex")...)
 	problems = append(problems, namedContextProblems("claude_code", c.ClaudeCode)...)
 	if c.Execution.MaxConcurrentDevelopers < 1 {
 		problems = append(problems, "max_concurrent_developers must be at least 1")

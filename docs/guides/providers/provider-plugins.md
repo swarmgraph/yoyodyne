@@ -214,6 +214,21 @@ installation without a per-command PATH prefix. Restart a running product with
 turns. A normal PATH installation also works; ensure the service's launch
 environment includes its directory.
 
+You sign a Codex account in where you always have: the default account in the
+machine's own `~/.codex`, and any other account in `accounts/<alias>/` in the
+harness's state folder. Codex runs do not run there.
+Each account's runs use a home yoyo makes for it at `codex-homes/<alias>/` in
+the state folder, beside `accounts/` and never inside it, with
+`codex-homes/default/` for the default account. That home holds a `config.toml`
+yoyo writes itself and links to the account's `auth.json` and `sessions`
+folder, so a login you already have keeps working and a session started earlier
+still resumes. Nothing else in the account's own `config.toml` reaches a run: an
+MCP server, an approval or sandbox setting, or a profile set there for your own
+use of Codex does nothing to what a run may do. A service other than Codex's
+own that runs should reach is declared under `codex.model_provider` in the
+project's configuration instead
+([what each agent's provider session is given](../configuration/agent-models.md)).
+
 ## What yoyo needs from a provider
 
 Not very much, and deliberately so. A provider says a great many things while a

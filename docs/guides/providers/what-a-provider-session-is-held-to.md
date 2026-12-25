@@ -68,10 +68,13 @@ cannot change the launch policy enforced by its compiled adapter.
 No role, the developer included, is given the MCP servers the account's own
 configuration lists, on either provider. Claude Code starts none from anywhere
 ([below](#claude-code-settings-memory-skills-connectors-and-instruction-files)).
-A Codex read-only role ignores the account's `config.toml` and launches from an
-empty directory, so it reads no server list. A Codex developer does read the
-account's `config.toml`, and a trusted worktree's `.codex/config.toml` too, and
-Codex starts every server those files list as the session opens. So before
+No Codex role reads the account's own `config.toml`: every invocation runs
+under a Codex home the harness makes for the account, whose settings file the
+harness writes itself
+([below](#codex-skills-plugins-and-instruction-files)). A read-only role also
+ignores that file and launches from an empty directory, so it reads no server
+list at all. A Codex developer reads the harness's settings file, and Codex
+starts every server a file it reads lists as the session opens. So before
 every developer turn, fresh and resumed, the adapter asks the installed CLI
 which servers it would start, with `codex mcp list --json` under the same
 provider home, directory, and settings as the turn, and turns each one off by
@@ -119,11 +122,13 @@ launches from an empty temporary directory outside the repository, and supplies
 the repository's absolute path in the prompt. Project configuration cannot add
 MCP servers through the inspected repository. The adapter disables apps, plugins,
 hooks, browser and computer use, image generation, automatic skill dependencies,
-subagents, and other external integrations. Authentication remains in the
-provider's own `CODEX_HOME`; the harness does not copy credentials. Read-only
-invocations ignore that account's `config.toml`, so custom model endpoints defined
-only in that file are unavailable even though native authentication files remain
-in use. Native session
+subagents, and other external integrations. Authentication remains the
+account's own: the home a run is given links the account's `auth.json`, and the
+harness does not copy credentials. A model service declared only in the
+account's `config.toml` is not used by any role; a project declares one in its
+`codex.model_provider` setting instead
+([the configuration guide](../configuration/agent-models.md#skills-and-instruction-files-a-codex-role-is-given)),
+which a read-only role is given on its command line. Native session
 IDs and resume remain in use, with the launch policy reapplied each turn.
 
 This is a write and network boundary, not confinement of reads to an evidence
@@ -181,12 +186,10 @@ the one that instructs.
 A Codex agent that sets an effort passes it explicitly with
 `--config 'model_reasoning_effort="high"'` for `effort: high`. The override is
 applied before `resume`, on initial and resumed invocations of every role.
-An omitted or empty effort passes no effort override at all, so the Codex CLI
-resolves the level from its own configuration. Yoyo does not read the account's
-Codex home to discover that level. Read-only roles — reviewers and the
-management roles — still ignore the account's Codex configuration for isolation,
-as described above, so one with no effort runs at Codex's built-in level for its
-model, not the level in the account's `~/.codex/config.toml`. To run such an
+An omitted or empty effort passes no effort override at all. No role reads the
+account's Codex configuration, as described above, so an agent with no effort
+runs at Codex's built-in level for its model, not the level in the account's
+`~/.codex/config.toml`. To run such an
 agent higher, set `effort` on it in the project configuration. Explicit effort
 overrides Codex settings.
 
@@ -247,36 +250,48 @@ The CLI finds these on its own, so each is turned off on the command line, on
   plugins and their skills out.
 - Nothing turns off the Codex home's own `AGENTS.md` or `AGENTS.override.md`:
   no setting or flag names them, and `--ignore-user-config` does not reach them.
-  Where the account's home holds either, the invocation runs under a home the
-  harness keeps for it inside the account's home, `.yoyodyne-codex-home`,
-  linking every other entry of the account's home — authentication, sessions,
-  configuration — and leaving those two out. It has the same path for every
-  invocation under that account and is never removed, because Codex records
-  where each session is kept by its path under the home it ran in, and a resume
-  looks it up there: a home with a new path each time leaves the next turn
-  failing with "no rollout found". Each invocation brings it up to date instead:
-  an entry the account's home has gained is linked in, and the filtered copy of
-  `config.toml` (below) is rewritten, or put back to a link once the account's
-  file needs no filtering. Before linking, the harness makes a `sessions`
-  directory in the account's home if it has none, so every session is written
-  into the account's own. What Codex writes through a link lands in the
-  account's home; what it creates in the kept home, such as the databases in
-  which it records its sessions where the account's home has none, stays there
-  for the next turn. A home that holds neither is used as it is.
-- The account's `config.toml` can carry instruction text as well.
-  `--config developer_instructions=""` empties that setting on every turn.
-  `model_instructions_file`, which replaces Codex's own base instructions, and
-  the compaction prompt keys `experimental_compact_prompt_file` and
-  `compact_prompt` cannot be reset on the command line — an empty file path is
-  refused — so where the file sets one at its top level, the home the harness
-  makes carries a copy of `config.toml` without those lines, and everything
-  else in it unchanged. Only read-only roles ignore the file altogether.
+  Nothing turns off everything else the account's `config.toml` can say either:
+  MCP servers, approval and sandbox settings, profiles, trusted projects,
+  instruction settings, and whatever a later Codex release adds. So no
+  invocation runs under the account's own home. Every one, whatever its role,
+  runs under a home the harness makes for the account in its state directory,
+  `codex-homes/<alias>/`, with `codex-homes/default/` for the default account.
+  It sits beside the `accounts/` folder and never inside it, because
+  `accounts/<alias>/` is where every account but the default one signs in, and
+  that folder is the account's own. It holds:
+  - a `config.toml` the harness writes itself. It says how runs reach their
+    model, from the project's `codex.model_provider` setting where there is one,
+    and nothing else: the model, the permission profile and the approval
+    setting are on each invocation's command line;
+  - a link to the account's `auth.json`, so a login Codex refreshes during a
+    run is written to the account's own file;
+  - a link to the account's `sessions` folder, where Codex keeps the record of
+    each session and finds it again to resume one.
+
+  Nothing else of the account's home is linked, and nothing is written there or
+  under `~/.codex`: an entry the account does not have is not linked, and an
+  account with no `sessions` folder leaves the made home to keep its own. The
+  made home has the same path for every invocation under that account and is
+  never removed, because Codex records where each session is kept by its path
+  under the home it ran in, and a resume looks it up there: a home with a new
+  path each time leaves the next turn failing with "no rollout found". What
+  Codex creates in it beside the links, such as the databases in which it
+  indexes its sessions, stays there for the next turn. A session an earlier
+  build started was kept in the account's `sessions` folder, whether that build
+  ran under the account's own home or under the `.yoyodyne-codex-home` it made
+  inside it, so it still resumes from the new home through the link, with the
+  login the account already holds. That earlier made home is left where it is. A login Codex keeps
+  somewhere other than `auth.json`, such as the system keychain because the
+  account's `config.toml` asked for it, is not reached; sign the account in so
+  its login is kept in `auth.json`.
+- `--config developer_instructions=""` empties that setting on every turn, for
+  a value given any other way.
 
 The repository's own `AGENTS.md` in a developer's worktree is not personal and
 is still read. Hooks, browser and computer use, and the other integrations the
-read-only roles disable are unchanged by this; so is the effort rule above, and
-a developer's turn still reads the account's `config.toml` apart from the
-instruction settings above and the MCP servers it lists, which are turned off
+read-only roles disable are unchanged by this; so is the effort rule above. A
+developer's turn reads the settings file the harness wrote, and any MCP server
+a file it reads lists is still turned off by name
 ([capability validation](#capability-validation)).
 
 A relative path a project names is read from the harness's own checkout, for
@@ -300,7 +315,11 @@ session record Codex writes before it reaches the provider. The
 setting names were read from the CLI's own help and its list of configuration
 keys, and `codex features list` lists the features. Codex was also seen to save
 `auth.json` through a link rather than replace it, so a login refreshed during
-an invocation under the kept home is written to the account's own file. The
+an invocation under the made home is written to the account's own file. That
+Codex signs in and resumes a session under a home holding only the harness's
+settings file and those two links has not been seen against an installed CLI:
+the adapter's tests use a stand-in for Codex, and the tests that ask the
+installed CLI skip where Codex is not installed. The
 recorded help in `internal/backend/codex/testdata/cli-help` was taken from
 0.159.2 and is the same, byte for byte, as 0.160.0's; it lists `--config` and
 `--disable` on `exec`, and every invocation is checked against it.
