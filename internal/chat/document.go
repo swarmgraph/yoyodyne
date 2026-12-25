@@ -35,6 +35,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/console"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -441,6 +442,59 @@ func (s *Session) checkBeforeConfirming(write artifact.Write) *documentcheck.Ref
 		refused, _ = refused.Split()
 	}
 	return refused
+}
+
+// documentSet is the documents' loading of every document the checkout holds,
+// which the tree check reads the confirmed document against
+// (artifact.Store.Load).
+type documentSet interface {
+	Load() (artifact.Set, error)
+}
+
+// checkTreeBeforeConfirming holds the confirmed candidate to the document tree
+// check as the checkout holds the other documents and Git its tracked files,
+// and returns what the candidate's landing would newly break, or nil for
+// nothing (documentcheck.CheckTree). Without it, a document whose text passed
+// every check but whose header broke the tree — over its level's size, covering
+// code its parent does not, or covering a file another part description covers
+// — was found only by `make doccheck` in the run landing it. A check that could
+// not be run is told as a notice and finds nothing, as documentFindings does.
+func (s *Session) checkTreeBeforeConfirming(candidate artifact.ConfirmedDocument) *documentcheck.Refusal {
+	if candidate.Artifact.Kind == artifact.KindInvariant {
+		return nil
+	}
+	documents, ok := s.options.Documents.(documentSet)
+	if !ok {
+		return nil
+	}
+	root := s.options.Documents.Checkout()
+	err := func() error {
+		set, err := documents.Load()
+		if err != nil {
+			return err
+		}
+		// A checkout Git cannot read a commit in has no tracked files to tell,
+		// so only the rule on two part descriptions covering one file goes
+		// unchecked; the landing run still checks it.
+		var tracked []string
+		git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}
+		ctx := context.Background()
+		if head, err := git.Head(ctx); err == nil {
+			if tracked, err = git.TrackedFiles(ctx, head); err != nil {
+				return err
+			}
+		}
+		return documentcheck.CheckTree(root, set, tracked, candidate)
+	}()
+	var refused *documentcheck.Refusal
+	if errors.As(err, &refused) {
+		return refused
+	}
+	if err != nil {
+		s.notice("the document %s could not be held to the document tree check before it was confirmed, and the run landing it will check it instead: %v",
+			candidate.Artifact.ID, err)
+	}
+	return nil
 }
 
 // documentFindings is what the document checks find in a written document as

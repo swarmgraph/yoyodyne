@@ -93,28 +93,16 @@ func Read(root string, set artifact.Set) (Tree, error) {
 		if err != nil {
 			return Tree{}, fmt.Errorf("read %s: %w", recorded.Path, err)
 		}
-		body, err := artifact.DocumentBody(content)
+		node, err := readNode(root, recorded, content)
 		if err != nil {
-			return Tree{}, fmt.Errorf("read %s: %w", recorded.Path, err)
-		}
-		node := Node{
-			ID: recorded.ID, Kind: string(recorded.Kind), Path: recorded.Path,
-			Parent: strings.TrimSpace(recorded.Parent), Built: string(recorded.Built),
-			Covers: recorded.Covers, Bytes: len(strings.TrimSpace(body)),
-			PartOf: partOfLine(body), links: map[string]bool{},
-		}
-		for _, target := range doclink.LinkTargets(root, recorded.Path, body) {
-			node.links[target] = true
+			return Tree{}, err
 		}
 		if recorded.Kind == artifact.KindOverview {
 			tree.Overview = recorded.ID
 		}
 		tree.Nodes = append(tree.Nodes, node)
 	}
-	sort.Slice(tree.Nodes, func(i, j int) bool { return tree.Nodes[i].Path < tree.Nodes[j].Path })
-	for index, node := range tree.Nodes {
-		tree.byID[node.ID] = index
-	}
+	tree.index()
 	for _, recorded := range set.Artifacts {
 		if !inForce[recorded.ID] {
 			tree.outside[recorded.ID] = true
@@ -133,6 +121,101 @@ func Read(root string, set artifact.Set) (Tree, error) {
 		}
 	}
 	return tree, nil
+}
+
+// readNode is the document recorded, whose file holds content, as the tree
+// reads it.
+func readNode(root string, recorded artifact.Artifact, content []byte) (Node, error) {
+	body, err := artifact.DocumentBody(content)
+	if err != nil {
+		return Node{}, fmt.Errorf("read %s: %w", recorded.Path, err)
+	}
+	node := Node{
+		ID: recorded.ID, Kind: string(recorded.Kind), Path: recorded.Path,
+		Parent: strings.TrimSpace(recorded.Parent), Built: string(recorded.Built),
+		Covers: recorded.Covers, Bytes: len(strings.TrimSpace(body)),
+		PartOf: partOfLine(body), links: map[string]bool{},
+	}
+	for _, target := range doclink.LinkTargets(root, recorded.Path, body) {
+		node.links[target] = true
+	}
+	return node, nil
+}
+
+// index sorts the nodes by path and indexes them by id.
+func (t *Tree) index() {
+	sort.Slice(t.Nodes, func(i, j int) bool { return t.Nodes[i].Path < t.Nodes[j].Path })
+	t.byID = make(map[string]int, len(t.Nodes))
+	for index, node := range t.Nodes {
+		t.byID[node.ID] = index
+	}
+}
+
+// WithDocument is the tree as it reads once the confirmed document lands in the
+// repository at root: the document's earlier copy taken out, and the confirmed
+// copy put in its place unless it is out of the tree, as a retired document, an
+// invariant or one no longer in force is. The tree it is called on is left as
+// it was.
+func (t Tree) WithDocument(root string, document artifact.ConfirmedDocument) (Tree, error) {
+	recorded := document.Artifact
+	next := Tree{Overview: t.Overview, outside: map[string]bool{}, manyParents: t.manyParents}
+	for id := range t.outside {
+		next.outside[id] = true
+	}
+	for _, node := range t.Nodes {
+		if node.ID != recorded.ID {
+			next.Nodes = append(next.Nodes, node)
+		}
+	}
+	if recorded.Kind == artifact.KindInvariant || doclink.InHistory(recorded.Path) || !recorded.InForce() {
+		next.outside[recorded.ID] = true
+		if next.Overview == recorded.ID {
+			next.Overview = ""
+		}
+	} else {
+		node, err := readNode(root, recorded, []byte(document.Content))
+		if err != nil {
+			return Tree{}, err
+		}
+		next.Nodes = append(next.Nodes, node)
+		delete(next.outside, recorded.ID)
+		if recorded.Kind == artifact.KindOverview {
+			next.Overview = recorded.ID
+		}
+	}
+	next.index()
+	return next, nil
+}
+
+// Introduced is the findings that fail in after (Failing) and did not fail in
+// before: what one change, such as a document landing, adds to the tree's
+// failures, leaving out what already failed without it. A document over its
+// size limit is the same finding whatever its size, and two part descriptions
+// covering the same files the same finding however many files they share.
+func Introduced(before, after Report) []Finding {
+	failed := map[string]bool{}
+	for _, finding := range before.Failing() {
+		failed[finding.key()] = true
+	}
+	var introduced []Finding
+	for _, finding := range after.Failing() {
+		if !failed[finding.key()] {
+			introduced = append(introduced, finding)
+		}
+	}
+	return introduced
+}
+
+// key is what makes two findings the same finding for Introduced.
+func (f Finding) key() string {
+	detail := f.Detail
+	switch f.Rule {
+	case RuleSize:
+		detail = ""
+	case RuleCoveredTwice:
+		detail, _, _ = strings.Cut(detail, " both cover ")
+	}
+	return string(f.Rule) + "\x00" + f.Path + "\x00" + detail
 }
 
 // Find is the document with an id in the tree.
