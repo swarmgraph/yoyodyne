@@ -170,8 +170,13 @@ func (d dyingLauncher) Run(_ context.Context, request backend.RunRequest) (backe
 		fmt.Fprintln(os.Stderr, "partial work:", err)
 		os.Exit(4)
 	}
-	_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
-	select {}
+	// Sleep rather than block until the kill lands: see crashHere in
+	// internal/runstate/launch_unix_test.go for why a bare select {} can exit
+	// with Go's deadlock report instead of being killed.
+	for {
+		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func withoutEnv(environ []string, name string) []string {
