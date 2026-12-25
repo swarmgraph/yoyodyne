@@ -207,6 +207,11 @@ var expresses = map[string]expression{
 		asks:     []capability.Capability{capability.ReportHandleAddressed, capability.BacklogAdmit},
 		gap:      "whom a report is addressed to is state, the role named in the report as the pile holds it, read as the handling runs, and no bundle carries state",
 	},
+	"conversation.finished-own-item": {
+		question: "does the role hold the right to record an item carried in its own conversation as finished?",
+		asks:     []capability.Capability{capability.WorkItemFinishedNote},
+		gap:      "which role's conversation carries an item, and whether it is closed or already waits to be closed, is state read off the item and the follow-ups as the act runs, and no bundle carries state",
+	},
 	"conversation.admission-gate": {
 		question: "does the role hold admission?",
 		asks:     []capability.Capability{capability.BacklogAdmit},
