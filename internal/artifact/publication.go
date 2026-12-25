@@ -148,7 +148,8 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 // one of them that was not approved as it stood. It is
 // empty for any other write, including one held back only because its own
 // record is short — no directing item named, say — which is the owner's to put
-// right rather than the operator's to decide. It is offered apart from
+// right rather than the operator's to decide, and which is handed back to her
+// (UnnamedConsistentMark) rather than left waiting. It is offered apart from
 // PrepareConfirmation so whoever is left waiting can be told why.
 func (s Store) ConsistentMarkOverruled(role domain.AgentRole, write Write, now time.Time) (string, error) {
 	if write.Intent != IntentConsistent {
@@ -165,6 +166,44 @@ func (s Store) ConsistentMarkOverruled(role domain.AgentRole, write Write, now t
 		return "", nil
 	}
 	return s.goalsChanged(write, recorded, body)
+}
+
+// UnnamedConsistentMark says, in a sentence its writer reads, why a revision of
+// the product's intent marked consistent with it is refused back to its writer:
+// its reason does not open with a work item (DirectingItem), and that is the only
+// thing keeping it from being approved as the Lead Product Manager's. It is
+// empty for every other write: one not marked consistent, one that is not a
+// creation or an amendment of the product's intent, one some other part of its
+// record leaves the operator's (Rewording), and one that is his whatever it is
+// marked (goalsChanged), which waits for him and is told as
+// ConsistentMarkOverruled says.
+//
+// Such a revision is handed back rather than left waiting because the gap is in
+// its writer's record, which only she can put right; left waiting, the operator
+// would be asked to approve a change that was hers to approve.
+func (s Store) UnnamedConsistentMark(role domain.AgentRole, write Write, now time.Time) (string, error) {
+	if write.Intent != IntentConsistent || write.Action == WriteRetire {
+		return "", nil
+	}
+	if isInvariant, err := s.writesInvariant(write); err != nil || isInvariant {
+		return "", err
+	}
+	recorded, body, _, err := s.prepareCandidate(role, write, now)
+	if err != nil {
+		return "", err
+	}
+	revision := latestRevision(recorded)
+	if _, named := DirectingItem(revision.Reason); named {
+		return "", nil
+	}
+	if delegated, _ := recorded.rewordingApartFromItem(revision); !delegated || role != domain.RoleProductManager {
+		return "", nil
+	}
+	if changed, err := s.goalsChanged(write, recorded, body); err != nil || changed != "" {
+		return "", err
+	}
+	return fmt.Sprintf("it is marked consistent with intent, and %s, so the harness cannot approve it as the %s's and would otherwise leave it waiting for the operator. Its reason must open with the identifier of the work item that directed it, followed by a colon; write it again with that reason",
+		unnamedItemReason, domain.RoleProductManager.Title()), nil
 }
 
 // markOverruled is why a prepared revision of the product's intent is not the

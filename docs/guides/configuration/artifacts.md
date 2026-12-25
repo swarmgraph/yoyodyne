@@ -609,7 +609,11 @@ rather than put to you. Every other change is still yours, whatever
 record is short of the rest: recorded by another role, against a document that
 is not the product's intent, or with no item named. The last of
 those is said on `show` with what it is missing, so the label does not read as
-ignored. What is checked is the shape of the identifier the reason opens with and
+ignored. One she writes from her conversation with no item named, where that is
+all that keeps it from being hers, is not put to you at all: it is handed back
+to her in the same reply, saying its reason must open with the work item that
+directed it, and nothing is recorded until she writes it again. One that adds
+or removes a goal is still put to you however its reason reads. What is checked is the shape of the identifier the reason opens with and
 not that the tracker holds it; the reason is the record you follow to the
 decision. An identifier with a digit in it, such as `example-a1b.4.2`, counts
 however the reason goes on. One with none, such as `example-abcd`, counts where

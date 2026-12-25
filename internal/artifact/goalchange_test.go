@@ -373,4 +373,40 @@ func TestARecordShortOfADirectingItemIsNotTheOperatorsToDecide(t *testing.T) {
 	if why, err := store.ConsistentMarkOverruled(domain.RoleProductManager, widened, moment().Add(time.Hour)); err != nil || !strings.Contains(why, `adds the goal "Ship on Fridays."`) {
 		t.Fatalf("ConsistentMarkOverruled() = %q, %v", why, err)
 	}
+	// So the short record is handed back to her, saying what it lacks, and the
+	// widened one is not: it waits for the operator whatever its reason says.
+	if why, err := store.UnnamedConsistentMark(domain.RoleProductManager, reworded, moment().Add(time.Hour)); err != nil || !strings.Contains(why, "must open with the identifier of the work item that directed it") {
+		t.Fatalf("UnnamedConsistentMark() = %q, %v", why, err)
+	}
+	if why, err := store.UnnamedConsistentMark(domain.RoleProductManager, widened, moment().Add(time.Hour)); err != nil || why != "" {
+		t.Fatalf("UnnamedConsistentMark() of a revision adding a goal = %q, %v, want nothing", why, err)
+	}
+}
+
+// Only a revision marked consistent and short only of its directing item is
+// handed back for that. One naming its item, one marked fundamental, and one not
+// marked are not: the first is hers, and the other two wait for the operator.
+func TestOnlyAConsistentMarkShortOfItsItemIsHandedBack(t *testing.T) {
+	store := generatedStore(t.TempDir())
+	if _, err := store.Create(domain.RoleProductManager, Draft{ID: "the-goals", Kind: KindGoals, Title: "Goals", Directory: productHome, Body: twoGoals, Reason: "created by owner"}, moment()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Approve("the-goals", "approved by the operator in conversation", moment().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Replace(twoGoals, "and say so", "and say plainly", 1)
+	for name, test := range map[string]struct {
+		write    Write
+		returned bool
+	}{
+		"consistent, no item":    {Write{Action: WriteRevise, ID: "the-goals", Body: body, Reason: "reworded for clarity", Intent: IntentConsistent}, true},
+		"consistent, item named": {Write{Action: WriteRevise, ID: "the-goals", Body: body, Reason: "yoyodyne-ifd.500: reworded for clarity", Intent: IntentConsistent}, false},
+		"fundamental, no item":   {Write{Action: WriteRevise, ID: "the-goals", Body: body, Reason: "reworded for clarity", Intent: IntentFundamental}, false},
+		"unmarked, no item":      {Write{Action: WriteRevise, ID: "the-goals", Body: body, Reason: "reworded for clarity"}, false},
+	} {
+		why, err := store.UnnamedConsistentMark(domain.RoleProductManager, test.write, moment().Add(time.Hour))
+		if err != nil || (why != "") != test.returned {
+			t.Errorf("%s: UnnamedConsistentMark() = %q, %v, want handed back %v", name, why, err, test.returned)
+		}
+	}
 }
