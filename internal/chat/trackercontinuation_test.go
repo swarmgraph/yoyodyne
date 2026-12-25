@@ -55,7 +55,7 @@ func TestEveryReadingRoleCanReachAllDescriptionAndAcceptanceText(t *testing.T) {
 					// Each part is asked for in a reply of its own, so the tool's
 					// per-reply bound starts again with every read.
 					session.toolUses = nil
-					outcomes, err := session.performTrackerActions(context.Background(), actions)
+					outcomes, err := session.performTrackerActions(context.Background(), actions, nil)
 					if err != nil || len(outcomes) != 1 || !outcomes[0].Applied {
 						t.Fatalf("read = %#v, %v", outcomes, err)
 					}

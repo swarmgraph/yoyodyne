@@ -56,10 +56,7 @@ func TestAnEscalationNamingTheOperatorWithoutAClosedListReasonIsRefused(t *testi
 			options.Reports = &fakeReports{}
 			reply, err := openTestSession(t, options).Send(context.Background(), "Work the docket.")
 
-			refusal := strings.Join(reply.HandedBack, "\n")
-			if err != nil {
-				refusal += "\n" + err.Error()
-			}
+			refusal := refusalOf(reply, err)
 			if !strings.Contains(refusal, ownership.Rung(domain.RoleDevelopmentManager)) {
 				t.Fatalf("the refusal does not name the rung to use instead:\n%s", refusal)
 			}

@@ -417,7 +417,7 @@ every role is told about both is `surveyClause`, carried in `itemReadClause`.
 
 | File | What it holds |
 |---|---|
-| `tracker.go` | `TrackerAction`, `extractTrackerActions`, `performTrackerActions`, `applyTrackerAction`, `carryOutTrackerAction`, `TrackerOutcome`, `renderTrackerResults`, refused-block hand-back (`recordRefusedTrackerBlock`) |
+| `tracker.go` | `TrackerAction`, `extractTrackerBlock` and `decodeTrackerBlock` (each action decoded and checked on its own; only an unreadable, oversized, empty or over-long block is refused whole), `performTrackerActions` (a refused action gets an outcome in its place, `TrackerOutcome.Refused`, recorded as `tracker.action.refused`), `applyTrackerAction`, `carryOutTrackerAction`, `TrackerOutcome`, `renderTrackerResults` (`refusedLine`), refused-block hand-back (`recordRefusedTrackerBlock`) |
 | `survey.go` | the survey action: paging by `"offset"`, searching by `"text"`, `surveyClause` |
 | `role.go` | role authority, `SystemPrompt`, `WithRemit` |
 | `document.go`, `documentpublication.go`, `documentlanded.go` | document writes, policy confirmation, durable publication and returns to the owner; documents found landed by another route, `/landed`, `/drop` |

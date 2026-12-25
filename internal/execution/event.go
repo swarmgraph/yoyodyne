@@ -147,6 +147,12 @@ const (
 	EventTrackerActionRequested EventType = "tracker.action.requested"
 	EventTrackerActionApplied   EventType = "tracker.action.applied"
 	EventTrackerActionFailed    EventType = "tracker.action.failed"
+	// One action of a readable tracker block that the harness would not carry
+	// out because of what the action itself said, refused on its own while the
+	// rest of the block ran. Nothing was tried, so it is recorded instead of
+	// requested-then-failed. It carries the action's identifier and position in
+	// the block, the action as far as it could be read, and the reason.
+	EventTrackerActionRefused EventType = "tracker.action.refused"
 	// A whole block of tracker actions the harness would not read, which is
 	// recorded even though no action in it was requested: the three events above
 	// are written per action and a refused block never reaches them, so without
