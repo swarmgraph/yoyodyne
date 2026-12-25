@@ -97,7 +97,7 @@ Each file in the two folders that holds a rule has its tests beside it: addressi
 - Handling a report takes it off every list for good, so a handling that says covered must name what covers each request, or the uncovered part is lost without anyone noticing.
 - The position in the walk moves only over what the walk showed. Moving it past a critical report or a report shown again would skip everything between.
 - Only the last round of an exchange may be unanswered. Reclaiming a round needs both the exchange held and the record read after taking it, or an answer that came back in between is written over.
-- A failed round is not an answer: the exchange still waits for one, and the round still counts.
+- A failed round is not an answer and still counts, but nothing asks it again: the asker moves it (`CameBack`).
 - A harness block quoted in the middle of a line in an answer is prose; only one opening a line is refused.
 - The asking text gives no number for the round limit, because it is set per project; each delivered round says where the thread stands against it.
 - A record attached to a round is the record as it is now, even where the asker named an older revision; it is marked as moved, and the answer is read against the current one.

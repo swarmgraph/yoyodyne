@@ -581,7 +581,11 @@ epic is given the tied item's change as the member's, with the reason she gave. 
 epic you ended, a commit on the target counts only for a member the
 tracker had closed by then, because the commit does not say when it got there, and a
 tie only where it was written by then. An item with an unanswered question that names it keeps its
-epic from being shown as delivered. A member added after delivery, a piece that joined,
+epic from being shown as delivered. A question between roles that names it holds it while the
+question is open, unless every work item the question names is closed, which holds nothing even
+before the harness closes the question on its next maintenance pass. While its latest round is
+not back it waits on the role asked; once that round came back, answered or failed, it waits on
+the role that asked, which asks again or closes it. A member added after delivery, a piece that joined,
 or a pull request closed unmerged opens the epic again, and status says when it had
 been delivered. A state that cannot be worked out is said with why.
 

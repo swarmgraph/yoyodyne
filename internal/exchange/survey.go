@@ -366,7 +366,7 @@ func Survey(state State) Plan {
 		}
 		// A round being reclaimed is settled by a later pass, once the record says
 		// what became of it, so this one changes each record at most once.
-		if items, settled := settledByItems(recorded, state.Prefixes, state.Items); settled && !reclaimed {
+		if items, settled := recorded.SettledByItems(state.Prefixes, state.Items); settled && !reclaimed {
 			plan.Settle = append(plan.Settle, Settlement{ExchangeID: recorded.ID, Items: items})
 			continue
 		}
@@ -389,16 +389,22 @@ func Survey(state State) Plan {
 	return plan
 }
 
-// settledByItems reports an exchange that names at least one work item and
-// whose every work item is closed, with the items. An id the tracker was not
-// asked about, or could not answer for, keeps it open: an exchange is closed
-// only on what the tracker said.
-func settledByItems(recorded Exchange, prefixes []string, items map[string]string) ([]string, bool) {
-	if items == nil {
+// SettledByItems reports an open exchange that names at least one work item and
+// whose every work item is closed, with the items. items is the tracker status
+// of each id asked about, empty for an id the tracker holds nothing under. An id
+// the tracker was not asked about, or could not answer for, keeps it open: an
+// exchange is settled only on what the tracker said.
+//
+// It is the one rule for this. Maintenance closes such an exchange (Survey,
+// Conductor.SettleItemsClosed), and the read model counts it as settled from the
+// same rule before maintenance has written that (readmodel's epic standings), so
+// status never shows as unanswered a question the next sweep will close.
+func (e Exchange) SettledByItems(prefixes []string, items map[string]string) ([]string, bool) {
+	if items == nil || !e.Open() {
 		return nil, false
 	}
 	var closed []string
-	for _, id := range recorded.NamedItems(prefixes...) {
+	for _, id := range e.NamedItems(prefixes...) {
 		status, asked := items[id]
 		switch {
 		case !asked:

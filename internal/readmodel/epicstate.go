@@ -396,9 +396,12 @@ type epicStandings struct {
 	// paused is each member's run in flight that holds no developer slot: one
 	// paused on work its item waits on, one waiting on GitHub's checks, or one
 	// waiting for GitHub to be reachable again.
-	paused     map[string]RunningRun
-	needs      []Attention
-	exchanges  []exchange.Exchange
+	paused    map[string]RunningRun
+	needs     []Attention
+	exchanges []exchange.Exchange
+	// prefixes are the tracker's id prefixes, which is how the work items a
+	// question between roles names are found in it (trackerPrefixes).
+	prefixes   []string
 	directives []directive.Directive
 	budgets    EpicBudgets
 	costs      EpicCosts
@@ -441,6 +444,7 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 	s.budgets, _ = sources.Epics.(EpicBudgets)
 	s.costs, _ = sources.Epics.(EpicCosts)
 	s.reports, s.answered = sources.Reports, map[string]bool{}
+	s.prefixes = slices.Clone(sources.TrackerPrefixes)
 	s.steps = readStepRecords(sources)
 	if s.steps.problem != "" {
 		s.problem = joinProblems(s.problem, s.steps.problem)
@@ -1006,7 +1010,10 @@ func (s *epicStandings) childrenDoneAt(epic epicscope.Epic, entry epicprogress.E
 
 // questionOpenAt reports a question between roles that names an item and was
 // waiting for its answer at a moment, or a directive that names it and was not
-// settled then. An answered question held nothing, as in questions.
+// settled then. For an epic the operator ended, this counts only a question
+// still waiting for its answer at that moment, by choice: one whose round had
+// come back is not counted, unlike in questions, which reads where an open epic
+// stands now.
 func (s *epicStandings) questionOpenAt(id string, at time.Time) bool {
 	open := func(since time.Time, settled ...*time.Time) bool {
 		return !since.After(at) && !slices.ContainsFunc(settled, func(end *time.Time) bool { return end != nil && !end.After(at) })
@@ -1996,17 +2003,70 @@ func (s *epicStandings) questions(id string) []EpicWait {
 			ask(entry.Ownership.Owner, "person", epicHoldSays[backlog.HeldForAGate]+": "+singleLine(entry.HumanGate.Statement+entry.HumanGate.Unreadable, maxRefusalBytes))
 		}
 	}
-	// A question between roles holds the item only while it waits for its
-	// answer. Once answered, the asker may ask again or close it and owes neither,
-	// so an answered one nobody closed holds nothing; one whose items have all
-	// closed is closed by maintenance (exchange.Conductor.SettleItemsClosed).
+	// A question between roles holds the item while it is open, unless every work
+	// item it names is closed: what it was asked about is finished, maintenance
+	// closes it on its next sweep (exchange.Conductor.SettleItemsClosed), and the
+	// same rule is read here so status does not show it, and no role is woken for
+	// it, in the meantime. An open one waits on whoever can move it: the role that
+	// answers while its latest round is not back, and the role that asked once that
+	// round came back, answered or failed, because nothing asks it again on its own
+	// and only the asker can ask again or close it.
 	for _, asked := range s.exchanges {
-		if !asked.AwaitsAnswer() || !namesItem(id, questionsOf(asked)...) {
+		if !asked.Open() || !namesItem(id, questionsOf(asked)...) || s.settledByItems(asked) {
 			continue
 		}
-		ask(MoverOf(asked.Answerer.Role), "", "has a question between roles that is not answered: "+singleLine(asked.Question, maxRefusalBytes))
+		step := "exchange:" + asked.ID
+		question := singleLine(asked.Question, maxRefusalBytes)
+		round, back := asked.CameBack()
+		switch {
+		case !back:
+			ask(MoverOf(asked.Answerer.Role), step, "has a question between roles that is not answered: "+question)
+		case strings.TrimSpace(round.Answer) == "":
+			ask(MoverOf(asked.Asker.Role), step, fmt.Sprintf("has a question between roles, %s, whose round %d came back from the %s with no answer (%s): the %s asks again or closes it: %s",
+				asked.ID, round.Number, asked.Answerer.Role.Title(), singleLine(round.Problem, maxRefusalBytes), asked.Asker.Role.Title(), question))
+		default:
+			ask(MoverOf(asked.Asker.Role), step, fmt.Sprintf("has a question between roles, %s, that the %s answered and nobody closed: the %s asks again or closes it: %s",
+				asked.ID, asked.Answerer.Role.Title(), asked.Asker.Role.Title(), question))
+		}
 	}
 	return waits
+}
+
+// settledByItems is an open question between roles every work item of which the
+// tracker listing holds as closed, by the rule maintenance closes it on
+// (exchange.Exchange.SettledByItems). A listing that could not be read settles
+// nothing.
+func (s *epicStandings) settledByItems(asked exchange.Exchange) bool {
+	if !s.readable {
+		return false
+	}
+	prefixes := s.trackerPrefixes()
+	statuses := map[string]string{}
+	for _, id := range asked.NamedItems(prefixes...) {
+		// An id the listing does not hold is a word shaped like one, which the
+		// rule reads as an empty status.
+		statuses[id] = s.items[id].Status
+	}
+	_, settled := asked.SettledByItems(prefixes, statuses)
+	return settled
+}
+
+// trackerPrefixes is the tracker's id prefixes as the configuration names them,
+// or, where the reading was given none, each prefix the listing's own ids carry.
+func (s *epicStandings) trackerPrefixes() []string {
+	if len(s.prefixes) > 0 {
+		return s.prefixes
+	}
+	var found []string
+	for id := range s.items {
+		base, _, _ := strings.Cut(id, ".")
+		if at := strings.LastIndex(base, "-"); at > 0 && !slices.Contains(found, base[:at]) {
+			found = append(found, base[:at])
+		}
+	}
+	slices.Sort(found)
+	s.prefixes = found
+	return found
 }
 
 // questionsOf is every question an exchange between roles asked.
