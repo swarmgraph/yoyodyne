@@ -442,7 +442,11 @@ and must revise its plan, and its next revision of the document is kept, unsent,
 for the development manager. Her list and `yoyo status` say which document it is,
 who wrote it, and why it is held. Her list also shows the held revision, the
 writer's reason for it, and each of the returned runs that stopped publication,
-by name and with what it found, and it is given
+by name and with what it found, oldest first. A conversation recorded by an
+older build kept only the last returned run's findings, so for a revision held
+there the list shows those findings and says the earlier runs' were not kept,
+and once a later run is returned it lists that run and says how many before it
+are not shown. The list is given
 to her on every turn of her own conversation as well as on her pass, so a
 document she is asked about there is decided on that evidence. Where the list
 cannot be read, the turn says so rather than leaving it out. She decides it with the `held_document` action
