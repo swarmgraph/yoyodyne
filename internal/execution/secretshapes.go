@@ -117,9 +117,9 @@ func placeholder(value string) bool {
 	return false
 }
 
-// authorizationScheme reports a value that is only the name of a scheme an
+// headerSchemeWord reports a value that is only the name of a scheme an
 // authorization header carries, which is never itself a credential.
-func authorizationScheme(value string) bool {
+func headerSchemeWord(value string) bool {
 	switch strings.ToLower(value) {
 	case "bearer", "basic", "token", "digest":
 		return true
@@ -239,7 +239,7 @@ var (
 	credentialHeaderShape = secretShape{
 		pattern:  regexp.MustCompile(`(?i)((?:proxy-)?authorization(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*` + openingQuote + `(?:(?:bearer|basic|token|digest)(?:\s|\\[nrt])+)?)(\[REDACTED\]|[^\s"',;\\\[\]` + "`" + `]+)`),
 		keep:     "${1}" + redactedMarker,
-		ordinary: func(value string) bool { return placeholder(value) || authorizationScheme(value) },
+		ordinary: func(value string) bool { return placeholder(value) || headerSchemeWord(value) },
 	}
 	// A bearer token wherever it appears without its header. It begins where
 	// shapeStart says, so one that begins a line of the text is found after the
