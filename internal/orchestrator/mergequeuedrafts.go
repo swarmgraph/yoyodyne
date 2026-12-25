@@ -36,7 +36,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
-	"github.com/mason-bryant/yoyodyne/internal/recovery"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -347,14 +346,12 @@ func mergedByWords(login string) string {
 }
 
 // draftPushWait is how the worker reads a failure to return a candidate pull
-// request to draft before it pushes: GitHub out of reach is waited for, and
-// anything else is an error.
+// request to draft before it pushes: GitHub out of reach is waited for on the
+// queue's paced intervals (pushForForge), and anything else is an error.
 func draftPushWait(branch string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if recovery.Recoverable(err) {
-		return mergeQueueWait{reason: fmt.Sprintf("the pull request carrying %s could not be returned to draft before the push, because GitHub could not be reached (%v); the next pass tries again", branch, err)}
-	}
-	return fmt.Errorf("return the pull request carrying %s to draft before pushing to it: %w", branch, err)
+	return fmt.Errorf("return the pull request carrying %s to draft before pushing to it: %w", branch,
+		gitHubAway("returning the pull request carrying "+branch+" to draft before the candidate is pushed to it for GitHub's checks", err))
 }
