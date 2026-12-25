@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T10:23:51.33315Z
-    reason: Reports f362e673 (product manager) and f704c3f4 (reviewer) say the build-piece list disagrees with section 2's five-minute reading and section 12's five-minute tree read limit, and report 5d449926 (harness) says the director epic (yoyodyne-47vxq) quotes internal/cli/director.go, which only the previous revision's header named. This revision corrects piece 2, gives piece 10 its five-minute limit (TreeReadLimit = ReadLimit in internal/director/director.go at 56ea04fe), marks piece 9 on main (scripts/director, landed under yoyodyne-z4e2z), adds piece 11 for the admitted five-minute reading item (yoyodyne-fu9h9), and names internal/cli/director.go. Sections 3 and 12 still carry 'every minute' and 'that minute' and are revised next.
+    at: 2026-12-25T12:07:42.681115Z
+    reason: 'Reviewer report f704c3f4: section 3 still said the watch reads every factory every minute, against section 2''s five-minute reading with a one-minute second reading after a first sighting of a stop. This corrects that sentence and refers to the operator without a pronoun. Section 12''s ''that minute'' is revised next.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-25T10:23:51.33315Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7013, for document-7013.1 under the automatic approval policy
+    at: 2026-12-25T12:07:42.681115Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7027, for document-7027.1 under the automatic approval policy
 ---
 # The director
 
@@ -122,9 +122,9 @@ On macOS the message is a desktop notification from the watch's own process. Whe
 
 Two readings rather than one keep a factory moving onto a new build, which stops its scheduler for a moment, from raising an alert. A move that runs past its own limit is reported by the factory as Stuck and is alerted then.
 
-**Why `alerts.json` needs none of the four lists.** The file outlives the watch's process, and the four-hour reminder repeats something on a clock, so [the waiting records invariant](../decisions/invariants/new-waiting-records-need-a-ruling.md) asks why none of its four lists fits. None does, for three reasons. First, each of the four lists lives inside one factory and is about that factory's own boundaries, runs, held checks or picks, while the watch sits outside every factory and must keep working when a factory's supervisor, scheduler and follow-up store have all stopped, which is the case it exists to report. Second, the file holds nothing back: no work, run, item or intake waits on it, and nothing is owed through it. A stopped factory is already recorded where it belongs, by that factory's own status and its own lists, and the watch only reads that. Third, the file records only what the operator has already been told, one entry per factory: the state, when it began, and when he was last told. Losing it costs at most one repeated message, and it can never hide a stop, because after a restart the watch reads every factory again before telling anyone.
+**Why `alerts.json` needs none of the four lists.** The file outlives the watch's process, and the four-hour reminder repeats something on a clock, so [the waiting records invariant](../decisions/invariants/new-waiting-records-need-a-ruling.md) asks why none of its four lists fits. None does, for three reasons. First, each of the four lists lives inside one factory and is about that factory's own boundaries, runs, held checks or picks, while the watch sits outside every factory and must keep working when a factory's supervisor, scheduler and follow-up store have all stopped, which is the case it exists to report. Second, the file holds nothing back: no work, run, item or intake waits on it, and nothing is owed through it. A stopped factory is already recorded where it belongs, by that factory's own status and its own lists, and the watch only reads that. Third, the file records only what the operator has already been told, one entry per factory: the state, when it began, and when the operator was last told. Losing it costs at most one repeated message, and it can never hide a stop, because after a restart the watch reads every factory again before telling anyone.
 
-The reminder adds no new check: the watch reads every factory every minute anyway, and the four-hour rule decides only whether a reading already taken is told again. The file has one writer, the watch, which holds the one lease per machine and writes the file whole through the harness's checked state writer. Build piece 3 keeps the last count of each factory's waiting decisions as one more field in the same entry, written the same way, and this ruling covers it. Any other writer to the file, or any other file of this kind in `director/`, needs its own ruling.
+The reminder adds no new check: the watch already reads every factory every five minutes, and again one minute after a reading first finds it stopped, as section 2 says, and the four-hour rule decides only whether a reading already taken is told again. The file has one writer, the watch, which holds the one lease per machine and writes the file whole through the harness's checked state writer. Build piece 3 keeps the last count of each factory's waiting decisions as one more field in the same entry, written the same way, and this ruling covers it. Any other writer to the file, or any other file of this kind in `director/`, needs its own ruling.
 
 ## 4. One list of the decisions waiting on the operator
 
