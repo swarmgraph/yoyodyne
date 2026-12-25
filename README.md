@@ -228,10 +228,14 @@ that runs `yoyo start --foreground` each time you log in, so after a restart the
 product comes back without anybody typing `yoyo start`. `yoyo status` says
 whether it is installed (its `at login:` line) and when the product last started
 and why (its `supervisor:` line). `yoyo setup --launch-agent` installs it on its
-own. To turn it off, remove it:
+own. While any service is turned on, the supervisor also writes it back itself
+if it goes missing or names a binary that is gone. If you answer no in
+`yoyo setup`, that is kept and the supervisor leaves it out too. To turn it off,
+remove it and turn it off in launchd, so the supervisor does not put it back:
 
 ```sh
 launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.<product>
+launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.<product>
 rm ~/Library/LaunchAgents/com.yoyodyne.supervisor.<product>.plist
 ```
 

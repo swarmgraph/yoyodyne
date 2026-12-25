@@ -200,13 +200,24 @@ and leaves its parts running to be reattached. A difference in the `PATH` alone
 is not a replacement, so a walk from another shell cannot swap a working agent's
 tools out; to change the `PATH` it carries, remove the agent and run
 `yoyo setup` from the shell whose `PATH` it should have. A walk answering itself
-with `--yes` installs the agent only where `--launch-agent` asks for it. The
-step names the command that removes it:
+with `--yes` installs the agent only where `--launch-agent` asks for it, and
+where a service is turned on its step says the supervisor installs the agent
+when it starts. The step names the command that removes it, which also turns it
+off in launchd so the supervisor does not put it back:
 
 ```sh
 launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.<product>
+launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.<product>
 rm ~/Library/LaunchAgents/com.yoyodyne.supervisor.<product>.plist
 ```
+
+**Saying no is kept.** Above its question `yoyo setup` says: "If you say no,
+the supervisor will not install it either. `yoyo setup --launch-agent` changes
+that later." A person's no is recorded as a decline in `launch-agent.json` in
+the product's supervision folder, and the supervisor writes no agent while it
+stands. A walk answering itself records none. `yoyo setup --launch-agent`
+clears the decline, turns the agent back on in launchd where it was turned off
+(`launchctl enable`), installs and loads it, and says each of these it did.
 
 **The supervisor puts a missing or stale agent back.** On every maintenance
 pass, its `launch-agent` step writes the agent itself, as `yoyo setup` would
@@ -228,16 +239,28 @@ leaves an agent turned off that way alone.
 **Checking it is in place.** After `yoyo setup`, either of these shows it:
 
 - `yoyo status` has an `at login:` line under the services section saying the
-  launch agent starts the supervisor when you log in. If it says nothing starts
-  it, run `yoyo setup --launch-agent` from an ordinary terminal: an AI
-  session's sandbox cannot write `~/Library/LaunchAgents` or load the agent.
-  Running it again where the agent is already installed changes nothing and
-  says it is already installed.
+  launch agent starts the supervisor when you log in. For 24 hours after the
+  supervisor wrote the agent, the line says that instead, once: that the
+  supervisor wrote it, where, at what local time and why, such as "because it
+  was missing" or "because it named a binary that no longer exists", and that
+  the factory now starts when you log in. Then it goes back to the ordinary
+  line. If it says nothing starts it, it says why: the supervisor writes it at
+  its next maintenance pass, its write failed and with what error, the file
+  keeps going missing, the configuration or binary is under a temporary
+  folder, another checkout's agent is there, a person declined it, or this
+  system has no launchd. To install it at once, run `yoyo setup --launch-agent`
+  from an ordinary terminal: an AI session's sandbox cannot write
+  `~/Library/LaunchAgents` or load the agent. Running it again where the agent
+  is already installed changes nothing and says it is already installed.
 - The management roles are told the same thing. The factory health reading they
   are handed carries the same answer, and where nothing starts the supervisor
-  while any service is enabled it lists that as one problem for the development
-  manager, naming the command, until the agent is installed. It is not listed
-  where you turned the agent off.
+  while any service is enabled it lists that as one problem, saying why in the
+  same words, until the agent is installed. The harness owns it while the
+  supervisor's next pass will write the agent; the development manager owns it
+  when a write failed, the file keeps going missing, the configuration or
+  binary is under a temporary folder, another checkout's agent is there, the
+  system has no launchd, or no supervisor is running to write it. It is not
+  listed where you turned the agent off or a person declined it.
 - `launchctl print gui/$(id -u)/com.yoyodyne.supervisor.<product>` prints the
   job; it fails with "Could not find service" when the agent is not loaded.
 
@@ -255,12 +278,13 @@ launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.<product>
 
 The product then stays down after each restart until `yoyo start` is typed,
 `yoyo status` says the agent is turned off, and the health check does not ask
-anybody to install it. Removing the agent's file with the two commands further up
-instead does not keep it off: while any service is turned on, the supervisor's
-next maintenance pass writes the file back, and it starts again at the next
-login.
-To turn it back on, run `launchctl enable gui/$(id -u)/com.yoyodyne.supervisor.<product>`
-and then `yoyo setup --launch-agent`. `yoyo stop` on its own stops the product
+anybody to install it. The removal command further up turns it off the same
+way. Removing the agent's file alone does not keep it off: while any service is
+turned on, the supervisor's next maintenance pass writes the file back, and it
+starts again at the next login.
+To turn it back on, run `yoyo setup --launch-agent`, which runs
+`launchctl enable gui/$(id -u)/com.yoyodyne.supervisor.<product>` itself before
+loading the agent, and says it did. `yoyo stop` on its own stops the product
 until the next login or `yoyo start`, and leaves the agent installed.
 
 On a platform without launchd, the step says so and `yoyo start` is typed after
@@ -524,10 +548,13 @@ supervisor before it had exited, or `yoyo start` or `yoyo setup` asked launchd
 to start it), `yoyo start`, the supervisor re-executing itself to take up a
 deployed build, or `yoyo start --foreground` run directly. With no supervisor
 running it says when the last one started. The `at login:` line, on macOS,
-says whether the launch agent is installed for this checkout; where it is not,
-it says the product stays down after a restart until `yoyo start`, and names
-`yoyo setup --launch-agent`. Where you turned the agent off with
-`launchctl disable`, it says so and how to turn it back on.
+says whether the launch agent is installed for this checkout, and for 24 hours
+after the supervisor wrote it, what it wrote, where, when and why; where it is
+not installed, it says the product stays down after a restart until
+`yoyo start`, and why nothing starts it. Where you turned the agent off with
+`launchctl disable`, or a person declined it in `yoyo setup`, it says so and
+that `yoyo setup --launch-agent` changes that. On another system it says the
+system has no launchd.
 
 The services section also shows the last machine sleep and wake, in local time
 with the zone named, and the last recorded interval without the harness

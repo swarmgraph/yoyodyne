@@ -128,17 +128,23 @@ func TestTheAgentIsInstalledReadAndDrivenThroughLaunchctl(t *testing.T) {
 	if err := agent.Bootout(context.Background()); err != nil {
 		t.Fatalf("Bootout() error = %v", err)
 	}
+	if err := agent.Enable(context.Background()); err != nil {
+		t.Fatalf("Enable() error = %v", err)
+	}
 	want := []string{
 		"launchctl print gui/501/com.yoyodyne.supervisor.calc",
 		"launchctl bootstrap gui/501 " + agent.Path,
 		"launchctl print gui/501/com.yoyodyne.supervisor.calc",
 		"launchctl kickstart gui/501/com.yoyodyne.supervisor.calc",
 		"launchctl bootout gui/501/com.yoyodyne.supervisor.calc",
+		"launchctl enable gui/501/com.yoyodyne.supervisor.calc",
 	}
 	if strings.Join(launchctl.commands, "\n") != strings.Join(want, "\n") {
 		t.Errorf("launchctl was run as:\n%s\nwant:\n%s", strings.Join(launchctl.commands, "\n"), strings.Join(want, "\n"))
 	}
-	if !strings.Contains(agent.UninstallCommand(), "launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.calc; rm ") || !strings.Contains(agent.BootstrapCommand(), "launchctl bootstrap gui/$(id -u) ") {
+	// Removing the agent also turns it off, so the supervisor, which writes a
+	// missing agent back, leaves it away.
+	if !strings.Contains(agent.UninstallCommand(), "launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.calc; launchctl disable gui/$(id -u)/com.yoyodyne.supervisor.calc; rm ") || agent.EnableCommand() != "launchctl enable gui/$(id -u)/com.yoyodyne.supervisor.calc" || !strings.Contains(agent.BootstrapCommand(), "launchctl bootstrap gui/$(id -u) ") {
 		t.Errorf("commands = %q and %q", agent.UninstallCommand(), agent.BootstrapCommand())
 	}
 

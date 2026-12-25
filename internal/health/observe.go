@@ -19,6 +19,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/launchd"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runinspect"
@@ -874,41 +875,86 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 
 // readAtLogin carries what starts the supervisor at login, and raises nothing
 // starting it as one condition where the configuration enables services for
-// it to run. An agent its owner turned off is the owner's choice and is not
-// raised; an answer that could not be read is already a source not read whole
-// (readmodel's readServices joins it into the services problem), so it is
-// carried and not raised either. The condition's identity is the agent's
-// label, so it is the same condition from pass to pass and is gone from the
-// first observation after the agent is installed.
+// it to run, with its words saying why the agent is not there
+// (docs/designs/launch-agent-kept-by-the-supervisor.md, "When it cannot be
+// written"). The harness owns it while the supervisor's next maintenance pass
+// will write the agent, and the development manager owns it otherwise: a write
+// that failed, a file that keeps going missing, a temporary folder, another
+// checkout's agent, a system with no launchd, or no supervisor running to
+// write it. An agent its owner turned off, and one a person declined in
+// `yoyo setup`, are the owner's choice and are not raised; an answer that
+// could not be read is already a source not read whole (readmodel's
+// readServices joins it into the services problem), so it is carried and not
+// raised either. The condition's identity is the agent's label, so it is the
+// same condition from pass to pass whatever its words say, and is gone from
+// the first observation after the agent is installed.
 func (o Observer) readAtLogin(r *reading, services *readmodel.Services) {
 	if services == nil || services.AtLogin == nil {
 		return
 	}
 	login := *services.AtLogin
 	r.atLogin = &LoginStart{State: login.LoginState(), Label: login.Label, Says: login.Says()}
-	if login.LoginState() != readmodel.LoginNothingStarts || !o.ServicesEnabled || len(r.restricted) > 0 {
+	if !o.ServicesEnabled || len(r.restricted) > 0 {
 		return
 	}
 	command := o.SetupCommand
 	if command == "" {
 		command = "yoyo setup --launch-agent"
 	}
-	r.add(Anomaly{Classification: ClassNotStartedAtLogin, Identity: Identity{Condition: "not-started-at-login:" + login.Label},
-		Says:  NotStartedAtLoginSays(login.Label),
-		Owner: ownership.MoverDevelopmentManager, Needs: NotStartedAtLoginNeeds(command, login.Label)})
+	anomaly := Anomaly{Classification: ClassNotStartedAtLogin, Identity: Identity{Condition: "not-started-at-login:" + login.Label}, Owner: ownership.MoverDevelopmentManager}
+	switch login.LoginState() {
+	case readmodel.LoginNoLaunchd:
+		anomaly.Says = login.Says()
+		anomaly.Needs = "this system has no launchd, and this harness writes no service of the system's own, such as a systemd user unit; a person who wants the product to start at login arranges for `yoyo start --foreground` to run then, and otherwise the development manager accepts that the product is started by hand after each restart"
+	case readmodel.LoginNothingStarts:
+		switch held := login.HeldBack(); {
+		case login.SupervisorKeeps:
+			anomaly.Owner = ownership.MoverHarness
+			anomaly.Says = notStartedAtLogin + ": the supervisor writes the launch agent at its next maintenance pass"
+			anomaly.Needs = "nothing is asked of a role: the supervisor writes the launch agent into ~/Library/LaunchAgents at its next maintenance pass, and this condition clears at the first observation after it is written"
+		case held != "":
+			anomaly.Says = notStartedAtLogin + ": " + login.Latest.Says
+			anomaly.Needs = heldBackNeeds(held, command, login.Label)
+		default:
+			anomaly.Says = NotStartedAtLoginSays(login.Label)
+			anomaly.Needs = NotStartedAtLoginNeeds(command, login.Label)
+		}
+	default:
+		return
+	}
+	r.add(anomaly)
+}
+
+// notStartedAtLogin opens the condition's words where they go on to say why,
+// short enough that the why fits within MaxTextBytes.
+const notStartedAtLogin = "nothing starts the product's supervisor when the operator logs in on this machine, so after a restart no work runs until somebody types `yoyo start`"
+
+// heldBackNeeds is what puts right an agent the supervisor did not write, for
+// each reason its latest keeping gave.
+func heldBackNeeds(held, command, label string) string {
+	switch held {
+	case launchd.KeepWriteLimit:
+		return fmt.Sprintf("a person finds what on this machine keeps removing or changing ~/Library/LaunchAgents/%s.plist, such as a clean-up tool, and stops it; the supervisor writes the agent again 24 hours after the first of the day's writes, or a person runs `%s` from an ordinary terminal, outside any AI session", label, command)
+	case launchd.KeepTemporaryFolder:
+		return fmt.Sprintf("the supervisor does not make a product whose configuration or binary is under a temporary folder start at every login; a person who wants it to anyway runs `%s` from an ordinary terminal, outside any AI session, and otherwise the development manager accepts that this product is started by hand", command)
+	case launchd.KeepOtherCheckout:
+		return fmt.Sprintf("the launch agent starts another checkout of this product, which the supervisor leaves alone; a person who wants this checkout started at login instead runs `%s` from an ordinary terminal, outside any AI session, which asks before replacing it", command)
+	}
+	return fmt.Sprintf("the supervisor tries again at its next maintenance pass, up to %d writes a day; where the error stays, a person puts right what it names, such as the permissions of ~/Library/LaunchAgents, or runs `%s` from an ordinary terminal, outside any AI session", launchd.MaxWritesADay, command)
 }
 
 // NotStartedAtLoginSays and NotStartedAtLoginNeeds are the condition's words:
 // what is wrong, and what puts it right, including whether the command is
 // safe to run where the agent is already installed, which ensureLaunchAgent
-// in internal/cli is what makes true.
+// in internal/cli is what makes true. They are the words where no supervisor
+// is running to write the agent itself.
 func NotStartedAtLoginSays(label string) string {
 	return fmt.Sprintf("nothing starts the product's supervisor when the operator logs in on this machine: the launch agent %s is not installed for this checkout, so after the machine restarts the product stays down, and no work runs, until somebody types `yoyo start`", label)
 }
 
 func NotStartedAtLoginNeeds(command, label string) string {
 	return fmt.Sprintf("a person runs `%s` from an ordinary terminal, outside any AI session: it writes the launch agent into ~/Library/LaunchAgents and loads it with launchctl, and an AI session's sandbox allows neither, so no role can run it and a role asks a person to. "+
-		"It is safe to run again: where the agent is already installed and loaded for this checkout it changes nothing and says it is already installed, and where an older one is there it asks before replacing it, and a replacement restarts the supervisor and leaves the running parts running. "+
+		"It is safe to run again: where the agent is already installed and loaded for this checkout it changes nothing and says it is already installed, and where an older one is there it asks before replacing it, and a replacement restarts the supervisor and leaves the running parts running. A supervisor started with `yoyo start` writes it by itself too. "+
 		"This condition clears at the first observation after the agent is installed. An owner who wants nothing to start the product at login turns the agent off with `launchctl disable gui/$(id -u)/%s` instead, and it is not raised then.", command, label)
 }
 

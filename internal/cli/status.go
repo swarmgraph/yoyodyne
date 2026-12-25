@@ -1143,12 +1143,18 @@ func standingSources(configPath string) readmodel.Sources {
 		sources.Machine = store
 	}
 	// Whether the launch agent that starts the supervisor at login is installed
-	// for this checkout, which only macOS has.
+	// for this checkout, which only macOS has, and what the supervisor recorded
+	// keeping it written; any other system is said to have no launchd.
 	if runtime.GOOS == "darwin" {
 		sources.AtLogin = launchAgentAtLogin{
 			agent:      launchd.AgentFor(cfg.Product.ID, launchd.Controller{Runner: execution.OSProcessRunner{}, UserHomeDir: os.UserHomeDir, Getuid: os.Getuid}),
 			configPath: resolved.Path,
 		}
+	} else {
+		sources.AtLogin = noLaunchd{system: runtime.GOOS, label: launchd.Label(cfg.Product.ID)}
+	}
+	if store, err := runstate.NewLaunchAgentStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.LaunchAgent = store
 	}
 	// The program manager instances, and everything their status is derived
 	// from.
@@ -1222,7 +1228,7 @@ type launchAgentAtLogin struct {
 }
 
 func (l launchAgentAtLogin) StartsAtLogin() (readmodel.LoginStart, error) {
-	login := readmodel.LoginStart{Label: l.agent.Label}
+	login := readmodel.LoginStart{Label: l.agent.Label, Path: l.agent.Path}
 	runs, err := l.agent.Runs(l.configPath)
 	if err != nil {
 		return login, err
@@ -1233,6 +1239,14 @@ func (l launchAgentAtLogin) StartsAtLogin() (readmodel.LoginStart, error) {
 	}
 	login.Starts, login.TurnedOff = runs && !disabled, disabled
 	return login, nil
+}
+
+// noLaunchd answers readmodel.AtLogin on a system with no launchd, where
+// nothing can start the supervisor at login.
+type noLaunchd struct{ system, label string }
+
+func (n noLaunchd) StartsAtLogin() (readmodel.LoginStart, error) {
+	return readmodel.LoginStart{Label: n.label, NoLaunchd: n.system}, nil
 }
 
 // documentConfirmer answers which waiting documents the harness confirms by

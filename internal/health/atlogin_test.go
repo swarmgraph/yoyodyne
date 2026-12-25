@@ -4,10 +4,12 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 const agentLabel = "com.yoyodyne.supervisor.yoyodyne"
@@ -138,5 +140,65 @@ func TestNothingStartingTheSupervisorIsNotRaisedWithoutServicesOrForARestrictedO
 	restricted := atLogin(t, readmodel.LoginStart{Label: agentLabel}, true).Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, []string{"run-a"})
 	if len(loginConditions(restricted)) != 0 {
 		t.Errorf("restricted: %+v, want nothing raised", loginConditions(restricted))
+	}
+}
+
+// Where the agent is not there, the condition says why in plain words: the
+// harness owns it while the supervisor's next pass will write the agent, and
+// the development manager owns it for a failed write, a file that keeps going
+// missing, a temporary folder, or a system with no launchd. A decline and an
+// agent turned off raise nothing.
+func TestTheConditionSaysWhyTheAgentIsNotThereAndWhoOwnsIt(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 12, 25, 17, 14, 0, 0, time.UTC)
+	failed := &runstate.LaunchAgentKeeping{At: at, Outcome: runstate.LaunchAgentFailed, Reason: "write-failed", Says: "the supervisor could not write the launch agent at /Users/me/Library/LaunchAgents/x.plist: permission denied"}
+	limit := &runstate.LaunchAgentKeeping{At: at, Outcome: "skipped", Reason: "write-limit", Says: "the launch agent has been put back 3 times in the last 24 hours and keeps going missing or changing; something on this machine is removing it"}
+	temporary := &runstate.LaunchAgentKeeping{At: at, Outcome: "skipped", Reason: "temporary-folder", Says: "the configuration /tmp/p/config.yaml is under the temporary folder /tmp"}
+	for _, tc := range []struct {
+		name   string
+		login  readmodel.LoginStart
+		raised bool
+		owner  ownership.Mover
+		says   string
+		needs  string
+	}{
+		{name: "next pass writes it", login: readmodel.LoginStart{Label: agentLabel, SupervisorKeeps: true}, raised: true, owner: ownership.MoverHarness,
+			says: "the supervisor writes the launch agent at its next maintenance pass", needs: "nothing is asked of a role"},
+		{name: "write failed", login: readmodel.LoginStart{Label: agentLabel, Latest: failed, LatestFailure: failed}, raised: true, owner: ownership.MoverDevelopmentManager,
+			says: "could not write the launch agent at /Users/me/Library/LaunchAgents/x.plist: permission denied", needs: "the supervisor tries again at its next maintenance pass, up to 3 writes a day"},
+		{name: "keeps going missing", login: readmodel.LoginStart{Label: agentLabel, Latest: limit}, raised: true, owner: ownership.MoverDevelopmentManager,
+			says: "keeps going missing or changing; something on this machine is removing it", needs: "finds what on this machine keeps removing or changing ~/Library/LaunchAgents/" + agentLabel + ".plist"},
+		{name: "temporary folder", login: readmodel.LoginStart{Label: agentLabel, Latest: temporary}, raised: true, owner: ownership.MoverDevelopmentManager,
+			says: "is under the temporary folder /tmp", needs: "under a temporary folder start at every login; a person who wants it to anyway runs"},
+		{name: "another system", login: readmodel.LoginStart{Label: agentLabel, NoLaunchd: "linux"}, raised: true, owner: ownership.MoverDevelopmentManager,
+			says: "this system (linux) has no launchd", needs: "this harness writes no service of the system's own"},
+		{name: "declined", login: readmodel.LoginStart{Label: agentLabel, Declined: &runstate.LaunchAgentDecline{At: at, By: "yoyo setup"}}},
+		{name: "turned off", login: readmodel.LoginStart{Label: agentLabel, TurnedOff: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			observation := atLogin(t, tc.login, true).Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, nil)
+			raised := loginConditions(observation)
+			if !tc.raised {
+				if len(raised) != 0 {
+					t.Fatalf("conditions = %+v, want none", raised)
+				}
+				return
+			}
+			if len(raised) != 1 {
+				t.Fatalf("conditions = %+v, want one", raised)
+			}
+			condition := raised[0]
+			if condition.Owner != tc.owner || condition.Key != "yoyodyne/-/not-started-at-login:"+agentLabel {
+				t.Errorf("condition = %+v, want it owned by %s under the agent's label", condition, tc.owner)
+			}
+			if !strings.Contains(condition.Says, tc.says) || !strings.Contains(condition.Needs, tc.needs) {
+				t.Errorf("Says = %q\nNeeds = %q\nwant %q and %q", condition.Says, condition.Needs, tc.says, tc.needs)
+			}
+			if strings.HasSuffix(condition.Says, "[…]") || strings.HasSuffix(condition.Needs, "[…]") {
+				t.Errorf("the condition is cut: %q / %q", condition.Says, condition.Needs)
+			}
+		})
 	}
 }

@@ -403,3 +403,94 @@ func TestTheServicesLineSaysWhenTheSupervisorStartedWhyAndWhetherItStartsAtLogin
 		t.Errorf("rendered:\n%s\nwant the unreadable answer said once, on the partial-read line", rendered)
 	}
 }
+
+type fakeLaunchAgentRecord struct {
+	record runstate.LaunchAgentRecord
+	err    error
+}
+
+func (f fakeLaunchAgentRecord) Read() (runstate.LaunchAgentRecord, error) { return f.record, f.err }
+
+// The `at login:` line says the supervisor's write once, for 24 hours after
+// it, with where, when and why, and then goes back to the ordinary line; a
+// decline, a temporary folder, a failed write, a file that keeps going missing,
+// a supervisor about to write it, and a system with no launchd each say so in
+// their own words.
+func TestTheAtLoginLineSaysWhatTheSupervisorWroteAndWhyNothingStarts(t *testing.T) {
+	t.Parallel()
+
+	const label = "com.yoyodyne.supervisor.yoyodyne"
+	const path = "/Users/me/Library/LaunchAgents/" + label + ".plist"
+	wrote := time.Date(2026, 12, 25, 17, 14, 0, 0, time.UTC)
+	write := &runstate.LaunchAgentKeeping{At: wrote, Outcome: runstate.LaunchAgentWrote, Reason: "missing", Path: path}
+	stale := &runstate.LaunchAgentKeeping{At: wrote, Outcome: runstate.LaunchAgentWrote, Reason: "missing-program", Path: path, Previous: "the program /gone/yoyo"}
+	failed := &runstate.LaunchAgentKeeping{At: wrote, Outcome: runstate.LaunchAgentFailed, Reason: "write-failed", Says: "the supervisor could not write the launch agent at " + path + ": permission denied"}
+	limit := &runstate.LaunchAgentKeeping{At: wrote, Outcome: "skipped", Reason: "write-limit", Says: "the launch agent has been put back 3 times in the last 24 hours and keeps going missing or changing; something on this machine is removing it"}
+	temporary := &runstate.LaunchAgentKeeping{At: wrote, Outcome: "skipped", Reason: "temporary-folder", Says: "the configuration /tmp/p/.yoyodyne/config.yaml is under the temporary folder /tmp"}
+	moment := wrote.Local().Format("2006-01-02 15:04 MST")
+
+	for _, tc := range []struct {
+		name    string
+		login   LoginStart
+		record  runstate.LaunchAgentRecord
+		running bool
+		now     time.Time
+		state   string
+		says    string
+	}{
+		{name: "just written", login: LoginStart{Starts: true}, record: runstate.LaunchAgentRecord{Latest: write, LatestWrite: write}, now: wrote.Add(23 * time.Hour), state: LoginStarts,
+			says: "the supervisor wrote the launch agent " + label + " at " + path + " at " + moment + ", because it was missing; the factory now starts when you log in"},
+		{name: "stale replaced", login: LoginStart{Starts: true}, record: runstate.LaunchAgentRecord{Latest: stale, LatestWrite: stale}, now: wrote.Add(time.Hour), state: LoginStarts,
+			says: "because it named a binary that no longer exists (it named the program /gone/yoyo); the factory now starts when you log in"},
+		{name: "a day after the write", login: LoginStart{Starts: true}, record: runstate.LaunchAgentRecord{Latest: write, LatestWrite: write}, now: wrote.Add(24 * time.Hour), state: LoginStarts,
+			says: "the launch agent " + label + " starts the supervisor when you log in, so a restart of the machine brings the product back by itself"},
+		{name: "declined", record: runstate.LaunchAgentRecord{Decline: &runstate.LaunchAgentDecline{At: wrote, By: "yoyo setup"}}, running: true, now: wrote, state: LoginDeclined,
+			says: "because a person declined the launch agent " + label + " in `yoyo setup` at " + moment + "; the supervisor does not install it either, and `yoyo setup --launch-agent` changes that"},
+		{name: "failed", record: runstate.LaunchAgentRecord{Latest: failed, LatestFailure: failed}, running: true, now: wrote, state: LoginNothingStarts,
+			says: "until `yoyo start`: the supervisor could not write the launch agent at " + path + ": permission denied"},
+		{name: "keeps going missing", record: runstate.LaunchAgentRecord{Latest: limit}, running: true, now: wrote, state: LoginNothingStarts,
+			says: "keeps going missing or changing; something on this machine is removing it"},
+		{name: "temporary folder", record: runstate.LaunchAgentRecord{Latest: temporary}, running: true, now: wrote, state: LoginNothingStarts,
+			says: "is under the temporary folder /tmp"},
+		{name: "written at the next pass", record: runstate.LaunchAgentRecord{Latest: write, LatestWrite: write}, running: true, now: wrote, state: LoginNothingStarts,
+			says: "nothing starts the supervisor when you log in yet; the supervisor writes the launch agent at its next maintenance pass"},
+		{name: "no supervisor running", record: runstate.LaunchAgentRecord{}, now: wrote, state: LoginNothingStarts,
+			says: "`yoyo setup --launch-agent` installs the launch agent that starts it"},
+		{name: "another system", login: LoginStart{NoLaunchd: "linux"}, now: wrote, state: LoginNoLaunchd,
+			says: "this system (linux) has no launchd, so nothing starts the supervisor when you log in"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			login := tc.login
+			login.Label = label
+			sources := quietSources()
+			sources.Supervision = fakeSupervision{running: tc.running, found: true, recorded: runstate.Supervision{PID: 4242, StartedAt: wrote}}
+			sources.AtLogin = fixedAtLogin{login}
+			sources.LaunchAgent = fakeLaunchAgentRecord{record: tc.record}
+			now := tc.now
+			sources.Now = func() time.Time { return now }
+			standing := ReadStanding(context.Background(), sources)
+			got := standing.Services.AtLogin
+			if got == nil || got.LoginState() != tc.state {
+				t.Fatalf("AtLogin = %+v, want state %q", got, tc.state)
+			}
+			if rendered := standing.RenderServices(); strings.Count(rendered, "  at login: ") != 1 || !strings.Contains(rendered, tc.says) {
+				t.Errorf("rendered:\n%s\nwant one at login line containing %q", rendered, tc.says)
+			}
+		})
+	}
+
+	// A record that cannot be read leaves the answer standing and says so.
+	sources := quietSources()
+	sources.Supervision = fakeSupervision{running: true, found: true}
+	sources.AtLogin = fixedAtLogin{LoginStart{Starts: true, Label: label}}
+	sources.LaunchAgent = fakeLaunchAgentRecord{err: errors.New("bad json")}
+	standing := ReadStanding(context.Background(), sources)
+	if !strings.Contains(standing.ServicesProblem, "the supervisor's record of keeping the launch agent written could not be read: bad json") || standing.Services.AtLogin.LoginState() != LoginStarts {
+		t.Errorf("ServicesProblem = %q, AtLogin = %+v", standing.ServicesProblem, standing.Services.AtLogin)
+	}
+}
+
+type fixedAtLogin struct{ login LoginStart }
+
+func (f fixedAtLogin) StartsAtLogin() (LoginStart, error) { return f.login, nil }
