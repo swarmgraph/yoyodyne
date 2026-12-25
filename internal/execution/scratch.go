@@ -51,7 +51,18 @@ import (
 // keeps, so the provider's sandbox is given this one folder and none of the
 // rest of it (scratch/<run id>/ is the whole grant; see ConfirmScratchDirectory
 // and the provider adapters that call it).
-const scratchDirectoryName = "scratch"
+const scratchDirectoryName = ScratchDirectoryName
+
+// ScratchDirectoryName is the folder under the harness's state directory that
+// holds every run's scratch folder, named for what outside this package needs
+// the whole folder rather than one run's: keeping it out of Time Machine
+// (internal/timemachine).
+const ScratchDirectoryName = "scratch"
+
+// TemporaryDirectoryName is the harness's own folder in the system temporary
+// folder, under which each declared check is given a temporary folder of its
+// own (docs/designs/low-disk-space.md, section 5).
+const TemporaryDirectoryName = "yoyodyne"
 
 // PrepareScratchDirectory creates the directory the run named by runID may write
 // while it works, under the harness's state directory stateRoot, and reports

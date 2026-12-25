@@ -195,6 +195,10 @@ type Environment struct {
 	// which is how a running part of the product is told from one that exited.
 	// Nil asks the operating system.
 	ProcessRunning func(pid int) (bool, error)
+	// TemporaryDirectory is the system temporary folder, under which the
+	// harness keeps its own folder for the checks it runs. Nil asks the
+	// operating system.
+	TemporaryDirectory func() string
 }
 
 // defaultTimeout is what each probe gets when nothing says. It is generous for
@@ -281,6 +285,7 @@ func Diagnose(ctx context.Context, env Environment) Report {
 	report.Findings = append(report.Findings, diagnosis.checkChangedSettings(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkDashboardAccess(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkMaintenanceJob(ctx)...)
+	report.Findings = append(report.Findings, diagnosis.checkTimeMachine(ctx, resolved)...)
 
 	report.Status = worst(report.Findings)
 	return report

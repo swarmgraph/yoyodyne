@@ -1396,6 +1396,10 @@ type world struct {
 	// holders says which processes have the tracker's store open, for a world
 	// whose project has a store; nil asks the operating system.
 	holders beads.HolderFinder
+	// tmutil is this machine having Time Machine's tool, and temporary the
+	// system temporary folder the diagnosis is given.
+	tmutil    bool
+	temporary string
 }
 
 const currentVersion = "v1.2.3"
@@ -1419,6 +1423,7 @@ func newWorld(t *testing.T) *world {
 		configuration: healthyConfig,
 		stateRoot:     t.TempDir(),
 		project:       t.TempDir(),
+		temporary:     t.TempDir(),
 		goos:          "darwin",
 		variables:     map[string]string{},
 		alive:         map[int]bool{},
@@ -1601,7 +1606,8 @@ func (w *world) diagnose() Report {
 		ProcessRunning: func(pid int) (bool, error) {
 			return w.alive[pid], nil
 		},
-		StoreHolders: w.holders,
+		TemporaryDirectory: func() string { return w.temporary },
+		StoreHolders:       w.holders,
 	})
 }
 
@@ -1642,7 +1648,7 @@ var effortConfig = strings.Replace(healthyConfig, "    model: opus\n", "    mode
 // the ordinary way a checks list goes wrong -- is a state a test can arrange by
 // writing the configuration alone.
 func (w *world) lookPath(program string) (string, error) {
-	installed := map[string]bool{"yoyo": true, "git": true, "bd": true, "claude": true, "codex": true, "gh": true, "go": true, "security": true, "node": true}
+	installed := map[string]bool{"yoyo": true, "git": true, "bd": true, "claude": true, "codex": true, "gh": true, "go": true, "security": true, "node": true, "tmutil": w.tmutil}
 	if !installed[program] || w.missing[program] {
 		return "", errors.New("exec: \"" + program + "\": executable file not found in $PATH")
 	}
