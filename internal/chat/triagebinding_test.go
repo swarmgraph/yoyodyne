@@ -88,6 +88,46 @@ func TestADecisionOnAStopBeforeTheFirstStepReachesTheCheck(t *testing.T) {
 	}
 }
 
+// The reply that failed the development manager's passes from 23:08 PST on
+// December 24 carried, in one tracker block, a decision on a run that stopped
+// before any step, an escalation of another item to the architect, and the
+// report for the architect that escalation needs. The empty step got the whole
+// block refused, the re-sent block left the already-filed report behind, and
+// the escalation was then refused for want of it, failing the pass. With the
+// step the entry now shows, the same reply is carried out whole: the turn does
+// not fail, the escalation blocks its item, and the other decision reaches the
+// check.
+func TestAPassDecidingAStopBeforeTheFirstStepBesideAnEscalationCompletes(t *testing.T) {
+	t.Parallel()
+
+	budgets := newTriageBudgetGate(t, runstate.TriageCaps{ReviewRounds: 4, RepairGrants: 1, Reruns: 1, MergeRearms: 1}, 2)
+	tracker := &fakeTracker{items: map[string]beads.WorkItem{
+		"yoyodyne-ifd.90": {ID: "yoyodyne-ifd.90", Title: "the item whose run died before any step", Status: "open"},
+		"yoyodyne-ifd.91": {ID: "yoyodyne-ifd.91", Title: "the item that needs a design ruling", Status: "open"},
+	}}
+	check := &recordingStopDecisions{}
+	answer := reportReply(trackerReply("Run one again and send the other to the architect.",
+		`{"action":"triage","id":"yoyodyne-ifd.90","run":"`+stoppedRun+`","decision":"rerun","stop":{"attempt":1,"stopped_at":"2026-12-25T07:07:10.30026Z","status":"failed","step":"before-first-step"},"reason":"the run died making its worktree, before any step"}`,
+		`{"action":"triage","id":"yoyodyne-ifd.91","run":"`+stoppedRun+`","decision":"escalate","to":"architect","stop":{"attempt":4,"stopped_at":"2026-12-25T07:12:32.649658Z","status":"failed","step":"cleaning_up"},"reason":"the design does not say where the home goes"}`),
+		`{"severity":"warning","for":"architect","message":"yoyodyne-ifd.91 waits on you to name where the home goes."}`)
+	options := triageOptions(t, tracker, budgets, answer)
+	options.Reports = &fakeReports{}
+	options.StopDecisions = check
+	reply := triageSend(t, options)
+
+	if len(check.asked) != 2 || check.asked[0].Binding == nil || check.asked[0].Binding.Step != runstate.StepBeforeFirst {
+		t.Fatalf("the check was asked %+v, want both decisions, the first on the stop before its first step", check.asked)
+	}
+	if len(tracker.blocked) != 1 || tracker.blocked[0][0] != "yoyodyne-ifd.91" {
+		t.Fatalf("blocked = %#v, want the escalated item blocked; actions = %#v", tracker.blocked, reply.Actions)
+	}
+	for _, action := range reply.Actions {
+		if strings.Contains(action.Failure, "cannot read") || strings.Contains(action.Failure, "without a report") {
+			t.Fatalf("action %#v was refused as the failing passes' replies were", action)
+		}
+	}
+}
+
 // "attempts" is a repair's alone, and "stop" belongs to a decision that answers
 // a stop of a named run.
 func TestAttemptsAndStopAreTakenOnlyWhereTheyMeanSomething(t *testing.T) {
