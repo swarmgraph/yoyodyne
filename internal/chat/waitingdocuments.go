@@ -291,7 +291,7 @@ func (s *Session) waitingReason(record *writeRecord, behind *writeRecord, behind
 		}
 		return fmt.Sprintf("it is held for the development manager since %s: automatic publication stopped after %d returned runs, and %s", hold.HeldAt.Local().Format("Jan 2 15:04 MST"), runstate.MaxDocumentReturns, hold.Why)
 	case record.keptForRoom():
-		return fmt.Sprintf("this conversation already has %d documents waiting for publication, so the harness keeps it and sends it at the first message after one of them is settled; it does not need writing again", runstate.MaxPendingWrites)
+		return fmt.Sprintf("this conversation already has the %d documents that take a place waiting for publication, so the harness keeps it and sends it at the first message after one of them is settled; it does not need writing again", runstate.MaxPendingWrites)
 	case record.heldForSending():
 		hold := record.pending.Write.Hold
 		return fmt.Sprintf("you held sending it until %s closes (%s)", strings.TrimSpace(hold.UntilClosed), strings.TrimSpace(hold.Reason))
@@ -454,8 +454,9 @@ func (s *Session) withdrawWrite(id, reason string) (string, error) {
 func (s *Session) renderWaitingDocuments() string {
 	var out strings.Builder
 	out.WriteString("# Your waiting documents\n\n")
-	waiting, _ := s.waitingAndHeld()
-	fmt.Fprintf(&out, "%d of %d places for waiting documents are taken; documents held for sending and documents kept until there is room are counted apart, at most %d together.\n", waiting, runstate.MaxPendingWrites, runstate.MaxHeldWrites)
+	s.readMergeQueue()
+	count, _ := s.waitingCount(nil)
+	fmt.Fprintf(&out, "%s Documents held for sending and documents kept until there is room are counted apart, at most %d together.\n", count.Says(), runstate.MaxHeldWrites)
 	listed := 0
 	for _, record := range s.writes {
 		if record.decided {
@@ -481,13 +482,16 @@ func (s *Session) whereItStands(record *writeRecord) string {
 	standing := s.standingOf(record)
 	switch {
 	case standing.Running() && standing.Delivery.Queued != "":
-		return fmt.Sprintf("In the merge queue: run %s ended once %s. It is not handed back.", standing.RunID, standing.Delivery.Queued)
+		return fmt.Sprintf("In the merge queue: run %s ended once %s. It is not handed back, and it takes no place among your waiting documents unless the queue hands it back.", standing.RunID, standing.Delivery.Queued)
 	case standing.Running():
 		return fmt.Sprintf("Running: run %s is publishing it.", standing.RunID)
 	case standing.HandedBack():
 		return fmt.Sprintf("Handed back: run %s ended without landing it: %s", standing.RunID, oneline.Fold(strings.TrimSpace(standing.Delivery.Detail), runstate.MaxHandedBackReasonBytes))
 	case standing.Finished():
 		return fmt.Sprintf("Passed in run %s; the harness tells you how it lands.", standing.RunID)
+	}
+	if record.pending.recorded().WaitsOnlyOnEpicMode() {
+		return "Waiting only on epic mode: it is confirmed, and its run does not start while the open epics leave it out. It takes a place from every new document except one that answers an item of an open epic."
 	}
 	behind, run := s.waitingBehind(record)
 	return "Waiting to start: " + s.waitingReason(record, behind, run) + "."

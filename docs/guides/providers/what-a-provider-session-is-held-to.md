@@ -368,7 +368,12 @@ harness asks that CLI's own help before a developer is started; see
 
 A developer's sandbox, its `yoyo goals guard` hook, and the settings above that
 keep personal configuration out all travel in the one JSON payload passed with
-`--settings`. Claude Code's help says settings that fail validation are silently
+`--settings`. The hook runs the guard in the harness's own executable, named by
+its full path, so it does not depend on a `yoyo` being on the run's PATH, which
+a scheduler started at login may not have. Where that executable cannot be run
+at all, for instance because it was removed after the run started, the hook
+refuses every shell command with exit status 2 and says, in the session, that
+the notes guard could not run; it never lets a command through unguarded. Claude Code's help says settings that fail validation are silently
 ignored in print mode, and 2.1.286 does exactly that: one key of the wrong type
 and it drops the whole payload and starts anyway, unconfined and unguarded. So
 before a developer is started, on a fresh dispatch and on a resumed run, the
@@ -392,7 +397,7 @@ answers had come back, and the last thing the CLI wrote. It refuses on any of:
   block, `autoMemoryEnabled: false`, `disableClaudeAiConnectors: true`, or any
   of the `claudeMdExcludes` patterns passed;
 - **the guard missing**: `get_hooks_listing` has no `PreToolUse` hook on `Bash`
-  running `yoyo goals guard`, or lists it as disabled, or policy disables every
+  running the notes guard, or lists it as disabled, or policy disables every
   hook;
 - **the sandbox not running**: `get_sandbox_dialog` says it is unsupported on
   the machine, not enabled, missing something it depends on, or would fall back

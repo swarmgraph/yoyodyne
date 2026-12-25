@@ -55,6 +55,7 @@ func subagentAnswers(t *testing.T, change func(id string, response map[string]an
 						entry["commandText"] = subagentGuard(name)
 					}
 				}
+				withRealNotesGuard(t, response)
 			}
 			if change != nil {
 				change(id, response)

@@ -87,11 +87,82 @@ func TestOnlyADecidedReleaseOwesATag(t *testing.T) {
 	if !strings.Contains(describeLanding(run.state), "stays open after the change lands until the v0.7.0 tag is on the remote") {
 		t.Errorf("the reviewer is not told the release stays open: %q", describeLanding(run.state))
 	}
-	// A developer that said its change is evidence is answered for in its own
-	// words, not as a release owing its tag.
-	evidence := run.state
-	evidence.LandingOutcome, evidence.LandingReason = runstate.LandingEvidence, "the notes cannot be written yet"
-	if evidence.OwesReleaseTag() || strings.Contains(undischargedLandingReason(evidence), "tag is still owed") {
-		t.Errorf("an evidence landing on a release reads as a tag owed: %q", undischargedLandingReason(evidence))
+}
+
+// A release whose notes landed is parked in the form the release step cuts
+// whatever its developer or reviewer called the landing: the v0.9.0 release sat
+// parked in the ordinary evidence form, which the release step passed over, and
+// waited on a tag nothing was going to cut. A raise, a raise for design, and a
+// claim that could not be read are still answered for in their own way.
+func TestAReleaseWhoseNotesLandedOwesItsTagHoweverTheLandingWasReported(t *testing.T) {
+	t.Parallel()
+
+	run := &activeRun{item: decidedRelease()}
+	run.claimLanding(context.Background(), "the notes are written")
+	finished := run.state
+	finished.RunID = "run-0123456789abcdef0123456789abcdef"
+
+	developerEvidence := finished
+	developerEvidence.LandingOutcome, developerEvidence.LandingReason = runstate.LandingEvidence, "the tag is cut by the release step, not by this run"
+	reviewerEvidence := finished
+	reviewerEvidence.ReviewApproves, reviewerEvidence.ReviewSummary = runstate.ApprovesEvidence, "the notes are right; the tag is still to come"
+	waiting := developerEvidence
+	waiting.LandingBlockedBy = "yoyodyne-other"
+
+	for name, state := range map[string]runstate.State{
+		"reported as finished": finished, "reported as evidence": developerEvidence,
+		"approved as evidence": reviewerEvidence, "evidence waiting on another item": waiting,
+	} {
+		if !state.OwesReleaseTag() || state.Discharges() || !state.Parks() || state.LandsEvidence() {
+			t.Errorf("%s: owes = %t, discharges = %t, parks = %t, evidence = %t", name, state.OwesReleaseTag(), state.Discharges(), state.Parks(), state.LandsEvidence())
+		}
+		parking := undischargedParking(state)
+		if want := releasecut.TagOwedParking("v0.7.0", "run-0123456789abcdef0123456789abcdef"); parking != want {
+			t.Errorf("%s: parking = %q, want %q", name, parking, want)
+		}
+		item := decidedRelease()
+		item.Parking = parking
+		if version, owed := releasecut.OwesTag(item); !owed || version != "v0.7.0" {
+			t.Errorf("%s: the release step would not read the item as owing v0.7.0", name)
+		}
+		if !strings.Contains(undischargedLandingReason(state), "the v0.7.0 tag is still owed") {
+			t.Errorf("%s: reason = %q, want it to say the tag is owed", name, undischargedLandingReason(state))
+		}
+	}
+
+	tracker := &orchestratortest.Tracker{Item: decidedRelease()}
+	settled, _, err := arrangeUndischarged(context.Background(), tracker, waiting)
+	if err != nil {
+		t.Fatalf("arrangeUndischarged() error = %v", err)
+	}
+	if !settled.Parks() || len(tracker.Blockers) != 0 {
+		t.Errorf("a release owed its tag was made to wait on what its landing named; blockers = %v", tracker.Blockers)
+	}
+
+	escalated := finished
+	escalated.LandingOutcome = runstate.LandingEscalate
+	design := finished
+	design.LandingOutcome = runstate.LandingNeedsDesign
+	unreadable := finished
+	unreadable.LandingProblem = "no block could be read"
+	for name, state := range map[string]runstate.State{"escalated": escalated, "raised for design": design, "unreadable": unreadable} {
+		if state.OwesReleaseTag() || undischargedParking(state) == releasecut.TagOwedParking("v0.7.0", "run-0123456789abcdef0123456789abcdef") {
+			t.Errorf("%s: reads as a release owing its tag", name)
+		}
+	}
+}
+
+// The ordinary parking an evidence landing writes, in the developer's form and
+// the reviewer's, is the one the release step reads back for a release parked
+// that way before its run could be told the tag was owed.
+func TestTheOrdinaryEvidenceParkingsAreReadBackAsARunsEvidence(t *testing.T) {
+	t.Parallel()
+
+	state := runstate.State{RunID: "run-0123456789abcdef0123456789abcdef", WorkItemID: "yoyodyne-task", LandingOutcome: runstate.LandingEvidence, LandingReason: "not doable yet"}
+	reviewer := runstate.State{RunID: "run-0123456789abcdef0123456789abcdef", WorkItemID: "yoyodyne-task", ReviewApproves: runstate.ApprovesEvidence, ReviewSummary: "a diagnosis"}
+	for name, parking := range map[string]domain.WorkItemParking{"developer": undischargedParking(state), "reviewer": undischargedParking(reviewer)} {
+		if runID, ok := runstate.EvidenceParkingRun(parking.Reason()); !ok || runID != "run-0123456789abcdef0123456789abcdef" {
+			t.Errorf("%s parking %q is not read back as the run's evidence", name, parking)
+		}
 	}
 }

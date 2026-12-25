@@ -144,7 +144,8 @@ for on every status set there; `--claim` is not a status set and passes. The
 harness's own writers already carry the account on the same invocation, so the
 rule costs them nothing. The harness gives the
 guard to every developer run it makes on the Claude Code backend, which is where
-the hook is passed; an interactive session in your own repository gets it by
+the hook is passed, and runs it in its own executable rather than whichever
+`yoyo` the run's PATH finds; an interactive session in your own repository gets it by
 wiring the same command as a `PreToolUse` hook on `Bash` in
 `.claude/settings.json`:
 
@@ -163,12 +164,16 @@ instead:
 ```
 
 It asks the checkout's own yoyo first, the one `make build` writes into its
-bin folder, and the `yoyo` on the PATH only when that one is missing or cannot
+bin folder. Where the checkout is a linked worktree, such as one the harness
+cuts for a developer run, it asks the primary checkout's bin/yoyo next, because
+a new worktree has no build of its own and a developer run's PATH may hold no
+`yoyo`. It asks the `yoyo` on the PATH only when those are missing or cannot
 run the guard.
-When neither can, it still refuses the command, and its reason names each
+When none can, it still refuses the command, and its reason names each
 `yoyo` it tried by its path and version, says which is too old, and says to
-run `make build` in the checkout from a terminal outside the session, or to
-remove or replace the old copy. Another project can copy the script into its
+run `make build` in the primary checkout (or the checkout itself, where it is
+not a linked worktree) from a terminal outside the session, or to remove or
+replace the old copy. Another project can copy the script into its
 own `scripts` folder; it looks for bin/yoyo one folder above wherever the
 script sits.
 

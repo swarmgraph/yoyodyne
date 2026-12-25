@@ -401,25 +401,88 @@ func TestATerminalCarriesTheProvidersUsageWhereThePriceReaderLooksForIt(t *testi
 // the intended trade: it is a literal in the same file, and reformatting it is
 // something somebody does deliberately and can re-read here.
 //
-// What it does not prove is that Claude Code accepts the block, that the hook
-// fires, or that `yoyo` resolves on the run's PATH. That is an end-to-end fact
-// about the provider, and this asserts only what the harness controls: the wiring
-// it hands over. The path fails open by design, so a mistake there is silent --
-// which is why the witness, not this, is what makes a destroyed attribution
-// recoverable.
+// What it does not prove is that Claude Code accepts the block or that the hook
+// fires. That is an end-to-end fact about the provider, checked against the
+// installed CLI before every developer starts (settingscheck.go); this asserts
+// only what the harness controls: the wiring it hands over.
 func TestADeveloperRunIsSandboxedAndCarriesTheAttributionGuard(t *testing.T) {
 	t.Parallel()
 
-	if !json.Valid([]byte(developerSettings)) {
-		t.Fatalf("developer settings are not valid JSON, so Claude Code would refuse them: %s", developerSettings)
+	settings, err := developerSettingsFor([]string{testCache, testScratch}, servicesBeside(testScratch))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid([]byte(settings)) {
+		t.Fatalf("developer settings are not valid JSON, so Claude Code would refuse them: %s", settings)
 	}
 	sandbox := `"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,`
 	if !strings.Contains(developerSettings, sandbox) {
 		t.Fatalf("a developer run's Bash is not confined: %s", developerSettings)
 	}
-	guard := `"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"yoyo goals guard"}]}]`
-	if !strings.Contains(developerSettings, guard) {
-		t.Fatalf("a developer run carries no PreToolUse guard on Bash, so a `bd update <id> --notes` in one would destroy an attribution unremarked: %s", developerSettings)
+	var decoded struct {
+		Hooks struct {
+			PreToolUse []struct {
+				Matcher string `json:"matcher"`
+				Hooks   []struct {
+					Type    string `json:"type"`
+					Command string `json:"command"`
+				} `json:"hooks"`
+			} `json:"PreToolUse"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal([]byte(settings), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	pre := decoded.Hooks.PreToolUse
+	if len(pre) != 1 || pre[0].Matcher != "Bash" || len(pre[0].Hooks) != 1 || pre[0].Hooks[0].Type != "command" {
+		t.Fatalf("a developer run carries no PreToolUse guard on Bash, so a `bd update <id> --notes` in one would destroy an attribution unremarked: %s", settings)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := shellQuote(executable) + " goals guard || "; !strings.HasPrefix(pre[0].Hooks[0].Command, want) {
+		t.Fatalf("guard command = %q, want it to run this executable's guard, %q, rather than whatever yoyo the run's PATH finds", pre[0].Hooks[0].Command, want)
+	}
+}
+
+// The guard's hook answers as the guard does when the guard runs, and refuses
+// in plain words, with the status Claude Code reads as a block, when the
+// executable cannot be run at all -- where a bare command would be a failed
+// hook that Claude Code reports and then runs the command anyway.
+func TestTheNotesGuardHookRefusesWhenTheGuardCannotRun(t *testing.T) {
+	t.Parallel()
+	command, err := notesGuardCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := strings.Replace(command, shellQuote(executable), shellQuote(filepath.Join(t.TempDir(), "no-such-yoyo")), 1)
+	hook := exec.Command("/bin/sh", "-c", missing)
+	hook.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"ls"}}`)
+	var stderr strings.Builder
+	hook.Stderr = &stderr
+	err = hook.Run()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		t.Fatalf("hook with no executable ended %v, want exit status 2, which Claude Code reads as a refusal", err)
+	}
+	if !strings.Contains(stderr.String(), "This command was refused because the notes guard could not run") {
+		t.Fatalf("hook said %q, want the refusal in plain words", stderr.String())
+	}
+
+	// A guard that answers is passed through, whatever it answered.
+	stub := filepath.Join(t.TempDir(), "yoyo")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\n[ \"$1 $2\" = \"goals guard\" ] && { cat >/dev/null; echo answered; exit 0; }\nexit 9\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	answered := strings.Replace(command, shellQuote(executable), shellQuote(stub), 1)
+	out, err := exec.Command("/bin/sh", "-c", answered).Output()
+	if err != nil || strings.TrimSpace(string(out)) != "answered" {
+		t.Fatalf("hook with a working guard printed %q (%v), want the guard's own answer and status 0", out, err)
 	}
 }
 

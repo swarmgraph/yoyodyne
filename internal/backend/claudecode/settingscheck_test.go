@@ -97,6 +97,11 @@ func acceptingCLI(t *testing.T) func(string) string {
 				t.Fatalf("recorded answer %q: %v", line, err)
 			}
 			response := envelope["response"].(map[string]any)
+			if response["request_id"] == hooksQuestion {
+				withRealNotesGuard(t, response["response"].(map[string]any))
+				encoded, _ := json.Marshal(envelope)
+				line = string(encoded)
+			}
 			if response["request_id"] == settingsQuestion {
 				var passed map[string]any
 				if err := json.Unmarshal([]byte(settings), &passed); err != nil {
@@ -111,6 +116,22 @@ func acceptingCLI(t *testing.T) func(string) string {
 			lines = append(lines, line)
 		}
 		return strings.Join(lines, "\n") + "\n"
+	}
+}
+
+// withRealNotesGuard puts the notes guard's command, which names the executable
+// running the test, in place of the one the recording's Bash hook lists.
+func withRealNotesGuard(t *testing.T, response map[string]any) {
+	t.Helper()
+	command, err := notesGuardCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hooks, _ := response["hooks"].([]any)
+	for _, hook := range hooks {
+		if entry, _ := hook.(map[string]any); entry["matcher"] == guardMatcher {
+			entry["commandText"] = command
+		}
 	}
 }
 

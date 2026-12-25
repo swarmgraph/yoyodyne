@@ -192,3 +192,151 @@ func TestTheGuardHookRunsTheRealGuard(t *testing.T) {
 		t.Fatalf("the hook printed %q (%v) for an ordinary command, want nothing and status 0", stdout, err)
 	}
 }
+
+// guardHookRepository fabricates a Git repository whose primary checkout and
+// one linked worktree of it each hold the hook script, and a folder to put on
+// the PATH, and returns the three. Neither checkout has a bin/yoyo until a test
+// writes one, as a worktree the harness has just cut has none.
+func guardHookRepository(t *testing.T) (primary, linked, pathDir string) {
+	t.Helper()
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git is not installed, so no linked worktree can be made")
+	}
+	root := t.TempDir()
+	primary = filepath.Join(root, "primary checkout")
+	linked = filepath.Join(root, "linked worktree")
+	pathDir = filepath.Join(root, "on path")
+	for _, dir := range []string{primary, pathDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(dir string, args ...string) {
+		t.Helper()
+		command := exec.Command(gitPath, append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main"}, args...)...)
+		command.Dir = dir
+		command.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + root, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+		if out, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git(primary, "init", "-q")
+	git(primary, "commit", "-q", "--allow-empty", "-m", "start")
+	git(primary, "worktree", "add", "-q", "--detach", linked)
+
+	script, err := os.ReadFile(goalsGuardHookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, checkout := range []string{primary, linked} {
+		for _, dir := range []string{filepath.Join(checkout, "scripts"), filepath.Join(checkout, "bin")} {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		writeExecutable(t, filepath.Join(checkout, "scripts", "goals-guard-hook.sh"), string(script))
+	}
+	// The hook resolves links in the paths it names, and a temporary folder on
+	// macOS is reached through one.
+	if primary, err = filepath.EvalSymlinks(primary); err != nil {
+		t.Fatal(err)
+	}
+	if linked, err = filepath.EvalSymlinks(linked); err != nil {
+		t.Fatal(err)
+	}
+	return primary, linked, pathDir
+}
+
+func stubYoyo(who string) string {
+	return strings.Replace(currentYoyo, `"$WHO"`, who, 1)
+}
+
+// A worktree the harness has just cut has no build of its own, and a developer
+// run's PATH may hold no yoyo, so the primary checkout's build is the one that
+// answers rather than every command being refused.
+func TestTheGuardHookInALinkedWorktreeWithNoBuildUsesThePrimaryCheckoutsYoyo(t *testing.T) {
+	t.Parallel()
+	primary, linked, pathDir := guardHookRepository(t)
+	writeExecutable(t, filepath.Join(primary, "bin", "yoyo"), stubYoyo("primary"))
+
+	reason := runGuardHook(t, linked, pathDir)
+	if !strings.HasPrefix(reason, "primary answered ") || !strings.Contains(reason, "git status") {
+		t.Fatalf("reason = %q, want the primary checkout's bin/yoyo to have been handed the tool call", reason)
+	}
+}
+
+func TestTheGuardHookInALinkedWorktreeAsksThePrimaryCheckoutBeforeThePath(t *testing.T) {
+	t.Parallel()
+	primary, linked, pathDir := guardHookRepository(t)
+	writeExecutable(t, filepath.Join(primary, "bin", "yoyo"), stubYoyo("primary"))
+	writeExecutable(t, filepath.Join(pathDir, "yoyo"), stubYoyo("path"))
+
+	if reason := runGuardHook(t, linked, pathDir); !strings.HasPrefix(reason, "primary answered ") {
+		t.Fatalf("reason = %q, want the primary checkout's bin/yoyo ahead of the one on the PATH", reason)
+	}
+}
+
+func TestTheGuardHookInALinkedWorktreePrefersItsOwnBuild(t *testing.T) {
+	t.Parallel()
+	primary, linked, pathDir := guardHookRepository(t)
+	writeExecutable(t, filepath.Join(primary, "bin", "yoyo"), stubYoyo("primary"))
+	writeExecutable(t, filepath.Join(linked, "bin", "yoyo"), stubYoyo("linked"))
+
+	if reason := runGuardHook(t, linked, pathDir); !strings.HasPrefix(reason, "linked answered ") {
+		t.Fatalf("reason = %q, want the worktree's own bin/yoyo to have answered", reason)
+	}
+}
+
+func TestTheGuardHookInALinkedWorktreePassesOverAnOldPrimaryBuild(t *testing.T) {
+	t.Parallel()
+	primary, linked, pathDir := guardHookRepository(t)
+	writeExecutable(t, filepath.Join(primary, "bin", "yoyo"), oldYoyo)
+	writeExecutable(t, filepath.Join(pathDir, "yoyo"), stubYoyo("path"))
+
+	if reason := runGuardHook(t, linked, pathDir); !strings.HasPrefix(reason, "path answered ") {
+		t.Fatalf("reason = %q, want the yoyo on the PATH once the primary checkout's is too old", reason)
+	}
+}
+
+// With no yoyo anywhere, every command is still refused, and the refusal names
+// each place it looked and says where to build one.
+func TestTheGuardHookInALinkedWorktreeWithNoYoyoAnywhereRefuses(t *testing.T) {
+	t.Parallel()
+	primary, linked, pathDir := guardHookRepository(t)
+
+	reason := runGuardHook(t, linked, pathDir)
+	for _, want := range []string{
+		"This command was refused because the notes guard could not run.",
+		"No yoyo was found: there is none at " + filepath.Join(linked, "bin", "yoyo"),
+		"none at " + filepath.Join(primary, "bin", "yoyo") + " in the checkout this worktree belongs to, and none on the PATH.",
+		"run `make build` in " + primary + " from a terminal outside this session",
+	} {
+		if !strings.Contains(reason, want) {
+			t.Errorf("reason = %q\nwant it to contain %q", reason, want)
+		}
+	}
+}
+
+// The primary checkout itself is not a linked worktree: its own build answers,
+// and the PATH is not asked.
+func TestTheGuardHookInThePrimaryCheckoutUsesItsOwnYoyo(t *testing.T) {
+	t.Parallel()
+	primary, _, pathDir := guardHookRepository(t)
+	writeExecutable(t, filepath.Join(primary, "bin", "yoyo"), stubYoyo("primary"))
+	writeExecutable(t, filepath.Join(pathDir, "yoyo"), stubYoyo("path"))
+
+	if reason := runGuardHook(t, primary, pathDir); !strings.HasPrefix(reason, "primary answered ") {
+		t.Fatalf("reason = %q, want the primary checkout's own bin/yoyo to have answered", reason)
+	}
+}
+
+func TestTheGuardHookInThePrimaryCheckoutWithNoYoyoNamesOnlyItsOwnBuild(t *testing.T) {
+	t.Parallel()
+	primary, _, pathDir := guardHookRepository(t)
+
+	reason := runGuardHook(t, primary, pathDir)
+	if !strings.Contains(reason, "No yoyo was found: there is none at "+filepath.Join(primary, "bin", "yoyo")+", and none on the PATH.") {
+		t.Fatalf("reason = %q, want it to name the checkout's own build and the PATH only", reason)
+	}
+}

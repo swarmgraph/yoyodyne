@@ -13,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -102,6 +103,17 @@ func (s *Session) PublishDocuments(ctx context.Context) error {
 	if err := s.resumeStoppedDocuments(publisher); err != nil {
 		return err
 	}
+	// The open epics are read only when a held document meets full places, and
+	// then once: one that answers an item of an open epic is never kept back
+	// behind documents waiting only on epic mode.
+	var epics *maystart.Scope
+	readEpicScope := func() *maystart.Scope {
+		if epics == nil {
+			scope, _ := s.epicScope(ctx)
+			epics = &scope
+		}
+		return epics
+	}
 	for _, record := range s.writes {
 		if record.decided {
 			continue
@@ -119,7 +131,7 @@ func (s *Session) PublishDocuments(ctx context.Context) error {
 		// so it is let go only while there is room among the documents waiting
 		// for publication; confirming it beyond that would cut an earlier one
 		// from the saved record (undecidedWrites).
-		if record.heldApart() && s.waitingWrites() >= runstate.MaxPendingWrites {
+		if record.heldApart() && !s.roomFor(false) && !s.roomFor(s.answersOpenEpic(readEpicScope(), record)) {
 			tell := s.tellHeldForRoom
 			if record.keptForRoom() {
 				tell = s.tellKeptForRoom
@@ -194,6 +206,11 @@ func (s *Session) PublishDocuments(ctx context.Context) error {
 		delivery, err := publisher.PublishDocument(publishing, *record.pending.Publication)
 		release()
 		record.awaitPlacement(err, s.options.clock().Now())
+		// What the document waits on decides whether it takes a place among the
+		// waiting documents (runstate.CountWaiting); it is read again at every
+		// offer, so one the merge queue hands back counts again from here.
+		record.pending.InMergeQueue = err == nil && !delivery.Settled && delivery.Queued != ""
+		record.pending.OnEpicMode = err == nil && !delivery.Settled && delivery.Outside != ""
 		if err == nil {
 			s.recordStartedRun(record)
 		}
@@ -621,7 +638,7 @@ func (s *Session) resumeStoppedDocuments(publisher DocumentPublisher) error {
 		if recorded < runstate.MaxDocumentReturns || judged[id] >= runstate.MaxDocumentReturns || s.holdsDocument(id) {
 			continue
 		}
-		if s.waitingWrites() >= runstate.MaxPendingWrites {
+		if !s.roomFor(false) {
 			keep[id], waiting = true, true
 			if !s.resumeWaitTold[id] {
 				if s.resumeWaitTold == nil {
@@ -671,8 +688,8 @@ func (s *Session) holdsDocument(id string) bool {
 	return false
 }
 
-// waitingWrites counts the undecided documents that are not held for sending,
-// which are the ones runstate.MaxPendingWrites bounds.
+// waitingWrites counts the undecided documents that take a place, which are the
+// ones runstate.MaxPendingWrites bounds for an ordinary new document.
 func (s *Session) waitingWrites() int {
 	waiting, _ := s.waitingAndHeld()
 	return waiting

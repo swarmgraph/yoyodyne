@@ -191,12 +191,9 @@ func lastSaid(result execution.ProcessResult) string {
 	return ""
 }
 
-// guardCommand is the notes guard's command as the developer's settings name
-// it, and guardMatcher the tool it stands in front of.
-const (
-	guardCommand = "yoyo goals guard"
-	guardMatcher = "Bash"
-)
+// guardMatcher is the tool the notes guard stands in front of; its command is
+// notesGuardCommand.
+const guardMatcher = "Bash"
 
 // The three questions the check asks, by the request identifiers their answers
 // come back under.
@@ -355,7 +352,7 @@ func (b Backend) checkLaunchSettingsOnce(ctx context.Context, directory string) 
 // widen nothing, and it exists, which a sandbox may require of a grant. A folder
 // inside it stands in for the services folder.
 func checkedDeveloperSettings(directory string) (string, error) {
-	return withSandboxFolders(developerSettings, []string{directory, directory}, filepath.Join(directory, execution.ServicesDirectoryName))
+	return withSandboxFolders(developerSettings, []string{directory, directory}, filepath.Join(directory, execution.ServicesDirectoryName), withNotesGuard)
 }
 
 // settingsCheckArgs is the developer's launch with its questions in place of a
@@ -540,7 +537,11 @@ func describeSetting(key string) string {
 
 // judgeGuard looks for the notes guard among the hooks the CLI will run.
 func judgeGuard(given answer) []string {
-	what := fmt.Sprintf("the notes guard (`%s` before every %s command)", guardCommand, guardMatcher)
+	what := fmt.Sprintf("the notes guard (`yoyo goals guard` before every %s command)", guardMatcher)
+	guardCommand, err := notesGuardCommand()
+	if err != nil {
+		return []string{fmt.Sprintf("%s could not be established: %v", what, err)}
+	}
 	if missing, failed := unanswered(given, what); failed {
 		return []string{missing}
 	}

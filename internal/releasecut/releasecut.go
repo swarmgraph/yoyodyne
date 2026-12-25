@@ -225,7 +225,7 @@ func (c *Cutter) cutPass(ctx context.Context) runstate.SweepStep {
 			if reason, held := parked[cut.WorkItemID]; held {
 				// The intent is left as it stands, so the cut is finished from its
 				// record once the item is released.
-				return skipped(step, prefixed(owed, fmt.Sprintf("%s is parked, so its recorded cut on %s is not finished and nothing is written on it: %s",
+				return skipped(step, prefixed(owed, fmt.Sprintf("%s is parked, so its recorded cut on %s is not finished and nothing is written on it until the Lead Product Manager releases it from parking: %s",
 					cut.Version, short(cut.Commit), oneline.Fold(reason, maxDetailBytes))))
 			}
 			outcome := c.recover(ctx, cut)
@@ -329,8 +329,7 @@ func (c *Cutter) next(ctx context.Context, cuts []runstate.ReleaseCut, items []b
 	for _, item := range releases {
 		version, _ := decidedVersion(item)
 		if heldBack(item) {
-			passedOver = append(passedOver, fmt.Sprintf("%s is parked, so it is not cut and nothing is written on %s: %s",
-				version, item.ID, oneline.Fold(item.Parking.Reason(), maxDetailBytes)))
+			passedOver = append(passedOver, parkedSays(version, item))
 			continue
 		}
 		if reason := standing(cuts, version); reason != "" {

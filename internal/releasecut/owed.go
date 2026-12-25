@@ -21,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // ItemVersion is the version a decided release item is for, and false for an
@@ -42,14 +43,30 @@ func TagOwedParking(version, runID string) domain.WorkItemParking {
 }
 
 // OwesTag reports a decided release that is parked only because its tag is
-// still owed, and the version. A release the Lead Product Manager parked for
-// any other reason carries her reason instead, and is not one.
+// still owed, and the version. That is the parking TagOwedParking writes, and
+// also the ordinary parking a run writes when its developer or its reviewer
+// called the landing evidence (runstate.EvidenceParkingRun): a release's run
+// only parks its item once its notes have landed, and what such an item waits
+// on is its own tag, which the cut checks the notes for before it writes. A
+// release the Lead Product Manager parked for any other reason, a raise, and a
+// claim that could not be read carry their own reasons instead, and are not one.
 func OwesTag(item beads.WorkItem) (string, bool) {
 	version, ok := decidedVersion(item)
 	if !ok || !item.Parking.Parked() {
 		return "", false
 	}
-	return version, strings.HasPrefix(item.Parking.Reason(), tagOwedLead(version))
+	if strings.HasPrefix(item.Parking.Reason(), tagOwedLead(version)) {
+		return version, true
+	}
+	_, byEvidence := runstate.EvidenceParkingRun(item.Parking.Reason())
+	return version, byEvidence
+}
+
+// parkedSays is what the release step says of a release it passes over
+// because somebody parked it: that it is not cut, why, and what releases it.
+func parkedSays(version string, item beads.WorkItem) string {
+	return fmt.Sprintf("%s is parked by %s, so it is not cut and nothing is written on %s until the Lead Product Manager releases it from parking: %s",
+		version, runstate.ParkedBy(item), item.ID, oneline.Fold(item.Parking.Reason(), maxDetailBytes))
 }
 
 // heldBack reports a release somebody parked: one parked only for its tag is

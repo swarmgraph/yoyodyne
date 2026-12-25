@@ -636,6 +636,27 @@ type PendingWrite struct {
 	// cleared once a run can carry the document, and the write leaves this record
 	// once the document is found in place.
 	AwaitsPlacement *DocumentPlacement `json:"awaits_placement,omitempty"`
+	// InMergeQueue says a confirmed document's run passed its checks and the
+	// independent review and its change waits only in a merge queue, and
+	// OnEpicMode that a confirmed document's run waits only because epic mode
+	// will not publish it, each as the conversation last offered the document
+	// for publication. Each is set or cleared at every offer, so a run the
+	// queue hands back counts again from the next offer. See WaitingDocuments
+	// for what each changes about the limit.
+	InMergeQueue bool `json:"in_merge_queue,omitempty"`
+	OnEpicMode   bool `json:"on_epic_mode,omitempty"`
+}
+
+// WaitsOnlyInMergeQueue reports a confirmed document whose change has passed
+// review and only waits in a merge queue (PendingWrite.InMergeQueue).
+func (w PendingWrite) WaitsOnlyInMergeQueue() bool {
+	return w.Publication != nil && w.InMergeQueue
+}
+
+// WaitsOnlyOnEpicMode reports a confirmed document whose run waits only because
+// epic mode will not publish it (PendingWrite.OnEpicMode).
+func (w PendingWrite) WaitsOnlyOnEpicMode() bool {
+	return w.Publication != nil && w.OnEpicMode && !w.InMergeQueue
 }
 
 // AwaitsDecision reports a document that waits for somebody's approval: not
@@ -818,18 +839,127 @@ func (c *Conversation) FitStoredReasons() {
 	}
 }
 
-// WaitingDocuments counts the documents MaxPendingWrites bounds: the distinct
-// documents among the writes that are not held for sending. A document whose
-// run is going and a newer revision of it waiting behind that run are one
-// document, holding one place.
+// WaitingDocuments counts the documents MaxPendingWrites bounds for an
+// ordinary new document: the distinct documents among the writes that are not
+// held for sending, leaving out each one whose change has passed review and
+// only waits in a merge queue. A document whose run is going and a newer
+// revision of it waiting behind that run are one document, holding one place,
+// and that place counts even where the run ahead waits in a merge queue,
+// because the newer revision still waits to be sent. WaitingCount says which
+// documents are which.
 func WaitingDocuments(writes []PendingWrite) int {
-	documents := map[string]bool{}
+	return CountWaiting(writes).Toward(false)
+}
+
+// WaitingCount is a conversation's waiting documents, not held for sending,
+// sorted by what they wait on, each by its document's identifier in the order
+// first written:
+//
+//   - Counted wait for confirmation, for the operator, for a run to start or
+//     finish, or behind an earlier revision of their own, and take a place;
+//   - InMergeQueue have passed review and wait only in a merge queue, and take
+//     no place;
+//   - OnEpicMode wait only because epic mode will not publish them, and take a
+//     place from every new document except one that answers an item of an open
+//     epic, which is never kept back behind them.
+type WaitingCount struct {
+	Counted      []string
+	InMergeQueue []string
+	OnEpicMode   []string
+}
+
+// CountWaiting sorts the writes' documents as WaitingCount describes. A
+// document is counted if any revision of it waiting counts.
+func CountWaiting(writes []PendingWrite) WaitingCount {
+	const (
+		counted = iota + 1
+		onEpicMode
+		inMergeQueue
+	)
+	kinds := map[string]int{}
+	var order []string
 	for _, write := range writes {
-		if !write.Held() {
-			documents[strings.TrimSpace(write.Artifact)] = true
+		if write.Held() {
+			continue
+		}
+		id := strings.TrimSpace(write.Artifact)
+		kind := counted
+		switch {
+		case write.WaitsOnlyInMergeQueue():
+			kind = inMergeQueue
+		case write.WaitsOnlyOnEpicMode():
+			kind = onEpicMode
+		}
+		previous, seen := kinds[id]
+		if !seen {
+			order = append(order, id)
+			kinds[id] = kind
+		} else if kind < previous {
+			kinds[id] = kind
 		}
 	}
-	return len(documents)
+	var count WaitingCount
+	for _, id := range order {
+		switch kinds[id] {
+		case counted:
+			count.Counted = append(count.Counted, id)
+		case onEpicMode:
+			count.OnEpicMode = append(count.OnEpicMode, id)
+		default:
+			count.InMergeQueue = append(count.InMergeQueue, id)
+		}
+	}
+	return count
+}
+
+// Toward is how many places for waiting documents are taken against a new
+// document: the counted ones, and the ones waiting only on epic mode unless
+// the new document answers an item of an open epic.
+func (c WaitingCount) Toward(answersEpic bool) int {
+	if answersEpic {
+		return len(c.Counted)
+	}
+	return len(c.Counted) + len(c.OnEpicMode)
+}
+
+// Recorded is every waiting document the record keeps, whatever it waits on,
+// which MaxRecordedWaitingDocuments bounds.
+func (c WaitingCount) Recorded() int {
+	return len(c.Counted) + len(c.InMergeQueue) + len(c.OnEpicMode)
+}
+
+// HasRoom reports whether a new document may take a place among the waiting
+// ones: fewer than MaxPendingWrites are taken against it, and the record has
+// room for one more document whatever the rest wait on.
+func (c WaitingCount) HasRoom(answersEpic bool) bool {
+	return c.Toward(answersEpic) < MaxPendingWrites && c.Recorded() < MaxRecordedWaitingDocuments
+}
+
+// Says is the count in the words a role reads: how many places are taken, and
+// which documents take none.
+func (c WaitingCount) Says() string {
+	taking := append(slices.Clone(c.Counted), c.OnEpicMode...)
+	said := fmt.Sprintf("%d of %d places for waiting documents are taken", len(taking), MaxPendingWrites)
+	if len(taking) > 0 {
+		said += ", by " + strings.Join(taking, ", ")
+	}
+	said += "."
+	if len(c.OnEpicMode) > 0 {
+		said += fmt.Sprintf(" Of those, %s %s only because epic mode will not publish %s, so a new document that answers an item of an open epic does not count %s.",
+			strings.Join(c.OnEpicMode, ", "), countVerb(len(c.OnEpicMode), "waits", "wait"), countVerb(len(c.OnEpicMode), "it", "them"), countVerb(len(c.OnEpicMode), "it", "them"))
+	}
+	if len(c.InMergeQueue) > 0 {
+		said += fmt.Sprintf(" %s passed review and %s only in the merge queue, so %s no place.", strings.Join(c.InMergeQueue, ", "),
+			countVerb(len(c.InMergeQueue), "waits", "wait"), countVerb(len(c.InMergeQueue), "it takes", "they take"))
+	}
+	return said
+}
+
+func countVerb(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // Held reports a document kept ready to send under a hold its owner put on
@@ -867,10 +997,19 @@ func (w PendingWrite) Held() bool {
 // waiting for a fix to publication goes on finishing designs, and two
 // documents held for that fix must not stop it writing a third. Held documents
 // carry no publication candidate, so each costs the record its body alone.
+//
+// MaxRecordedWaitingDocuments bounds every waiting document the record keeps,
+// whatever it waits on. A document that only waits in a merge queue takes no
+// place, and one that only waits on epic mode takes none from a document that
+// answers an item of an open epic (WaitingCount), so a role can keep more than
+// MaxPendingWrites; when the queue hands one back it counts again, and the role
+// keeps every document it has and is refused only a further new one until it
+// is back under the limit. This bound is what the record itself still holds.
 const (
-	MaxPendingWrites     = artifact.MaxWaitingDocuments
-	MaxHeldWrites        = artifact.MaxHeldDocuments
-	MaxPendingWriteBytes = 128 << 10
+	MaxPendingWrites            = artifact.MaxWaitingDocuments
+	MaxRecordedWaitingDocuments = 2 * MaxPendingWrites
+	MaxHeldWrites               = artifact.MaxHeldDocuments
+	MaxPendingWriteBytes        = 128 << 10
 	// MaxPendingWriteStoredBytes is the room the record gives every document it
 	// keeps together, a little over half of the megabyte the record may take, so
 	// the escaping JSON adds and everything else in the record still fit.
@@ -1180,15 +1319,18 @@ func (c Conversation) Validate() error {
 			held++
 		}
 	}
-	if waiting := WaitingDocuments(c.PendingWrites); waiting > MaxPendingWrites {
+	// The limit of MaxPendingWrites is held where a document is added, because
+	// a document the merge queue hands back counts again and must not make the
+	// record unreadable; the record holds the wider bound.
+	if waiting := CountWaiting(c.PendingWrites).Recorded(); waiting > MaxRecordedWaitingDocuments {
 		problems = append(problems, fmt.Errorf("%d undecided documents are recorded, limit is %d",
-			waiting, MaxPendingWrites))
+			waiting, MaxRecordedWaitingDocuments))
 	}
 	// One revision runs and at most one waits behind it, so a document never
 	// holds more than two records.
-	if waiting := len(c.PendingWrites) - held; waiting > 2*MaxPendingWrites {
+	if waiting := len(c.PendingWrites) - held; waiting > 2*MaxRecordedWaitingDocuments {
 		problems = append(problems, fmt.Errorf("%d undecided revisions are recorded, limit is %d",
-			waiting, 2*MaxPendingWrites))
+			waiting, 2*MaxRecordedWaitingDocuments))
 	}
 	if held > MaxHeldWrites {
 		problems = append(problems, fmt.Errorf("%d documents held for sending are recorded, limit is %d",
