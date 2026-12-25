@@ -1987,6 +1987,15 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	// Options.WritesPerMessage bounds.
 	writtenThisMessage := 0
 	concernHandedBack := false
+	// escalatedThisMessage is every escalation an earlier round of this message
+	// carried out, and escalationHandedBack whether a refused escalation has been
+	// handed back in a further round of it already (unreportedEscalations).
+	// carriedEscalations is the notice written down for the next turn about each
+	// refused escalation, by its item and addressee, so one sent again with its
+	// report later in the message takes its notice back.
+	var escalatedThisMessage []TrackerAction
+	escalationHandedBack := false
+	carriedEscalations := map[string]string{}
 	logRounds := 0
 	runRounds := 0
 	healthRounds := 0
@@ -2062,6 +2071,7 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 		// What was reported is collected before anything else is decided about
 		// the turn, and a report that could not be read is noted rather than
 		// returned: the rest of the answer is unaffected by either.
+		reportsBefore := len(reply.Reports)
 		reportRefusal := s.collectReply(&reply, parsed)
 		// A tracker block the harness would not read is refused alone: it is
 		// audited and recorded, and the rest of the reply is carried out as any
@@ -2146,6 +2156,17 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 		if err != nil {
 			return reply, err
 		}
+		// An escalation no report carries to whom it names is refused alone, and
+		// every other action and block of the reply goes on. Its refusal is handed
+		// back in a further round of this message, once, and written down for the
+		// role's next turn as well, which is where a recurring pass that ended
+		// first reads it.
+		escalationNotice, err := s.refuseUnreportedEscalations(&parsed, reply.Reports[:reportsBefore], &escalatedThisMessage, carriedEscalations, &reply)
+		if err != nil {
+			return reply, err
+		}
+		handEscalationBack := escalationNotice != "" && !escalationHandedBack
+		escalationHandedBack = escalationHandedBack || handEscalationBack
 
 		// A refused document is an action result, not a failed turn. Keep the
 		// other actions and return the reason to the role once in this message;
@@ -2651,6 +2672,15 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 			continuation = undelivered
 			if !handBack {
 				continuation += continueAfterResults
+			}
+		}
+		// The refused escalation is already written down for the next turn, so it
+		// is not owed again if the budget stops the message here.
+		if handEscalationBack {
+			if continuation == "" {
+				continuation = escalationNotice + continueAfterResults
+			} else {
+				continuation = escalationNotice + continuation
 			}
 		}
 		if refusedAsk != nil {
@@ -4891,15 +4921,6 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 			// what would have been your errand is its own: say anything to the
 			// conversation and it reads the refusal and issues the actions again.
 			fmt.Fprintf(out, "%v\nNothing in that block was carried out, so the tracker is unchanged by it. The refusal is recorded and reaches it verbatim on its next turn, so it re-issues the actions itself.\n\n", unreadableActions)
-			continue
-		}
-		// An escalation with nothing to reach the operator by is refused rather
-		// than carried out, and the conversation is fine: the item is not blocked,
-		// and the development manager can escalate again with the report that
-		// makes it one.
-		var unreported *EscalationError
-		if errors.As(err, &unreported) {
-			fmt.Fprintf(out, "%v\nThe item was not blocked and nothing in that block was carried out; ask it to escalate again with the report.\n\n", unreported)
 			continue
 		}
 		if err != nil {

@@ -176,7 +176,7 @@ func (s *Session) conductAskWithoutToolAudit(ctx context.Context, ask exchange.A
 // the operator to him. He answers on no exchange and reads no conversation he
 // is not in, so what reaches him is the report: one at warning or above,
 // addressed to no role, beyond those already covering the reply's escalations
-// to him, which are held to the same rule (refuseUnreportedEscalation).
+// to him, which are held to the same rule (unreportedEscalations).
 func reportsAskOfOperator(parsed parsedReply) bool {
 	needed := 1
 	for _, action := range parsed.Actions {

@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
@@ -146,10 +145,12 @@ func TestAnEscalationToARoleNeedsAReportAddressedToThatRole(t *testing.T) {
 	}}
 	options := triageOptions(t, tracker, nil, answer)
 	options.Reports = &fakeReports{}
-	_, err := openTestSession(t, options).Send(context.Background(), "Work the docket.")
-	escalation := &EscalationError{}
-	if !errors.As(err, &escalation) || escalation.For != domain.RoleArchitect || escalation.WorkItemID != "yoyodyne-ifd.90" {
-		t.Fatalf("Send() error = %v, want the escalation refused for want of a report for the architect", err)
+	reply, err := openTestSession(t, options).Send(context.Background(), "Work the docket.")
+	if err != nil {
+		t.Fatalf("Send() error = %v, want the escalation refused alone", err)
+	}
+	if len(reply.RefusedBlocks) != 1 || !strings.Contains(reply.RefusedBlocks[0], "the escalation of yoyodyne-ifd.90 to the architect was not recorded") {
+		t.Fatalf("refused blocks = %#v, want the escalation refused for want of a report for the architect", reply.RefusedBlocks)
 	}
 	if len(tracker.blocked) != 0 {
 		t.Fatalf("a refused escalation blocked the item: %#v", tracker.blocked)

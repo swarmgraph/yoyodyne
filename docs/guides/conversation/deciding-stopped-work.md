@@ -227,12 +227,19 @@ path. One recorded that way before the Lead Product Manager could grant a raise
 is listed under her as the one deciding, with nothing for you to type, and is
 not among the decisions listed as needing your hand.
 **An escalation is a durable blocker on the item and a
-report at `warning` severity or above**, in the same reply, addressed with
-`"for"` to the role it goes to, which puts it on that role's list and in front
-of its next pass; one to you reaches [the pile you
-read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you). Prose alone is
-not an escalation, and the harness refuses one carrying no such report rather
-than blocking an item nobody was told about. An escalation to you is
+report at `warning` severity or above**, in the same reply or filed by her
+earlier in the same message, addressed with `"for"` to the role it goes to,
+which puts it on that role's list and in front of its next pass; one to you
+reaches [the pile you
+read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you). Each
+escalation needs a report of its own. Prose alone is not an escalation, and the
+harness refuses one carrying no such report rather than blocking an item nobody
+was told about. Only that escalation is refused: the rest of her reply,
+the tracker block's other actions included, is carried out as usual. The
+refusal says which escalation was not recorded, that its item was not blocked,
+and the report to add, and it is handed back to her in the same message and
+again at the start of her next turn, unless she sends the escalation again
+with its report first. An escalation to you is
 [a finding that needs your hand](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes):
 it is said to you directly once, and named under `Needs a human` on
 `yoyo status` while it stands as the decision on the item's latest stopped run.
