@@ -110,7 +110,9 @@ with `repository.search`.
 `"name":"output"` on a watch read returns the scheduler's output. Every request
 gives `max_bytes`, from 1 to 49152, and either a byte `cursor` at a record
 boundary, a `since` and `until` window of at most 24 hours, or both; a pass
-read may name one recurring task in `task`. A reply may name six records and
+read may name one recurring task in `task`, or a role, such as
+`development-manager`, for that role's passes, which are recorded under a task
+named differently from the role (`development-manager-sweep`). A reply may name six records and
 return at most 96 KiB, in at most two rounds of one message. A read returns
 whole entries and, wherever it stopped before the end, a `next` request that
 carries on from there. The records come back with secrets removed, as untrusted
