@@ -9,22 +9,22 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 6755e3165b7e1fa2d62cc5f99c469d5060b09ff2
+checked_at: 053e0fee0a59809d7410bafd290ec1acec6ccd17
 built: partly built
 parent: configuration
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T08:26:53.93366Z
-    reason: 'The Codex run home moves to codex-homes/<alias>/ beside accounts/, as ruled on December 24 in the provider adapters design: accounts/<alias>/ is each non-default account''s own provider home (internal/config/accounts.go at main bda0f4ef), so the old folder accounts/<account>/codex-home/ put the harness''s files inside it. Only that bullet changes; the rest of the section is unchanged.'
+    at: 2026-12-25T20:08:44.658956Z
+    reason: 'Rules on moving.json for yoyodyne-ifd.434.29.2, as the rule that new waiting records need a ruling asks: why it fits none of the four lists, its three writers through one locked function, that it is marked ended rather than removed, and where messages wait during the move. Sent again after the first send was refused for one undefined word.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-25T08:26:53.93366Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6981, for document-6981.1 under the automatic approval policy
+    at: 2026-12-25T20:08:44.658956Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7078, for document-7078.1 under the automatic approval policy
 ---
 # The machine home
 
@@ -313,18 +313,20 @@ because a surface noticed the old home. It goes in this order.
    to the development manager naming both paths. The product does not try
    again until the build changes.
 2. **Start no new work.** The supervisor creates `moving.json` at the top of
-   the old home, creating it only if it does not already exist, naming itself,
-   the time, and the drain limit. Every harness process that resolves the old
-   home reads it before starting anything. While it is there: the scheduler
-   starts no run, re-run, pass, or delivery; the dispatchers start no wakeup; a
-   message sent to a conversation is kept and answered after the move, and the
-   person who sent it is told so in one line; an act from the dashboard or the
-   command line that would write state is refused with a message saying the
-   state is being moved and to try again after; and the dashboard and Slack go
-   on showing what the state holds and say a move is waiting. Where more than
-   one product's supervisor runs on the machine, each one, seeing
-   `moving.json`, starts nothing new for its own product, and the supervisor
-   that created the file is the only one that moves anything.
+   the old home in the phase `draining`, creating it only if no file is there
+   or the one there is in the phase `ended`, as the record below says. Every
+   harness process that resolves the old home reads it before starting
+   anything. While it is in any phase but `ended`: the scheduler starts no run,
+   re-run, pass, or delivery; the dispatchers start no wakeup; a Slack message
+   to a conversation waits in the Slack sink's queue and is answered after the
+   move; a message typed into `yoyo chat` at a terminal is refused with one
+   line saying the state is being moved and to send it again after; an act from
+   the dashboard or the command line that would write state is refused with a
+   message saying the state is being moved and to try again after; and the
+   dashboard and Slack go on showing what the state holds and say a move is
+   waiting. Where more than one product's supervisor runs on the machine, each
+   one, seeing `moving.json`, starts nothing new for its own product, and the
+   supervisor that created the file is the only one that moves anything.
 3. **Let what is running finish.** A run in flight goes on and ends as it
    would have; a conversation turn in flight finishes. Once the single
    function that decides whether and from which step a run resumes
@@ -333,32 +335,119 @@ because a surface noticed the old home. It goes in this order.
    worktree, and record kept, and is resumed from that step after the move by
    that same function. That wait is not a stop: it spends no repair and no
    re-run, it is not put on the development manager's list of stopped runs,
-   and the run's record says it waited for the move and for how long. A run is
-   never ended to make room for the move.
+   and the run's own record says, in a field on that record, that it waited
+   for the move and for how long. A run is never ended to make room for the
+   move.
 4. **Give up rather than hold the factory.** If anything is still in flight
    when the drain limit has passed since `moving.json` was created, the
-   supervisor removes the file, every product starts work again on the old
-   home, and the attempt is recorded with what was still running. The drain
-   limit is two hours by default and is one of the numeric limits the
-   development manager decides under
+   supervisor marks the file `ended`, every product starts work again on the
+   old home, and the attempt is recorded in the file with what was still
+   running. The drain limit is two hours by default and is one of the numeric
+   limits the development manager decides under
    [portable agent configuration](portable-agent-configuration.md). The next
-   attempt waits six hours. After three attempts in a row that gave up, one
-   warning report goes to the development manager naming what was still
-   running each time, so that she can change the limit or the work.
+   attempt waits six hours from the time the file was marked ended. After
+   three attempts in a row that gave up, one warning report goes to the
+   development manager naming what was still running each time, so that she
+   can change the limit or the work.
 5. **Move.** When nothing is in flight for any product whose state is in the
-   old home, the supervisor of each product stops its children as it does when
-   moving onto a new build, and records in `moving.json` that it has. When every
-   product with a running supervisor has, the supervisor that created the file
-   takes the watch lease, writes `home-move.json` in the new home listing every
-   step of the move below, and carries the steps out in order, marking each one
-   done in that record as soon as it is done.
+   old home, the supervisor that created the file sets the phase to
+   `stopping`. The supervisor of each product then stops its children as it
+   does when moving onto a new build, and records in `moving.json` that it
+   has. When every product with a running supervisor has, the supervisor that
+   created the file sets the phase to `moving`, takes the watch lease, writes
+   `home-move.json` in the new home listing every step of the move below, and
+   carries the steps out in order, marking each one done in that record as
+   soon as it is done.
 6. **Start again.** It removes `home-move.json`, so the marker the last step
    left in the old home is what an older build finds there. Each supervisor
-   then starts its children on the new home. The kept messages are answered,
-   the passes that fell due run, and the runs that waited at a step boundary
-   resume. The move is recorded in each project's state as an act by the
-   supervisor, naming when it started and finished and what it moved, and
-   `yoyo doctor` names when it happened.
+   then starts its children on the new home. The messages waiting in the Slack
+   sink's queue are answered, the passes that fell due run, and the runs that
+   waited at a step boundary resume. The move is recorded in each project's
+   state as an act by the supervisor, naming when it started and finished and
+   what it moved, and `yoyo doctor` names when it happened.
+
+Where another part of this design says `moving.json` is removed when an
+attempt gives up, read it as marked `ended`: the file is kept from the first
+attempt onward, and only the phase changes. That wording is corrected in those
+sections in a revision of their own.
+
+#### The record that holds every product's work during the move
+
+`moving.json` is a record that outlives the process that wrote it, holds back
+all new work, and has more than one writer, so under
+[the test for any future fix](fewer-lifecycle-states.md#the-test-for-any-future-fix)
+it needs a ruling naming why none of the four lists fits. This is that ruling.
+
+- **Not a recoverable failure of a boundary, and not a stop cause.** Nothing
+  fails and no run stops for it. A run that waits at a step boundary keeps its
+  wait on its own record, as step 3 says, which is where a wait inside a run
+  belongs.
+- **Not a follow-up.** A follow-up belongs to one product and lives in that
+  product's state. This record pauses every product whose state is in the old
+  home, so no one product can hold it, and the follow-up store is itself one
+  of the things the move renames: a follow-up holding the move would be moved
+  by the move it holds.
+- **One part joins forward progress's list.** The pull's closed list of
+  reasons for ready work it did not start, in
+  [forward progress](forward-progress.md), gains the reason "the state is
+  being moved to the new home". A pull that starts nothing because
+  `moving.json` is in any phase but `ended` records that reason, so status and
+  the factory health check say why slots are idle without reading this file.
+  That line is added to the forward progress design in its own revision.
+
+So it is built as an exception of the same kind as the operator's pause file
+and the landing hold: one machine-wide file, read before anything starts, with
+its writers named below.
+
+**What it holds.** The phase, one of `draining`, `stopping`, `moving` and
+`ended`; the supervisor that created it, by product and process; the time it
+was created; the drain limit it was created with; the products whose
+supervisors have recorded that their children are stopped; and, kept across
+attempts, each attempt that gave up with its time and what was still running,
+the count of attempts in a row that gave up, and the time the next attempt may
+start.
+
+**Its three writers, and why each writes.**
+
+- The supervisor that starts an attempt. It creates the file, or turns an
+  `ended` one back to `draining`, because it is the one that decided to move;
+  it alone sets the later phases and marks the attempt `ended` when it gives
+  up.
+- A supervisor that finds the file naming a supervisor that is no longer
+  running, and takes the attempt on in its place, as the section on an
+  interrupted move says. It rewrites only the name of the supervisor, and only
+  if the file still names the one that is gone, so that a wait already under
+  way is neither lost nor restarted.
+- Each product's supervisor, recording that it has stopped its children in
+  step 5, because only it knows that its own children are stopped.
+
+All three write through one function in the code that owns the file, which
+holds a lock on it, reads it, checks the condition its caller names (no file
+or an ended one; still naming the supervisor that is gone; the phase is
+`stopping`), and writes only if that condition holds, reporting whether it
+did. Nothing else writes the file: the scheduler, the dispatchers, the
+conversations, the dashboard, the command line and the Slack sink only read
+it. A reviewer refuses a change that writes it any other way.
+
+**Kept rather than removed.** An attempt that gives up marks the file `ended`
+instead of deleting it, so the count of attempts in a row that gave up, and
+the time of the next attempt, stay in the one record that every product
+already reads, rather than in a second record beside it. Every reader treats
+`ended` exactly as no file. The old home holds only this file and the marker
+once the move is done.
+
+**Messages during the move are not a new record.** A Slack message waits in
+the Slack sink's existing queue of messages, which already keeps a message
+until its conversation can take it. A message typed at a terminal is refused
+with one line asking the person to send it again after the move, rather than
+kept: keeping it would need a new store for something that happens once on a
+machine, and the person is at the terminal to read the line.
+
+**Size.** Piece 1 of What is built (yoyodyne-ifd.434.29.2) is expected at about
+450 changed lines: the one writing function and its tests, about 150; the
+reads in the scheduler, the dispatchers and the forward progress reason, about
+150; the refusals at the terminal, the dashboard and the command line, and the
+line the dashboard and Slack show, about 150.
 
 ### The steps of the move
 
