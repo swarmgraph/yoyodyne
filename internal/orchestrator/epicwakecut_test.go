@@ -34,7 +34,7 @@ func TestALongCorrectionEventSaysWhereItWasCutAndThePassCarriesTheWholeEvidence(
 		Says:    "epic yoyodyne-ep: write the piece that corrects the check review-long of the whole epic, naming that check: " + evidence}}
 	message := epicWakeMessage("manager-sweep", []epicwake.Kept{event}, EpicWakeDue{Epics: map[string]EpicBrief{
 		"yoyodyne-ep": {Description: "Build the dashboard.", Checks: epicprogress.ChecksSaid(epic, entry)},
-	}})
+	}}, domain.RoleDevelopmentManager, amendmentBatch{})
 	if !strings.Contains(message, "The correction it owes has to give this evidence, as the Lead Product Manager named it: "+evidence) {
 		t.Errorf("the pass is not given the whole of the evidence the correction owes:\n%s", message)
 	}
@@ -93,7 +93,7 @@ func TestAStepWaitingOnAReportsAnswerIsHandedTheReport(t *testing.T) {
 	message := epicWakeMessage("product-sweep", []epicwake.Kept{event}, EpicWakeDue{
 		Epics:   map[string]EpicBrief{"yoyodyne-ep": {Description: "Build the dashboard."}},
 		Reports: map[string]report.Report{id: {ID: id, Severity: report.SeverityWarning, Role: report.HarnessReporter, For: domain.RoleProductManager, WorkItemID: "yoyodyne-other", Message: "A question about scope: whether to add yoyodyne-other."}},
-	})
+	}, domain.RoleProductManager, amendmentBatch{})
 	if !strings.Contains(message, "## "+id+" (warning") || !strings.Contains(message, "A question about scope: whether to add yoyodyne-other.") {
 		t.Errorf("the pass is not handed the report its step waits on:\n%s", message)
 	}

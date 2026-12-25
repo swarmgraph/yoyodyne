@@ -36,7 +36,7 @@ func TestAThirdFailedCheckWakesTheLeadWithEveryFindingAndTheCommit(t *testing.T)
 		Says: "epic yoyodyne-ep: the check of the whole epic found something missing a third time, after two rounds of correction, so no correction starts by itself: decide on one more round or ask about scope. The latest check, check-3, read commit commit3; found missing: thing 3 is written: " + long}}
 	message := epicWakeMessage("lead-sweep", []epicwake.Kept{event}, EpicWakeDue{Epics: map[string]EpicBrief{
 		"yoyodyne-ep": {Title: "The documents epic", Description: "Write the guides.", Checks: epicprogress.ChecksSaid(epic, entry)},
-	}})
+	}}, domain.RoleProductManager, amendmentBatch{})
 	for round := 1; round <= 3; round++ {
 		for _, want := range []string{
 			fmt.Sprintf("check-%d", round),
@@ -60,7 +60,7 @@ func TestAThirdFailedCheckWakesTheLeadWithEveryFindingAndTheCommit(t *testing.T)
 func TestAWakeForAnEpicWithNoFailedCheckSaysNothingOfChecks(t *testing.T) {
 	t.Parallel()
 	event := epicwake.Kept{Event: epicwake.Event{Key: "step:x", Role: domain.RoleDevelopmentManager, Namings: []epicprogress.Naming{{WorkItemID: "yoyodyne-ep"}}, Says: "epic yoyodyne-ep: a member stopped"}}
-	message := epicWakeMessage("manager-sweep", []epicwake.Kept{event}, EpicWakeDue{Epics: map[string]EpicBrief{"yoyodyne-ep": {Description: "Write the guides."}}})
+	message := epicWakeMessage("manager-sweep", []epicwake.Kept{event}, EpicWakeDue{Epics: map[string]EpicBrief{"yoyodyne-ep": {Description: "Write the guides."}}}, domain.RoleDevelopmentManager, amendmentBatch{})
 	if strings.Contains(message, "What each check of the whole epic found") {
 		t.Errorf("the message speaks of checks for an epic with none:\n%s", message)
 	}

@@ -215,10 +215,14 @@ recurring pass does, and is given less than one: the role's instructions and
 memory, the account of its previous pass, the product intent whole, and a
 message naming the events, the description of each epic they are for as it was
 copied when you named it, the members they concern, and the reports that are the
-events in full. It is not given the rest of the queue, the triage docket, the
-list of shipped documentation, the pile of reports, the proposals waiting on the
-role or its recurring task's own instructions; it reads any of them by name when
-it needs one. No turn is sent only to keep the provider's cache. What each such
+events in full. The message also puts to it the oldest undecided changes
+proposed to the role's own documents, and the approved ones it has not yet
+written, read and bounded exactly as its recurring pass is put them, so a
+proposal is not left undecided while epic mode keeps the clock from starting
+that pass; where none waits, the message says so in one line. It is not given
+the rest of the queue, the triage docket, the list of shipped documentation, the
+pile of reports or its recurring task's own instructions; it reads any of them
+by name when it needs one. No turn is sent only to keep the provider's cache. What each such
 pass cost is part of the cost of the epics it was for, shared equally where it
 was for more than one, and the record of those passes (`epic-wakes.json` in the
 product's state directory) keeps for each the events it was sent, how many turns

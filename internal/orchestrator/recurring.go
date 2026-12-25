@@ -2021,6 +2021,9 @@ type amendmentBatch struct {
 	// revision names as carried yet, oldest approval first: what the role still
 	// owes its documents (amendment.UnlandedFor).
 	unlanded []amendment.Approved
+	// read says the log was read, so a batch with nothing in it means nothing is
+	// waiting rather than that nobody looked.
+	read bool
 	// problem is what stopped the batch being read whole, for the record.
 	problem string
 }
@@ -2049,14 +2052,14 @@ func (t Trigger) amendmentBatch(task config.RecurringTask) amendmentBatch {
 	unlanded := amendment.UnlandedFor(records, task.Role)
 	pending := amendment.PendingFor(records, task.Role)
 	if len(pending) == 0 {
-		return amendmentBatch{unlanded: unlanded}
+		return amendmentBatch{read: true, unlanded: unlanded}
 	}
 	// Oldest first by when each was raised rather than by its place in the log,
 	// which is the same order for a log one process appends to and is the stated
 	// order for one two processes wrote into: the proposal that has waited
 	// longest is the one put to her first.
 	sort.SliceStable(pending, func(i, j int) bool { return pending[i].RaisedAt.Before(pending[j].RaisedAt) })
-	batch := amendmentBatch{pending: map[string]bool{}, unlanded: unlanded}
+	batch := amendmentBatch{read: true, pending: map[string]bool{}, unlanded: unlanded}
 	for _, proposal := range pending {
 		batch.pending[proposal.ID] = true
 	}
