@@ -160,12 +160,8 @@ Each pass takes eighteen steps, in this order, and each is recorded:
   naming the process at the other end, counts no passes and is never
   reported; the first pass that finds nothing of that kind connected stops it
   and clears the line.
-- **`temporary-folders`** — removes each check's own folder under `yoyodyne/`
-  in the harness's temporary folder once its run or check is not going, and
-  each Go build folder there and in Claude Code's session temporary folder
-  unchanged for `execution.temp_leftover_age_hours` (24 by default). It says
-  what it removed, the space freed, and what it left with why
-  ([how each is judged](configuration/check-environment.md#what-a-check-leaves-in-its-temporary-folder)).
+- **`temporary-folders`** — what checks left in temporary folders
+  ([what goes](configuration/check-environment.md#what-a-check-leaves-in-its-temporary-folder)).
 - **`build-cache`** — the build cache folder the harness names for every run, held
   under `execution.build_cache_limit_gib`, 40 GiB by default
   ([the design](../designs/shared-build-cache-size.md)). Over the limit, files are
