@@ -252,8 +252,9 @@ covers only approved changes, and the claim audit gave the item back half an
 hour later to a fresh run that redid the development while the finished change
 sat on its branch. Now the stopped run is docketed as it ends, and the watching
 session's pull continues it itself — no development manager decision — on the
-first pull where a developer slot is free, ahead of fresh work at equal or
-lower priority. Machine load does not hold back a continuation, just as it does
+first pull where a developer slot is free, ahead of fresh work of any priority
+and whatever label the slot prefers, as work on a change a run already wrote
+and kept. Machine load does not hold back a continuation, just as it does
 not hold back fresh work. The run is made live again at its checks, on the same
 branch and in the same worktree, on the change it already has: the check the
 bound stopped runs again from its start, and so does every check that had not
@@ -284,7 +285,7 @@ claimed recovered.
 The docket entry and the run's line in the channel say it in one sentence:
 
 ```text
-the check stage was stopped by load at its execution.check_stage_timeout bound, not by the change: nothing was judged and nothing was handed back to the developer; the harness continues it itself on the change the run already has, running again the check that did not finish and any not yet run while checks that already passed on that change keep their results, on the same branch and worktree, at the next pull with a developer slot free, ahead of fresh work at equal or lower priority, without waiting on machine load; after 30 minutes waiting, the item names anything it still waits on and what clears it — no developer is invoked and no review round, repair grant, or re-run is spent (rerun 1 of 2 on this candidate)
+the check stage was stopped by load at its execution.check_stage_timeout bound, not by the change: nothing was judged and nothing was handed back to the developer; the harness continues it itself on the change the run already has, running again the check that did not finish and any not yet run while checks that already passed on that change keep their results, on the same branch and worktree, at the next pull with a developer slot free, ahead of fresh work of any priority, without waiting on machine load; after 30 minutes waiting, the item names anything it still waits on and what clears it — no developer is invoked and no review round, repair grant, or re-run is spent (rerun 1 of 2 on this candidate)
 ```
 
 and the entry's next mover is the harness. The continuation is recorded on the

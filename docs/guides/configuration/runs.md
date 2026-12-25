@@ -501,7 +501,7 @@ rounds, repair grant, or re-run. Because a stage the bound stopped judged
 nothing, the harness [continues it at its checks by
 itself](../checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
 — on the change the run already has, at a pull with a slot free, ahead of
-fresh work at equal or lower priority, spending nothing, within the bounds
+fresh work of any priority, spending nothing, within the bounds
 [a check stopped at its own limit](#how-long-a-check-may-take) shares with it —
 rather than leaving it to a re-run that redoes the development.
 
