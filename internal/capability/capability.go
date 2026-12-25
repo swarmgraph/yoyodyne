@@ -351,6 +351,13 @@ const (
 	// run that started cheaper stops the trial at once. It writes one narrow
 	// update to the run's record and changes no work.
 	RunRecordLandedDefect Capability = "run.record-landed-defect"
+	// ConfigurationWriteRoleKey is asking for one key of the project's
+	// configuration to be set, checked by config.WriteRoleKey against the keys
+	// the asking role decides, the value it saw, and whether the file still
+	// loads (docs/designs/portable-agent-configuration.md, section 6). It is the
+	// development manager's. It writes nothing to the repository itself: the
+	// change lands only through a reviewed run.
+	ConfigurationWriteRoleKey Capability = "configuration.write-role-key"
 	// MCPRead and MCPAct are asking the harness to make an MCP call: MCPRead a
 	// call to a tool the project marks read, which changes nothing outside the
 	// harness, and MCPAct one to a tool it marks act, which may. They are two
@@ -424,6 +431,7 @@ var declared = []Capability{
 	ServiceRequestRestart,
 	PassRequest,
 	RunRecordLandedDefect,
+	ConfigurationWriteRoleKey,
 	MCPRead,
 	MCPAct,
 }

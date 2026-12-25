@@ -618,6 +618,11 @@ type Options struct {
 	// like the rest: a conversation without one refuses the block as having
 	// nowhere to go.
 	LandedDefects LandedDefects
+	// ConfigurationWrites checks the development manager's request to set one
+	// key of the project's configuration (configwrite.go). Optional like the
+	// rest: a conversation without one refuses the block as having nothing to
+	// check it.
+	ConfigurationWrites ConfigurationWrites
 	// StopCauses is where a program manager's account of stopped runs is kept.
 	// It is optional like the rest, and a conversation without one refuses a
 	// stop causes block as having nowhere to go.
@@ -1505,6 +1510,9 @@ type Reply struct {
 	// LandedDefect is the defect after landing this reply recorded on a run, or
 	// why it was not recorded.
 	LandedDefect *LandedDefectOutcome `json:"landed_defect,omitempty"`
+	// ConfigWrites is every configuration write this message asked for, in
+	// order, with what the checked write said of each.
+	ConfigWrites []ConfigWriteOutcome `json:"config_writes,omitempty"`
 	// StopCauses is what became of this reply's post-mortems of stopped runs:
 	// the stops counted and the reports filed, or why not.
 	StopCauses *StopCauseOutcome `json:"stop_causes,omitempty"`
@@ -1957,6 +1965,9 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	// none — which is the tracker budget changing size for a reason nothing about
 	// the tracker explains.
 	trackerRounds := 0
+	// configWriteRounds counts the rounds that asked for a configuration write,
+	// whose results are handed back within the message up to its bound.
+	configWriteRounds := 0
 	// unhandedRefusal is the refusal of a tracker block that was not handed back
 	// in this message, which ends the message once its round has been carried out,
 	// and refusalStop is the budget's stop where that is why it was not handed back.
@@ -2564,6 +2575,19 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 			if undelivered != "" || handBack {
 				undelivered += renderLandedDefectResult(outcome)
 			} else if err := s.carryResults(renderLandedDefectResult(outcome)); err != nil {
+				return reply, err
+			}
+		}
+		// A configuration write, checked and handed back within this message, so
+		// a refusal reaches the role while it can still act on it. Past the
+		// tool's rounds the result waits for the next turn instead.
+		if parsed.ConfigWrite != nil {
+			outcome := s.performConfigWrite(ctx, *parsed.ConfigWrite)
+			reply.ConfigWrites = append(reply.ConfigWrites, outcome)
+			configWriteRounds++
+			if configWriteRounds <= maxConfigWriteRounds {
+				undelivered += renderConfigWriteResult(outcome)
+			} else if err := s.carryResults(renderConfigWriteResult(outcome)); err != nil {
 				return reply, err
 			}
 		}
@@ -3728,6 +3752,9 @@ type parsedReply struct {
 	// LandedDefect is the defect after landing this reply named on a run. Only
 	// a role holding run.record-landed-defect may.
 	LandedDefect *LandedDefectAsk
+	// ConfigWrite is the configuration write this reply asked for. Only a role
+	// holding configuration.write-role-key may.
+	ConfigWrite *ConfigWriteAsk
 	// StopCauses is this reply's post-mortems of stopped runs, where it carried
 	// them. Only a role holding stop-cause.record may.
 	StopCauses *StopCauseAsk
@@ -3891,6 +3918,12 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	} else {
 		prose = next
 	}
+	next, configWrite, err := extractConfigWrite(prose)
+	if err != nil {
+		refuse(blockConfigWrite, configWriteFence, &ConfigWriteError{Err: err})
+	} else {
+		prose = next
+	}
 	next, stopCauses, err := extractStopCauses(prose)
 	if err != nil {
 		refuse(blockPostMortem, stopCauseFence, &StopCauseError{Err: err})
@@ -3940,6 +3973,7 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	parsed.MemoryLoads = memoryLoads
 	parsed.Restart = restart
 	parsed.LandedDefect = landedDefect
+	parsed.ConfigWrite = configWrite
 	parsed.StopCauses = stopCauses
 	parsed.PassRequest = passRequest
 	parsed.Observed = observed
@@ -4687,6 +4721,9 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		// What it recorded as a defect after landing, because one on a run that
 		// started cheaper stops the trial.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportLandedDefect(w, reply) })
+		// What it asked to change in the project's configuration, and what the
+		// check said, because a setting is the operator's to know about.
+		s.harnessBlock(screen, func(w io.Writer) { s.ReportConfigWrites(w, reply) })
 		// What its post-mortems counted and filed, because a report filed for it
 		// is on the pile like any other.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportStopCauses(w, reply) })
@@ -4812,6 +4849,11 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		var unreadableLandedDefect *LandedDefectError
 		if errors.As(err, &unreadableLandedDefect) {
 			fmt.Fprintf(out, "%v\nNothing was recorded on any run; ask it what it meant to record.\n\n", unreadableLandedDefect)
+			continue
+		}
+		var unreadableConfigWrite *ConfigWriteError
+		if errors.As(err, &unreadableConfigWrite) {
+			fmt.Fprintf(out, "%v\nNothing was checked and nothing was written; ask it what it meant to change.\n\n", unreadableConfigWrite)
 			continue
 		}
 		var unreadableStopCauses *StopCauseError

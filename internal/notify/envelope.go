@@ -80,6 +80,12 @@ const (
 	// it out as she records it, so the operator is told afterwards, with the cap,
 	// which of her five grants it was, and her reason.
 	KindCapGranted Kind = "cap.granted"
+	// KindConfigWrite is a role's request to set one key of the project's
+	// configuration and what the checked write said of it. The harness checks it
+	// without asking the operator, so he is told afterwards which key, the value,
+	// the reason, and whether it was accepted (Detail.Setting, Event.Text,
+	// Detail.Reason and Detail.Cause).
+	KindConfigWrite Kind = "configuration.write"
 	// KindRunStarted carries the recorded selection reason with it, so the fact
 	// the selected-work-passes-intake-and-records-why invariant makes durable is
 	// the fact an operator actually reads.
@@ -466,6 +472,7 @@ func Kinds() []Kind {
 		KindWorkCarriedOut,
 		KindCapCrossed,
 		KindCapGranted,
+		KindConfigWrite,
 		KindRunStarted,
 		KindChecksPassed,
 		KindChecksFailed,
@@ -540,7 +547,7 @@ func (k Kind) Valid() bool {
 	switch k {
 	case KindItemAdmitted, KindItemDecomposed, KindItemAttributed, KindItemReprioritized,
 		KindTrackerBlockRefused, KindTrackerRefusalUnresolved, KindWorkApproved, KindWorkDeclined,
-		KindWorkHandedOff, KindWorkPickedUp, KindWorkCarriedOut, KindCapCrossed, KindCapGranted,
+		KindWorkHandedOff, KindWorkPickedUp, KindWorkCarriedOut, KindCapCrossed, KindCapGranted, KindConfigWrite,
 		KindRunStarted, KindChecksPassed, KindChecksFailed, KindPathRefused,
 		KindReviewApproved, KindReviewRepairs,
 		KindRaceLost, KindPromoted, KindPublished, KindMergeQueued, KindMergeCompleted, KindQueuedToLand, KindMergeDropped, KindMergeWaitingOnTarget,

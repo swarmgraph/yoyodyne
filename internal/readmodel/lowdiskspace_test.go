@@ -116,3 +116,50 @@ func TestLowDiskSpaceSaysWhatIsMissing(t *testing.T) {
 		t.Fatalf("FactoryProblemsProblem = %q", standing.FactoryProblemsProblem)
 	}
 }
+
+// fakeLocalSnapshots answers for the disk's local snapshots and remembers which
+// folders it was asked about.
+type fakeLocalSnapshots struct {
+	said  string
+	asked *[]string
+}
+
+func (f fakeLocalSnapshots) LocalSnapshots(folder string) string {
+	*f.asked = append(*f.asked, folder)
+	return f.said
+}
+
+// Where the machine has Time Machine, the condition says the low disk's local
+// snapshots, asked of the folder the disk was read at; where it has none, the
+// reader answers nothing and nothing is said about snapshots. A disk with room
+// is never asked about.
+func TestLowDiskSpaceSaysTheDisksLocalSnapshots(t *testing.T) {
+	t.Parallel()
+	var asked []string
+	sources := diskSources(31<<30, nil)
+	reading := sources.DiskSpace.(fakeDiskSpace).reading
+	reading.Disks[0].At = "/state"
+	sources.DiskSpace = fakeDiskSpace{reading: reading}
+	sources.LocalSnapshots = fakeLocalSnapshots{said: "the disk at / has 6 local snapshots, the oldest from 13:00 PST on December 24, 2026", asked: &asked}
+	said := lowDiskEntries(ReadStanding(context.Background(), sources).NeedsHuman)
+	if len(said) != 1 || !strings.HasSuffix(said[0].What(), "; the disk at / has 6 local snapshots, the oldest from 13:00 PST on December 24, 2026") {
+		t.Fatalf("with snapshots: %+v", said)
+	}
+	if len(asked) != 1 || asked[0] != "/state" {
+		t.Fatalf("asked about %q, want the folder the low disk was read at", asked)
+	}
+
+	asked = nil
+	sources.LocalSnapshots = fakeLocalSnapshots{asked: &asked}
+	said = lowDiskEntries(ReadStanding(context.Background(), sources).NeedsHuman)
+	if len(said) != 1 || strings.Contains(said[0].What(), "snapshot") || strings.HasSuffix(said[0].What(), "; ") {
+		t.Fatalf("without Time Machine: %+v", said)
+	}
+
+	asked = nil
+	roomy := diskSources(41<<30, nil)
+	roomy.LocalSnapshots = fakeLocalSnapshots{said: "unused", asked: &asked}
+	if found := lowDiskEntries(ReadStanding(context.Background(), roomy).NeedsHuman); len(found) != 0 || len(asked) != 0 {
+		t.Fatalf("a disk with room: entries %+v, asked %q", found, asked)
+	}
+}

@@ -92,10 +92,19 @@ func auditTool[T any](ctx context.Context, s *Session, id capability.Capability,
 	if performed != nil {
 		event = execution.EventToolRefused
 	}
+	if said, ok := any(result).(auditedResult); ok {
+		audit.Result = redactor.Redact(said.auditResult())
+	}
 	if err := s.emit(event, audit); err != nil {
 		return zero, fmt.Errorf("tool outcome audit failed; nothing was handed back: %w", err)
 	}
 	return result, performed
+}
+
+// auditedResult is a tool result whose outcome entry says what it came to
+// (ToolAudit.Result).
+type auditedResult interface {
+	auditResult() string
 }
 
 // refuseToolBlocks audits unreadable or unauthorized requests without persisting
@@ -148,6 +157,9 @@ func (s *Session) refuseToolBlocks(answer string, parsed parsedReply, alreadyPer
 	}
 	if parsed.LandedDefect != nil {
 		add(capability.RunRecordLandedDefect, 1)
+	}
+	if parsed.ConfigWrite != nil {
+		add(capability.ConfigurationWriteRoleKey, 1)
 	}
 	if parsed.PassRequest != nil {
 		add(capability.PassRequest, 1)

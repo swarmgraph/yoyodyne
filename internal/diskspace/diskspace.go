@@ -32,6 +32,10 @@ type Disk struct {
 	// Places is the names of the places on it, in the order they were given.
 	Places []string `json:"places"`
 	Free   int64    `json:"free_bytes"`
+	// At is the folder the disk was read at, for the first place on it: what
+	// a later question about the same disk, such as its local snapshots, is
+	// asked of. It is not kept in the JSON form.
+	At string `json:"-"`
 }
 
 // Holds is the places on the disk in a phrase: "the state directory and the
@@ -92,7 +96,7 @@ func Read(places []Place) Reading {
 			continue
 		}
 		index[device] = len(reading.Disks)
-		reading.Disks = append(reading.Disks, Disk{Places: []string{place.Name}, Free: free})
+		reading.Disks = append(reading.Disks, Disk{Places: []string{place.Name}, Free: free, At: path})
 	}
 	return reading
 }
