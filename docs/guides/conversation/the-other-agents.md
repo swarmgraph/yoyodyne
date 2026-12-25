@@ -338,11 +338,14 @@ The answer comes back inside the reply you were already waiting for, as a furthe
 round of it, and the asking role then either asks again in the same thread or
 closes it with what it took from the exchange. Closing is the ordinary ending,
 and the role that asked can close one from any conversation of its own, not only
-the one it asked from; the role that answered cannot. A thread waits on the
-answering role only while a question in it has no answer: once answered, nothing
-that waits on open questions, such as an epic, waits on it. One nobody closed is
-closed by [the maintenance sweep](../clearing-up-after-interrupted-runs.md) once every work item it names
-is closed, and its record says so.
+the one it asked from; the role that answered cannot. While a thread is open,
+what waits on open questions, such as an epic, waits on it: on the answering
+role while its latest round has not come back, and on the role that asked once
+that round came back, answered or failed, because nothing asks it again on its
+own and only the asker can ask again or close it. A thread every work item of
+which is closed holds nothing, even before
+[the maintenance sweep](../clearing-up-after-interrupted-runs.md) closes it, and
+its record then says why it was closed.
 
 **You are not on the channel, and an ask names you only for a reason on your
 closed list.** A role may write `"role": "operator"` with `"operator_reason"`

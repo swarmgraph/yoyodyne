@@ -168,13 +168,11 @@ saves the turn.
 **Codex receives a level only when the agent sets one.** On fresh and resumed
 invocations, including developer, reviewer, conversation, and recurring turns, the adapter
 passes `--config 'model_reasoning_effort="high"'` for `effort: high`, before
-`resume` when resuming. This overrides personal Codex settings. Omitting `effort`
-or setting it empty passes no effort override, so the Codex CLI resolves its own
-configured level. Yoyo does not read the account's Codex home. Read-only Codex
-roles — reviewers and the management roles — still ignore the account's Codex
-configuration for isolation (see [provider capability validation](../providers/what-a-provider-session-is-held-to.md#capability-validation)),
-so one with no `effort` runs at Codex's built-in level for its model, not the
-level in the account's `~/.codex/config.toml`. To run such an agent higher, set
+`resume` when resuming. Omitting `effort` or setting it empty passes no effort
+override. No Codex role reads the account's own Codex configuration (see
+[skills and instruction files a Codex role is given](#skills-and-instruction-files-a-codex-role-is-given)),
+so an agent with no `effort` runs at Codex's built-in level for its model, not
+the level in the account's `~/.codex/config.toml`. To run such an agent higher, set
 `effort` on it in the project configuration.
 The catalog below lists model defaults as reference values, not overrides Yoyo
 passes when effort is omitted:
@@ -449,18 +447,40 @@ before the provider is asked, with the path in the error, rather than running
 the role without it. An entry with no path, or a role that does not exist, is
 refused when the file loads. Plugins cannot be named: none is loaded.
 
-Two things are not personal and stay. A developer's turn still reads the
-repository's own `AGENTS.md` (or `AGENTS.override.md`) from its worktree, as
-Codex always has. And the account's `config.toml` still applies to a
-developer's turn where nothing overrides it, so the
-[effort rule](#an-agents-effort-level) is unchanged — except for the settings in
-it that carry instructions: `developer_instructions` is emptied on every turn,
-and `model_instructions_file`, `experimental_compact_prompt_file`, and
-`compact_prompt` set at the top of the file are left out of what the turn
-reads. Nor does a developer's turn start any MCP server the account's
-`config.toml` or the worktree's `.codex/config.toml` lists: each one is turned
-off by name on every turn
-([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#capability-validation)).
+A developer's turn still reads the repository's own `AGENTS.md` (or
+`AGENTS.override.md`) from its worktree, as Codex always has: it is the
+repository's, not anybody's personal file. Nothing in the account's own
+`config.toml` reaches any role. Every Codex turn runs under a home the harness
+keeps for the account in its state directory, `codex-homes/<alias>/` beside
+`accounts/` and never inside it (`codex-homes/default/` for the default account),
+holding a settings file the harness writes and links to the account's login
+and its sessions, and nothing else
+([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#codex-skills-plugins-and-instruction-files)).
+So an MCP server, an approval or sandbox setting, a profile, or a model service
+the account's file declares does nothing for a run, and any MCP server a file
+the developer's turn does read lists is still turned off by name on every turn
+([capability validation](../providers/what-a-provider-session-is-held-to.md#capability-validation)).
+
+A project whose Codex runs reach their model through a service other than
+Codex's own, such as a proxy, declares it in the same section:
+
+```yaml
+codex:
+  model_provider:
+    name: Team proxy                    # what Codex shows for it
+    base_url: https://proxy.example/v1  # http or https
+    wire_api: responses                 # optional: responses or chat
+    requires_openai_auth: true          # optional: send the account's Codex login
+```
+
+The harness writes it into the settings file of every Codex run's home under
+its own key, `yoyodyne`, and gives it on the command line of a read-only role,
+which reads no settings file. It carries no credential and names no variable
+holding one, because a run's environment never carries a credential: a
+service is reached with the account's own login or with none. A section
+without `name` or with an address that is not `http` or `https`, or with a
+`wire_api` that is neither `responses` nor `chat`, is refused when the file
+loads. Leaving it out sends runs to Codex's own service.
 
 Every record says what was loaded, by name and source, and says `none` for
 each kind where that was nothing: a run keeps the developer's as
@@ -471,8 +491,9 @@ carries the same one-line account, for example
 A Claude Code turn's record also names its settings sources and connectors; see
 [the next section](#settings-memory-skills-connectors-and-instruction-files-a-claude-code-role-is-given).
 
-This adds the `codex` configuration key. A part of the product still running a
-build from before it refuses a file that carries it; `yoyo config validate` and
+This adds the `codex` configuration key, and `codex.model_provider` within it. A
+part of the product still running a build from before either refuses a file
+that carries it; `yoyo config validate` and
 `yoyo doctor` name any such part, and the product restarts it on this build
 when it moves its parts onto the build. How the CLI is
 kept from loading the rest is in

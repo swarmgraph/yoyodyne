@@ -218,7 +218,7 @@ func TestAFileThatCannotBeReadWholeIsAnErrorAndIsNotWrittenOver(t *testing.T) {
 			"null":                   func(string) string { return "null" },
 			"something after it":     func(good string) string { return good + "{}" },
 			"half of it":             func(good string) string { return good[:len(good)/2] },
-			"a field not known":      func(good string) string { return strings.Replace(good, "{", `{"newer": 1,`, 1) },
+			"a version not known":    func(good string) string { return strings.Replace(good, "{", `{"record_version": 2,`, 1) },
 			"another schema version": func(good string) string { return strings.Replace(good, `version": 1`, `version": 2`, 1) },
 			"its list lost":          func(string) string { return `{"schema_version": 1, "product_id": "yoyodyne"}` },
 			"past its limit":         func(good string) string { return strings.Repeat(" ", maxFileBytes) + good },

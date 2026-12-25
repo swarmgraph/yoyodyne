@@ -273,6 +273,15 @@ const (
 	LogsDirectoryName     = "logs"
 )
 
+// CodexHomesDirectoryName holds the Codex home the harness makes for each
+// account's Codex runs, one folder for each account under its alias. It sits
+// beside AccountsDirectoryName and never inside it, because accounts/<alias>/
+// is the account's own provider home
+// (docs/designs/provider-adapters-and-endpoints.md). A migration does not
+// carry it: the next run makes it again, and the login and sessions it links
+// to are the account's own, which do move.
+const CodexHomesDirectoryName = "codex-homes"
+
 // HeavyChecksDirectoryName is the record of heavy check places, which run state
 // keeps at the top of the home as one record for the machine: every product's
 // runs count against the same places, because a machine has one set of cores.

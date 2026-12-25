@@ -316,6 +316,19 @@ mode is off. While it is on:
 - An item found in two open epics, which only a file changed by hand can cause,
   starts in neither until you end one of them, or take the item out of one.
 
+Both files are shared by every build of the harness that is running, which for a
+while after a new build lands can be two. From this build on, a field in either
+file that a newer build added is no reason to refuse it: deciding whether
+something may start steps over it, says once in that process's error output
+which fields it stepped over, and writes nothing. When the harness writes the
+file, it writes such a field back where it was, and where it cannot tell where
+that is, it refuses the write, naming the field and the file, rather than lose
+it. A file whose `record_version` is higher than this build knows is still
+refused, naming the version, the file and the build that wrote it, until the
+process is moved onto that build. A file with no `record_version` is version 1.
+The earlier builds named in this guide as refusing a file that holds something
+they predate still do, until they are moved onto a newer build.
+
 A run of a member is written down before it is reserved. One that is then refused
 is taken back out, and one that cannot be written down is not started.
 

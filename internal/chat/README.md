@@ -282,7 +282,9 @@ document is still going or waiting in a merge queue), the block's `withdraw`, `t
 `answerUnanswered`, which reports a write never answered as a harness defect. `documentpublication.go` confirms automatic-policy writes
 (`confirmDocument`, which holds a waiting document to the same checks again
 with `checkBeforeConfirming`, leaving out a held document's links,
-since it may have been written by a build without the check, and returns a
+since it may have been written by a build without the check, holds the
+confirmed candidate to the document tree check with `checkTreeBeforeConfirming`
+in `document.go`, and returns a
 refused one to its owner with no run, hands back the same way a saved write
 `unnamedConsistentMark` finds short of its directing item, and with `tellMarkOverruled` tells the
 owner once why a write it marked consistent with intent still waits for the

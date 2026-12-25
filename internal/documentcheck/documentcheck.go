@@ -13,6 +13,10 @@
 // more when the harness confirms a waiting document, which may have been
 // written by a build without them (internal/chat, confirmDocument).
 //
+// The document tree's rules read a document's header against every other
+// document, so they are applied to the confirmed candidate instead, as the tree
+// would read once it lands (CheckTree).
+//
 // It is the same check rather than a second one: the terms and doclink packages
 // read the document exactly as they read it once it is filed. The landing run
 // still runs the project's checks, which judge the whole repository and are
@@ -26,7 +30,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/doclink"
+	"github.com/mason-bryant/yoyodyne/internal/doctree"
 	"github.com/mason-bryant/yoyodyne/internal/terms"
 )
 
@@ -55,7 +61,7 @@ func (r *Refusal) Error() string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "the document for %s fails the checks the run landing it would run, so it was not recorded; correct each line below and write the document again. Lines are counted in the body you wrote:", r.Path)
 	for _, problem := range r.Problems {
-		fmt.Fprintf(&out, "\n- line %d, %s: %s", problem.Line, problem.Rule, problem.Reason)
+		fmt.Fprintf(&out, "\n- %s", problem)
 	}
 	return out.String()
 }
@@ -112,6 +118,57 @@ func CheckLinksAtCommit(ctx context.Context, root, commit, documentPath, body st
 		problems = append(problems, Problem{Line: problem.Line, Rule: RuleLinks, Reason: problem.Reason})
 	}
 	return &Refusal{Path: documentPath, Problems: problems}
+}
+
+// RuleTree is the rule a problem the document tree check finds is reported
+// under; the tree rule it breaks is named in its reason.
+const RuleTree = "document tree"
+
+// CheckTree holds the confirmed document to the document tree check
+// (internal/doctree) as the tree would read once it lands in the repository at
+// root, whose documents are set and whose tracked files are tracked, and
+// returns a *Refusal naming each tree rule the landing would newly break, or nil
+// when it breaks none. A rule the tree already broke without the document is
+// not the document's to answer for and is left out (doctree.Introduced).
+//
+// It is what keeps a document whose own text passes every check, but whose
+// header puts the tree out of shape, from reaching a run: one over its level's
+// size, one covering code its parent does not, a parent that stops covering
+// what a child covers, or a part description covering a file another already
+// does. Each of those fails the tree check under `make doccheck` in the landing
+// run, after the run was spent. A tree finding names no line, because what it
+// reads is the document's header and its size rather than one line of its text.
+func CheckTree(root string, set artifact.Set, tracked []string, document artifact.ConfirmedDocument) error {
+	before, err := doctree.Read(root, set)
+	if err != nil {
+		return fmt.Errorf("read the document tree: %w", err)
+	}
+	after, err := before.WithDocument(root, document)
+	if err != nil {
+		return fmt.Errorf("read the document tree with %s in it: %w", document.Artifact.Path, err)
+	}
+	introduced := doctree.Introduced(doctree.Check(before, tracked, doctree.History{}), doctree.Check(after, tracked, doctree.History{}))
+	if len(introduced) == 0 {
+		return nil
+	}
+	refusal := &Refusal{Path: document.Artifact.Path}
+	for _, finding := range introduced {
+		reason := fmt.Sprintf("%s (rule: %s)", finding.Detail, finding.Rule)
+		if finding.Path != document.Artifact.Path {
+			reason = fmt.Sprintf("%s: %s", finding.Path, reason)
+		}
+		refusal.Problems = append(refusal.Problems, Problem{Rule: RuleTree, Reason: reason})
+	}
+	return refusal
+}
+
+// String is the problem as a role is told it: its line, where it has one, the
+// rule and the reason.
+func (p Problem) String() string {
+	if p.Line <= 0 {
+		return fmt.Sprintf("%s: %s", p.Rule, p.Reason)
+	}
+	return fmt.Sprintf("line %d, %s: %s", p.Line, p.Rule, p.Reason)
 }
 
 // Split divides a refusal's problems into the links it found and everything

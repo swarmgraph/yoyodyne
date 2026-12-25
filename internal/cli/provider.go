@@ -102,6 +102,7 @@ func providerBackendIn(cfg config.Config, stateRoot string, named domain.Backend
 			switch adapter := provider.(type) {
 			case codex.Backend:
 				adapter.Context = cfg.Codex.Anchored(cfg.Product.Repository)
+				adapter.ModelProvider = cfg.Codex.ModelProvider
 				adapter.StateRoot = stateRoot
 				return adapter
 			case claudecode.Backend:

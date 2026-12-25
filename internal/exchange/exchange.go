@@ -306,6 +306,20 @@ func (e Exchange) AwaitsAnswerAt(at time.Time) bool {
 	return true
 }
 
+// CameBack is the latest round of an open exchange, where that round came back
+// to the asker, answered or failed. Nothing asks such a round again on its own:
+// the answering side has nothing left to do, and only the asker can move the
+// thread, by asking again or by closing it with what it came to. It reports
+// false for an open exchange whose latest round is still being taken, or that
+// has taken none.
+func (e Exchange) CameBack() (Round, bool) {
+	if !e.Open() || len(e.Rounds) == 0 {
+		return Round{}, false
+	}
+	last := e.Rounds[len(e.Rounds)-1]
+	return last, last.AnsweredAt != nil
+}
+
 // itemCandidate is anything shaped like a tracker id under one prefix: the
 // prefix, a hyphen, a short lower-case hash, and any dotted children. Whether
 // one is a work item is the tracker's to say; a word such as "yoyodyne-specific"

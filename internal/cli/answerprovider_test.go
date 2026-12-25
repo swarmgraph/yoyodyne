@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,12 +80,15 @@ func TestAnsweringTurnsUseTheConfiguredProviderAndReadOnlyPolicy(t *testing.T) {
 				if cmd.Name != binary || !strings.Contains(args, "--config\n"+`default_permissions="yoyodyne-read-only-`) || !strings.Contains(args, "--model\n"+agent.Model) || !strings.Contains(args, `approval_policy="never"`) {
 					t.Fatalf("wrong answering invocation: %s %v", cmd.Name, cmd.Args)
 				}
-				account, accountErr := cfg.Endpoint(parts.stateRoot, "answering")
-				if accountErr != nil {
-					t.Fatal(accountErr)
+				// A Codex turn runs under the home the harness makes for the
+				// account it names, in the state directory.
+				state, stateErr := filepath.EvalSymlinks(parts.stateRoot)
+				if stateErr != nil {
+					t.Fatal(stateErr)
 				}
-				if !strings.Contains(strings.Join(cmd.Env, "\n"), "CODEX_HOME="+account.Directory) {
-					t.Fatalf("answer did not use configured account %q", account.Directory)
+				home := filepath.Join(state, "codex-homes", "answering")
+				if !slices.Contains(cmd.Env, "CODEX_HOME="+home) {
+					t.Fatalf("answer did not run under the configured account's home %q: %v", home, cmd.Env)
 				}
 			})
 		}
