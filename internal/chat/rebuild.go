@@ -220,7 +220,10 @@ func (s *Session) rebuiltPrompt(systemPrompt, prompt, why string) (string, error
 	// sensitive leaves the harness once per invocation, and a crossing is one more
 	// invocation to a provider that has never seen any of it.
 	redactor := execution.NewRedactor(s.options.RedactValues...)
-	working := s.workingBriefing()
+	working, err := s.workingBriefing()
+	if err != nil {
+		return prompt, err
+	}
 	var fitted *briefingFit
 	if working != "" {
 		start := contextbundle.RebuildContext(working, 0)
@@ -553,17 +556,25 @@ const (
 // provider that never held the picture it moved from, so the rebuild carries the
 // new picture, starting from what contextbundle.RebuildContext keeps of it, and
 // the changes are taken out of the turn's own prompt (withoutCarriedChanges).
-func (s *Session) workingBriefing() string {
+//
+// Otherwise it is the picture this process takes for the rebuild, gathered
+// here the first time one is needed (openingBriefing): a resumed turn carries
+// none, so nothing was gathered for it unless the turn has to be rebuilt.
+func (s *Session) workingBriefing() (string, error) {
 	if s.refresh != nil && s.carriedChanges {
-		return strings.TrimSpace(s.refresh.briefing.Text)
+		return strings.TrimSpace(s.refresh.briefing.Text), nil
 	}
 	if s.refresh != nil || s.state.Turns == 0 {
-		return ""
+		return "", nil
 	}
 	if s.carried != nil {
-		return strings.TrimSpace(s.carried.Text)
+		return strings.TrimSpace(s.carried.Text), nil
 	}
-	return strings.TrimSpace(s.options.Briefing.Text)
+	briefing, err := s.openingBriefing()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(briefing.Text), nil
 }
 
 // recordedMessages is what has been said on both sides, read back out of the

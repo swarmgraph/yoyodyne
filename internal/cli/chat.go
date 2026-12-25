@@ -693,11 +693,6 @@ type preparedChat struct {
 	// upkeep conversation alone (docupkeep.go).
 	spendPhase       runstate.SpendPhase
 	writesPerMessage int
-	// unbriefed opens the conversation with no briefing gathered, for a caller
-	// that takes no turn in it: the scheduler offering a conversation's
-	// held-back document writes (documentoffers.go), which must not list the
-	// tracker for a picture nobody reads.
-	unbriefed bool
 }
 
 // definitionCapabilities is the capability set a conversation is held to where
@@ -986,17 +981,12 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		failover = conversationAlternate{}
 	}
 
+	// No picture of the product is gathered here. Most openings resume a session
+	// that already holds one — a message, a sink's delivery, a recurring turn
+	// continuing its session, the scheduler's offer of held-back documents — and
+	// the conversation gathers its own from this ground only where a turn will
+	// carry it (chat's openingBriefing), saying what it could not read on stderr.
 	ground := newConversationGround(parts, role)
-	var briefing chat.Briefing
-	if !p.unbriefed {
-		briefing, err = ground.Gather(ctx)
-		if err != nil {
-			return nil, err
-		}
-	}
-	for _, problem := range briefing.Problems {
-		fmt.Fprintf(stderr, "warning: %s\n", problem)
-	}
 	// Provider below is the backend the agent named rather than the adapter that
 	// launches it: a conversation record has to say which provider answered it,
 	// and a project that declared its own has a different answer from the
@@ -1390,12 +1380,12 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		Repository:         repository,
 		ProductID:          cfg.Product.ID,
 		RepositoryID:       string(cfg.Product.RepositoryID),
-		Briefing:           briefing,
 		// The repository and the tracker are kept reachable so the conversation
-		// can say how old its picture is and take a new one when the operator
-		// asks. The product manager reaches neither: this is the harness's hand,
-		// like the work it steers.
-		Ground: ground,
+		// can say how old its picture is, take its first one when a turn will
+		// carry it, and take a new one when the operator asks. The product manager
+		// reaches neither: this is the harness's hand, like the work it steers.
+		Ground:           ground,
+		BriefingWarnings: stderr,
 		// And how far behind the target branch that picture may fall before a
 		// turn re-reads it unasked. It is the project's number for when, read from
 		// the configuration that refused any value that would mean never.

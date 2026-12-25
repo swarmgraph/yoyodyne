@@ -97,7 +97,8 @@ func (o conversationOffers) prepare(ctx context.Context, identity runstate.Conve
 		prepared.identity = identity
 		prepared.spendPhase = runstate.SpendPhaseDocumentUpkeep
 	}
-	prepared.unbriefed = true
+	// No conversation opens with a briefing gathered: it takes no turn here, so
+	// it lists nothing for a picture nobody reads.
 	return prepared, nil
 }
 
