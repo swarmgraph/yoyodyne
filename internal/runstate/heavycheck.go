@@ -172,6 +172,10 @@ type HeavyCheckPermit struct {
 	// holds its place: its processes could not be confirmed gone. It is the one
 	// state of this record somebody has to look at.
 	Problem string `json:"problem,omitempty"`
+	// HeldBy, on a waiting permit, is the hold on new work that keeps every
+	// place from being given while it stands, in words, such as the hold for
+	// low disk space; it is cleared once that hold no longer stands.
+	HeldBy string `json:"held_by,omitempty"`
 	// Released says why the place was given back, and ReleasedBy who gave it
 	// back by hand, where somebody did.
 	Released   string `json:"released,omitempty"`
@@ -360,6 +364,14 @@ type HeavyCheckAsk struct {
 	// before the record's lock is taken, so a slow reading holds up nobody
 	// else's place.
 	Read func() HeavyCheckReading
+	// Held, where set, is the hold on new work standing in words, or empty
+	// where none stands. While it stands no place is given, a landing's
+	// included: the permit keeps waiting, in its place in the order, with the
+	// hold written on it (HeavyCheckPermit.HeldBy). It is read on every poll,
+	// before the record's lock is taken, like LandingNeeds, and the hold it
+	// reads is kept elsewhere, so nothing is stored here for it beyond the
+	// words on the waiting permit.
+	Held func() string
 }
 
 func (a HeavyCheckAsk) validate() error {
@@ -666,7 +678,9 @@ func (h *heavyCheckSession) grantable(permit HeavyCheckPermit, keeping bool, tot
 		}
 	}
 	for _, other := range h.record.Permits {
-		if other.ID == permit.ID || other.State != HeavyCheckWaiting || other.Check != permit.Check {
+		// A permit held back by its own product's hold on new work is passed
+		// over, so it keeps no other product's check waiting behind it.
+		if other.ID == permit.ID || other.State != HeavyCheckWaiting || other.Check != permit.Check || other.HeldBy != "" {
 			continue
 		}
 		if h.alive[other.ID] && heavyCheckBefore(other, permit) {
@@ -710,7 +724,7 @@ func (h *heavyCheckSession) totalGrantable(permit HeavyCheckPermit, total int, k
 	free := map[string]int{}
 	ahead := 0
 	for _, other := range h.record.Waiting() {
-		if other.ID == permit.ID || other.Check == permit.Check || !h.alive[other.ID] || !heavyCheckBefore(other, permit) {
+		if other.ID == permit.ID || other.Check == permit.Check || other.HeldBy != "" || !h.alive[other.ID] || !heavyCheckBefore(other, permit) {
 			continue
 		}
 		room, counted := free[other.Check]
@@ -812,6 +826,10 @@ func (s *HeavyCheckStore) Acquire(ctx context.Context, ask HeavyCheckAsk, waitin
 				keepingTotal = keepingTotal || (ask.Total > 1 && needed)
 			}
 		}
+		held := ""
+		if ask.Held != nil {
+			held = boundedReason(ask.Held())
+		}
 		session, err := s.open(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -867,7 +885,8 @@ func (s *HeavyCheckStore) Acquire(ctx context.Context, ask HeavyCheckAsk, waitin
 			_ = releaseStateFile(hold)
 			return nil, fmt.Errorf("the permit run %s was waiting on for %s was taken out of the record", ask.RunID, ask.Command)
 		}
-		if session.grantable(*permit, keeping, ask.Total, keepingTotal) {
+		permit.HeldBy = held
+		if held == "" && session.grantable(*permit, keeping, ask.Total, keepingTotal) {
 			now := s.clock()
 			permit.State = HeavyCheckRunning
 			permit.GrantedAt = &now

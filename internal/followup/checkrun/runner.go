@@ -123,6 +123,12 @@ func (r *Runner) OpenAbout(hold string) (followup.FollowUp, bool, error) {
 	return followup.FollowUp{}, false, err
 }
 
+// DiskHold is the hold on new work for low disk space, where its follow-up is
+// open (ReadDiskHold).
+func (r *Runner) DiskHold() (DiskHold, bool, error) {
+	return ReadDiskHold(r.Store)
+}
+
 // Round runs every open follow-up's check that is due at now, one at a time,
 // records each finding that changed, and ends each follow-up whose check
 // passed.

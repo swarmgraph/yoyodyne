@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // DefaultEnvironmentTimeout bounds one environment check's command.
@@ -40,6 +42,13 @@ type Environment struct {
 	Logins map[string]Login
 	// Timeout bounds each check; DefaultEnvironmentTimeout where not positive.
 	Timeout time.Duration
+	// DiskFolders is the factory's folders whose disks are read for free
+	// space, and DiskLevel the warning level (execution.disk_low_free_gib) the
+	// check for enough space free passes at. DiskFree reads one folder's disk,
+	// and defaults to diskspace.Read.
+	DiskFolders []diskspace.Place
+	DiskLevel   int64
+	DiskFree    func(diskspace.Place) diskspace.Reading
 }
 
 // Evaluate runs one environment check.
@@ -79,8 +88,43 @@ func (e Environment) Evaluate(ctx context.Context, check followup.Check) Finding
 			return Finding{Detail: target + " is not logged in"}
 		}
 		return Finding{Passed: true, Detail: target + " is logged in"}
+	case followup.EnvironmentDiskSpaceFree:
+		return e.diskSpaceFree(target)
 	}
 	return Finding{CouldNotRun: fmt.Sprintf("%q is not an environment check this build supplies", check.Arguments[followup.ArgCheck])}
+}
+
+// diskSpaceFree passes where the disk holding the folder the target names has
+// at least the warning level free. It is judged on the warning level and not on
+// the level the hold was placed below, so the hold does not open and close
+// every few minutes around one figure (docs/designs/low-disk-space.md,
+// section 4).
+func (e Environment) diskSpaceFree(target string) Finding {
+	var place diskspace.Place
+	for _, known := range e.DiskFolders {
+		if known.Key == target {
+			place = known
+		}
+	}
+	switch {
+	case place.Key == "":
+		return Finding{CouldNotRun: fmt.Sprintf("the harness reads no folder called %q for free space", target)}
+	case e.DiskLevel <= 0:
+		return Finding{CouldNotRun: "the harness was given no warning level to judge free space on"}
+	}
+	read := e.DiskFree
+	if read == nil {
+		read = func(place diskspace.Place) diskspace.Reading { return diskspace.Read([]diskspace.Place{place}) }
+	}
+	disk, found := read(place).Lowest()
+	if !found {
+		return Finding{CouldNotRun: "free space on the disk holding " + place.Name + " could not be read"}
+	}
+	said := fmt.Sprintf("the disk holding %s has %s free", place.Name, runstate.SayDiskBytes(disk.Free))
+	if disk.Free < e.DiskLevel {
+		return Finding{Detail: fmt.Sprintf("%s, under the %s warning level (execution.disk_low_free_gib)", said, runstate.SayDiskBytes(e.DiskLevel))}
+	}
+	return Finding{Passed: true, Detail: fmt.Sprintf("%s, at or above the %s warning level", said, runstate.SayDiskBytes(e.DiskLevel))}
 }
 
 // xcodeLicense is `xcodebuild -license check`, which exits zero once the
@@ -120,6 +164,8 @@ func Says(check followup.Check) string {
 		return target + " is on the search path"
 	case followup.EnvironmentProviderLogin:
 		return target + " is logged in again"
+	case followup.EnvironmentDiskSpaceFree:
+		return "the disk holding " + diskspace.NameOfKey(target) + " has at least the warning level free (execution.disk_low_free_gib)"
 	}
 	return "its check passes"
 }
@@ -175,6 +221,11 @@ const (
 	// HoldProviderLogin is the provider's login having lapsed, which holds every
 	// dispatch to it. It is followed by the provider.
 	HoldProviderLogin = "provider-login"
+	// HoldLowDiskSpace is the scheduler holding new work because the disk
+	// holding one of the factory's folders has less free than
+	// execution.disk_hold_free_gib (docs/designs/low-disk-space.md, section 4).
+	// It is followed by the folder's key, such as "state".
+	HoldLowDiskSpace = "disk"
 	// HoldOperator is the operator's own pause, which only he lifts.
 	HoldOperator = "operator-hold"
 )
@@ -187,7 +238,7 @@ func HoldID(kind, about string) string { return kind + ":" + about }
 // operator placed is never one, nor is a hold this build does not name.
 func HarnessMayLift(hold string) bool {
 	kind, _, _ := strings.Cut(hold, ":")
-	return kind == HoldChecksCouldNotRun || kind == HoldProviderLogin
+	return kind == HoldChecksCouldNotRun || kind == HoldProviderLogin || kind == HoldLowDiskSpace
 }
 
 // Deadlines for a follow-up the harness writes for its own hold. Such a hold
@@ -203,7 +254,8 @@ const (
 // developer slot it holds is empty, and its owner is whoever can clear the
 // cause. Accepting a license or logging a provider in needs the machine
 // owner's password or account, which is the operator's credential; a tool
-// missing from the search path is the development manager's to see to. Who
+// missing from the search path, and space to free on a disk, are the
+// development manager's to see to. Who
 // the credential's owner is comes from the ownership registry, which alone
 // names the operator.
 func HoldFollowUp(hold string, check followup.Check, about []followup.Subject, now time.Time) followup.FollowUp {

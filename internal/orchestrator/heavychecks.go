@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/followup/checkrun"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -35,6 +36,10 @@ type HeavyCheckPermits struct {
 	// LandingNeeds, where set, says which heavy checks the merge queue still
 	// needs, so a place is kept free for them (QueuedHeavyChecks.Needs).
 	LandingNeeds func() map[string]bool
+	// Held, where set, is the hold on new work for low disk space in words,
+	// or empty where it does not stand (DiskHoldPermits.Held). While it stands
+	// no place is given (runstate.HeavyCheckAsk.Held).
+	Held func() string
 }
 
 // Acquire asks for a place for a heavy command, waiting for it.
@@ -49,7 +54,7 @@ func (h HeavyCheckPermits) Acquire(ctx context.Context, ask checks.PermitAsk, wa
 	}
 	grant, err := h.Store.Acquire(ctx, runstate.HeavyCheckAsk{
 		Product: string(h.Product), RunID: ask.RunID, WorkItemID: ask.WorkItemID, Commit: ask.Commit,
-		Check: name, Command: ask.Command, Limit: limit, Total: h.Execution.HeavyCheckTotal(), Priority: priority, Read: h.Machine, LandingNeeds: h.LandingNeeds,
+		Check: name, Command: ask.Command, Limit: limit, Total: h.Execution.HeavyCheckTotal(), Priority: priority, Read: h.Machine, LandingNeeds: h.LandingNeeds, Held: h.Held,
 	}, func(permit runstate.HeavyCheckPermit) {
 		if waiting != nil {
 			waiting(permit.Check, permit.AskedAt)
@@ -59,6 +64,26 @@ func (h HeavyCheckPermits) Acquire(ctx context.Context, ask checks.PermitAsk, wa
 		return nil, err
 	}
 	return heavyCheckPermit{grant: grant}, nil
+}
+
+// DiskHoldPermits reads whether the hold on new work for low disk space
+// stands, for the places for heavy checks: while it does, no place is given to
+// a run's checks or the merge queue's (docs/designs/low-disk-space.md,
+// section 4). Follow-ups is the product's follow-ups, where the hold is kept.
+type DiskHoldPermits struct {
+	FollowUps checkrun.Lister
+}
+
+// Held is the hold in words, or empty where it does not stand. Follow-ups
+// that cannot be read hold nothing back here: the scheduler, which reads the
+// same follow-ups at every pull, says they could not be read, and a check
+// already waiting is not kept from running on a reading that failed.
+func (d DiskHoldPermits) Held() string {
+	hold, standing, _ := checkrun.ReadDiskHold(d.FollowUps)
+	if !standing {
+		return ""
+	}
+	return hold.Says()
 }
 
 // UnopenedHeavyChecks is what a project that declared heavy checks is wired

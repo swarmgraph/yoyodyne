@@ -139,7 +139,7 @@ func TestEachRunInFlightIsEitherBeingWorkedOnOrWaitingOnWhatItsRecordSays(t *tes
 // the reason is not recorded, rather than guessing one.
 func TestAWaitWhoseReasonIsNotRecordedSaysSo(t *testing.T) {
 	t.Parallel()
-	wait := waitOf(runstate.State{Status: runstate.StatusRunning}, RunningRun{}, true)
+	wait := waitOf(runstate.State{Status: runstate.StatusRunning}, RunningRun{}, true, "")
 	if wait == nil {
 		t.Fatal("want a run holding no slot to wait")
 	}
@@ -214,5 +214,22 @@ func TestASlotHeldByAWaitingRunIsAccountedForBesideTheSlotCount(t *testing.T) {
 	rendered := standing.Render()
 	if !strings.Contains(rendered, "Running ("+want+"):\n") || !strings.Contains(rendered, "Waiting, not being worked on (1 run):\n  yoyodyne-ifd.432.2 (not in the tracker) — waiting on the shared remote") {
 		t.Fatalf("rendered:\n%s\nwant the slot the waiting run holds accounted for, and the run on the waiting line", rendered)
+	}
+}
+
+// A run waiting for a place among the heavy checks while new work is held for
+// low disk space is said to be held by that hold, which gives no place while
+// it stands, and is said as an ordinary wait once it does not.
+func TestARunWaitingForAPlaceIsSaidToBeHeldByTheDiskHold(t *testing.T) {
+	since := time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC)
+	state := runstate.State{Status: runstate.StatusRunning, Phase: runstate.PhaseChecking,
+		CheckStage: &runstate.CheckStage{PermitWait: &runstate.HeavyCheckWait{Check: "make race", Since: &since}}}
+	held := waitOf(state, RunningRun{}, false, "follow-up followup-1, the development manager's")
+	if held == nil || !strings.Contains(held.what, "held by the hold on new work for low disk space") || !strings.Contains(held.what, "followup-1") {
+		t.Fatalf("wait = %+v, want it said to be held by the hold for low disk space", held)
+	}
+	plain := waitOf(state, RunningRun{}, false, "")
+	if plain == nil || strings.Contains(plain.what, "low disk space") || !strings.Contains(plain.what, "make race") {
+		t.Fatalf("wait = %+v, want the ordinary wait for a place", plain)
 	}
 }

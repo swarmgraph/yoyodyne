@@ -204,7 +204,10 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     launches: `HeavyCheckPermits` and `heavyCheckPriority` in
     `heavychecks.go` are what `verify`, `runLandingChecks` and the merge queue
     worker ask through, and the record of places is `runstate`'s
-    `heavycheck.go`.
+    `heavycheck.go`. Below `execution.disk_hold_free_gib` the scheduler
+    holds new work for low disk space (`diskHold` in `diskhold.go`): the hold
+    is its follow-up, stands while that is open, and gives no heavy check a
+    place while it does (`DiskHoldPermits`, same file as `HeavyCheckPermits`).
 14. **Promotion and landing.** `integrate`, `finish`, `runLandingChecks`,
     `leaseLanding`, `fileRedLanding`, `nameUnreadingParts`.
     A hold an outside tool placed on landing on the target

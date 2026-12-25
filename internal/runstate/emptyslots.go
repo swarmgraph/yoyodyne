@@ -42,6 +42,10 @@ type EmptySlots struct {
 	// which item a rule kept out and why, which run a slot is still counted for.
 	Cause  EmptySlotCause `json:"cause,omitempty"`
 	Reason string         `json:"reason,omitempty"`
+	// Hold names, for a hold on new work, which hold it is where that is not
+	// the intake hold, such as the hold for low disk space, so its owner is
+	// read from that hold's rule (ownership.HoldSwitch).
+	Hold ownership.HoldSwitch `json:"hold,omitempty"`
 	// Slots is the numbers of the slots left empty, and empty where the poll
 	// stopped before it worked out which slots were free; FreeSlots is how many
 	// were free, and zero where it did not count them either.
