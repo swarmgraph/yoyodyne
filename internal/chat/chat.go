@@ -1881,44 +1881,18 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	return reply, err
 }
 
+// send is Send's body. It opens the message (openMessage, resetMessageAccounts,
+// the picture and the read checkout), takes rounds until one asks for nothing
+// more or the message's budget allows no further turn, and closes it
+// (closeMessage). Each round is takeTurn, settleTurn, and carryOutRound, which
+// says what the next round is sent.
 func (s *Session) send(ctx context.Context, message string) (Reply, error) {
-	s.failureOutput = ""
-	s.providerFailed = false
-	if err := s.PublishDocuments(ctx); err != nil {
+	trimmed, err := s.openMessage(ctx, message)
+	if err != nil {
 		return Reply{}, err
 	}
-	trimmed := strings.TrimSpace(message)
-	if trimmed == "" {
-		return Reply{}, errors.New("an operator message is required")
-	}
-	// A pass's message is composed by the harness and bounded as one; anything
-	// else is what a person said.
-	limit, what := MaxOperatorMessageBytes, "operator message"
-	if s.pass != "" {
-		limit, what = MaxPassMessageBytes, "scheduled pass's message"
-	}
-	if len(trimmed) > limit {
-		return Reply{}, fmt.Errorf("%s is %d bytes, limit is %d: %w", what, len(trimmed), limit, ErrMessageRefused)
-	}
-
 	var reply Reply
-	// What this message costs is counted from here, across however many rounds
-	// it takes: what the operator asked for is the answer, not any one turn of
-	// it, so that is what a per-turn cost has to describe.
-	s.turnCostUSD = 0
-	// What this message may spend waiting out a refusing provider is counted from
-	// here for the same reason and over the same span: the budget covers the answer
-	// the operator is waiting for rather than any one round of it. What it has
-	// already said about a refusal is scoped the same way, so a limit met again
-	// under a later message is told again rather than passed over as old news.
-	s.usageLimitWaited = 0
-	s.notedRefusal = ""
-	s.handedBack = false
-	// And what it may spend waiting out a tracker that would not answer, over the
-	// same span: every tracker call the message makes shares one window, and a
-	// wait the last message's ending cut short does not close this one's.
-	s.trackerRetries = nil
-	s.trackerWaitStopped = false
+	s.resetMessageAccounts()
 	// A picture the session gathers for itself while answering this message is
 	// read under its context.
 	s.gatherCtx = ctx
@@ -1941,18 +1915,7 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 		reply.Evidence = s.Evidence()
 		return reply, fmt.Errorf("%w: %w", ErrTurnUnassembled, err)
 	}
-	// Where the harness could not bring the picture current, the reply says so
-	// in its own text, ahead of whatever the role goes on to say: the caveat on
-	// advice belongs before the advice. It is written to the screen now, where
-	// the reply is being shown as it forms, so the operator reads it in the same
-	// place either way.
-	if picture != nil {
-		if statement := picture.statement(); statement != "" {
-			reply.Text = statement
-			s.stream.write(statement + "\n")
-			s.stream.endMessage()
-		}
-	}
+	s.statePictureAge(&reply, picture)
 	// A recurring turn's first message starts a provider session of its own;
 	// see passcontext.go. Only its first round does: the rounds after it are the
 	// harness handing back what that round asked for, in the session it began.
@@ -1976,60 +1939,12 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	afterTurn := s.state.Turns
 	s.messageTurn = &afterTurn
 	defer func() { s.messageTurn = nil }()
-	prompt := s.turnPrompt(trimmed, picture)
-	resultsInPrompt := s.state.PendingTrackerResults
-	// chargeTo is the exchange the next invocation belongs to, set when a round of
-	// asking is delivered into it. asksTaken bounds how much asking one message
-	// may set off, which is a different question from how long one thread may run.
-	var chargeTo string
-	asksTaken := 0
-	// trackerRounds counts only the rounds that actually went to the tracker. The
-	// loop is shared with asking now, and a budget that counted both would mean a
-	// message that asked twice had fewer rounds of actions than one that asked
-	// none — which is the tracker budget changing size for a reason nothing about
-	// the tracker explains.
-	trackerRounds := 0
-	// configWriteRounds counts the rounds that asked for a configuration write,
-	// whose results are handed back within the message up to its bound.
-	configWriteRounds := 0
-	// unhandedRefusal is the refusal of a tracker block that was not handed back
-	// in this message, which ends the message once its round has been carried out,
-	// and refusalStop is the budget's stop where that is why it was not handed back.
-	var unhandedRefusal error
-	var refusalStop string
-	// researchRounds counts the rounds that actually went outside this machine.
-	// It is its own budget for the reason the tracker's is: one message asking the
-	// tracker twice must not thereby have fewer chances to check a fact.
-	researchRounds := 0
-	// repositoryRounds counts the rounds that read the repository, its own budget
-	// for the same reason.
-	repositoryRounds := 0
-	// repositoryAskRounds counts the reading helper's sessions this message.
-	repositoryAskRounds := 0
-	documentHandedBack := false
-	// writtenThisMessage counts the documents this message has recorded, which
-	// Options.WritesPerMessage bounds.
-	writtenThisMessage := 0
-	concernHandedBack := false
-	// escalatedThisMessage is every escalation an earlier round of this message
-	// carried out, and escalationHandedBack whether a refused escalation has been
-	// handed back in a further round of it already (unreportedEscalations).
-	// carriedEscalations is the notice written down for the next turn about each
-	// refused escalation, by its item and addressee, so one sent again with its
-	// report later in the message takes its notice back.
-	var escalatedThisMessage []TrackerAction
-	escalationHandedBack := false
-	carriedEscalations := map[string]string{}
-	logRounds := 0
-	runRounds := 0
-	healthRounds := 0
-	// memoryLoadRounds counts the rounds that loaded memories in full.
-	memoryLoadRounds := 0
-	recoveryRounds := 0
+	next := &nextRound{
+		prompt:          s.turnPrompt(trimmed, picture),
+		resultsInPrompt: s.state.PendingTrackerResults,
+	}
 	s.toolUses = make(map[capability.Capability]*toolUse)
 	s.mcpMessage, s.mcpRounds = nil, nil
-	// readModelRounds counts the read-model queries this message has answered.
-	readModelRounds := 0
 	// The operator's side of this message is recorded with the first round, which
 	// is the one built around it. The rounds after it are the harness handing back
 	// what that round asked for, and record nothing as the operator's.
@@ -2038,785 +1953,212 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	// against what the whole message has spent. A tool's own limit is not a
 	// stop by itself: reaching one is reported to the decision, which allows one
 	// closing turn after it and no more, whichever tool the role asks for next.
-	began := s.options.clock().Now()
-	var spent budget.Spent
-	messageSpent := func() budget.Spent {
-		spent.Elapsed = s.options.clock().Now().Sub(began) - s.usageLimitWaited
-		spent.SpendUSD = s.turnCostUSD
-		return spent
-	}
-	permit := budget.Decide(messageSpent(), s.options.MessageBudget).Permission
-	for round := 0; ; round++ {
-		answer, err := s.takeTurn(ctx, permit, prompt, operatorMessage, &reply, false, resultsInPrompt)
-		// The turn block-named calls were handed back in says whether its reply
-		// carried their blocks; a turn that failed never put them in front of
-		// the role, and carried none.
-		settled := answer
-		if err != nil {
-			settled = ""
-		}
-		if settleErr := errors.Join(s.settleHandedBackBlockCalls(settled, err), s.settleBlockCallsSentAlready(settled)); settleErr != nil {
-			err = errors.Join(err, settleErr)
-		}
-		spent.Turns++
-		s.freshPass = false
-		if round == 0 && errors.Is(err, errTurnInputTooLarge) {
-			err = fmt.Errorf("%w: %w", ErrTurnUnassembled, err)
-		}
+	m := &messageRounds{began: s.options.clock().Now(), carriedEscalations: map[string]string{}}
+	next.permit = budget.Decide(s.messageSpent(m), s.options.MessageBudget).Permission
+	for round := 0; next != nil; round++ {
+		answer, err := s.takeTurn(ctx, next.permit, next.prompt, operatorMessage, &reply, false, next.resultsInPrompt)
 		operatorMessage = ""
-		s.messageTurn = nil
-		resultsInPrompt = ""
-		reply.RecordCuts = append(reply.RecordCuts, s.turnCuts...)
-		// The invocation is charged to the exchange whose answer it was carrying,
-		// before anything is decided about what it said: it was paid for either way.
-		s.chargeExchange(chargeTo, s.lastInvocationCostUSD)
-		chargeTo = ""
-		// What the log would not take is carried on the reply whichever way the
-		// turn went, and accumulated across the rounds of one message the way a
-		// lost report is: a second round's loss must not overwrite the first's.
-		reply.SpendProblem = appendProblem(reply.SpendProblem, s.spendProblem)
-		reply.FailoverProblem = appendProblem(reply.FailoverProblem, s.failoverProblem)
-		reply.Evidence = s.Evidence()
-		if err != nil {
-			s.unsentShown = nil
-			err = errors.Join(err, s.settleUnhandedBlockCalls("the turn it was made in failed"))
-			reply.Text = appendProse(reply.Text, answer)
-			reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(parsedReply{Prose: answer}))
+		if err := s.settleTurn(m, &reply, answer, err, round == 0); err != nil {
 			return reply, err
 		}
-		parsed, err := splitReply(s.state.Role, answer)
-		// A kept block call is settled by the reply writing its block, as the
-		// harness read it, before anything decides what the block asked for.
-		if settleErr := s.settleWrittenUnsent(answer, parsed); settleErr != nil {
-			return reply, settleErr
-		}
-		reply.Text = appendProse(reply.Text, parsed.Prose)
-		reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(parsed))
-		// What was reported is collected before anything else is decided about
-		// the turn, and a report that could not be read is noted rather than
-		// returned: the rest of the answer is unaffected by either.
-		reportsBefore := len(reply.Reports)
-		reportRefusal := s.collectReply(&reply, parsed)
-		// A tracker block the harness would not read is refused alone: it is
-		// audited and recorded, and the rest of the reply is carried out as any
-		// round's is, with no tracker action in it. The refusal is handed back to the
-		// role that sent it as a further round of this same message, together with
-		// what the rest of the reply came to, so it can re-issue the actions before
-		// its reply ends rather than waiting for somebody to relay the refusal. A
-		// refusal is what that round of actions came to, so it spends a round like
-		// any other result.
-		//
-		// Two cases are not handed back, and each ends the message after the round
-		// has been carried out: the turn is returned as failed with the refusal, and
-		// what the round owes the role is written down for its next turn. A refusal
-		// with one still unanswered goes to the operator, which is what a block
-		// refused again on the round it was handed back in comes to. And one on the
-		// last round, or where the budget stops the message, has no round to be
-		// handed back in, so it waits for the role's next turn and the wakeup the
-		// harness owes it.
-		var refused *TrackerError
-		handBack := false
-		if errors.As(err, &refused) {
-			if auditErr := s.refuseBlock(fenceName(trackerFence)); auditErr != nil {
-				return reply, errors.Join(err, auditErr)
-			}
-			trackerRounds++
-			noteToolLimit(&spent, toolTracker, trackerRounds, maxTrackerRounds)
-			decision := budget.Decide(messageSpent(), s.options.MessageBudget)
-			handBack = s.state.RefusedBlock == nil && trackerRounds < maxTrackerRounds && decision.Stop == ""
-			if problem := s.recordRefusedTrackerBlock(refused, handBack); problem != nil {
-				return reply, errors.Join(err, problem)
-			}
-			if handBack {
-				reply.HandedBack = append(reply.HandedBack, refused.Error())
-				resultsInPrompt = renderRefusedTrackerBlock(refused)
-			} else {
-				unhandedRefusal, refusalStop = err, decision.Stop
-			}
-		} else {
-			// The block was readable, so a refusal waiting on a correction has had
-			// one. It is settled here rather than after the rest of the parse is
-			// judged: what a recorded refusal is owed is a block the harness can
-			// read, and a reply whose proposals or research would not decode still
-			// sent one.
-			//
-			// Whether it asked for anything is the other half. A turn the harness
-			// woke that came back with no tracker action at all has ended the
-			// correction with the actions still lost, and the settling is what says
-			// so.
-			if settled := s.settleRefusedTrackerBlock(len(parsed.Actions) > 0); settled != nil {
-				return reply, errors.Join(err, settled)
-			}
-			if err != nil {
-				return reply, errors.Join(err, s.refuseToolBlocks(answer, parsed))
-			}
-		}
-		// A question put to a role this one may not ask is refused alone: it is
-		// handed back to the role below, and the reply's other blocks are judged
-		// and carried out as if it had not been there. Nothing else in the reply
-		// depends on the question, so refusing the rest with it would throw away
-		// work the role was entitled to.
-		var refusedAsk *exchange.Ask
-		var askRefusal error
-		if authority := s.authority(); parsed.Ask != nil && authority.Asks {
-			if err := refuseUnauthorizedAsk(authority, parsed); err != nil {
-				refusedAsk, askRefusal = parsed.Ask, err
-				parsed.Ask = nil
-			} else if err := s.refuseOperatorAskStep(parsed.Ask); err != nil {
-				refusedAsk, askRefusal = parsed.Ask, err
-				parsed.Ask = nil
-			}
-		}
-		// What this role has no authority for is refused before any of it is
-		// recorded or carried out. The answer is readable and the turn was paid
-		// for, so both are returned; what the role asked for is simply not done.
-		if err := s.authorize(parsed); err != nil {
-			return reply, errors.Join(err, s.refuseToolBlocks(answer, parsed))
-		}
-		// What the harness could not read, in a block this role may send, is lost
-		// alone. The refusal is recorded now and told to the role with this round's
-		// results below; the proposal checks further down add theirs.
-		refusedNotice, err := s.settleRefusedBlocks(&reply, parsed.Refused)
+		next, err = s.carryOutRound(ctx, m, &reply, answer)
 		if err != nil {
 			return reply, err
-		}
-		// An escalation no report carries to whom it names is refused alone, and
-		// every other action and block of the reply goes on. Its refusal is handed
-		// back in a further round of this message, once, and written down for the
-		// role's next turn as well, which is where a recurring pass that ended
-		// first reads it.
-		escalationNotice, err := s.refuseUnreportedEscalations(&parsed, reply.Reports[:reportsBefore], &escalatedThisMessage, carriedEscalations, &reply)
-		if err != nil {
-			return reply, err
-		}
-		handEscalationBack := escalationNotice != "" && !escalationHandedBack
-		escalationHandedBack = escalationHandedBack || handEscalationBack
-
-		// A refused document is an action result, not a failed turn. Keep the
-		// other actions and return the reason to the role once in this message;
-		// another refusal waits durably for its next turn instead of looping.
-		var documentResult string
-		var pastLimit string
-		parsed.Writes, pastLimit = s.keepWritesPerMessage(parsed.Writes, writtenThisMessage)
-		if pastLimit != "" {
-			reply.DocumentRefusals = append(reply.DocumentRefusals, pastLimit)
-		}
-		if err := s.refuseWrites(ctx, parsed.Writes); err != nil {
-			if auditErr := s.auditRefusedWrites(ctx, len(parsed.Writes), err); auditErr != nil {
-				return reply, auditErr
-			}
-			documentResult = s.renderDocumentRefusal(err)
-			parsed.Writes, parsed.Withdraw, parsed.Tie = nil, nil, nil
-			reply.DocumentRefusals = append(reply.DocumentRefusals, documentResult)
-			var outside *OutsideEpicsError
-			if errors.As(err, &outside) {
-				reply.EpicRefusals = append(reply.EpicRefusals, outside.Error())
-			}
-			if documentHandedBack {
-				if err := s.carryResults(documentResult); err != nil {
-					return reply, err
-				}
-				documentResult = ""
-			} else {
-				documentHandedBack = true
-			}
-		}
-		documentResult += pastLimit
-		// A concern naming a goal nothing records is refused the way a document is:
-		// as a result handed back to the role once in this message, and carried to
-		// its next turn after that, while the rest of the reply goes on. A whole
-		// failed turn would cost every other action the reply carried, over a goal
-		// the role can simply name again.
-		var concernResult string
-		if err := s.verifyConcernGoals(parsed.Concerns); err != nil {
-			if _, auditErr := auditTool(ctx, s, capability.ConcernRaise, nil, len(parsed.Concerns), func() (struct{}, error) { return struct{}{}, err }, nil); auditErr != nil && strings.Contains(auditErr.Error(), "audit failed") {
-				return reply, auditErr
-			}
-			concernResult = renderConcernRefusal(err)
-			parsed.Concerns = nil
-			reply.ConcernRefusals = append(reply.ConcernRefusals, concernResult)
-			if concernHandedBack {
-				if err := s.carryResults(concernResult); err != nil {
-					return reply, err
-				}
-				concernResult = ""
-			} else {
-				concernHandedBack = true
-			}
-		}
-		// A concern is recorded before anything else is decided about the turn: it
-		// is the product manager declining to propose, and what it declined to
-		// propose is evidence whether or not the rest of the turn holds together.
-		raised, err := s.recordConcerns(parsed.Concerns)
-		reply.Concerns = append(reply.Concerns, raised...)
-		if err != nil {
-			return reply, err
-		}
-		// What a proposal says the work is for is checked first, because it needs
-		// nothing but the goals already read: an operator asked to approve work
-		// under a goal nothing states is being asked to approve traceability that
-		// does not exist, and the approval is spent by the time the creation
-		// refuses it.
-		// A proposal that fails any of the three checks below is lost alone, as an
-		// unreadable one is: it is refused as a proposal block, none of the reply's
-		// proposals are recorded, and the rest of the reply carries on.
-		if len(parsed.Proposals) > 0 {
-			var proposalRefusal error
-			if err := s.verifyProposalGoals(parsed.Proposals); err != nil {
-				proposalRefusal = &ProposalGoalError{Err: err}
-			} else if err := s.verifyProposalConditions(parsed.Proposals); err != nil {
-				// What a proposal says done means is checked next, for the same reason
-				// and at the same cost: a done-condition naming a document no run may
-				// write is work no run can finish, and the operator would be approving it.
-				proposalRefusal = &ProposalConditionError{Err: err}
-			} else if err := s.verifyProposalReferences(ctx, parsed.Proposals); err != nil {
-				// What a proposal is placed against is confirmed to exist before the
-				// operator is asked about any of it.
-				proposalRefusal = &ProposalPlacementError{Err: err}
-			} else if err := s.verifyProposalEpics(ctx, parsed.Proposals); err != nil {
-				// A proposal placed under work in a named epic would be open work
-				// outside that epic held as its child, which nothing starts.
-				proposalRefusal = &ProposalEpicError{Err: err}
-			}
-			if proposalRefusal != nil {
-				parsed.Proposals = nil
-				notice, err := s.settleRefusedBlocks(&reply, []refusedBlock{{Kind: blockProposal, Block: fenceName(proposalFence), Err: proposalRefusal}})
-				refusedNotice += notice
-				if err != nil {
-					return reply, err
-				}
-			}
-		}
-		// What each proposal looks like among the work already admitted is judged
-		// before any of it is recorded, so a proposal that is work the tracker
-		// already holds reaches the operator saying which item that is rather than
-		// being admitted on a goal's authority with nobody looking. It refuses
-		// nothing: whether two pieces of work are the same one is a judgement, and
-		// the operator is exactly who makes it.
-		pending, err := s.recordProposals(parsed.Proposals, s.resemblingProposals(ctx, parsed.Proposals))
-		if err != nil {
-			reply.Proposals = append(reply.Proposals, pending...)
-			return reply, err
-		}
-		// The gate is at the goals, so what passed it goes into the queue here and
-		// is reported rather than put to anybody. What did not is exactly what the
-		// operator is still asked about.
-		admittedItems, undecided := s.admit(ctx, pending)
-		reply.Admitted = append(reply.Admitted, admittedItems...)
-		reply.Proposals = append(reply.Proposals, undecided...)
-		// The document is recorded once it has passed the gate above, so an
-		// approval arriving in a later process names something that was written
-		// down rather than something a process remembered.
-		written, err := s.recordWrites(parsed.Writes)
-		writtenThisMessage += len(written)
-		reply.DocumentsWritten = writtenThisMessage
-		if err == nil {
-			err = s.noteAnsweredItems(ctx, written)
-		}
-		if err == nil {
-			err = s.PublishDocuments(ctx)
-		}
-		reply.Writes = s.Writes()
-		if err != nil {
-			return reply, err
-		}
-		// A withdrawal and a listing are answered in this message, after the
-		// block's documents are recorded, so the list shows what was just
-		// written and a withdrawal can name any document already waiting.
-		documentAnswer, err := s.answerDocumentRequests(ctx, parsed)
-		if err != nil {
-			return reply, err
-		}
-		documentResult += documentAnswer
-		reply.Writes = s.Writes()
-		// What the turn set going is carried out here, and what it produced is what
-		// the next round of this message answers from. A reply may both act on the
-		// tracker and ask another role, so both are carried out and both are handed
-		// back; a message with neither is finished.
-		var continuation string
-		// undelivered is what this round retrieved and put into the continuation
-		// rather than into the durable record — the tracker's results, and whatever
-		// research came back. It is owed to the role either way, so a round that
-		// ends up sending nothing writes it down instead of dropping it.
-		// A round that hands a refused tracker block back is handing results back
-		// too, so what the blocks below produce joins undelivered rather than being
-		// written down for the next turn.
-		undelivered := documentResult + concernResult
-		if len(parsed.Actions) > 0 {
-			// The harness now goes to the tracker on the product manager's behalf,
-			// which emits no provider events, so the display is told directly rather
-			// than left saying the provider is still writing.
-			s.activity.doing(phaseTracker)
-			outcomes, err := s.performTrackerActions(ctx, parsed.Actions)
-			reply.Actions = append(reply.Actions, outcomes...)
-			reply.Proposals = append(reply.Proposals, s.takeLaneProposals()...)
-			if err != nil {
-				return reply, err
-			}
-			trackerRounds++
-			noteToolLimit(&spent, toolTracker, trackerRounds, maxTrackerRounds)
-			if trackerRounds >= maxTrackerRounds {
-				// The rounds are spent. The results are still owed to the product
-				// manager, so they are written down to wait for its next turn rather
-				// than being answered with another one now.
-				reply.ResultsCarriedOver = true
-				reply.TrackerRoundsSpent = true
-				if err := s.carryResults(renderTrackerResults(outcomes)); err != nil {
-					return reply, err
-				}
-			} else {
-				undelivered += renderTrackerResults(outcomes)
-			}
-		}
-		// Every tool below is bounded per message the same way. A round that
-		// reaches a tool's limit is reported to the message's budget, which then
-		// allows one closing turn and no more (budget.Decide). A request made
-		// after the limit is refused, shown on the reply and in the audit log,
-		// and not handed back: the turn that made it is already the last.
-		refusedPastLimit := false
-		// Evidence from outside the repository, gathered on the role's behalf. It
-		// is retrieved after the tracker so a reply that did both hands them back in
-		// the order it asked for them, and it never fails the turn: a source that
-		// would not answer is something the role has to be told so it can say it
-		// could not find out.
-		if len(parsed.Queries) > 0 {
-			s.activity.doing(phaseResearch)
-			wasSpent := researchRounds >= maxResearchRounds
-			findings, problem := s.performResearch(ctx, parsed.Queries, &researchRounds)
-			reply.Research = append(reply.Research, ResearchRound{Findings: findings, Problem: problem})
-			noteToolLimit(&spent, toolResearch, researchRounds, maxResearchRounds)
-			if problem != "" {
-				refusedPastLimit = refusedPastLimit || wasSpent
-				if !wasSpent {
-					undelivered += "# Research results\n\nNothing was retrieved: " + problem + "\n\n"
-				}
-			} else {
-				undelivered += research.Render(findings)
-			}
-		}
-		// Evidence from inside the repository, read on the role's behalf at a
-		// recorded commit. It follows the research for the same reason the research
-		// follows the tracker, and it never fails the turn either: a path that names
-		// nothing is something the role has to be told so it can say so.
-		if len(parsed.Reads) > 0 {
-			s.activity.doing(phaseRepository)
-			wasSpent := repositoryRounds >= maxRepositoryRounds
-			results, problem := s.performRepositoryReads(ctx, parsed.Reads, &repositoryRounds)
-			reply.RepositoryReads = append(reply.RepositoryReads, RepositoryRound{Results: results, Problem: problem})
-			noteToolLimit(&spent, toolRepository, repositoryRounds, maxRepositoryRounds)
-			if problem != "" {
-				refusedPastLimit = refusedPastLimit || wasSpent
-				if !wasSpent {
-					undelivered += "# Repository content\n\nNothing was read: " + problem + "\n\n"
-				}
-			} else {
-				undelivered += repositoryread.Render(results, s.repositoryFraming())
-			}
-		}
-		// One question for the reading helper, answered by a session of the
-		// harness's own (repositoryask.go). It is a paid call, so it is taken
-		// only on the message budget's leave.
-		if parsed.RepositoryAsk != nil {
-			s.activity.doing(phaseRepositoryAsk)
-			wasSpent := repositoryAskRounds >= repositoryask.MaxRoundsPerMessage
-			answer := s.performRepositoryAsk(ctx, *parsed.RepositoryAsk, &repositoryAskRounds, budget.Decide(messageSpent(), s.options.MessageBudget).Permission)
-			reply.RepositoryAsks = append(reply.RepositoryAsks, answer)
-			noteToolLimit(&spent, toolRepositoryAsk, repositoryAskRounds, repositoryask.MaxRoundsPerMessage)
-			if answer.Problem != "" && wasSpent {
-				refusedPastLimit = true
-			} else {
-				undelivered += repositoryask.Render(answer, s.repositoryAskFraming())
-			}
-		}
-		if len(parsed.LogReads) > 0 {
-			wasSpent := logRounds >= logread.MaxRoundsPerMessage
-			round := s.performLogReads(ctx, parsed.LogReads, &logRounds)
-			reply.LogReads = append(reply.LogReads, round)
-			noteToolLimit(&spent, toolLogs, logRounds, logread.MaxRoundsPerMessage)
-			if round.Problem != "" {
-				refusedPastLimit = refusedPastLimit || wasSpent
-				if !wasSpent {
-					undelivered += "# Operational records\n\nNothing was read: " + round.Problem + "\n\n"
-				}
-			} else {
-				undelivered += logread.Render(round.Results)
-			}
-		}
-		// MCP calls made by the harness on the role's behalf (mcp.go). Like the
-		// reads they never fail the turn: a refusal is handed back in this
-		// message with whatever else this round carries. A round asked for after
-		// the message's rounds are spent is refused call by call, shown on the
-		// reply and recorded, and not handed back, as every tool's is.
-		if parsed.MCPCarried {
-			roundsBefore, limit := s.mcpRoundsSpent()
-			wasSpent := parsed.MCPProblem == nil && limit > 0 && roundsBefore >= limit
-			round, evidence := s.performMCPCalls(ctx, parsed.MCPCalls, parsed.MCPProblem)
-			reply.MCPCalls = append(reply.MCPCalls, round)
-			roundsAfter, limit := s.mcpRoundsSpent()
-			if limit > 0 {
-				noteToolLimit(&spent, toolMCP, roundsAfter, limit)
-			}
-			if wasSpent {
-				refusedPastLimit = true
-			} else {
-				undelivered += evidence
-			}
-		}
-		// One run as it stands, or one expected state of it, read on a manager's
-		// behalf. Like the log reads it never fails the turn.
-		if len(parsed.RunReads) > 0 {
-			wasSpent := runRounds >= runinspect.MaxRoundsPerMessage
-			round := s.performRunReads(ctx, parsed.RunReads, &runRounds)
-			reply.RunReads = append(reply.RunReads, round)
-			noteToolLimit(&spent, toolRuns, runRounds, runinspect.MaxRoundsPerMessage)
-			if round.Problem != "" {
-				refusedPastLimit = refusedPastLimit || wasSpent
-				if !wasSpent {
-					undelivered += "# Runs\n\nNothing was read: " + round.Problem + "\n\n"
-				}
-			} else {
-				undelivered += runinspect.Render(round.Results)
-			}
-		}
-		// The factory's health observed, or the next part of an observation,
-		// on a manager's behalf. Like the run reads it never fails the turn.
-		if len(parsed.HealthReads) > 0 {
-			wasSpent := healthRounds >= health.MaxRoundsPerMessage
-			round := s.performHealthReads(ctx, parsed.HealthReads, &healthRounds)
-			reply.HealthReads = append(reply.HealthReads, round)
-			noteToolLimit(&spent, toolHealth, healthRounds, health.MaxRoundsPerMessage)
-			if round.Problem != "" {
-				refusedPastLimit = refusedPastLimit || wasSpent
-				if !wasSpent {
-					undelivered += "# Factory health\n\nNothing was read: " + round.Problem + "\n\n"
-				}
-			} else {
-				undelivered += health.Render(round.Results)
-			}
-		}
-		// A recovery decision carried out on a run, on the development manager's
-		// behalf. It never fails the turn: what each request came to — applied,
-		// refused, or unknown — is handed back for her to check.
-		if len(parsed.Recoveries) > 0 {
-			wasSpent := recoveryRounds >= runrecover.MaxRoundsPerMessage
-			round := s.performRecoveries(ctx, parsed.Recoveries, &recoveryRounds)
-			reply.Recoveries = append(reply.Recoveries, round)
-			noteToolLimit(&spent, toolRecovery, recoveryRounds, runrecover.MaxRoundsPerMessage)
-			if round.Problem != "" {
-				refusedPastLimit = refusedPastLimit || wasSpent
-				if !wasSpent {
-					undelivered += "# Recovery\n\nNothing more is said: " + round.Problem + "\n\n"
-				}
-			} else {
-				undelivered += runrecover.Render(round.Results)
-			}
-		}
-		// One read-model query in full, answered on the role's behalf. Like a
-		// repository read it never fails the turn: a query refused, unknown, or not
-		// answered is what the role is told, with the queries there are.
-		if parsed.ReadModel != nil {
-			round, rendered := s.performReadModelAsk(ctx, *parsed.ReadModel, &readModelRounds)
-			reply.ReadModel = append(reply.ReadModel, round)
-			undelivered += rendered
-		}
-		// What this reply concluded about an operator's idea, written down where it
-		// outlives the conversation. It is recorded before the continuation is
-		// decided because it decides nothing about the turn: an evaluation that
-		// could not be kept is reported and the reply carries on exactly as it
-		// would have.
-		if parsed.Evaluation != nil {
-			recorded, err := s.recordEvaluation(*parsed.Evaluation)
-			if err != nil {
-				reply.EvaluationProblem = appendProblem(reply.EvaluationProblem, singleLine(err.Error(), maxTrackerFailureBytes))
-			} else {
-				reply.Evaluation = recorded
-			}
-		}
-		// What the role asked to remember, written into its own memory through the
-		// context actions. A write never starts another round: what became of each
-		// travels with whatever this round is already handing back, or waits for the
-		// next turn where it is handing back nothing. A load does start one, because
-		// what it returns is for this message: the memories named are read after the
-		// writes, so a memory written and loaded in one block is given as written.
-		if len(parsed.Memories) > 0 || len(parsed.MemoryLoads) > 0 {
-			var outcomes []MemoryOutcome
-			if len(parsed.Memories) > 0 {
-				written, err := s.performMemoryWrites(ctx, parsed.Memories)
-				outcomes = written
-				reply.Memories = append(reply.Memories, written...)
-				reply.Saved = append(reply.Saved, savedMemories(written)...)
-				if err != nil {
-					return reply, err
-				}
-			}
-			loaded := ""
-			if len(parsed.MemoryLoads) > 0 {
-				wasSpent := memoryLoadRounds >= maxMemoryLoadRounds
-				round := s.performMemoryLoads(parsed.MemoryLoads, &memoryLoadRounds)
-				reply.MemoryLoads = append(reply.MemoryLoads, round)
-				noteToolLimit(&spent, toolMemoryLoad, memoryLoadRounds, maxMemoryLoadRounds)
-				if wasSpent {
-					refusedPastLimit = true
-				} else {
-					loaded = renderMemoryLoads(round)
-				}
-			}
-			if undelivered != "" || handBack || loaded != "" {
-				undelivered += renderMemoryResults(outcomes) + loaded
-			} else if len(outcomes) > 0 {
-				if err := s.carryMemoryResults(outcomes); err != nil {
-					return reply, err
-				}
-			}
-		}
-		// What the program manager said about its lane, rewriting its report whole
-		// or refused whole. Like a memory it never starts another round: what
-		// became of it travels with whatever this round hands back, or waits for
-		// the next turn.
-		if parsed.LaneReportCarried {
-			outcome, err := s.writeLaneReport(ctx, parsed.LaneReport, parsed.LaneReportProblem)
-			reply.LaneReport = &outcome
-			if outcome.Recorded {
-				reply.Saved = append(reply.Saved, runstate.SavedWrite{Kind: runstate.SavedLaneReport, Revision: outcome.Version})
-			}
-			if err != nil {
-				return reply, err
-			}
-			if undelivered != "" || handBack {
-				undelivered += renderLaneReportResult(outcome)
-			} else if err := s.carryResults(renderLaneReportResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// A report block this reply carried that was not filed — a digest refused
-		// for its shape, or for a pass that already filed one — is told to a role
-		// that files digests, since nothing it reads would otherwise say so.
-		if reportRefusal != "" && s.state.Role == report.DigestFiler {
-			result := "# Report result\n\nWhat your report block carried was not all filed: " + reportRefusal + "\n\n"
-			if undelivered != "" || handBack {
-				undelivered += result
-			} else if err := s.carryResults(result); err != nil {
-				return reply, err
-			}
-		}
-		// What the role asked the supervisor to restart, recorded and nothing more.
-		// Like a memory write it never starts another round: the result travels
-		// with whatever this round is already handing back, or waits for the next
-		// turn.
-		if parsed.Restart != nil {
-			outcome := s.performRestartRequest(*parsed.Restart)
-			reply.Restart = &outcome
-			if undelivered != "" || handBack {
-				undelivered += renderRestartResult(outcome)
-			} else if err := s.carryResults(renderRestartResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// A defect after landing recorded on a run, carried back the way a
-		// restart request is: it never starts another round of its own.
-		if parsed.LandedDefect != nil {
-			outcome := s.performLandedDefect(ctx, *parsed.LandedDefect)
-			reply.LandedDefect = &outcome
-			if undelivered != "" || handBack {
-				undelivered += renderLandedDefectResult(outcome)
-			} else if err := s.carryResults(renderLandedDefectResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// A configuration write, checked and handed back within this message, so
-		// a refusal reaches the role while it can still act on it. Past the
-		// tool's rounds the result waits for the next turn instead.
-		if parsed.ConfigWrite != nil {
-			outcome := s.performConfigWrite(ctx, *parsed.ConfigWrite)
-			reply.ConfigWrites = append(reply.ConfigWrites, outcome)
-			configWriteRounds++
-			if configWriteRounds <= maxConfigWriteRounds {
-				undelivered += renderConfigWriteResult(outcome)
-			} else if err := s.carryResults(renderConfigWriteResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// The post-mortems of stopped runs, counted and filed and carried back
-		// the way a restart request is. The reports they filed are this reply's
-		// reports as much as any the report block filed.
-		if parsed.StopCauses != nil {
-			outcome := s.performStopCauses(ctx, *parsed.StopCauses)
-			reply.StopCauses = &outcome
-			reply.Reports = append(reply.Reports, outcome.reports...)
-			if undelivered != "" || handBack {
-				undelivered += renderStopCauseResult(outcome)
-			} else if err := s.carryResults(renderStopCauseResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// A pass the role asked a program manager instance for, recorded and
-		// nothing more, carried back the way a restart request is: the scheduler
-		// takes it, never this turn.
-		if parsed.PassRequest != nil {
-			outcome := s.performPassRequest(*parsed.PassRequest)
-			reply.PassRequest = &outcome
-			if undelivered != "" || handBack {
-				undelivered += renderPassRequestResult(outcome)
-			} else if err := s.carryResults(renderPassRequestResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// A hand step the role noticed, recorded and nothing more, carried back
-		// the way a restart request is.
-		if parsed.Observed != nil {
-			outcome := s.performObserved(*parsed.Observed)
-			reply.Observed = &outcome
-			if undelivered != "" || handBack {
-				undelivered += renderObservedResult(outcome)
-			} else if err := s.carryResults(renderObservedResult(outcome)); err != nil {
-				return reply, err
-			}
-		}
-		// owed is what the continuation carries that the role has not yet seen,
-		// without the instruction to carry on, so a message the budget stops can
-		// write it down for the next turn rather than drop it.
-		// The refusal of a block the role sent travels with whatever this round is
-		// already handing back, or waits for the next turn where it hands back
-		// nothing, the way a memory's result does.
-		// A question the harness could not read is the exception: its sender is
-		// told in this message, so it can correct the block and send it again,
-		// which counts against the message's asks like any other round.
-		if refusedNotice != "" {
-			if undelivered != "" || handBack || (refusedAskUnread(parsed.Refused) && asksTaken < s.options.askRounds()) {
-				if undelivered == "" && !handBack {
-					asksTaken++
-				}
-				undelivered += refusedNotice
-			} else if err := s.carryResults(refusedNotice); err != nil {
-				return reply, err
-			}
-		}
-		owed := undelivered
-		if undelivered != "" {
-			continuation = undelivered
-			if !handBack {
-				continuation += continueAfterResults
-			}
-		}
-		// The refused escalation is already written down for the next turn, so it
-		// is not owed again if the budget stops the message here.
-		if handEscalationBack {
-			if continuation == "" {
-				continuation = escalationNotice + continueAfterResults
-			} else {
-				continuation = escalationNotice + continuation
-			}
-		}
-		if refusedAsk != nil {
-			said := refusedAskSays(s.state.Role, *refusedAsk, askRefusal)
-			reply.RefusedAsks = append(reply.RefusedAsks, said)
-			reply.Exchanges = append(reply.Exchanges, ExchangeRound{Asked: refusedAsk.Role, Question: oneLineAsk(*refusedAsk), Problem: said})
-			// The refusal is handed back as a further round, counted against the
-			// message's asks so a role that keeps asking the same refused role
-			// cannot go round for ever. Past that bound it waits for the next turn.
-			if asksTaken >= s.options.askRounds() {
-				reply.ResultsCarriedOver = true
-				if err := s.carryResults(undelivered + askRefused(askRefusal)); err != nil {
-					return reply, err
-				}
-				break
-			}
-			asksTaken++
-			continuation += askRefused(askRefusal)
-			owed += askRefused(askRefusal)
-		}
-		if parsed.Ask != nil {
-			if asksTaken >= s.options.askRounds() {
-				// One message has asked as much as it may. The exchange itself is
-				// untouched — nothing was opened and nothing was spent — so this
-				// bounds the reply rather than the thread.
-				reply.Exchanges = append(reply.Exchanges, s.refuseAsk(ctx, *parsed.Ask,
-					fmt.Sprintf("one message asks at most %d round(s), and this one has", s.options.askRounds())))
-				// This round is the last one, so whatever was retrieved was about to be
-				// handed back and now never will be. It is written down for the next
-				// turn, because results the role never sees are the exact loss the
-				// carry-over exists to prevent — and a bound on asking must not quietly
-				// cost it what its actions and its questions returned.
-				if undelivered != "" {
-					reply.ResultsCarriedOver = true
-					if err := s.carryResults(undelivered); err != nil {
-						return reply, err
-					}
-				}
-				break
-			}
-			asksTaken++
-			s.activity.doing(phaseExchange)
-			asked := s.conductAsk(ctx, *parsed.Ask)
-			reply.Exchanges = append(reply.Exchanges, asked.round)
-			continuation += asked.delivery
-			owed += asked.delivery
-			chargeTo = asked.chargeTo
-		}
-		// A tracker refusal that is not handed back ends the message here, after
-		// everything else the reply asked for has been carried out. What this round
-		// owes the role is written down for its next turn, where the refusal also
-		// waits, because no round follows to hand it back in.
-		if unhandedRefusal != nil {
-			if owed != "" {
-				reply.ResultsCarriedOver = true
-				if err := s.carryResults(owed); err != nil {
-					return reply, errors.Join(unhandedRefusal, err)
-				}
-			}
-			break
-		}
-		// The round a refused tracker block is handed back in opens with the refusal
-		// and then carries what the rest of this round came to.
-		if handBack {
-			continuation = renderHandedBackTrackerBlock(refused, maxTrackerRounds-trackerRounds, continuation)
-		}
-		// A call to a tool named after one of the harness's blocks is handed
-		// back ahead of whatever else this round carries, so the role can send
-		// the block it meant to (blockcalls.go).
-		if handBack := s.blockCallHandBack(); handBack != "" {
-			continuation = handBack + continuation
-		}
-		// A request refused past a tool's limit hands nothing back, but the
-		// role was still asking, so the decision is what ends the message and
-		// the stop is recorded rather than read as the role finishing.
-		if continuation == "" && !refusedPastLimit {
-			break
-		}
-		decision := budget.Decide(messageSpent(), s.options.MessageBudget)
-		if decision.Stop != "" {
-			if owed != "" {
-				reply.ResultsCarriedOver = true
-				if err := s.carryResults(owed); err != nil {
-					return reply, err
-				}
-			}
-			if err := s.settleUnhandedBlockCalls("the message's budget allowed no further turn"); err != nil {
-				return reply, err
-			}
-			if err := s.recordMessageStopped(&reply, decision.Stop, messageSpent()); err != nil {
-				return reply, err
-			}
-			break
-		}
-		if continuation == "" {
-			break
-		}
-		if err := s.handBlockCallsBack(); err != nil {
-			return reply, err
-		}
-		permit = decision.Permission
-		prompt = s.renderUnsentBlockCalls() + continuation
-		if permit.Closing() {
-			prompt += closingTurnNotice
 		}
 	}
+	return s.closeMessage(m, reply, fresh)
+}
 
-	if unhandedRefusal != nil {
-		if refusalStop != "" {
-			return reply, errors.Join(unhandedRefusal, s.recordMessageStopped(&reply, refusalStop, messageSpent()))
+// openMessage readies the session for one message and returns the message
+// trimmed: documents waiting to be published are offered first, and the
+// message is held to the bound for whoever sent it.
+func (s *Session) openMessage(ctx context.Context, message string) (string, error) {
+	s.failureOutput = ""
+	s.providerFailed = false
+	if err := s.PublishDocuments(ctx); err != nil {
+		return "", err
+	}
+	trimmed := strings.TrimSpace(message)
+	if trimmed == "" {
+		return "", errors.New("an operator message is required")
+	}
+	// A pass's message is composed by the harness and bounded as one; anything
+	// else is what a person said.
+	limit, what := MaxOperatorMessageBytes, "operator message"
+	if s.pass != "" {
+		limit, what = MaxPassMessageBytes, "scheduled pass's message"
+	}
+	if len(trimmed) > limit {
+		return "", fmt.Errorf("%s is %d bytes, limit is %d: %w", what, len(trimmed), limit, ErrMessageRefused)
+	}
+	return trimmed, nil
+}
+
+// resetMessageAccounts starts the accounts one message keeps across its
+// rounds afresh.
+func (s *Session) resetMessageAccounts() {
+	// What this message costs is counted from here, across however many rounds
+	// it takes: what the operator asked for is the answer, not any one turn of
+	// it, so that is what a per-turn cost has to describe.
+	s.turnCostUSD = 0
+	// What this message may spend waiting out a refusing provider is counted from
+	// here for the same reason and over the same span: the budget covers the answer
+	// the operator is waiting for rather than any one round of it. What it has
+	// already said about a refusal is scoped the same way, so a limit met again
+	// under a later message is told again rather than passed over as old news.
+	s.usageLimitWaited = 0
+	s.notedRefusal = ""
+	s.handedBack = false
+	// And what it may spend waiting out a tracker that would not answer, over the
+	// same span: every tracker call the message makes shares one window, and a
+	// wait the last message's ending cut short does not close this one's.
+	s.trackerRetries = nil
+	s.trackerWaitStopped = false
+}
+
+// statePictureAge puts the harness's statement of how old the picture is at
+// the head of the reply, where the harness could not bring it current: the
+// caveat on advice belongs before the advice. It is written to the screen now,
+// where the reply is being shown as it forms, so the operator reads it in the
+// same place either way.
+func (s *Session) statePictureAge(reply *Reply, picture *PictureAge) {
+	if picture == nil {
+		return
+	}
+	if statement := picture.statement(); statement != "" {
+		reply.Text = statement
+		s.stream.write(statement + "\n")
+		s.stream.endMessage()
+	}
+}
+
+// messageRounds is what one message keeps across its rounds: when it began
+// and what it has spent against its budget, what the next invocation is
+// charged to, and how many rounds each tool has taken, since every tool is
+// bounded per message rather than per round. Each tool counts only its own
+// rounds, so one message asking the tracker twice has no fewer chances to
+// check a fact or read the repository, and a budget that counted every round
+// against the tracker would change its size for a reason nothing about the
+// tracker explains.
+type messageRounds struct {
+	began time.Time
+	spent budget.Spent
+	// chargeTo is the exchange the next invocation belongs to, set when a round of
+	// asking is delivered into it. asksTaken bounds how much asking one message
+	// may set off, which is a different question from how long one thread may run.
+	chargeTo  string
+	asksTaken int
+	// trackerRounds counts only the rounds that actually went to the tracker.
+	trackerRounds int
+	// configWriteRounds counts the rounds that asked for a configuration write,
+	// whose results are handed back within the message up to its bound.
+	configWriteRounds int
+	// researchRounds counts the rounds that actually went outside this machine.
+	researchRounds int
+	// repositoryRounds counts the rounds that read the repository, and
+	// repositoryAskRounds the reading helper's sessions.
+	repositoryRounds    int
+	repositoryAskRounds int
+	logRounds           int
+	runRounds           int
+	healthRounds        int
+	// memoryLoadRounds counts the rounds that loaded memories in full.
+	memoryLoadRounds int
+	recoveryRounds   int
+	// readModelRounds counts the read-model queries this message has answered.
+	readModelRounds int
+	// documentHandedBack and concernHandedBack say a refused document or concern
+	// has already been handed back once in this message; another waits for the
+	// role's next turn instead of looping.
+	documentHandedBack bool
+	concernHandedBack  bool
+	// escalatedThisMessage is every escalation an earlier round of this message
+	// carried out, and escalationHandedBack whether a refused escalation has been
+	// handed back in a further round of it already (unreportedEscalations).
+	// carriedEscalations is the notice written down for the next turn about each
+	// refused escalation, by its item and addressee, so one sent again with its
+	// report later in the message takes its notice back.
+	escalatedThisMessage []TrackerAction
+	escalationHandedBack bool
+	carriedEscalations   map[string]string
+	// writtenThisMessage counts the documents this message has recorded, which
+	// Options.WritesPerMessage bounds.
+	writtenThisMessage int
+	// unhandedRefusal is the refusal of a tracker block that was not handed back
+	// in this message, which ends the message once its round has been carried out,
+	// and refusalStop is the budget's stop where that is why it was not handed back.
+	unhandedRefusal error
+	refusalStop     string
+}
+
+// messageSpent is what the message has spent so far, as budget.Decide reads it.
+func (s *Session) messageSpent(m *messageRounds) budget.Spent {
+	m.spent.Elapsed = s.options.clock().Now().Sub(m.began) - s.usageLimitWaited
+	m.spent.SpendUSD = s.turnCostUSD
+	return m.spent
+}
+
+// nextRound is what the next round of a message is sent: the prompt, the
+// budget's leave to send it, and the carried results the prompt includes.
+type nextRound struct {
+	prompt          string
+	permit          budget.Permission
+	resultsInPrompt string
+}
+
+// settleTurn does what follows every turn of a message, whichever way it went:
+// it settles the block-named calls the turn was handed, counts the turn, charges
+// it to the exchange it carried, and carries onto the reply what the turn's
+// records would not take. A turn that failed ends the message with what it
+// managed to say, and settleTurn returns its error.
+func (s *Session) settleTurn(m *messageRounds, reply *Reply, answer string, err error, first bool) error {
+	// The turn block-named calls were handed back in says whether its reply
+	// carried their blocks; a turn that failed never put them in front of
+	// the role, and carried none.
+	settled := answer
+	if err != nil {
+		settled = ""
+	}
+	if settleErr := errors.Join(s.settleHandedBackBlockCalls(settled, err), s.settleBlockCallsSentAlready(settled)); settleErr != nil {
+		err = errors.Join(err, settleErr)
+	}
+	m.spent.Turns++
+	s.freshPass = false
+	if first && errors.Is(err, errTurnInputTooLarge) {
+		err = fmt.Errorf("%w: %w", ErrTurnUnassembled, err)
+	}
+	s.messageTurn = nil
+	reply.RecordCuts = append(reply.RecordCuts, s.turnCuts...)
+	// The invocation is charged to the exchange whose answer it was carrying,
+	// before anything is decided about what it said: it was paid for either way.
+	s.chargeExchange(m.chargeTo, s.lastInvocationCostUSD)
+	m.chargeTo = ""
+	// What the log would not take is carried on the reply whichever way the
+	// turn went, and accumulated across the rounds of one message the way a
+	// lost report is: a second round's loss must not overwrite the first's.
+	reply.SpendProblem = appendProblem(reply.SpendProblem, s.spendProblem)
+	reply.FailoverProblem = appendProblem(reply.FailoverProblem, s.failoverProblem)
+	reply.Evidence = s.Evidence()
+	if err == nil {
+		return nil
+	}
+	s.unsentShown = nil
+	err = errors.Join(err, s.settleUnhandedBlockCalls("the turn it was made in failed"))
+	reply.Text = appendProse(reply.Text, answer)
+	reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(parsedReply{Prose: answer}))
+	return err
+}
+
+// closeMessage ends a message whose rounds are done: a tracker refusal no
+// round handed back fails it, a recurring turn's account is kept for the next
+// one, and a turn that left no session to resume is said to end the
+// conversation.
+func (s *Session) closeMessage(m *messageRounds, reply Reply, fresh bool) (Reply, error) {
+	if m.unhandedRefusal != nil {
+		if m.refusalStop != "" {
+			return reply, errors.Join(m.unhandedRefusal, s.recordMessageStopped(&reply, m.refusalStop, s.messageSpent(m)))
 		}
-		return reply, unhandedRefusal
+		return reply, m.unhandedRefusal
 	}
 	// What a recurring turn said is kept for the next one, which starts in a
 	// session of its own and would otherwise not hear it.
@@ -2832,6 +2174,876 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 		return reply, errors.New("the provider reported no session identifier; this conversation cannot be resumed")
 	}
 	return reply, nil
+}
+
+// replyRound is what one round of a message keeps while its reply is carried
+// out: the reply as split, what about it was refused, and what the round owes
+// the role.
+type replyRound struct {
+	answer string
+	parsed parsedReply
+	// reportRefusal is what of the reply's report block was not filed.
+	reportRefusal string
+	// refused is the tracker block the harness would not read, and handBack
+	// says it is handed back to the role in a further round of this message.
+	refused  *TrackerError
+	handBack bool
+	// resultsInPrompt is what the round that hands a refused block back
+	// carries from the record, removed once that round is delivered.
+	resultsInPrompt string
+	// refusedAsk is a question put to a role this one may not ask, refused
+	// alone with askRefusal.
+	refusedAsk *exchange.Ask
+	askRefusal error
+	// refusedNotice is the refusal of the blocks the harness could not read,
+	// told to the role with this round's results.
+	refusedNotice string
+	// escalationNotice is the refusal of an escalation no report carries, and
+	// handEscalationBack says it is handed back in a further round of this
+	// message, which happens once in a message.
+	escalationNotice   string
+	handEscalationBack bool
+	// documentResult and concernResult are a refused document's or concern's
+	// result, handed back in this round.
+	documentResult string
+	concernResult  string
+	// undelivered is what this round retrieved and put into the continuation
+	// rather than into the durable record — the tracker's results, and whatever
+	// research came back. It is owed to the role either way, so a round that
+	// ends up sending nothing writes it down instead of dropping it.
+	// A round that hands a refused tracker block back is handing results back
+	// too, so what the blocks produce joins undelivered rather than being
+	// written down for the next turn.
+	undelivered string
+	// refusedPastLimit says a tool refused a request made after its limit, which
+	// hands nothing back but means the role was still asking.
+	refusedPastLimit bool
+}
+
+// carryOutRound carries out what one turn's reply asked for and says what the
+// next round of the message is sent, or nil where the message is finished. Its
+// steps, in order: judgeReply, refuseRoundWrites, recordRoundConcerns,
+// recordRoundProposals, recordRoundWrites, performRoundTrackerActions,
+// gatherRoundEvidence, performRoundRunTools, recordRoundEvaluation,
+// performRoundMemories, recordRoundRequests and continueMessage.
+func (s *Session) carryOutRound(ctx context.Context, m *messageRounds, reply *Reply, answer string) (*nextRound, error) {
+	r := &replyRound{answer: answer}
+	if err := s.judgeReply(m, r, reply); err != nil {
+		return nil, err
+	}
+	if err := s.refuseRoundWrites(ctx, m, r, reply); err != nil {
+		return nil, err
+	}
+	if err := s.recordRoundConcerns(ctx, m, r, reply); err != nil {
+		return nil, err
+	}
+	if err := s.recordRoundProposals(ctx, r, reply); err != nil {
+		return nil, err
+	}
+	if err := s.recordRoundWrites(ctx, m, r, reply); err != nil {
+		return nil, err
+	}
+	// What the turn set going is carried out here, and what it produced is what
+	// the next round of this message answers from. A reply may both act on the
+	// tracker and ask another role, so both are carried out and both are handed
+	// back; a message with neither is finished.
+	r.undelivered = r.documentResult + r.concernResult
+	if err := s.performRoundTrackerActions(ctx, m, r, reply); err != nil {
+		return nil, err
+	}
+	// Every tool below is bounded per message the same way. A round that
+	// reaches a tool's limit is reported to the message's budget, which then
+	// allows one closing turn and no more (budget.Decide). A request made
+	// after the limit is refused, shown on the reply and in the audit log,
+	// and not handed back: the turn that made it is already the last.
+	s.gatherRoundEvidence(ctx, m, r, reply)
+	s.performRoundRunTools(ctx, m, r, reply)
+	s.recordRoundEvaluation(r, reply)
+	if err := s.performRoundMemories(ctx, m, r, reply); err != nil {
+		return nil, err
+	}
+	if err := s.recordRoundRequests(ctx, m, r, reply); err != nil {
+		return nil, err
+	}
+	return s.continueMessage(ctx, m, r, reply)
+}
+
+// judgeReply splits the reply and decides what of it may be carried out: the
+// prose and reports are collected, a tracker block the harness would not read
+// is refused alone, a question to a role this one may not ask is set aside,
+// the reply is held to the role's authority, and the blocks the harness could
+// not read are refused and recorded.
+func (s *Session) judgeReply(m *messageRounds, r *replyRound, reply *Reply) error {
+	parsed, parseErr := splitReply(s.state.Role, r.answer)
+	r.parsed = parsed
+	// A kept block call is settled by the reply writing its block, as the
+	// harness read it, before anything decides what the block asked for.
+	if settleErr := s.settleWrittenUnsent(r.answer, r.parsed); settleErr != nil {
+		return settleErr
+	}
+	reply.Text = appendProse(reply.Text, r.parsed.Prose)
+	reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(r.parsed))
+	// What was reported is collected before anything else is decided about
+	// the turn, and a report that could not be read is noted rather than
+	// returned: the rest of the answer is unaffected by either.
+	reportsBefore := len(reply.Reports)
+	r.reportRefusal = s.collectReply(reply, r.parsed)
+	if err := s.judgeTrackerBlock(m, r, reply, parseErr); err != nil {
+		return err
+	}
+	// A question put to a role this one may not ask is refused alone: it is
+	// handed back to the role below, and the reply's other blocks are judged
+	// and carried out as if it had not been there. Nothing else in the reply
+	// depends on the question, so refusing the rest with it would throw away
+	// work the role was entitled to.
+	if authority := s.authority(); r.parsed.Ask != nil && authority.Asks {
+		if err := refuseUnauthorizedAsk(authority, r.parsed); err != nil {
+			r.refusedAsk, r.askRefusal = r.parsed.Ask, err
+			r.parsed.Ask = nil
+		} else if err := s.refuseOperatorAskStep(r.parsed.Ask); err != nil {
+			r.refusedAsk, r.askRefusal = r.parsed.Ask, err
+			r.parsed.Ask = nil
+		}
+	}
+	// What this role has no authority for is refused before any of it is
+	// recorded or carried out. The answer is readable and the turn was paid
+	// for, so both are returned; what the role asked for is simply not done.
+	if err := s.authorize(r.parsed); err != nil {
+		return errors.Join(err, s.refuseToolBlocks(r.answer, r.parsed))
+	}
+	// What the harness could not read, in a block this role may send, is lost
+	// alone. The refusal is recorded now and told to the role with this round's
+	// results below; the proposal checks add theirs.
+	notice, err := s.settleRefusedBlocks(reply, r.parsed.Refused)
+	r.refusedNotice = notice
+	if err != nil {
+		return err
+	}
+	// An escalation no report carries to whom it names is refused alone, and
+	// every other action and block of the reply goes on. Its refusal is handed
+	// back in a further round of this message, once, and written down for the
+	// role's next turn as well, which is where a recurring pass that ended
+	// first reads it.
+	r.escalationNotice, err = s.refuseUnreportedEscalations(&r.parsed, reply.Reports[:reportsBefore], &m.escalatedThisMessage, m.carriedEscalations, reply)
+	if err != nil {
+		return err
+	}
+	r.handEscalationBack = r.escalationNotice != "" && !m.escalationHandedBack
+	m.escalationHandedBack = m.escalationHandedBack || r.handEscalationBack
+	return nil
+}
+
+// judgeTrackerBlock decides what becomes of a tracker block the harness would
+// not read, given the error splitting the reply returned.
+//
+// Such a block is refused alone: it is audited and recorded, and the rest of
+// the reply is carried out as any round's is, with no tracker action in it.
+// The refusal is handed back to the role that sent it as a further round of
+// this same message, together with what the rest of the reply came to, so it
+// can re-issue the actions before its reply ends rather than waiting for
+// somebody to relay the refusal. A refusal is what that round of actions came
+// to, so it spends a round like any other result.
+//
+// Two cases are not handed back, and each ends the message after the round
+// has been carried out: the turn is returned as failed with the refusal, and
+// what the round owes the role is written down for its next turn. A refusal
+// with one still unanswered goes to the operator, which is what a block
+// refused again on the round it was handed back in comes to. And one on the
+// last round, or where the budget stops the message, has no round to be
+// handed back in, so it waits for the role's next turn and the wakeup the
+// harness owes it.
+func (s *Session) judgeTrackerBlock(m *messageRounds, r *replyRound, reply *Reply, parseErr error) error {
+	if errors.As(parseErr, &r.refused) {
+		if auditErr := s.refuseBlock(fenceName(trackerFence)); auditErr != nil {
+			return errors.Join(parseErr, auditErr)
+		}
+		m.trackerRounds++
+		noteToolLimit(&m.spent, toolTracker, m.trackerRounds, maxTrackerRounds)
+		decision := budget.Decide(s.messageSpent(m), s.options.MessageBudget)
+		r.handBack = s.state.RefusedBlock == nil && m.trackerRounds < maxTrackerRounds && decision.Stop == ""
+		if problem := s.recordRefusedTrackerBlock(r.refused, r.handBack); problem != nil {
+			return errors.Join(parseErr, problem)
+		}
+		if r.handBack {
+			reply.HandedBack = append(reply.HandedBack, r.refused.Error())
+			r.resultsInPrompt = renderRefusedTrackerBlock(r.refused)
+		} else {
+			m.unhandedRefusal, m.refusalStop = parseErr, decision.Stop
+		}
+		return nil
+	}
+	// The block was readable, so a refusal waiting on a correction has had
+	// one. It is settled here rather than after the rest of the parse is
+	// judged: what a recorded refusal is owed is a block the harness can
+	// read, and a reply whose proposals or research would not decode still
+	// sent one.
+	//
+	// Whether it asked for anything is the other half. A turn the harness
+	// woke that came back with no tracker action at all has ended the
+	// correction with the actions still lost, and the settling is what says
+	// so.
+	if settled := s.settleRefusedTrackerBlock(len(r.parsed.Actions) > 0); settled != nil {
+		return errors.Join(parseErr, settled)
+	}
+	if parseErr != nil {
+		return errors.Join(parseErr, s.refuseToolBlocks(r.answer, r.parsed))
+	}
+	return nil
+}
+
+// refuseRoundWrites holds the reply's documents to what one message may write
+// and to the checks a document is refused by. A refused document is an action
+// result, not a failed turn: the other actions are kept and the reason is
+// returned to the role once in this message, and another refusal waits
+// durably for its next turn instead of looping.
+func (s *Session) refuseRoundWrites(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
+	var pastLimit string
+	r.parsed.Writes, pastLimit = s.keepWritesPerMessage(r.parsed.Writes, m.writtenThisMessage)
+	if pastLimit != "" {
+		reply.DocumentRefusals = append(reply.DocumentRefusals, pastLimit)
+	}
+	if err := s.refuseWrites(ctx, r.parsed.Writes); err != nil {
+		if auditErr := s.auditRefusedWrites(ctx, len(r.parsed.Writes), err); auditErr != nil {
+			return auditErr
+		}
+		r.documentResult = s.renderDocumentRefusal(err)
+		r.parsed.Writes, r.parsed.Withdraw, r.parsed.Tie = nil, nil, nil
+		reply.DocumentRefusals = append(reply.DocumentRefusals, r.documentResult)
+		var outside *OutsideEpicsError
+		if errors.As(err, &outside) {
+			reply.EpicRefusals = append(reply.EpicRefusals, outside.Error())
+		}
+		if m.documentHandedBack {
+			if err := s.carryResults(r.documentResult); err != nil {
+				return err
+			}
+			r.documentResult = ""
+		} else {
+			m.documentHandedBack = true
+		}
+	}
+	r.documentResult += pastLimit
+	return nil
+}
+
+// recordRoundConcerns checks the goals the reply's concerns name and records
+// the concerns. A concern naming a goal nothing records is refused the way a
+// document is: as a result handed back to the role once in this message, and
+// carried to its next turn after that, while the rest of the reply goes on. A
+// whole failed turn would cost every other action the reply carried, over a
+// goal the role can simply name again.
+func (s *Session) recordRoundConcerns(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
+	if err := s.verifyConcernGoals(r.parsed.Concerns); err != nil {
+		if _, auditErr := auditTool(ctx, s, capability.ConcernRaise, nil, len(r.parsed.Concerns), func() (struct{}, error) { return struct{}{}, err }, nil); auditErr != nil && strings.Contains(auditErr.Error(), "audit failed") {
+			return auditErr
+		}
+		r.concernResult = renderConcernRefusal(err)
+		r.parsed.Concerns = nil
+		reply.ConcernRefusals = append(reply.ConcernRefusals, r.concernResult)
+		if m.concernHandedBack {
+			if err := s.carryResults(r.concernResult); err != nil {
+				return err
+			}
+			r.concernResult = ""
+		} else {
+			m.concernHandedBack = true
+		}
+	}
+	// A concern is recorded before anything else is decided about the turn: it
+	// is the product manager declining to propose, and what it declined to
+	// propose is evidence whether or not the rest of the turn holds together.
+	raised, err := s.recordConcerns(r.parsed.Concerns)
+	reply.Concerns = append(reply.Concerns, raised...)
+	return err
+}
+
+// recordRoundProposals checks the reply's proposals, records them, and admits
+// those that passed the check at the goals.
+func (s *Session) recordRoundProposals(ctx context.Context, r *replyRound, reply *Reply) error {
+	// What a proposal says the work is for is checked first, because it needs
+	// nothing but the goals already read: an operator asked to approve work
+	// under a goal nothing states is being asked to approve traceability that
+	// does not exist, and the approval is spent by the time the creation
+	// refuses it.
+	// A proposal that fails any of the checks below is lost alone, as an
+	// unreadable one is: it is refused as a proposal block, none of the reply's
+	// proposals are recorded, and the rest of the reply carries on.
+	if len(r.parsed.Proposals) > 0 {
+		var proposalRefusal error
+		if err := s.verifyProposalGoals(r.parsed.Proposals); err != nil {
+			proposalRefusal = &ProposalGoalError{Err: err}
+		} else if err := s.verifyProposalConditions(r.parsed.Proposals); err != nil {
+			// What a proposal says done means is checked next, for the same reason
+			// and at the same cost: a done-condition naming a document no run may
+			// write is work no run can finish, and the operator would be approving it.
+			proposalRefusal = &ProposalConditionError{Err: err}
+		} else if err := s.verifyProposalReferences(ctx, r.parsed.Proposals); err != nil {
+			// What a proposal is placed against is confirmed to exist before the
+			// operator is asked about any of it.
+			proposalRefusal = &ProposalPlacementError{Err: err}
+		} else if err := s.verifyProposalEpics(ctx, r.parsed.Proposals); err != nil {
+			// A proposal placed under work in a named epic would be open work
+			// outside that epic held as its child, which nothing starts.
+			proposalRefusal = &ProposalEpicError{Err: err}
+		}
+		if proposalRefusal != nil {
+			r.parsed.Proposals = nil
+			notice, err := s.settleRefusedBlocks(reply, []refusedBlock{{Kind: blockProposal, Block: fenceName(proposalFence), Err: proposalRefusal}})
+			r.refusedNotice += notice
+			if err != nil {
+				return err
+			}
+		}
+	}
+	// What each proposal looks like among the work already admitted is judged
+	// before any of it is recorded, so a proposal that is work the tracker
+	// already holds reaches the operator saying which item that is rather than
+	// being admitted on a goal's authority with nobody looking. It refuses
+	// nothing: whether two pieces of work are the same one is a judgement, and
+	// the operator is exactly who makes it.
+	pending, err := s.recordProposals(r.parsed.Proposals, s.resemblingProposals(ctx, r.parsed.Proposals))
+	if err != nil {
+		reply.Proposals = append(reply.Proposals, pending...)
+		return err
+	}
+	// The gate is at the goals, so what passed it goes into the queue here and
+	// is reported rather than put to anybody. What did not is exactly what the
+	// operator is still asked about.
+	admittedItems, undecided := s.admit(ctx, pending)
+	reply.Admitted = append(reply.Admitted, admittedItems...)
+	reply.Proposals = append(reply.Proposals, undecided...)
+	return nil
+}
+
+// recordRoundWrites records the reply's documents and answers its withdrawals
+// and listings.
+func (s *Session) recordRoundWrites(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
+	// The document is recorded once it has passed the gate above, so an
+	// approval arriving in a later process names something that was written
+	// down rather than something a process remembered.
+	written, err := s.recordWrites(r.parsed.Writes)
+	m.writtenThisMessage += len(written)
+	reply.DocumentsWritten = m.writtenThisMessage
+	if err == nil {
+		err = s.noteAnsweredItems(ctx, written)
+	}
+	if err == nil {
+		err = s.PublishDocuments(ctx)
+	}
+	reply.Writes = s.Writes()
+	if err != nil {
+		return err
+	}
+	// A withdrawal and a listing are answered in this message, after the
+	// block's documents are recorded, so the list shows what was just
+	// written and a withdrawal can name any document already waiting.
+	documentAnswer, err := s.answerDocumentRequests(ctx, r.parsed)
+	if err != nil {
+		return err
+	}
+	r.documentResult += documentAnswer
+	reply.Writes = s.Writes()
+	return nil
+}
+
+// performRoundTrackerActions carries out the reply's tracker actions, at most
+// maxTrackerRounds of them in one message.
+func (s *Session) performRoundTrackerActions(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
+	if len(r.parsed.Actions) == 0 {
+		return nil
+	}
+	// The harness now goes to the tracker on the product manager's behalf,
+	// which emits no provider events, so the display is told directly rather
+	// than left saying the provider is still writing.
+	s.activity.doing(phaseTracker)
+	outcomes, err := s.performTrackerActions(ctx, r.parsed.Actions)
+	reply.Actions = append(reply.Actions, outcomes...)
+	reply.Proposals = append(reply.Proposals, s.takeLaneProposals()...)
+	if err != nil {
+		return err
+	}
+	m.trackerRounds++
+	noteToolLimit(&m.spent, toolTracker, m.trackerRounds, maxTrackerRounds)
+	if m.trackerRounds >= maxTrackerRounds {
+		// The rounds are spent. The results are still owed to the product
+		// manager, so they are written down to wait for its next turn rather
+		// than being answered with another one now.
+		reply.ResultsCarriedOver = true
+		reply.TrackerRoundsSpent = true
+		return s.carryResults(renderTrackerResults(outcomes))
+	}
+	r.undelivered += renderTrackerResults(outcomes)
+	return nil
+}
+
+// gatherRoundEvidence carries out the reply's research, repository reads, its
+// question for the reading helper, its log reads and its MCP calls, in that
+// order, so a reply that asked for several has them handed back in the order
+// it asked for them. None of them fails the turn: a source that would not
+// answer is something the role has to be told so it can say it could not find
+// out.
+func (s *Session) gatherRoundEvidence(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) {
+	// Evidence from outside the repository, gathered on the role's behalf. It
+	// is retrieved after the tracker so a reply that did both hands them back in
+	// the order it asked for them.
+	if len(r.parsed.Queries) > 0 {
+		s.activity.doing(phaseResearch)
+		wasSpent := m.researchRounds >= maxResearchRounds
+		findings, problem := s.performResearch(ctx, r.parsed.Queries, &m.researchRounds)
+		reply.Research = append(reply.Research, ResearchRound{Findings: findings, Problem: problem})
+		noteToolLimit(&m.spent, toolResearch, m.researchRounds, maxResearchRounds)
+		if problem != "" {
+			r.refusedPastLimit = r.refusedPastLimit || wasSpent
+			if !wasSpent {
+				r.undelivered += "# Research results\n\nNothing was retrieved: " + problem + "\n\n"
+			}
+		} else {
+			r.undelivered += research.Render(findings)
+		}
+	}
+	// Evidence from inside the repository, read on the role's behalf at a
+	// recorded commit. It follows the research for the same reason the research
+	// follows the tracker: a path that names nothing is something the role has
+	// to be told so it can say so.
+	if len(r.parsed.Reads) > 0 {
+		s.activity.doing(phaseRepository)
+		wasSpent := m.repositoryRounds >= maxRepositoryRounds
+		results, problem := s.performRepositoryReads(ctx, r.parsed.Reads, &m.repositoryRounds)
+		reply.RepositoryReads = append(reply.RepositoryReads, RepositoryRound{Results: results, Problem: problem})
+		noteToolLimit(&m.spent, toolRepository, m.repositoryRounds, maxRepositoryRounds)
+		if problem != "" {
+			r.refusedPastLimit = r.refusedPastLimit || wasSpent
+			if !wasSpent {
+				r.undelivered += "# Repository content\n\nNothing was read: " + problem + "\n\n"
+			}
+		} else {
+			r.undelivered += repositoryread.Render(results, s.repositoryFraming())
+		}
+	}
+	// One question for the reading helper, answered by a session of the
+	// harness's own (repositoryask.go). It is a paid call, so it is taken
+	// only on the message budget's leave.
+	if r.parsed.RepositoryAsk != nil {
+		s.activity.doing(phaseRepositoryAsk)
+		wasSpent := m.repositoryAskRounds >= repositoryask.MaxRoundsPerMessage
+		answer := s.performRepositoryAsk(ctx, *r.parsed.RepositoryAsk, &m.repositoryAskRounds, budget.Decide(s.messageSpent(m), s.options.MessageBudget).Permission)
+		reply.RepositoryAsks = append(reply.RepositoryAsks, answer)
+		noteToolLimit(&m.spent, toolRepositoryAsk, m.repositoryAskRounds, repositoryask.MaxRoundsPerMessage)
+		if answer.Problem != "" && wasSpent {
+			r.refusedPastLimit = true
+		} else {
+			r.undelivered += repositoryask.Render(answer, s.repositoryAskFraming())
+		}
+	}
+	if len(r.parsed.LogReads) > 0 {
+		wasSpent := m.logRounds >= logread.MaxRoundsPerMessage
+		round := s.performLogReads(ctx, r.parsed.LogReads, &m.logRounds)
+		reply.LogReads = append(reply.LogReads, round)
+		noteToolLimit(&m.spent, toolLogs, m.logRounds, logread.MaxRoundsPerMessage)
+		if round.Problem != "" {
+			r.refusedPastLimit = r.refusedPastLimit || wasSpent
+			if !wasSpent {
+				r.undelivered += "# Operational records\n\nNothing was read: " + round.Problem + "\n\n"
+			}
+		} else {
+			r.undelivered += logread.Render(round.Results)
+		}
+	}
+	// MCP calls made by the harness on the role's behalf (mcp.go). Like the
+	// reads they never fail the turn: a refusal is handed back in this
+	// message with whatever else this round carries. A round asked for after
+	// the message's rounds are spent is refused call by call, shown on the
+	// reply and recorded, and not handed back, as every tool's is.
+	if r.parsed.MCPCarried {
+		roundsBefore, limit := s.mcpRoundsSpent()
+		wasSpent := r.parsed.MCPProblem == nil && limit > 0 && roundsBefore >= limit
+		round, evidence := s.performMCPCalls(ctx, r.parsed.MCPCalls, r.parsed.MCPProblem)
+		reply.MCPCalls = append(reply.MCPCalls, round)
+		roundsAfter, limit := s.mcpRoundsSpent()
+		if limit > 0 {
+			noteToolLimit(&m.spent, toolMCP, roundsAfter, limit)
+		}
+		if wasSpent {
+			r.refusedPastLimit = true
+		} else {
+			r.undelivered += evidence
+		}
+	}
+}
+
+// performRoundRunTools carries out what the reply asked of the factory's own
+// records on a manager's behalf: run reads, health observations, recovery
+// decisions and a read-model query. None of them fails the turn.
+func (s *Session) performRoundRunTools(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) {
+	// One run as it stands, or one expected state of it, read on a manager's
+	// behalf.
+	if len(r.parsed.RunReads) > 0 {
+		wasSpent := m.runRounds >= runinspect.MaxRoundsPerMessage
+		round := s.performRunReads(ctx, r.parsed.RunReads, &m.runRounds)
+		reply.RunReads = append(reply.RunReads, round)
+		noteToolLimit(&m.spent, toolRuns, m.runRounds, runinspect.MaxRoundsPerMessage)
+		if round.Problem != "" {
+			r.refusedPastLimit = r.refusedPastLimit || wasSpent
+			if !wasSpent {
+				r.undelivered += "# Runs\n\nNothing was read: " + round.Problem + "\n\n"
+			}
+		} else {
+			r.undelivered += runinspect.Render(round.Results)
+		}
+	}
+	// The factory's health observed, or the next part of an observation,
+	// on a manager's behalf.
+	if len(r.parsed.HealthReads) > 0 {
+		wasSpent := m.healthRounds >= health.MaxRoundsPerMessage
+		round := s.performHealthReads(ctx, r.parsed.HealthReads, &m.healthRounds)
+		reply.HealthReads = append(reply.HealthReads, round)
+		noteToolLimit(&m.spent, toolHealth, m.healthRounds, health.MaxRoundsPerMessage)
+		if round.Problem != "" {
+			r.refusedPastLimit = r.refusedPastLimit || wasSpent
+			if !wasSpent {
+				r.undelivered += "# Factory health\n\nNothing was read: " + round.Problem + "\n\n"
+			}
+		} else {
+			r.undelivered += health.Render(round.Results)
+		}
+	}
+	// A recovery decision carried out on a run, on the development manager's
+	// behalf: what each request came to — applied, refused, or unknown — is
+	// handed back for her to check.
+	if len(r.parsed.Recoveries) > 0 {
+		wasSpent := m.recoveryRounds >= runrecover.MaxRoundsPerMessage
+		round := s.performRecoveries(ctx, r.parsed.Recoveries, &m.recoveryRounds)
+		reply.Recoveries = append(reply.Recoveries, round)
+		noteToolLimit(&m.spent, toolRecovery, m.recoveryRounds, runrecover.MaxRoundsPerMessage)
+		if round.Problem != "" {
+			r.refusedPastLimit = r.refusedPastLimit || wasSpent
+			if !wasSpent {
+				r.undelivered += "# Recovery\n\nNothing more is said: " + round.Problem + "\n\n"
+			}
+		} else {
+			r.undelivered += runrecover.Render(round.Results)
+		}
+	}
+	// One read-model query in full, answered on the role's behalf: a query
+	// refused, unknown, or not answered is what the role is told, with the
+	// queries there are.
+	if r.parsed.ReadModel != nil {
+		round, rendered := s.performReadModelAsk(ctx, *r.parsed.ReadModel, &m.readModelRounds)
+		reply.ReadModel = append(reply.ReadModel, round)
+		r.undelivered += rendered
+	}
+}
+
+// recordRoundEvaluation writes down what this reply concluded about an
+// operator's idea, where it outlives the conversation. It decides nothing
+// about the turn: an evaluation that could not be kept is reported and the
+// reply carries on exactly as it would have.
+func (s *Session) recordRoundEvaluation(r *replyRound, reply *Reply) {
+	if r.parsed.Evaluation == nil {
+		return
+	}
+	recorded, err := s.recordEvaluation(*r.parsed.Evaluation)
+	if err != nil {
+		reply.EvaluationProblem = appendProblem(reply.EvaluationProblem, singleLine(err.Error(), maxTrackerFailureBytes))
+	} else {
+		reply.Evaluation = recorded
+	}
+}
+
+// performRoundMemories writes what the role asked to remember into its own
+// memory through the context actions, and loads the memories it named in
+// full. A write never starts another round: what became of each travels with
+// whatever this round is already handing back, or waits for the next turn
+// where it is handing back nothing. A load does start one, because what it
+// returns is for this message: the memories named are read after the writes,
+// so a memory written and loaded in one block is given as written.
+func (s *Session) performRoundMemories(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
+	if len(r.parsed.Memories) == 0 && len(r.parsed.MemoryLoads) == 0 {
+		return nil
+	}
+	var outcomes []MemoryOutcome
+	if len(r.parsed.Memories) > 0 {
+		written, err := s.performMemoryWrites(ctx, r.parsed.Memories)
+		outcomes = written
+		reply.Memories = append(reply.Memories, written...)
+		reply.Saved = append(reply.Saved, savedMemories(written)...)
+		if err != nil {
+			return err
+		}
+	}
+	loaded := ""
+	if len(r.parsed.MemoryLoads) > 0 {
+		wasSpent := m.memoryLoadRounds >= maxMemoryLoadRounds
+		round := s.performMemoryLoads(r.parsed.MemoryLoads, &m.memoryLoadRounds)
+		reply.MemoryLoads = append(reply.MemoryLoads, round)
+		noteToolLimit(&m.spent, toolMemoryLoad, m.memoryLoadRounds, maxMemoryLoadRounds)
+		if wasSpent {
+			r.refusedPastLimit = true
+		} else {
+			loaded = renderMemoryLoads(round)
+		}
+	}
+	if r.undelivered != "" || r.handBack || loaded != "" {
+		r.undelivered += renderMemoryResults(outcomes) + loaded
+	} else if len(outcomes) > 0 {
+		if err := s.carryMemoryResults(outcomes); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recordRoundRequests records the reply's requests that start no round of
+// their own — its lane report, a restart, a defect after landing, its
+// post-mortems of stopped runs, a pass it asked for and a hand step it noticed
+// — and its configuration write, which is handed back within the message up
+// to its bound. What became of each travels with whatever this round hands
+// back, or waits for the next turn (handBackOrCarry).
+func (s *Session) recordRoundRequests(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) error {
+	// What the program manager said about its lane, rewriting its report whole
+	// or refused whole.
+	if r.parsed.LaneReportCarried {
+		outcome, err := s.writeLaneReport(ctx, r.parsed.LaneReport, r.parsed.LaneReportProblem)
+		reply.LaneReport = &outcome
+		if outcome.Recorded {
+			reply.Saved = append(reply.Saved, runstate.SavedWrite{Kind: runstate.SavedLaneReport, Revision: outcome.Version})
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.handBackOrCarry(r, renderLaneReportResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// A report block this reply carried that was not filed — a digest refused
+	// for its shape, or for a pass that already filed one — is told to a role
+	// that files digests, since nothing it reads would otherwise say so.
+	if r.reportRefusal != "" && s.state.Role == report.DigestFiler {
+		result := "# Report result\n\nWhat your report block carried was not all filed: " + r.reportRefusal + "\n\n"
+		if err := s.handBackOrCarry(r, result); err != nil {
+			return err
+		}
+	}
+	// What the role asked the supervisor to restart, recorded and nothing more.
+	if r.parsed.Restart != nil {
+		outcome := s.performRestartRequest(*r.parsed.Restart)
+		reply.Restart = &outcome
+		if err := s.handBackOrCarry(r, renderRestartResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// A defect after landing recorded on a run.
+	if r.parsed.LandedDefect != nil {
+		outcome := s.performLandedDefect(ctx, *r.parsed.LandedDefect)
+		reply.LandedDefect = &outcome
+		if err := s.handBackOrCarry(r, renderLandedDefectResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// A configuration write, checked and handed back within this message, so
+	// a refusal reaches the role while it can still act on it. Past the
+	// tool's rounds the result waits for the next turn instead.
+	if r.parsed.ConfigWrite != nil {
+		outcome := s.performConfigWrite(ctx, *r.parsed.ConfigWrite)
+		reply.ConfigWrites = append(reply.ConfigWrites, outcome)
+		m.configWriteRounds++
+		if m.configWriteRounds <= maxConfigWriteRounds {
+			r.undelivered += renderConfigWriteResult(outcome)
+		} else if err := s.carryResults(renderConfigWriteResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// The post-mortems of stopped runs, counted and filed. The reports they
+	// filed are this reply's reports as much as any the report block filed.
+	if r.parsed.StopCauses != nil {
+		outcome := s.performStopCauses(ctx, *r.parsed.StopCauses)
+		reply.StopCauses = &outcome
+		reply.Reports = append(reply.Reports, outcome.reports...)
+		if err := s.handBackOrCarry(r, renderStopCauseResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// A pass the role asked a program manager instance for, recorded and
+	// nothing more: the scheduler takes it, never this turn.
+	if r.parsed.PassRequest != nil {
+		outcome := s.performPassRequest(*r.parsed.PassRequest)
+		reply.PassRequest = &outcome
+		if err := s.handBackOrCarry(r, renderPassRequestResult(outcome)); err != nil {
+			return err
+		}
+	}
+	// A hand step the role noticed, recorded and nothing more.
+	if r.parsed.Observed != nil {
+		outcome := s.performObserved(*r.parsed.Observed)
+		reply.Observed = &outcome
+		if err := s.handBackOrCarry(r, renderObservedResult(outcome)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// handBackOrCarry puts the result of a request that starts no round of its
+// own beside what this round already hands back, or, where the round hands
+// back nothing, writes it down for the role's next turn.
+func (s *Session) handBackOrCarry(r *replyRound, result string) error {
+	if r.undelivered != "" || r.handBack {
+		r.undelivered += result
+		return nil
+	}
+	return s.carryResults(result)
+}
+
+// continueMessage decides whether the message takes another round and, where
+// it does, what that round is sent: what this round owes the role, a refused
+// question or the answer to an allowed one, a refused tracker block handed
+// back, and the block-named calls handed back ahead of the rest. It returns
+// nil where the message is finished, having written down for the role's next
+// turn whatever was owed and is not handed back.
+func (s *Session) continueMessage(ctx context.Context, m *messageRounds, r *replyRound, reply *Reply) (*nextRound, error) {
+	// The refusal of a block the role sent travels with whatever this round is
+	// already handing back, or waits for the next turn where it hands back
+	// nothing, the way a memory's result does.
+	// A question the harness could not read is the exception: its sender is
+	// told in this message, so it can correct the block and send it again,
+	// which counts against the message's asks like any other round.
+	if r.refusedNotice != "" {
+		if r.undelivered != "" || r.handBack || (refusedAskUnread(r.parsed.Refused) && m.asksTaken < s.options.askRounds()) {
+			if r.undelivered == "" && !r.handBack {
+				m.asksTaken++
+			}
+			r.undelivered += r.refusedNotice
+		} else if err := s.carryResults(r.refusedNotice); err != nil {
+			return nil, err
+		}
+	}
+	// owed is what the continuation carries that the role has not yet seen,
+	// without the instruction to carry on, so a message the budget stops can
+	// write it down for the next turn rather than drop it.
+	owed := r.undelivered
+	var continuation string
+	if r.undelivered != "" {
+		continuation = r.undelivered
+		if !r.handBack {
+			continuation += continueAfterResults
+		}
+	}
+	// The refused escalation is already written down for the next turn, so it
+	// is not owed again if the budget stops the message here.
+	if r.handEscalationBack {
+		if continuation == "" {
+			continuation = r.escalationNotice + continueAfterResults
+		} else {
+			continuation = r.escalationNotice + continuation
+		}
+	}
+	if r.refusedAsk != nil {
+		said := refusedAskSays(s.state.Role, *r.refusedAsk, r.askRefusal)
+		reply.RefusedAsks = append(reply.RefusedAsks, said)
+		reply.Exchanges = append(reply.Exchanges, ExchangeRound{Asked: r.refusedAsk.Role, Question: oneLineAsk(*r.refusedAsk), Problem: said})
+		// The refusal is handed back as a further round, counted against the
+		// message's asks so a role that keeps asking the same refused role
+		// cannot go round for ever. Past that bound it waits for the next turn.
+		if m.asksTaken >= s.options.askRounds() {
+			reply.ResultsCarriedOver = true
+			if err := s.carryResults(r.undelivered + askRefused(r.askRefusal)); err != nil {
+				return nil, err
+			}
+			return nil, nil
+		}
+		m.asksTaken++
+		continuation += askRefused(r.askRefusal)
+		owed += askRefused(r.askRefusal)
+	}
+	if r.parsed.Ask != nil {
+		if m.asksTaken >= s.options.askRounds() {
+			// One message has asked as much as it may. The exchange itself is
+			// untouched — nothing was opened and nothing was spent — so this
+			// bounds the reply rather than the thread.
+			reply.Exchanges = append(reply.Exchanges, s.refuseAsk(ctx, *r.parsed.Ask,
+				fmt.Sprintf("one message asks at most %d round(s), and this one has", s.options.askRounds())))
+			// This round is the last one, so whatever was retrieved was about to be
+			// handed back and now never will be. It is written down for the next
+			// turn, because results the role never sees are the exact loss the
+			// carry-over exists to prevent — and a bound on asking must not quietly
+			// cost it what its actions and its questions returned.
+			if r.undelivered != "" {
+				reply.ResultsCarriedOver = true
+				if err := s.carryResults(r.undelivered); err != nil {
+					return nil, err
+				}
+			}
+			return nil, nil
+		}
+		m.asksTaken++
+		s.activity.doing(phaseExchange)
+		asked := s.conductAsk(ctx, *r.parsed.Ask)
+		reply.Exchanges = append(reply.Exchanges, asked.round)
+		continuation += asked.delivery
+		owed += asked.delivery
+		m.chargeTo = asked.chargeTo
+	}
+	// A tracker refusal that is not handed back ends the message here, after
+	// everything else the reply asked for has been carried out. What this round
+	// owes the role is written down for its next turn, where the refusal also
+	// waits, because no round follows to hand it back in.
+	if m.unhandedRefusal != nil {
+		if owed != "" {
+			reply.ResultsCarriedOver = true
+			if err := s.carryResults(owed); err != nil {
+				return nil, errors.Join(m.unhandedRefusal, err)
+			}
+		}
+		return nil, nil
+	}
+	// The round a refused tracker block is handed back in opens with the refusal
+	// and then carries what the rest of this round came to.
+	if r.handBack {
+		continuation = renderHandedBackTrackerBlock(r.refused, maxTrackerRounds-m.trackerRounds, continuation)
+	}
+	// A call to a tool named after one of the harness's blocks is handed
+	// back ahead of whatever else this round carries, so the role can send
+	// the block it meant to (blockcalls.go).
+	if calls := s.blockCallHandBack(); calls != "" {
+		continuation = calls + continuation
+	}
+	// A request refused past a tool's limit hands nothing back, but the
+	// role was still asking, so the decision is what ends the message and
+	// the stop is recorded rather than read as the role finishing.
+	if continuation == "" && !r.refusedPastLimit {
+		return nil, nil
+	}
+	decision := budget.Decide(s.messageSpent(m), s.options.MessageBudget)
+	if decision.Stop != "" {
+		if owed != "" {
+			reply.ResultsCarriedOver = true
+			if err := s.carryResults(owed); err != nil {
+				return nil, err
+			}
+		}
+		if err := s.settleUnhandedBlockCalls("the message's budget allowed no further turn"); err != nil {
+			return nil, err
+		}
+		if err := s.recordMessageStopped(reply, decision.Stop, s.messageSpent(m)); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	}
+	if continuation == "" {
+		return nil, nil
+	}
+	if err := s.handBlockCallsBack(); err != nil {
+		return nil, err
+	}
+	next := &nextRound{
+		permit:          decision.Permission,
+		prompt:          s.renderUnsentBlockCalls() + continuation,
+		resultsInPrompt: r.resultsInPrompt,
+	}
+	if next.permit.Closing() {
+		next.prompt += closingTurnNotice
+	}
+	return next, nil
 }
 
 // continueAfterResults is what a round of tracker results asks for. The product
@@ -2895,13 +3107,25 @@ func (s *Session) recordMessageStopped(reply *Reply, reason string, spent budget
 //
 // permit is the message budget's leave to take it (budget.Decide); a turn is
 // never taken without one, and a memory save taken before it spends the same.
+//
+// Its steps, in order: assembleTurnPrompt, recordTurnOpening (which gives a
+// role that keeps memory its save turn through compactionWithSave), the
+// compaction found due, buildTurnRequest, invokeTurn, keepFailureOutput,
+// settleInvocation, recordServedTurn and settleDelivered. What they share is
+// carried in a conversationTurn.
 func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt, operatorMessage string, reply *Reply, savingMemory bool, resultsInPrompt string) (string, error) {
 	if !permit.Granted() {
 		return "", errors.New("a conversation turn was asked for without the message budget's permission")
 	}
-	retryMessage := operatorMessage
-	if retryMessage == "" {
-		retryMessage = "Continue the interrupted turn using these results:\n\n" + prompt
+	t := &conversationTurn{
+		permit:          permit,
+		reply:           reply,
+		savingMemory:    savingMemory,
+		resultsInPrompt: resultsInPrompt,
+		retryMessage:    operatorMessage,
+	}
+	if t.retryMessage == "" {
+		t.retryMessage = "Continue the interrupted turn using these results:\n\n" + prompt
 	}
 	// The operator's pause is read before every turn, including the further rounds
 	// one message takes: each of them is its own invocation, and a pause placed
@@ -2913,83 +3137,11 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		return "", err
 	}
 	s.attemptPermit = permit
-	instructions := WithRemit(s.systemPrompt(), s.state.Role, s.options.Remit)
-	turnPrompt := prompt
-	lead := s.renderMemories(retryMessage)
-	if !savingMemory {
-		lead = renderReplyCuts(s.state.ReplyCuts) + lead
+	if err := s.assembleTurnPrompt(t, prompt); err != nil {
+		return "", err
 	}
-	prompt = s.briefingFirst(lead, turnPrompt)
-	// The repository documents, the tracker's own text, and the operator's words
-	// all go to the provider, so anything recognizably sensitive is redacted on
-	// the way out rather than only in what comes back.
-	prompt = execution.NewRedactor(s.options.RedactValues...).Redact(prompt)
-	// A recurring turn's start is held to its bound before anything is recorded
-	// or sent; see passcontext.go.
-	if s.freshPass && !savingMemory {
-		bounded, err := s.boundPassStart(instructions, prompt, reply)
-		if err != nil {
-			return "", err
-		}
-		prompt = bounded
-	}
-	systemPrompt := s.withPassBriefing(instructions)
-	// A turn carrying the whole picture itself — a conversation's first turn, or
-	// a refresh with no earlier picture to compare against — has its picture
-	// shortened to fit, exactly as a rebuild's is (fitTurnBriefing), and is
-	// refused only where what never gives way is still past the limit.
-	prompt = s.fitTurnBriefing(systemPrompt, prompt)
-	if inputBytes := len(systemPrompt) + len(prompt); inputBytes > MaxTurnInputBytes {
-		return "", &turnInputTooLarge{bytes: inputBytes, limit: MaxTurnInputBytes}
-	}
-	// Keep the waiting message even if the save turn fails before it is answered.
-	var operatorSequence uint64
-	if savingMemory {
-		// A save belongs to the waiting message, even though it records no
-		// operator message of its own. Keep that position locally so a
-		// capacity wait cannot clear it before a later size recovery.
-		operatorSequence = s.turnOperatorSequence
-	}
-	if operatorMessage != "" {
-		if err := s.recordOperatorMessage(operatorMessage); err != nil {
-			return "", err
-		}
-		operatorSequence = s.state.LastSequence
-	}
-	var due *compaction
-	if !savingMemory {
-		due = s.compactionDue(systemPrompt, prompt)
-		if due != nil && s.keepsMemory() {
-			// A save recovered from the record must not replay the waiting
-			// message as history before the role has saved its conclusions.
-			s.turnOperatorSequence = operatorSequence
-			memoriesBeforeSave := len(reply.Memories)
-			turnsBeforeSave := s.state.Turns
-			if err := s.saveBeforeCompaction(ctx, permit, *due, reply); err != nil {
-				return "", err
-			}
-			if s.state.Turns > turnsBeforeSave+1 {
-				// The save waited while another turn ran. Its pending results and
-				// picture belong in the waiting answer as well as its memories.
-				s.carried = nil
-				turnPrompt = s.turnPrompt(retryMessage, nil)
-			}
-			// The save turn may have revised or retired memories. Build this
-			// briefing after its writes, and include the results it is owed.
-			prompt = execution.NewRedactor(s.options.RedactValues...).Redact(
-				renderReplyCuts(s.state.ReplyCuts) + s.renderMemories(retryMessage) + turnPrompt + renderMemoryResults(reply.Memories[memoriesBeforeSave:]))
-			due.sessionBytes = s.state.ProviderSessionBytes
-			due.turnBytes = len(systemPrompt) + len(prompt)
-		}
-	}
-	// A save turn does not consume notices owed to the waiting message.
-	cutsTold := !savingMemory && len(s.state.ReplyCuts) > 0
-	s.turnCuts = nil
-	// The save turn is now history; the waiting message is already recorded and
-	// is omitted from a rebuild by sequence so it is not delivered twice.
-	s.turnBegan = s.state.LastSequence
-	if !savingMemory {
-		s.turnOperatorSequence = operatorSequence
+	if err := s.recordTurnOpening(ctx, t, operatorMessage); err != nil {
+		return "", err
 	}
 	// A session this turn would take past its budget is compacted before the turn
 	// is sent, while that can still be done; see compact.go. It is decided here,
@@ -3000,12 +3152,12 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	s.sentRequest = nil
 	s.requestSizeRetried = false
 	defer func() { s.compacting = false }()
-	if due != nil {
-		compacted, err := s.compact(systemPrompt, prompt, *due)
+	if t.due != nil {
+		compacted, err := s.compact(t.systemPrompt, t.prompt, *t.due)
 		if err != nil {
 			return "", err
 		}
-		prompt = compacted
+		t.prompt = compacted
 	}
 
 	// The turn's record names what of its memory it was given, after the
@@ -3014,25 +3166,212 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	if err := s.recordMemoryBriefing(); err != nil {
 		return "", err
 	}
-	lastSequence := s.state.LastSequence
+	s.buildTurnRequest(t)
+	if err := s.invokeTurn(ctx, t); err != nil {
+		return "", err
+	}
+	s.keepFailureOutput(t)
+	if err := s.settleInvocation(t); err != nil {
+		return "", err
+	}
+	s.recordServedTurn(t)
+	if err := s.settleDelivered(t); err != nil {
+		return t.result.FinalText, err
+	}
+	return t.result.FinalText, nil
+}
+
+// conversationTurn is what one provider turn carries from one of takeTurn's
+// steps to the next: what it was asked to send, the request and routing it
+// settled on, and how its invocation ended.
+type conversationTurn struct {
+	permit       budget.Permission
+	reply        *Reply
+	savingMemory bool
+	// resultsInPrompt is the carried results the prompt includes, removed from
+	// the record once a turn that was not a memory save has delivered them.
+	resultsInPrompt string
+	// retryMessage is the operator's message, or on a further round the results
+	// it hands back, from which the memories are chosen and a prompt rebuilt.
+	retryMessage string
+	instructions string
+	systemPrompt string
+	// turnPrompt is the prompt the turn was asked to send, before its memories
+	// and notices are put ahead of it; prompt is what it sends.
+	turnPrompt string
+	prompt     string
+	// operatorSequence is where the waiting message sits on the log, kept here
+	// so a capacity wait cannot clear it before a later size recovery.
+	operatorSequence uint64
+	// due is the compaction found due before the turn was first sent.
+	due *compaction
+	// cutsTold says the prompt told the role of replies recorded cut, which stop
+	// being owed once the turn succeeds without being cut itself.
+	cutsTold bool
+	// lastSequence is the highest event sequence any attempt reached.
+	lastSequence uint64
 	// outputTail is the redacted end of what the current attempt printed, kept
 	// so a failed turn can say what the session said before it ended.
-	var outputTail string
-	outputRedactor := execution.NewRedactor(s.options.RedactValues...)
+	outputTail     string
+	outputRedactor execution.Redactor
+	// provider is what the turn is invoked through, and configuredProvider the
+	// one it was built with, which a memory save goes back to after a wait.
+	provider           modelfailover.Invoker
+	configuredProvider modelfailover.Invoker
+	request            backend.RunRequest
+	policy             modelfailover.Policy
+	result             backend.RunResult
+	served             modelfailover.Served
+	err                error
+	// refusal is what went wrong writing a refusal down, and notReissued says
+	// why an invocation the provider declined was not asked again — a wait the
+	// harness would not take, or the operator pausing everything while it
+	// waited. Both travel to the end of the turn rather than failing it in
+	// invokeTurn, because the events this turn recorded have to reach the record
+	// whichever way the invocation ended.
+	refusal     error
+	notReissued error
+	// replaced says this turn has already set aside a session the provider
+	// refused as too long, so a fresh session refused the same way ends the
+	// turn rather than setting aside the one it just opened.
+	replaced bool
+	// shrunk says this turn has already halved a rebuild the provider refused
+	// as too long, so a smaller one refused the same way ends the turn.
+	shrunk bool
+	// A capacity wait resumes the shorter attempt without renewing its
+	// allowance for another size retry, even after a nested memory save.
+	sizeRetried bool
+}
+
+// assembleTurnPrompt builds the turn's instructions and prompt: the memories
+// and notices ahead of what it was asked to send, redacted, a recurring turn's
+// start held to its bound, and the whole fitted to what one turn may carry.
+func (s *Session) assembleTurnPrompt(t *conversationTurn, prompt string) error {
+	t.instructions = WithRemit(s.systemPrompt(), s.state.Role, s.options.Remit)
+	t.turnPrompt = prompt
+	lead := s.renderMemories(t.retryMessage)
+	if !t.savingMemory {
+		lead = renderReplyCuts(s.state.ReplyCuts) + lead
+	}
+	t.prompt = s.briefingFirst(lead, t.turnPrompt)
+	// The repository documents, the tracker's own text, and the operator's words
+	// all go to the provider, so anything recognizably sensitive is redacted on
+	// the way out rather than only in what comes back.
+	t.prompt = execution.NewRedactor(s.options.RedactValues...).Redact(t.prompt)
+	// A recurring turn's start is held to its bound before anything is recorded
+	// or sent; see passcontext.go.
+	if s.freshPass && !t.savingMemory {
+		bounded, err := s.boundPassStart(t.instructions, t.prompt, t.reply)
+		if err != nil {
+			return err
+		}
+		t.prompt = bounded
+	}
+	t.systemPrompt = s.withPassBriefing(t.instructions)
+	// A turn carrying the whole picture itself — a conversation's first turn, or
+	// a refresh with no earlier picture to compare against — has its picture
+	// shortened to fit, exactly as a rebuild's is (fitTurnBriefing), and is
+	// refused only where what never gives way is still past the limit.
+	t.prompt = s.fitTurnBriefing(t.systemPrompt, t.prompt)
+	if inputBytes := len(t.systemPrompt) + len(t.prompt); inputBytes > MaxTurnInputBytes {
+		return &turnInputTooLarge{bytes: inputBytes, limit: MaxTurnInputBytes}
+	}
+	return nil
+}
+
+// recordTurnOpening puts the operator's side of the turn on the record, gives
+// a role that keeps memory its save turn where the session is due to be
+// compacted, and marks where this turn begins on the log.
+func (s *Session) recordTurnOpening(ctx context.Context, t *conversationTurn, operatorMessage string) error {
+	// Keep the waiting message even if the save turn fails before it is answered.
+	if t.savingMemory {
+		// A save belongs to the waiting message, even though it records no
+		// operator message of its own. Keep that position locally so a
+		// capacity wait cannot clear it before a later size recovery.
+		t.operatorSequence = s.turnOperatorSequence
+	}
+	if operatorMessage != "" {
+		if err := s.recordOperatorMessage(operatorMessage); err != nil {
+			return err
+		}
+		t.operatorSequence = s.state.LastSequence
+	}
+	if !t.savingMemory {
+		due, prompt, err := s.compactionWithSave(ctx, t, t.prompt)
+		if err != nil {
+			return err
+		}
+		t.due, t.prompt = due, prompt
+	}
+	// A save turn does not consume notices owed to the waiting message.
+	t.cutsTold = !t.savingMemory && len(s.state.ReplyCuts) > 0
+	s.turnCuts = nil
+	// The save turn is now history; the waiting message is already recorded and
+	// is omitted from a rebuild by sequence so it is not delivered twice.
+	s.turnBegan = s.state.LastSequence
+	if !t.savingMemory {
+		s.turnOperatorSequence = t.operatorSequence
+	}
+	return nil
+}
+
+// compactionWithSave says whether the session is to be compacted before prompt
+// is sent and, where it is and the role keeps memory, gives the role its save
+// turn first (saveBeforeCompaction) and builds the prompt again after it. It is
+// asked before a turn is first sent (recordTurnOpening) and again where a
+// capacity wait let another turn run (rebuildAfterWait).
+//
+// It returns the compaction due, or nil, and the prompt to send. A save that
+// waited while another turn ran drops the picture this turn carried and builds
+// the turn's prompt from the record, because that turn's pending results and
+// picture belong in the waiting answer as well as its memories. The prompt is
+// built after the save's writes, since the save may have revised or retired
+// memories, and includes the results of those writes.
+func (s *Session) compactionWithSave(ctx context.Context, t *conversationTurn, prompt string) (*compaction, string, error) {
+	due := s.compactionDue(t.systemPrompt, prompt)
+	if due == nil || !s.keepsMemory() {
+		return due, prompt, nil
+	}
+	// A save recovered from the record must not replay the waiting
+	// message as history before the role has saved its conclusions.
+	s.turnOperatorSequence = t.operatorSequence
+	memoriesBeforeSave := len(t.reply.Memories)
+	turnsBeforeSave := s.state.Turns
+	if err := s.saveBeforeCompaction(ctx, t.permit, *due, t.reply); err != nil {
+		return nil, "", err
+	}
+	if s.state.Turns > turnsBeforeSave+1 {
+		s.carried = nil
+		t.turnPrompt = s.turnPrompt(t.retryMessage, nil)
+	}
+	prompt = execution.NewRedactor(s.options.RedactValues...).Redact(
+		renderReplyCuts(s.state.ReplyCuts) + s.renderMemories(t.retryMessage) + t.turnPrompt + renderMemoryResults(t.reply.Memories[memoriesBeforeSave:]))
+	due.sessionBytes = s.state.ProviderSessionBytes
+	due.turnBytes = len(t.systemPrompt) + len(prompt)
+	return due, prompt, nil
+}
+
+// buildTurnRequest builds what the turn sends and through what: the event sink
+// that records the invocation, the metered provider, the request itself, and
+// the failover policy that routes it, with the history rebuilt where the turn
+// has no session to resume.
+func (s *Session) buildTurnRequest(t *conversationTurn) {
+	t.lastSequence = s.state.LastSequence
+	t.outputRedactor = execution.NewRedactor(s.options.RedactValues...)
 	sink := func(event execution.Event) error {
 		if event.Type == execution.EventProcessOutput || event.Type == execution.EventAgentMessage {
 			var printed struct {
 				Text string `json:"text"`
 			}
 			if json.Unmarshal(event.Payload, &printed) == nil && printed.Text != "" {
-				outputTail = runstate.FailureOutputTail(outputTail + outputRedactor.Redact(printed.Text) + "\n")
+				t.outputTail = runstate.FailureOutputTail(t.outputTail + t.outputRedactor.Redact(printed.Text) + "\n")
 			}
 		}
 		if err := s.options.Store.AppendEvent(event); err != nil {
 			return err
 		}
-		if event.Sequence > lastSequence {
-			lastSequence = event.Sequence
+		if event.Sequence > t.lastSequence {
+			t.lastSequence = event.Sequence
 		}
 		if cut, ok := execution.ReplyCutIn(event); ok {
 			s.turnCuts = append(s.turnCuts, cut)
@@ -3076,9 +3415,9 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// reported it — the two differ on every turn that resumed a session.
 		Recorded: s.countSpend,
 	}
-	provider = requestBounded{session: s, adapter: s.options.Backend, provider: provider, savingMemory: savingMemory}
+	provider = requestBounded{session: s, adapter: s.options.Backend, provider: provider, savingMemory: t.savingMemory}
 	s.turnReads, s.turnToolBytes = toolReads{}, 0
-	request := backend.RunRequest{
+	t.request = backend.RunRequest{
 		RunID: s.state.ConversationID,
 		Role:  s.state.Role,
 		// The clean checkout this message holds, where it holds one, is named
@@ -3086,8 +3425,8 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// where its sandbox keeps them inside it; see readcheckout.go.
 		WorkingDirectory: s.options.Repository,
 		ReadCheckout:     s.readCheckoutPath(),
-		Prompt:           prompt,
-		SystemPrompt:     systemPrompt,
+		Prompt:           t.prompt,
+		SystemPrompt:     t.systemPrompt,
 		// The session this turn may continue from, which is empty where the last
 		// turn was served by a different provider — that provider's session is not
 		// this one's to resume — or where the provider refused the session as too
@@ -3098,7 +3437,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		Effort:       s.invocationEffort(),
 		AllowedTools: []string{},
 		Timeout:      s.options.timeout(),
-		LastSequence: lastSequence,
+		LastSequence: t.lastSequence,
 		RedactValues: s.options.RedactValues,
 		EventSink:    sink,
 		// The account this conversation is held under, so what the invocation
@@ -3118,18 +3457,19 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// A call to a tool named after one of the harness's blocks is handed
 		// back to the role in the next round of this message (blockcalls.go).
 		// A memory save is not a round of the message, so it hands nothing back.
-		HandsBackBlockCalls: !savingMemory && s.handsBackBlockCalls(),
+		HandsBackBlockCalls: !t.savingMemory && s.handsBackBlockCalls(),
 	}
-	policy := s.failoverPolicy()
-	configuredProvider := provider
-	if savingMemory {
+	t.policy = s.failoverPolicy()
+	t.configuredProvider = provider
+	if t.savingMemory {
 		// Only the endpoint holding the old session can save conclusions that
 		// have never reached the record. A refusal must not rebuild it first.
-		request, policy = s.memorySaveRequest(request)
+		t.request, t.policy = s.memorySaveRequest(t.request)
 		if s.alternateSession() != "" {
 			provider = s.meteredFailover(true)
 		}
 	}
+	t.provider = provider
 	// A conversation that has taken turns and has no session to resume is one that
 	// crossed providers and is now being asked back on its own — the window it was
 	// waiting out has lifted — or one whose session was set aside as too long and
@@ -3148,75 +3488,59 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// A recurring turn starting a session of its own is the one turn with no
 	// session that is not rebuilt: what it starts from is the whole of what it is
 	// meant to have.
-	if !savingMemory && !s.freshPass && s.state.Turns > 0 && request.SessionID == "" && !policy.ServesElsewhere(request.Model) {
-		rebuilt, rebuildErr := s.rebuildForOwnEndpoint(request)
+	if !t.savingMemory && !s.freshPass && s.state.Turns > 0 && t.request.SessionID == "" && !t.policy.ServesElsewhere(t.request.Model) {
+		rebuilt, rebuildErr := s.rebuildForOwnEndpoint(t.request)
 		if rebuildErr != nil {
 			s.failoverProblem = appendProblem(s.failoverProblem, singleLine(rebuildErr.Error(), maxTrackerFailureBytes))
 		} else {
-			request = rebuilt
+			t.request = rebuilt
 		}
 	}
-	// The invocation is what waits out a provider with no capacity for it, so it
-	// is taken in a loop: a refused attempt that the harness will wait for is the
-	// same attempt asked again, continuing from the latest conversation record
-	// where another turn ran during the wait. What this round already did to the
-	// tracker was done by rounds that finished and is not repeated by a reissue.
-	var (
-		result backend.RunResult
-		served modelfailover.Served
-		err    error
-		// refusal is what went wrong writing a refusal down, and notReissued says
-		// why an invocation the provider declined was not asked again — a wait the
-		// harness would not take, or the operator pausing everything while it
-		// waited. Both travel to the end of the turn rather than failing it here,
-		// because the events this turn recorded have to reach the record whichever
-		// way the invocation ended.
-		refusal     error
-		notReissued error
-		// replaced says this turn has already set aside a session the provider
-		// refused as too long, so a fresh session refused the same way ends the
-		// turn rather than setting aside the one it just opened.
-		replaced bool
-		// shrunk says this turn has already halved a rebuild the provider refused
-		// as too long, so a smaller one refused the same way ends the turn.
-		shrunk bool
-		// A capacity wait resumes the shorter attempt without renewing its
-		// allowance for another size retry, even after a nested memory save.
-		sizeRetried bool
-	)
+}
+
+// invokeTurn asks the provider for the turn and leaves how it ended on t. The
+// invocation is what waits out a provider with no capacity for it, so it is
+// taken in a loop: a refused attempt that the harness will wait for is the
+// same attempt asked again, continuing from the latest conversation record
+// where another turn ran during the wait (rebuildAfterWait). What this round
+// already did to the tracker was done by rounds that finished and is not
+// repeated by a reissue. An error it returns ends the turn at once; how the
+// invocation itself ended is settleInvocation's to say.
+func (s *Session) invokeTurn(ctx context.Context, t *conversationTurn) error {
 	// What this invocation costs is counted across the attempts it took. An
 	// exchange is charged per invocation rather than per message, and an attempt
 	// the provider refused was charged for exactly as the one it served was.
 	s.lastInvocationCostUSD = 0
 	for {
-		outputTail = ""
+		t.outputTail = ""
 		// The failover goes outside the meter rather than inside it, so each attempt
 		// is one line in the cost log naming the model that attempt actually asked
 		// for. Wrapped the other way round, a turn the alternate served would be
 		// priced against the model that refused it.
 		s.sentRequest = nil
-		s.requestSizeRetried = sizeRetried
-		result, served, err = modelfailover.Serve(ctx, provider, request, policy)
-		sizeRetried = s.requestSizeRetried
-		s.lastEffortRequested, s.lastEffortResolved = served.Effort, result.ResolvedEffort
+		s.requestSizeRetried = t.sizeRetried
+		t.result, t.served, t.err = modelfailover.Serve(ctx, t.provider, t.request, t.policy)
+		result, err := t.result, t.err
+		t.sizeRetried = s.requestSizeRetried
+		s.lastEffortRequested, s.lastEffortResolved = t.served.Effort, result.ResolvedEffort
 		s.lastEffortReported, s.effortInvoked = result.EffortReported, true
 		s.lastEffortDescription = result.EffortDescription
 		// Whatever happened, the event log advanced, and the record has to agree
 		// with it or the next turn would renumber events that already exist. A
 		// reissued attempt numbers its events after the refused one's, so what is
 		// carried forward is the highest sequence any attempt reached.
-		if result.LastEvent > lastSequence {
-			lastSequence = result.LastEvent
+		if result.LastEvent > t.lastSequence {
+			t.lastSequence = result.LastEvent
 		}
-		request.LastSequence = lastSequence
+		t.request.LastSequence = t.lastSequence
 		// An attempt the budget would not let start — the operator paused
 		// everything after an earlier attempt of this turn was refused, or while
 		// a request refused for its size was being shortened — ends the turn
 		// unasked. A refusal met before it is still recorded, because it happened.
 		if errors.Is(err, modelfailover.ErrNotStarted) {
-			refusal = errors.Join(refusal, s.noteUsageLimit(result, nil, served.Model, s.servingEndpoint(served).AccountAlias))
-			notReissued = err
-			break
+			t.refusal = errors.Join(t.refusal, s.noteUsageLimit(result, nil, t.served.Model, s.servingEndpoint(t.served).AccountAlias))
+			t.notReissued = err
+			return nil
 		}
 		// A session the provider will no longer continue — too long to send, and
 		// not compacted in time — is set aside once, and the turn is asked again in a
@@ -3226,22 +3550,22 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// Which session that was is read off where the attempt actually went: the
 		// alternate's own, where the failover moved the turn onto an endpoint that
 		// holds one.
-		refusedOn := s.servingEndpoint(served)
-		resumed := request.SessionID
-		if policy.AlternateSessionID != "" && refusedOn.Provider == policy.AlternateEndpoint.Provider {
-			resumed = policy.AlternateSessionID
+		refusedOn := s.servingEndpoint(t.served)
+		resumed := t.request.SessionID
+		if t.policy.AlternateSessionID != "" && refusedOn.Provider == t.policy.AlternateEndpoint.Provider {
+			resumed = t.policy.AlternateSessionID
 		}
-		if why := refusedAsTooLong(result, err); !savingMemory && !requestRejectedForSize(result, err) && why != "" && resumed != "" && !replaced {
-			replaced = true
-			s.state.LastSequence = lastSequence
+		if why := refusedAsTooLong(result, err); !t.savingMemory && !requestRejectedForSize(result, err) && why != "" && resumed != "" && !t.replaced {
+			t.replaced = true
+			s.state.LastSequence = t.lastSequence
 			// Other context refusals retain the existing attempt with less
 			// context if rebuilding fails; the problem is named on the reply.
-			request, _ = s.replaceSession(request, refusedOn, resumed, why)
-			lastSequence = s.state.LastSequence
+			t.request, _ = s.replaceSession(t.request, refusedOn, resumed, why)
+			t.lastSequence = s.state.LastSequence
 			// The alternate's session is the conversation's session, and it was set
 			// aside with it, so the failover is asked afresh rather than holding on to
 			// a session nothing will resume.
-			policy = s.failoverPolicy()
+			t.policy = s.failoverPolicy()
 			s.stream.interrupted()
 			continue
 		}
@@ -3249,10 +3573,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// which is what every later turn would send again. So the rebuild is made
 		// once more on half the bound, and the turn asked again; a rebuild the
 		// halving would not shrink, or a second refusal, ends the turn as before.
-		if why := refusedAsTooLong(result, err); !savingMemory && !requestRejectedForSize(result, err) && why != "" && resumed == "" && !shrunk {
-			shrunk = true
-			if smaller, ok := s.shrinkRebuild(request); ok {
-				request = smaller
+		if why := refusedAsTooLong(result, err); !t.savingMemory && !requestRejectedForSize(result, err) && why != "" && resumed == "" && !t.shrunk {
+			t.shrunk = true
+			if smaller, ok := s.shrinkRebuild(t.request); ok {
+				t.request = smaller
 				s.stream.interrupted()
 				continue
 			}
@@ -3260,18 +3584,18 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		limit := refusedForUsageLimit(result, err)
 		outage := providerAway(result, err)
 		if limit == nil && outage == nil {
-			break
+			return nil
 		}
 		// The wrapper may have shortened the request before encountering this
 		// capacity refusal. Keep that prompt without changing the routing policy's
 		// endpoint, model or account. A replaced session must stay set aside on
 		// both routes, including a policy built before the size refusal.
 		if s.sentRequest != nil {
-			request.Prompt = s.sentRequest.Prompt
+			t.request.Prompt = s.sentRequest.Prompt
 		}
-		if sizeRetried {
-			request.SessionID = ""
-			policy.AlternateSessionID = ""
+		if t.sizeRetried {
+			t.request.SessionID = ""
+			t.policy.AlternateSessionID = ""
 		}
 		messageBudget := s.rebuiltMessageBytes
 		// A provider that declined this turn for want of capacity is recorded
@@ -3282,176 +3606,191 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// per distinct limit rather than one per attempt — and a turn that goes on
 		// to complete drops it, because failing a turn the provider served over a
 		// log write is the report deciding something, which it never does.
-		refusal = errors.Join(refusal, s.noteUsageLimit(result, err, served.Model, refusedOn.AccountAlias))
+		t.refusal = errors.Join(t.refusal, s.noteUsageLimit(result, err, t.served.Model, refusedOn.AccountAlias))
 		if !s.options.waitsOutUsageLimits() {
-			break
+			return nil
 		}
 		// Save the refused attempt's events before giving up the hold. A turn
 		// taken while we wait must start after them, and cancellation while the
 		// hold is down must never write over that turn's record.
-		s.state.LastSequence = lastSequence
+		s.state.LastSequence = t.lastSequence
 		if len(s.turnCuts) > 0 {
 			s.state.ReplyCuts = s.turnCuts
 		}
 		if recordErr := s.record(); recordErr != nil {
-			return "", errors.Join(recordErr, refusal)
+			return errors.Join(recordErr, t.refusal)
 		}
 		var changed bool
 		if limit != nil {
-			changed, notReissued = s.waitOutUsageLimit(ctx, *limit)
+			changed, t.notReissued = s.waitOutUsageLimit(ctx, *limit)
 		} else {
-			refusal = errors.Join(refusal, s.noteProviderOutage(result, err))
-			changed, notReissued = s.waitOutProviderOutage(ctx, *outage)
+			t.refusal = errors.Join(t.refusal, s.noteProviderOutage(result, err))
+			changed, t.notReissued = s.waitOutProviderOutage(ctx, *outage)
 		}
-		if notReissued != nil {
+		if t.notReissued != nil {
 			s.stream.cutOff()
-			return "", errors.Join(notReissued, providerDeclined(result, err), refusal)
+			return errors.Join(t.notReissued, providerDeclined(result, err), t.refusal)
 		}
-		lastSequence = s.state.LastSequence
-		request.LastSequence = lastSequence
+		t.lastSequence = s.state.LastSequence
+		t.request.LastSequence = t.lastSequence
 		if changed {
-			// Another turn may have moved the session, the picture, and pending
-			// results. Build from the record we just took back, never from the
-			// refused attempt's copy of any of those.
-			s.carried = nil
-			s.turnBegan = lastSequence
-			s.turnOperatorSequence = operatorSequence
-			s.turnCuts = nil
-			cutsTold = !savingMemory && len(s.state.ReplyCuts) > 0
-			if savingMemory {
-				request.Prompt = s.renderMemories(retryMessage) + turnPrompt
-			} else {
-				turnPrompt = s.turnPrompt(retryMessage, nil)
-				request.Prompt = s.briefingFirst(renderReplyCuts(s.state.ReplyCuts)+s.renderMemories(retryMessage), turnPrompt)
+			if err := s.rebuildAfterWait(ctx, t, messageBudget); err != nil {
+				return err
 			}
-			request.Prompt = execution.NewRedactor(s.options.RedactValues...).Redact(request.Prompt)
-			if s.freshPass && !savingMemory {
-				// Another turn may have changed the memories and the picture, so
-				// the start is bounded again as it now reads.
-				bounded, boundErr := s.boundPassStart(instructions, request.Prompt, reply)
-				if boundErr != nil {
-					return "", boundErr
-				}
-				request.Prompt = bounded
-				systemPrompt = s.withPassBriefing(instructions)
-				request.SystemPrompt = systemPrompt
-			}
-			s.compacting = false
-			s.rebuiltFrom = nil
-			if !sizeRetried {
-				s.rebuiltMessageBytes = 0
-			}
-			if !savingMemory {
-				if due := s.compactionDue(systemPrompt, request.Prompt); due != nil {
-					if s.keepsMemory() {
-						memoriesBeforeSave := len(reply.Memories)
-						turnsBeforeSave := s.state.Turns
-						if saveErr := s.saveBeforeCompaction(ctx, permit, *due, reply); saveErr != nil {
-							return "", saveErr
-						}
-						if s.state.Turns > turnsBeforeSave+1 {
-							s.carried = nil
-							turnPrompt = s.turnPrompt(retryMessage, nil)
-						}
-						request.Prompt = execution.NewRedactor(s.options.RedactValues...).Redact(
-							renderReplyCuts(s.state.ReplyCuts) + s.renderMemories(retryMessage) + turnPrompt + renderMemoryResults(reply.Memories[memoriesBeforeSave:]))
-						due.sessionBytes = s.state.ProviderSessionBytes
-						due.turnBytes = len(systemPrompt) + len(request.Prompt)
-					}
-					s.turnBegan = s.state.LastSequence
-					s.turnOperatorSequence = operatorSequence
-					if sizeRetried {
-						s.rebuiltMessageBytes = messageBudget
-					}
-					compacted, compactErr := s.compact(systemPrompt, request.Prompt, *due)
-					if compactErr != nil {
-						return "", compactErr
-					}
-					request.Prompt = compacted
-				}
-			}
-			request.SessionID = s.resumableSession()
-			policy = s.failoverPolicy()
-			if savingMemory {
-				request, policy = s.memorySaveRequest(request)
-				provider = configuredProvider
-				if s.alternateSession() != "" {
-					provider = s.meteredFailover(true)
-				}
-			}
-			if sizeRetried && !s.freshPass {
-				// Another turn may have advanced the session and memories while
-				// we waited. Rebuild that newer record on the reduced allowance,
-				// including for a save, rather than returning to native history.
-				s.compacting = true
-				s.rebuiltMessageBytes = messageBudget
-				request.SessionID = ""
-				policy.AlternateSessionID = ""
-				rebuilt, rebuildErr := s.rebuildFromRecord(request, sessionSetAside)
-				if rebuildErr != nil {
-					return "", rebuildErr
-				}
-				request = rebuilt
-			}
-			if !savingMemory && !s.freshPass && s.state.Turns > 0 && request.SessionID == "" && !policy.ServesElsewhere(request.Model) {
-				rebuilt, rebuildErr := s.rebuildForOwnEndpoint(request)
-				if rebuildErr != nil {
-					return "", rebuildErr
-				}
-				request = rebuilt
-			}
-			// The memories were briefed again from the store as it now reads.
-			if err := s.recordMemoryBriefing(); err != nil {
-				return "", err
-			}
-			request.LastSequence = s.state.LastSequence
-			lastSequence = request.LastSequence
-			if len(systemPrompt)+len(request.Prompt) > MaxTurnInputBytes {
-				return "", fmt.Errorf("rebuilt conversation turn exceeds %d bytes: %w", MaxTurnInputBytes, ErrTurnUnassembled)
-			}
-			replaced, shrunk = false, false
 		}
 		// Every provider call this conversation makes reads the operator's pause
 		// first, and a reissue is one. A wait can last hours, which is exactly long
 		// enough for the operator to pause everything while it is happening, and a
 		// wait that then asked the provider anyway would be a pause they could
 		// watch themselves spend through.
-		if holdErr := s.attemptPermitted(permit); holdErr != nil {
-			notReissued = holdErr
-			break
+		if holdErr := s.attemptPermitted(t.permit); holdErr != nil {
+			t.notReissued = holdErr
+			return nil
 		}
 		// Whatever prose the refused attempt managed to show is not the start of
 		// the answer the reissued one will write, so it is closed off before the
 		// next attempt writes over it.
 		s.stream.interrupted()
 	}
-	s.failureOutput = ""
-	s.providerFailed = err != nil || result.IsError
-	if err != nil || result.IsError {
-		if outputTail == "" {
-			outputTail = result.Process.Stdout + "\n" + result.Process.Stderr + "\n" + result.Process.OutputTruncation
-		}
-		// Events carry cut prefixes; the process retains stderr's ending before
-		// those cuts, so a long diagnostic must not be read from events alone.
-		stderr := result.Process.StderrTail
-		if stderr == "" {
-			stderr = result.Process.Stderr
-		}
-		if stderr != "" {
-			outputTail += "\nWhat the process printed as errors:\n" + stderr
-		}
-		// The terminal can name a cause no preceding text event carried. Keep it
-		// last so bounding the combined output preserves that diagnostic.
-		if result.FinalText != "" {
-			outputTail += "\n" + result.FinalText
-		}
-		s.failureOutput = runstate.FailureOutputTail(outputRedactor.Redact(outputTail))
+}
+
+// rebuildAfterWait builds the turn again from the record a capacity wait took
+// back, where another turn ran during the wait: that turn may have moved the
+// session, the picture, and pending results, so nothing is built from the
+// refused attempt's copy of any of those. messageBudget is the reduced
+// allowance for what was said that a size retry already spent, which the
+// rebuild keeps.
+func (s *Session) rebuildAfterWait(ctx context.Context, t *conversationTurn, messageBudget int) error {
+	s.carried = nil
+	s.turnBegan = t.lastSequence
+	s.turnOperatorSequence = t.operatorSequence
+	s.turnCuts = nil
+	t.cutsTold = !t.savingMemory && len(s.state.ReplyCuts) > 0
+	if t.savingMemory {
+		t.request.Prompt = s.renderMemories(t.retryMessage) + t.turnPrompt
+	} else {
+		t.turnPrompt = s.turnPrompt(t.retryMessage, nil)
+		t.request.Prompt = s.briefingFirst(renderReplyCuts(s.state.ReplyCuts)+s.renderMemories(t.retryMessage), t.turnPrompt)
 	}
-	s.state.LastSequence = lastSequence
+	t.request.Prompt = execution.NewRedactor(s.options.RedactValues...).Redact(t.request.Prompt)
+	if s.freshPass && !t.savingMemory {
+		// Another turn may have changed the memories and the picture, so
+		// the start is bounded again as it now reads.
+		bounded, boundErr := s.boundPassStart(t.instructions, t.request.Prompt, t.reply)
+		if boundErr != nil {
+			return boundErr
+		}
+		t.request.Prompt = bounded
+		t.systemPrompt = s.withPassBriefing(t.instructions)
+		t.request.SystemPrompt = t.systemPrompt
+	}
+	s.compacting = false
+	s.rebuiltFrom = nil
+	if !t.sizeRetried {
+		s.rebuiltMessageBytes = 0
+	}
+	if !t.savingMemory {
+		due, prompt, saveErr := s.compactionWithSave(ctx, t, t.request.Prompt)
+		if saveErr != nil {
+			return saveErr
+		}
+		t.request.Prompt = prompt
+		if due != nil {
+			s.turnBegan = s.state.LastSequence
+			s.turnOperatorSequence = t.operatorSequence
+			if t.sizeRetried {
+				s.rebuiltMessageBytes = messageBudget
+			}
+			compacted, compactErr := s.compact(t.systemPrompt, t.request.Prompt, *due)
+			if compactErr != nil {
+				return compactErr
+			}
+			t.request.Prompt = compacted
+		}
+	}
+	t.request.SessionID = s.resumableSession()
+	t.policy = s.failoverPolicy()
+	if t.savingMemory {
+		t.request, t.policy = s.memorySaveRequest(t.request)
+		t.provider = t.configuredProvider
+		if s.alternateSession() != "" {
+			t.provider = s.meteredFailover(true)
+		}
+	}
+	if t.sizeRetried && !s.freshPass {
+		// Another turn may have advanced the session and memories while
+		// we waited. Rebuild that newer record on the reduced allowance,
+		// including for a save, rather than returning to native history.
+		s.compacting = true
+		s.rebuiltMessageBytes = messageBudget
+		t.request.SessionID = ""
+		t.policy.AlternateSessionID = ""
+		rebuilt, rebuildErr := s.rebuildFromRecord(t.request, sessionSetAside)
+		if rebuildErr != nil {
+			return rebuildErr
+		}
+		t.request = rebuilt
+	}
+	if !t.savingMemory && !s.freshPass && s.state.Turns > 0 && t.request.SessionID == "" && !t.policy.ServesElsewhere(t.request.Model) {
+		rebuilt, rebuildErr := s.rebuildForOwnEndpoint(t.request)
+		if rebuildErr != nil {
+			return rebuildErr
+		}
+		t.request = rebuilt
+	}
+	// The memories were briefed again from the store as it now reads.
+	if err := s.recordMemoryBriefing(); err != nil {
+		return err
+	}
+	t.request.LastSequence = s.state.LastSequence
+	t.lastSequence = t.request.LastSequence
+	if len(t.systemPrompt)+len(t.request.Prompt) > MaxTurnInputBytes {
+		return fmt.Errorf("rebuilt conversation turn exceeds %d bytes: %w", MaxTurnInputBytes, ErrTurnUnassembled)
+	}
+	t.replaced, t.shrunk = false, false
+	return nil
+}
+
+// keepFailureOutput keeps the end of what a failed invocation printed, redacted,
+// as what FailureOutput says the session said before it ended.
+func (s *Session) keepFailureOutput(t *conversationTurn) {
+	result := t.result
+	s.failureOutput = ""
+	s.providerFailed = t.err != nil || result.IsError
+	if t.err == nil && !result.IsError {
+		return
+	}
+	if t.outputTail == "" {
+		t.outputTail = result.Process.Stdout + "\n" + result.Process.Stderr + "\n" + result.Process.OutputTruncation
+	}
+	// Events carry cut prefixes; the process retains stderr's ending before
+	// those cuts, so a long diagnostic must not be read from events alone.
+	stderr := result.Process.StderrTail
+	if stderr == "" {
+		stderr = result.Process.Stderr
+	}
+	if stderr != "" {
+		t.outputTail += "\nWhat the process printed as errors:\n" + stderr
+	}
+	// The terminal can name a cause no preceding text event carried. Keep it
+	// last so bounding the combined output preserves that diagnostic.
+	if result.FinalText != "" {
+		t.outputTail += "\n" + result.FinalText
+	}
+	s.failureOutput = runstate.FailureOutputTail(t.outputRedactor.Redact(t.outputTail))
+}
+
+// settleInvocation records what the invocation's ending says about the
+// provider — its compactions, a reply cut, an outage or a usage window lifted,
+// the reading guard — and returns the error a turn the provider did not serve
+// ends with, or nil for a turn it served.
+func (s *Session) settleInvocation(t *conversationTurn) error {
+	result, err := t.result, t.err
+	s.state.LastSequence = t.lastSequence
 	// What the provider compacted is recorded whichever way the turn ended: the
 	// session lost detail either way.
-	if compactErr := s.recordProviderCompactions(result, reply); compactErr != nil {
-		return "", errors.Join(compactErr, s.record())
+	if compactErr := s.recordProviderCompactions(result, t.reply); compactErr != nil {
+		return errors.Join(compactErr, s.record())
 	}
 	// A reply this turn recorded cut is owed to the next turn whichever way this
 	// one ended: the record lost it either way.
@@ -3463,9 +3802,9 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// the limit lifts, or that they paused the harness themselves, knows when to
 	// say this again. It still carries the sentinel below, so a caller that is not
 	// a person reads it as the role never having been asked.
-	if notReissued != nil {
+	if t.notReissued != nil {
 		s.stream.cutOff()
-		return "", errors.Join(notReissued, providerDeclined(result, err), refusal, s.record())
+		return errors.Join(t.notReissued, providerDeclined(result, err), t.refusal, s.record())
 	}
 	// A provider answering nobody is recorded the same way and for the same
 	// reason, and it is the one refusal a served turn has to undo: the outage
@@ -3478,16 +3817,16 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// A turn the adapter did not start because its guard was not in force holds
 	// the role's reading turns on that provider once for the product; a turn
 	// that read its checkout and was served lifts the hold (readingguard.go).
-	guardOff := s.noteReadingGuardOff(err, s.servingEndpoint(served).Provider)
-	if guardOff == nil && err == nil && strings.TrimSpace(request.ReadCheckout) != "" {
-		s.noteReadingGuardServed(s.servingEndpoint(served).Provider)
+	guardOff := s.noteReadingGuardOff(err, s.servingEndpoint(t.served).Provider)
+	if guardOff == nil && err == nil && strings.TrimSpace(t.request.ReadCheckout) != "" {
+		s.noteReadingGuardServed(s.servingEndpoint(t.served).Provider)
 	}
 	// A turn served on a model is the provider saying that model's window is open
 	// on the account it was served under, whatever reset an earlier refusal of it
 	// quoted — which is what reads that refusal, and every surface built on it,
 	// as lifted.
 	if away == nil && err == nil && result.ServedCleanly() {
-		s.noteCapacityServed(s.servingEndpoint(served))
+		s.noteCapacityServed(s.servingEndpoint(t.served))
 	}
 	// And it says so in the error the turn fails with. To a person at a terminal
 	// that changes nothing — they are told what happened either way — but a caller
@@ -3509,35 +3848,42 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// wherever the error is eventually reported.
 	if err != nil {
 		s.stream.cutOff()
-		return "", errors.Join(fmt.Errorf("%s backend failed: %w", RoleTitle(s.state.Role), err), declined, abandoned, refusal, away, guardOff, s.record())
+		return errors.Join(fmt.Errorf("%s backend failed: %w", RoleTitle(s.state.Role), err), declined, abandoned, t.refusal, away, guardOff, s.record())
 	}
 	if result.IsError {
 		s.stream.cutOff()
-		return "", errors.Join(
+		return errors.Join(
 			fmt.Errorf("%s reported failure: %s", RoleTitle(s.state.Role), execution.NewRedactor(s.options.RedactValues...).Redact(result.DescribeFailure())),
 			declined,
 			abandoned,
-			refusal,
+			t.refusal,
 			away,
 			s.record(),
 		)
 	}
 	s.stream.endMessage()
+	return nil
+}
 
+// recordServedTurn moves the record on to the turn the provider served: the
+// session it holds and how large it now is, the endpoint, model, effort and
+// configuration that served it, and the count of turns taken.
+func (s *Session) recordServedTurn(t *conversationTurn) {
+	result := t.result
 	// Whether this turn grew a session the record already held or started one is
 	// read before the record moves on to the endpoint that served it, because the
 	// question is about the session the record held until now.
-	resumed := s.resumedOn(s.servingEndpoint(served))
+	resumed := s.resumedOn(s.servingEndpoint(t.served))
 	if s.sentRequest != nil {
-		request = *s.sentRequest
-		resumed = request.SessionID != ""
+		t.request = *s.sentRequest
+		resumed = t.request.SessionID != ""
 	}
-	if savingMemory {
-		resumed = request.SessionID != ""
+	if t.savingMemory {
+		resumed = t.request.SessionID != ""
 	}
 	if result.SessionID != "" {
 		s.state.ProviderSessionID = result.SessionID
-		s.state.ProviderSessionCheckout = request.ReadCheckout
+		s.state.ProviderSessionCheckout = t.request.ReadCheckout
 		// A fresh session has served a turn, so nothing is set aside any more.
 		s.state.SessionSetAside = ""
 	} else if s.compacting || s.freshPass {
@@ -3549,7 +3895,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	}
 	// The first part of a recurring turn's briefing went with the instructions,
 	// and is as much of the session as the message.
-	measured := request.Prompt
+	measured := t.request.Prompt
 	if !resumed && s.freshPass {
 		measured = s.passBriefing + measured
 	}
@@ -3565,13 +3911,13 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// turn of it — and a crossing would leave it naming the wrong provider, so the
 	// session identifier above would read as resumable by something that has never
 	// seen it.
-	serving := s.servingEndpoint(served)
+	serving := s.servingEndpoint(t.served)
 	s.state.Backend = serving.Provider
 	s.state.ProviderModel = serving.Model
 	s.state.ProviderResolvedModel = result.ResolvedModel
 	// The level the invocation that served the turn asked for, which is the
 	// agent's own unless a crossing landed on a provider that does not accept it.
-	s.state.ProviderEffort = served.Effort
+	s.state.ProviderEffort = t.served.Effort
 	s.state.ProviderResolvedEffort = result.ResolvedEffort
 	s.state.ProviderEffortDescription = result.EffortDescription
 	s.state.ProviderEffortReported = result.EffortReported
@@ -3591,22 +3937,29 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// conversation nobody has resumed is still being held by whatever started it.
 	s.state.Build = s.options.Build
 	s.state.Turns++
+}
+
+// settleDelivered stops the record naming as owed what the served turn
+// delivered — notices, carried results, cuts it was told of, and the picture —
+// keeps the picture it delivered as the one the agent last received, and
+// writes the record.
+func (s *Session) settleDelivered(t *conversationTurn) error {
 	// The activity was carried into the prompt this turn answered. Only remove
 	// results that prompt included: later rounds can leave results waiting for
 	// the next message. A failed turn keeps everything it was owed.
-	if !savingMemory {
+	if !t.savingMemory {
 		s.notices = nil
 		s.noticesDropped = false
 		if s.passAccountInPrompt {
 			s.state.PassAccountOwed = false
 			s.passAccountInPrompt = false
 		}
-		if resultsInPrompt != "" {
-			s.state.PendingTrackerResults = strings.Replace(s.state.PendingTrackerResults, resultsInPrompt, "", 1)
+		if t.resultsInPrompt != "" {
+			s.state.PendingTrackerResults = strings.Replace(s.state.PendingTrackerResults, t.resultsInPrompt, "", 1)
 		}
 	}
 	// And of the cuts it was told about, unless it was cut again itself.
-	if cutsTold && len(s.turnCuts) == 0 {
+	if t.cutsTold && len(s.turnCuts) == 0 {
 		s.state.ReplyCuts = nil
 	}
 	// The same is true of the picture: it stops being owed only once the turn that
@@ -3615,14 +3968,14 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// A recurring turn's picture went to a session of its own rather than the
 	// conversation's, so it is not recorded as the one the conversation was
 	// given: a refresh it carried is still owed to the conversation's session.
-	delivered := !savingMemory && s.carried != nil && s.pass == ""
-	if !savingMemory && s.pass != "" {
+	delivered := !t.savingMemory && s.carried != nil && s.pass == ""
+	if !t.savingMemory && s.pass != "" {
 		s.carried = nil
 	}
 	// A turn served in a fresh session rebuilt from the record holds the picture
 	// the rebuild carried, which is what is kept as received, in its form,
 	// whether or not the turn carried a refresh; see deliveredPicture.
-	keptText, keptForm, keep := s.deliveredPicture(request, savingMemory)
+	keptText, keptForm, keep := s.deliveredPicture(t.request, t.savingMemory)
 	if delivered {
 		s.state.ContextGatheredAt = s.carried.GatheredAt
 		s.state.ContextCommit = s.carried.Commit
@@ -3638,7 +3991,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// as the whole picture: its next refresh then names the left-out documents
 		// as new, which is larger than a rebuild and so is served by one.
 		if err := s.options.Store.SaveDeliveredPictureText(s.options.identity(), keptText); err != nil {
-			return result.FinalText, errors.Join(fmt.Errorf("keep the picture this turn delivered: %w", err), s.record())
+			return errors.Join(fmt.Errorf("keep the picture this turn delivered: %w", err), s.record())
 		}
 		s.state.DeliveredPictureForm = keptForm
 	}
@@ -3648,12 +4001,12 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		s.refresh = nil
 	}
 	if err := s.record(); err != nil {
-		return result.FinalText, err
+		return err
 	}
 	// What the turn read in the architect's checkout, and at which commit; see
 	// readcheckout.go.
-	if err := s.recordCheckoutReads(reply); err != nil {
-		return result.FinalText, err
+	if err := s.recordCheckoutReads(t.reply); err != nil {
+		return err
 	}
 	// The picture has landed and the record no longer names one waiting, so the
 	// text kept beside the record goes with it. It is removed after that record is
@@ -3662,10 +4015,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// whole arrangement exists to save.
 	if delivered {
 		if err := s.options.Store.ClearPendingPictureText(s.options.identity()); err != nil {
-			return result.FinalText, err
+			return err
 		}
 	}
-	return result.FinalText, nil
+	return nil
 }
 
 // recordOperatorMessage writes what the operator said into the conversation's
