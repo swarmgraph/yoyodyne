@@ -1,6 +1,9 @@
 package execution
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // RedactedMarker is what every redaction leaves in place of the secret. It is
 // exported so a caller holding text a role wrote can tell the role where a
@@ -86,6 +89,114 @@ func ordinaryWord(value string) bool {
 	return !separated
 }
 
+// notSecretValue reports a value after a secret's name that cannot be the
+// secret itself: a placeholder or a path to a file. Text a role writes names
+// files and shows the form of a header, and a document that came back with
+// either replaced would no longer say what its writer wrote.
+func notSecretValue(value string) bool {
+	return placeholder(value) || filePath(value)
+}
+
+// placeholder reports a value that stands for a secret rather than being one:
+// the marker itself, a name in angle brackets such as <token> or <secret>, an
+// ellipsis, or a reference to an environment variable such as $GITHUB_TOKEN or
+// ${TOKEN}. No token, key, or password is written with angle brackets around
+// it or as a dollar sign before capitals.
+func placeholder(value string) bool {
+	value = strings.TrimRight(value, ".:)")
+	switch {
+	case value == redactedMarker, value == "…", value == "...":
+		return true
+	case strings.HasPrefix(value, "<") && strings.HasSuffix(value, ">"):
+		return len(value) > 2 && placeholderName(value[1:len(value)-1], true)
+	case strings.HasPrefix(value, "${") && strings.HasSuffix(value, "}"):
+		return len(value) > 3 && placeholderName(value[2:len(value)-1], false)
+	case strings.HasPrefix(value, "$"):
+		return len(value) > 1 && placeholderName(value[1:], false)
+	}
+	return false
+}
+
+// authorizationScheme reports a value that is only the name of a scheme an
+// authorization header carries, which is never itself a credential.
+func authorizationScheme(value string) bool {
+	switch strings.ToLower(value) {
+	case "bearer", "basic", "token", "digest":
+		return true
+	}
+	return false
+}
+
+// placeholderName reports a placeholder's name: letters, digits, and the joining
+// characters of a name. A name in angle brackets may be in any case and joined
+// by hyphens or dots; an environment variable's is capitals, digits, and
+// underscores, as the shell's convention for them is.
+func placeholderName(name string, bracketed bool) bool {
+	for _, r := range name {
+		switch {
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_':
+		case bracketed && (r >= 'a' && r <= 'z' || r == '-' || r == '.'):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// filePath reports a value that is a path to a file or folder, such as
+// internal/dashboard/token.go or docs/guides, wherever a word like token, secret
+// or key appears in its names. It has at least one slash between names, each
+// of letters, digits, dots, hyphens, and underscores, and either every name is
+// lowercase or the last one ends in an extension such as .go or .md. A key that
+// carries slashes, such as a cloud provider's secret access key, is base64:
+// mixed case with no dot, so it is neither, and is still removed. A leading
+// "./" or "/", and punctuation ending a sentence after it, are allowed.
+func filePath(value string) bool {
+	value = strings.TrimRight(value, ".:)")
+	value = strings.TrimPrefix(value, "./")
+	value = strings.TrimPrefix(value, "/")
+	names := strings.Split(value, "/")
+	if len(names) < 2 {
+		return false
+	}
+	lowercase := true
+	for _, name := range names {
+		if name == "" {
+			return false
+		}
+		for _, r := range name {
+			switch {
+			case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '-', r == '_':
+			case r >= 'A' && r <= 'Z':
+				lowercase = false
+			default:
+				return false
+			}
+		}
+	}
+	return lowercase || fileExtension(names[len(names)-1])
+}
+
+// fileExtension reports a name ending in a dot and one to eight letters and
+// digits, at least one of them a letter, after something before the dot.
+func fileExtension(name string) bool {
+	dot := strings.LastIndexByte(name, '.')
+	if dot <= 0 || len(name)-dot-1 < 1 || len(name)-dot-1 > 8 {
+		return false
+	}
+	letter := false
+	for _, r := range name[dot+1:] {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+			letter = true
+		case r >= '0' && r <= '9':
+		default:
+			return false
+		}
+	}
+	return letter
+}
+
 // secretShapes are the secrets a provider can print that the harness never
 // held. A Redactor's values come from the harness's own environment, but Claude
 // Code and Codex keep their logins in stores of their own — the keychain,
@@ -121,10 +232,14 @@ var (
 	// JSON, a JavaScript object, or an environment-style assignment. The scheme
 	// is kept so a reader can still tell a bearer token from basic credentials,
 	// and a value already replaced is matched as itself so the scheme is not
-	// taken for the value.
+	// taken for the value. A value that only stands for one, such as
+	// `Authorization: Bearer <token>` in a document, is left (placeholder), and
+	// so is a scheme taken as the value because what follows it is no value,
+	// as where JSON writes that placeholder's brackets as escapes.
 	credentialHeaderShape = secretShape{
-		pattern: regexp.MustCompile(`(?i)((?:proxy-)?authorization(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?(?:(?:bearer|basic|token|digest)(?:\s|\\[nrt])+)?)(?:\[REDACTED\]|[^\s"',;\\\[\]]+)`),
-		keep:    "${1}" + redactedMarker,
+		pattern:  regexp.MustCompile(`(?i)((?:proxy-)?authorization(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*` + openingQuote + `(?:(?:bearer|basic|token|digest)(?:\s|\\[nrt])+)?)(\[REDACTED\]|[^\s"',;\\\[\]` + "`" + `]+)`),
+		keep:     "${1}" + redactedMarker,
+		ordinary: func(value string) bool { return placeholder(value) || authorizationScheme(value) },
 	}
 	// A bearer token wherever it appears without its header. It begins where
 	// shapeStart says, so one that begins a line of the text is found after the
@@ -141,10 +256,14 @@ var (
 	// characters, such as null or a count, is not a credential and is left. Any
 	// longer value is removed whatever it looks like, ordinary lowercase words
 	// included: a name that says its value is the secret leaves nothing else the
-	// value could be, so "password: correct-horse-battery" is masked.
+	// value could be, so "password: correct-horse-battery" is masked. The two
+	// exceptions are values that cannot be a secret: a placeholder standing for
+	// one, and a path to a file, as in "its token: internal/dashboard/token.go"
+	// (notSecretValue).
 	namedSecretShape = secretShape{
-		pattern: regexp.MustCompile(namedFieldStart + `(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|token|secret|password|passwd|session[_-]?key|cookie)` + namedFieldEnd),
-		keep:    "${1}" + redactedMarker,
+		pattern:  regexp.MustCompile(namedFieldStart + `(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|token|secret|password|passwd|session[_-]?key|cookie)` + namedFieldEnd),
+		keep:     "${1}" + redactedMarker,
+		ordinary: notSecretValue,
 	}
 	// A field whose name says where or how a credential is kept, or which
 	// account a ChatGPT login is bound to, rather than that its value is the
@@ -155,7 +274,7 @@ var (
 	namedCredentialShape = secretShape{
 		pattern:  regexp.MustCompile(namedFieldStart + `(?:credentials?|account[_-]?id)` + namedFieldEnd),
 		keep:     "${1}" + redactedMarker,
-		ordinary: ordinaryWord,
+		ordinary: func(value string) bool { return ordinaryWord(value) || notSecretValue(value) },
 	}
 	// Anthropic keys and tokens: API keys (sk-ant-api03-), OAuth access and
 	// refresh tokens (sk-ant-oat01-, sk-ant-ort01-), and session keys
@@ -202,8 +321,14 @@ const shapeStart = `(^|[^A-Za-z0-9_]|\\[nrt])`
 // characters or more is the second.
 const (
 	namedFieldStart = `(?i)((?:^|[^A-Za-z0-9]|\\(?-i:[nrt]))(?:[A-Za-z0-9]+[_-])*`
-	namedFieldEnd   = `(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*(?:\\?["'])?)([^\s"',;&\\\[\]]{8,})`
+	namedFieldEnd   = `(?:\\?["'])?\s*[:=](?:\s|\\[nrt])*` + openingQuote + `)([^\s"',;&\\\[\]` + "`" + `]{8,})`
 )
+
+// openingQuote is the quote a value may open with after its name: a quote,
+// escaped or not, or a backtick, as a document puts a value in code. No value
+// class takes a backtick, so the closing one is never taken with the value and
+// the document's punctuation is kept whole.
+const openingQuote = `(?:\\?["']|` + "`" + `)?`
 
 // redactSecretShapes replaces every secret recognized by its shape.
 func redactSecretShapes(value string) string {
