@@ -144,7 +144,8 @@ A pass recorded before passes carried this, and a program manager instance's
 pass, which is handed no such list, say nothing about it.
 
 Items the harness listed apart from the work to take, because each waits only
-on its own open child items or on the harness sending its document
+on its own open child items, on the harness sending its document, or, once its
+role recorded it finished, on the Lead Product Manager closing it
 ([reading where things stand](reading-where-things-stand.md) says which), are
 said after it and never counted as handed: `listed 1 item apart from the work to
 take, needing no decision while it waits: <item-id> (P1) waits on its open

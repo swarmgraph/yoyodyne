@@ -38,6 +38,7 @@ to make the same judgement out loud instead of the question never being asked.
 
 | File | Declaration | Why it is not one |
 | --- | --- | --- |
+| `internal/cli/finishedwork.go` | `(finishedWork).Record` | Opens the follow-up store and hands a pass's word that its role finished an item to `finishedwork.Record`, which is the check the inventory lists as `conversation.finished-own-item`; it decides nothing itself. |
 | `internal/cli/directorwatch.go` | `takeDirectorLease` | Takes the director's watch's lease, trying again for a few seconds so a check holding it for an instant is not taken for a second watch. It decides which process is the watch, never what any role may do. |
 | `internal/cli/directorwatch.go` | `directorLeaseWait` | How long `takeDirectorLease` above keeps trying. |
 | `internal/cli/directorwatch.go` | `directorLeaseRefused` | A function a test sets to learn that `takeDirectorLease` above found the lease held; nil otherwise. It decides nothing. |

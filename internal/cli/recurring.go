@@ -33,6 +33,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/factoryflow"
+	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/forgehygiene"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
@@ -87,6 +88,7 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 			homes:         documentHomes(parts.config.Product),
 			runs:          parts.store,
 			conversations: publicationConversations(parts),
+			followUps:     finishedFollowUps(parts),
 		},
 		// Where the note goes on an item first in a pass's order that the pass
 		// did not take, so the item itself says it was passed over.
@@ -195,6 +197,10 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 	// The latest release tag, the open release items with what each waits on,
 	// and the open priority 0 work, so her pass is held to acting on each that
 	// has waited more than seven days (orchestrator/overdue.go).
+	// Where a pass's word that its role finished an item is recorded, and the
+	// work finished that way read for the Lead Product Manager's heading
+	// (orchestrator/finishedwork.go).
+	trigger.FinishedWork = newFinishedWork(parts)
 	trigger.WaitingWork = waitingWork{
 		items:      withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls),
 		runs:       parts.store,
@@ -359,6 +365,10 @@ type sweepConversationWork struct {
 	// conversations is where a document its role holds until a named item
 	// closes, or kept until a waiting place frees, is read; nil asks neither.
 	conversations orchestrator.PublicationConversations
+	// followUps is where an item the role recorded finished is read, so it is
+	// listed apart while it waits to be closed (finishedwork.go); nil asks
+	// nothing and lists every such item as work to take.
+	followUps followUpList
 }
 
 // publicationConversations is the conversations' records, read for a
@@ -464,10 +474,25 @@ func (w sweepConversationWork) apart(role domain.AgentRole, waiting []beads.Work
 	var apart []contextbundle.WaitingApart
 	says := map[string]string{}
 	entries := map[string]runstate.DeliveredWork{}
+	var followUps []followup.FollowUp
+	var followUpsProblem error
+	if w.followUps != nil {
+		followUps, followUpsProblem = w.followUps.List()
+	}
 	for _, item := range waiting {
 		if item.FirstInPassOf(role) != nil {
 			toTake = append(toTake, item)
 			continue
+		}
+		if waitsOn, sentBack := finishedApart(followUps, item.ID); waitsOn != "" {
+			entry := runstate.DeliveredWork{ID: item.ID, Priority: item.Priority, Apart: true, HeldOutside: waitsOn}
+			entries[item.ID] = entry
+			apart = append(apart, contextbundle.WaitingApart{Item: item, WaitsOn: waitsOn})
+			continue
+		} else if sentBack != "" {
+			says[item.ID] = sentBack
+		} else if followUpsProblem != nil && len(followUps) == 0 {
+			says[item.ID] = "Whether you recorded it finished could not be read, so it is listed here: " + followUpsProblem.Error()
 		}
 		if word, said := carried[item.ID]; said {
 			if open := children[item.ID]; len(open) > 0 {
@@ -479,7 +504,7 @@ func (w sweepConversationWork) apart(role domain.AgentRole, waiting []beads.Work
 				apart = append(apart, contextbundle.WaitingApart{Item: item, WaitsOn: entry.HeldOutside})
 				continue
 			}
-			says[item.ID] = orchestrator.ChildrenClosedSays(word)
+			says[item.ID] = strings.TrimSpace(says[item.ID] + " " + orchestrator.ChildrenClosedSays(word))
 		}
 		if filed, found := orchestrator.DocumentFiledWrite(item.Notes); found && w.runs != nil {
 			held, err := orchestrator.PublicationHeld(w.runs, w.conversations, item.ID, filed)

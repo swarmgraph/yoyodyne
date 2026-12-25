@@ -74,8 +74,8 @@ func TestTheArchitectHoldsNoWayToRemoveTheNeedsDesignLabel(t *testing.T) {
 		t.Errorf("the architect's lane actions = %v, want none", authority.LaneActions)
 	}
 	for _, action := range authority.TrackerActions {
-		if action != actionRead && action != actionSurvey && action != actionAmendment && action != actionAgree {
-			t.Errorf("the architect may ask for %q, want only reading, deciding amendments, and recording agreement", action)
+		if action != actionRead && action != actionSurvey && action != actionAmendment && action != actionAgree && action != actionFinished {
+			t.Errorf("the architect may ask for %q, want only reading, deciding amendments, recording agreement, and recording work finished", action)
 		}
 	}
 	agree := TrackerAction{Action: actionAgree, ID: "yoyodyne-ifd.1", Document: "retry-design",

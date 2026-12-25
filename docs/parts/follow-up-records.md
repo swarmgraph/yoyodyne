@@ -50,6 +50,7 @@ Rules 1, 2, 4 and 5 are enforced in code with a refusal. Rule 3 is enforced by h
 - The ownership registry, which resolves a follow-up's owner and the manager its second deadline goes to.
 - The tracker, the forge, the run records, the report and exchange stores, and the machine, which the checks read.
 - The project's configuration, which declares the command checks by name.
+- Recording work a role finished in its own conversation, `internal/finishedwork`, which writes one follow-up owned by the Lead Product Manager whose check is the item closed, and closes it as hers when she sends the item back ([the design](../designs/finished-conversation-work.md)).
 - The orchestrator's runner for open follow-ups, `internal/orchestrator/followups.go`, which runs a round of checks on a schedule. It is still listed in the stopped runs part, which covers it.
 
 The design this part carries out is [Follow-ups](../designs/follow-ups.md): every wait has an owner, a check the harness runs, and two deadlines.

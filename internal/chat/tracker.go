@@ -313,6 +313,11 @@ const (
 	// that role with her reason and its count of passes started again. Its
 	// subject is the work item the work is about. See epicsendback.go.
 	actionSendBack = "send-back"
+	// actionFinished records that the role finished an item carried in its own
+	// conversation, with the reason, so the Lead Product Manager, who alone
+	// closes work, is handed it to close. It writes a note on the item and one
+	// follow-up owned by her, and changes nothing else. See finished.go.
+	actionFinished = "finished"
 	// handleNeedsOperator is the one value "needs" takes on a handling: the
 	// report asks for a change only the operator can make, and the handling is
 	// a finding for him rather than a decision that closes the report.
@@ -358,6 +363,7 @@ var trackerActionArguments = map[string][]string{
 	actionAgree:          {"document", "revision", "item_changed"},
 	actionOperatorRaised: {"decision", "turn", "words"},
 	actionSendBack:       {},
+	actionFinished:       {},
 	actionIntakeTest:     {"message", "question"},
 	actionIntakeAnswer:   {"message", "decision", "rule"},
 	actionDropUnsent:     {"unsent"},
@@ -457,6 +463,11 @@ var trackerCapabilities = map[string]capability.Capability{
 	// takes it next, which is ordering, and hers alone, so it has no lane-scoped
 	// name.
 	actionSendBack: capability.BacklogOrder,
+	// Saying an item carried in one's own conversation is finished decides
+	// nothing: it hands the item to the Lead Product Manager, who closes it or
+	// sends it back, so it is a capability of its own, held by the roles that
+	// carry such work and granting no other tracker write.
+	actionFinished: capability.WorkItemFinishedNote,
 }
 
 // laneCapabilities is the lane-scoped name of each operation that has one: the
@@ -498,7 +509,7 @@ var trackerActionNames = []string{
 	actionReprioritize, actionPark, actionUnpark, actionPlace, actionUnplace, actionPutFirst, actionDropFirst, actionLink, actionUnlink, actionRepair,
 	actionClose, actionRetire, actionInFlight, actionTriage, actionHandle, actionBrake, actionKeepVersion, actionWithdraw,
 	actionDirective, actionAmendment, actionQueue, actionHeldDocument, actionTeamConflict, actionGrant, actionAgree, actionOperatorRaised,
-	actionSendBack, actionIntakeTest, actionIntakeAnswer,
+	actionSendBack, actionFinished, actionIntakeTest, actionIntakeAnswer,
 }
 
 // providerPathClause is what every role that writes an item's text is told
@@ -2902,7 +2913,12 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 	case actionOperatorRaised:
 		s.recordOperatorRaising(ctx, outcome)
 	case actionSendBack:
+		if s.sendBackFinishedWork(ctx, outcome) {
+			return
+		}
 		s.sendBackEpicWork(ctx, outcome)
+	case actionFinished:
+		s.recordFinished(ctx, outcome)
 	case actionKeepVersion:
 		s.decideKeepVersion(ctx, outcome)
 	case actionWithdraw:
