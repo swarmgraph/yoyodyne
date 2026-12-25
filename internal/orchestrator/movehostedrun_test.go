@@ -210,63 +210,33 @@ func TestADueContinuationStartsWhileAMoveWaitsOnAHostedRunAndTheMoveGoesAheadAtI
 	}
 }
 
-// Past the move's limit, a wait on a running check is given up for a free
-// slot with a due continuation or a decided re-run waiting for it, exactly as
-// for ready work in the queue: neither is in the queue, because its item is
-// claimed, and leaving the slot empty until the check ends costs the work the
-// harness takes first.
-func TestAWaitOnACheckIsGivenUpForAFreeSlotWithWorkOnAKeptChange(t *testing.T) {
+// Past the move's limit, a wait on a check running in one of the session's
+// own runs keeps no free slot empty: the old build fills it, so the free slot
+// is not counted as idle and the check is not given up for it. A recurring
+// pass is still held back, because one started then would be cut off when the
+// check ends, while a run started then is paused with its work kept.
+func TestAWaitOnACheckInAHostedRunFillsAFreeSlotRatherThanGivingTheCheckUp(t *testing.T) {
 	t.Parallel()
 
-	harness := newScheduleHarness()
-	pull, err := harness.open(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
 	occupied := map[string]runstate.State{"yoyodyne-racing": {RunID: "run-racing", WorkItemID: "yoyodyne-racing", Status: runstate.StatusRunning, Phase: runstate.PhaseChecking}}
 	mine := map[string]int{"yoyodyne-racing": 0}
 	hosted := map[int]context.CancelCauseFunc{0: func(error) {}}
-	ask := func(closed bool, keptDue func() bool) int {
-		drain := redeployDrain{checkWaits: []runstate.WatchCheckWait{{RunID: "run-racing", WorkItemID: "yoyodyne-racing", Check: "make race"}}}
-		return Scheduler{}.idleBesideCheckWaits(context.Background(), &drain, pull, occupied, map[string]bool{}, mine, hosted, 1, closed, nil, false, keptDue)
+	since := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	now := since.Add(16 * time.Minute)
+	drain := redeployDrain{active: true, since: since, limit: 15 * time.Minute, boundReached: true,
+		checkWaits: []runstate.WatchCheckWait{{RunID: "run-racing", WorkItemID: "yoyodyne-racing", Check: "make race", Until: now.Add(5 * time.Minute)}}}
+	if got := (Scheduler{}).idleBesideCheckWaits(&drain, occupied, map[string]bool{}, mine, hosted); got != 0 {
+		t.Fatalf("idle slots = %d, want none: a free slot is filled by the old build", got)
 	}
-	due := func() bool { return true }
-	if got := ask(false, nil); got != 0 {
-		t.Fatalf("idle slots = %d, want none with nothing waiting for the free slot", got)
+	if _, declined := drain.declinesDeveloperStarts(time.Minute, now); declined {
+		t.Fatal("a developer start was declined while the restart waits on a check in a hosted run, want the free slot filled")
 	}
-	if got := ask(false, due); got != 1 {
-		t.Fatalf("idle slots = %d, want the free slot counted with a continuation due", got)
+	if _, declined := drain.declinesPasses(time.Minute, now); !declined {
+		t.Fatal("a recurring pass was started while only a hosted run's check is waited for, want it left for the new build")
 	}
-	if got := ask(true, due); got != 0 {
-		t.Fatalf("idle slots = %d, want none while intake is held or work is paused", got)
-	}
-}
-
-// keptWorkWaiting finds a decision about an item with no run going, and a run
-// waiting on GitHub's checks that GitHub has decided, and nothing else.
-func TestKeptWorkWaitingFindsDecisionsAndDueContinuations(t *testing.T) {
-	t.Parallel()
-
-	harness := newScheduleHarness()
-	pushed := harness.now.Add(-2 * time.Hour)
-	harness.inFlight["yoyodyne-waiting"] = waitingOnGitHub("yoyodyne-waiting", "run-waiting", pushed)
-	var decided atomic.Bool
-	pull, err := harness.open(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	pull.CIWaits = gitHubDecidesLater{decided: &decided}
-	pull.Continuations = waitingContinuations{}
-	scheduler := Scheduler{Now: harness.clock}
-	ask := func(pull Pull) bool {
-		return scheduler.keptWorkWaiting(context.Background(), pull, map[string]runstate.State{}, map[string]int{}, map[string]refusedContinuation{}, 1, 0)
-	}
-	if ask(pull) {
-		t.Fatal("kept work found while GitHub has not decided the waiting run and nothing is decided")
-	}
-	decided.Store(true)
-	if !ask(pull) {
-		t.Fatal("no kept work found with GitHub having decided the waiting run")
+	drain.checkWaits = nil
+	if _, declined := drain.declinesDeveloperStarts(time.Minute, now); !declined {
+		t.Fatal("a developer start was made past the bound with nothing to wait for, want it declined")
 	}
 }
 
