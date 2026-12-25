@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/review
     - internal/separation
-checked_at: 1db5b2a97e88e38d7ebf9c267acd5e85d6393b4a
+checked_at: 2b710afc86fc0dc91fe72a462049f94216762d81
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:36:17.021045Z
-    reason: 'Placing documents in the document tree (yoyodyne-fq4h): three documents name the independent review part as their parent, and it linked to none of them. The existing paragraph is kept word for word, and a list of links to the two decisions and the one guide is added. Read at main 411730a1e702. The rules section is not touched, because its separate revision waits on yoyodyne-yg62.'
+    at: 2026-12-25T21:58:12.849084Z
+    reason: 'yoyodyne-kh1qe: the part said the reviewer is started with no tools. As built (provider adapters part rule 19; claudecode reviewerreads_test.go, read at main 2b710afc), a Claude Code reviewer gets Read, Glob, Grep and a shell held to read-only Git, and a Codex reviewer runs under its read-only sandbox. Only the first paragraph changes; the rest of the section is copied word for word. Rule 1 and the overview line follow in their own revisions.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-12T11:10:00.040224Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5873, for document-5873.1 under the automatic approval policy
+    at: 2026-12-25T21:58:12.849084Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7101, for document-7101.1 under the automatic approval policy
 ---
 # Independent review
 
@@ -29,7 +29,7 @@ Part of: overview
 
 ## What the part does
 
-Every change is judged before it lands by a reviewer that did not write it. The reviewer is its own call to the provider: it never resumes the developer's session, it is started with no tools at all, and it only reads. It returns one verdict, which the run then acts on.
+Every change is judged before it lands by a reviewer that did not write it. The reviewer is its own call to the provider: it never resumes the developer's session, and it can read but never write. On Claude Code it is given reading tools and nothing else: Read, Glob, Grep, and a shell held to Git commands that only read, so it can look at files beyond those it was handed. On Codex it runs under the reviewer's sandbox, which only reads. It returns one verdict, which the run then acts on.
 
 A review has one of two scopes. At work item scope it judges one developer's change in one worktree against the commit the worktree began at. At branch scope it judges the commits a branch gathered over its base, because a defect can be invisible in each commit and plain in their sum. A merge queue candidate is reviewed too; where a candidate carries several approved changes, the reviewer judges each against its own work item and may refuse named changes, so only those go back to their developers.
 
