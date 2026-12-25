@@ -36,6 +36,10 @@ type configDocument struct {
 	Research     *researchDocument     `yaml:"research"`
 	OutsideFiles *outsideFilesDocument `yaml:"outside_files"`
 	ReviewLimits *reviewLimitsDocument `yaml:"review_limits"`
+	// WorkItems is absent from every file written before the size range
+	// existed, which leaves those projects at the defaults. Each point
+	// overrides an inherited one on its own.
+	WorkItems *workItemsDocument `yaml:"work_items"`
 	// MCP replaces an inherited section entirely rather than merging into it, for
 	// the reason the accounts mapping does: which programs the harness runs and
 	// which addresses it reaches on a role's behalf is one statement, and a server
@@ -309,6 +313,17 @@ type reviewLimitsDocument struct {
 	DiffKiB *int `yaml:"diff_kib"`
 	FileKiB *int `yaml:"file_kib"`
 	Files   *int `yaml:"files"`
+}
+
+type workItemsDocument struct {
+	Size *workItemSizeDocument `yaml:"size"`
+}
+
+type workItemSizeDocument struct {
+	CombineBelow *int `yaml:"combine_below"`
+	TargetLow    *int `yaml:"target_low"`
+	TargetHigh   *int `yaml:"target_high"`
+	SplitAbove   *int `yaml:"split_above"`
 }
 
 type approvalsDocument struct {

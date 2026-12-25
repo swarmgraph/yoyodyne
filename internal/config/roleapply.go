@@ -69,6 +69,10 @@ var roleApplicableKeys = []string{
 	// may be and never who reviews it; each is held to the bounds
 	// internal/gitworktree keeps, on load (docs/decisions/review-size-limits.md).
 	"review_limits",
+	// How large a work item should be is planning advice for the management
+	// roles; no check refuses a change for it, and each point is held to the
+	// bounds workitemsize.go keeps, on load (docs/decisions/work-item-size.md).
+	"work_items.size",
 }
 
 // operatorKeyReasons says why a key that is never a role's is the operator's,

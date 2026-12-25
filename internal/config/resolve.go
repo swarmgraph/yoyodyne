@@ -734,6 +734,26 @@ func (r *resolution) apply(applied layer) error {
 			setValue(r.origins, "review_limits."+limit.key, limit.supplied, limit.target, applied.origin)
 		}
 	}
+	if items := document.WorkItems; items != nil && items.Size != nil {
+		size := items.Size
+		for _, point := range []struct {
+			key      string
+			supplied *int
+			target   *int
+		}{
+			{WorkItemSizeCombineBelowKey, size.CombineBelow, &r.config.WorkItems.Size.CombineBelow},
+			{WorkItemSizeTargetLowKey, size.TargetLow, &r.config.WorkItems.Size.TargetLow},
+			{WorkItemSizeTargetHighKey, size.TargetHigh, &r.config.WorkItems.Size.TargetHigh},
+			{WorkItemSizeSplitAboveKey, size.SplitAbove, &r.config.WorkItems.Size.SplitAbove},
+		} {
+			// The effective form reads zero as a point left out, so a layer that
+			// writes zero is refused here, as review_limits is above.
+			if point.supplied != nil && *point.supplied == 0 {
+				return errors.New(WorkItemSizeProblem(point.key, 0))
+			}
+			setValue(r.origins, WorkItemSizeSection+"."+point.key, point.supplied, point.target, applied.origin)
+		}
+	}
 	if document.MCP != nil {
 		r.config.MCP = copyMCP(*document.MCP)
 		r.origins["mcp"] = applied.origin
