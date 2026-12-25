@@ -100,8 +100,10 @@ func recordOf(t *testing.T, store *HeavyCheckStore) HeavyCheckRecord {
 
 func acquireSoon(t *testing.T, store *HeavyCheckStore, ask HeavyCheckAsk) *HeavyCheckGrant {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
+	// The context outlives the call: Register's wait to write the launch down
+	// ends with it (HeavyCheckGrant.Register).
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	t.Cleanup(cancel)
 	grant, err := store.Acquire(ctx, ask, nil)
 	if err != nil {
 		t.Fatalf("Acquire(%s) error = %v", ask.RunID, err)
@@ -115,13 +117,16 @@ func acquireLater(store *HeavyCheckStore, ask HeavyCheckAsk) (<-chan *HeavyCheck
 	waiting := make(chan HeavyCheckPermit, 1)
 	failed := make(chan error, 1)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-		defer cancel()
+		// The context outlives the call, as acquireSoon's does, and ends at its
+		// own deadline.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		grant, err := store.Acquire(ctx, ask, func(permit HeavyCheckPermit) { waiting <- permit })
 		if err != nil {
+			cancel()
 			failed <- err
 			return
 		}
+		time.AfterFunc(5*time.Minute, cancel)
 		granted <- grant
 	}()
 	return granted, waiting, failed
@@ -545,6 +550,46 @@ func TestASlowHolderOfTheRecordDelaysAStartingCheckWithoutFailingIt(t *testing.T
 	}
 	if registered, _ := recordOf(t, store).Permit(grant.Permit.ID); registered.LaunchedAt == nil || registered.LaunchedAt.Before(let) {
 		t.Fatalf("permit = %#v, want the launch written down once the lock was let go", registered)
+	}
+}
+
+// A check waiting to be written down behind a slow holder of the record's lock
+// stops waiting when its run is stopped, and never runs.
+func TestStoppingARunEndsItsCheckWaitingToBeWrittenDown(t *testing.T) {
+	t.Parallel()
+	store := newHeavyCheckStoreForTest(t)
+
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	grant, err := store.Acquire(ctx, heavyAsk("run-a", "make race", 1, domain.HeavyCheckOrdinary), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holder, err := store.open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	registered := make(chan error, 1)
+	go func() {
+		registered <- grant.Register(execution.StartedProcess{PID: os.Getpid(), ProcessGroup: os.Getpid(), StartedAt: time.Now()})
+	}()
+	stop()
+	select {
+	case err := <-registered:
+		if !errors.Is(err, context.Canceled) {
+			holder.close()
+			t.Fatalf("Register() after its run stopped = %v, want the stop as its error", err)
+		}
+	case <-time.After(2 * time.Minute):
+		holder.close()
+		t.Fatal("a check whose run stopped went on waiting to be written down")
+	}
+	holder.close()
+	if _, err := grant.Finish("never started"); err != nil {
+		t.Fatal(err)
+	}
+	if permit, _ := recordOf(t, store).Permit(grant.Permit.ID); permit.LaunchedAt != nil || permit.State != HeavyCheckReleased {
+		t.Fatalf("permit = %#v, want it given back and never written down as launched", permit)
 	}
 }
 

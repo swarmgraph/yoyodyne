@@ -53,12 +53,6 @@ const MaxRestartReasonBytes = 1 << 10
 // and the reader so a record that was written is one that can be read back.
 const maxEncodedRestartRequestBytes = 16 << 10
 
-// restartRequestLockWait bounds the wait for the log's lock. What it waits on is
-// another process's one small append, which StateLockWait says can take
-// seconds; longer than that is a lock somebody died holding, and the request
-// should fail and be asked again rather than hang.
-const restartRequestLockWait = StateLockWait
-
 // RestartRequest is one instance asking the supervisor to restart one part.
 type RestartRequest struct {
 	SchemaVersion int              `json:"schema_version"`
@@ -338,9 +332,10 @@ func (s *RestartRequestStore) lock() (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open restart request log lock: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), restartRequestLockWait)
-	defer cancel()
-	if err := lockStateFile(ctx, file); err != nil {
+	// A request whose answer could not be written stays open and the part is
+	// restarted for it a second time, so the lock is waited for without a limit
+	// (lockWithoutLimit).
+	if err := lockWithoutLimit(context.Background(), file); err != nil {
 		file.Close()
 		return nil, fmt.Errorf("lock the restart request log: %w", err)
 	}

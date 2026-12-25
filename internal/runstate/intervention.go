@@ -30,10 +30,6 @@ import (
 // one-line field at its own.
 const maxEncodedInterventionBytes = 32 << 10
 
-// interventionLockWait bounds the wait for the log's lock. An append takes
-// milliseconds, so a wait this long is a holder that is stuck.
-const interventionLockWait = 10 * time.Second
-
 // InterventionStore is one product's log of the operator's hand steps.
 type InterventionStore struct {
 	root      string
@@ -190,9 +186,9 @@ func (s *InterventionStore) lock() (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open intervention log lock: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), interventionLockWait)
-	defer cancel()
-	if err := lockStateFile(ctx, file); err != nil {
+	// A step the log could not take is one the operator's attention figures
+	// never count, so the lock is waited for without a limit (lockWithoutLimit).
+	if err := lockWithoutLimit(context.Background(), file); err != nil {
 		file.Close()
 		return nil, fmt.Errorf("lock the intervention log: %w", err)
 	}
