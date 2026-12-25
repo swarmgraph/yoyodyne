@@ -628,10 +628,12 @@ type Sources struct {
 	// DiskSpace reads free space on each disk the factory uses, DiskLowFree is
 	// execution.disk_low_free_gib in bytes, and DiskMeasurements the
 	// maintenance pass's latest figures for what the factory holds of it. Nil
-	// or zero says nothing about the disk.
+	// or zero says nothing about the disk. LocalSnapshots says the local
+	// snapshots of a disk under the level; nil says nothing about them.
 	DiskSpace        DiskSpaceReader
 	DiskLowFree      int64
 	DiskMeasurements DiskMeasurementRecord
+	LocalSnapshots   LocalSnapshotReader
 	// MaintenanceTasks is the reconcile sweep's count of its cleanups that
 	// keep failing, as runstate's maintenancetasks.go keeps it. Nil says
 	// nothing about them.

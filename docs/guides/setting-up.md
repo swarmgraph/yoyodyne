@@ -215,8 +215,11 @@ that is not excluded, with the `tmutil addexclusion` command as the remedy, and
 says in the detail how many local snapshots the disk holding the state directory
 has and the date of the oldest. `tmutil` reports no size for them, so neither
 does doctor. The mark is kept on the folder itself, so a folder that is removed
-and made again is reported until setup marks it again. On a machine without
-`tmutil`, neither command says anything about Time Machine.
+and made again is reported until setup marks it again. When the disk with least
+free space is under `execution.disk_low_free_gib`, the low disk space problem
+`yoyo status` prints also ends with how many local snapshots that disk holds and
+the date of the oldest, read the same way. On a machine without `tmutil`, none
+of these commands says anything about Time Machine.
 
 ### The tracker's server
 

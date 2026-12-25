@@ -1189,6 +1189,7 @@ func standingSources(configPath string) readmodel.Sources {
 		sources.DiskMeasurements = store
 	}
 	sources.DiskLowFree = cfg.Execution.DiskLowFreeBytes()
+	sources.LocalSnapshots = newLocalSnapshotReader()
 	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), cfg.Product.Repository)
 	if err != nil {
 		sources.DiskSpace = diskReader(diskPlaces(stateRoot, ""))

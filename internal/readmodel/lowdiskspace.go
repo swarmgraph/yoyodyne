@@ -31,18 +31,38 @@ type DiskMeasurementRecord interface {
 	Read() (runstate.DiskMeasurements, error)
 }
 
+// LocalSnapshotReader says, in words, how many local Time Machine snapshots
+// the disk holding a folder has and from when the oldest is
+// (docs/designs/low-disk-space.md, section 1). It answers "" where the machine
+// has no Time Machine to ask, so nothing is said about snapshots there. It is
+// satisfied by a reader over internal/timemachine in the command line.
+type LocalSnapshotReader interface {
+	LocalSnapshots(folder string) string
+}
+
 // LowDiskSpace is the disk under the warning level, its free space, the level,
-// and the factory's latest recorded figures.
+// the factory's latest recorded figures, and the disk's local snapshots where
+// the machine has Time Machine.
 type LowDiskSpace struct {
-	Disk     diskspace.Disk        `json:"disk"`
-	Level    int64                 `json:"level_bytes"`
-	Figures  []runstate.DiskFigure `json:"figures,omitempty"`
-	Measured string                `json:"measured,omitempty"`
+	Disk      diskspace.Disk        `json:"disk"`
+	Level     int64                 `json:"level_bytes"`
+	Figures   []runstate.DiskFigure `json:"figures,omitempty"`
+	Measured  string                `json:"measured,omitempty"`
+	Snapshots string                `json:"snapshots,omitempty"`
 }
 
 // Says is the condition in plain words: the disk, its free space, the level,
-// and what the factory holds of it with when each figure was taken.
+// what the factory holds of it with when each figure was taken, and its local
+// snapshots where they were read.
 func (l LowDiskSpace) Says() string {
+	said := l.saysHeld()
+	if l.Snapshots != "" {
+		said += "; " + l.Snapshots
+	}
+	return said
+}
+
+func (l LowDiskSpace) saysHeld() string {
 	said := fmt.Sprintf("low disk space: the disk holding %s has %s free, under the %s warning level (execution.disk_low_free_gib)",
 		l.Disk.Holds(), runstate.SayDiskBytes(l.Disk.Free), runstate.SayDiskBytes(l.Level))
 	switch {
@@ -89,6 +109,9 @@ func ReadLowDiskSpace(sources Sources) (*LowDiskSpace, string) {
 		low.Measured = fmt.Sprintf("what the factory holds of it could not be read: %v", err)
 	} else {
 		low.Figures = recorded.Figures
+	}
+	if sources.LocalSnapshots != nil && disk.At != "" {
+		low.Snapshots = sources.LocalSnapshots.LocalSnapshots(disk.At)
 	}
 	return low, problem
 }
