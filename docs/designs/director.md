@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T09:39:57.302298Z
-    reason: 'Developer report e53e8d88 on the slow tracker listings item (yoyodyne-ifd.428.126.4.43): yoyo status runs about 132 times an hour and the director''s watch reads every factory with a full status reading once a minute, while one reading costs the factory''s tracker a few seconds and takes one to two minutes in all. Rules that the watch reads each factory every five minutes, counted from the end of its last reading, with one extra reading a minute later to confirm a factory that has just left Working or Idle, and that yoyo status names its tracker calls from an environment variable the director sets, so the call record can say who ran it. Names the build piece and what it rejected.'
+    at: 2026-12-25T10:23:51.33315Z
+    reason: Reports f362e673 (product manager) and f704c3f4 (reviewer) say the build-piece list disagrees with section 2's five-minute reading and section 12's five-minute tree read limit, and report 5d449926 (harness) says the director epic (yoyodyne-47vxq) quotes internal/cli/director.go, which only the previous revision's header named. This revision corrects piece 2, gives piece 10 its five-minute limit (TreeReadLimit = ReadLimit in internal/director/director.go at 56ea04fe), marks piece 9 on main (scripts/director, landed under yoyodyne-z4e2z), adds piece 11 for the admitted five-minute reading item (yoyodyne-fu9h9), and names internal/cli/director.go. Sections 3 and 12 still carry 'every minute' and 'that minute' and are revised next.
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-25T09:39:57.302298Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7009, for document-7009.1 under the automatic approval policy
+    at: 2026-12-25T10:23:51.33315Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7013, for document-7013.1 under the automatic approval policy
 ---
 # The director
 
@@ -345,20 +345,21 @@ Once build piece 6 lands, the architect writes the first two rules above as one 
 
 ## Build pieces, for the Lead Product Manager to admit under the director goal
 
-Each is expected at about 300 to 600 changed lines.
+Each is expected at about 300 to 600 changed lines. The director's commands are in `internal/cli/director.go`; what they do is in `internal/director`.
 
 1. **The status view across factories.** On main. `yoyo director status` and `--json`: every project from `yoyo project list --json`, each read through its own `yoyo status --json` with its supervisor's binary, the five states of section 2, time limits, and Not readable for a failed read.
-2. **The watch and the alert.** On main. `yoyo director start` and `stop`, its launch agent, its lease, reading every minute, `alerts.json` keyed by factory name, the desktop notification, one message when the provider login lapses for every factory at once, and the optional Slack webhook.
+2. **The watch and the alert.** On main. `yoyo director start` and `stop`, its launch agent, its lease, the watch reading every factory, `alerts.json` keyed by factory name, the desktop notification, one message when the provider login lapses for every factory at once, and the optional Slack webhook. As built it reads once a minute; piece 11 changes that to the five minutes section 2 sets.
 3. **One list of waiting decisions.** On main. `yoyo director waiting`, and the alert when a factory's list grows.
 4. **Updating together.** On main. `yoyo director update`, and a command in each factory for the request to take up a new build where it has none.
 5. **Done for a part.** On main. The `release` setting, `yoyo item live`, the live check run with its limits, the person's record through the existing command, and the five-minute kept answer.
 6. **Holding an item behind a part in another factory.** On main. The factory name form and its one function, the `waits-on-factory` marker, the pick reading the other factory's `yoyo item live` through the reaching code, and the reason recorded and shown.
 7. **Change records and asking for a part.** On main. `director/changes/` naming factories by name and keeping nothing local, `yoyo director changes`, `yoyo part ask` in each factory, and reading the handling back, all through the reaching code.
 8. **The AI director.** On main. `yoyo director chat`, waking on events, its tools and nothing else, its model setting, and its spend recorded and shown.
-9. **A validation with two factories on one machine** (yoyodyne-z4e2z), covering every check under What a reviewer can check. Not yet on main.
-10. **Every factory's document tree** (yoyodyne-00q5b). On main. The reaching code moved out of `Reader.Read` into its own function with status unchanged, `yoyo director documents` and `--json` as section 13 says, the 60-second limit, and tests with several factories, one whose tree command fails, and one with no repository.
+9. **A validation with two factories on one machine** (yoyodyne-z4e2z), covering every check under What a reviewer can check. On main, in `scripts/director`.
+10. **Every factory's document tree** (yoyodyne-00q5b). On main. The reaching code moved out of `Reader.Read` into its own function with status unchanged, `yoyo director documents` and `--json` as section 13 says, the five-minute limit section 12 sets for a tree read, and tests with several factories, one whose tree command fails, and one with no repository.
+11. **Reading every five minutes, and naming who ran `yoyo status`** (yoyodyne-fu9h9). Not yet on main. About 250 changed lines with tests, as section 2 describes under Building it: the watch's next reading of a factory five minutes after its last one ended, one minute after a reading that first finds it out of Working or Idle, `YOYO_ON_BEHALF_OF` set by `Reach` and `Command` in `internal/director/reach.go`, and read by `internal/cli/status.go`.
 
-Piece 1 came first; 2, 3, 4 and 10 needed it. Piece 6 needed 5. Piece 7 needed 1 and 6, because 6 adds the name form that 7 uses. Piece 8 needed 5, 6 and 7. Piece 9 comes last, and is the only piece not yet built.
+Piece 1 came first; 2, 3, 4 and 10 needed it. Piece 6 needed 5. Piece 7 needed 1 and 6, because 6 adds the name form that 7 uses. Piece 8 needed 5, 6 and 7. Piece 9 came after them. Piece 11 needs 2 and the slow status read fix (yoyodyne-3iqbz), both on main, and is the only piece not yet built.
 
 ## Documents this changes
 
