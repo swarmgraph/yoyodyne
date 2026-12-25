@@ -263,8 +263,10 @@ triage of <item-id>: triage has spent 2 passes on it
 
 Every figure here is a budget, and the first line counts what has been spent
 rather than how many times somebody looked. Only three of the development
-manager's eight decisions spend anything — a repair grant, a re-run, a merge
-re-arm — so an item it escalated or told to wait shows `triage has spent nothing
+manager's twelve decisions spend anything — a repair grant (`repair`), a re-run
+(`rerun`), a merge re-arm (`rearm`); `rescope`, `wait`, `escalate`, `stop`,
+`proceed`, `retire-raise`, `retire-kept-change`, `start` and `cause-cleared`
+spend nothing — so an item it escalated or told to wait shows `triage has spent nothing
 on it` and zeroes across the rest; a cap it crossed moves a ceiling rather than
 a count, and is reported on the crossing lines beside these. **That is not evidence nobody looked.** The
 decision itself is recorded on the work item, which is where to read whether

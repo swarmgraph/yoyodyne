@@ -201,9 +201,11 @@ three separate budgets, and one publication being out says nothing about the
 others.
 
 **The first line counts what has been spent, not how many times triage looked.**
-Three of the development manager's eight decisions spend a budget here — a
-repair grant, a re-run, a merge re-arm — and `wait`, `rescope`, `escalate`, and
-`retire-raise` cost nothing and reach no counter, so an item that was escalated reads `triage
+Three of the development manager's twelve decisions spend a budget here — a
+repair grant (`repair`), a re-run (`rerun`), a merge re-arm (`rearm`) — and
+`rescope`, `wait`, `escalate`, `stop`, `proceed`, `retire-raise`,
+`retire-kept-change`, `start` and `cause-cleared` cost nothing and reach no
+counter, so an item that was escalated reads `triage
 has spent nothing on it`. A `cross` reaches no counter here either: it moves a
 cap rather than spending one, and where it is reported is the crossing lines
 under these budgets. Whether stopped work has been decided, and what was

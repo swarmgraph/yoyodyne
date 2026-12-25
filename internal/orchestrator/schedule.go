@@ -522,6 +522,10 @@ type SessionState struct {
 	// It is a note in the same way a dispatch wait is; see
 	// runstate.WatchTransition.EmptySlots.
 	EmptySlots *runstate.EmptySlots
+	// ClearingReasons is how many items still carry an old reason the session is
+	// clearing a few at a time (lapsedwaits.go). It is a note in the same way a
+	// dispatch wait is; see runstate.WatchTransition.ClearingReasons.
+	ClearingReasons *runstate.ClearingReasons
 	// Draining marks every transition the session makes while it waits out the
 	// runs it hosts to restart into a build deployed over it, with the bound on
 	// that wait. It is beside the state rather than a state because draining is
@@ -2012,6 +2016,11 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// pull's, set once the queue is read.
 	var waitTracker ScheduleTracker
 	var waitItems map[string]beads.WorkItem
+	// keptThisPull is every item the pull has decided a reason for so far, so
+	// that clearing lapsed reasons after the slots are filled does not wipe one
+	// the pull has just kept (lapsedwaits in schedulingwait.go). It is reset at
+	// the top of every pull.
+	keptThisPull := map[string]bool{}
 	// firingsBetween claims the recurring passes that fell due while the pull is
 	// still at work below the schedule; it is set once the session's firings
 	// are, below.
@@ -2019,6 +2028,7 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// keepReason is the tracker half of keepWait, for a reason already worded;
 	// an empty reason clears the value.
 	keepReason := func(workItemID string, class runstate.PassedOverClass, reason string) {
+		keptThisPull[workItemID] = true
 		// The queue was read with each item's kept reason, so a reason that has
 		// not changed costs no tracker write and no read.
 		if item, read := waitItems[workItemID]; read {
@@ -2810,6 +2820,7 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 pulling:
 	for {
 		pullSlots, whyPassed = newSlotAccount(), map[string]string{}
+		keptThisPull = map[string]bool{}
 		drain.foundInPull = false
 		// A pull that read everything it needed clears the failures behind it. What
 		// the window measures is a store that has gone on being unreadable, rather
@@ -4464,15 +4475,16 @@ pulling:
 		// keepUnreadyWaits.
 		keepUnreadyWaits(queue.Entries, read.items, keepReason)
 		// A reason kept for an attempt or an epic refusal that no longer holds is
-		// cleared, whether or not a slot reaches the item this pull.
+		// found here, whether or not a slot reaches the item this pull, and
+		// cleared a few at a time once the free slots are filled below
+		// (lapsedClearsPerPull).
 		lapsedPath := maystart.ReadyWork
 		if probing {
 			lapsedPath = maystart.HoldTest
 		}
-		clearLapsedWaits(queue.Entries,
+		lapsed := lapsedWaits(queue.Entries,
 			func(id string) bool { return s.cooling(tried, read.items[id], pull.Poll) },
-			func(id string) bool { return pull.MayStart.refuseRun(lapsedPath, id) != nil },
-			keepReason)
+			func(id string) bool { return pull.MayStart.refuseRun(lapsedPath, id) != nil })
 		schedule.Admitted = len(queue.Entries)
 		schedule.Pullable = queue.Ready()
 		schedule.BacklogRead = true
@@ -4920,6 +4932,13 @@ pulling:
 			poll.pass(past.entry.ID, runstate.PassedOverLeftForAnotherSlot, "")
 		}
 		keepPassedForLower(queue.Entries, startedNow, outsideEpics, keepOnItem)
+		// The slots are filled, so the lapsed reasons found above are cleared
+		// now, a few of them, and the session says how many are left so status
+		// reads the clearing as what it is rather than as a stall.
+		if pending := clearLapsedWaits(lapsed, keptThisPull, 0, nil); pending > 0 || session.clearing != nil {
+			session.clearingReasons(pending)
+			session.clearingReasons(clearLapsedWaits(lapsed, keptThisPull, lapsedClearsPerPull, keepReason))
+		}
 		// A decision the walk never reached a slot for is written onto its item as
 		// unattempted, with the ready work that outranked it named, which is where the
 		// development manager reads why a decision of hers is standing.
@@ -9320,6 +9339,10 @@ type watchSession struct {
 	// slots is the account of its empty developer slots the session last wrote,
 	// and nil before it has written one (emptyslots.go).
 	slots *runstate.EmptySlots
+	// clearing is the count of old reasons to clear the session last wrote, and
+	// nil before it has written one or once it has written the clearing done
+	// (clearingReasons in schedulingwait.go).
+	clearing *runstate.ClearingReasons
 }
 
 // draining sets what every transition from here on carries about the drain. A

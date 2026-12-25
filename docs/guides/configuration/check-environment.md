@@ -202,9 +202,10 @@ role, on a first launch and a resume alike:
   `sandbox.filesystem.disabled`, `sandbox.network.allowUnixSockets`, or
   `sandbox.excludedCommands` is refused before the CLI starts, and the check
   made before a developer is dispatched refuses any other source of settings
-  that changes the sandbox. A reviewer reads no settings file. Every other
-  session (a management conversation, a recurring pass, a helper, a developer a
-  role definition holds read-only) has no tools, and has the `Read` deny rules
+  that changes the sandbox. A reviewer, and the architect's conversation reading
+  its clean checkout, read no settings file. Every other session (any other
+  management conversation, a recurring pass, a helper, a developer a role
+  definition holds read-only) has no tools, and has the `Read` deny rules
   alone. It needs them because Claude Code reads a file its prompt names with an
   `@` in front, wherever the file is, and sends it to the model whether or not
   the session has tools. The rules refuse that for `services/`; they leave every

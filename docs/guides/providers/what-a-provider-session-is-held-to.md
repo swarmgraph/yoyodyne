@@ -47,7 +47,9 @@ The two kinds of tool access are:
 
 - `read-only` — the agent may reason over supplied evidence and inspect the local
   repository without changing it. Every role but the developer needs this.
-  Claude Code gives the management roles no tools, and the reviewer only file
+  Claude Code gives the management roles no tools, except the architect's
+  conversation reading its clean checkout of the target branch, which is given
+  the reviewer's reading tools over that checkout. The reviewer gets only file
   read and search inside its worktree and read-only Git commands in a sandbox
   that refuses writes to the worktree and has no network; Codex permits native
   read-only inspection and disables tool network access and external integrations.

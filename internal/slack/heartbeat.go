@@ -369,6 +369,11 @@ func options(reason readmodel.Reason) []string {
 			"leave it; the dispatch is asking the tracker again on its own",
 			"the tracker needs a person; hold intake until somebody has looked at it",
 		}
+	case readmodel.ReasonClearing:
+		return []string{
+			"leave it; the session clears a few old reasons each time it looks for work, after filling its free developer slots",
+			"what is ready is blocked on something besides the clearing; look at the queue before anything else is admitted",
+		}
 	case readmodel.ReasonStoreUnreadable:
 		return []string{
 			"leave it; the session is reading the store again on its own",

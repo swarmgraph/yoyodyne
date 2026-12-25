@@ -62,6 +62,7 @@ const (
 	ReasonDivergedTarget  = ownership.StallDivergedTarget
 	ReasonProviderWindow  = ownership.StallProviderWindow
 	ReasonTrackerWait     = ownership.StallTrackerWait
+	ReasonClearing        = ownership.StallClearingReasons
 	ReasonStoreUnreadable = ownership.StallStoreUnreadable
 	ReasonSessionIdle     = ownership.StallSessionIdle
 	ReasonSessionBlocked  = ownership.StallSessionBlocked
@@ -603,6 +604,16 @@ func whichSession(sessions []runstate.WatchTransition, now time.Time) Stall {
 				Reason: ReasonTrackerWait,
 				Says:   waiting[0].Says(),
 				Since:  waiting[0].At,
+			}
+		}
+		// A session clearing old reasons it found no longer hold is busy, and the
+		// clearing ends by itself; it is said, with how many are left, instead of
+		// an idle session.
+		if clearing, standing := ClearingReasonsOf(sessions, live[0].SessionID); standing {
+			return Stall{
+				Reason: ReasonClearing,
+				Says:   "the watch session " + live[0].SessionID + " has found nothing more it can start and " + clearing.Says(),
+				Since:  clearing.Since,
 			}
 		}
 		return Stall{

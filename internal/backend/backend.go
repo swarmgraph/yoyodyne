@@ -114,9 +114,16 @@ type RunRequest struct {
 	// provider accepting no level, which is asked with none. See effort.go.
 	Effort string
 	// AllowedTools narrows tools where the adapter supports a named tool list.
-	// An empty list disables tools on Claude Code; Codex uses the role-derived
-	// sandbox instead and refuses any nonempty list. Empty is not a portable
-	// request for a tool-free session.
+	// On Claude Code a nonempty list is used only by a session that writes its
+	// worktree, and a read-only role given one is refused. A session that reads
+	// a directory -- the reviewer, and an architect's turn reading its clean
+	// checkout -- is given the reviewer's reading tools (Read, Glob, Grep, and a
+	// shell held to Git commands that only read) whatever the list says; every
+	// other session with an empty list is launched with no tools. Nil gives the
+	// role its own tools: the developer's for a session that writes, none for
+	// one that reads. Codex uses the role-derived sandbox instead and refuses
+	// any nonempty list. Empty is not a portable request for a tool-free
+	// session.
 	AllowedTools []string
 	// Subagents, where set, lets a developer invocation hand work to
 	// sub-agents on the model it names. Nil is an invocation with none, which

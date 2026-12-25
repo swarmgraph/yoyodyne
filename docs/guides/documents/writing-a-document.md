@@ -75,15 +75,18 @@ only where the project integrates automatically. Where it is `human`, nothing
 is confirmed by policy and you are asked as below, whatever the document's own
 policy says. A project that keeps its documents in a
 [companion intent repository](../configuration/finding-the-configuration.md#keeping-the-intent-outside-the-repository-too)
-has no reviewed run into that repository yet, so a document its automatic
-policy confirms is held rather than landed: it stays confirmed and saved, the
-owning role is told once what holds it, and it is tried again at each later
-message. A document you landed by hand is found on that repository's target
-branch at the next message and its place is given back; `/landed <document>
-<commit>` records one the harness cannot find there by the commit you name, and
-`/drop <document> <reason>` stops offering one. It is not put to you; what
-your policy puts to you anyway is, and your confirmation writes it into that
-repository's checkout. A document confirmed while integration was automatic, whose run
+lands a document its automatic policy confirms through a run cut from that
+repository's target branch, which runs that repository's own checks and an
+independent review
+([the companion intent repository's checks](../configuration/runs.md#the-companion-intent-repositorys-checks)).
+Only where that repository is not at the path `intent.repository` names, so no
+run can be cut, is the document held rather than landed: it stays confirmed and
+saved, the owning role is told once what holds it, `yoyo status` lists it as
+needing your hand, and it is tried again at each later message. A document you
+landed by hand is found on that repository's target branch at the next message
+and its place is given back; `/landed <document> <commit>` records one the
+harness cannot find there by the commit you name, and `/drop <document>
+<reason>` stops offering one. A document confirmed while integration was automatic, whose run
 had not started when the setting changed, is put to you the same way, and the
 owning role is told.
 

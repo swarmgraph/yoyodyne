@@ -239,26 +239,96 @@ func keepPassedForLower(entries []backlog.Entry, started map[string]bool, outsid
 	}
 }
 
-// clearLapsedWaits clears a kept reason whose cause has gone without anything
+// lapsedWait is one kept reason whose cause has gone: the item carrying it and
+// the reason's class.
+type lapsedWait struct {
+	id    string
+	class runstate.PassedOverClass
+}
+
+// lapsedWaits is every kept reason whose cause has gone without anything
 // starting the item: an attempt this session no longer holds against it, which
 // is every attempt of an earlier session, and an epic refusal the named epics no
 // longer make. Each pass that still finds the cause keeps it again, so what
-// status says is never older than the session it came from.
-func clearLapsedWaits(entries []backlog.Entry, stillTried func(string) bool, stillOutside func(string) bool, keep func(string, runstate.PassedOverClass, string)) {
+// status says is never older than the session it came from. Finding them reads
+// only the queue already in hand; clearing each is a tracker read and a write,
+// which clearLapsedWaits does.
+func lapsedWaits(entries []backlog.Entry, stillTried func(string) bool, stillOutside func(string) bool) []lapsedWait {
+	var lapsed []lapsedWait
 	for _, entry := range entries {
 		wait := entry.SchedulingWait
 		if wait == nil {
 			continue
 		}
-		switch runstate.PassedOverClass(wait.Class) {
+		switch class := runstate.PassedOverClass(wait.Class); class {
 		case runstate.PassedOverAlreadyTried:
 			if !stillTried(entry.ID) {
-				keep(entry.ID, runstate.PassedOverAlreadyTried, "")
+				lapsed = append(lapsed, lapsedWait{id: entry.ID, class: class})
 			}
 		case runstate.PassedOverOutsideNamedEpics:
 			if !stillOutside(entry.ID) {
-				keep(entry.ID, runstate.PassedOverOutsideNamedEpics, "")
+				lapsed = append(lapsed, lapsedWait{id: entry.ID, class: class})
 			}
 		}
 	}
+	return lapsed
+}
+
+// lapsedClearsPerPull is how many lapsed reasons one pull clears. When the
+// named epics stop limiting work, every item that carried "outside the named
+// epics" lapses at once — hundreds of them — and each clear is a tracker read
+// and a write of a second or two. Cleared all in one pull, they held free
+// developer slots empty for nearly half an hour while ready work waited, so a
+// pull clears a few, after it has filled its slots, and the next pull carries
+// on. A reason still waiting to be cleared only makes status say an older
+// reason for a little longer; nothing the scheduler decides reads it.
+const lapsedClearsPerPull = 16
+
+// clearLapsedWaits clears up to limit of the lapsed reasons, in queue order,
+// and reports how many are left. An item this pull already kept a reason for
+// (kept) is passed over and not counted: clearing it would wipe the reason the
+// pull has just written, and that reason replaced the lapsed one anyway.
+func clearLapsedWaits(lapsed []lapsedWait, kept map[string]bool, limit int, keep func(string, runstate.PassedOverClass, string)) int {
+	left := 0
+	for _, wait := range lapsed {
+		if kept[wait.id] {
+			continue
+		}
+		if limit > 0 {
+			keep(wait.id, wait.class, "")
+			limit--
+			continue
+		}
+		left++
+	}
+	return left
+}
+
+// clearingReasons writes how many lapsed reasons the session still has to
+// clear, where the count has changed: a note the read model reads so that
+// status says the session is clearing them, with how many are left, rather
+// than calling an idle session a stall (readmodel.ClearingReasonsOf). A count
+// of zero after a clearing is written once, as the clearing finished, and a
+// session that never had any to clear writes nothing.
+func (w *watchSession) clearingReasons(left int) {
+	if w.to == nil {
+		return
+	}
+	if w.clearing == nil && left == 0 {
+		return
+	}
+	if w.clearing != nil && w.clearing.Left == left {
+		return
+	}
+	now := w.now()
+	next := runstate.ClearingReasons{Left: left, At: now, Since: now}
+	if w.clearing != nil {
+		next.Since = w.clearing.Since
+	}
+	w.clearing = &next
+	if left == 0 {
+		w.clearing = nil
+	}
+	recorded := next
+	w.record(SessionState{State: runstate.WatchWatching, Reason: "the watch session " + next.Says(), ClearingReasons: &recorded})
 }
