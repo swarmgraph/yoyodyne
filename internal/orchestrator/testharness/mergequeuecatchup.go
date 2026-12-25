@@ -102,15 +102,11 @@ func (r *QueueRun) ClearCheckout(t *testing.T, runID string, deleteBranch bool) 
 		t.Fatal(err)
 	}
 	RunPipelineGit(t, r.Repository, "worktree", "remove", "--force", state.WorktreePath)
-	swept := time.Now().UTC()
-	state.WorktreeRemoved = true
-	state.WorktreeSweptAt = &swept
 	if deleteBranch {
 		RunPipelineGit(t, r.Repository, "branch", "-D", state.Branch)
-		state.BranchRemoved = true
-		state.BranchSweptAt = &swept
 	}
-	if err := r.Runs.Save(state); err != nil {
+	state, err = r.Runs.Update(context.Background(), runID, runstate.CheckoutSwept{Branch: deleteBranch, At: time.Now().UTC()})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(state.WorktreePath); !os.IsNotExist(err) {
