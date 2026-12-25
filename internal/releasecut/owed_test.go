@@ -145,3 +145,75 @@ func TestAReleaseParkedForAnotherReasonIsNotClosed(t *testing.T) {
 		}
 	}
 }
+
+// evidenceRun is a run id in the shape a run's own parking names.
+const evidenceRun = "run-0123456789abcdef0123456789abcdef"
+
+// A release parked in the ordinary form a run writes when its developer or its
+// reviewer called the landing evidence still waits on its own tag, which is what
+// held v0.9.0: the release step read it as parked by somebody and passed it
+// over. A raise and a claim that could not be read are not read that way.
+func TestAReleaseParkedInTheOrdinaryEvidenceFormOwesItsTag(t *testing.T) {
+	t.Parallel()
+	item := beads.WorkItem{ID: "calc-fvn", Title: "Cut v0.6.0: the release", Status: "open",
+		Origin: domain.WorkItemOrigin{Asker: domain.AskerSweep, AdmittedBy: domain.RoleProductManager}}
+	for _, parking := range []string{
+		runstate.DeveloperEvidenceParkingOpening(evidenceRun) + ", and did not discharge it: the tag is cut by the release step",
+		runstate.ReviewerEvidenceParkingOpening(evidenceRun) + ", so it does not discharge this item: the notes are right",
+	} {
+		item.Parking = domain.WorkItemParking(parking)
+		if version, owed := OwesTag(item); !owed || version != "v0.6.0" || heldBack(item) {
+			t.Errorf("parking %q: OwesTag = %q, %v, heldBack = %v; want v0.6.0 owed", parking, version, owed, heldBack(item))
+		}
+	}
+	for _, parking := range []string{
+		runstate.RaiseParking(evidenceRun, "the notes cannot be written"),
+		"yoyodyne run " + evidenceRun + " integrated a change for this item and claimed a landing outcome that could not be read (no block); a person has to say whether the change discharges it",
+		"yoyodyne run run-notes landed evidence for this item rather than the work, and did not discharge it: no run named",
+	} {
+		item.Parking = domain.WorkItemParking(parking)
+		if _, owed := OwesTag(item); owed || !heldBack(item) {
+			t.Errorf("parking %q reads as a tag owed", parking)
+		}
+	}
+}
+
+// Under automatic a release parked in the ordinary evidence form is cut, and
+// the pass after the push closes it; under human the operator is asked once.
+func TestAReleaseParkedInTheOrdinaryEvidenceFormIsCutOrAskedFor(t *testing.T) {
+	t.Parallel()
+	parking := domain.WorkItemParking(runstate.DeveloperEvidenceParkingOpening(evidenceRun) + ", and did not discharge it: the tag is cut by the release step")
+
+	f := newFixture(t, true)
+	f.tracker.items[0].Parking = parking
+	step := f.cutter.Pass(context.Background())
+	if step.Outcome != runstate.StepRan || !strings.Contains(step.Detail, "pushed v0.6.0") {
+		t.Fatalf("step = %+v, want the release parked as evidence cut", step)
+	}
+	f.now = f.now.Add(10 * time.Minute)
+	f.cutter.Pass(context.Background())
+	if closed := f.tracker.closures(); len(closed) != 1 || !strings.Contains(closed[0], "naming commit "+f.named) {
+		t.Fatalf("closures = %q, want one recording the tag on %s", closed, f.named)
+	}
+
+	human := newFixture(t, true)
+	human.cutter.Mode = domain.ApprovalHuman
+	human.tracker.items[0].Parking = parking
+	human.cutter.Pass(context.Background())
+	if filed := human.reports.all(); len(filed) != 1 || !strings.HasPrefix(filed[0].Message, "human-gate: ") {
+		t.Fatalf("reports = %+v, want the operator asked for the cut once", filed)
+	}
+}
+
+// A release somebody parked for another reason is passed over in words that
+// say who parked it and what releases it.
+func TestAParkedReleaseSaysWhatReleasesIt(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, true)
+	f.tracker.items[0].Parking = "held until the operator decides whether v0.6.0 is skipped"
+	step := f.cutter.Pass(context.Background())
+	if step.Outcome != runstate.StepSkipped || !strings.Contains(step.Detail, "v0.6.0 is parked by") ||
+		!strings.Contains(step.Detail, "until the Lead Product Manager releases it from parking") {
+		t.Fatalf("step = %+v, want it to say what releases the parked release", step)
+	}
+}
