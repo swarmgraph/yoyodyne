@@ -228,7 +228,14 @@ than blocking an item nobody was told about. An escalation to you is
 [a finding that needs your hand](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes):
 it is said to you directly once, and named under `Needs a human` on
 `yoyo status` while it stands as the decision on the item's latest stopped run.
-One to a role is that role's, and is never on your line. **A `retire-raise` lifts the raise's own parking and the blocked status it
+One to a role is that role's, and is never on your line. **An escalation to the
+Lead Product Manager holds its item until she answers**, whether or not the
+stopped run kept a branch, so no fresh run starts on it and its blocked status is
+not cleared as left over. Her first note, update, release from parking, or grant
+of a further raise on the item after the escalation puts the stop back on the
+development manager's list for a decision, at the head of her next pass, saying
+what the Lead Product Manager did and when; the stop comes back once for each
+escalation, and notes the harness writes never bring it back. **A `retire-raise` lifts the raise's own parking and the blocked status it
 left, and closes the raise's entry**, as it is recorded. `rescope` and `wait` are the two that are a note and
 nothing else — a re-scope's real work is the child item it creates beside the
 note, and a wait asks for nothing at all.

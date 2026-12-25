@@ -1747,6 +1747,145 @@ func (d Docketer) endWaitOnClosedWork(entry triage.Entry, closed map[string]stri
 	return took, nil
 }
 
+// LeadAnswer is one act of the Lead Product Manager's on a work item that
+// answers an escalation of one of its stopped runs to her: a note, an update,
+// a release from parking, or a grant of a further raise of its limits.
+type LeadAnswer struct {
+	WorkItemID string
+	// Act is what she did, in words that follow "the Lead Product Manager",
+	// such as "added a note to the item".
+	Act string
+	// Where is where she did it, such as "in conversation chat-1, after turn 4".
+	Where string
+	At    time.Time
+}
+
+// ItemRuns is the recorded runs of one work item. It is satisfied by
+// *runstate.Store.
+type ItemRuns interface {
+	Runs(workItemID string) ([]runstate.State, error)
+}
+
+// EscalationAnswers hands a stop the development manager escalated to the Lead
+// Product Manager back to the development manager once she has acted on its
+// item. Docket and Decisions are required; Runs may be nil, and every entry is
+// then asked about as a run with no record of its own, which still reads a
+// decision the item's triage record keeps.
+type EscalationAnswers struct {
+	Docket    Docket
+	Runs      ItemRuns
+	Decisions DocketDecisions
+}
+
+// Return closes each of the item's entries that an escalation to the Lead
+// Product Manager settled before her act with the closure that hands an
+// escalation back (triage.EscalationReturnedDecision), saying what she did and
+// when, and reports how many it closed. That closure holds nothing, so the stop
+// is a question on the development manager's list again, and it jumps the walk
+// through that list (triage.Entry.Critical), so it is in front of her at her
+// next pass.
+//
+// It returns an escalation once for each of her acts: an entry already handed
+// back, and one the development manager has decided about since, carries no
+// escalation to her any more and is left alone, and her next act on the item
+// returns nothing more until the stop is escalated to her again. An act made at
+// or before the moment of the escalation is not an answer to it.
+func (a EscalationAnswers) Return(answer LeadAnswer) (int, error) {
+	if a.Docket == nil || a.Decisions == nil {
+		return 0, errors.New("a triage docket and the items' triage records are required to hand an answered escalation back")
+	}
+	workItemID := strings.TrimSpace(answer.WorkItemID)
+	if workItemID == "" || answer.At.IsZero() {
+		return 0, errors.New("an answer to an escalation names its work item and when it was made")
+	}
+	entries, err := a.Docket.List()
+	if err != nil {
+		return 0, fmt.Errorf("read the triage docket to hand %s's escalation back to the development manager: %w", workItemID, err)
+	}
+	var (
+		runs     map[string]runstate.State
+		counters runstate.TriageCounters
+		read     bool
+	)
+	returned := 0
+	var problems []error
+	for _, entry := range entries {
+		runID := strings.TrimSpace(entry.RunID)
+		if entry.WorkItemID != workItemID || runID == "" || entry.Closed == nil ||
+			strings.TrimSpace(entry.Closed.Decision) != runstate.TriageDecisionEscalate ||
+			!entry.Closed.Holds(answer.At) || !answer.At.After(entry.Closed.ClosedAt) {
+			continue
+		}
+		if !read {
+			if runs, counters, err = a.itemRecords(workItemID); err != nil {
+				return 0, err
+			}
+			read = true
+		}
+		run, recorded := runs[runID]
+		if !recorded {
+			run = runstate.State{RunID: runID, WorkItemID: workItemID}
+		}
+		standing, found := runstate.StandingAboutRunIn(run, counters, answer.At)
+		decision := standing.TriageDecision()
+		if !found || !standing.Rule.Decided || !decision.EscalatesToLeadProductManager() || !answer.At.After(decision.DecidedAt) {
+			continue
+		}
+		took, err := a.Docket.Close(triage.Closure{
+			SchemaVersion: triage.ClosureSchemaVersion,
+			Key:           entry.Key,
+			ProductID:     entry.ProductID,
+			RunID:         entry.RunID,
+			WorkItemID:    entry.WorkItemID,
+			Decision:      triage.EscalationReturnedDecision,
+			Reason:        singleLine(leadAnsweredReason(*entry.Closed, answer), triage.MaxMessageBytes),
+			DecidedBy:     "the harness, finding the Lead Product Manager had answered the escalation",
+			ClosedAt:      answer.At,
+		})
+		if err != nil {
+			problems = append(problems, fmt.Errorf("put the %s entry of run %s back in front of the development manager: %w", entry.Class, runID, err))
+			continue
+		}
+		if took {
+			returned++
+		}
+	}
+	return returned, errors.Join(problems...)
+}
+
+// itemRecords reads the item's runs, by run, and its triage record.
+func (a EscalationAnswers) itemRecords(workItemID string) (map[string]runstate.State, runstate.TriageCounters, error) {
+	counters, err := a.Decisions.Counters(workItemID)
+	if err != nil {
+		return nil, runstate.TriageCounters{}, fmt.Errorf("read what triage decided about %s to hand its escalation back: %w", workItemID, err)
+	}
+	byID := make(map[string]runstate.State)
+	if a.Runs == nil {
+		return byID, counters, nil
+	}
+	runs, err := a.Runs.Runs(workItemID)
+	if err != nil {
+		return nil, runstate.TriageCounters{}, fmt.Errorf("read the runs of %s to hand its escalation back: %w", workItemID, err)
+	}
+	for _, run := range runs {
+		byID[strings.TrimSpace(run.RunID)] = run
+	}
+	return byID, counters, nil
+}
+
+// leadAnsweredReason is what the development manager reads on the returned
+// entry: whom she escalated it to and why, and what the Lead Product Manager
+// did since and when, in local time with the zone named.
+func leadAnsweredReason(escalation triage.Closure, answer LeadAnswer) string {
+	where := ""
+	if trimmed := strings.TrimSpace(answer.Where); trimmed != "" {
+		where = " " + trimmed
+	}
+	return fmt.Sprintf("%s escalated this to the Lead Product Manager at %s: %s; it is back for a decision because the Lead Product Manager %s at %s%s",
+		strings.TrimSpace(escalation.DecidedBy), runstate.LocalStamp(escalation.ClosedAt), strings.TrimSpace(escalation.Reason),
+		strings.TrimSpace(answer.Act), runstate.LocalStamp(answer.At), where)
+}
+
 // closesWithItem reports an entry class whose question is answered by its item
 // closing. The unfinished publication is the one that is not: see
 // SettleClosedItems.

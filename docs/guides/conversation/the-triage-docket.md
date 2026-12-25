@@ -41,7 +41,9 @@ reaches the Lead Product Manager's — carried in the context rather than by you
 noticing something went quiet. What she is shown is a window onto it, described
 below: the live entries, one per stop of a run, every stoppage nobody has decided
 before any she has, oldest first with anything critical ahead, and a count of
-what did not fit.
+what did not fit. An escalation handed back to her, by the Lead Product
+Manager answering it or by one to you being found not yours, is among the
+critical ones, so it is in front of her at her next pass.
 
 **A scheduled sweep carries it too.** The context is built when her conversation
 opens, and a [recurring task](../configuration/recurring-tasks.md)'s pass

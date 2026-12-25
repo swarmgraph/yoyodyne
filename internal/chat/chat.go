@@ -505,6 +505,13 @@ type Options struct {
 	// without one leaves those entries to the reconcile sweep, which closes every
 	// entry whose item the tracker holds as closed.
 	ClosedItems ClosedItemEntries
+	// EscalationAnswers hands a stop the development manager escalated to the
+	// Lead Product Manager back to the development manager's list once the Lead
+	// Product Manager notes, updates, releases from parking, or grants a raise on
+	// its item (escalationanswer.go). It is wired for her conversation alone, and
+	// a conversation without one hands nothing back: the stop stays held, and
+	// off the development manager's list, as it was before she acted.
+	EscalationAnswers EscalationAnswers
 	// Exchanges is the inter-role ask channel: how a question this role cannot
 	// answer itself reaches the role that can, without the operator relaying it
 	// and without a whole work item. It is optional like the rest, and a
