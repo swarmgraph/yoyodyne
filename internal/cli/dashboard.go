@@ -150,7 +150,10 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 		held[config.SettingDashboardBind] = bind
 	}
 	recordConfigReaderHolding(resolved, string(config.ServiceDashboard), held, stderr)
-	recordCPUUse(ctx, resolved, string(config.ServiceDashboard), stderr)
+	// Every way out of this command, the early refusals below included, waits
+	// for the readings to stop (cpuuse.go).
+	stopCPUUse := recordCPUUse(ctx, resolved, string(config.ServiceDashboard), stderr)
+	defer stopCPUUse()
 	records, err := runstate.NewDashboardStore(stateRoot, productID)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
