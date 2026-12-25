@@ -141,11 +141,21 @@
         <section id="live" class="panel live" data-state="error" aria-labelledby="live-heading">
           <div class="panel-head">
             <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each developer run and each conversation with a turn in flight, and each developer slot standing idle with what it prefers</p>
+            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
           </div>
           <div class="section-error" role="alert">
             <p id="live-problem" class="problem">Could not be read: the runs in flight could not be read: open runs: input/output error; the conversations could not be read: open conversations: input/output error</p>
             <p id="live-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
+          </div>
+        </section>
+        <section id="paused" class="panel paused" data-state="error" aria-labelledby="paused-heading">
+          <div class="panel-head">
+            <h2 id="paused-heading">Waiting</h2>
+            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
+          </div>
+          <div class="section-error" role="alert">
+            <p id="paused-problem" class="problem">Could not be read: the runs in flight could not be read: open runs: input/output error</p>
+            <p id="paused-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
           </div>
         </section>
         <section id="pipeline" class="panel pipeline" data-state="error" aria-labelledby="pipeline-heading">

@@ -870,7 +870,7 @@ func TestARunWithNoProcessBehindItIsNamedAsSuchOnTheRunningLine(t *testing.T) {
 	rendered := standing.Render()
 	for _, want := range []string{
 		"Running (2 of 2 developer slots taken: 1 developing, 1 with no process behind it):\n",
-		"  yoyodyne-ifd.428.34 (not in the tracker) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-08-29T16:05:00Z; recorded as checking; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h00m elapsed",
+		"Waiting, not being worked on (1 run):\n  yoyodyne-ifd.428.34 (not in the tracker) — no process is working on it: no process holds it, and nothing has been written to it since 2026-08-29T16:05:00Z; recorded as checking; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then\n",
 		"  yoyodyne-ifd.194 (not in the tracker) — developing, 12m elapsed",
 	} {
 		if !strings.Contains(rendered, want) {
@@ -914,7 +914,7 @@ func TestARunWhoseWorkerIsGoneIsSaidToHoldNoSlot(t *testing.T) {
 	rendered := standing.Render()
 	for _, want := range []string{
 		"Running (1 of 2 developer slots taken: 1 developing, 1 with no process behind it, 1 holding no developer slot):\n",
-		"no process can be found behind it: the program that took it was replaced; recorded as developing; it holds no developer slot",
+		"  yoyodyne-2kr.2 (not in the tracker) — no process is working on it: the program that took it was replaced; recorded as developing; it holds no developer slot",
 		"  yoyodyne-ifd.194 (not in the tracker) — developing, 12m elapsed",
 	} {
 		if !strings.Contains(rendered, want) {

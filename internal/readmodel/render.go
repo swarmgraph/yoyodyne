@@ -219,6 +219,11 @@ func (s Standing) renderRunning() string {
 		}
 	}
 	developers, publications := s.developerRuns()
+	// The runs listed under the head are the ones a live process is working on;
+	// a run in flight that waits on something is listed on the waiting line
+	// instead (renderPaused), so the two never name the same run. The head's
+	// figure still counts the developer slots as the scheduler does.
+	developers, publications = beingWorkedOn(developers), beingWorkedOn(publications)
 	switch {
 	case len(s.Running) == 0 && waiting == "":
 		if queued := queuedApartSays(s.MergeQueues); queued != "" {
@@ -238,9 +243,6 @@ func (s Standing) renderRunning() string {
 		for _, run := range developers[:listed] {
 			fmt.Fprintf(&rendered, "  %s — %s%s, %s elapsed, %s%s\n",
 				s.named(run.WorkItemID, ""), phaseOf(run), atEffort(run.Model, run.Effort, run.EffortDescription), age(run.Elapsed), spendOf(run), slotOf(run, s.SlotsPrefer()))
-			if run.WaitingForRemote != "" {
-				fmt.Fprintf(&rendered, "    waiting for the shared remote, %s so far: %s\n", age(run.RemoteWaited), run.WaitingForRemote)
-			}
 			if run.Subagents != "" {
 				fmt.Fprintf(&rendered, "    %s\n", run.Subagents)
 			}
@@ -456,9 +458,10 @@ func queuedApartSays(queues []MergeQueueStanding) string {
 // doingOf is what the developer runs in the slots are doing, counted by stage
 // in the order a run passes through them: "2 developing, 1 in its checks". A
 // run asked to stop is counted as stopping, whatever its stage. A run with no
-// process behind it, or one nothing is taking up, is left out: the line says
-// those apart (withNoProcess), and counting one as developing would say a
-// developer is working who is not.
+// process behind it, one nothing is taking up, or one waiting on something
+// (RunningRun.Waits) is left out: the line says those apart (withNoProcess and
+// the waiting line), and counting one as developing would say a developer is
+// working who is not.
 func doingOf(runs []RunningRun) string {
 	const stopping Stage = "stopping"
 	words := []struct {
@@ -476,7 +479,7 @@ func doingOf(runs []RunningRun) string {
 	counts := map[Stage]int{}
 	for _, run := range runs {
 		switch {
-		case run.NoProcess != "" || run.Unrecorded != "":
+		case run.NoProcess != "" || run.Unrecorded != "" || run.Waits():
 		case run.Stopping != "":
 			counts[stopping]++
 		default:
@@ -496,54 +499,74 @@ func doingOf(runs []RunningRun) string {
 	return strings.Join(said, ", ")
 }
 
-// renderPaused is the runs paused on work their items wait on, waiting for
-// the forge's checks, or waiting at their merge step for GitHub to be reachable
-// again, and nothing
-// where there are none. They are said on a line of their own rather than on the
-// running line because they hold no developer slot: a run counted there would be
-// a slot said to be taken that the next pull fills.
+// beingWorkedOn is the runs among runs that wait on nothing, in their order.
+func beingWorkedOn(runs []RunningRun) []RunningRun {
+	var working []RunningRun
+	for _, run := range runs {
+		if !run.Waits() {
+			working = append(working, run)
+		}
+	}
+	return working
+}
+
+// renderPaused is the waiting line: every run in flight that no live process
+// is working on, each with what it waits on as the read model words it
+// (Standing.WaitingRuns, runwaits.go), and nothing where there are none. It is
+// the dashboard's Waiting section in the terminal's words, so the two always
+// place a run alike. The runs holding no developer slot are counted in the
+// head, because a run counted on the running line would be a slot said to be
+// taken that the next pull fills.
 func (s Standing) renderPaused() string {
-	if len(s.PausedRuns) == 0 {
+	waitingRuns := s.WaitingRuns()
+	if len(waitingRuns) == 0 {
 		return ""
 	}
 	var rendered strings.Builder
-	fmt.Fprintf(&rendered, "Paused, holding no developer slot (%s):\n", count(len(s.PausedRuns), "developer run"))
-	listed, further := bound(len(s.PausedRuns))
-	for _, run := range s.PausedRuns[:listed] {
-		if run.WaitingForCI {
-			fmt.Fprintf(&rendered, "  %s — waiting on GitHub's checks, no developer working: %s, waited %s\n",
-				s.named(run.WorkItemID, ""), run.WaitingOn, age(run.CIWaited))
-			if run.CIDecided != "" {
-				// GitHub has answered and the run is still parked: nothing has
-				// taken it up, which is a problem rather than the ordinary wait.
-				fmt.Fprintf(&rendered, "    problem: GitHub has decided (%s), and nothing has taken the run up yet; it is due to be continued ahead of new work\n", run.CIDecided)
-			}
-			if run.ContinuationWaiting != "" {
-				fmt.Fprintf(&rendered, "    %s\n", run.ContinuationWaiting)
-			}
-			if run.NotContinued != "" {
-				fmt.Fprintf(&rendered, "    %s\n", run.NotContinued)
-			}
-			continue
+	switch slotless := len(s.PausedRuns); {
+	case slotless == len(waitingRuns):
+		fmt.Fprintf(&rendered, "Waiting, not being worked on (%s, holding no developer slot):\n", count(len(waitingRuns), "run"))
+	case slotless == 0:
+		fmt.Fprintf(&rendered, "Waiting, not being worked on (%s):\n", count(len(waitingRuns), "run"))
+	default:
+		fmt.Fprintf(&rendered, "Waiting, not being worked on (%s, %d of them holding no developer slot):\n", count(len(waitingRuns), "run"), slotless)
+	}
+	listed, further := bound(len(waitingRuns))
+	for _, run := range waitingRuns[:listed] {
+		name := s.named(run.WorkItemID, "")
+		if run.DocumentPublication && run.WorkItemID == "" {
+			name = run.Publishes
 		}
-		if run.WaitingForGitHub != "" {
-			fmt.Fprintf(&rendered, "  %s — approved and %s, waiting %s\n",
-				s.named(run.WorkItemID, ""), run.WaitingForGitHub, strings.TrimSuffix(pausedAgo(s.ObservedAt, run.PausedSince), " ago"))
-			continue
+		fmt.Fprintf(&rendered, "  %s — %s\n", name, waitingSaid(run))
+		if run.CIDecided != "" {
+			// GitHub has answered and the run is still parked: nothing has
+			// taken it up, which is a problem rather than the ordinary wait.
+			fmt.Fprintf(&rendered, "    problem: GitHub has decided (%s), and nothing has taken the run up yet; it is due to be continued ahead of new work\n", run.CIDecided)
 		}
-		if run.WaitingOnReadingGuard {
-			fmt.Fprintf(&rendered, "  %s — its review waits on %s, paused %s; it is continued once the hold lifts\n",
-				s.named(run.WorkItemID, ""), run.WaitingOn, pausedAgo(s.ObservedAt, run.PausedSince))
-		} else {
-			fmt.Fprintf(&rendered, "  %s — waiting on unfinished work it depends on: %s, paused %s\n",
-				s.named(run.WorkItemID, ""), run.WaitingOn, pausedAgo(s.ObservedAt, run.PausedSince))
+		if run.ContinuationWaiting != "" {
+			fmt.Fprintf(&rendered, "    %s\n", run.ContinuationWaiting)
 		}
 		if run.NotContinued != "" {
 			fmt.Fprintf(&rendered, "    %s\n", run.NotContinued)
 		}
+		if run.Environments != "" {
+			fmt.Fprintf(&rendered, "    %s\n", run.Environments)
+		}
 	}
-	rendered.WriteString(remainder(further, "developer run"))
+	rendered.WriteString(remainder(further, "run"))
 	return rendered.String()
+}
+
+// waitingSaid is what a waiting run waits on: the read model's words, or, for
+// a run listed with none, that the reason is not recorded rather than a guess.
+func waitingSaid(run RunningRun) string {
+	if run.Waiting != "" {
+		return run.Waiting
+	}
+	if run.wait != nil {
+		return run.wait.says(nil)
+	}
+	return "no process is working on it, and its record does not say what it waits on"
 }
 
 // SayWaitingForGitHub is the banner for the runs waiting at their merge step for

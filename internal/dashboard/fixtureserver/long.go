@@ -149,12 +149,17 @@ func buildLong(dir string) (longSample, error) {
 	if sample.standing["epics"], err = loadMap(dir, longEpics); err != nil {
 		return sample, err
 	}
-	// The runs waiting for GitHub's checks are the busy sample's runs, paused.
+	// The runs waiting for GitHub's checks are the busy sample's runs, paused,
+	// each with the words the read model gives such a wait; the runs left
+	// running are all being worked on, so Running now and Waiting each draw
+	// a long list of their own.
 	if running, ok := sample.standing["running"].([]any); ok {
 		paused := make([]any, 0, len(running))
 		for _, run := range running {
+			delete(run.(map[string]any), "waiting")
 			copied := deepCopy(run).(map[string]any)
 			copied["waiting_for_ci"] = true
+			copied["waiting"] = "waiting on GitHub's checks (test) on commit 0123456789ab; since 2026-09-19 04:05 PDT"
 			paused = append(paused, copied)
 		}
 		sample.standing["paused_runs"] = paused

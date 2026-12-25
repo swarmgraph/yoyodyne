@@ -1226,28 +1226,46 @@ var standingWarningAgeSeconds = 5 * 60;
     return card;
   }
 
-  // waitCard is a run paused on GitHub's checks: it holds no developer slot
-  // and no developer is working on it, so it is drawn as a wait, with how long
-  // and on which commit, never as a developer run and never as a run with no
-  // process behind it, however old. Only a wait whose commit GitHub has
-  // already decided, and that nothing has taken up, is drawn as a problem.
+  // waitCard is a run in flight that no process is working on: it waits on
+  // GitHub's checks, other work, a hold, the shared remote, or nothing its
+  // record names, and the card says which in the read model's words (the
+  // run's waiting), with since when. Which runs wait is the read model's
+  // answer, never the page's. Only a wait whose commit GitHub has already
+  // decided, and that nothing has taken up, is drawn as a problem.
   function waitCard(run) {
-    var card = el("li", run.ci_decided ? "card card-wait card-wait-decided" : "card card-wait");
+    // A run with no process behind it keeps the no-process drawing it has
+    // always had, now in Waiting: it is the wait nobody planned.
+    var card = el("li", "card card-wait" + (run.ci_decided ? " card-wait-decided" : "") + (run.no_process ? " card-run-no-process" : ""));
     var head = el("div", "card-head");
-    head.appendChild(el("span", "card-kind", "waiting on GitHub"));
-    head.appendChild(el("span", "phase", "no developer working"));
+    head.appendChild(el("span", "card-kind", run.document_publication ? "document publication, waiting" : "developer run, waiting"));
+    head.appendChild(el("span", "phase", "not being worked on"));
     card.appendChild(head);
     var title = el("h3", "card-title");
-    title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
-    card.appendChild(title);
     var meta = el("p", "card-meta");
-    meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
+    if (run.document_publication && !run.work_item_id) {
+      title.textContent = run.publishes || "a document";
+    } else {
+      title.appendChild(itemOpener(run.work_item_id, itemName(run.work_item_id, run.title)));
+      meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
+      meta.appendChild(el("span", "sep", " · "));
+    }
+    card.appendChild(title);
+    meta.appendChild(el("span", "elapsed", duration(run.elapsed) + " since it started"));
     meta.appendChild(el("span", "sep", " · "));
-    meta.appendChild(el("span", "elapsed", "waited " + duration(run.ci_waited)));
+    meta.appendChild(el("span", run.unknown_cost ? "spend spend-unknown" : "spend", spendOf(run)));
     card.appendChild(meta);
-    card.appendChild(el("p", "card-meta", "Waiting on " + run.waiting_on + "."));
+    card.appendChild(el("p", "card-waits", sentence(run.waiting || "no process is working on it, and its record does not say what it waits on")));
     if (run.ci_decided) {
       card.appendChild(el("p", "problem", "GitHub has decided (" + run.ci_decided + "), and nothing has taken the run up yet; it is due to be continued ahead of new work."));
+    }
+    if (run.continuation_waiting) {
+      card.appendChild(el("p", "card-meta", sentence(run.continuation_waiting)));
+    }
+    if (run.not_continued) {
+      card.appendChild(el("p", "card-meta", sentence(run.not_continued)));
+    }
+    if (run.environments) {
+      card.appendChild(el("p", "problem", sentence(run.environments)));
     }
     card.appendChild(el("p", "card-id", run.run_id));
     return card;
@@ -1304,11 +1322,10 @@ var standingWarningAgeSeconds = 5 * 60;
       section("live", "error", standing.running_problem + "; " + standing.working_problem, whatToDoAboutTheStanding());
       return;
     }
-    var running = standing.running_problem ? [] : standing.running;
-    // A run waiting for the forge's checks holds no developer slot, but it is
-    // still the operator's to see, with the time it has waited: it is drawn
-    // as a wait of its own, after the runs and turns, never as a run.
-    var waitingForCI = (standing.running_problem ? [] : (standing.paused_runs || [])).filter(function (run) { return run.waiting_for_ci; });
+    // Only the runs a live process is working on are drawn here; a run the
+    // read model says waits (its waiting) is drawn in Waiting, below
+    // (renderPaused), so no run is in both.
+    var running = (standing.running_problem ? [] : standing.running).filter(function (run) { return !run.waiting; });
     var developers = running.filter(function (run) { return !run.document_publication; });
     var working = standing.working_problem ? [] : standing.working;
     // The developer slots with no run in them, each with what it prefers, so
@@ -1316,8 +1333,8 @@ var standingWarningAgeSeconds = 5 * 60;
     // slot with a run in it is said on that run's card.
     var idle = (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
     clear(document.getElementById("live-list"));
-    if (running.length === 0 && working.length === 0 && waitingForCI.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
-      section("live", "empty", "Nothing is running, and no conversation has a turn in flight.");
+    if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
+      section("live", "empty", "Nothing is being worked on, and no conversation has a turn in flight.");
       return;
     }
     listProblems("live-problems", [standing.running_problem, standing.working_problem]);
@@ -1325,15 +1342,15 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(cards);
     running.forEach(function (run) { cards.appendChild(runCard(run)); });
     working.forEach(function (turn) { cards.appendChild(turnCard(turn)); });
-    waitingForCI.forEach(function (run) { cards.appendChild(waitCard(run)); });
-    foldShownList("cards", "Runs and turns in flight (" + (running.length + working.length) + ")" +
-      (waitingForCI.length ? ", and " + count(waitingForCI.length, "run") + " waiting on GitHub" : ""));
-    // The running figure is the read model's: the developers out of the
-    // configured slots and the document publications beside them, so the page
-    // never counts a publication or a wait as a developer.
+    foldShownList("cards", "Runs and turns being worked on (" + (running.length + working.length) + ")");
+    // The slot figure is the read model's: the developer slots taken, what the
+    // developers in them are doing, and the document publications beside
+    // them, so the page never counts a publication or a wait as a developer.
+    // It counts slots, and a run waiting in a slot is in Waiting, so it is said
+    // as the slots rather than as what is running.
     var byItem = document.getElementById("live-list");
     if (!standing.running_problem && standing.running_says) {
-      byItem.appendChild(el("span", null, "Running: " + standing.running_says + ". "));
+      byItem.appendChild(el("span", null, "Developer slots: " + standing.running_says + ". "));
     }
     if (!standing.running_problem && developers.length > 0) {
       byItem.appendChild(el("span", null, "The developer runs by work item:"));
@@ -1368,7 +1385,7 @@ var standingWarningAgeSeconds = 5 * 60;
     // part of the failure.
     var quiet = [];
     if (!standing.running_problem && running.length === 0) {
-      quiet.push("no developer run is in flight");
+      quiet.push("no run is being worked on");
     }
     if (!standing.working_problem && working.length === 0) {
       quiet.push("no conversation has a turn in flight");
@@ -1377,6 +1394,33 @@ var standingWarningAgeSeconds = 5 * 60;
     note.textContent = quiet.length ? quiet.join(", and ") + "." : "";
     setHidden(note, quiet.length === 0);
     section("live", "ready");
+  }
+
+  // renderPaused is the Waiting section, directly under Running now: every run
+  // in flight that no process is working on — the runs on the running list the
+  // read model says wait, then the runs holding no developer slot — each with
+  // what it waits on. Together with Running now it draws every run in flight
+  // once.
+  function renderPaused() {
+    var standing = model.standing;
+    if (!standing) {
+      section("paused", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
+      return;
+    }
+    if (standing.running_problem) {
+      section("paused", "error", standing.running_problem, whatToDoAboutTheStanding());
+      return;
+    }
+    var waiting = (standing.running || []).filter(function (run) { return run.waiting; }).concat(standing.paused_runs || []);
+    if (waiting.length === 0) {
+      section("paused", "empty", "No run in flight is waiting on anything.");
+      return;
+    }
+    var cards = document.getElementById("paused-cards");
+    clear(cards);
+    waiting.forEach(function (run) { cards.appendChild(waitCard(run)); });
+    foldShownList("paused-cards", "Runs in flight not being worked on (" + waiting.length + ")");
+    section("paused", "ready");
   }
 
   // ---- where the work stands -----------------------------------------------
@@ -4225,6 +4269,7 @@ var standingWarningAgeSeconds = 5 * 60;
     renderEpics();
     renderSummary();
     renderLive();
+    renderPaused();
     renderPipeline();
     renderWaiting();
     renderFactory();
