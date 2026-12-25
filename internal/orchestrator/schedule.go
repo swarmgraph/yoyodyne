@@ -3723,8 +3723,7 @@ pulling:
 			}
 			return landingRead
 		}
-		stoppedRun := recordedStoppages(pull)
-		kept := keptChangeOf(ctx, pull, s.now, stoppedRun)
+		kept, stoppedRun := keptChange(ctx, pull, s.now)
 		outranked := func(task CarryOutTask) (outrankedCarryOut, bool) {
 			if task.Decision == DecisionContinueStall {
 				return outrankedCarryOut{}, false
@@ -7398,18 +7397,16 @@ func decidedRecovery(decision string) bool {
 // it cannot find, and a look that failed all answer no, which leaves the
 // decision where the order puts it rather than ahead of the queue on a change
 // nobody saw.
-func keptChange(ctx context.Context, pull Pull, now func() time.Time) func(CarryOutTask) bool {
-	return keptChangeOf(ctx, pull, now, recordedStoppages(pull))
-}
-
-// recordedStoppages looks a stopped run up by its identifier in the harness's
-// record of the work it stopped, read once, the first time it is asked, for
-// the pull that asks it. A pull with no such record, or one that could not be
-// read, knows no run.
-func recordedStoppages(pull Pull) func(runID string) (runstate.State, bool) {
+func keptChange(ctx context.Context, pull Pull, now func() time.Time) (func(CarryOutTask) bool, func(runID string) (runstate.State, bool)) {
 	var runs map[string]runstate.State
 	read := false
-	return func(runID string) (runstate.State, bool) {
+	// stopped looks a stopped run up by its identifier in the harness's record
+	// of the work it stopped, read once, the first time it is asked, for the
+	// pull that asks it. It is handed back beside the answer so a pull that asks
+	// other things of the same runs (the priority a stopped run recorded, in
+	// Scheduler.Schedule's precedence) reads them once. A pull with no such
+	// record, or one that could not be read, knows no run.
+	stopped := func(runID string) (runstate.State, bool) {
 		if pull.Stoppages == nil {
 			return runstate.State{}, false
 		}
@@ -7425,12 +7422,7 @@ func recordedStoppages(pull Pull) func(runID string) (runstate.State, bool) {
 		run, known := runs[runID]
 		return run, known
 	}
-}
-
-// keptChangeOf is keptChange reading the stopped runs through stopped, so a
-// pull that asks other things of the same runs reads them once.
-func keptChangeOf(ctx context.Context, pull Pull, now func() time.Time, stopped func(runID string) (runstate.State, bool)) func(CarryOutTask) bool {
-	return func(task CarryOutTask) bool {
+	kept := func(task CarryOutTask) bool {
 		switch task.Decision {
 		case DecisionContinueChecks, DecisionContinueStall, DecisionFinishMerge, DecisionResumeIntegration:
 			return true
@@ -7451,6 +7443,7 @@ func keptChangeOf(ctx context.Context, pull Pull, now func() time.Time, stopped 
 		}
 		return found.BranchThere || found.WorktreeThere
 	}
+	return kept, stopped
 }
 
 // keptForTheHoldReason is what a decided recovery of the hold's test run says
