@@ -231,7 +231,8 @@ type MergeQueueVerification struct {
 	Others []runstate.MergeQueueEntry
 	// UnreadableReview is why the entry is to be handed back because its
 	// reviewer answered maxMergeQueueUnreadableReviews times with no verdict that
-	// could be read, and empty otherwise. The driver hands it back
+	// could be read, or because the copy its reviewer would be shown is too large
+	// (mergeQueueOversizedReview), and empty otherwise. The driver hands it back
 	// (MergeQueuePromoter.HandBackUnreadableReview) and goes on to the next entry.
 	UnreadableReview string
 	// CheckoutRetries says each candidate checkout that failed outside the
@@ -307,6 +308,11 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 			outcome.UnreadableReview = unreadable.reason
 			return outcome, nil
 		}
+		var oversized mergeQueueOversizedReview
+		if errors.As(err, &oversized) {
+			outcome.UnreadableReview = oversized.reason
+			return outcome, nil
+		}
 		if err != nil || outcome.Verified || outcome.Refusal != "" {
 			return outcome, err
 		}
@@ -334,6 +340,13 @@ func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key
 	if generation.Paths != nil && len(generation.Paths.Refused) > 0 {
 		outcome.Refusal = generation.Gate(configured).Error()
 		return outcome, nil
+	}
+	// Whether the reviewer could be shown the candidate at all is asked before
+	// its checks are spent on it (candidateCopyTooLarge).
+	if generation.CheckRun == nil {
+		if err := w.candidateCopyTooLarge(ctx, key, entry, run, generation); err != nil {
+			return outcome, err
+		}
 	}
 	// A candidate whose forge checks stand in for the full check lands through
 	// a pull request, where nothing is checked ahead.
@@ -1497,6 +1510,116 @@ func (w MergeQueueWorker) review(ctx context.Context, lease *runstate.Lease, key
 	}
 }
 
+// candidateReviewRequest is what a candidate's reviewer is shown of it, apart
+// from everything that says how the review is made: every entry's work item and
+// the product intent, the invariants, the developer's account, the review that
+// approved the change, the candidate's change and its checks. It is the one
+// builder of that evidence, so the size check made before the candidate's
+// checks (candidateCopyTooLarge) measures the copy its reviewer is then shown.
+func (w MergeQueueWorker) candidateReviewRequest(ctx context.Context, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, generation runstate.MergeQueueGeneration) (review.Request, error) {
+	p := w.Pipeline
+	item, err := p.Tracker.Show(ctx, entry.WorkItemID)
+	if err != nil {
+		return review.Request{}, fmt.Errorf("read work item %s for the candidate's review: %w", entry.WorkItemID, err)
+	}
+	change, err := w.Candidates.CandidateChanges(ctx, generation.TargetBase, generation.Candidate, p.reviewDiffLimits())
+	if err != nil {
+		return review.Request{}, fmt.Errorf("describe generation %d's candidate: %w", generation.Number, err)
+	}
+	invariants, err := invariant.Store{RepositoryRoot: p.Repository, Directory: p.Config.Product.Invariants}.Load()
+	if err != nil {
+		return review.Request{}, fmt.Errorf("load architectural invariants: %w", err)
+	}
+	// A candidate of several entries is reviewed with every entry's work item
+	// (mergequeuecandidatereview.go); one of one entry has none listed here.
+	items, err := w.candidateItems(ctx, key, generation, item)
+	if err != nil {
+		return review.Request{}, err
+	}
+	reviewContext := candidateReviewContext(entry, generation, item.Title, item.Description, item.Design, item.AcceptanceCriteria)
+	itemTexts := []string{item.Title, item.Description, item.Design, item.AcceptanceCriteria}
+	if len(items) > 1 {
+		reviewContext, itemTexts = severalCandidateReviewContext(items, generation), candidateItemTexts(items)
+	}
+	selected := invariants.Select(append(itemTexts, change.Changes.Status, change.Changes.DiffStat)...)
+	// The message each item was started from follows every entry's context,
+	// after the invariants are chosen, so text from outside cannot change what
+	// else the reviewer is shown (mergequeuecandidatereview.go).
+	reviewContext += p.candidateIntakeMessages(item, items)
+	revision := reviewedRevision(ctx, w.Candidates, generation.TargetBase)
+	revision.CandidateDirectory = reviewedRevision(ctx, w.Candidates, generation.Candidate).ListDirectory
+	intentRevision, _, err := p.intentRevision(ctx, "")
+	if err != nil {
+		return review.Request{}, fmt.Errorf("assemble product intent for the candidate's review: %w", err)
+	}
+	intent, err := contextbundle.AssembleIntent(p.Repository, p.Config.Product.IntentRoot(p.Repository), p.Config.Product.Specifications, revision, intentRevision, p.Config.Intake.RulesPaths())
+	if err != nil {
+		return review.Request{}, fmt.Errorf("assemble product intent for the candidate's review: %w", err)
+	}
+	developerSummary, summaryContext := candidateDeveloperSummary(run)
+	return review.Request{
+		RunID: generation.EventStream(),
+		// What the reviewer is sent is kept with the run whose change this
+		// candidate carries, since the generation's stream is no run.
+		InvocationRunID:  entry.RunID,
+		InvocationCommit: generation.Candidate,
+		WorkItemID:       entry.WorkItemID,
+		Context:          reviewContext + intent,
+		CandidateEntries: reviewCandidateEntries(items),
+		Invariants:       selected.Text(),
+		// A queued publication of the architect's own invariant is reviewed as
+		// one here too, said from the run's record.
+		ArchitectInvariant: architectInvariant(run),
+		// What the run's record holds of the developer's account and of the
+		// review that approved it, or that it holds none
+		// (mergequeuesummaries.go).
+		DeveloperSummary:                 developerSummary,
+		DeveloperSummaryContext:          summaryContext,
+		EarlierDeveloperSummaries:        recordedEarlierSummaries(run),
+		EarlierDeveloperSummariesDropped: run.EarlierDeveloperSummariesDropped,
+		ApprovingReview:                  candidateApprovingReview(entry, run),
+		WorktreePath:                     generation.Checkout,
+		Changes:                          change.Changes,
+		Repository:                       reviewedRepository(ctx, w.Candidates, generation.Candidate, item, change.Changes),
+		Checks:                           candidateCheckResults(generation),
+		RedactValues:                     p.RedactValues,
+	}, nil
+}
+
+// mergeQueueOversizedReview is a candidate whose reviewer's copy would be too
+// large once its checks had run, found before they run. Nothing about the change
+// was judged and it charges the run no repair: the entry is handed back with the
+// sizes, its change kept for the development manager, and the queue goes on to
+// the next entry (MergeQueuePromoter.HandBackUnreadableReview, which hands back
+// any entry its review could not be made for).
+type mergeQueueOversizedReview struct{ reason string }
+
+func (e mergeQueueOversizedReview) Error() string { return e.reason }
+
+// candidateCopyTooLarge measures the copy a candidate's reviewer would be shown,
+// by the code that builds it for the review, before the candidate's checks are
+// spent on it. A candidate whose review stands on the approval of its identical
+// head is reviewed by nobody, and is not measured.
+func (w MergeQueueWorker) candidateCopyTooLarge(ctx context.Context, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, generation runstate.MergeQueueGeneration) error {
+	if generation.Review != nil {
+		return nil
+	}
+	if _, identical, err := w.identicalToApproved(ctx, entry, run, generation); err != nil || identical {
+		return err
+	}
+	request, err := w.candidateReviewRequest(ctx, key, entry, run, generation)
+	if err != nil {
+		return err
+	}
+	reviewer, _ := w.Pipeline.reviewerForChange(isDocumentReview(run))
+	size := measureCopy(reviewer, request)
+	if !size.TooLarge() {
+		return nil
+	}
+	return mergeQueueOversizedReview{reason: fmt.Sprintf("generation %d's candidate is too large for its reviewer: %s; the largest parts that do not come from the change: %s; nothing was checked or reviewed, and the queue hands the entry back",
+		generation.Number, size.Describe(), size.Largest(maxReviewCopyPartsNamed))}
+}
+
 // maxMergeQueueUnreadableReviews is how many replies to one candidate's review
 // may come back with no verdict that can be read before the entry is handed
 // back: the first, and the one further review that is told what was wrong
@@ -1625,43 +1748,9 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if err != nil {
 		return generation, false, err
 	}
-	item, err := p.Tracker.Show(ctx, entry.WorkItemID)
-	if err != nil {
-		return generation, false, fmt.Errorf("read work item %s for the candidate's review: %w", entry.WorkItemID, err)
-	}
-	change, err := w.Candidates.CandidateChanges(ctx, generation.TargetBase, generation.Candidate, p.reviewDiffLimits())
-	if err != nil {
-		return generation, false, fmt.Errorf("describe generation %d's candidate: %w", generation.Number, err)
-	}
-	invariants, err := invariant.Store{RepositoryRoot: p.Repository, Directory: p.Config.Product.Invariants}.Load()
-	if err != nil {
-		return generation, false, fmt.Errorf("load architectural invariants: %w", err)
-	}
-	// A candidate of several entries is reviewed with every entry's work item
-	// (mergequeuecandidatereview.go); one of one entry has none listed here.
-	items, err := w.candidateItems(ctx, key, generation, item)
+	request, err := w.candidateReviewRequest(ctx, key, entry, run, generation)
 	if err != nil {
 		return generation, false, err
-	}
-	reviewContext := candidateReviewContext(entry, generation, item.Title, item.Description, item.Design, item.AcceptanceCriteria)
-	itemTexts := []string{item.Title, item.Description, item.Design, item.AcceptanceCriteria}
-	if len(items) > 1 {
-		reviewContext, itemTexts = severalCandidateReviewContext(items, generation), candidateItemTexts(items)
-	}
-	selected := invariants.Select(append(itemTexts, change.Changes.Status, change.Changes.DiffStat)...)
-	// The message each item was started from follows every entry's context,
-	// after the invariants are chosen, so text from outside cannot change what
-	// else the reviewer is shown (mergequeuecandidatereview.go).
-	reviewContext += p.candidateIntakeMessages(item, items)
-	revision := reviewedRevision(ctx, w.Candidates, generation.TargetBase)
-	revision.CandidateDirectory = reviewedRevision(ctx, w.Candidates, generation.Candidate).ListDirectory
-	intentRevision, _, err := p.intentRevision(ctx, "")
-	if err != nil {
-		return generation, false, fmt.Errorf("assemble product intent for the candidate's review: %w", err)
-	}
-	intent, err := contextbundle.AssembleIntent(p.Repository, p.Config.Product.IntentRoot(p.Repository), p.Config.Product.Specifications, revision, intentRevision, p.Config.Intake.RulesPaths())
-	if err != nil {
-		return generation, false, fmt.Errorf("assemble product intent for the candidate's review: %w", err)
 	}
 
 	conflict, conflictHandback, err := w.candidateSpendsForConflict(key, entry, run, generation)
@@ -1686,7 +1775,6 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if err != nil {
 		return generation, false, fmt.Errorf("share what generation %d's review costs among its entries: %w", generation.Number, err)
 	}
-	developerSummary, summaryContext := candidateDeveloperSummary(run)
 	account := p.accountFor(run.AccountAlias)
 	// The model is chosen by kind of change, documents or code
 	// (reviewermodel.go).
@@ -1706,52 +1794,24 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if reask != nil && reask.Backend == "" && !routed {
 		reask.Backend, reask.AccountAlias = reviewBackend, account.Alias
 	}
-	request := review.Request{
-		RunID: generation.EventStream(),
-		// What the reviewer is sent is kept with the run whose change this
-		// candidate carries, since the generation's stream is no run.
-		InvocationRunID:  entry.RunID,
-		InvocationCommit: generation.Candidate,
-		WorkItemID:       entry.WorkItemID,
-		Context:          reviewContext + intent,
-		CandidateEntries: reviewCandidateEntries(items),
-		Invariants:       selected.Text(),
-		// A queued publication of the architect's own invariant is reviewed as
-		// one here too, said from the run's record.
-		ArchitectInvariant: architectInvariant(run),
-		// What the run's record holds of the developer's account and of the
-		// review that approved it, or that it holds none
-		// (mergequeuesummaries.go).
-		DeveloperSummary:                 developerSummary,
-		DeveloperSummaryContext:          summaryContext,
-		EarlierDeveloperSummaries:        recordedEarlierSummaries(run),
-		EarlierDeveloperSummariesDropped: run.EarlierDeveloperSummariesDropped,
-		ApprovingReview:                  candidateApprovingReview(entry, run),
-		WorktreePath:                     generation.Checkout,
-		Changes:                          change.Changes,
-		Repository:                       reviewedRepository(ctx, w.Candidates, generation.Candidate, item, change.Changes),
-		Checks:                           candidateCheckResults(generation),
-		RedactValues:                     p.RedactValues,
-		LastSequence:                     generation.LastSequence,
-		EventSink:                        w.Events,
-		Spend: spend.Attribution{
-			ProductID:      p.Config.Product.ID,
-			Agent:          p.agentNameForRole(domain.RoleReviewer),
-			Phase:          runstate.SpendPhaseReview,
-			AccountAlias:   billingAlias,
-			ConfigRevision: run.ConfigRevision,
-			Backend:        reviewBackend,
-			RunID:          entry.RunID,
-			WorkItemID:     entry.WorkItemID,
-			Shares:         shares,
-			Billing:        p.Config.AccountBilling(billingAlias),
+	request.LastSequence = generation.LastSequence
+	request.EventSink = w.Events
+	request.Spend = spend.Attribution{
+		ProductID:      p.Config.Product.ID,
+		Agent:          p.agentNameForRole(domain.RoleReviewer),
+		Phase:          runstate.SpendPhaseReview,
+		AccountAlias:   billingAlias,
+		ConfigRevision: run.ConfigRevision,
+		Backend:        reviewBackend,
+		RunID:          entry.RunID,
+		WorkItemID:     entry.WorkItemID,
+		Shares:         shares,
+		Billing:        p.Config.AccountBilling(billingAlias),
 
-			Conflict:         conflict,
-			ConflictHandback: conflictHandback,
-		},
-		AccountAlias:     account.Alias,
-		AccountConfigDir: account.Directory,
+		Conflict:         conflict,
+		ConflictHandback: conflictHandback,
 	}
+	request.AccountAlias, request.AccountConfigDir = account.Alias, account.Directory
 	// The shadow review, where the trial is on, starts beside the counting one
 	// and is settled before anything is read from the generation again, since
 	// both write their launches onto it (mergequeueshadow.go).

@@ -300,7 +300,14 @@ failing check's log (`lateCIFailureSays`). A refused push ends in
 `verify`. A `reviewBoundRefusal` (in `reviewbound.go`) goes back to the
 developer once through `repair` with `reviewBoundRepairPrompt`; a second one on
 the same run, or one that finds the budget spent, ends the run through
-`blockOnReviewBound`. A
+`blockOnReviewBound`. The size check (`gateReviewBound`) also measures the
+reviewer's whole copy, built by `reviewRequest` and measured by
+`review.Reviewer.MeasureCopy` (`measureReviewCopy`); a copy too large because of
+what does not come from the change is a `reviewCopyOutsideChange`, which ends
+the run at once through `blockOnReviewCopy` with no repair spent. The merge
+queue measures a candidate the same way before its checks
+(`candidateCopyTooLarge`, over `candidateReviewRequest`, in
+`mergequeueworker.go`) and hands one too large back. A
 `pathRefusal`, `missingVerification` (in `selfcheck.go`) or `checkFailure` goes
 back to the developer through `repair` with the matching prompt; any other
 `verify` error ends the run. When `verify` passes,
@@ -325,7 +332,8 @@ automatic integration (`automatic()` false) there is no loop: `verifyCandidate`
 once, then `finish`.
 
 ### What does the reviewer receive, and where is the verdict recorded?
-`attemptReview` builds the `review.Request`: diff from
+`attemptReview` builds the `review.Request`, its evidence through
+`reviewRequest`, which the size check builds it with too: diff from
 `Worktrees.UnifiedChanges`, context from `reviewedContext`, invariants from
 `reviewedInvariants`, the developer's summary from
 `developerSummaryForReview`, the MCP calls the developer asked for from

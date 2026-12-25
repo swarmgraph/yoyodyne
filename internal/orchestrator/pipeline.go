@@ -4434,6 +4434,14 @@ func (a *activeRun) repairLoop(ctx context.Context) error {
 			// made to fit. A second refusal on the same run, or one that finds the
 			// budget spent, ends the run where it was measured and goes to the
 			// development manager with the sizes (docs/decisions/review-size-limits.md).
+			// A copy too large because of what does not come from the change is not
+			// one a smaller change fixes, so it goes to the development manager at
+			// once and spends no repair attempt.
+			var outsideChange reviewCopyOutsideChange
+			if errors.As(err, &outsideChange) {
+				a.observeCheckEnded(ctx, err, budgetSpent)
+				return a.blockOnReviewCopy(outsideChange)
+			}
 			var overBound reviewBoundRefusal
 			if errors.As(err, &overBound) {
 				if a.state.ReviewBoundReturned || a.state.RepairAttempts >= limit {
@@ -11062,94 +11070,22 @@ func (a *activeRun) reviewedContext(ctx context.Context, baseCommit string) (str
 	return bundle.Text + p.intakeMessageEvidence(a.item) + a.dependencyEvidence(ctx), nil
 }
 
-// refusedReviewForServerOverload reports a review the provider's own servers
-// could not serve, on the same rule: a review that still produced a verdict is
-// evidence rather than a refusal.
-func refusedReviewForServerOverload(overload *backend.ServerOverload, err error) (backend.ServerOverload, bool) {
-	if overload == nil || err == nil {
-		return backend.ServerOverload{}, false
-	}
-	return *overload, true
-}
-
-// attemptReview runs the configured independent reviewer once and records
-// exactly what it decided, including when it fails or answers with something the
-// verdict contract rejects. Every recorded outcome is written into the run state
-// before the caller acts on it, so a stopped run still explains why it stopped.
-func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (review.Decision, providerEvidence, error) {
+// reviewRequest is what the reviewer is shown of this run's change, apart from
+// the repository evidence and everything that says how the review is made: the
+// item, the invariants, the developer's account, the change and the checks. It
+// is the one builder of that evidence, so the size check in front of the checks
+// measures the copy the reviewer is then shown (reviewbound.go).
+func (a *activeRun) reviewRequest(ctx context.Context, changes gitworktree.ChangeDiff) (review.Request, error) {
 	p := a.pipeline
-	a.state.Phase = runstate.PhaseReviewing
-	// Nothing an earlier attempt was told carries into this one. Clearing the
-	// evidence before the reviewer runs is what makes a recorded verdict always
-	// belong to the change that is about to be judged, so an earlier approval
-	// can never authorize a later attempt.
-	a.clearReviewEvidence()
-	// Whatever stopped a previous invocation is spent once this one starts: a
-	// stop left behind would make a running review look continuable to the next
-	// process that adopts the run.
-	a.state.ProviderStop = ""
-	a.state.UpdatedAt = p.clock().Now()
-	if err := p.Store.Save(a.state); err != nil {
-		return "", providerEvidence{}, fmt.Errorf("save reviewing run state: %w", err)
-	}
-	changes, err := p.Worktrees.UnifiedChanges(ctx, a.worktree, p.reviewDiffLimits())
-	if err != nil {
-		return "", providerEvidence{}, fmt.Errorf("assemble reviewed change: %w", err)
-	}
-	// What the reviewer is about to be shown is recorded before it is shown,
-	// beside the verdict it will produce: the base the change is measured
-	// against and the tip it was read at. A review that fails past this point
-	// still says what it was judging.
-	a.state.ReviewBaseCommit = changes.BaseCommit
-	a.state.ReviewHeadCommit = changes.HeadCommit
-	a.outcome.ReviewBaseCommit = changes.BaseCommit
-	a.outcome.ReviewHeadCommit = changes.HeadCommit
 	reviewedContext, err := a.reviewedContext(ctx, changes.BaseCommit)
 	if err != nil {
-		return "", providerEvidence{}, err
+		return review.Request{}, err
 	}
 	developerSummary, summaryContext, err := a.developerSummaryForReview(ctx)
 	if err != nil {
-		return "", providerEvidence{}, err
+		return review.Request{}, err
 	}
-	account := a.account()
-	attribution := a.spendAttribution(domain.RoleReviewer, runstate.SpendPhaseReview)
-	// The model is chosen by kind of change, documents or code
-	// (reviewermodel.go).
-	reviewer, configured := p.reviewerForChange(isDocumentReview(a.state))
-	var launchGate *execution.LaunchGate
-	// A review of a project that enables reviewer fallback is made on the
-	// reviewer's own endpoint, under that endpoint's account, as one recorded
-	// operation on this candidate (reviewerrouting.go).
-	a.reviewRoute = nil
-	route, err := a.beginReviewOperation(ctx, changes.HeadCommit)
-	if err != nil {
-		return "", providerEvidence{}, err
-	}
-	if route != nil {
-		if err := a.prepareReviewAttempt(ctx, route); err != nil {
-			return "", providerEvidence{}, err
-		}
-		a.reviewRoute = route
-		reviewer, configured, launchGate = route.reviewer, requestedModel(route.endpoint), route.gate
-		account = p.accountFor(route.endpoint.AccountAlias)
-		attribution.AccountAlias, attribution.Backend = route.endpoint.AccountAlias, route.endpoint.Provider
-		attribution.Billing = p.Config.AccountBilling(route.endpoint.AccountAlias)
-		reask = a.reviewReask(reask, route)
-	} else if reask != nil && a.state.AuthoredBy(reask.SessionID) {
-		// A session that wrote any of the change is never the reviewer's to resume.
-		changed := *reask
-		changed.SessionID = ""
-		reask = &changed
-	}
-	// A change landing in the companion intent repository is reviewed beside the
-	// project's code, which it is about and which that repository does not hold.
-	var projectCode review.RepositoryEvidence
-	var projectCodeCommit string
-	if a.landsInIntentRepository() {
-		projectCode, projectCodeCommit = a.projectCodeFor(ctx)
-	}
-	request := review.Request{
+	return review.Request{
 		RunID:      a.state.RunID,
 		WorkItemID: a.state.WorkItemID,
 		// The item as the developer was given it, with every file it references
@@ -11193,9 +11129,6 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 		EarlierDeveloperSummariesDropped: a.state.EarlierDeveloperSummariesDropped,
 		WorktreePath:                     a.worktree.Path,
 		Changes:                          changes,
-		Repository:                       reviewedRepository(ctx, p.Worktrees, changes.HeadCommit, a.item, changes),
-		ProjectCode:                      projectCode,
-		ProjectCodeCommit:                projectCodeCommit,
 		Checks:                           a.outcome.Checks,
 		// Where this process ran none of the checks, the run's record of those
 		// that passed over this change before review (reviewedchecks.go).
@@ -11207,25 +11140,111 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 		// What the item's done-conditions quote, so every line of a check's
 		// output carrying one reaches the reviewer beside the check's result.
 		CheckPatterns: review.CriterionPatterns(a.item.Description, a.item.AcceptanceCriteria),
-		// On the second asking, the reviewer's own session and what was wrong
-		// with the reply it gave there.
-		Reask:        reask,
-		RedactValues: p.RedactValues,
-		LastSequence: a.state.LastSequence,
-		EventSink:    a.sink,
-		// What the reviewer's invocation spends is this run's spend, charged to
-		// the review rather than to the change: an item that was reviewed four
-		// times is where that distinction is the whole answer.
-		Spend: attribution,
-		// The review is made under the account the run is affined to, so what one
-		// piece of work cost is what one subscription was spent.
-		AccountAlias:     account.Alias,
-		AccountConfigDir: account.Directory,
-		LaunchGate:       launchGate,
-		// Asked last, with the account the reviewer's route finally chose: a
-		// route onto an account budgeted at zero starts no review.
-		AskBudget: p.Config.AskBudget(),
+		RedactValues:  p.RedactValues,
+	}, nil
+}
+
+// refusedReviewForServerOverload reports a review the provider's own servers
+// could not serve, on the same rule: a review that still produced a verdict is
+// evidence rather than a refusal.
+func refusedReviewForServerOverload(overload *backend.ServerOverload, err error) (backend.ServerOverload, bool) {
+	if overload == nil || err == nil {
+		return backend.ServerOverload{}, false
 	}
+	return *overload, true
+}
+
+// attemptReview runs the configured independent reviewer once and records
+// exactly what it decided, including when it fails or answers with something the
+// verdict contract rejects. Every recorded outcome is written into the run state
+// before the caller acts on it, so a stopped run still explains why it stopped.
+func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (review.Decision, providerEvidence, error) {
+	p := a.pipeline
+	a.state.Phase = runstate.PhaseReviewing
+	// Nothing an earlier attempt was told carries into this one. Clearing the
+	// evidence before the reviewer runs is what makes a recorded verdict always
+	// belong to the change that is about to be judged, so an earlier approval
+	// can never authorize a later attempt.
+	a.clearReviewEvidence()
+	// Whatever stopped a previous invocation is spent once this one starts: a
+	// stop left behind would make a running review look continuable to the next
+	// process that adopts the run.
+	a.state.ProviderStop = ""
+	a.state.UpdatedAt = p.clock().Now()
+	if err := p.Store.Save(a.state); err != nil {
+		return "", providerEvidence{}, fmt.Errorf("save reviewing run state: %w", err)
+	}
+	changes, err := p.Worktrees.UnifiedChanges(ctx, a.worktree, p.reviewDiffLimits())
+	if err != nil {
+		return "", providerEvidence{}, fmt.Errorf("assemble reviewed change: %w", err)
+	}
+	// What the reviewer is about to be shown is recorded before it is shown,
+	// beside the verdict it will produce: the base the change is measured
+	// against and the tip it was read at. A review that fails past this point
+	// still says what it was judging.
+	a.state.ReviewBaseCommit = changes.BaseCommit
+	a.state.ReviewHeadCommit = changes.HeadCommit
+	a.outcome.ReviewBaseCommit = changes.BaseCommit
+	a.outcome.ReviewHeadCommit = changes.HeadCommit
+	request, err := a.reviewRequest(ctx, changes)
+	if err != nil {
+		return "", providerEvidence{}, err
+	}
+	account := a.account()
+	attribution := a.spendAttribution(domain.RoleReviewer, runstate.SpendPhaseReview)
+	// The model is chosen by kind of change, documents or code
+	// (reviewermodel.go).
+	reviewer, configured := p.reviewerForChange(isDocumentReview(a.state))
+	var launchGate *execution.LaunchGate
+	// A review of a project that enables reviewer fallback is made on the
+	// reviewer's own endpoint, under that endpoint's account, as one recorded
+	// operation on this candidate (reviewerrouting.go).
+	a.reviewRoute = nil
+	route, err := a.beginReviewOperation(ctx, changes.HeadCommit)
+	if err != nil {
+		return "", providerEvidence{}, err
+	}
+	if route != nil {
+		if err := a.prepareReviewAttempt(ctx, route); err != nil {
+			return "", providerEvidence{}, err
+		}
+		a.reviewRoute = route
+		reviewer, configured, launchGate = route.reviewer, requestedModel(route.endpoint), route.gate
+		account = p.accountFor(route.endpoint.AccountAlias)
+		attribution.AccountAlias, attribution.Backend = route.endpoint.AccountAlias, route.endpoint.Provider
+		attribution.Billing = p.Config.AccountBilling(route.endpoint.AccountAlias)
+		reask = a.reviewReask(reask, route)
+	} else if reask != nil && a.state.AuthoredBy(reask.SessionID) {
+		// A session that wrote any of the change is never the reviewer's to resume.
+		changed := *reask
+		changed.SessionID = ""
+		reask = &changed
+	}
+	// A change landing in the companion intent repository is reviewed beside the
+	// project's code, which it is about and which that repository does not hold.
+	var projectCode review.RepositoryEvidence
+	var projectCodeCommit string
+	if a.landsInIntentRepository() {
+		projectCode, projectCodeCommit = a.projectCodeFor(ctx)
+	}
+	request.Repository = reviewedRepository(ctx, p.Worktrees, changes.HeadCommit, a.item, changes)
+	request.ProjectCode, request.ProjectCodeCommit = projectCode, projectCodeCommit
+	// On the second asking, the reviewer's own session and what was wrong
+	// with the reply it gave there.
+	request.Reask = reask
+	request.LastSequence = a.state.LastSequence
+	request.EventSink = a.sink
+	// What the reviewer's invocation spends is this run's spend, charged to
+	// the review rather than to the change: an item that was reviewed four
+	// times is where that distinction is the whole answer.
+	request.Spend = attribution
+	// The review is made under the account the run is affined to, so what one
+	// piece of work cost is what one subscription was spent.
+	request.AccountAlias, request.AccountConfigDir = account.Alias, account.Directory
+	request.LaunchGate = launchGate
+	// Asked last, with the account the reviewer's route finally chose: a
+	// route onto an account budgeted at zero starts no review.
+	request.AskBudget = p.Config.AskBudget()
 	result, reviewErr := reviewer.Review(ctx, request)
 	if result.LastSequence > a.state.LastSequence {
 		a.state.LastSequence = result.LastSequence

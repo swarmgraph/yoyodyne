@@ -41,7 +41,7 @@ The reviewer is handed, apart from its fixed instructions and any persona the pr
 - what the developer claimed the change does, what it recorded having run, and the accounts its attempts ended on, all marked as the developer's own word;
 - where they apply: forge check results the harness read, tests that failed only outside the change and passed when run again, environment results, the calls the developer made to outside tools (marked as outside data nobody checked), and, for a queue candidate, the review that first approved it.
 
-The whole input is held to a fixed limit kept beside the project's own patch limits; a review that would exceed it stops the run rather than being cut silently.
+The whole input is held to a fixed limit, 768 KiB, kept beside the project's own patch limits. Before any check runs, the size check builds the copy with the reviewer's own code and compares it with that limit less 64 KiB kept for the check results, which are then held to those 64 KiB, cutting quoted output oldest check first; the status listing, the diff stat and the list of new files are held to 32 KiB together. A review that would still exceed the limit stops the run rather than being cut silently.
 
 The verdict is one of three decisions. Approve lands the change and says whether it approves the implementation, which closes the item, or evidence worth keeping, which lands and closes nothing. Repair sends the change back with at least one finding. Escalate says no change could meet the item as it stands, and sends the item to the development manager. Each finding has a severity (blocker, major or minor), a message, optionally a place in the change, and optionally the mark that it lies outside what this change owes.
 

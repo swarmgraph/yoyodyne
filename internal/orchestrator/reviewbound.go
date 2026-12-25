@@ -3,9 +3,11 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/review"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -28,60 +30,171 @@ func (p Pipeline) reviewDiffLimits() gitworktree.DiffLimits {
 }
 
 // gateReviewBound measures the change the way the reviewer's copy of it is
-// rendered, before any check is run on it, and refuses one whose source or test
-// files that copy would keep out.
+// rendered, before any check is run on it, and refuses one the reviewer could
+// not be shown.
 //
-// Such a change cannot be approved: a source or test file the patch does not
-// show refuses an approval whatever the reviewer thinks of the rest, and the
-// bound is the project's, not the run's, so no review round changes it; only a
-// smaller change does, which is why the first refusal goes back to the
-// developer once (repairLoop). The bound is measured here, not found after the
-// checks have passed and a review round has been spent on a change that could
-// not land. Measuring it costs one rendering of the
-// diff, which is the reading the protected-path gate in front of it already
-// makes of the same worktree.
+// It refuses two things. A change whose source or test files the copy would
+// keep out cannot be approved: a source or test file the patch does not show
+// refuses an approval whatever the reviewer thinks of the rest. And a copy that
+// would pass the whole limit once its checks had run cannot be sent at all: the
+// copy is built by the code that builds it for the reviewer (reviewRequest,
+// review.Reviewer.MeasureCopy) and compared with the whole limit less the part
+// kept for check results, which are held to that part once they exist. So no
+// run passes this and its checks and is then stopped before review for the size
+// of its copy (docs/decisions/review-size-limits.md, decision 4).
 //
-// It is asked of every run whose checks a review follows, which is every run
-// that is not a document publication, whichever integration policy it runs
-// under.
+// The bound is the project's, not the run's, so no review round changes it;
+// only a smaller change does, which is why the first refusal goes back to the
+// developer once (repairLoop). A copy too large because of what does not come
+// from the change — the item, its intent, the invariants — is not one a smaller
+// change fixes, and goes to the development manager instead
+// (reviewCopyOutsideChange).
+//
+// It is asked of every run whose checks a review follows, whichever integration
+// policy it runs under. A run that publishes a document is held only to the
+// whole copy, and a copy too large for it fails the run, which goes back to the
+// document's owner as any document run that did not land does.
 //
 // A change whose only omissions are test data proceeds as it always has: the
 // rules allow an approval over omitted fixtures that are listed whole, and the
 // review decides that.
 func (a *activeRun) gateReviewBound(ctx context.Context) error {
 	p := a.pipeline
-	if a.state.Document != nil {
-		return nil
-	}
 	changes, err := p.Worktrees.UnifiedChanges(ctx, a.worktree, p.reviewDiffLimits())
 	if err != nil {
 		return fmt.Errorf("measure the change against the review bound: %w", err)
 	}
-	over := changes.OverReviewBound()
-	if len(over) == 0 {
+	if a.state.Document == nil {
+		if over := changes.OverReviewBound(); len(over) > 0 {
+			// Nothing was checked, so the run never left developing: the phase the
+			// gate set on its way in is put back before anything records it.
+			a.state.Phase = runstate.PhaseDeveloping
+			return reviewBoundRefusal{over: over}
+		}
+	}
+	copySize, err := a.measureReviewCopy(ctx, changes)
+	if err != nil {
+		return err
+	}
+	if !copySize.TooLarge() {
 		// The change fits the reviewer's copy now, so a refusal an earlier attempt
 		// was handed no longer describes it.
 		a.state.ReviewBoundRefusal = nil
 		return nil
 	}
-	// Nothing was checked, so the run never left developing: the phase the gate
-	// set on its way in is put back before anything records it.
+	if a.state.Document != nil {
+		return stoppedBy(runstate.StopReviewBound, fmt.Errorf("the document is too large for the reviewer's copy: %s; the largest parts that do not come from the change: %s; nothing was checked or reviewed", copySize.Describe(), copySize.Largest(maxReviewCopyPartsNamed)))
+	}
 	a.state.Phase = runstate.PhaseDeveloping
-	return reviewBoundRefusal{over: over}
+	if copySize.OutsideChangeTooLarge(p.reviewDiffLimits().WithDefaults().MaxTotalBytes) {
+		return reviewCopyOutsideChange{size: copySize, diffLimit: p.reviewDiffLimits().WithDefaults().MaxTotalBytes}
+	}
+	return reviewBoundRefusal{copy: &copySize, largest: largestChangedFiles(changes, maxReviewCopyPartsNamed)}
 }
 
-// reviewBoundRefusal is a change the review bound would keep source or test
-// files of out of the reviewer's copy. It is its own error type because it is
-// repair input only once: the first refusal on a run goes back to the developer,
-// who can often make the change fit — a generated file left out, a fixture
-// recorded as test data, a smaller edit — and every later one goes to the
-// development manager, because splitting the work is a decision about the item
-// rather than an edit to the change (docs/decisions/review-size-limits.md).
+// maxReviewCopyPartsNamed is how many parts of a copy, or files of a change, a
+// refusal of the whole copy names with their sizes.
+const maxReviewCopyPartsNamed = 5
+
+// measureReviewCopy measures the copy the run's reviewer would be shown of
+// changes, as the size check counts it.
+func (a *activeRun) measureReviewCopy(ctx context.Context, changes gitworktree.ChangeDiff) (review.CopySize, error) {
+	request, err := a.reviewRequest(ctx, changes)
+	if err != nil {
+		return review.CopySize{}, fmt.Errorf("build the reviewer's copy to measure it: %w", err)
+	}
+	reviewer, _ := a.pipeline.reviewerForChange(isDocumentReview(a.state))
+	return measureCopy(reviewer, request), nil
+}
+
+// copyMeasuringReviewer is a reviewer that can measure the copy it would be
+// shown, persona included, as review.Reviewer does.
+type copyMeasuringReviewer interface {
+	MeasureCopy(request review.Request) review.CopySize
+}
+
+// measureCopy measures request's copy with reviewer's own measure, or with the
+// reviewer's code and no persona where reviewer is a stand-in that has none.
+func measureCopy(reviewer ChangeReviewer, request review.Request) review.CopySize {
+	if measuring, ok := reviewer.(copyMeasuringReviewer); ok {
+		return measuring.MeasureCopy(request)
+	}
+	return review.Reviewer{}.MeasureCopy(request)
+}
+
+// largestChangedFiles names the largest files of a change by their size at the
+// tip, at most limit of them.
+func largestChangedFiles(changes gitworktree.ChangeDiff, limit int) []string {
+	files := append([]gitworktree.ChangedFile(nil), changes.Files...)
+	sort.SliceStable(files, func(i, j int) bool { return files[i].Bytes > files[j].Bytes })
+	if len(files) > limit {
+		files = files[:limit]
+	}
+	named := make([]string, 0, len(files))
+	for _, file := range files {
+		named = append(named, fmt.Sprintf("%s, %d bytes", file.Path, file.Bytes))
+	}
+	return named
+}
+
+// reviewCopyOutsideChange is a copy too large for the reviewer because of what
+// does not come from the change: with the part kept for check results, those
+// parts leave less than the project's diff limit of the whole. The developer
+// cannot shorten the item, its intent or the invariants, so it is not handed
+// back: the run stops for the development manager, naming the largest of those
+// parts, and spends no repair attempt.
+type reviewCopyOutsideChange struct {
+	size      review.CopySize
+	diffLimit int
+}
+
+func (e reviewCopyOutsideChange) Error() string {
+	return fmt.Sprintf("the reviewer's copy is too large because of what does not come from the change: %s, and the %d bytes that do not come from the change, with the %d bytes kept for check results, leave less than the project's %d-byte diff limit of the %d-byte whole; the largest of those parts: %s; nothing was checked or reviewed, and no smaller change would make it fit",
+		e.size.Describe(), e.size.OutsideChange(), review.PostCheckReserveBytes, e.diffLimit, review.MaxReviewInputBytes, e.size.Largest(maxReviewCopyPartsNamed))
+}
+
+// blockOnReviewCopy ends a run whose copy is too large because of what does
+// not come from the change. No repair attempt is spent and nothing is checked;
+// the item is blocked with the largest parts and their sizes, which the
+// development manager's list carries, and the branch and worktree are kept.
+func (a *activeRun) blockOnReviewCopy(refused reviewCopyOutsideChange) error {
+	notes := strings.Join([]string{
+		"Yoyodyne stopped this item before checking or reviewing it: what the reviewer would be shown is too large, and the change is not what makes it so.",
+		refused.Error() + ".",
+		"No repair attempt was spent, because the developer cannot shorten the item, its intent or the architectural invariants.",
+		"Run: " + a.outcome.RunID,
+		"Branch: " + a.outcome.Branch,
+		"Worktree: " + a.outcome.WorktreePath,
+		"The branch and worktree are preserved. The item, or what it names, needs making smaller before it can be reviewed.",
+	}, "\n")
+	if err := a.block(notes); err != nil {
+		return stoppedBy(runstate.StopReviewBound, withFailedRecord(refused, fmt.Errorf("record the size of the reviewer's copy as a blocker: %w", err)))
+	}
+	return stoppedBy(runstate.StopReviewBound, refused)
+}
+
+// reviewBoundRefusal is a change the reviewer could not be shown: the review
+// bound would keep source or test files of it out of the reviewer's copy, or
+// the whole copy, with the change as its cause, would be too large. It is its
+// own error type because it is repair input only once: the first refusal on a
+// run goes back to the developer, who can often make the change fit — a
+// generated file left out, a fixture recorded as test data, a smaller edit —
+// and every later one goes to the development manager, because splitting the
+// work is a decision about the item rather than an edit to the change
+// (docs/decisions/review-size-limits.md).
 type reviewBoundRefusal struct {
 	over []gitworktree.OmittedFile
+	// copy is set where the whole copy is what is too large, with the largest
+	// files of the change.
+	copy    *review.CopySize
+	largest []string
 }
 
 func (e reviewBoundRefusal) Error() string {
+	if e.copy != nil {
+		return fmt.Sprintf("the change is too large for the reviewer's copy: %s; the largest files in the change: %s; nothing was checked or reviewed",
+			e.copy.Describe(), strings.Join(e.largest, "; "))
+	}
 	return fmt.Sprintf("the change is too large for the reviewer's copy: %s kept out by the review bound, so it could not be approved; nothing was checked or reviewed",
 		describeOverBound(e.over))
 }
@@ -176,6 +289,12 @@ func recordedReviewBoundRefusal(refused reviewBoundRefusal) runstate.ReviewBound
 		named = named[:maxReviewBoundFilesNamed]
 	}
 	recorded := runstate.ReviewBoundRefusal{Files: make([]string, 0, len(named)), Omitted: len(refused.over) - len(named)}
+	if refused.copy != nil {
+		recorded.Files = append(recorded.Files, fmt.Sprintf("the whole copy: %s, so the change has to be smaller by at least %d bytes", refused.copy.Describe(), refused.copy.Bytes-refused.copy.Limit()))
+		for _, file := range refused.largest {
+			recorded.Files = append(recorded.Files, "among the largest files in the change: "+file)
+		}
+	}
 	for _, file := range named {
 		recorded.Files = append(recorded.Files, overBoundFile(file))
 	}
@@ -210,8 +329,8 @@ func reviewBoundRepairPrompt(invariants, scratchDirectory string, checks []strin
 	prompt.WriteString("\n\n")
 	prompt.WriteString(deliveredInvariantSection(invariants))
 	prompt.WriteString("# Too large to review: repair required\n\n")
-	fmt.Fprintf(&prompt, "Your change is too large for the reviewer's copy, so it was refused before any check ran and before it reached a reviewer: source and test files have to be shown to the reviewer whole, and the size limits would keep the files below out. This is repair attempt %d of %d. Continue the change already in your worktree instead of starting over, and make it fit.\n\n", attempt, limit)
-	prompt.WriteString("Kept out by the size limits:\n\n")
+	fmt.Fprintf(&prompt, "Your change is too large for the reviewer's copy, so it was refused before any check ran and before it reached a reviewer: source and test files have to be shown to the reviewer whole, and everything the reviewer is shown together is held to %d KiB, so the size limits would keep the files below out or the copy is too large as a whole. This is repair attempt %d of %d. Continue the change already in your worktree instead of starting over, and make it fit.\n\n", review.MaxReviewInputBytes>>10, attempt, limit)
+	prompt.WriteString("What the size check found:\n\n")
 	for _, file := range refusal.Files {
 		prompt.WriteString("- " + file + "\n")
 	}
