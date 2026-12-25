@@ -465,6 +465,111 @@ func TestRedactorMasksPrefixedSecretsAfterAnEscapedLineBreak(t *testing.T) {
 	}
 }
 
+// A bearer token, or a named credential, that begins a line of a tool's output
+// arrives on the raw stream line right after an escaped break or tab, where
+// there is no word boundary. Each is removed there as it is at the start of the
+// text and in ordinary text, the scheme or name and the escape are kept so the
+// line still decodes, and a word that merely ends in "bearer" is left alone.
+func TestRedactorMasksBearerTokensAndNamedCredentialsAfterAnEscapedLineBreak(t *testing.T) {
+	t.Parallel()
+
+	streamLine := func(t *testing.T, text string) string {
+		t.Helper()
+		line, err := json.Marshal(map[string]any{
+			"type":    "user",
+			"message": map[string]any{"content": []map[string]any{{"type": "tool_result", "content": text}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(line)
+	}
+	decode := func(t *testing.T, line string) string {
+		t.Helper()
+		var decoded struct {
+			Message struct {
+				Content []struct {
+					Content string `json:"content"`
+				} `json:"content"`
+			} `json:"message"`
+		}
+		if err := json.Unmarshal([]byte(line), &decoded); err != nil {
+			t.Fatalf("redaction left a stream line that is not JSON: %v\n%s", err, line)
+		}
+		return decoded.Message.Content[0].Content
+	}
+
+	token := sampleKey("", "QmVhcmVyTGluZQ", 32) + "4Tz9"
+	for _, scheme := range []string{"Bearer", "bearer", "BEARER"} {
+		for brk, escape := range map[string]string{"\n": `\n`, "\r": `\r`, "\t": `\t`, "\r\n": `\n`} {
+			cases := map[string]struct{ text, want string }{
+				"after an escaped line break": {
+					text: "output:" + brk + scheme + " " + token + brk + "next line",
+					want: "output:" + brk + scheme + " " + redactedMarker + brk + "next line",
+				},
+				"at the start of the stream": {
+					text: scheme + " " + token + brk + "next line",
+					want: scheme + " " + redactedMarker + brk + "next line",
+				},
+				"in ordinary text": {
+					text: "sent " + scheme + " " + token + " to the API" + brk,
+					want: "sent " + scheme + " " + redactedMarker + " to the API" + brk,
+				},
+				"across an escaped line break after the scheme": {
+					text: "output:" + brk + scheme + brk + token,
+					want: "output:" + brk + scheme + brk + redactedMarker,
+				},
+			}
+			for name, test := range cases {
+				line := streamLine(t, test.text)
+				if name == "after an escaped line break" && !strings.Contains(line, escape+scheme) {
+					t.Fatalf("the stream line does not put the escape right before the scheme:\n%s", line)
+				}
+				got := decode(t, NewRedactor().WithSecretShapes().Redact(line))
+				if got != test.want {
+					t.Errorf("%s %s after %q: Redact() decoded to %q, want %q", scheme, name, brk, got, test.want)
+				}
+				// The same text outside a stream line, as standard error carries it.
+				if got := NewRedactor().WithSecretShapes().Redact(test.text); got != test.want {
+					t.Errorf("%s %s after %q, raw: Redact() = %q, want %q", scheme, name, brk, got, test.want)
+				}
+			}
+		}
+	}
+
+	// A whole bearer token after an escaped line break is found as one too.
+	line := streamLine(t, "output:\nBearer "+token)
+	if found := FindCompleteSecrets(line); len(found) != 1 || found[0].Kind != SecretBearerToken || line[found[0].Start:found[0].End] != token {
+		t.Errorf("FindCompleteSecrets(%s) = %v, want the bearer token", line, found)
+	}
+
+	// A named credential that begins a line of the text.
+	secret := sampleKey("", "TmFtZWRMaW5l", 24)
+	for _, name := range []string{"password", "token", "api_key", "client_secret"} {
+		for _, brk := range []string{"\n", "\r", "\t"} {
+			text := "config:" + brk + name + ": " + secret + brk + "next: line"
+			want := "config:" + brk + name + ": " + redactedMarker + brk + "next: line"
+			if got := decode(t, NewRedactor().WithSecretShapes().Redact(streamLine(t, text))); got != want {
+				t.Errorf("%s after %q: Redact() decoded to %q, want %q", name, brk, got, want)
+			}
+		}
+	}
+
+	// A word that ends in "bearer", or an escape-like pair that is not one,
+	// is not the start of a bearer token.
+	for _, text := range []string{
+		"unbearer " + token,
+		"forbearer " + token,
+		`C:\Nbearer ` + token,
+		"keychain\ncredential: keychain",
+	} {
+		line := streamLine(t, text)
+		if got := NewRedactor().WithSecretShapes().Redact(line); got != line {
+			t.Errorf("Redact() changed text that holds no bearer token:\n got %s\nwant %s", got, line)
+		}
+	}
+}
+
 // A redactor that did not ask for the shapes, such as the empty one Git and the
 // tracker run with, leaves secret-shaped text exactly as it was: what they print
 // is data the harness reads back, and a rewritten file, diff, or note is no
