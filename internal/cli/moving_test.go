@@ -67,12 +67,15 @@ func TestACommandThatWritesStateIsRefusedWhileTheStateIsBeingMoved(t *testing.T)
 // the table names is one the command line dispatches.
 func TestOnlyCommandsThatWriteStateAreRefusedForTheMove(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{"status"}, {"landing", "--help"}, {"epic", "list"}, {"directive", "list"}, {"amendment", "show", "x"}, {"pause", "--help"}, {"chat"}, {"home", "migrate"}} {
+	for _, args := range [][]string{{"status"}, {"landing", "--help"}, {"epic", "list"}, {"directive", "list"}, {"amendment", "show", "x"}, {"pause", "--help"}, {"chat"}, {"home", "migrate"},
+		{"epic", "list"}, {"agent", "list"}, {"agent", "memory"}, {"cost"}, {"cost", "--record=false"}, {"tracker", "export"}, {"director", "status"}} {
 		if writesState(args) {
 			t.Errorf("%q is counted as writing state", args)
 		}
 	}
-	for _, args := range [][]string{{"pause"}, {"triage", "rerun", "x"}, {"epic", "add", "e", "i"}, {"amendment", "approve", "x"}} {
+	for _, args := range [][]string{{"pause"}, {"triage", "rerun", "x"}, {"epic", "add", "e", "i"}, {"amendment", "approve", "x"},
+		{"epic", "budget", "e", "5"}, {"agent", "pass", "factory-flow"}, {"role", "activate", "x"}, {"cost", "--reprice"}, {"cost", "-record=true"},
+		{"forge-check"}, {"mcp", "login", "slack"}, {"heavy-checks", "release", "x"}} {
 		if !writesState(args) {
 			t.Errorf("%q is not counted as writing state", args)
 		}
@@ -81,7 +84,14 @@ func TestOnlyCommandsThatWriteStateAreRefusedForTheMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	commands := []string{}
 	for command := range writingCommands {
+		commands = append(commands, command)
+	}
+	for command := range writingFlags {
+		commands = append(commands, command)
+	}
+	for _, command := range commands {
 		if !strings.Contains(string(source), "case \""+command+"\":") {
 			t.Errorf("the table names %q, which the command line does not dispatch", command)
 		}

@@ -15,13 +15,24 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // writingCommands is every command that writes state, by its first word, with
 // the subcommands that do where only some of them do. A nil list is the whole
-// command.
+// command. "State" here is everything a command records: the harness's own
+// records, the tracker, and the governed documents a command writes for a
+// role or a person.
+//
+// Left out on purpose, besides chat and the product's own parts named above:
+// the commands that only read (status, reports, sweeps, stale, invocations,
+// exchange, evaluation, item, doctor, version, help and the listing
+// subcommands), `yoyo tracker export`, which writes the tracker's export for
+// Git and its hooks rather than recording anything, and `yoyo director`, which
+// acts on each factory only through that factory's own commands, each refused
+// here in its turn.
 var writingCommands = map[string][]string{
 	"pause":        nil,
 	"resume":       nil,
@@ -31,25 +42,52 @@ var writingCommands = map[string][]string{
 	"review":       nil,
 	"reconcile":    nil,
 	"triage":       nil,
+	"forge-check":  nil,
+	"merge-check":  nil,
+	"conformance":  nil,
 	"landing":      {"hold", "release"},
 	"gate":         {"record"},
 	"directive":    {"record", "resolve", "withdraw"},
 	"intervention": {"record", "backfill"},
-	"epic":         {"add", "remove", "start", "end", "keep", "land", "send-back", "off"},
+	"epic":         {"start", "add", "end", "remove", "budget", "off", "land", "keep", "send-back"},
 	"queue":        {"transfer", "retry", "hand-back"},
 	"amendment":    {"approve", "decline"},
-	"artifact":     {"approve"},
+	"artifact":     {"approve", "identify"},
+	"invariant":    {"create", "amend", "retire"},
+	"goals":        {"witness", "reattribute"},
 	"intake":       {"answer"},
+	"agent":        {"pass"},
+	"role":         {"activate"},
+	"part":         {"ask"},
+	"model-trial":  {"defect"},
+	"heavy-checks": {"release"},
+	"state-root":   {"rebind"},
+	"mcp":          {"login"},
+	"config":       {"baseline"},
 	"project":      {"bind", "rename"},
 	"pull-request": {"track", "untrack"},
 	"tracker":      {"unassign"},
 	"document":     {"update"},
 }
 
+// writingFlags is the commands that write state only when given a flag, with
+// those flags.
+var writingFlags = map[string][]string{
+	"cost": {"record", "reprice"},
+}
+
 // writesState reports whether the command args name writes state.
 func writesState(args []string) bool {
 	if len(args) == 0 || asksForHelp(args[1:]) {
 		return false
+	}
+	for _, name := range writingFlags[args[0]] {
+		for _, arg := range args[1:] {
+			flag := strings.TrimLeft(arg, "-")
+			if strings.HasPrefix(arg, "-") && (flag == name || strings.HasPrefix(flag, name+"=") && !strings.HasSuffix(flag, "=false")) {
+				return true
+			}
+		}
 	}
 	subcommands, known := writingCommands[args[0]]
 	if !known {
