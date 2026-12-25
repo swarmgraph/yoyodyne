@@ -677,6 +677,7 @@ drain:
 		// The runner stopped this process itself, so the kill it observes is its
 		// own and says nothing about what the process was doing.
 		result.Status = ProcessStalled
+		result.Limit = command.IdleTimeout
 	case endedAfterReply:
 		// The same is true of a process ended after its final reply, and more:
 		// the turn it was running was over, so the kill ends background work
@@ -684,8 +685,12 @@ drain:
 		result.Status = ProcessSucceeded
 	case timedOut || errors.Is(ctx.Err(), context.DeadlineExceeded):
 		result.Status = ProcessTimedOut
+		if timedOut {
+			result.Limit = command.Timeout
+		}
 	case errors.Is(ctx.Err(), context.Canceled):
 		result.Status = ProcessCancelled
+		result.CancelledBy = cancelledBy(ctx)
 	case waitErr != nil:
 		result.Status = ProcessFailed
 	default:

@@ -45,7 +45,7 @@ func (m *Manager) CommitsTouching(ctx context.Context, baseCommit, headCommit st
 			return "", err
 		}
 		if result.Status != execution.ProcessSucceeded {
-			return "", fmt.Errorf("list the commits touching the paths failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+			return "", fmt.Errorf("list the commits touching the paths %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 		}
 		return strings.TrimSpace(result.Stdout), nil
 	}

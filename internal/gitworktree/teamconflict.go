@@ -56,7 +56,7 @@ func (m *Manager) StartMerge(ctx context.Context, worktree Worktree, commit, mes
 		return nil, err
 	}
 	if unmerged.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("%w: list the conflicting paths failed with exit code %d: %s", ErrMergeNotStarted, unmerged.ExitCode, strings.TrimSpace(unmerged.Stderr))
+		return nil, fmt.Errorf("%w: list the conflicting paths %s", ErrMergeNotStarted, execution.DescribeEnding(unmerged, nil, strings.TrimSpace(unmerged.Stderr)))
 	}
 	var paths []string
 	for _, p := range strings.Split(unmerged.Stdout, "\x00") {

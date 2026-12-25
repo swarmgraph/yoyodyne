@@ -55,7 +55,7 @@ func (g GitHub) RemoteTags(ctx context.Context) ([]RemoteTag, error) {
 		return nil, fmt.Errorf("list the tags on %s: %w", g.remoteName(), err)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the tags on %s: exit code %d: %s", g.remoteName(), result.ExitCode, g.redact(firstLine(strings.TrimSpace(result.Stderr))))
+		return nil, fmt.Errorf("list the tags on %s: %s", g.remoteName(), execution.DescribeEnding(result, nil, g.redact(firstLine(strings.TrimSpace(result.Stderr)))))
 	}
 	return parseRemoteTags(result.Stdout), nil
 }

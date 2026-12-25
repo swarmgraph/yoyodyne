@@ -227,7 +227,7 @@ func (m *Manager) checkoutGitDirectory(ctx context.Context, path string) (string
 		return "", "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", "", fmt.Errorf("resolve the checkout's Git directory failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", "", fmt.Errorf("resolve the checkout's Git directory %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	directory, err := filepath.EvalSymlinks(strings.TrimSpace(result.Stdout))
 	if err != nil {
@@ -336,7 +336,7 @@ func readLsof(result execution.ProcessResult) ([]lsofProcess, error) {
 	}
 	said := strings.TrimSpace(result.Stderr)
 	if said == "" {
-		said = fmt.Sprintf("it ended %s with exit code %d and said nothing", result.Status, result.ExitCode)
+		said = "it " + execution.DescribeEnding(result, nil, "")
 	}
 	return nil, fmt.Errorf("lsof did not answer: %s", said)
 }

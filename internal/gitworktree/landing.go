@@ -66,7 +66,7 @@ func (m *Manager) CheckoutCommit(ctx context.Context, runID, commit string) (str
 		return "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("create landing checkout failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("create landing checkout %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	// The checkout is cut from a commit, so the exports a store outside Git is
 	// authoritative for are as current as that commit made them. They are
@@ -139,12 +139,12 @@ func (m *Manager) removeCheckout(ctx context.Context, path string) error {
 		// A directory Git no longer knows about is removed as a directory, so a
 		// registration a prune already dropped does not leave the path standing.
 		if err := os.RemoveAll(path); err != nil {
-			return fmt.Errorf("remove landing checkout failed with exit code %d: %s; and removing the directory failed: %w", removed.ExitCode, strings.TrimSpace(removed.Stderr), err)
+			return fmt.Errorf("remove landing checkout %s; and removing the directory failed: %w", execution.DescribeEnding(removed, nil, strings.TrimSpace(removed.Stderr)), err)
 		}
 		// An add killed before it wrote the checkout's .git file leaves a
 		// registration Git's removal cannot find by the path and its prune skips.
 		if err := m.clearUnfinishedRegistrationFor(ctx, path); err != nil {
-			return fmt.Errorf("remove landing checkout failed with exit code %d: %s; and %w", removed.ExitCode, strings.TrimSpace(removed.Stderr), err)
+			return fmt.Errorf("remove landing checkout %s; and %w", execution.DescribeEnding(removed, nil, strings.TrimSpace(removed.Stderr)), err)
 		}
 	}
 	return nil

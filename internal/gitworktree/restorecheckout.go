@@ -155,7 +155,7 @@ func (m *Manager) verifyRestoreFilters(ctx context.Context, commit string, entri
 		return nil
 	}
 	if filters.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("inspect checkout filters ended as %s with exit code %d: %s", filters.Status, filters.ExitCode, strings.TrimSpace(filters.Stderr))
+		return fmt.Errorf("inspect checkout filters ended as %s with %s", filters.Status, execution.DescribeEnding(filters, nil, strings.TrimSpace(filters.Stderr)))
 	}
 	if filters.OutputTruncation != "" {
 		return fmt.Errorf("checkout filters could not be verified: %s", filters.OutputTruncation)
@@ -335,7 +335,7 @@ func (m *Manager) restoreBlobs(ctx context.Context, checkout *repowrite.PinnedRo
 		return errors.Join(err, writeErr)
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return fmt.Errorf("read restored blobs failed with exit code %d: %s", result.ExitCode, result.Stderr)
+		return fmt.Errorf("read restored blobs %s", execution.DescribeEnding(result, nil, result.Stderr))
 	}
 	return nil
 }
@@ -461,7 +461,7 @@ func (m *Manager) restoreObjectOutput(ctx context.Context, input io.Reader, time
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("read restored objects failed with exit code %d: %s", result.ExitCode, result.Stderr)
+		return nil, fmt.Errorf("read restored objects %s", execution.DescribeEnding(result, nil, result.Stderr))
 	}
 	return output.Bytes(), nil
 }

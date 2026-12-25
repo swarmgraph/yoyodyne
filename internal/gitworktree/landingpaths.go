@@ -22,8 +22,8 @@ func (m *Manager) LandingPaths(ctx context.Context, commit string) ([]string, er
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("list the paths landing commit %s changed failed with exit code %d: %s",
-			commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("list the paths landing commit %s changed %s",
+			commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var paths []string
 	// The runner may hand back the output with a line break of its own around
