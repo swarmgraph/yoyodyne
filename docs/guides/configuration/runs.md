@@ -271,6 +271,14 @@ value outside its bounds, written as zero, or out of order is refused as the
 configuration loads, and so when the development manager's write of it is
 checked, naming the setting, the value and the bound.
 
+Every turn of the Lead Product Manager, the development manager and the
+architect carries one line stating the range in force, beginning "This
+project's work item size", rendered from these settings
+(`internal/chat/workitemsize.go`). Their instructions under
+`.yoyodyne/personas` say how to use it and write none of its numbers, so a
+project that changes its range edits no instructions. A conversation already
+open keeps the range it opened with until it is opened again.
+
 The four are among the values the development manager may apply under
 [section 6 of the portable agent configuration design](../../designs/portable-agent-configuration.md#6-values-the-harness-recommends-applied-by-a-role),
 by the same reviewed change to this file.

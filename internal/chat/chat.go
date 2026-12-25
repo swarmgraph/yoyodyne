@@ -389,6 +389,10 @@ type Options struct {
 	// by counting (contradictions.go). It is optional, and a conversation
 	// without one says nothing of them.
 	DocumentContradictions func() ([]doccoverage.ContradictedDocument, error)
+	// WorkItemSize is the project's work item size range, stated in every turn
+	// of the three roles that plan work (workitemsize.go). It is optional, and a
+	// conversation without one states no range.
+	WorkItemSize *config.WorkItemSize
 	// EpicLinks says which open epic an item is in, so that a link leaving work in
 	// a named epic waiting on open work outside it is refused when written. It is
 	// optional, and a conversation without one checks no link.
@@ -5921,6 +5925,8 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// Every role is told how many documents contradict another document in
 	// the tree, naming those covering code.
 	prompt.WriteString(s.renderContradictionLine())
+	// The roles that plan work are told the project's work item size range.
+	prompt.WriteString(s.renderWorkItemSizeLine())
 	// A pass an event of a named epic started is given the reports that are its
 	// event in its message, and none of the rest; see passcontext.go.
 	narrow := s.eventPass && s.pass != ""

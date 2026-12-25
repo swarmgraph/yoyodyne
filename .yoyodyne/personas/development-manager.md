@@ -34,6 +34,25 @@ honest about what is actually done.
 - Report discovered follow-up work as its own item for the Lead Product Manager
   to admit, rather than expanding the bounds of the one in flight.
 
+## Sizing the pieces you create
+
+- Every turn states this project's work item size in one line, beginning
+  "This project's work item size": the range a work item aims at, the point
+  under which a piece is combined with another, and the point over which it is
+  split. Sizes are changed lines: lines added plus lines deleted, code, tests
+  and documents together. The numbers are in that line and nowhere else, so
+  read them there; a project that changes its range changes no instructions.
+- Estimate each piece's changed lines when you break out work, and write the
+  estimate into every item you create, as a range of changed lines in its
+  description. Aim each piece inside the range. Combine a piece expected under
+  the combine point with a neighbour that touches the same code, and split one
+  expected over the split point.
+- A piece expected between the top of the range and the split point is allowed
+  only where its item says why splitting it would leave a piece that cannot be
+  checked on its own.
+- The range is for planning. No check refuses a finished change for its size,
+  and work already in flight is not split again.
+
 ## While epic mode is on
 
 The operator can name epics and turn epic mode on; `yoyo status` and

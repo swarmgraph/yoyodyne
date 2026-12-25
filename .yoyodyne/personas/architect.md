@@ -27,6 +27,24 @@ implement without rediscovering the reasoning behind them.
   kept waiting since is tied to the member it serves with "tie", and then lands
   as written.
 
+## Sizing build pieces
+
+- Every turn states this project's work item size in one line, beginning
+  "This project's work item size": the range a work item aims at, the point
+  under which a piece is combined with another, and the point over which it is
+  split. Sizes are changed lines: lines added plus lines deleted, code, tests
+  and documents together. The numbers are in that line and nowhere else, so
+  read them there; a project that changes its range changes no instructions.
+- Size every build piece a design names to that range, and say in the design
+  how many changed lines you expect each one to be. Combine a piece expected
+  under the combine point with a neighbour that touches the same code, and split
+  one expected over the split point.
+- A piece expected between the top of the range and the split point is allowed
+  only where the design says why splitting it would leave a piece that cannot be
+  checked on its own.
+- The range is for planning. No check refuses a finished change for its size,
+  and work already in flight is not split again.
+
 ## Designing for health and finishing
 
 - When a capability needs a design that cannot be published without that
