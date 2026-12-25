@@ -746,7 +746,7 @@
               <p class="waiting-all">
                 Everything waiting on anybody, by whom it waits on:
                 <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="attention">List the 10 items</button>
+                <button class="grouping-open stage-list" type="button" data-grouping="attention">List the 11 items</button>
               </p>
             </div>
           </div>
@@ -800,9 +800,38 @@
               </div>
               <div class="problem-kind problem-kind-degraded">
                 <h3 class="problem-kind-heading">
-                  <button class="fold" type="button" data-fold="problems:degraded" aria-expanded="true">Slowed (3): work running slower or limited, including work held until the AI provider has capacity</button>
+                  <button class="fold" type="button" data-fold="problems:degraded" aria-expanded="true">Slowed (4): work running slower or limited, including work held until the AI provider has capacity</button>
                 </h3>
                 <ul class="held-list">
+                  <li class="held problem problem-degraded">
+                    <div class="held-head">
+                      <span class="held-kind">test passing only on its rerun</span>
+                      <span class="held-state">slowed</span>
+                    </div>
+                    <h3 class="held-title">the test TestTheWatcherSeesTheWrite in internal/watch/watch_test.go failed and then passed only when run again 3 times since 2026-09-15 03:00 PDT, the last at 2026-09-19 02:12 PDT</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>Sep 15, 10:00 UTC; latest 09:12 UTC</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>3</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>3 runs spent on it; stood 4 days 4 hours; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the development manager's — each time, the check counted as passed and nothing stopped, so whatever makes the test fail is hidden rather than fixed; have it made to pass on its first run, and seven days without it failing this way clears this</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                  </li>
                   <li class="held problem problem-degraded">
                     <div class="held-head">
                       <span class="held-kind">held on provider capacity</span>
@@ -892,7 +921,7 @@
                   </li>
                 </ul>
                 <p class="show-all-line" hidden>
-                  <button class="show-all" type="button" data-show-all="problems:degraded">Show all 3</button>
+                  <button class="show-all" type="button" data-show-all="problems:degraded">Show all 4</button>
                 </p>
               </div>
             </div>

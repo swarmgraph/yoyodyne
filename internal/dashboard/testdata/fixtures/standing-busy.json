@@ -1180,18 +1180,6 @@
       ]
     }
   ],
-  "rerun_passed_tests": [
-    {
-      "file": "internal/watch/watch_test.go",
-      "last_at": "2026-09-19T09:12:00Z",
-      "last_run_id": "run-7a6b5c4d3e2f1a0b",
-      "name": "TestTheWatcherSeesTheWrite",
-      "recurring": true,
-      "spell": 3,
-      "spell_since": "2026-09-15T10:00:00Z",
-      "times": 3
-    }
-  ],
   "blocked_groups": [
     {
       "key": "yours",
