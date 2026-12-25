@@ -1009,7 +1009,7 @@ const (
 	MaxPendingWrites            = artifact.MaxWaitingDocuments
 	MaxRecordedWaitingDocuments = 2 * MaxPendingWrites
 	MaxHeldWrites               = artifact.MaxHeldDocuments
-	MaxPendingWriteBytes = 128 << 10
+	MaxPendingWriteBytes        = 128 << 10
 	// MaxPendingWriteStoredBytes is the room the record gives every document it
 	// keeps together, a little over half of the megabyte the record may take, so
 	// the escaping JSON adds and everything else in the record still fit.
