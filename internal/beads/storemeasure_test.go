@@ -342,7 +342,7 @@ func TestAStoreSomebodyHasOpenIsNotCopied(t *testing.T) {
 	t.Parallel()
 	project, _ := liveStore(t)
 	tracker := &fakeTracker{shrinkTo: defaultShrinks()}
-	holder := StoreHolder{PID: 4242, Command: "bd list --json"}
+	holder := StoreHolder{PID: otherProcess(4242), Command: "bd list --json"}
 	client := Client{Runner: tracker, Dir: project, Holders: fixedHolders{holders: []StoreHolder{holder}}}
 	work, workDir := workDirectory(t)
 
