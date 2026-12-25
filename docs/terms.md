@@ -264,7 +264,7 @@ for.
 `end-to-end` `exactly-once` `fan-out` `fast-forward` `fast-forwarding`
 `fast-forwards` `file-read` `file-write` `find-generic-password` `follow-on` `follow-up` `follow-ups` `forge-check`
 `form-action` `frame-ancestors` `free-form` `front-loading` `general-purpose`
-`global-name` `global-name-prefix` `grep-resistant` `hand-edit` `hand-written` `heavy-checks` `high-judgment` `high-risk`
+`get-url` `global-name` `global-name-prefix` `grep-resistant` `hand-edit` `hand-written` `heavy-checks` `high-judgment` `high-risk`
 `highest-priority` `html-comment` `img-src` `input-token` `intra-document`
 `intra-file` `local-timezone` `long-running` `long-term` `low-cost` `lower-case`
 `lowest-cost` `ls-tree` `mach-lookup` `machine-readably` `merge-check` `merge-queue` `minute-long`

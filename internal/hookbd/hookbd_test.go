@@ -2,11 +2,14 @@ package hookbd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -103,6 +106,27 @@ func (f fixture) gitWith(t *testing.T, directory string, extra []string, args ..
 	}
 }
 
+// runScript runs the script the fixture's state folder holds, in directory,
+// with its arguments. The script was written moments before, and a process
+// another test in this binary forked meanwhile can still hold the file open for
+// writing until it starts its own program, so starting the script can be
+// refused with "text file busy" through no fault of the script. That refusal
+// is asked again, for as long as it lasts up to 200 tries; any other outcome
+// is returned as it came.
+func (f fixture) runScript(directory string, extra []string, args ...string) ([]byte, error) {
+	for attempt := 1; ; attempt++ {
+		command := exec.Command(Path(f.stateDir), args...)
+		command.Dir = directory
+		command.Env = f.environment(extra...)
+		output, err := command.CombinedOutput()
+		if errors.Is(err, syscall.ETXTBSY) && attempt < 200 {
+			time.Sleep(10 * time.Millisecond)
+			continue
+		}
+		return output, err
+	}
+}
+
 func (f fixture) commit(t *testing.T, directory, file string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(directory, file), []byte(file+"\n"), 0o600); err != nil {
@@ -190,10 +214,7 @@ func TestTheScriptHandsEveryOtherCallToTheRealBD(t *testing.T) {
 	f.writeScriptFor(t, managed)
 
 	for _, call := range [][]string{{"list", "--json"}, {"hooks", "list"}} {
-		command := exec.Command(Path(f.stateDir), call...)
-		command.Dir = managed
-		command.Env = f.environment()
-		if output, err := command.CombinedOutput(); err != nil {
+		if output, err := f.runScript(managed, nil, call...); err != nil {
 			t.Fatalf("bd %v through the script: %v\n%s", call, err, output)
 		}
 	}
@@ -255,10 +276,7 @@ func TestTheScriptFindsBDPastItselfOnceTheOneItNamesIsGone(t *testing.T) {
 	if err := os.Remove(f.marker); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	command := exec.Command(Path(f.stateDir), "show", "x")
-	command.Dir = other
-	command.Env = f.environment()
-	if output, err := command.CombinedOutput(); err != nil {
+	if output, err := f.runScript(other, nil, "show", "x"); err != nil {
 		t.Fatalf("bd through a script naming a bd that is gone: %v\n%s", err, output)
 	}
 	if got := f.reached(t); got != "show x\n" {
@@ -267,10 +285,7 @@ func TestTheScriptFindsBDPastItselfOnceTheOneItNamesIsGone(t *testing.T) {
 	if err := os.Remove(filepath.Join(filepath.Dir(f.hooks), "bin", "bd")); err != nil {
 		t.Fatal(err)
 	}
-	hook := exec.Command(Path(f.stateDir), "hooks", "run", "pre-commit")
-	hook.Dir = other
-	hook.Env = append(f.environment(), "BD_GIT_HOOK=1")
-	if output, err := hook.CombinedOutput(); err != nil {
+	if output, err := f.runScript(other, []string{"BD_GIT_HOOK=1"}, "hooks", "run", "pre-commit"); err != nil {
 		t.Fatalf("a hook with no bd anywhere: %v\n%s", err, output)
 	}
 }

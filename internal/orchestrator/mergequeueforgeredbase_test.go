@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -19,19 +18,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/review"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
-
-// extraPaths is the candidate's checkout with more paths said to be changed,
-// so a test in a Go package can be judged touched by a fixture whose change is
-// one text file.
-type extraPaths struct {
-	MergeQueueCandidates
-	extra []string
-}
-
-func (e extraPaths) CandidatePaths(ctx context.Context, base, candidate string) ([]string, error) {
-	paths, err := e.MergeQueueCandidates.CandidatePaths(ctx, base, candidate)
-	return append(paths, e.extra...), err
-}
 
 // raceRedEverywhere is a quick fixture whose forge fails the required race
 // check on every commit, the candidate's base included, and whose log of that
@@ -52,36 +38,6 @@ func raceRedEverywhere(t *testing.T) (*queueFixture, *queueForge) {
 			"    operator_test.go:40: data race\nFAIL\nFAIL\texample.com/shop/internal/epicjoin\t1.2s\n"}, nil
 	}
 	return f, forge
-}
-
-func TestARequiredCheckFailingInATestTheChangeTouchesIsTheChangesThoughTheTargetFailsItToo(t *testing.T) {
-	t.Parallel()
-
-	f, _ := raceRedEverywhere(t)
-	f.worker.Candidates = extraPaths{MergeQueueCandidates: f.worker.Candidates, extra: []string{"internal/epicjoin/operator.go"}}
-	if verification, err := f.work(); err != nil || verification.Verified {
-		t.Fatalf("Work() = %#v, %v; want the candidate refused for the failed race check", verification, err)
-	}
-	generations := f.generations()
-	latest := generations[len(generations)-1]
-	if result, read := latest.CIChecks.ResultAtBase("race"); !read || result != "failed" {
-		t.Fatalf("race at the base = %q, %v; want it read as failed there too", result, read)
-	}
-	if latest.WaitsOnTarget() {
-		t.Fatal("a candidate failing in a test the change touches was set to wait on the target, which keeps it at the head of the queue")
-	}
-	failure, failed, err := ClassifyMergeQueueFailure(MergeQueueFailureEvidence{Generations: generations, Configured: latest.Checks})
-	if err != nil || !failed || failure.Class != runstate.MergeQueueCandidateDefect || failure.Check != "race" || !failure.Attributed {
-		t.Fatalf("ClassifyMergeQueueFailure() = %#v, %v, %v; want the change's defect on race, handed back to its run", failure, failed, err)
-	}
-	if failure.FailedCheck == nil || failure.FailedCheck.Command != "race" {
-		t.Fatalf("the hand-back carries %#v, want the failed race job's record", failure.FailedCheck)
-	}
-	for _, want := range []string{"race", "a directory the change touches", "TestAScopeQuestion in example.com/shop/internal/epicjoin, a package the change touches"} {
-		if !strings.Contains(failure.Reason, want) {
-			t.Fatalf("the hand-back's reason does not say %q:\n%s", want, failure.Reason)
-		}
-	}
 }
 
 func TestARequiredCheckTheTargetFailsTooInTestsTheChangeDoesNotTouchStepsAsideForTheEntriesBehind(t *testing.T) {

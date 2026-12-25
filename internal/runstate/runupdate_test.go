@@ -205,6 +205,34 @@ func TestALostMergeQueueEntryStopsOnlyARunWaitingOnTheQueue(t *testing.T) {
 	}
 }
 
+func TestASweptCheckoutIsRecordedRemovedAndOnlyEverMarkedOnce(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	state := publishedRun(t, store)
+
+	swept, err := store.Update(context.Background(), state.RunID, CheckoutSwept{At: updateAt})
+	if err != nil {
+		t.Fatalf("Update(CheckoutSwept) error = %v", err)
+	}
+	if !swept.WorktreeRemoved || swept.WorktreeSweptAt == nil || !swept.WorktreeSweptAt.Equal(updateAt) || swept.BranchRemoved || swept.BranchSweptAt != nil || swept.Revision != state.Revision+1 {
+		t.Fatalf("swept = checkout removed %t at %v, branch removed %t at %v, revision %d; want the checkout alone recorded removed at revision %d",
+			swept.WorktreeRemoved, swept.WorktreeSweptAt, swept.BranchRemoved, swept.BranchSweptAt, swept.Revision, state.Revision+1)
+	}
+	// Recording it again changes nothing, and keeps the first time.
+	if again, err := store.Update(context.Background(), state.RunID, CheckoutSwept{At: updateAt.Add(time.Hour)}); err != nil || again.Revision != swept.Revision || !again.WorktreeSweptAt.Equal(updateAt) {
+		t.Fatalf("Update(CheckoutSwept) again = revision %d, swept at %v, %v; want nothing written", again.Revision, again.WorktreeSweptAt, err)
+	}
+	// With Branch, the branch is recorded removed too.
+	withBranch, err := store.Update(context.Background(), state.RunID, CheckoutSwept{Branch: true, At: updateAt.Add(time.Hour)})
+	if err != nil {
+		t.Fatalf("Update(CheckoutSwept) with the branch error = %v", err)
+	}
+	if !withBranch.BranchRemoved || withBranch.BranchSweptAt == nil || !withBranch.WorktreeSweptAt.Equal(updateAt) || withBranch.Revision != swept.Revision+1 {
+		t.Fatalf("withBranch = branch removed %t at %v, checkout swept at %v, revision %d; want the branch added and the checkout's time kept",
+			withBranch.BranchRemoved, withBranch.BranchSweptAt, withBranch.WorktreeSweptAt, withBranch.Revision)
+	}
+}
+
 func TestARebuiltWorktreeIsRecordedOnlyWhereItsBranchWasKept(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

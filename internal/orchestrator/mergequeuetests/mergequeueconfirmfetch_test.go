@@ -1,4 +1,4 @@
-package orchestrator
+package mergequeuetests
 
 // A landing the forge reports merged is confirmed by the remote target holding
 // the merge, and a fetch of the target that fails first is tried again rather
@@ -13,12 +13,13 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/testharness"
 )
 
 // unreadTargetLander fails the first fails confirmations of the remote target
 // with the error unread gives, as a fetch of the target that failed does.
 type unreadTargetLander struct {
-	*stoppingLander
+	*testharness.StoppingLander
 	fails  *int
 	unread func() error
 }
@@ -28,7 +29,7 @@ func (l unreadTargetLander) ConfirmRemoteTarget(ctx context.Context, integration
 		*l.fails--
 		return "", l.unread()
 	}
-	return l.stoppingLander.ConfirmRemoteTarget(ctx, integration, mergeCommit)
+	return l.StoppingLander.ConfirmRemoteTarget(ctx, integration, mergeCommit)
 }
 
 func TestAForgeReportedMergeIsConfirmedAfterAFailedFirstFetchOfTheTarget(t *testing.T) {
@@ -59,11 +60,11 @@ func TestAForgeReportedMergeIsConfirmedAfterAFailedFirstFetchOfTheTarget(t *test
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f, _, clock, generation := gitHubOutageFixture(t)
+			f, _, clock, generation := testharness.GitHubOutageFixture(t)
 			fails := 1
-			f.promoter.Lander = unreadTargetLander{stoppingLander: f.lander, fails: &fails, unread: tc.unread}
+			f.Promoter.Lander = unreadTargetLander{StoppingLander: f.Lander, fails: &fails, unread: tc.unread}
 
-			first, err := f.promote()
+			first, err := f.Promote()
 			if err != nil || first.Landed || first.HandedBack != nil || first.Unresolved != "" || first.Refusal != "" {
 				t.Fatalf("Promote() with the first fetch of main failing = %#v, %v; want it waiting, nothing stopped or handed back", first, err)
 			}
@@ -73,17 +74,17 @@ func TestAForgeReportedMergeIsConfirmedAfterAFailedFirstFetchOfTheTarget(t *test
 			if !tc.gitHub && (!strings.Contains(first.Waiting, "pull request") || !strings.Contains(first.Waiting, "cannot lock ref")) {
 				t.Fatalf("Waiting = %q; want it to name the pull request the forge reports merged and why the fetch failed", first.Waiting)
 			}
-			if landing := f.landing(); landing.Handback != nil || landing.Completion != nil {
+			if landing := f.Landing(); landing.Handback != nil || landing.Completion != nil {
 				t.Fatalf("landing = %#v, want the entry still in the queue", landing)
 			}
 
-			clock.advance(time.Hour)
-			landed, err := f.promote()
+			clock.Advance(time.Hour)
+			landed, err := f.Promote()
 			if err != nil || !landed.Landed || !landed.Completed || landed.Unresolved != "" {
 				t.Fatalf("Promote() once main is fetched = %#v, %v; want the landing confirmed", landed, err)
 			}
-			f.assertLandedOnce(generation)
-			if merges := len(f.forge.MergeRequests()); merges != 1 {
+			f.AssertLandedOnce(generation)
+			if merges := len(f.Forge.MergeRequests()); merges != 1 {
 				t.Fatalf("the forge was asked for %d merges, want the one", merges)
 			}
 		})
