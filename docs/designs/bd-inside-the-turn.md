@@ -8,22 +8,22 @@ covers:
     - internal/beads/turns.go
     - internal/beads/trackerserver.go
     - internal/execution/environment.go
-checked_at: ddbcf7ed23aeb063f498dad5dee441afa2d67360
+checked_at: d1731869896c538d5ea8f3cd6e9186cde37e60e8
 built: proposed
 parent: tracker
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T21:44:05.254105Z
-    reason: 'Decision 3 contradicted condition 3 of the tracker store size design as restated on December 24: bd 1.3.4 reads no server settings from .beads/.env, so the supervisor writes nothing there and takes out the lines it wrote before. A bd the harness did not start now opens the store directly and waits on the store''s lock while the server runs, and the supervisor does not start the server while such a bd holds the store. The problem statement, decision 3, build piece 2 and the owner paragraph now say that. Reported by the Lead Product Manager (report 2b2e8b01).'
+    at: 2026-12-25T07:19:52.602131Z
+    reason: 'Developer report 70561faf from the build of the hook script (yoyodyne-j592.1): on bd 1.1.2 a set sync.remote is what stops bd''s post-merge hook importing the committed export into the store, and on a copy of the store with it unset the import did change it. The design said only that the harness does not use that remote, which invites removing it. It now says sync.remote stays set as a second guard while the script is missing or out of date, and that a repository test is to hold it. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-24T21:44:05.254105Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6892, for document-6892.1 under the automatic approval policy
+    at: 2026-12-25T07:19:52.602131Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6968, for document-6968.1 under the automatic approval policy
 ---
 # Every bd write on this machine waits its turn
 
@@ -56,7 +56,7 @@ The harness does not turn hooks off for those Git commands. That would also drop
 
 - The export is the harness's: `export.auto` is off in .beads/config.yaml, and the hook before a commit takes it with `yoyo tracker export`.
 - An automatic import of a committed export back into the store, on merge or checkout, is something the harness must never have. The store is the authority, and an import from an older export would rewind it.
-- The harness does not use the Dolt remote that `sync.remote` names.
+- `sync.remote` in .beads/config.yaml stays set. The harness does not use the Dolt remote it names. But the build of the script (yoyodyne-j592.1) found that on bd 1.1.2 bd's hook after a merge imports .beads/issues.jsonl into the store unless `sync.remote` is set, and that on a copy of the store with it unset the import did change the store. So the setting is a second guard beside the script. It is the only guard while the script is missing or out of date, such as before a supervisor on the build that writes it has started. No change removes it, and a repository test is to fail when it is empty; that test is not built yet.
 
 If the build finds that a hook does something the harness does rely on, it stops and reports to the architect rather than landing.
 
@@ -64,6 +64,7 @@ If the build finds that a hook does something the harness does rely on, it stops
 - *Turning hooks off for every harness Git command.* It loses the project's own hooks, and the tracker export step with them.
 - *Editing the hook files so bd's part is skipped.* bd owns the text between its markers and rewrites it when its hooks are reinstalled. The edit would also reach only this repository's hooks, never another project's.
 - *Running the hooks inside the line.* A hook runs inside a Git command the harness is waiting on, which may itself be inside a turn, so the two would wait on each other. It would also keep doing work the harness does not want, such as an import.
+- *Relying on the script alone and leaving `sync.remote` free to change.* The script is written by a running supervisor, so there are times it is absent or old, and a merge at such a time with the setting gone would rewind the store from an older export.
 
 ### 2. The harness's own calls take their turn whatever way the store is reached
 
