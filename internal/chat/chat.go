@@ -1012,6 +1012,11 @@ type Session struct {
 	// whose code each document covers, by document identifier; see
 	// refuseOutsideEpics.
 	epicCovering map[string][]string
+	// epicInside is, for the block being recorded, the documents that answer an
+	// item of an open epic, or cover code one changes, by document identifier,
+	// while epic mode is on; such a document is never kept back behind documents
+	// waiting only on epic mode (runstate.WaitingCount). See refuseOutsideEpics.
+	epicInside map[string]bool
 	// forPerson names the one document a person's own command asked this pass
 	// to revise, and is empty otherwise; see ForPersonsCommand.
 	forPerson string

@@ -316,7 +316,8 @@ whatever has changed in its code since. Its cost is charged under `document-upke
 upkeep conversation.
 
 The upkeep conversation has its own places for waiting documents, eight as
-every conversation has, and its own count of returned runs, so it never takes
+every conversation has, with a document that only waits in the merge queue
+taking none, and its own count of returned runs, so it never takes
 the architect's places or holds her ordinary conversation. When all eight are
 taken, the pass writes nothing more, stops for the day, and leaves the
 documents due listed; `yoyo status` says so under the documents due line.

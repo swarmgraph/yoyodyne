@@ -347,6 +347,15 @@ func TestTheWriteContractStatesTheBoundsItIsHeldTo(t *testing.T) {
 	if !strings.Contains(contract, "at most 8 waiting documents. One written beyond that is not refused: the harness keeps it, counted with the documents held for sending, at most 4 of both together") {
 		t.Errorf("the contract does not say a document beyond the waiting limit is kept:\n%s", contract)
 	}
+	for _, says := range []string{
+		"A document that has passed review and only waits in the merge queue takes none of those places; if the queue hands it back it counts again",
+		"a document that answers an item of an open epic is never kept back behind documents that wait only because epic mode will not publish them",
+		"name which documents take a place, which only wait in the merge queue, and which only wait on epic mode",
+	} {
+		if !strings.Contains(contract, says) {
+			t.Errorf("the contract does not say %q:\n%s", says, contract)
+		}
+	}
 	intent := WriteContract(domain.RoleProductManager, product)
 	if !strings.Contains(intent, `"kind":"brief","title":"one line","supports":["upstream-artifact-id"],"directory":"`+config.DefaultSpecifications+`"`) {
 		t.Fatalf("the product manager's example does not file a brief in %s: %s", config.DefaultSpecifications, intent)

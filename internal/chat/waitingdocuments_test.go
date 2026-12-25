@@ -288,7 +288,7 @@ func TestTheNinthWaitingDocumentIsKeptUntilThereIsRoom(t *testing.T) {
 	if note := session.rulingNote(kept.pending); !strings.Contains(note, "kept until there is room among the documents waiting") || strings.Contains(note, "sent for publication") {
 		t.Fatalf("the note on an answered item says %q", note)
 	}
-	if listed := session.renderWaitingDocuments(); !strings.Contains(listed, "documents held for sending and documents kept until there is room are counted apart") {
+	if listed := session.renderWaitingDocuments(); !strings.Contains(listed, "Documents held for sending and documents kept until there is room are counted apart") {
 		t.Fatalf("the list says %q", listed)
 	}
 	for _, write := range session.Writes() {
@@ -708,8 +708,8 @@ func TestTheListingSaysADocumentWaitingInTheMergeQueueIsThere(t *testing.T) {
 	session, _ := standingSession(t, map[string]runstate.DocumentStanding{"document-7.1": standing}, queued)
 
 	listed := session.renderWaitingDocuments()
-	want := "In the merge queue: run run-7 ended once " + standing.Delivery.Queued + ". It is not handed back."
-	if !strings.Contains(listed, want) || strings.Contains(listed, "Running: run run-7") {
+	want := "In the merge queue: run run-7 ended once " + standing.Delivery.Queued + ". It is not handed back, and it takes no place among your waiting documents unless the queue hands it back."
+	if !strings.Contains(listed, want) || strings.Contains(listed, "Running: run run-7") || !strings.Contains(listed, "0 of 8 places for waiting documents are taken.") {
 		t.Fatalf("the listing does not say the document waits in the merge queue:\n%s", listed)
 	}
 }
