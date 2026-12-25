@@ -496,6 +496,11 @@ type Sources struct {
 	// the file each reads now. It is optional, and a reading without it says
 	// nothing about the parts' builds rather than reporting every part current.
 	ConfigReaders ConfigReaders
+	// Builds is the repository's history, which says whether a running copy's
+	// build is newer or older than the build on disk. It is optional, and a
+	// reading without it says a differing build is not the one on disk without
+	// saying which of the two is newer.
+	Builds BuildOrder
 	// Dashboards is the dashboard's own records, which say which running
 	// dashboards the supervisor started by the start records it kept. It is
 	// optional, and a reading without it tells no earlier copy of the
@@ -1804,7 +1809,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// the standing surfaces: it is said here with the reason the supervisor
 	// recorded, and the record is carried whole beside the lines.
 	Step(ctx, "reading the product's services")
-	standing.Services, standing.ServicesProblem = readServices(sources)
+	standing.Services, standing.ServicesProblem = readServices(ctx, sources)
 	standing.PartsCPU, standing.PartsCPUProblem = readPartsCPU(sources, now)
 	// The tracker is listed once, for the program managers' opening lists and,
 	// below, for the titles every line is read beside.

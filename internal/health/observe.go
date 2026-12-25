@@ -177,7 +177,7 @@ func (o Observer) Observe(ctx context.Context, caller Caller, runs []string) Obs
 	r.slots = standing.SlotHolders
 	o.readFactory(r, standing)
 	o.readEmptySlots(r, standing)
-	o.readServices(r, standing)
+	o.readServices(ctx, r, standing)
 	queues, leftOut := o.readMergeQueues(r, standing)
 	moves := o.readBuildMoves(r)
 	roles := o.readRoles(r, standing)
@@ -714,7 +714,7 @@ func (o Observer) readEmptySlots(r *reading, standing readmodel.Standing) {
 		Says: says, Owner: empty.Owner.Owner, Needs: empty.Owner.Remedy})
 }
 
-func (o Observer) readServices(r *reading, standing readmodel.Standing) {
+func (o Observer) readServices(ctx context.Context, r *reading, standing readmodel.Standing) {
 	services := standing.Services
 	switch {
 	case services == nil && standing.ServicesProblem == "":
@@ -738,11 +738,17 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 		return byName[name]
 	}
 	supervised := map[string]int{}
+	// hosted is every part the supervisor's record says it runs, which a copy
+	// it did not start stands in for when none of its own is running.
+	hosted := map[string]bool{}
 	if services != nil && services.Recorded {
 		service(runstate.ConfigReaderSupervisor).State = "running as pid " + fmt.Sprint(record.PID)
 		supervised[runstate.ConfigReaderSupervisor] = record.PID
 		for _, child := range record.Children {
 			found := service(string(child.Service))
+			if child.State == runstate.ChildRunning || child.State == runstate.ChildDown || child.State == runstate.ChildDegraded {
+				hosted[string(child.Service)] = true
+			}
 			found.State = string(child.State)
 			found.ForcedStop, found.ForcedStopAt, found.ForcedStops = child.ForcedStop, child.ForcedStopAt, child.ForcedStops
 			if child.State == runstate.ChildRunning {
@@ -777,7 +783,7 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 	}
 	// The scheduler and the supervisor each move onto a new build within a
 	// limit counted from when the supervisor first recorded them behind
-	// (supervise.MoveLimit), so a copy on an old build is either one moving
+	// (supervise.MoveLimit), so a copy on an older build is either one moving
 	// within its limit, which is not a problem, or one held past it, which is
 	// said with since when and what holds it.
 	move, moveKnown := services.SchedulerMove(r.now)
@@ -788,49 +794,85 @@ func (o Observer) readServices(r *reading, standing readmodel.Standing) {
 		// scheduler rather than a condition of any run.
 		service(string(config.ServiceScheduler)).Move = move.Waits()
 	}
+	// Which running dashboards are earlier copies the supervisor started, by the
+	// start records it kept (readmodel.ServiceCopy.Earlier), so they are not
+	// named as started outside it.
+	earlier := map[string]bool{}
+	if services != nil {
+		for _, copies := range services.Copies {
+			for _, running := range copies.Copies {
+				if running.Earlier {
+					earlier[fmt.Sprintf("%s:%d", copies.Service, running.PID)] = true
+				}
+			}
+		}
+	}
+	// Each copy's build is placed against the build on disk by the
+	// repository's history (readmodel.PlaceBuild), so a copy on a newer build
+	// is said as newer and never as old.
+	builds := readmodel.NewBuildPlacer(ctx, o.Sources.Builds)
 	for _, reader := range readers {
 		found := service(reader.Service)
 		copied := Copy{PID: reader.PID, Build: reader.Build, StartedAt: reader.StartedAt, ConfigFile: reader.ConfigPath,
 			Supervised: supervised[reader.Service] > 0 && supervised[reader.Service] == reader.PID}
-		switch {
-		case reader.Build == "" || record.Deployed == "":
-			copied.BuildIs = "unknown"
-		case reader.Build == record.Deployed:
-			copied.BuildIs = "current"
-		default:
-			copied.BuildIs = "old"
-		}
+		place := builds.Place(reader.Build, record.Deployed)
+		copied.BuildIs = string(place)
+		copied.Earlier = earlier[fmt.Sprintf("%s:%d", reader.Service, reader.PID)]
+		copied.OutsideSupervisor = services != nil && services.Recorded && !copied.Supervised && !copied.Earlier
 		copyName := fmt.Sprintf("pid-%d-%d", reader.PID, reader.StartedAt.Unix())
 		who := fmt.Sprintf("the %s copy with pid %d, started %s", reader.Service, reader.PID, reader.StartedAt.Local().Format("2006-01-02 15:04 MST"))
+		switch {
+		case copied.OutsideSupervisor && reader.Service == runstate.ConfigReaderSupervisor:
+			who += " and not the supervisor its record names"
+		case copied.OutsideSupervisor:
+			who += " outside the supervisor"
+		case copied.Earlier:
+			who += " by the supervisor before the copy it runs now"
+		}
+		copied.Says = who + onBuild(reader.Build, place, record.Deployed)
 		scheduler := reader.Service == string(config.ServiceScheduler) && copied.Supervised && moveKnown
+		// A move the supervisor recorded is said in its own words, which call
+		// the part's build the older one, so it is read only for a build that
+		// is not newer than the build on disk.
+		moving := place.Differs() && place != readmodel.BuildNewer
 		if len(r.restricted) == 0 {
 			switch {
-			case copied.BuildIs == "old" && scheduler && move.Waiting:
+			case moving && scheduler && move.Waiting:
 				// Moving within its limit, as it should.
-			case copied.BuildIs == "old" && scheduler && move.Overdue:
+			case moving && scheduler && move.Overdue:
 				needs := "the scheduler moves onto the newest build once what holds it ends; nothing ends a run to meet the limit"
 				if move.Held == "" {
 					needs = "the supervisor restarts the scheduler into the newest build at its next look"
 				}
 				r.add(Anomaly{Classification: ClassOldBuild, Identity: Identity{Condition: "scheduler-move-overdue:" + move.Deployed},
 					Says: move.Says(), Owner: ownership.MoverDevelopmentManager, Needs: needs})
-			case copied.BuildIs == "old" && reader.Service == runstate.ConfigReaderSupervisor && copied.Supervised && supervisorTimed && !supervisorPast:
+			case moving && reader.Service == runstate.ConfigReaderSupervisor && copied.Supervised && supervisorTimed && !supervisorPast:
 				// The supervisor moving itself within its limit, as it should.
-			case copied.BuildIs == "old" && reader.Service == runstate.ConfigReaderSupervisor && copied.Supervised && supervisorPast:
+			case moving && reader.Service == runstate.ConfigReaderSupervisor && copied.Supervised && supervisorPast:
 				r.add(Anomaly{Classification: ClassOldBuild, Identity: Identity{Condition: "supervisor-move-overdue:" + record.Deployed},
 					Says: supervisorBehind, Owner: ownership.MoverDevelopmentManager, Needs: "the supervisor moves onto the newest build once what holds it ends"})
-			case copied.BuildIs == "old":
+			case place.Differs():
 				needs := "the supervisor moves the copy it runs onto the build on disk when it restarts it"
-				if !copied.Supervised {
+				switch {
+				case copied.Earlier:
+					needs = "the supervisor stops an earlier copy it started at its next look at builds"
+				case !copied.Supervised:
 					needs = "the supervisor did not start this copy and leaves it running: find what started it and stop it, keeping the copy the supervisor runs"
 				}
-				r.add(Anomaly{Classification: ClassOldBuild, Identity: Identity{Condition: "old-build:" + reader.Service + ":" + copyName},
-					Says:  fmt.Sprintf("%s runs build %s, and the build on disk is %s", who, short(reader.Build), short(record.Deployed)),
-					Owner: ownership.MoverDevelopmentManager, Needs: needs})
-			case !copied.Supervised && counts[reader.Service] > 1:
+				classification, condition := ClassOldBuild, "old-build:"
+				if place != readmodel.BuildOlder {
+					classification, condition = ClassOtherBuild, "other-build:"
+				}
+				r.add(Anomaly{Classification: classification, Identity: Identity{Condition: condition + reader.Service + ":" + copyName},
+					Says: copied.Says, Owner: ownership.MoverDevelopmentManager, Needs: needs})
+			case copied.OutsideSupervisor && counts[reader.Service] > 1 && supervised[reader.Service] > 0:
 				r.add(Anomaly{Classification: ClassExtraCopy, Identity: Identity{Condition: "extra-copy:" + reader.Service + ":" + copyName},
 					Says:  fmt.Sprintf("%s is running beside the copy the supervisor runs", who),
 					Owner: ownership.MoverDevelopmentManager, Needs: "the supervisor did not start this copy and leaves it running: find what started it and stop it"})
+			case copied.OutsideSupervisor && (hosted[reader.Service] || counts[reader.Service] > 1):
+				r.add(Anomaly{Classification: ClassExtraCopy, Identity: Identity{Condition: "extra-copy:" + reader.Service + ":" + copyName},
+					Says:  fmt.Sprintf("%s is running, and the supervisor runs no copy of this part", who),
+					Owner: ownership.MoverDevelopmentManager, Needs: "the supervisor did not start this copy and leaves it running: find what started it and stop it, so the supervisor starts the part itself"})
 			}
 		}
 		if reader.SearchPath == "" {
@@ -1163,7 +1205,7 @@ func history(all []Anomaly, passes []runstate.Sweep, now time.Time) {
 // run first, then the factory around the runs, then the waits.
 var classOrder = map[Classification]int{
 	ClassSlotReleased: 0, ClassWorkerless: 1, ClassWorkerUncertain: 2, ClassHeldStoppage: 3, ClassMergeQueueHandback: 3, ClassUnendedDecision: 3, ClassUndeliveredMaintenance: 4, ClassFailedRequestedPass: 4,
-	ClassMissingCommand: 5, ClassMissingConfig: 6, ClassServiceDown: 7, ClassOldBuild: 8, ClassExtraCopy: 9, ClassNotStartedAtLogin: 9,
+	ClassMissingCommand: 5, ClassMissingConfig: 6, ClassServiceDown: 7, ClassOldBuild: 8, ClassOtherBuild: 8, ClassExtraCopy: 9, ClassNotStartedAtLogin: 9,
 	ClassFactoryProblem: 10, ClassDependencyWait: 11, ClassWait: 12, ClassMergeQueueWait: 13, ClassKeptCheckout: 14,
 }
 
@@ -1295,4 +1337,17 @@ func cut(text string, limit int) string {
 		end = space
 	}
 	return strings.TrimRight(text[:end], " ") + marker
+}
+
+// onBuild says which build a copy runs and where it stands against the build on
+// disk, as the tail of a sentence that has named the copy.
+func onBuild(build string, place readmodel.BuildPlace, deployed string) string {
+	if build == "" {
+		return ", on a build that recorded no revision"
+	}
+	says := ", runs build " + short(build)
+	if against := place.Against(deployed); against != "" {
+		says += ", " + against
+	}
+	return says
 }

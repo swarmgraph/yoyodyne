@@ -640,11 +640,14 @@ under `standing.services.copies` every part the supervisor starts, and the
 supervisor itself, with each running copy: its `pid`, `build`, `started_at`,
 whether it is the copy the supervisor runs (`supervised`), whether it is a
 dashboard the supervisor started before the one it runs (`earlier`), and
-whether it is on a build other than the one on disk (`behind`). A part with more than one copy
-running gets a line of its own under its part:
+whether it is on a build other than the one on disk (`behind`), and where its
+build stands against the one on disk (`build_is`: `current`, `newer`, `older`,
+or `other` where the repository's history could not say which of the two is
+newer). A copy started from a newer checkout is said as newer and never as old.
+A part with more than one copy running gets a line of its own under its part:
 
 ```text
-  the slack service has 2 copies running, where one should run: pid 48214 on build 3d3d367a1b2c since 2026-10-04 17:35 PDT (the supervisor's); pid 51116 on build c2a73cb68732, an old build, since 2026-10-03 06:09 PDT (not started by the supervisor, so it is left running; `kill 51116` stops it)
+  the slack service has 2 copies running, where one should run: pid 48214 on build 3d3d367a1b2c since 2026-10-04 17:35 PDT (the supervisor's); pid 51116 on build c2a73cb68732, older than the build on disk 3d3d367a1b2c, since 2026-10-03 06:09 PDT (started outside the supervisor, so it is left running; `kill 51116` stops it)
 ```
 
 The supervisor knows a dashboard for its own by the start record it keeps of
@@ -653,7 +656,7 @@ the dashboard onto a new build it stops every earlier copy it started once the
 new one is ready, even one left on a port the configuration has since moved
 away from, and says each in its log; one that would not stop is shown as an
 earlier copy the supervisor started and is stopped at its next look at builds,
-every thirty seconds. A copy is said to be not started by the supervisor only
+every thirty seconds. A copy is said to be started outside the supervisor only
 when no start record it kept names it.
 
 The same sentence is on the fourth line under **Waiting on the development

@@ -56,6 +56,19 @@ type fakeReaders struct {
 func (f fakeReaders) Mismatches() ([]runstate.ConfigMismatch, error) { return nil, nil }
 func (f fakeReaders) Running() ([]runstate.ConfigReader, error)      { return f.running, nil }
 
+// fakeBuildOrder answers how far a copy's build is from the build on disk, as
+// changes it holds that the build on disk does not and the other way round; a
+// build it does not hold is a repository that could not answer.
+type fakeBuildOrder map[string][2]int
+
+func (f fakeBuildOrder) Apart(_ context.Context, build, _ string) (int, int, error) {
+	apart, held := f[build]
+	if !held {
+		return 0, 0, errors.New("git rev-list failed")
+	}
+	return apart[0], apart[1], nil
+}
+
 type fakePasses struct{ passes []runstate.Sweep }
 
 func (f fakePasses) List() ([]runstate.Sweep, []runstate.UnreadableSweep, error) {
@@ -284,6 +297,7 @@ func TestAnOlderCopyLeftRunningIsReported(t *testing.T) {
 	readers := observer.Sources.ConfigReaders.(fakeReaders)
 	readers.running = append(readers.running, runstate.ConfigReader{Service: "scheduler", PID: 150, Build: "build-old", StartedAt: observedAt.Add(-48 * time.Hour), ConfigPath: "/repo/.yoyodyne/config.yaml", SearchPath: "/bin"})
 	observer.Sources.ConfigReaders = readers
+	observer.Sources.Builds = fakeBuildOrder{"build-old": {0, 4}}
 	observation := observer.Observe(context.Background(), Caller{Role: domain.RoleDevelopmentManager}, nil)
 
 	var scheduler Service
@@ -292,12 +306,13 @@ func TestAnOlderCopyLeftRunningIsReported(t *testing.T) {
 			scheduler = service
 		}
 	}
-	if len(scheduler.Copies) != 2 || scheduler.Copies[0].PID != 150 || scheduler.Copies[0].BuildIs != "old" || scheduler.Copies[0].Supervised ||
+	if len(scheduler.Copies) != 2 || scheduler.Copies[0].PID != 150 || scheduler.Copies[0].BuildIs != "older" || scheduler.Copies[0].Supervised ||
 		scheduler.Copies[1].PID != 200 || scheduler.Copies[1].BuildIs != "current" || !scheduler.Copies[1].Supervised || scheduler.State != string(runstate.ChildRunning) {
 		t.Fatalf("scheduler = %+v", scheduler)
 	}
 	old := find(t, observation, fmt.Sprintf("yoyodyne/-/old-build:scheduler:pid-150-%d", observedAt.Add(-48*time.Hour).Unix()))
-	if old.Classification != ClassOldBuild || !old.Actionable || !strings.Contains(old.Says, "build-old") || !strings.Contains(old.Needs, "did not start") {
+	if old.Classification != ClassOldBuild || !old.Actionable || !strings.Contains(old.Says, "build-old") || !strings.Contains(old.Says, "older than the build on disk build-curren") ||
+		!strings.Contains(old.Says, "outside the supervisor") || !strings.Contains(old.Needs, "did not start") {
 		t.Fatalf("old copy = %+v", old)
 	}
 	if observation.Totals.Actionable != 1 || !observation.Complete {

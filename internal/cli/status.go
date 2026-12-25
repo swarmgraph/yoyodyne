@@ -1145,6 +1145,12 @@ func standingSources(configPath string) readmodel.Sources {
 	if store, err := runstate.NewDashboardStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Dashboards = store
 	}
+	// The product's repository, asked whether a running copy's build is newer
+	// or older than the build on disk, exactly as the reports listing counts a
+	// report's build (reportBuilds).
+	if repository, err := resolvePath(config.ProjectDirectory(resolved.Path), cfg.Product.Repository); err == nil {
+		sources.Builds = repositoryDeployments{repository: repository, runner: execution.OSProcessRunner{}, timeout: chatTrackerTimeout}
+	}
 	// Each running part's readings of its own processor time, so its share of
 	// one core over the last ten minutes is said.
 	if store, err := runstate.NewCPUUseStore(stateRoot, cfg.Product.ID); err == nil {

@@ -12,6 +12,7 @@ package readmodel
 // person whatever else the machine is doing.
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -264,7 +265,7 @@ type Services struct {
 // readServices reads the supervisor's lease and record. A reading with no
 // supervision wired says nothing rather than reporting every part off, for
 // the reason every other optional source here does.
-func readServices(sources Sources) (*Services, string) {
+func readServices(ctx context.Context, sources Sources) (*Services, string) {
 	if sources.Supervision == nil {
 		return nil, ""
 	}
@@ -297,7 +298,7 @@ func readServices(sources Sources) (*Services, string) {
 		if err != nil {
 			problem = joinProblems(problem, fmt.Sprintf("which copies of the product's parts are running could not be read whole: %v", err))
 		}
-		services.Copies = readServiceCopies(recorded, readers, started)
+		services.Copies = readServiceCopies(recorded, readers, started, NewBuildPlacer(ctx, sources.Builds))
 	}
 	if drifts, ok := sources.ConfigReaders.(SettingsDrifts); ok {
 		changed, err := drifts.SettingsDrift()

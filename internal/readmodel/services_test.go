@@ -202,12 +202,12 @@ func TestAPartWhoseBuildCannotReadTheConfigurationIsNamed(t *testing.T) {
 	}
 }
 
-// More than one copy of a part running, and a copy on an old build, are in the
+// More than one copy of a part running, and a copy on another build, are in the
 // reading `yoyo status` draws from: each copy with its process, build, and
 // start, and which is the supervisor's, said on the services line, on the
 // attention line with whose move it is, and among the factory problems. A part
 // with one copy is counted and raises nothing.
-func TestMoreThanOneCopyAndACopyOnAnOldBuildAreInTheReadModel(t *testing.T) {
+func TestMoreThanOneCopyAndACopyOnAnotherBuildAreInTheReadModel(t *testing.T) {
 	t.Parallel()
 
 	deployed := "3d3d367a1b2c4d5e"
@@ -245,7 +245,7 @@ func TestMoreThanOneCopyAndACopyOnAnOldBuildAreInTheReadModel(t *testing.T) {
 		t.Fatalf("copies counted = %v, want %v", counts, want)
 	}
 	if extra := slack.Extra(); len(extra) != 1 || extra[0].PID != 99 || !extra[0].Behind || extra[0].Build != "1a2b3c4d5e6f7a8b" || !extra[0].StartedAt.Equal(started) {
-		t.Fatalf("slack's extra copies = %+v, want pid 99, on its old build, with its start", extra)
+		t.Fatalf("slack's extra copies = %+v, want pid 99, on its other build, with its start", extra)
 	}
 
 	var raised []Attention
@@ -257,8 +257,9 @@ func TestMoreThanOneCopyAndACopyOnAnOldBuildAreInTheReadModel(t *testing.T) {
 	if len(raised) != 1 || raised[0].ID != "slack" || raised[0].Mover != MoverDevelopmentManager {
 		t.Fatalf("attention = %+v, want the slack service alone, the development manager's", raised)
 	}
-	if what := raised[0].What(); !strings.Contains(what, "the slack service has 2 copies running") || !strings.Contains(what, "pid 99 on build 1a2b3c4d5e6f, an old build,") {
-		t.Errorf("what = %q, want the count and the copy on its old build", what)
+	if what := raised[0].What(); !strings.Contains(what, "the slack service has 2 copies running") || !strings.Contains(what, "pid 99 on build 1a2b3c4d5e6f, not the build on disk 3d3d367a1b2c, and which of the two is newer could not be told,") ||
+		!strings.Contains(what, "started outside the supervisor") {
+		t.Errorf("what = %q, want the count and the copy on its other build, never called old where nothing could tell", what)
 	}
 	inFactory := false
 	for _, entry := range standing.FactoryProblems {
@@ -268,7 +269,7 @@ func TestMoreThanOneCopyAndACopyOnAnOldBuildAreInTheReadModel(t *testing.T) {
 		t.Errorf("factory problems = %+v, want the extra copy among them", standing.FactoryProblems)
 	}
 	rendered := standing.Render() + standing.RenderServices()
-	for _, want := range []string{"Waiting on the development manager", "the slack service has 2 copies running, where one should run", "(not started by the supervisor, so it is left running; `kill 99` stops it)"} {
+	for _, want := range []string{"Waiting on the development manager", "the slack service has 2 copies running, where one should run", "(started outside the supervisor, so it is left running; `kill 99` stops it)"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered:\n%s\nwant %q in it", rendered, want)
 		}
