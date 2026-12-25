@@ -259,8 +259,13 @@ type Options struct {
 	// set, what a turn may ask for is read off this set (AuthorityHeld) while the
 	// contract and the record stay the shipped role's.
 	Capabilities []capability.Capability
-	Backend      Backend
-	Store        Store
+	// ToolLimits is the request and round limits this conversation's agent's
+	// tools key lowered below its tools' own, by tool, and nil where it lowered
+	// none. Each request is checked against them and the tools section
+	// describes them.
+	ToolLimits map[capability.Capability]config.ToolLimits
+	Backend    Backend
+	Store      Store
 	// Hold is this process's claim on the conversation, already taken by the
 	// caller. An interactive conversation puts it down while the operator is
 	// typing, and any turn waiting for a provider puts it down for that wait.

@@ -153,6 +153,76 @@ directory are refused.
 under .yoyodyne/roles/ from a developer run whatever its work item grants.
 Loading a definition creates no exception to that boundary.
 
+## Narrowing one agent's tools
+
+An agent block may carry `tools:`, which narrows the tools that agent holds
+below what its role, or the role definition it fills, already grants, and may
+lower the limits of the tools it keeps. It narrows and never widens: one agent
+of a role can be held to fewer tools than another without writing a second
+definition, and nothing it says can give an agent a tool its role or
+definition does not hold, or raise a limit above the tool's own.
+
+It is written in one of two forms. A list is the tools the agent keeps:
+
+```yaml
+agents:
+  quiet-reviewer:
+    role: reviewer
+    tools: [repository.read, repository.list]   # no report.file
+```
+
+A mapping says the same with `keep`, or names the tools taken away with
+`deny`, and lowers limits with `bounds`:
+
+```yaml
+agents:
+  developer:
+    role: developer
+    tools:
+      deny: [amendment.propose]
+      bounds:
+        report.file: {requests_per_reply: 2}
+```
+
+- **Each name has to be a tool the agent already holds.** A name its role or
+  definition does not hold, a name the harness has no tool for, and a name
+  given twice each refuse the file when it loads, naming the agent and the
+  tool. So does a name for something the harness does for the role rather
+  than a tool the agent asks for, such as `worktree.mutate` or
+  `review.verdict`: the tools key neither names nor removes those, so
+  narrowing a developer's tools never makes it read-only. `keep` and `deny`
+  together are refused; name one or the other.
+- **A kept list is the whole of the agent's tools.** Every tool it leaves out
+  is taken away, and `tools: []` keeps none. An agent with no `tools:` key
+  holds its role's or definition's tools whole, at their own limits. A layer
+  that states the key replaces an inherited one whole, as `mcp_tools` does.
+- **A lowered limit is never above the tool's own.** `bounds` takes
+  `requests_per_reply`, how many requests one reply may make, and
+  `rounds_per_message`, how many rounds of requests and results one message
+  may take, for a tool the agent still holds. A value above the tool's own
+  limit, below zero, or a tool with nothing lowered refuses the file. The byte
+  limits a tool returns what it found within cannot be lowered here, and
+  neither can the limits of MCP calls, which the MCP call code keeps.
+- **Everything that reads what the agent holds reads the narrowed set and the
+  lowered limits**, as it reads a definition's: `yoyo config show` lists the
+  narrowed tools and capabilities, with the capabilities' origin as
+  `agent-tools:narrowed`; the conversation authority table, the tools section
+  of the agent's instructions with the limits it gives, and the check of each
+  request the agent makes read them; `yoyo chat` says under its header that
+  the key narrows the agent; and an `mcp_tools` list is refused where the
+  tools key takes away `mcp.read` or `mcp.act` for its class.
+- **A developer's and a reviewer's run instructions describe only the blocks
+  the agent holds, at its limits**, whether a role definition or the tools key
+  took a tool away: one without `report.file` is not told how to file a
+  report, a reviewer without it is told to reply with its verdict alone, and a
+  developer without `amendment.propose` is told to name the change an
+  upstream document needs in its summary rather than in a proposal block. A
+  block it writes anyway is refused when the harness reads the reply, and so
+  are more requests than its lowered limit allows.
+- **A tool that needs another tool's grant needs both kept.** A search of the
+  repository, `repository.search`, is held only where `repository.read` and
+  `repository.list` are kept with it.
+
 ## A program manager instance
 
 An agent on the `program-manager` role carries three keys beside the backend,

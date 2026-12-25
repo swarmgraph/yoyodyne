@@ -13,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -510,6 +511,11 @@ type Reviewer struct {
 	// PersonaOrigin says where Persona was read from, for the record of what a
 	// review was sent.
 	PersonaOrigin string
+	// Tools is what the reviewer agent holds, which its role definition or its
+	// tools key may have narrowed, so the contract describes only the blocks it
+	// may write, at the limits it is held to. A nil set is the reviewer role's
+	// shipped grant.
+	Tools toolcatalog.Held
 	// Spend is the cost log this reviewer's invocation lands in, one line per
 	// review at the moment its cost is known. It is optional: a reviewer wired
 	// without one reviews exactly as it would have, and what is lost is the only
@@ -550,7 +556,7 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 	if err := request.validate(); err != nil {
 		return Result{}, err
 	}
-	systemPrompt := reviewSystemPrompt(request.scope(), r.Persona)
+	systemPrompt := backend.JoinedText(reviewSystemParts(request.scope(), r.Persona, "", r.Tools))
 	redactor := execution.NewRedactor(request.RedactValues...)
 	// A second asking resumes the reviewer's own session with only what was wrong
 	// with its reply. Where the provider named no session to resume, or the
@@ -728,7 +734,7 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		Prompt:           invocationPrompt,
 		SessionID:        session,
 		SystemPrompt:     systemPrompt,
-		SystemParts:      reviewSystemParts(request.scope(), r.Persona, r.PersonaOrigin),
+		SystemParts:      reviewSystemParts(request.scope(), r.Persona, r.PersonaOrigin, r.Tools),
 		Model:            r.Model,
 		Effort:           r.invocationEffort(request.Spend.Backend),
 		AllowedTools:     []string{},
@@ -1094,14 +1100,21 @@ func (req Request) subject() map[string]any {
 // vocabulary, the independence rules, and the response format are not
 // negotiable, and nothing configured can remove them.
 func reviewSystemPrompt(scope Scope, persona string) string {
-	return backend.JoinedText(reviewSystemParts(scope, persona, ""))
+	return backend.JoinedText(reviewSystemParts(scope, persona, "", toolcatalog.Held{}))
 }
 
 // reviewSystemParts is that system prompt as the parts it is made of: the
 // contract the harness wrote, and the persona the project configures after it.
-// Their text joined is the system prompt.
-func reviewSystemParts(scope Scope, persona, personaOrigin string) []backend.SentPart {
-	contract := reviewContract(scope) + "\n\n" + toolcatalog.RunContract(domain.RoleReviewer)
+// Their text joined is the system prompt. held is what the reviewer agent
+// holds, and a nil set is the reviewer role's shipped grant: the contract
+// describes only the blocks among those the review reads, at the limits the
+// agent is held to, so a tool a role definition or the agent's tools key took
+// away is not offered to it.
+func reviewSystemParts(scope Scope, persona, personaOrigin string, held toolcatalog.Held) []backend.SentPart {
+	if held.Capabilities == nil {
+		held.Capabilities = toolcatalog.RoleHolds(domain.RoleReviewer)
+	}
+	contract := reviewContract(scope, held.Holds(capability.ReportFile)) + "\n\n" + held.RunContract()
 	trimmed := strings.TrimSpace(persona)
 	if trimmed == "" {
 		return []backend.SentPart{{Name: "reviewer contract", Origin: backend.OriginHarnessBuild(), Text: contract}}
@@ -1138,7 +1151,7 @@ The guidance below was written for the review of a single work item. Read what i
 `
 }
 
-func reviewContract(scope Scope) string {
+func reviewContract(scope Scope, reports bool) string {
 	// Everything that decides anything — the invariant rules, the documentation
 	// rule, the verdict vocabulary, the schema, the report contract — is one
 	// string for both scopes. What varies is only what the evidence is called and
@@ -1182,11 +1195,29 @@ Your verdict is a decision your role's authority covers, and it is never put to 
 
 Decide ` + decisionVocabulary(scope) + `. Approve only when the change is correct, ` + completeness + `, and free of blocker or major problems` + approvalFindings(scope) + ` Choose repair when any blocker or major problem remains, and give the developer a specific, actionable finding for each one.
 
-Reply with a single JSON object and nothing else, except the one report block described below. Write the verdict bare: begin the reply with { and end the verdict with }, with no prose, no Markdown, and no code fence around it. The report block is fenced; the verdict never is:
+` + replyShape(reports) + `
 
 ` + verdictSchema(scope) + `
 
-"findings" may be omitted when approving with no observations. "location" is optional. "disposition" is optional and is not a severity: "minor" says how serious a problem is, and "out_of_scope" says this change does not have to fix it — it is outside what the work item asked for, or too trivial to hold the change for. Omit it for anything this change has to do, whatever its severity. It is what decides whether a repair costs the work item a review round: a repair whose only finding is out of scope costs none, and a repair whose only finding is minor costs one like any other. Never mark something the change has to fix as out of scope to spare the item a round. "fixtures" is omitted unless the evidence named test-data files the patch bound kept out; where it did, an approval must list every one of them, by the path the evidence gave, as the statement of what your approval covered.` + approvesRequirement(scope) + ` The schema is closed: those are the only fields it defines, at every level of the object, and you must not add another one. Anything else you want to say belongs in "summary" or in a finding's "message".
+"findings" may be omitted when approving with no observations. "location" is optional. "disposition" is optional and is not a severity: "minor" says how serious a problem is, and "out_of_scope" says this change does not have to fix it — it is outside what the work item asked for, or too trivial to hold the change for. Omit it for anything this change has to do, whatever its severity. It is what decides whether a repair costs the work item a review round: a repair whose only finding is out of scope costs none, and a repair whose only finding is minor costs one like any other. Never mark something the change has to fix as out of scope to spare the item a round. "fixtures" is omitted unless the evidence named test-data files the patch bound kept out; where it did, an approval must list every one of them, by the path the evidence gave, as the statement of what your approval covered.` + approvesRequirement(scope) + ` The schema is closed: those are the only fields it defines, at every level of the object, and you must not add another one. Anything else you want to say belongs in "summary" or in a finding's "message".` + reportSection(reports)
+}
+
+// replyShape says what a reply carries: the bare verdict, and the one report
+// block only where the reviewer holds report.file.
+func replyShape(reports bool) string {
+	if !reports {
+		return "Reply with a single JSON object and nothing else. Write the verdict bare: begin the reply with { and end it with }, with no prose, no Markdown, and no code fence around it:"
+	}
+	return "Reply with a single JSON object and nothing else, except the one report block described below. Write the verdict bare: begin the reply with { and end the verdict with }, with no prose, no Markdown, and no code fence around it. The report block is fenced; the verdict never is:"
+}
+
+// reportSection is how a reviewer that holds report.file files a report, and
+// nothing for one whose role definition or tools list took it away.
+func reportSection(reports bool) string {
+	if !reports {
+		return ""
+	}
+	return `
 
 ` + report.Contract + `
 

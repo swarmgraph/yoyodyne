@@ -33,6 +33,7 @@ package orchestrator
 
 import (
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"strings"
 	"time"
 
@@ -158,9 +159,9 @@ func (a *activeRun) noteCheckCatchUpMoved(rebase gitworktree.Rebase) {
 // queueCheckCatchUpPrompt is what the developer making the attempt is given:
 // why the change is back, that it is now on top of the target, and the failing
 // check as a repair of it is given it.
-func queueCheckCatchUpPrompt(invariants, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, failure runstate.CheckFailure, catchUp runstate.QueueCheckCatchUp) string {
+func queueCheckCatchUpPrompt(invariants, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, held toolcatalog.Held, failure runstate.CheckFailure, catchUp runstate.QueueCheckCatchUp) string {
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(scratchDirectory, checks, limits))
+	prompt.WriteString(developerContract(scratchDirectory, checks, limits, held))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(deliveredInvariantSection(invariants))
 	prompt.WriteString("# A check fails with your change merged onto the target: bring it up to date\n\n")

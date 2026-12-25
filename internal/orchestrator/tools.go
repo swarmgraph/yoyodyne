@@ -31,19 +31,22 @@ func (a *activeRun) runTool(role domain.AgentRole, id capability.Capability, cou
 	if !found {
 		return fmt.Errorf("no registered tool describes %s", id)
 	}
-	audit := execution.ToolAudit{ID: fmt.Sprintf("tool-%d", a.state.LastSequence+1), Tool: id, Role: role, Requests: count, Bounds: registered.Tool.Bounds}
+	// The agent's own entry for the tool carries the limits it is held to,
+	// which its tools key may have lowered below the descriptor's.
+	held, allowed := toolcatalog.Lookup(agentTools(role, a.pipeline.agentForRole(role)), id)
+	bounds := registered.Tool.Bounds
+	if allowed {
+		bounds = held.Tool.Bounds
+	}
+	audit := execution.ToolAudit{ID: fmt.Sprintf("tool-%d", a.state.LastSequence+1), Tool: id, Role: role, Requests: count, Bounds: bounds}
 	if err := a.emitTool(execution.EventToolRequested, audit); err != nil {
 		return fmt.Errorf("tool request audit failed; nothing was recorded: %w", err)
-	}
-	allowed := false
-	for _, held := range agentTools(role, a.pipeline.agentForRole(role)) {
-		allowed = allowed || held.Name == registered.Name
 	}
 	var refused error
 	if !allowed {
 		refused = errors.New("the role holds no grant for this tool")
 	} else if count > audit.Bounds.RequestsPerReply {
-		refused = errors.New("tool request count exceeds its descriptor bound")
+		refused = errors.New("tool request count exceeds the limit this agent is held to")
 	} else {
 		refused = registered.Perform(context.Background(), toolcatalog.Call{Perform: func(context.Context) error { perform(); return nil }})
 	}
@@ -87,11 +90,32 @@ func (a *activeRun) collectAmendments(role domain.AgentRole, entries []amendment
 	}
 }
 
-// agentTools is the tools the configured agent filling a role holds: its role
-// definition's set where it fills one, and the role's shipped grant otherwise.
+// agentTools is the tools the configured agent filling a role holds, each at
+// the limits it is held to: its own set where a role definition or its tools
+// key narrowed it, and the role's shipped grant otherwise, with any limit its
+// tools key lowered.
 func agentTools(role domain.AgentRole, agent config.AgentConfig) []action.Action[toolcatalog.Call] {
-	if agent.Definition != nil {
-		return toolcatalog.GrantedHeld(agent.Capabilities)
+	if agent.OwnToolSet() {
+		return toolcatalog.HeldBy(agent).Granted()
 	}
-	return toolcatalog.Granted(role)
+	return toolcatalog.Limited(toolcatalog.Granted(role), agent.ToolLimits())
+}
+
+// developerTools is what the configured developer agent holds, which decides
+// the blocks the developer's run instructions describe and the limits they
+// give: a tool its role definition or tools key took away is not offered to
+// it, as it is refused when it asks (runTool). With no developer configured it
+// is the developer role's shipped grant.
+func (p Pipeline) developerTools() toolcatalog.Held {
+	agent := p.agentForRole(domain.RoleDeveloper)
+	if agent.Role == "" {
+		return toolcatalog.RoleHeld(domain.RoleDeveloper)
+	}
+	return toolcatalog.HeldBy(agent)
+}
+
+// shippedDeveloperTools is the developer role's shipped grant, for a prompt
+// built with no configured agent behind it.
+func shippedDeveloperTools() toolcatalog.Held {
+	return toolcatalog.RoleHeld(domain.RoleDeveloper)
 }

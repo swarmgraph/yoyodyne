@@ -8,6 +8,7 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"strings"
 	"unicode/utf8"
 
@@ -250,9 +251,9 @@ func (e missingVerification) Error() string {
 // The harness contract is repeated for the reason the other repair prompts
 // repeat it: it bounds the attempt whether or not the provider actually restored
 // the session it was asked to resume.
-func verificationRepairPrompt(invariants, scratchDirectory string, verification runstate.Verification, checks []string, limits gitworktree.DiffLimits, attempt, limit int) string {
+func verificationRepairPrompt(invariants, scratchDirectory string, verification runstate.Verification, checks []string, limits gitworktree.DiffLimits, held toolcatalog.Held, attempt, limit int) string {
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(scratchDirectory, checks, limits))
+	prompt.WriteString(developerContract(scratchDirectory, checks, limits, held))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(deliveredInvariantSection(invariants))
 	prompt.WriteString("# Execution evidence: repair required\n\n")

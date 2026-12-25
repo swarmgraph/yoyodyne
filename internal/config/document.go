@@ -464,6 +464,10 @@ type agentDocument struct {
 	// MCPTools replaces an inherited list wholesale, for the reason the mcp
 	// section does: what an agent may ask for is one statement.
 	MCPTools *[]string `yaml:"mcp_tools"`
+	// Tools replaces an inherited list wholesale, for the reason mcp_tools
+	// does: which tools an agent keeps is one statement. It narrows and never
+	// widens (agenttools.go).
+	Tools *AgentTools `yaml:"tools"`
 	// Disabled removes an inherited agent. It is explicit so a project never
 	// loses an agent by accidentally omitting it.
 	Disabled *bool `yaml:"disabled"`
@@ -475,7 +479,7 @@ type agentDocument struct {
 func (d agentDocument) overridesFields() bool {
 	return d.Role != nil || d.Backend != nil || d.Model != nil || d.ModelVersion != nil || d.Effort != nil || d.Account != nil ||
 		d.Instances != nil || d.Persona != nil || d.Failover != nil || d.Subagents != nil || d.Conversations != nil ||
-		d.TimeLimits != nil || d.Lane != nil || d.Remit != nil || d.Triggers != nil || d.MCPTools != nil
+		d.TimeLimits != nil || d.Lane != nil || d.Remit != nil || d.Triggers != nil || d.MCPTools != nil || d.Tools != nil
 }
 
 type personaDocument struct {

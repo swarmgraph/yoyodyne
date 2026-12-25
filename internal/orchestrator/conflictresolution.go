@@ -67,7 +67,7 @@ func (a *activeRun) noteMoved(rebase gitworktree.Rebase) {
 func (a *activeRun) conflictResolutionPrompt(ctx context.Context) string {
 	p, conflict := a.pipeline, *a.state.ReplayConflict
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(a.scratch, p.Config.Checks, p.reviewDiffLimits()))
+	prompt.WriteString(developerContract(a.scratch, p.Config.Checks, p.reviewDiffLimits(), p.developerTools()))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(personaSection(p.developer().Persona.Text))
 	prompt.WriteString(deliveredInvariantSection(a.deliveredInvariants().Text()))

@@ -57,6 +57,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mason-bryant/yoyodyne/internal/toolcatalog"
 	"slices"
 	"sort"
 	"strings"
@@ -686,9 +687,9 @@ func describeFeedbackSettlement(result FeedbackSettlement) string {
 // written (newFeedback), so a piece written while an earlier round worked can
 // be older than that head, which may already answer it; the developer is told
 // the time so it can tell.
-func forgeFeedbackRepairPrompt(invariants, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, feedback runstate.ForgeFeedback, pushed time.Time, attempt, limit int) string {
+func forgeFeedbackRepairPrompt(invariants, scratchDirectory string, checks []string, limits gitworktree.DiffLimits, held toolcatalog.Held, feedback runstate.ForgeFeedback, pushed time.Time, attempt, limit int) string {
 	var prompt strings.Builder
-	prompt.WriteString(developerContract(scratchDirectory, checks, limits))
+	prompt.WriteString(developerContract(scratchDirectory, checks, limits, held))
 	prompt.WriteString("\n\n")
 	prompt.WriteString(deliveredInvariantSection(invariants))
 	prompt.WriteString("# Feedback on the published pull request: repair required\n\n")
