@@ -73,10 +73,8 @@ func TestTheJudgmentOfAPieceIsAFreshReadOnlyReviewerSession(t *testing.T) {
 // Codex reviewer under. Declaring a second account makes the project's accounts
 // a pool, so the reviewer's account has a provider home of its own under the
 // test's state root rather than the machine's own Codex home: a project's single
-// account authenticates where the machine does, which is ~/.codex, and the
-// Codex adapter links that home's files into a folder it makes there
-// (internal/backend/codex/context.go), which a developer run's sandbox refuses
-// and a machine without Codex does not have.
+// account authenticates where the machine does, which is ~/.codex, which a
+// developer run's sandbox refuses and a machine without Codex does not have.
 func isolatedReviewingAccounts() map[string]config.Account {
 	return map[string]config.Account{"default": {Provider: domain.BackendClaudeCode}, "reviewing": {Provider: domain.BackendCodex}}
 }
@@ -88,7 +86,10 @@ func assertCodexHomeUnder(t *testing.T, command execution.Command, root string) 
 	t.Helper()
 	for _, entry := range command.Env {
 		if home, found := strings.CutPrefix(entry, "CODEX_HOME="); found {
-			if !strings.HasPrefix(home, root+string(filepath.Separator)) {
+			// The adapter makes the home under the resolved state directory,
+			// so the root is compared resolved as well as written.
+			resolved, _ := filepath.EvalSymlinks(root)
+			if !strings.HasPrefix(home, root+string(filepath.Separator)) && (resolved == "" || !strings.HasPrefix(home, resolved+string(filepath.Separator))) {
 				t.Errorf("the session's Codex home %q is outside the test's folder %q", home, root)
 			}
 			return

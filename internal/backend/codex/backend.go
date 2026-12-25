@@ -221,6 +221,11 @@ type Backend struct {
 	// Context is the skills and instruction files the project's configuration
 	// names. Nothing else the CLI could find is given to a role: see context.go.
 	Context backend.NamedContext
+	// ModelProvider is how a run reaches its model where that is not Codex's
+	// own service, as the project's configuration declares it. It is written
+	// into the settings file every run's home carries; nothing in the account's
+	// own settings is read for it.
+	ModelProvider *backend.CodexModelProvider
 }
 
 // ProviderHomeVariable is how Codex is told which provider home to read. It is
@@ -497,7 +502,7 @@ func (Backend) Capabilities() backend.Capabilities {
 // its profile would run under whatever it was started with, or none.
 // testdata/cli-help holds the help this was read from, and conformance_test.go
 // checks every invocation against it.
-func invocationArgs(request backend.RunRequest, profile, name string, directories []string, denied string) []string {
+func invocationArgs(request backend.RunRequest, profile, name string, directories []string, denied string, provider *backend.CodexModelProvider) []string {
 	args := []string{"exec"}
 	if request.Effort != "" {
 		args = append(args, "--config", "model_reasoning_effort="+fmt.Sprintf("%q", request.Effort))
@@ -516,6 +521,11 @@ func invocationArgs(request backend.RunRequest, profile, name string, directorie
 	if profile == profileReadOnly {
 		args = append(args, profileArgs(profile, name, nil, denied)...)
 		args = append(args, readOnlyArgs(request.WorkingDirectory)...)
+		// A read-only role reads no settings file, so how it reaches its model
+		// is given here instead of in the one its home carries.
+		for _, setting := range endpointSettings(provider) {
+			args = append(args, "--config", setting)
+		}
 	}
 	args = append(args, "--cd", request.WorkingDirectory)
 	// Resuming continues the provider's own session, which is an acceleration
@@ -639,7 +649,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	if err != nil {
 		return backend.RunResult{}, err
 	}
-	args := invocationArgs(invocation, profile, name, directories, denied)
+	args := invocationArgs(invocation, profile, name, directories, denied, b.ModelProvider)
 
 	// What the role is given beside its prompt is what the project named, plus,
 	// for a developer, the repository's own instruction file the CLI reads from
@@ -698,19 +708,18 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 		}
 		environment = readOnlyEnvironment(configDir)
 	}
-	// The provider home's own instruction files are kept out by running under a
-	// home that leaves them out, where it has any.
-	home, err := providerHome(configDir, request.WorkingDirectory)
+	// Every invocation runs under the home the harness makes for its account,
+	// never the account's own, so nothing in the account's settings reaches it.
+	// See context.go.
+	account, err := providerHome(configDir, request.WorkingDirectory)
 	if err != nil {
 		return backend.RunResult{}, err
 	}
-	prepared, err := prepareProviderHome(home)
+	prepared, err := prepareRunHome(runHomeStateRoot(request, b.StateRoot), request.AccountAlias, account, b.ModelProvider)
 	if err != nil {
 		return backend.RunResult{}, err
 	}
-	if prepared != home {
-		environment = withProviderHome(environment, prepared)
-	}
+	environment = withProviderHome(environment, prepared)
 	environment = execution.WithAgentRole(environment, request.Role)
 	// The run it is made for, which is how the harness finds what the session
 	// started once it ends (execution.RunProcesses).
