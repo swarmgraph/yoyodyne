@@ -627,9 +627,10 @@ func TestRedactorLeavesAnOrdinaryConfigurationValueAsWritten(t *testing.T) {
 		"credential: keychain",
 		"credentials: macos-keychain",
 		`{"credential": "keychain"}`,
-		"token: placeholder_value",
 		"servers:\n  slack:\n    credential:\n      keychain\n",
-		"api_key: environment.variable",
+		"credentials: environment.variable",
+		"account_id: personal-account",
+		`{"aws_credentials": "shared-file"}`,
 	} {
 		for _, line := range []string{text, streamLine(t, text)} {
 			redactor := NewRedactor().WithSecretShapes()
@@ -641,6 +642,53 @@ func TestRedactorLeavesAnOrdinaryConfigurationValueAsWritten(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A name that says its value is the secret leaves nothing else the value could
+// be, so after password, passwd, secret, token, or api_key, and the other names
+// of that kind, a value of lowercase words is removed like any other: the
+// exception for ordinary words is only for names that say where or how a
+// credential is kept.
+func TestRedactorRemovesOrdinaryWordsAfterANameThatSaysItsValueIsTheSecret(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		line, secret, kept string
+	}{
+		{line: "password: correct-horse-battery", secret: "correct-horse-battery", kept: "password: "},
+		{line: "passwd=lowercasewords", secret: "lowercasewords", kept: "passwd="},
+		{line: "secret: placeholder_value", secret: "placeholder_value", kept: "secret: "},
+		{line: "token: placeholder_value", secret: "placeholder_value", kept: "token: "},
+		{line: "api_key: environment.variable", secret: "environment.variable", kept: "api_key: "},
+		{line: "DB_PASSWORD=opensesame", secret: "opensesame", kept: "DB_PASSWORD="},
+		{line: `{"refresh_token": "ordinarywords"}`, secret: "ordinarywords", kept: `{"refresh_token": "`},
+		{line: "client_secret:\n  keychain-only\n", secret: "keychain-only", kept: "client_secret:"},
+		{line: "credential: keychain\npassword: keychain", secret: "password: keychain", kept: "credential: keychain\npassword: "},
+	} {
+		for _, line := range []string{test.line, mustJSONString(t, test.line)} {
+			redactor := NewRedactor().WithSecretShapes()
+			got := redactor.Redact(line)
+			if strings.Contains(got, test.secret) || !strings.Contains(got, redactedMarker) {
+				t.Errorf("Redact(%q) = %q, want the value after the name removed", line, got)
+			}
+			if line == test.line && !strings.Contains(got, test.kept) {
+				t.Errorf("Redact(%q) = %q, want %q kept", line, got, test.kept)
+			}
+			if spans := redactor.Spans(line); len(spans) == 0 {
+				t.Errorf("Spans(%q) = none, want the value after the name", line)
+			}
+		}
+	}
+}
+
+// mustJSONString is text as it appears quoted inside a provider's JSON output.
+func mustJSONString(t *testing.T, text string) string {
+	t.Helper()
+	quoted, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(quoted)
 }
 
 // Leaving ordinary words alone does not let a real credential through: a
