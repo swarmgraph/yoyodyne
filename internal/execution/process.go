@@ -301,6 +301,15 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 	if strings.TrimSpace(command.Name) == "" {
 		return ProcessResult{}, errors.New("command name is required")
 	}
+	// bd named without a path is found past the harness's bd script, which
+	// stands first on the search path of a harness process started inside one
+	// of bd's Git hooks; the script is for the hook, never for the harness
+	// (toolsfirst.go).
+	if command.Name == "bd" {
+		if real, past := PastToolsFirst(command.Name); past {
+			command.Name = real
+		}
+	}
 	// The budget's permission is read here, the last moment before anything is
 	// started, so a call whose account was replaced after it asked is refused
 	// rather than charged to an account nobody checked.
@@ -361,7 +370,11 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 	// given GitEnvironment, and a forge command ForgeEnvironment -- each built
 	// from the allowlist, so nothing the harness's environment happened to carry
 	// reaches an agent's tree or a hook the repository supplies.
-	process.Env = WithGitMaintenanceFence(command.Env)
+	//
+	// Every one of them also has the tools folder first on its search path, for
+	// the same reason: the Git commands that run bd's hooks are as often a
+	// developer's or a check's as the harness's own (toolsfirst.go).
+	process.Env = WithToolsFirst(WithGitMaintenanceFence(command.Env))
 	if command.EndsOnItsOwn {
 		if err := prepareOwnDeadline(process, command, clock.Now()); err != nil {
 			return ProcessResult{ExitCode: -1}, fmt.Errorf("%w: start %q with its own time limit: %w", ErrProcessNotStarted, command.Name, err)

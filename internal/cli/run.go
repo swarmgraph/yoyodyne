@@ -28,6 +28,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/hookbd"
 	"github.com/mason-bryant/yoyodyne/internal/intervention"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -427,6 +428,10 @@ func productStateRootFrom(resolved config.Resolved, getenv func(string) string, 
 	if agreement.Bound {
 		fmt.Fprintln(os.Stderr, agreement.Says(string(resolved.Config.Product.ID)))
 	}
+	// Every process this one launches is given the bd script's folder first on
+	// its search path, once the supervisor has written the script there
+	// (internal/hookbd).
+	execution.PutToolsFirst(hookbd.Folder(root))
 	if resolvedRoot, err := runstate.ResolveRoot(getenv, homeDir, goos); err == nil {
 		if said, still := home.StillEarlier(resolvedRoot); still {
 			stillEarlierNotice.Do(func() { fmt.Fprintln(os.Stderr, said) })
