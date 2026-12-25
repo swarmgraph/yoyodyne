@@ -69,6 +69,45 @@ type UntouchedRerun struct {
 	// words why a rerun that did not pass did not count.
 	Output string `json:"output,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Base is the run of the tests that failed again on the base commit the
+	// candidate was built on, where the rerun failed and the base run was
+	// begun. It is written before the base run starts, as the rerun is.
+	Base *UntouchedBaseRun `json:"base,omitempty"`
+}
+
+// UntouchedBaseRun is the one run, on the base commit, of the tests that
+// failed on the change and failed again when run once more on it. Its outcome
+// says whose the failure is: passing on the base makes it the change's, an
+// ordinary failed check; failing there too makes it the base's, and the run
+// stops outside the work (StopBaseFailing); a base run stopped by its time
+// limit, or one that could not be started, leaves the first failure standing
+// as an ordinary failed check.
+type UntouchedBaseRun struct {
+	// Commit is the base commit the tests were run on.
+	Commit string `json:"commit"`
+	// Tests are the tests run there, each with its file.
+	Tests     []checks.FailingTest `json:"tests"`
+	StartedAt time.Time            `json:"started_at"`
+	// Outcome is how the base run ended, empty until it has: passed, failed
+	// or unfinished, in the words a rerun's ending uses.
+	Outcome UntouchedRerunOutcome `json:"outcome,omitempty"`
+	EndedAt *time.Time            `json:"ended_at,omitempty"`
+	// Failing are the tests that failed on the base, where its output named
+	// them, and empty otherwise: every test run there is then taken as failing.
+	Failing []checks.FailingTest `json:"failing,omitempty"`
+	// Output is the base run's bounded output, and Detail why, in ordinary
+	// words, a base run that did not pass or fail settled nothing.
+	Output string `json:"output,omitempty"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// FailingOnBase is the tests that failed on the base commit: those its output
+// named, or every test run there where it named none.
+func (b UntouchedBaseRun) FailingOnBase() []checks.FailingTest {
+	if len(b.Failing) > 0 {
+		return b.Failing
+	}
+	return b.Tests
 }
 
 // UntouchedRerunsSpent is how many reruns this run's record holds for one
@@ -148,7 +187,41 @@ func (r UntouchedRerun) Validate() error {
 	default:
 		problems = append(problems, fmt.Errorf("outcome %s is not how a rerun ends", UnknownValueShown(string(r.Outcome))))
 	}
+	if r.Base != nil {
+		problems = append(problems, r.Base.validate(r.Outcome)...)
+	}
 	return errors.Join(problems...)
+}
+
+// validate checks the base run against the rerun it belongs to: only a rerun
+// that failed again is followed by one.
+func (b UntouchedBaseRun) validate(rerun UntouchedRerunOutcome) []error {
+	var problems []error
+	if rerun != UntouchedRerunFailed {
+		problems = append(problems, errors.New("only a rerun that failed again is followed by a run on the base commit"))
+	}
+	if !commitPattern.MatchString(b.Commit) {
+		problems = append(problems, errors.New("base commit is invalid"))
+	}
+	if len(b.Tests) == 0 || len(b.Tests) > checks.MaxUntouchedFailingTests {
+		problems = append(problems, fmt.Errorf("a run on the base names between 1 and %d tests", checks.MaxUntouchedFailingTests))
+	}
+	if b.StartedAt.IsZero() {
+		problems = append(problems, errors.New("the base run's started_at is required"))
+	}
+	switch b.Outcome {
+	case "":
+		if b.EndedAt != nil {
+			problems = append(problems, errors.New("a base run not known to have ended has no ended_at"))
+		}
+	case UntouchedRerunPassed, UntouchedRerunFailed, UntouchedRerunUnfinished:
+		if b.EndedAt == nil {
+			problems = append(problems, errors.New("a base run that ended has an ended_at"))
+		}
+	default:
+		problems = append(problems, fmt.Errorf("base outcome %s is not how a base run ends", UnknownValueShown(string(b.Outcome))))
+	}
+	return problems
 }
 
 // untouchedRerunTexts names the free text of the reruns.
@@ -164,6 +237,21 @@ func (s *State) untouchedRerunTexts(unstated func(key, path string, text *string
 			testAt := fmt.Sprintf("%s.tests[%d]", at, testIndex)
 			unstated("untouched_reruns[].tests[].name", testAt+".name", &test.Name, MaxRecordedTextBytes)
 			unstated("untouched_reruns[].tests[].file", testAt+".file", &test.File, MaxRecordedTextBytes)
+		}
+		if base := rerun.Base; base != nil {
+			unstated("untouched_reruns[].base.output", at+".base.output", &base.Output, MaxCheckOutputBytes)
+			unstated("untouched_reruns[].base.detail", at+".base.detail", &base.Detail, MaxRecordedTextBytes)
+			for _, tests := range []struct {
+				key  string
+				list []checks.FailingTest
+			}{{"tests", base.Tests}, {"failing", base.Failing}} {
+				for testIndex := range tests.list {
+					test := &tests.list[testIndex]
+					testAt := fmt.Sprintf("%s.base.%s[%d]", at, tests.key, testIndex)
+					unstated("untouched_reruns[].base."+tests.key+"[].name", testAt+".name", &test.Name, MaxRecordedTextBytes)
+					unstated("untouched_reruns[].base."+tests.key+"[].file", testAt+".file", &test.File, MaxRecordedTextBytes)
+				}
+			}
 		}
 	}
 }

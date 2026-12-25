@@ -59,9 +59,11 @@ from. `forge-queue-required` is a direct merge the forge refused because the
 target branch's protection requires the forge's own merge queue; the publishing
 failure and the item's blocker name that setting, and a re-arm or a settled
 publication clears it as it clears `publish`. `base-failing` is failing tests
-the change did not touch that fail again and also fail on the base commit; it is
-named ahead of the build that runs those tests on the base commit, and nothing
-records it yet. The failure-storm brake leaves all four out of its count, with
+the change did not touch that fail again and also fail on the base commit the
+change was built on: the change is kept and not integrated, no repair attempt is
+spent, the item is blocked naming the base commit and each test, and one warning
+report for the development manager names each test and the base commit
+([naming a failed check's failing tests](../configuration/runs.md#naming-a-failed-checks-failing-tests)). The failure-storm brake leaves all four out of its count, with
 `check-time-limit`, `check-stage-bound`, `check-timeout`, `no-check-ran`, and the
 other causes in this section (`runstate.StopKeptOutOfHold`); `integration-budget`
 and `provider-budget` still count.

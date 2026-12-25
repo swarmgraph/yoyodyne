@@ -1017,19 +1017,42 @@ one that does not read it runs whole again. This repository's `make test`,
   first failure with its output beside the passing rerun, and the reviewer is
   shown every test that failed and then passed, with the first failure's
   output.
-- If a test fails again, or the rerun is stopped by its time limit or cannot be
-  started, the first failure is handled as an ordinary failed check, exactly as
-  it would have been without the rerun.
+- If a test fails again, the tests that failed again are run once on the base
+  commit the change was built on, in a checkout of that commit beside the run's
+  worktree, made for it and removed afterwards whatever happened there. The
+  project's install steps run in it first, and the check's own command is told
+  the tests in `YOYODYNE_FAILING_TESTS` as for the rerun. It is written on the
+  rerun's record, under `base`, before it starts.
+  - If they pass on the base, the failure is the change's: the developer is
+    handed an ordinary failed check whose output carries the first failure and
+    the rerun's, and one repair attempt is spent as for any failed check.
+  - If they fail on the base too, the target branch itself is failing: the
+    change is not integrated, its branch and worktree are kept, no repair
+    attempt is spent, and the run stops as `base-failing`, a cause outside the
+    work that the hold on new work leaves out, with the item blocked naming the
+    base commit and each test so the stop reaches the development manager's
+    list. The harness files one warning report for her for each test that fails
+    on the base, naming the test, its file and the base commit. Each says only
+    that, so a later run that meets the same test is counted on the report
+    already standing rather than filing another; because that matching ignores
+    commit identifiers and numbers, a later base commit failing the same test is
+    counted on the same report.
+  - If the run on the base is stopped by its time limit, or cannot start — its
+    checkout or install steps fail, or the run has no base commit recorded — the
+    first failure is handled as an ordinary failed check.
+- If the rerun is stopped by its time limit or cannot be started, the first
+  failure is handled as an ordinary failed check, exactly as it would have been
+  without the rerun.
 - It is separate from the two runs again of a check stopped by its time limit:
   neither counts toward the other.
 - The merge candidate is still checked whole before it is promoted, even where
   the checks before review already ran whole, so a test that passed only when
   run once more runs again before the change lands.
 
-The run on the base commit after a second failure, and the dashboard's count of
-tests that failed and then passed, are later work (see [the design for failures
-in tests a change does not
-touch](../../designs/stopped-runs-design.md#3-a-check-that-fails-only-in-tests-the-change-does-not-touch)).
+The dashboard's count of tests that failed and then passed, and the same rule
+for checks on CI, are later work (see [the design for failures in tests a change
+does not
+touch](../../designs/waiting-out-failures.md#2-a-check-that-fails-only-in-tests-the-change-does-not-touch)).
 A reading by itself only describes a failure: a check no reading names, or one
 whose failing tests could not be named, fails or passes exactly as before.
 

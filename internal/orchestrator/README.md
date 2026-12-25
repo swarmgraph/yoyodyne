@@ -175,7 +175,11 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     tests the change does not touch runs those tests once more before any
     repair attempt is spent (`rerunUntouched` in `untouchedrerun.go`, decided by
     `checks.PlanUntouchedRerun` and recorded as `runstate.UntouchedRerun` before
-    it starts); the reviewer is shown each test that failed and then passed
+    it starts); tests that fail again are run once on the base commit in a
+    checkout made and removed for it (`settleOnBase` in `untouchedbase.go`),
+    which hands the developer both failures where they pass there and stops the
+    run as `runstate.StopBaseFailing` with a warning report per test where they
+    fail there too (`blockOnBaseFailing`); the reviewer is shown each test that failed and then passed
     (`describeUntouchedReruns`), and `checkCandidateWhole` checks the merge
     candidate whole after one (`untouchedRerunPassedBeforeReview`). A stage every check of which could not run
     stops the run instead of earning evidence (`noCheckVerified`,

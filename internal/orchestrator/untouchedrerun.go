@@ -20,9 +20,10 @@ import (
 //
 //   - every rerun test passing makes the check count as passed, and the checks
 //     after it in the stage then run as they would have;
-//   - a rerun test failing again, a rerun stopped by its time limit, and one
-//     that could not be started all leave the first failure standing, handled
-//     as an ordinary failed check;
+//   - a rerun test failing again has those tests run once on the base commit,
+//     which decides whose the failure is (untouchedbase.go);
+//   - a rerun stopped by its time limit, and one that could not be started,
+//     leave the first failure standing, handled as an ordinary failed check;
 //   - either way the record keeps the first failure with its output beside how
 //     the rerun ended, and the reviewer is shown every test that failed and then
 //     passed (describeUntouchedReruns).
@@ -31,7 +32,7 @@ import (
 // (runstate.CheckStageContinuation): a rerun stopped by its limit is not a
 // check stopped by its limit, so it spends none of those, and they spend none
 // of this. The design is "A check that fails only in tests the change does not
-// touch", section 3 of docs/designs/stopped-runs-design.md.
+// touch", section 2 of docs/designs/waiting-out-failures.md.
 
 // untouchedRerunStage is the check stage verify is running, as the bound
 // counts it.
@@ -60,8 +61,9 @@ func (a *activeRun) untouchedRerunPassedBeforeReview() bool {
 // ended on a failure the plan lets run once more, runs it and what follows it.
 // It returns the stage's results as verify is to judge them, and the event
 // sequence the runs reached. An error is the runner's, from the checks after a
-// passing rerun, and is handled as the stage's own would be; a rerun that could
-// not be started is no error, because the first failure stands.
+// passing rerun, and is handled as the stage's own would be, or a baseFailing
+// stop where the tests fail on the base commit too; a rerun that could not be
+// started is no error, because the first failure stands.
 func (a *activeRun) rerunUntouched(ctx context.Context, request checks.Request, results []checks.Result, last uint64, changed []string) ([]checks.Result, uint64, error) {
 	p := a.pipeline
 	position := len(results) - 1
@@ -114,7 +116,15 @@ func (a *activeRun) rerunUntouched(ctx context.Context, request checks.Request, 
 	// A pass the record cannot keep is not counted: the run would go on to
 	// review on a check its own record says never finished. The rerun stays
 	// spent either way, because its start is already written.
-	if err := a.recordUntouchedRerun(ctx, record); err != nil || outcome != runstate.UntouchedRerunPassed {
+	if err := a.recordUntouchedRerun(ctx, record); err != nil {
+		return results, last, nil
+	}
+	// A test that failed again is run once on the base commit, which says
+	// whose the failure is (untouchedbase.go).
+	if outcome == runstate.UntouchedRerunFailed {
+		return a.settleOnBase(ctx, request, position, results, again, record, last)
+	}
+	if outcome != runstate.UntouchedRerunPassed {
 		return results, last, nil
 	}
 	judged := append(slices.Clone(results[:position]), again[0])
