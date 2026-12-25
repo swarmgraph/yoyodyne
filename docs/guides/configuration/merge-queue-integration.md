@@ -209,8 +209,19 @@ because that queue takes none.
 **A failing candidate is the change's only where the target passes.** The queue
 runs no checks of the target's own, so a check that fails on a candidate is run
 once more on the target at the candidate's base. Where the base passes it, the
-failure is the change's: the change is handed back to its run for repair under
-the run's own repair budget, or, with that spent, put to the development manager.
+failure is the change's together with what the target did since it was
+written. The first time this happens to a run, the hand-back gives the run one
+attempt to catch up, as a change that no longer merges gets: the run is put
+back live at its developer attempt, the reconciling sweep hosts it, the change
+is moved onto the target, the developer session that wrote it is given the
+failing check, its failing tests and the end of its output, and the change is
+checked and reviewed again and rejoins the queue by itself, charged no repair
+attempt and no fresh run. The item is told, naming the failing check and its
+tests, and is not blocked. A failing check or review after the attempt goes
+round the repair loop under the run's repair budget as any run's does. A run
+that already used that attempt, or cannot take it, is handed back for repair
+under the run's own repair budget, or, with that spent, put to the development
+manager, and the hand-back says why it got no attempt.
 Where the base fails it too, the failure is the target's: the item a red landing
 files for that check on that branch is found or filed, nothing is charged to the
 change, and the entry steps aside for the entries behind it — one of which may

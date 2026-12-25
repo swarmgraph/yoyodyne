@@ -468,10 +468,20 @@ What can happen to a queued change instead:
   commit the target moved to. GitHub reading the pull request as conflicting
   because the target moved counts the same, rather than stopping the queue.
 - **A check fails on the candidate and passes on the target.** The failure is
-  the change's: the change is handed back to its own run, which records it as the
-  failing check and blocks the item, and the run goes on the development
-  manager's docket for the repair continuation, under the run's own repair
-  budget.
+  the change's together with what the target did since it was written, so the
+  first time this happens to a run the change is handed back to its own run for
+  one attempt to catch up, as a change that no longer merges is: the run is put
+  back to work by itself, the change is moved onto the target, the developer
+  session that wrote it is given the failing check, its failing tests and the
+  end of its output, and the change is checked and reviewed again and rejoins
+  the queue by itself. The item is told, naming the failing check and tests,
+  not blocked, and no repair attempt or fresh run is spent. A later failing
+  check or review goes round the repair loop as any run's does, and a run with
+  no repair attempts left stops for the development manager. The second time,
+  or where the run cannot take the attempt, the change is handed back as
+  before: the run records the failing check and blocks the item, saying why it
+  got no attempt, and goes on the development manager's docket for the repair
+  continuation, under the run's own repair budget.
 - **A check fails on the candidate and on the target too.** The failure is the
   target's: the item a red landing files for that check is found or filed, the
   change is charged nothing, and it waits for the target to move while the

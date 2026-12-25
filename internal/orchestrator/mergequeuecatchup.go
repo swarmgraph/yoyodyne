@@ -139,10 +139,17 @@ func reconciliationWhen(used *runstate.Reconciliation) string {
 
 // catchUpNotTakenUp reports a run the merge queue put back for an attempt
 // to catch up with its target that no process has taken up yet: the conflict
-// is recorded as its reconciliation and not yet moved onto the target.
+// is recorded as its reconciliation, or the failed check as its attempt, and
+// the change is not yet moved onto the target.
 func catchUpNotTakenUp(state runstate.State) bool {
 	if state.Status != runstate.StatusRunning || state.Phase != runstate.PhaseDeveloping || !state.CatchingUpWithMergeQueueTarget() {
 		return false
+	}
+	// One put back because a check failed with its change merged onto the
+	// target is not yet taken up while its change is not yet moved
+	// (mergequeuecheckcatchup.go).
+	if state.MakingQueueCheckCatchUp() {
+		return !state.QueueCheckCatchUp.Moved
 	}
 	return state.ReplayConflict != nil && state.ReplayConflict.Reconciliation && !state.ReplayConflict.Moved
 }
@@ -169,12 +176,35 @@ func mergeQueueCatchUpNotes(entry runstate.MergeQueueEntry, handback runstate.Me
 // The run is written live before the item is told, so a refused save never
 // leaves a note claiming an attempt nobody is making; the note is written once,
 // and a hand-back given again after the run was written only finishes it.
+//
+// A hand-back for a check that failed only with the change merged onto the
+// target (runstate.MergeQueueHandback.BasePassed) is given its run's one
+// attempt of that kind here too (mergequeuecheckcatchup.go), without the wait
+// for the changes ahead, which is about the files a conflict holds.
 func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback, state runstate.State, marker string) (bool, string, error) {
-	if h.CatchUp == nil || h.Capacity <= 0 || handback.Conflict == nil {
+	failedCheck := handback.Conflict == nil && handback.BasePassed
+	if h.CatchUp == nil || h.Capacity <= 0 || handback.Conflict == nil && !failedCheck {
 		return false, "", nil
 	}
-	notes := mergeQueueCatchUpNotes(entry, handback, marker)
-	if h.Returns != nil {
+	refusalOf := func(state runstate.State) string { return catchUpRefusal(state, handback, h.Checkouts != nil) }
+	var notes, check string
+	var tests []string
+	if failedCheck {
+		check, tests = failedCheckNamed(handback)
+		notes = mergeQueueCheckCatchUpNotes(entry, handback, check, tests, marker)
+		refusalOf = func(state runstate.State) string { return checkCatchUpRefusal(state, handback, h.Checkouts != nil) }
+	} else {
+		notes = mergeQueueCatchUpNotes(entry, handback, marker)
+	}
+	returns := h.Returns
+	if failedCheck {
+		// A catch-up already made for this hand-back is only finished.
+		returns = nil
+		if made := state.QueueCheckCatchUp; made != nil && made.EntryID == entry.EntryID && state.MakingQueueCheckCatchUp() {
+			return true, "", h.noteCatchUp(ctx, entry, notes)
+		}
+	}
+	if returns != nil {
 		// A run admitted again since this hand-back is past it, whatever became
 		// of the new entry; only its record and its item may still be owed.
 		rejoined, found, err := h.Returns.Rejoined(entry)
@@ -190,7 +220,7 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 	if conflict := state.ReplayConflict; conflict != nil && conflict.Reconciliation && strings.Contains(conflict.Detail, marker) && state.CatchingUpWithMergeQueueTarget() {
 		return true, "", h.noteCatchUp(ctx, entry, notes)
 	}
-	if refusal := catchUpRefusal(state, handback, h.Checkouts != nil); refusal != "" {
+	if refusal := refusalOf(state); refusal != "" {
 		return false, refusal, nil
 	}
 	item, err := h.Tracker.Show(ctx, entry.WorkItemID)
@@ -205,7 +235,7 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 		return false, fmt.Sprintf("its item is %s rather than in progress", nonEmpty(item.Status, "of no recorded status")), nil
 	}
 	var wait runstate.ConflictWait
-	if h.Returns != nil {
+	if returns != nil {
 		if wait, err = h.waitForAhead(ctx, entry, handback, state); err != nil {
 			return false, "", err
 		}
@@ -224,10 +254,10 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 	}
 	defer func() { _ = lease.Release() }()
 	// Read again under the lease: what was read before it is only a snapshot.
-	if refusal := catchUpRefusal(adopted, handback, h.Checkouts != nil); refusal != "" {
+	if refusal := refusalOf(adopted); refusal != "" {
 		return false, refusal, nil
 	}
-	if h.Returns != nil {
+	if returns != nil {
 		if rejoined, err := h.rejoin(ctx, entry, handback, adopted, wait, marker); rejoined || err != nil {
 			return rejoined, "", err
 		}
@@ -250,11 +280,16 @@ func (h MergeQueueRunHandback) catchUp(ctx context.Context, entry runstate.Merge
 			return false, "", err
 		}
 	}
-	live := catchUpState(adopted, entry, handback, marker, h.now())
+	var live runstate.State
+	if failedCheck {
+		live = checkCatchUpState(adopted, entry, handback, check, tests, marker, h.now())
+	} else {
+		live = catchUpState(adopted, entry, handback, marker, h.now())
+	}
 	if err := h.CatchUp.ReserveLive(withPairs(ctx, h.SlotPairs), live, h.Capacity); err != nil {
 		if capacity, taken := slotTakenMeanwhile(err); taken {
 			// One waiting for the single slot it records takes no other.
-			if h.Returns != nil && capacity.Slot == 0 {
+			if returns != nil && capacity.Slot == 0 {
 				h.askForSlot(ctx, entry, wait)
 			}
 			return false, "", MergeQueueCatchUpWaiting{RunID: entry.RunID, TargetBranch: entry.TargetBranch, Why: slotWentElsewhere(capacity)}

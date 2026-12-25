@@ -625,6 +625,12 @@ type MergeQueueHandback struct {
 	// the end of its output, where a check that ran to its end did. Reason
 	// names the tests and says whether each was touched; this keeps them whole.
 	FailedCheck *MergeQueueFailedCheck `json:"failed_check,omitempty"`
+	// BasePassed is a hand-back for a configured check, the queue's own or one
+	// the forge requires, that failed on the candidate while the same check
+	// passed on the target alone at the candidate's base. It is what gives the
+	// run its one attempt to catch up with the target (QueueCheckCatchUp);
+	// every other hand-back leaves it false.
+	BasePassed bool `json:"base_passed,omitempty"`
 	// Generation through Candidate are the failed candidate, as its generation
 	// records it.
 	Generation uint64   `json:"generation"`
