@@ -24,14 +24,22 @@ import (
 // section 5); it is measured whether or not anything has made it yet.
 const runTemporaryFolderName = "yoyodyne"
 
+// The keys name each place in one token, which the hold on new work for low
+// disk space and its follow-up name the folder whose disk is low by
+// (docs/designs/low-disk-space.md, section 4).
+
 // diskPlaces is the state directory, the repository, and the harness's
 // temporary folder: each disk holding one of them is read once.
 func diskPlaces(stateRoot, repository string) []diskspace.Place {
-	places := []diskspace.Place{{Name: "the state directory", Path: stateRoot}}
+	places := []diskspace.Place{diskPlace(diskspace.KeyState, stateRoot)}
 	if repository != "" {
-		places = append(places, diskspace.Place{Name: "the repository", Path: repository})
+		places = append(places, diskPlace(diskspace.KeyRepository, repository))
 	}
-	return append(places, diskspace.Place{Name: "the temporary folder", Path: os.TempDir()})
+	return append(places, diskPlace(diskspace.KeyTemporary, os.TempDir()))
+}
+
+func diskPlace(key, path string) diskspace.Place {
+	return diskspace.Place{Name: diskspace.NameOfKey(key), Path: path, Key: key}
 }
 
 // diskFolders is what the maintenance pass walks: the run checkouts, the

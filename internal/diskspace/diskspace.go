@@ -24,6 +24,31 @@ import (
 type Place struct {
 	Name string
 	Path string
+	// Key, where set, names the place in one token, such as "state", for a
+	// record that cannot carry a path: the hold on new work for low disk space
+	// names the folder whose disk is low by it.
+	Key string
+}
+
+// The keys of the factory's folders whose disks are read for free space, each
+// with the name a person reads it by (NameOfKey).
+const (
+	KeyState      = "state"
+	KeyRepository = "repository"
+	KeyTemporary  = "temp"
+)
+
+// NameOfKey is the folder a key names, in the words a person reads.
+func NameOfKey(key string) string {
+	switch key {
+	case KeyState:
+		return "the state directory"
+	case KeyRepository:
+		return "the repository"
+	case KeyTemporary:
+		return "the temporary folder"
+	}
+	return "the folder called " + key
 }
 
 // Disk is one file system holding one or more of the places read, and the
@@ -36,6 +61,9 @@ type Disk struct {
 	// a later question about the same disk, such as its local snapshots, is
 	// asked of. It is not kept in the JSON form.
 	At string `json:"-"`
+	// Key is the first place's Key, where it has one. It is not kept in the
+	// JSON form either.
+	Key string `json:"-"`
 }
 
 // Holds is the places on the disk in a phrase: "the state directory and the
@@ -96,7 +124,7 @@ func Read(places []Place) Reading {
 			continue
 		}
 		index[device] = len(reading.Disks)
-		reading.Disks = append(reading.Disks, Disk{Places: []string{place.Name}, Free: free, At: path})
+		reading.Disks = append(reading.Disks, Disk{Places: []string{place.Name}, Free: free, At: path, Key: place.Key})
 	}
 	return reading
 }

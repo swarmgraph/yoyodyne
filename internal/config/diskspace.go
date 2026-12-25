@@ -64,3 +64,6 @@ func diskSpaceProblems(c Config) []string {
 	}
 	return problems
 }
+
+// DiskHoldFreeBytes is the level for holding new work in bytes.
+func (e Execution) DiskHoldFreeBytes() int64 { return int64(e.DiskHoldFreeGiBInForce()) << 30 }

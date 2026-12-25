@@ -839,6 +839,11 @@ func heavyCheckPermits(cfg config.Config, stateRoot string, runner execution.Pro
 	if queues, err := runstate.NewMergeQueueStore(stateRoot, cfg.Product.ID); err == nil {
 		permits.LandingNeeds = orchestrator.QueuedHeavyChecks{Queues: queues, Config: cfg, Execution: cfg.Execution}.Needs
 	}
+	// No place is given while the hold on new work for low disk space stands,
+	// which is read from the product's follow-ups, where the hold is kept.
+	if followUps, err := runstate.NewFollowUpStore(stateRoot, cfg.Product.ID); err == nil {
+		permits.Held = orchestrator.DiskHoldPermits{FollowUps: followUps}.Held
+	}
 	return permits
 }
 

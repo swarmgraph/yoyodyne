@@ -106,11 +106,16 @@ const (
 	// EnvironmentProviderLogin is a provider's login still valid. Its target is
 	// the provider.
 	EnvironmentProviderLogin EnvironmentCheck = "provider-login-valid"
+	// EnvironmentDiskSpaceFree is enough space free on the disk holding one of
+	// the factory's folders: at least the warning level, not the level the hold
+	// was placed below (docs/designs/low-disk-space.md, section 4). Its target
+	// is the folder's key, such as "state".
+	EnvironmentDiskSpaceFree EnvironmentCheck = "disk-space-free"
 )
 
 // EnvironmentChecks is every environment check the harness supplies.
 func EnvironmentChecks() []EnvironmentCheck {
-	return []EnvironmentCheck{EnvironmentXcodeLicense, EnvironmentToolOnPath, EnvironmentProviderLogin}
+	return []EnvironmentCheck{EnvironmentXcodeLicense, EnvironmentToolOnPath, EnvironmentProviderLogin, EnvironmentDiskSpaceFree}
 }
 
 // environmentTargets says whether each environment check takes a target.
@@ -118,6 +123,7 @@ var environmentTargets = map[EnvironmentCheck]bool{
 	EnvironmentXcodeLicense:  false,
 	EnvironmentToolOnPath:    true,
 	EnvironmentProviderLogin: true,
+	EnvironmentDiskSpaceFree: true,
 }
 
 // argument is how one argument's value is read.
