@@ -108,10 +108,10 @@ func TestFreeSlotsAreFilledBeforeHundredsOfLapsedEpicReasonsAreCleared(t *testin
 	}
 	notes.mu.Lock()
 	defer notes.mu.Unlock()
-	if len(notes.notes) != 2 || notes.notes[0].Left != carrying-3 || notes.notes[1].Left != carrying-3-lapsedClearsPerPull {
-		t.Fatalf("notes = %+v; want the count before the clearing and the count left after it, leaving out the three started", notes.notes)
+	if len(notes.notes) != 2 || notes.notes[0].Left != carrying || notes.notes[1].Left != carrying-lapsedClearsPerPull {
+		t.Fatalf("notes = %+v; want the count before the clearing and the count left after it", notes.notes)
 	}
-	if !strings.Contains(notes.said[1], "is clearing old reasons") || !strings.Contains(notes.said[1], strconv.Itoa(carrying-3-lapsedClearsPerPull)+" items still carry") {
+	if !strings.Contains(notes.said[1], "is clearing old reasons") || !strings.Contains(notes.said[1], strconv.Itoa(carrying-lapsedClearsPerPull)+" items still carry") {
 		t.Fatalf("said %q; want the clearing in plain words with how many are left", notes.said[1])
 	}
 }

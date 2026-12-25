@@ -4882,11 +4882,7 @@ pulling:
 		keepPassedForLower(queue.Entries, startedNow, outsideEpics, keepOnItem)
 		// The slots are filled, so the lapsed reasons found above are cleared
 		// now, a few of them, and the session says how many are left so status
-		// reads the clearing as what it is rather than as a stall. An item this
-		// pull started is left to its run, which clears its reason as it starts.
-		for id := range startedNow {
-			keptThisPull[id] = true
-		}
+		// reads the clearing as what it is rather than as a stall.
 		if pending := clearLapsedWaits(lapsed, keptThisPull, 0, nil); pending > 0 || session.clearing != nil {
 			session.clearingReasons(pending)
 			session.clearingReasons(clearLapsedWaits(lapsed, keptThisPull, lapsedClearsPerPull, keepReason))
