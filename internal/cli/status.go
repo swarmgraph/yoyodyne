@@ -1146,7 +1146,7 @@ func standingSources(configPath string) readmodel.Sources {
 	// for this checkout, which only macOS has.
 	if runtime.GOOS == "darwin" {
 		sources.AtLogin = launchAgentAtLogin{
-			agent:      launchd.AgentFor(cfg.Product.ID, launchd.Controller{UserHomeDir: os.UserHomeDir}),
+			agent:      launchd.AgentFor(cfg.Product.ID, launchd.Controller{Runner: execution.OSProcessRunner{}, UserHomeDir: os.UserHomeDir, Getuid: os.Getuid}),
 			configPath: resolved.Path,
 		}
 	}
@@ -1195,17 +1195,29 @@ func standingSources(configPath string) readmodel.Sources {
 }
 
 // launchAgentAtLogin answers readmodel.AtLogin from the launch agent's property
-// list: one installed for this checkout's configuration is loaded by launchd at
-// every login, whether or not it is loaded now. It reads the file and runs
-// nothing.
+// list and launchd's list of jobs turned off: one installed for this
+// checkout's configuration is loaded by launchd at every login, whether or not
+// it is loaded now, unless the owner turned it off with `launchctl disable`. It
+// reads the file and asks `launchctl print-disabled`, which changes nothing.
+// Where that list cannot be read, neither can the answer, because an agent
+// turned off and one never installed look the same on disk.
 type launchAgentAtLogin struct {
 	agent      *launchd.Agent
 	configPath string
 }
 
-func (l launchAgentAtLogin) StartsAtLogin() (bool, string, error) {
+func (l launchAgentAtLogin) StartsAtLogin() (readmodel.LoginStart, error) {
+	login := readmodel.LoginStart{Label: l.agent.Label}
 	runs, err := l.agent.Runs(l.configPath)
-	return runs, l.agent.Label, err
+	if err != nil {
+		return login, err
+	}
+	disabled, err := l.agent.Disabled(context.Background())
+	if err != nil {
+		return login, err
+	}
+	login.Starts, login.TurnedOff = runs && !disabled, disabled
+	return login, nil
 }
 
 // documentConfirmer answers which waiting documents the harness confirms by

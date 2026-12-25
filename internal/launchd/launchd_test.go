@@ -15,12 +15,21 @@ import (
 type fakeLaunchctl struct {
 	loaded   bool
 	commands []string
+	// disabled is what `launchctl print-disabled` lists, and refuse, where set,
+	// is what it fails with instead.
+	disabled string
+	refuse   string
 }
 
 func (f *fakeLaunchctl) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
 	joined := command.Name + " " + strings.Join(command.Args, " ")
 	f.commands = append(f.commands, joined)
 	switch {
+	case strings.HasPrefix(joined, "launchctl print-disabled"):
+		if f.refuse != "" {
+			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: f.refuse}, nil
+		}
+		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: f.disabled}, nil
 	case strings.HasPrefix(joined, "launchctl print"):
 		if !f.loaded {
 			return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 113, Stderr: "Could not find service \"com.yoyodyne.supervisor.calc\" in domain for uid: 501"}, nil
@@ -282,5 +291,37 @@ func TestTheOneDashboardsAgentSaysWhichHomeItRunsForAndIsRemoved(t *testing.T) {
 	}
 	if agent.RunsFor(machineHome) {
 		t.Fatal("a removed agent still runs for its home")
+	}
+}
+
+// The agent is turned off when its label is on launchd's own list of disabled
+// jobs, in either of the words macOS has written there; another label's entry,
+// or its own marked enabled, is not; and a list that cannot be read says why.
+func TestDisabledReadsLaunchdsOwnListOfJobsTurnedOff(t *testing.T) {
+	t.Parallel()
+	launchctl := &fakeLaunchctl{}
+	agent := AgentFor("calc", Controller{Runner: launchctl, UserHomeDir: func() (string, error) { return t.TempDir(), nil }, Getuid: func() int { return 501 }})
+	for _, tc := range []struct {
+		listing string
+		want    bool
+	}{
+		{"disabled services = {\n\t\"com.apple.Siri\" => disabled\n\t\"com.yoyodyne.supervisor.calc\" => disabled\n}\n", true},
+		{"disabled services = {\n\t\"com.yoyodyne.supervisor.calc\" => true\n}\n", true},
+		{"disabled services = {\n\t\"com.yoyodyne.supervisor.calc\" => enabled\n}\n", false},
+		{"disabled services = {\n\t\"com.yoyodyne.supervisor.calculator\" => disabled\n}\n", false},
+		{"disabled services = {\n}\n", false},
+	} {
+		launchctl.disabled = tc.listing
+		got, err := agent.Disabled(context.Background())
+		if err != nil || got != tc.want {
+			t.Errorf("Disabled() over %q = %t, %v; want %t", tc.listing, got, err, tc.want)
+		}
+	}
+	if last := launchctl.commands[len(launchctl.commands)-1]; last != "launchctl print-disabled gui/501" {
+		t.Errorf("ran %q, want the user's own domain asked", last)
+	}
+	launchctl.refuse = "Could not print cache: 1: Operation not permitted"
+	if _, err := agent.Disabled(context.Background()); err == nil || !strings.Contains(err.Error(), "Operation not permitted") {
+		t.Errorf("Disabled() refused = %v, want launchctl's own message", err)
 	}
 }
