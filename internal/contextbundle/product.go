@@ -1823,11 +1823,9 @@ func renderWorkItems(items []beads.WorkItem, unavailable string) string {
 		// Parked work says so beside its priority, which is the one place the
 		// difference has to be legible: the queue's owner is reading a column of
 		// priorities to decide what comes next, and work that is parked is work no
-		// priority in that column will ever get it pulled.
-		parked := ""
-		if item.Parking.Parked() {
-			parked = ", parked"
-		}
+		// priority in that column will ever get it pulled. Why it is parked goes on
+		// a line under it, in the words the survey uses (domain.WorkItemParking).
+		parked := item.Parking.PriorityMarker()
 		// Labels sit beside the executor, in the same words a survey uses, so the
 		// listing the queue's owner opens with and the one it takes mid-conversation
 		// say the same thing about which items carry the label an admission
@@ -1843,6 +1841,9 @@ func renderWorkItems(items []beads.WorkItem, unavailable string) string {
 		rendered.WriteString(fmt.Sprintf("- %s [%s, p%d%s, %s%s%s] %s\n",
 			item.ID, item.Status, item.Priority, parked, item.IssueType, executor, labels,
 			singleLine(item.Title, maxWorkItemTitleBytes)))
+		if line := item.Parking.ListingLine(); line != "" {
+			fmt.Fprintf(&rendered, "    %s\n", line)
+		}
 		if placement := item.PlacedFirst(); placement != nil {
 			fmt.Fprintf(&rendered, "    %s\n", placement.Line())
 		}
