@@ -8,22 +8,22 @@ covers:
     - internal/beads/turns.go
     - internal/beads/trackerserver.go
     - internal/execution/environment.go
-checked_at: d1731869896c538d5ea8f3cd6e9186cde37e60e8
+checked_at: d161436b9ff58cdc4f50f8d9cc3756e30310aaa7
 built: proposed
 parent: tracker
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T07:19:52.602131Z
-    reason: 'Developer report 70561faf from the build of the hook script (yoyodyne-j592.1): on bd 1.1.2 a set sync.remote is what stops bd''s post-merge hook importing the committed export into the store, and on a copy of the store with it unset the import did change it. The design said only that the harness does not use that remote, which invites removing it. It now says sync.remote stays set as a second guard while the script is missing or out of date, and that a repository test is to hold it. Nothing else in the section changes.'
+    at: 2026-12-25T08:43:46.07302Z
+    reason: 'Reviewer report 8af93ced on the bd Git hooks fix (yoyodyne-j592.1): the tools folder under the state directory already holds the harness''s own dolt (internal/dolttool), so putting that folder first on every launched process''s search path would hand dolt to every session, which the tracker store size design forbids. The script now goes in its own folder, tools/path, and only that folder goes on the search path. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T07:19:52.602131Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6968, for document-6968.1 under the automatic approval policy
+    at: 2026-12-25T08:43:46.07302Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6985, for document-6985.1 under the automatic approval policy
 ---
 # Every bd write on this machine waits its turn
 
@@ -47,10 +47,10 @@ The setting that kept the server off has been empty since November 26 (the item 
 
 The harness does not turn hooks off for those Git commands. That would also drop the project's own hooks, and here it would drop the tracker export step in the hook that runs before a commit, which keeps a committed export no older than the tracker. Instead, only bd's part of a hook does nothing:
 
-- The harness writes one small script named `bd` into the folder `tools` under its state directory. It writes the script when it starts, and writes it again whenever the content differs. That folder is never the services folder, and every session on both providers can read and run it. The script holds two absolute paths: the real bd the harness found on its own search path, and the shared Git folder of the managed repository.
+- The harness writes one small script named `bd` into the folder `tools/path` under its state directory. That folder holds the script and nothing else. It is not the `tools` folder itself, because that folder holds the harness's own dolt (internal/dolttool), and the tracker store size design keeps that dolt off every session's search path. The harness writes the script when it starts, and writes it again whenever the content differs. The folder is never the services folder, and every session on both providers can read and run it. The script holds two absolute paths: the real bd the harness found on its own search path, and the shared Git folder of the managed repository.
 - The script does one thing and passes everything else on unchanged. When its first argument is `hooks` and `BD_GIT_HOOK` is 1, which is what bd's hook files set, it asks Git for the shared Git folder of the repository the hook runs in. If that folder is the managed repository's, it exits 0 and prints nothing. In every other case it runs the real bd with the same arguments.
-- The `tools` folder goes first on the search path of every process the harness launches for a run, a conversation, or a check: in the environment built in internal/execution/environment.go, beside the build cache and the Git maintenance settings. The harness's own Git commands get it the same way. So `git worktree add`, a developer's commit, and a check's commit in the managed repository all skip bd's hook. A test that sets up its own repository with its own hooks, such as the export commit test in internal/beads, still runs the real bd, because its repository is not the managed one.
-- The tracker client finds the real bd with the `tools` folder left out of the search. Otherwise a harness process started by another harness process, such as `yoyo tracker export` running inside the hook before a commit, would find the script instead of bd.
+- The `tools/path` folder goes first on the search path of every process the harness launches for a run, a conversation, or a check: in the environment built in internal/execution/environment.go, beside the build cache and the Git maintenance settings. The harness's own Git commands get it the same way. So `git worktree add`, a developer's commit, and a check's commit in the managed repository all skip bd's hook. A test that sets up its own repository with its own hooks, such as the export commit test in internal/beads, still runs the real bd, because its repository is not the managed one. A test holds that the folder on the search path contains only the script, so nothing else the harness keeps under `tools` is ever found through it.
+- The tracker client finds the real bd with the `tools/path` folder left out of the search. Otherwise a harness process started by another harness process, such as `yoyo tracker export` running inside the hook before a commit, would find the script instead of bd.
 
 **What the hooks did that is lost.** bd's source is not in this repository, so I have not read what each hook does in bd 1.1.2. The build establishes it. Its run summary records what each of the five does on bd 1.1.2, from bd's own help and from a run against a copy of the store. Nothing the harness relies on is expected:
 
@@ -65,6 +65,7 @@ If the build finds that a hook does something the harness does rely on, it stops
 - *Editing the hook files so bd's part is skipped.* bd owns the text between its markers and rewrites it when its hooks are reinstalled. The edit would also reach only this repository's hooks, never another project's.
 - *Running the hooks inside the line.* A hook runs inside a Git command the harness is waiting on, which may itself be inside a turn, so the two would wait on each other. It would also keep doing work the harness does not want, such as an import.
 - *Relying on the script alone and leaving `sync.remote` free to change.* The script is written by a running supervisor, so there are times it is absent or old, and a merge at such a time with the setting gone would rewind the store from an older export.
+- *Putting the whole `tools` folder on the search path.* It holds the harness's dolt, which would then be found by every session and every check, against the tracker store size design's rule that the harness's dolt is used only by the harness.
 
 ### 2. The harness's own calls take their turn whatever way the store is reached
 
