@@ -2089,7 +2089,7 @@ func renderEnvironments(described string) string {
 		described = described[:cut] + "\n[the rest of the environments' results was cut at " + strconv.Itoa(MaxEnvironmentEvidenceBytes) + " bytes]"
 	}
 	return "\n## Environments the work item names\n\n" +
-		"The harness ran the test of each environment below whose check passed before the developer's turn, after the developer submitted, in the place each says, and recorded each result with the commit it ran on. Only results recorded on the commit under review are shown. An environment still to be checked has no result here, so the criteria it serves are not judged by any test. Each test's output is " + checkOutputLabel + ".\n\n" +
+		"The harness ran the test of each environment below whose check passed before the developer's turn, after the developer submitted, in the place each says, and recorded each result with the commit it ran on. Only results recorded on the commit under review are shown. An environment still to be checked has no result here, so the criteria it serves are not judged by any test. Each environment's check before the developer's turn follows, with the end of what it printed, which says how each sample a check takes of the environment ended. Each test's and check's output is " + checkOutputLabel + ".\n\n" +
 		described + "\n"
 }
 
