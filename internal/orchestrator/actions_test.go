@@ -981,6 +981,10 @@ func phasesDeclaredInRunstate(t *testing.T) []runstate.Phase {
 // fails the test, so the next person has to make the same judgement out loud
 // instead of the question never being asked.
 var notAStep = map[string]string{
+	// The words a publishing run stops on when its pull request could not be
+	// opened (publish.go): it changes nothing and decides nothing, and only says
+	// where the change is kept and that the development manager decides.
+	"pullRequestNotOpened": "part of the publish step: words the error that step stops on when the pull request could not be opened",
 	// The list of standing reports a developer or reviewer is handed
 	// (reports.go): it reads the pile and notes on the run which reports were
 	// offered, as part of the prompt it is written into.
