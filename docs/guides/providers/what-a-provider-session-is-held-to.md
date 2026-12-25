@@ -255,7 +255,10 @@ The CLI finds these on its own, so each is turned off on the command line, on
   instruction settings, and whatever a later Codex release adds. So no
   invocation runs under the account's own home. Every one, whatever its role,
   runs under a home the harness makes for the account in its state directory,
-  `accounts/<account>/codex-home/`, which holds:
+  `codex-homes/<alias>/`, with `codex-homes/default/` for the default account.
+  It sits beside the `accounts/` folder and never inside it, because
+  `accounts/<alias>/` is where every account but the default one signs in, and
+  that folder is the account's own. It holds:
   - a `config.toml` the harness writes itself. It says how runs reach their
     model, from the project's `codex.model_provider` setting where there is one,
     and nothing else: the model, the permission profile and the approval
@@ -273,7 +276,11 @@ The CLI finds these on its own, so each is turned off on the command line, on
   under the home it ran in, and a resume looks it up there: a home with a new
   path each time leaves the next turn failing with "no rollout found". What
   Codex creates in it beside the links, such as the databases in which it
-  indexes its sessions, stays there for the next turn. A login Codex keeps
+  indexes its sessions, stays there for the next turn. A session an earlier
+  build started was kept in the account's `sessions` folder, whether that build
+  ran under the account's own home or under the `.yoyodyne-codex-home` it made
+  inside it, so it still resumes from the new home through the link, with the
+  login the account already holds. That earlier made home is left where it is. A login Codex keeps
   somewhere other than `auth.json`, such as the system keychain because the
   account's `config.toml` asked for it, is not reached; sign the account in so
   its login is kept in `auth.json`.

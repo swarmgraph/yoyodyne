@@ -451,7 +451,8 @@ A developer's turn still reads the repository's own `AGENTS.md` (or
 `AGENTS.override.md`) from its worktree, as Codex always has: it is the
 repository's, not anybody's personal file. Nothing in the account's own
 `config.toml` reaches any role. Every Codex turn runs under a home the harness
-keeps for the account in its state directory, `accounts/<account>/codex-home/`,
+keeps for the account in its state directory, `codex-homes/<alias>/` beside
+`accounts/` and never inside it (`codex-homes/default/` for the default account),
 holding a settings file the harness writes and links to the account's login
 and its sessions, and nothing else
 ([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#codex-skills-plugins-and-instruction-files)).

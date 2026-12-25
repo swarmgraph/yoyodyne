@@ -86,7 +86,7 @@ func TestAnsweringTurnsUseTheConfiguredProviderAndReadOnlyPolicy(t *testing.T) {
 				if stateErr != nil {
 					t.Fatal(stateErr)
 				}
-				home := filepath.Join(state, "accounts", "answering", "codex-home")
+				home := filepath.Join(state, "codex-homes", "answering")
 				if !slices.Contains(cmd.Env, "CODEX_HOME="+home) {
 					t.Fatalf("answer did not run under the configured account's home %q: %v", home, cmd.Env)
 				}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -245,8 +246,11 @@ func TestARunHomeFollowsTheAccountItIsGiven(t *testing.T) {
 	if _, err := prepareRunHome(state, "../elsewhere", first, nil); err == nil {
 		t.Fatal("an alias that names another folder was accepted")
 	}
-	if _, err := prepareRunHome(state, "inside", filepath.Join(state, "accounts", "inside", runHomeName, "account"), nil); err == nil {
+	if _, err := prepareRunHome(state, "inside", filepath.Join(state, "codex-homes", "inside", "account"), nil); err == nil {
 		t.Fatal("an account home inside the run home was accepted")
+	}
+	if _, err := prepareRunHome(state, "holder", filepath.Join(state, "codex-homes"), nil); err == nil {
+		t.Fatal("a run home inside the account's own home was accepted")
 	}
 	if _, err := prepareRunHome("", "pooled", first, nil); err == nil {
 		t.Fatal("a run home was made with no state directory")
@@ -274,5 +278,137 @@ func TestATestCannotReachTheMachinesOwnCodexHome(t *testing.T) {
 	t.Setenv("HOME", filepath.Join(string(filepath.Separator), "not-temporary"))
 	if _, err := providerHome("", t.TempDir()); err == nil || !strings.Contains(err.Error(), outside) {
 		t.Fatalf("providerHome() falling back to a ~/.codex outside the temporary directory = %v, want a refusal naming it", err)
+	}
+}
+
+// An account other than the default one signs in at accounts/<alias> in the
+// state directory, which is the account's own home; the default one signs in
+// at the machine's ~/.codex. Laid out as the configuration lays them out, the
+// run home of each is codex-homes/<alias> beside the accounts folder, and
+// fresh and resumed runs of every kind leave both accounts' homes exactly as
+// they were.
+func TestARunHomeSitsBesideAnAccountLaidOutAsTheConfigurationLaysItOut(t *testing.T) {
+	t.Parallel()
+	state := resolvedPath(testState)
+	pooled := testAlias(t)
+	for alias, account := range map[string]string{
+		pooled: config.AccountConfigDirectory(testState, pooled),
+		"":     filepath.Join(os.Getenv("HOME"), ".codex"),
+	} {
+		configDir := account
+		if alias == "" {
+			configDir = ""
+		} else {
+			writeFiles(t, account, map[string]string{"auth.json": "login\n", "config.toml": accountSettings, "sessions/2026/.keep": ""})
+		}
+		before := treeOf(t, account)
+		want := filepath.Join(state, "codex-homes", alias)
+		if alias == "" {
+			want = filepath.Join(state, "codex-homes", config.DefaultAccountAlias)
+		}
+		for _, role := range []domain.AgentRole{domain.RoleDeveloper, domain.RoleReviewer, domain.RoleProductManager} {
+			for _, session := range []string{"", "session-1"} {
+				commands, _ := runUnder(t, Backend{ConfigDir: configDir}, role, session, alias)
+				for _, command := range commands {
+					if !hasEnvironment(command.Env, ProviderHomeVariable+"="+want) {
+						t.Fatalf("account %q, %s, session %q: %v ran outside %s", alias, role, session, command.Args, want)
+					}
+				}
+				if within(want, resolvedPath(account)) || within(resolvedPath(account), want) {
+					t.Fatalf("account %q: the run home %s and the account's home %s hold one another", alias, want, account)
+				}
+			}
+		}
+		if after := treeOf(t, account); !reflect.DeepEqual(before, after) {
+			t.Fatalf("account %q: the account's home changed from\n%v\nto\n%v", alias, before, after)
+		}
+	}
+}
+
+// resumeRunner stands in for codex-cli resuming a session: it finds the
+// session's rollout under the home it was given, as Codex does through that
+// home's sessions folder, and reads the login there, failing the way Codex
+// does when either is missing.
+type resumeRunner struct {
+	fakeRunner
+	rollout string
+	homes   []string
+	logins  []string
+}
+
+func (r *resumeRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if isMCPListing(command) {
+		return r.fakeRunner.Run(ctx, command, observer)
+	}
+	home := ""
+	for _, entry := range command.Env {
+		if value, found := strings.CutPrefix(entry, ProviderHomeVariable+"="); found {
+			home = value
+		}
+	}
+	r.homes = append(r.homes, home)
+	login, _ := os.ReadFile(filepath.Join(home, "auth.json"))
+	r.logins = append(r.logins, string(login))
+	resume := slices.Index(command.Args, "resume")
+	if _, err := os.Stat(filepath.Join(home, "sessions", filepath.FromSlash(r.rollout))); resume < 0 || err != nil || len(login) == 0 {
+		r.results = append(r.results, execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: lines(
+			`{"type":"error","message":"thread/resume failed: no rollout found for thread id session-old (code -32600)"}`,
+		)})
+		return r.fakeRunner.Run(ctx, command, observer)
+	}
+	r.results = append(r.results, execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: lines(
+		`{"type":"thread.started","thread_id":"`+command.Args[resume+1]+`"}`,
+		`{"type":"turn.completed"}`,
+	)})
+	return r.fakeRunner.Run(ctx, command, observer)
+}
+
+// A session an earlier build started still resumes once the run home has
+// moved, with the login the account already holds and no new sign-in. Before
+// the move a run ran under the account's own home or under the
+// .yoyodyne-codex-home made inside it, and either way its rollout was kept in
+// the account's sessions folder; the run home links that folder and the login,
+// and leaves the earlier made home as it was.
+func TestASessionStartedBeforeTheMoveStillResumesWithTheSameLogin(t *testing.T) {
+	t.Parallel()
+	rollout := "2026/10/05/rollout-2026-10-05T10-00-00-session-old.jsonl"
+	for name, files := range map[string]map[string]string{
+		"an account home used as it was": {
+			"auth.json":           `{"auth_mode":"chatgpt"}`,
+			"sessions/" + rollout: "{}\n",
+		},
+		"an account with a kept made home": {
+			"auth.json":                              `{"auth_mode":"chatgpt"}`,
+			"AGENTS.md":                              "PERSONAL\n",
+			"sessions/" + rollout:                    "{}\n",
+			".yoyodyne-codex-home/state_5.sqlite":    "the earlier build's index\n",
+			".yoyodyne-codex-home/config.toml":       "model = \"x\"\n",
+			".yoyodyne-codex-home/models_cache.json": "{}\n",
+		},
+	} {
+		for _, role := range []domain.AgentRole{domain.RoleDeveloper, domain.RoleReviewer} {
+			account := filepath.Join(t.TempDir(), "codex-home")
+			writeFiles(t, account, files)
+			before := treeOf(t, account)
+			repository, worktree := sandboxRepository(t, true)
+			runner := &resumeRunner{rollout: rollout}
+			alias := testAlias(t) + "-" + strings.ReplaceAll(name, " ", "-") + "-" + string(role)
+			result, err := (Backend{Runner: runner, ConfigDir: account, StateRoot: testState}).Run(context.Background(), backend.RunRequest{
+				RunID: testRunID, Role: role, ScratchDirectory: testScratch, WorkingDirectory: worktree, RepositoryRoot: repository,
+				Prompt: "carry on", Model: "gpt-6-astra", SessionID: "session-old", AccountAlias: alias,
+			})
+			if err != nil || result.IsError || result.SessionID != "session-old" {
+				t.Fatalf("%s, %s: the earlier session did not resume: session %q, error result %t, %v", name, role, result.SessionID, result.IsError, err)
+			}
+			if want := testRunHome(t, alias); len(runner.homes) != 1 || runner.homes[0] != want {
+				t.Fatalf("%s, %s: resumed under %v, want the moved run home %s", name, role, runner.homes, want)
+			}
+			if runner.logins[0] != `{"auth_mode":"chatgpt"}` {
+				t.Fatalf("%s, %s: the resume read the login %q, want the account's own", name, role, runner.logins[0])
+			}
+			if after := treeOf(t, account); !reflect.DeepEqual(before, after) {
+				t.Fatalf("%s, %s: the account's home changed from\n%v\nto\n%v", name, role, before, after)
+			}
+		}
 	}
 }

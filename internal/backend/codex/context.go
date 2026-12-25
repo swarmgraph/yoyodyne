@@ -134,11 +134,6 @@ func resolvedPath(path string) string {
 // as config.DefaultAccountAlias names it.
 const defaultAccountAlias = "default"
 
-// runHomeName is the folder, under the account's own folder in the state
-// directory's accounts folder, that every invocation under the account runs
-// in: <state directory>/accounts/<account>/codex-home.
-const runHomeName = "codex-home"
-
 // accountLinks are the only entries of the account's own Codex home a run is
 // given: the login, and the record of past sessions Codex keeps and resumes
 // from. Each is a link, so a login Codex refreshes during a run and a session
@@ -193,7 +188,11 @@ func runHomeStateRoot(request backend.RunRequest, stateRoot string) string {
 }
 
 // prepareRunHome is the provider home an invocation runs under:
-// <state directory>/accounts/<alias>/codex-home, made by the harness and kept.
+// <state directory>/codex-homes/<alias>, made by the harness and kept, with
+// codex-homes/default for the account that names none. It sits beside the
+// accounts folder and never inside it, because every account but the default
+// one signs in at <state directory>/accounts/<alias>
+// (config.AccountConfigDirectory), and that folder is the account's own.
 //
 // It holds the settings file the harness writes (runSettings) and links to the
 // account's login and sessions (accountLinks), and nothing else the harness
@@ -206,7 +205,10 @@ func runHomeStateRoot(request backend.RunRequest, stateRoot string) string {
 //
 // Nothing is written under the account's own home: a link is made only to an
 // entry it already has, and an account with no sessions folder leaves the run
-// home to keep its own. The home keeps one path for every invocation under the
+// home to keep its own. A session an earlier build started, under the
+// account's own home or the .yoyodyne-codex-home it made inside it, was kept in
+// the account's sessions folder, which the link reaches, so it still resumes
+// here; the login is the account's own auth.json, so no new sign-in is asked. The home keeps one path for every invocation under the
 // account and is never removed, because Codex records where each session's
 // rollout file is by its path under the home it ran in and a resume looks it up
 // there. What Codex creates in it beside the links, such as the databases that
@@ -231,13 +233,26 @@ func prepareRunHome(stateRoot, alias, account string, provider *backend.CodexMod
 		return "", fmt.Errorf("resolve the state directory for the Codex home: %w", err)
 	}
 	account = resolvedPath(account)
+	path := filepath.Join(resolvedState, machinehome.CodexHomesDirectoryName, alias)
+	// The run home and the account's own home never hold one another: an
+	// account inside the run home would have the harness's settings written
+	// over its own and its entries linked into themselves, and a run home
+	// inside the account's would put what the harness writes in the folder
+	// that belongs to the account and the person. Both are checked before
+	// anything is made.
+	if within(account, path) {
+		return "", fmt.Errorf("the Codex home %s for account %s holds the account's own home %s; give the account a home outside it", path, alias, account)
+	}
+	if within(path, account) {
+		return "", fmt.Errorf("the Codex home %s for account %s would be inside the account's own home %s, where the harness writes nothing", path, alias, account)
+	}
 	state, err := repowrite.OpenPinnedRoot(resolvedState)
 	if err != nil {
 		return "", fmt.Errorf("open the state directory for the Codex home: %w", err)
 	}
 	defer state.Close()
 	home := state
-	for _, name := range []string{machinehome.AccountsDirectoryName, alias, runHomeName} {
+	for _, name := range []string{machinehome.CodexHomesDirectoryName, alias} {
 		if err := home.MakeDirectory(name, 0o700); err != nil {
 			return "", fmt.Errorf("make the Codex home for account %s: %w", alias, err)
 		}
@@ -251,13 +266,6 @@ func prepareRunHome(stateRoot, alias, account string, provider *backend.CodexMod
 		home = next
 	}
 	defer home.Close()
-	path := filepath.Join(resolvedState, machinehome.AccountsDirectoryName, alias, runHomeName)
-	// An account whose own home is the run home, or inside it, would have the
-	// harness's settings written over its own and its entries linked into
-	// themselves.
-	if within(account, path) {
-		return "", fmt.Errorf("the Codex home %s for account %s holds the account's own home %s; give the account a home outside it", path, alias, account)
-	}
 	settings := runSettings(provider)
 	if current, err := home.ReadFile("config.toml"); err != nil || string(current) != string(settings) {
 		if err := home.WriteFile("config.toml", settings, 0o600, false); err != nil {

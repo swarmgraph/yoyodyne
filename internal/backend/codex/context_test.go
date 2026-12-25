@@ -86,7 +86,7 @@ func testRunHome(t *testing.T, alias string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return filepath.Join(state, "accounts", alias, runHomeName)
+	return filepath.Join(state, "codex-homes", alias)
 }
 
 func completedTurn() []execution.ProcessResult {
