@@ -172,7 +172,7 @@ func (a *activeRun) beginReviewOperation(ctx context.Context, candidate string) 
 	open := a.openReviewOperation()
 	if open != nil && open.Candidate != candidate {
 		superseded := open.ID
-		if err := a.reconcileOperation(ctx, superseded, "review"); err != nil {
+		if err := a.reconcileSupersededOperation(ctx, superseded, "review"); err != nil {
 			return nil, err
 		}
 		if err := a.updateRouting(ctx, func(routing *runstate.RunRouting) (bool, error) {

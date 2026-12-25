@@ -361,7 +361,12 @@ and on a classified usage limit makes the operation's one switch
 (`switchDeveloperEndpoint`), which rewrites those fields to the alternate. A
 run whose process died inside one of those launches is one `Pipeline.Run`
 takes up (`launchInterruptedIsResumable`, one of `resumeShapes` in
-`resumable.go`), and its `develop` settles the launch first. The supervisor's
+`resumable.go`), and its `develop` settles the launch first
+(`reconcileLaunch`): an attempt still running there was launched by a process
+that let go of the run, so it is ended with what it started
+(`endUnsupervisedAttempt`) and settled as interrupted, and one that cannot be
+shown stopped after two minutes stops the run as `earlier-attempt-running`,
+recorded where it is decided so the round's grant is given back. The supervisor's
 stop for a watch session it killed still covers such a run: it asks
 `saysHowItIsContinued`, which is the same list without that one shape. The
 slot comes from the scheduler on the run's context (`withDeveloperSlot`). Every

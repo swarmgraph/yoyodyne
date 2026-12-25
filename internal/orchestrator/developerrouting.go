@@ -720,7 +720,7 @@ func (a *activeRun) beginDeveloperOperation(ctx context.Context) (*developerRout
 		// A genuinely new operation: the one before it is over, once nothing
 		// launched under it can still be running.
 		superseded := open.ID
-		if err := a.reconcileDeveloperOperation(ctx, superseded); err != nil {
+		if err := a.reconcileSupersededOperation(ctx, superseded, "developer"); err != nil {
 			return nil, err
 		}
 		if err := a.updateRouting(ctx, func(routing *runstate.RunRouting) (bool, error) {
@@ -789,9 +789,10 @@ func (a *activeRun) selectOperationEndpoint(id string) error {
 // reconcileDeveloperOperation settles what an earlier launch under the
 // operation left: a reserved attempt that never began is launched again under
 // its own identity, one that stopped without a recorded result is ended as
-// interrupted, and one that may still be running is waited for. Nothing is
-// launched beside an attempt that may still be running; past the wait's bound
-// the run stops with the reason, preserved, rather than guessing.
+// interrupted, and one still running is ended (endUnsupervisedAttempt) and then
+// settled as interrupted. Nothing is launched beside an attempt that may still
+// be running; past the wait's bound the run stops with the reason, preserved,
+// rather than guessing.
 func (a *activeRun) reconcileDeveloperOperation(ctx context.Context, id string) error {
 	return a.reconcileOperation(ctx, id, "developer")
 }
@@ -799,11 +800,23 @@ func (a *activeRun) reconcileDeveloperOperation(ctx context.Context, id string) 
 // reconcileOperation is reconcileDeveloperOperation for an operation of either
 // role; what names the role in the words it stops with.
 func (a *activeRun) reconcileOperation(ctx context.Context, id, what string) error {
+	return a.reconcileLaunch(ctx, id, what, false)
+}
+
+// reconcileSupersededOperation is reconcileOperation for the operation a new
+// one replaces. Whatever it left running is an earlier round's, so a stop here
+// is a round of which nothing ran.
+func (a *activeRun) reconcileSupersededOperation(ctx context.Context, id, what string) error {
+	return a.reconcileLaunch(ctx, id, what, true)
+}
+
+func (a *activeRun) reconcileLaunch(ctx context.Context, id, what string, superseded bool) error {
 	store, ok := a.pipeline.routingStore()
 	if !ok {
 		return errors.New("this run's state store cannot reconcile a launch")
 	}
 	var waited time.Duration
+	ended := false
 	for {
 		found, err := store.ReconcileLaunch(ctx, a.state.RunID, id, runstate.LaunchRecovery{})
 		if adoptErr := a.adoptStoredRouting(); adoptErr != nil && err == nil {
@@ -815,16 +828,52 @@ func (a *activeRun) reconcileOperation(ctx context.Context, id, what string) err
 		if found.Verdict != runstate.LaunchRunning && found.Verdict != runstate.LaunchUncertain {
 			return nil
 		}
+		if found.Verdict == runstate.LaunchRunning && !ended && a.pipeline.RunProcesses != nil {
+			ended = true
+			a.endUnsupervisedAttempt(ctx, what, found)
+			continue
+		}
 		if waited >= reconcileWait {
-			return stoppedBy(runstate.StopHarness, phaseError{status: runstate.StatusFailed, cause: fmt.Errorf(
-				"%s attempt %s of this run may still be running, so no other attempt is started beside it: %s; the run is preserved, and a continuation reconciles it again",
-				what, found.Attempt, found.Reason)})
+			// The round this stop ends bought nothing where the attempt left running
+			// was an earlier round's, so it is recorded as stopped by something outside
+			// the work, and the settle gives back what the round was charged.
+			reason := fmt.Sprintf("%s attempt %s of this run may still be running, so no other attempt is started beside it: %s; the run is preserved, and a continuation reconciles it again",
+				what, found.Attempt, found.Reason)
+			a.recordEnvironmentalRefusal(runstate.CauseEarlierAttemptRunning, reason, superseded)
+			return stoppedBy(runstate.StopHarness, phaseError{status: runstate.StatusFailed, cause: errors.New(reason)})
 		}
 		if err := a.pipeline.sleep(ctx, reconcilePoll); err != nil {
 			return err
 		}
 		waited += reconcilePoll
 	}
+}
+
+// endUnsupervisedAttempt ends an attempt of this run that is still running
+// when this process reconciles it, with everything it started.
+//
+// Such an attempt has nobody supervising it. A process reconciles only while it
+// holds the run's lease, and the process that launched the attempt held that
+// lease for as long as it was running the attempt and ends the attempt's
+// process group before letting go of it. So an attempt still alive here was
+// launched by a process that is gone or has let go of the run: killed while it
+// hosted the run, typically, because each attempt leads a process group of its
+// own that the kill of its host does not reach. Its output went to that process
+// and is read by nobody now, and its result can never be collected, so waiting
+// for it buys nothing and holds back the work the run is here to do.
+//
+// It is ended by the run's own process stopper (stopWhatItStarted), which finds
+// it by the run's identifier and the file its launch was handed, and the attempt
+// is then settled as interrupted. What it changed in the worktree, and its
+// provider session, are kept.
+func (a *activeRun) endUnsupervisedAttempt(ctx context.Context, what string, found runstate.LaunchReconciliation) {
+	started := ""
+	if execution := found.Execution; execution != nil {
+		started = fmt.Sprintf(", pid %d started at %s", execution.PID, execution.StartedAt.Local().Format("15:04 MST on Jan 2"))
+	}
+	a.recordBackgroundWork(fmt.Sprintf("%s attempt %s of this run was still running%s, but the process that started it no longer holds the run, so nothing was reading what it did or would collect its result. The harness ended it and everything it started; what it changed in the worktree and its session are kept, and the run goes on from there.",
+		what, found.Attempt, started))
+	a.stopWhatItStarted(ctx)
 }
 
 // prepareDeveloperAttempt reserves the next attempt of the operation and takes

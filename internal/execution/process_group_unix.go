@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 // gateSupported reports that a launch can be held behind a gate here: the
@@ -30,6 +31,36 @@ func configureProcessTree(command *exec.Cmd) {
 			}
 			return err
 		}
+		return nil
+	}
+}
+
+// configureStopGrace replaces the group kill configureProcessTree installs with
+// a request to stop: the group is sent SIGTERM, and SIGKILL follows only if it
+// is still there grace later. reaped is closed once the runner has reaped the
+// command, which ends the wait without a kill, so the kill never reaches a group
+// number that may since have been given to somebody else (Command.StopGrace).
+func configureStopGrace(command *exec.Cmd, grace time.Duration, reaped <-chan struct{}) {
+	command.Cancel = func() error {
+		if command.Process == nil {
+			return os.ErrProcessDone
+		}
+		group := command.Process.Pid
+		if err := syscall.Kill(-group, syscall.SIGTERM); err != nil {
+			if errors.Is(err, syscall.ESRCH) {
+				return os.ErrProcessDone
+			}
+			return err
+		}
+		go func() {
+			timer := time.NewTimer(grace)
+			defer timer.Stop()
+			select {
+			case <-reaped:
+			case <-timer.C:
+				_ = syscall.Kill(-group, syscall.SIGKILL)
+			}
+		}()
 		return nil
 	}
 }
