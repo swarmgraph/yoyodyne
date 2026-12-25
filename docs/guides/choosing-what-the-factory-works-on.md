@@ -379,7 +379,7 @@ At most twelve pieces join one naming of an epic, by any of these acts together,
 nothing raises that. A piece you took out still counts and cannot join again; an item you
 add yourself is not counted. No other item joins: not one created under the epic itself,
 moved below it, made a prerequisite of a member, or created by another role, apart from
-the finding below.
+the finding and the build piece below.
 
 While epic mode is on, the Lead Product Manager may admit work from a report and name,
 with `epic_finding` on the creation, the one open epic the finding may belong to. The
@@ -400,9 +400,29 @@ is never judged again. An item that already existed never joins this way, and th
 is refused while epic mode is off or where the epic it names is not open. A finding that
 joined is like any other piece that joined.
 
+While epic mode is on, the Lead Product Manager may also admit an item that carries out
+one build piece a member's landed design or ruling names, with `epic_build_piece` on the
+creation naming four things: the open epic, the member, the document by its identifier,
+and the build piece by its name as the document writes it. The item is not put under the
+epic. The harness refuses it while epic mode is off, where the epic is not open, where the
+member is not in the epic or you took it out, where the document is not on the target
+branch or does not write that build piece, beside `epic_finding`, `epic_check` or
+`epic_comment`, and where an item was already admitted for the same build piece of the
+same document. It records the commit of the target branch the document was read at. A
+reviewer session that wrote neither the item nor the document is given what a finding's
+is, with the document as that commit holds it in place of a report. It answers inside
+only where the item asks for what the build piece asks and no more, and that is already
+asked by the epic's description or a member's text: a role writes the design, so the
+design never widens what you named. Judged inside, and while fewer than twelve have
+joined, it joins and may start, and counts toward the twelve. Otherwise it starts nothing,
+and you are asked once, exactly as for a finding, naming the member, the document and the
+build piece. It may wait on another build piece of the same design that joined first; one
+waiting on a piece that did not join waits on open work outside the epic, and does not
+join.
+
 `yoyo status` shows under each open epic every item that joined without you, by which
 act and from what, with the reviewer's reason and how many of the twelve are used, and
-each finding it asked you about.
+each finding or build piece it asked you about.
 
 A watching scheduler makes the judgments beside its other work. The pause is read
 before each, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record
