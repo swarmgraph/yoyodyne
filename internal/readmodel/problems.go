@@ -144,7 +144,7 @@ func problemKindOf(a Attention) ProblemKind {
 	case AttentionStall, AttentionFactoryStall, AttentionOwedStep, AttentionPublication, AttentionKeptHeavyCheck, AttentionMergeQueueOverdue,
 		AttentionEpicStepNotTaken, AttentionUnpublishedTag:
 		return ProblemStalled
-	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked:
+	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked, AttentionLowDiskSpace:
 		return ProblemDegraded
 	case AttentionHold:
 		if a.CapacityHold != nil || a.ProviderHold != nil {

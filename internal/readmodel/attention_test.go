@@ -13,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/directive"
+	"github.com/mason-bryant/yoyodyne/internal/diskspace"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
@@ -170,6 +171,10 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 				SupervisorPID: 4242, Since: moment.Add(-time.Hour), Checks: 3, LatestAt: moment, Latest: "x509: certificate signed by unknown authority",
 			}.Says()},
 		AttentionUnpublishedTag: {unpublishedTagAttention(unpublishedTagFixture()), unpublishedTagFixture().Says()},
+		AttentionLowDiskSpace: {lowDiskSpaceAttention(LowDiskSpace{
+			Disk: diskspace.Disk{Places: []string{"the state directory", "the repository"}, Free: 31 << 30}, Level: 40 << 30,
+		}),
+			"low disk space: the disk holding the state directory and the repository has 31.0 GB free, under the 40.0 GB warning level (execution.disk_low_free_gib); what the factory holds of it has not been measured yet: the maintenance pass measures it once an hour"},
 		AttentionUnrunCheck: {unrunCheckAttention(UnrunCheck{
 			Command: "make codex-resume", Changes: 3, Since: moment.Add(-3 * time.Hour), LatestAt: moment, LatestRunID: "run-latest",
 			Reason: "codex is not installed on this machine",
@@ -322,6 +327,7 @@ func TestEveryAttentionKindCarriesItsRecordAndDerivesItsSentence(t *testing.T) {
 		AttentionKeptHeavyCheck:    "permit-0123456789abcdef",
 		AttentionUnreadableRun:     "run-unreadable",
 		AttentionUnpublishedTag:    "v0.8.0",
+		AttentionLowDiskSpace:      "the state directory and the repository",
 	} {
 		if got := fixtures[kind].entry.ID; got != want {
 			t.Errorf("%s: id = %q, want %q", kind, got, want)

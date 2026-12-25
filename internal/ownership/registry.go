@@ -265,6 +265,7 @@ var registry = map[Kind]Rule{
 	KindEpicStepNotTaken:         epicStepNotTakenRule,
 	KindConversationTurnTooLarge: conversationTurnTooLargeRule,
 	KindUnpublishedTag:           unpublishedTagRule,
+	KindLowDiskSpace:             lowDiskSpaceRule,
 	KindStoppage:                 stoppageRule,
 	KindFollowUp:                 followUpRule,
 	KindEmptySlot:                emptySlotRule,

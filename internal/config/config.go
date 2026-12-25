@@ -644,6 +644,13 @@ type Execution struct {
 	// Zero reads as DefaultHarnessRecoveryPerHour; from 1 to
 	// MaxHarnessRecoveryPerHour.
 	HarnessRecoveryPerHour int `yaml:"harness_recovery_per_hour,omitempty" json:"harness_recovery_per_hour,omitempty"`
+	// DiskLowFreeGiB is the free space, on the disk with least of it among
+	// those the factory uses, below which the health check lists low disk
+	// space, and DiskHoldFreeGiB the lower level below which new work is held
+	// (docs/designs/low-disk-space.md, section 2). Zero reads as the default;
+	// the bounds are diskSpaceProblems'.
+	DiskLowFreeGiB  int `yaml:"disk_low_free_gib,omitempty" json:"disk_low_free_gib,omitempty"`
+	DiskHoldFreeGiB int `yaml:"disk_hold_free_gib,omitempty" json:"disk_hold_free_gib,omitempty"`
 	// RedeployDrainLimit bounds how long a watch session that has found a build
 	// deployed over it waits out the runs it hosts before it restarts anyway.
 	// Past it the hosted runs are stopped and preserved — worktree, branch,
@@ -1570,6 +1577,7 @@ func (c Config) Validate() error {
 	problems = append(problems, mainForgeCheckProblems(c)...)
 	problems = append(problems, goalReviewIdleProblems(c)...)
 	problems = append(problems, harnessRecoveryProblems(c)...)
+	problems = append(problems, diskSpaceProblems(c)...)
 	problems = append(problems, batchPullRequestProblems(c.Execution)...)
 	problems = append(problems, developerModelProblems(c.Execution)...)
 	problems = append(problems, cheaperFirstProblems(c)...)

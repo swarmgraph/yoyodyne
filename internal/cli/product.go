@@ -892,6 +892,15 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 		BuildCache:     buildCache,
 		Leftovers:      leftoversFrom(runIndex, reports, p.stateRoot, p.resolved.Config, p.now),
 	}
+	// What the factory holds of the disk, measured at most once an hour for the
+	// warning of low disk space. A worktree root that cannot be resolved leaves
+	// the run checkouts out, and the step measures the rest.
+	disk, err := runstate.NewDiskMeasurementStore(p.stateRoot, productID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pass.Disk = disk
+	pass.DiskFolders = diskFolders(worktreeRootIn(p.resolved, p.stateRoot), p.stateRoot)
 	// Assigned only where there is one: an interface holding a nil pointer is
 	// not nil, and the pass reads a nil rebuilder as the reason above.
 	if rebuilder != nil {

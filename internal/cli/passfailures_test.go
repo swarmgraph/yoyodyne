@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -91,5 +92,39 @@ func TestTheProductWiresTheBuildCacheTrim(t *testing.T) {
 		if test.enabled && pass.BuildCache != trim {
 			t.Fatalf("%+v: the pass takes another trim than the supervisor's", test)
 		}
+	}
+}
+
+// The maintenance pass records what the factory holds of the disk, walking the
+// run checkouts, the scratch folders and the run temporary folders.
+func TestTheProductWiresTheDiskMeasurement(t *testing.T) {
+	t.Parallel()
+	resolved, err := config.LoadResolved(writeConfig(t, validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved.Config.Services.Maintenance.Enabled = true
+	resolved.Config.Services.Maintenance.Every = config.Duration(10 * time.Minute)
+	stateRoot := t.TempDir()
+	p := &product{resolved: resolved, stateRoot: stateRoot, program: "/opt/yoyo/bin/yoyo"}
+	_, pass, err := p.residents(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pass.Disk == nil {
+		t.Fatal("the pass has no record of what the factory holds of the disk")
+	}
+	var names []string
+	for _, folder := range pass.DiskFolders {
+		names = append(names, folder.Name)
+		if folder.Path == "" {
+			t.Fatalf("%s names no folder", folder.Name)
+		}
+	}
+	if strings.Join(names, ", ") != "run checkouts, scratch folders, run temporary folders" {
+		t.Fatalf("folders = %v", names)
+	}
+	if pass.DiskFolders[1].Path != filepath.Join(stateRoot, "scratch") {
+		t.Fatalf("scratch folders = %s", pass.DiskFolders[1].Path)
 	}
 }

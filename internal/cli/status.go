@@ -1182,11 +1182,20 @@ func standingSources(configPath string) readmodel.Sources {
 	if store, err := runstate.NewHeavyCheckStore(stateRoot); err == nil {
 		sources.HeavyChecks = store
 	}
+	// Free space on the disks the factory uses, and the maintenance pass's
+	// latest figures for what it holds of them, so a disk running short is
+	// said before it fills (docs/designs/low-disk-space.md).
+	if store, err := runstate.NewDiskMeasurementStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.DiskMeasurements = store
+	}
+	sources.DiskLowFree = cfg.Execution.DiskLowFreeBytes()
 	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), cfg.Product.Repository)
 	if err != nil {
+		sources.DiskSpace = diskReader(diskPlaces(stateRoot, ""))
 		sources.Tracker = unreadableTracker{fmt.Errorf("resolve product repository: %w", err)}
 		return sources
 	}
+	sources.DiskSpace = diskReader(diskPlaces(stateRoot, repository))
 	sources.Repository = repository
 	sources.DocumentConfirmations = documentConfirmations(repository, cfg)
 	slowCalls, _ := runstate.NewTrackerSlowCallStore(stateRoot, cfg.Product.ID)
