@@ -93,3 +93,17 @@ func TestARepositoryWithNoRegisterIsCheckedForLinksAlone(t *testing.T) {
 		t.Fatalf("problems = %+v", refused.Problems)
 	}
 }
+
+// A tree finding names no line, so it is told without one rather than as line 0.
+func TestAProblemWithNoLineIsToldWithoutOne(t *testing.T) {
+	t.Parallel()
+
+	refused := &Refusal{Path: "docs/parts/inner.md", Problems: []Problem{
+		{Rule: RuleTree, Reason: "it covers internal/other, which is outside what its parent queue covers (rule: covers inside its parent's)"},
+		{Line: 3, Rule: RuleLinks, Reason: "nowhere"},
+	}}
+	message := refused.Error()
+	if strings.Contains(message, "line 0") || !strings.Contains(message, "- document tree: it covers internal/other") || !strings.Contains(message, "- line 3, links: nowhere") {
+		t.Fatalf("Error() = %q", message)
+	}
+}

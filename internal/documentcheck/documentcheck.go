@@ -13,6 +13,10 @@
 // more when the harness confirms a waiting document, which may have been
 // written by a build without them (internal/chat, confirmDocument).
 //
+// The document tree's rules read a document's header against every other
+// document, so they are applied to the confirmed candidate instead, as the tree
+// would read once it lands (CheckTree).
+//
 // It is the same check rather than a second one: the terms and doclink packages
 // read the document exactly as they read it once it is filed. The landing run
 // still runs the project's checks, which judge the whole repository and are

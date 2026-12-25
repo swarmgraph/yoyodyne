@@ -40,7 +40,13 @@ read plus a typed action carrying the document. The harness checks ownership
 and the document's home before confirming anything.
 
 With an automatic policy, such as `approvals.designs: automatic`, the harness
-confirms the saved document without asking you. It records `by: harness` and
+confirms the saved document without asking you. Before it does, it holds the
+document to the checks its landing run would fail it on that can be told from
+the document and the repository: its words and links, and the document tree's
+rules — its size against its level's limit, its covers inside its parent's, a
+parent still covering what its children cover, and no file covered by two part
+descriptions. A document that would newly break one goes back to its writer,
+naming each rule, and no run is opened for it. Otherwise it records `by: harness` and
 the policy name against the revision, then opens a run carrying exactly the
 owning role's document, with permission to change only its file. No developer
 rewrites it. The document's checks and an independent reviewer judge that

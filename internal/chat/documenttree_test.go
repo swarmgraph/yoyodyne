@@ -57,7 +57,7 @@ func TestAConfirmedDocumentThatBreaksTheDocumentTreeGoesBackToItsWriterWithNoRun
 		sent   bool
 	}{
 		"covering code its parent does not": {covers: "internal/other", sent: false},
-		"covering code inside its parent's":  {covers: "internal/queue/order.go", sent: true},
+		"covering code inside its parent's": {covers: "internal/queue/order.go", sent: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
