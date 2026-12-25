@@ -1079,6 +1079,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// The documents found contradicting another document in the document
 		// tree, which every turn opens by counting.
 		DocumentContradictions: conversationContradictions(repository, cfg.Product, parts.stateRoot),
+		// The project's work item size range, which the roles that plan work are
+		// told in every turn.
+		WorkItemSize: &cfg.WorkItems.Size,
 		// Where she records which version of an item stands when two machines'
 		// versions of it could not be merged.
 		TrackerMerge: conversationTrackerMerge(parts),
