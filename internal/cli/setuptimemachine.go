@@ -8,7 +8,6 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doctor"
-	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/timemachine"
 )
 
@@ -28,10 +27,10 @@ func (s *setup) ensureTimeMachineExclusions(ctx context.Context, resolved config
 	if _, present := tool.Present(); !present {
 		return setupStep{}
 	}
-	stateRoot := ""
-	if root, err := runstate.ResolveRoot(s.getenv, s.homeDir, s.goos); err == nil {
-		stateRoot = root.Path
-	}
+	// Held to the checkout's marker as every command that opens the state
+	// root is; a root that disagrees with it leaves out the folders under it,
+	// and the state finding of the diagnosis says why.
+	stateRoot, _ := readProductStateRoot(resolved, s.getenv, s.homeDir, s.goos)
 	temporary := os.TempDir()
 	if s.temporaryDirectory != nil {
 		temporary = s.temporaryDirectory()

@@ -586,6 +586,17 @@ func trackerUnread(ctx context.Context, client beads.Client, repository string, 
 // what makes "missing" not a failure. Where it disagrees nothing is created: the
 // directory this shell resolved is not where the product's state is, and an
 // empty one left there would be a second root nobody meant.
+// reportedStateRoot is the state root this shell resolves, for a check that
+// only reports on folders under it, or empty where none resolves. Whether it
+// agrees with the checkout's marker is the state finding's to say.
+func (d *diagnosis) reportedStateRoot() string {
+	resolved, err := runstate.ResolveRoot(d.getenv, d.homeDir, d.env.GOOS)
+	if err != nil {
+		return ""
+	}
+	return resolved.Path
+}
+
 func (d *diagnosis) checkStateRoot(repository string) Finding {
 	resolved, err := runstate.ResolveRoot(d.getenv, d.homeDir, d.env.GOOS)
 	if err != nil {

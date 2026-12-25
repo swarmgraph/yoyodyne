@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
-	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/timemachine"
 )
 
@@ -32,10 +31,7 @@ func (d *diagnosis) checkTimeMachine(ctx context.Context, resolved config.Resolv
 	if _, present := tool.Present(); !present {
 		return nil
 	}
-	stateRoot := ""
-	if root, err := runstate.ResolveRoot(d.getenv, d.homeDir, d.env.GOOS); err == nil {
-		stateRoot = root.Path
-	}
+	stateRoot := d.reportedStateRoot()
 
 	var excluded, included, absent, unreadable []string
 	var includedPaths, unreadablePaths []string
