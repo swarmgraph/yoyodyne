@@ -12,22 +12,22 @@ covers:
     - internal/gitworktree/mergecheck.go
     - internal/orchestrator/trackershare.go
     - internal/runstate/trackermerge.go
-checked_at: 5835f48628bab3ff91ee9712a9412a6a815ed4ad
+checked_at: 6857d67e90cf624cc4e80b124e0a52778b6432d7
 built: built
 parent: supervisor
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T17:51:19.968253Z
-    reason: 'Splitting the maintenance pass guide (yoyodyne-3o1gn), second step. The release guide landed on main at 5835f486 holding lines 453 to 702 of this guide word for word (lines 448 to 697 when it was written at 18d950c7; a launch-agent change has since added five lines above them). This revision replaces the ''Cutting a decided release'' section with a pointer to the new guide, keeping the heading so the five links to it still arrive, and gives the three release-cutting paths to the new guide. The ''A pushed release tag that was never published'' section is trimmed in the next revision: the paragraphs after its last list item, from ''Retiring the hand-rolled scripts'' to the end of the section, stay in this guide under a heading of their own.'
+    at: 2026-12-25T21:13:39.967696Z
+    reason: 'yoyodyne-3o1gn: the unpublished-tag text now lives in the release cuts guide, which has landed; this leaves a pointer in its place. The paragraphs after it, on retired scripts and repeated failures, stay word for word under their own subheading. The one exception: ''cadence'' becomes plain words, because the word check refused it.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-25T17:51:19.968253Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7064, for document-7064.1 under the automatic approval policy
+    at: 2026-12-25T21:13:39.967696Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7089, for document-7089.1 under the automatic approval policy
 ---
 # The supervisor's maintenance pass, and its checks
 
@@ -454,50 +454,9 @@ This has its own guide now. [Cutting a decided release](release-cuts-and-unpubli
 
 #### A pushed release tag that was never published
 
-A tag is only half a release: the release workflow, `.github/workflows/release.yml`,
-builds the archives and creates the release page from it, and until it does
-the install script and the download page go on giving the version before. So
-on every pass, under `human` and `automatic` alike, and for a tag a person
-pushed as much as one the harness pushed, the release step asks GitHub which
-release tags have no published release. It does this only where the
-repository has that workflow file.
+This has its own guide now. [A pushed release tag that was never published](release-cuts-and-unpublished-tags.md#a-pushed-release-tag-that-was-never-published) says which tags the release step looks at, when one counts as unpublished, what the harness does by itself, who acts next, where it is shown, and how it clears.
 
-- **Which tags.** Every tag on origin shaped `vMAJOR.MINOR.PATCH` that is newer
-  than the newest version with a published release (one that is not a draft),
-  newest first, at most five on one pass. Older tags are never looked at.
-- **When one counts.** A tag with no published release counts as unpublished
-  when its newest release workflow run has ended without publishing, whatever
-  way it ended; when that run has gone on for two hours without ending; or
-  when GitHub holds no release run for it and two hours have passed since the
-  tag was made. A run still going inside two hours is left alone. The two
-  hours is held in code (`releasecut.UnpublishedAfter`).
-- **What the harness does by itself.** Where the run was cancelled, ran past
-  its time limit, or is stuck past two hours, and it was the run's first
-  attempt, the harness asks GitHub to run it again, cancelling it first if it
-  has not ended. GitHub's own attempt number keeps that to once for each tag.
-  It never deletes, moves or pushes a tag because of this, and never creates a
-  release page. While you have paused the harness it asks GitHub for nothing
-  and still shows the tag.
-- **Who acts next.** The harness, while its one run again is due or going. The
-  Lead Product Manager where the run failed, where the run again also ended
-  without publishing, or where GitHub holds no run: she decides on a
-  replacement version, admitting the workflow's fix first where the workflow
-  is what is broken. You, only where GitHub refused the run again because the
-  harness's token may not run workflows on the repository
-  (`repository-setting`): give the token that permission, and the next pass
-  runs the workflow again.
-- **Where it is shown.** What the step found is kept on the release step of
-  the pass's own record, and `yoyo status` and the dashboard show one entry
-  for each tag, labelled `release not published`, naming the tag, when it was
-  pushed, how its release run ended, what the install script still gives, and
-  what the harness asked of GitHub. One warning report is filed when a tag
-  first counts as unpublished, addressed to the Lead Product Manager where she
-  is the one to act, and again when who acts next changes.
-- **How it clears.** It is worked out again on every pass, so it clears by
-  itself once the release is published, once the tag is no longer on origin,
-  or once a newer version has a published release. One note says so, and why.
-  A pass on which GitHub did not answer decides nothing about a tag, and the
-  entry keeps what the last answered pass said.
+##### Retiring the old scripts, and passes that keep failing
 
 **Retiring the hand-rolled scripts.** With the launch agent installed and the
 maintenance part on, nothing the operator's two scripts did is left to them.
@@ -566,8 +525,8 @@ it ends a run of failures and clears an existing finding as a finished pass
 does, because a role whose queue is never empty would otherwise hold a finding
 that can never clear. A reply that wrote its report block more than once is
 read by its last block and is not a failure either. A held conversation or a
-cadence that never fired neither counts nor clears; missed cadences and
-provider waits do not count as failed executions.
+scheduled pass that never started neither counts nor clears; missed scheduled
+times and provider waits do not count as failed executions.
 
 Each line about a failing pass, on the dashboard and in `yoyo status`, starts
 with what went wrong in ordinary words — for example "the architect asked the
