@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: ad04fef81e7bce6e6b7069d8bca3776d7b1d287e
+checked_at: d161436b9ff58cdc4f50f8d9cc3756e30310aaa7
 built: partly built
 parent: documents
 status: active
-revision: 33
+revision: 34
 changed:
     action: amended
     by: architect
-    at: 2026-12-22T17:32:33.33668Z
-    reason: The reviewer reported (on the Slack reading server for intake, yoyodyne-ifd.435.112) that the history rule blocks adding lines to the diagnoses README's list. Decision 13 already rejected an index inside the history folder; this records that the README added on December 16 is a frozen record like every other file there, that no exemption is made, and why.
+    at: 2026-12-25T08:53:02.466932Z
+    reason: 'Reviewer report 418d23fd: where the target branch is moved straight onto a run''s commits, the history rule reads a file finished over several of the run''s commits as edited. Rules that a landing runs through the following commits naming the same run, with the rejected options and the build piece. Also records that the Dec 25 developer report on the diagnoses README is answered by the existing no-exemption rule.'
 approved:
     policy: approvals.designs
-    revision: 33
+    revision: 34
     by: harness
-    at: 2026-12-22T17:32:33.33668Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6610, for document-6610.1 under the automatic approval policy
+    at: 2026-12-25T08:53:02.466932Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6991, for document-6991.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -270,9 +270,10 @@ Every document handed to anyone about to edit it, whether a role's conversation,
 - **Retiring a document.** The owner retires a governed document with a retire action of the document write, which moves the file to `docs/history/` under the folder of its kind, clears its `covers` and `parent`, and records the reason in its `changed` line. Its id still resolves, so agreement notes, approvals and items that name it still find it; it is never handed to a run, checked after a landing or revised again. A retire is refused while any file outside `docs/history` links to the document, and the refusal lists those files, so the owner points them at the replacement first.
 - **Links.** Links inside `docs/history` are not checked, because a frozen file cannot be mended and rightly points at what was there.
 - **What enforces it.** The tree check compares every file ever added under `docs/history` with what the commit that added it put there: a file whose content differs, or that is gone, fails the check, as does an uncommitted change to one. It judges what the folder holds, not each commit, so an edit later put back exactly passes. On a shallow clone lacking an adding commit, the check says it could not tell and passes over that file; the merge queue's checks run with the whole history, so they enforce it on every landing.
+- **Where a landing ends, when the target branch is moved forward without a merge commit.** A project that lands work locally moves its target branch straight onto the run's own commits (`fastForward` in `internal/gitworktree/manager.go`), so the target's first-parent line holds each of the run's commits, not one merge commit. On that line, a history file a run added in one commit and finished in a later one looks edited, and the check fails on the target for every change after it. So the commit that added a file is taken together with the commits that follow it directly on the first-parent line and name the same run in their `Run:` line, up to the first commit that names another run or none. The file is judged against what the last of those commits put there. A commit with no `Run:` line, such as one a person made, is a landing of its own. A project that lands through merge commits is unchanged, because each landing is then one commit on that line. Ruled on December 25, 2026, from the reviewer's report on the history folder check fix (yoyodyne-ifd.437.94), read at main d161436b in `internal/doctree/history.go`, which today judges a file against its first adding commit only. Rejected: squashing the run's commits into one before moving the target, because that changes how every landing is recorded, code included, and loses the commits the run record names; judging a file against its newest commit, because any later edit would then pass; reading where a landing ends from the harness's run records, because the check must work from Git alone, in a clone that holds no run records. Building it is one piece of about 200 changed lines in `internal/doctree/history.go` and `internal/doccoverage/git.go` with their tests: a history file added and finished over two commits naming one run passes, one later changed by a commit naming another run fails, one changed by a commit with no `Run:` line fails, and every commit a run lands without a merge commit carries its `Run:` line.
 - **No file is exempt, a folder's README included.** The diagnoses folder's README, `docs/history/diagnoses/README.md`, was added on December 16, 2026, with a list of the accounts then in the folder (the documents epic's last piece, yoyodyne-vkvfn). It is held to the rule like every other file: it is a record of what the folder held that day, and it is not kept up to date. An account added later, such as the one on the Slack reading server for intake (yoyodyne-ifd.435.112), is not added to it. To see every account, list the folder.
 
-Rejected: an index file inside the folder, because adding to it is editing it; the folder listing is the index. Also rejected: failing on any commit that touched the folder, as this decision first said, because one edit put back exactly would then fail the check on main for every later change, and no role can rewrite history. Also rejected, on December 22, 2026, when the reviewer reported that the rule stops the diagnoses README's list growing: exempting that README from the check. An exempt file inside the folder is one a change may rewrite, so the folder would then promise less than "never edited", and the tree check would need a list of exemptions to keep. A list kept by hand also falls behind whenever an account's change forgets it, which is the same staleness it was meant to cure. The folder listing is never behind. Also rejected: moving the list to a guide outside the folder, because a guide's list would need a line in every account's change and would fall behind the same way.
+Rejected: an index file inside the folder, because adding to it is editing it; the folder listing is the index. Also rejected: failing on any commit that touched the folder, as this decision first said, because one edit put back exactly would then fail the check on main for every later change, and no role can rewrite history. Also rejected, on December 22, 2026, when the reviewer reported that the rule stops the diagnoses README's list growing: exempting that README from the check. An exempt file inside the folder is one a change may rewrite, so the folder would then promise less than "never edited", and the tree check would need a list of exemptions to keep. A list kept by hand also falls behind whenever an account's change forgets it, which is the same staleness it was meant to cure. The folder listing is never behind. Also rejected: moving the list to a guide outside the folder, because a guide's list would need a line in every account's change and would fall behind the same way. The same answer was given again on December 25, 2026, to the developer's report that a new account cannot be added to the README's list.
 
 ### 14. The tree check
 
