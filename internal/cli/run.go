@@ -141,6 +141,10 @@ type components struct {
 	// product, because one switch pauses the machine: what makes an operator pause
 	// is an account or an afternoon, neither of which belongs to a product.
 	holds *runstate.OperatorHoldStore
+	// moving is the record of the move to the new home, at the top of the same
+	// home as the pause, which every product on the machine reads before it
+	// starts anything (internal/runstate/moving.go).
+	moving *runstate.MovingStore
 	// intake is the operator's switch over the work the harness chooses for
 	// itself. It is built under the product rather than on the state root,
 	// because unlike the hold above it is about one backlog: holding what a
@@ -588,6 +592,10 @@ func buildComponents(configPath string) (components, error) {
 	if err != nil {
 		return components{}, err
 	}
+	moving, err := runstate.NewMovingStore(stateRoot)
+	if err != nil {
+		return components{}, err
+	}
 	intake, err := runstate.NewIntakeHoldStore(stateRoot, cfg.Product.ID)
 	if err != nil {
 		return components{}, err
@@ -695,6 +703,7 @@ func buildComponents(configPath string) (components, error) {
 		branchReviews:    branchReviews,
 		directives:       directives,
 		holds:            holds,
+		moving:           moving,
 		intake:           intake,
 		watch:            watch,
 		releasedClaims:   releasedClaims,

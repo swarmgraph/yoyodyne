@@ -66,6 +66,16 @@ reason, which for an exhausted usage limit is that limit in its own words. A tur
 can wait on capacity for hours, and that is a thing you choose at a terminal
 rather than something a channel does to you while you watch a thread.
 
+While the harness's state is being moved to the new home, every message to the
+conversation from Slack is queued, even one that finds the conversation free,
+and its thread is told that it is passed on once the move is done. Nothing
+leaves the queue until the move has ended; then the queued messages are passed
+on in the order they arrived and answered in their threads as usual. A message
+typed at `yoyo chat`, at the prompt or with `--message`, is not kept: it is
+refused with one line saying the state is being moved and to send it again
+after the move, and nothing is said to the Lead Product Manager. A command
+starting with a slash is still carried out.
+
 Two things do not go to the Lead Product Manager from there. Where things stand is
 answered without a turn: `@yoyodyne status` is the read model's own four lines
 rather than something the Lead Product Manager was asked for. And the commands above

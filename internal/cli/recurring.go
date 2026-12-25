@@ -68,6 +68,9 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 		// however many sessions are polling.
 		Claims:       parts.store.Sweeps(),
 		Availability: machineAvailability(parts),
+		// Nothing is fired and nobody summoned while the state is being moved to
+		// the new home.
+		Moving: parts.moving,
 		// Whether a pass may start under the epics the operator named.
 		MayStart:     parts.mayStart(),
 		WouldStart:   parts.wouldStart(),

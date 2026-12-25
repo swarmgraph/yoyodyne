@@ -1,0 +1,89 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
+
+// While the state is being moved to the new home, a command that would write
+// state is refused before it runs, saying so and to try again after, and
+// writes nothing; once the move has ended the same command runs.
+func TestACommandThatWritesStateIsRefusedWhileTheStateIsBeingMoved(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("YOYODYNE_STATE_HOME", home)
+	store, err := runstate.NewMovingStore(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, wrote, err := store.Write(context.Background(), runstate.MovingAbsentOrEnded(), func(current runstate.Moving, _ bool) runstate.Moving {
+		current.Phase = runstate.MovingDraining
+		current.CreatedBy = runstate.MovingSupervisor{ProductID: "yoyodyne", Process: 4242}
+		current.CreatedAt = time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC)
+		current.DrainLimit = 2 * time.Hour
+		return current
+	}); err != nil || !wrote {
+		t.Fatalf("begin the move: %v, %v", wrote, err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"pause"}, &stdout, &stderr, "test"); code != 1 {
+		t.Fatalf("pause during the move exited %d, stdout %q, stderr %q; want it refused", code, stdout.String(), stderr.String())
+	}
+	said := stderr.String()
+	if !strings.Contains(said, "being moved to the new home") || !strings.Contains(said, "try again after the move") {
+		t.Fatalf("stderr = %q; want it to say the state is being moved and to try again after", said)
+	}
+	if _, err := os.Stat(filepath.Join(home, "operator-hold.json")); !os.IsNotExist(err) {
+		t.Fatalf("the operator's pause was written during the move: %v", err)
+	}
+	stderr.Reset()
+	if code := Run([]string{"landing", "hold", "main", "--for", "30m", "--reason", "release"}, &stdout, &stderr, "test"); code != 1 || !strings.Contains(stderr.String(), "being moved to the new home") {
+		t.Fatalf("landing hold during the move exited %d, stderr %q; want it refused", code, stderr.String())
+	}
+
+	// With the record ended, nothing is refused.
+	ended := filepath.Join(home, runstate.MovingFileName)
+	encoded, err := os.ReadFile(ended)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ended, bytes.Replace(encoded, []byte(`"draining"`), []byte(`"ended"`), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	if refuseWhileMoving([]string{"pause"}, commandMoving(), &stderr) {
+		t.Fatalf("pause after the move was refused: %q", stderr.String())
+	}
+}
+
+// A command that only reads is never refused for the move, and every command
+// the table names is one the command line dispatches.
+func TestOnlyCommandsThatWriteStateAreRefusedForTheMove(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"status"}, {"landing", "--help"}, {"epic", "list"}, {"directive", "list"}, {"amendment", "show", "x"}, {"pause", "--help"}, {"chat"}, {"home", "migrate"}} {
+		if writesState(args) {
+			t.Errorf("%q is counted as writing state", args)
+		}
+	}
+	for _, args := range [][]string{{"pause"}, {"triage", "rerun", "x"}, {"epic", "add", "e", "i"}, {"amendment", "approve", "x"}} {
+		if !writesState(args) {
+			t.Errorf("%q is not counted as writing state", args)
+		}
+	}
+	source, err := os.ReadFile("cli.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for command := range writingCommands {
+		if !strings.Contains(string(source), "case \""+command+"\":") {
+			t.Errorf("the table names %q, which the command line does not dispatch", command)
+		}
+	}
+}

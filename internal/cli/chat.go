@@ -258,6 +258,15 @@ func converse(ctx context.Context, role domain.AgentRole, request conversationRe
 // provider to resolve.
 func converseWith(ctx context.Context, prepared preparedChat, request conversationRequest, stdin io.Reader, stdout, stderr io.Writer) int {
 	role := prepared.identity.Role
+	// While the state is being moved to the new home, a message sent from the
+	// command line is refused with one line, before any conversation is held;
+	// a command the harness carries out itself is still taken.
+	if request.message != "" && !chat.IsCommand(request.message) {
+		if refused := chat.MovingRefusal(prepared.parts.moving); refused != "" {
+			fmt.Fprintln(stderr, refused)
+			return 1
+		}
+	}
 	// A message continuing a side thread is that thread's next turn and never
 	// touches the main conversation, held or not.
 	if request.sideThread != "" {
@@ -1034,6 +1043,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// invocation, so `yoyo pause` covers this conversation exactly as it covers
 		// the work steered from it.
 		Holds: parts.holds,
+		// While the state is being moved to the new home, a message typed at the
+		// console is refused with one line and the console stays open.
+		Moving: parts.moving,
 		// Where a provider refusing this conversation for want of capacity is
 		// written down. It is the same log every other process outside a run
 		// records one in, so an exhausted limit reaches the channel from wherever

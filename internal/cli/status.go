@@ -1036,6 +1036,10 @@ func standingSources(configPath string) readmodel.Sources {
 	if store, err := runstate.NewOperatorHoldStore(stateRoot); err == nil {
 		sources.OperatorHolds = store
 	}
+	// The move to the new home, said above the four lines while it stands.
+	if store, err := runstate.NewMovingStore(stateRoot); err == nil {
+		sources.Moving = store
+	}
 	if store, err := runstate.NewIntakeHoldStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.IntakeHolds = store
 	}

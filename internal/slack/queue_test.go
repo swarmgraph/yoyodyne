@@ -367,3 +367,56 @@ func (c *turnHeldConversation) delivered() []string {
 	defer c.mu.Unlock()
 	return append([]string(nil), c.said...)
 }
+
+// slackMoving is a record of the move a test ends by hand.
+type slackMoving struct {
+	mu       sync.Mutex
+	underway bool
+}
+
+func (m *slackMoving) end() { m.mu.Lock(); m.underway = false; m.mu.Unlock() }
+
+func (m *slackMoving) Underway() (runstate.Moving, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.underway {
+		return runstate.Moving{}, false, nil
+	}
+	return runstate.Moving{Phase: runstate.MovingDraining, CreatedBy: runstate.MovingSupervisor{ProductID: "yoyodyne", Process: 7}, CreatedAt: time.Now(), DrainLimit: time.Hour}, true, nil
+}
+
+// While the state is being moved to the new home, a message to a free
+// conversation is kept in the queue, its thread is told it is answered after
+// the move, and nothing is delivered until the move ends; then it is answered
+// as any queued message is.
+func TestAMessageSentWhileTheStateIsBeingMovedIsAnsweredAfterTheMove(t *testing.T) {
+	t.Parallel()
+
+	const askedTS = "1750000001.000100"
+	talker := &turnHeldConversation{}
+	sink, posts := newConversingSink(t, talker)
+	moving := &slackMoving{underway: true}
+	sink.steering.moving = moving
+	say(sink, topLevel(testOperator, "<@"+testApp+"> what should we build next?", askedTS))
+
+	queued := onlyPost(t, posts)
+	if !strings.Contains(queued.Text, conversationMovingQueued) || queued.ThreadTS != askedTS {
+		t.Fatalf("post = %#v, want the message said to wait for the move, in its own thread", queued)
+	}
+	if attempts := talker.attempts(); attempts != 0 {
+		t.Fatalf("the conversation was offered %d message(s) during the move, want none", attempts)
+	}
+	sink.steering.drain(context.Background())
+	if len(talker.delivered()) != 0 || len(queuedMessages(t, sink)) != 1 {
+		t.Fatalf("delivered %q with %d queued, want nothing delivered and the message kept during the move", talker.delivered(), len(queuedMessages(t, sink)))
+	}
+
+	moving.end()
+	sink.steering.drain(context.Background())
+	if said := talker.delivered(); len(said) != 1 || said[0] != "what should we build next?" {
+		t.Fatalf("delivered = %q, want the kept message said once after the move", said)
+	}
+	if answer := posts.requests[len(posts.requests)-1]; !strings.Contains(answer.Text, "answered: what should we build next?") || answer.ThreadTS != askedTS {
+		t.Fatalf("post = %#v, want the answer in the same thread", answer)
+	}
+}

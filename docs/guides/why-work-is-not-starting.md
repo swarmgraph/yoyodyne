@@ -105,6 +105,19 @@ problem for how long it has stood: it lasts as long as the work it names, and
 that work is where a problem shows. The JSON reading carries the same items as
 `scheduling_waits` and the problems among them as `scheduling_wait_problems`.
 
+While the harness's state is being moved to the new home, every pull starts
+nothing: no run, re-run, recurring pass, merge queue pass or delivery, and no
+role is woken. The pull records why its free slots are empty as a rule keeping
+work out, in the words "the state is being moved to the new home", and the
+harness moves it: the slots are filled at the first pull after the move ends.
+Every product whose state is in the same home holds back the same way. The
+banner above the four lines on `yoyo status`, the dashboard and Slack says the
+move is under way, naming the supervisor that began it and when, and
+everything under it goes on saying what the state holds. Meanwhile the
+dashboard refuses every act taken from the page, and the command line every
+command that would write state, such as `yoyo pause` or `yoyo triage`, each with
+a message saying the state is being moved and to try again after.
+
 ## When nothing happened at all
 
 Under the four lines, `yoyo status` reads back every stretch in which this

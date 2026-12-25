@@ -771,7 +771,11 @@ type Pull struct {
 	// already stopped once is worth attempting again this pull. Optional, and a
 	// pull wired without it attempts such a decision on every pull the pause
 	// stands, which is what a pass that cannot see a switch has to do.
-	Holds      OperatorHolds
+	Holds OperatorHolds
+	// Moving is whether the state is being moved to the new home. While it is,
+	// the pull starts nothing (moving.go). Optional, and a pull wired without it
+	// reads no such record.
+	Moving     MovingRecords
 	Directives Directives
 	// Gates is the human gates a person has passed; see ScheduleGates for why a
 	// pull without one is refused rather than run.
@@ -1560,6 +1564,10 @@ type Schedule struct {
 	// the last pull found it standing.
 	DiskHoldPlaced []string `json:"disk_hold_placed,omitempty"`
 	DiskHeld       string   `json:"disk_held,omitempty"`
+	// Moving is the move to the new home as the last pull found it under way,
+	// in one sentence, and empty where none was: while it stands the pull
+	// starts nothing (moving.go).
+	Moving string `json:"moving,omitempty"`
 	// DivergedTargets is every target branch the last pull found recorded as one
 	// the harness will not catch up to the remote's, empty once the convergence
 	// sweep has lifted them. While any stands the session chooses nothing.
@@ -2207,6 +2215,9 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// whether the session has said yet that it holds passes back for the restart.
 	var pullPoll time.Duration
 	passesHeldSaid := false
+	// movingHeld is whether the latest pull found the state being moved to the
+	// new home, which starts no recurring pass between its steps either.
+	movingHeld := false
 	// passesHeld reports a session draining to restart that starts no new
 	// recurring pass now: one that hosts no run, so the restart is not put off by
 	// one, which is work held back for the move; or one whose bound is too close
@@ -2215,6 +2226,9 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// counted as work held back, because nothing here knows whether any pass was
 	// due, and a move is reckoned from the first moment it held work back.
 	passesHeld := func() bool {
+		if movingHeld {
+			return true
+		}
 		if !drain.active {
 			return false
 		}
@@ -3050,6 +3064,36 @@ pulling:
 			landings.moving(drain.limit, s.SessionID)
 			schedule.Drain.Bound = drain.limit
 			session.draining(drain.record(running))
+		}
+		// While the state is being moved to the new home, this pull starts
+		// nothing at all: no run, re-run, recurring pass, merge queue pass,
+		// delivery or wakeup (moving.go). It is read before everything below
+		// that starts any of them. The runs this session already hosts carry on,
+		// and the wait collects them as they end, which is what the move waits
+		// for.
+		moving, underway, err := movingUnderway(pull.Moving)
+		movingHeld = err != nil || underway
+		schedule.Moving = ""
+		if err != nil {
+			if !unreadable(err) {
+				break
+			}
+			continue
+		}
+		if underway {
+			said := moving.Says()
+			schedule.Blocked = said
+			schedule.Moving = said
+			pullSlots.say(pullSlots.ruleAccount(said))
+			if !s.Watching {
+				schedule.Stopped = ScheduleBlocked
+				break
+			}
+			if !wait(pull, runstate.WatchBlocked, account{reason: said, running: running}) {
+				schedule.Stopped = ScheduleCancelled
+				break
+			}
+			continue
 		}
 		// The check runner's round, before any hold is read, so a hold whose
 		// follow-up passed is released at the pull that found it (followups.go).

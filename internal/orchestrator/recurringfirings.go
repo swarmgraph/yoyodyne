@@ -79,6 +79,9 @@ type RecurringStart struct {
 	// Paused is the operator's pause, when one is what stopped this. Nothing was
 	// claimed and every task keeps its cadence.
 	Paused *runstate.OperatorHold
+	// Moving is the move to the new home, in one sentence, when that is what
+	// stopped this. Nothing was claimed and every task keeps its cadence.
+	Moving string
 }
 
 // StartedFiring is one firing claimed and waiting for its turns to be taken.
@@ -190,6 +193,11 @@ func (t Trigger) Start(ctx context.Context, busy map[string]bool, free int) (Rec
 	}
 	if held {
 		return RecurringStart{Paused: &hold}, nil
+	}
+	if moving, underway, err := movingUnderway(t.Moving); err != nil {
+		return RecurringStart{}, err
+	} else if underway {
+		return RecurringStart{Moving: moving.Says()}, nil
 	}
 	var problems []error
 	// Recover a report or clearing whose write was interrupted after its pass
@@ -737,6 +745,10 @@ func (s Scheduler) startFirings(ctx context.Context, schedule *Schedule, recurri
 	}
 	if start.Paused != nil {
 		held.why = fmt.Sprintf("the operator paused harness activity at %s", start.Paused.HeldAt.UTC().Format(time.RFC3339))
+		held.quiet = true
+	}
+	if start.Moving != "" {
+		held.why = start.Moving
 		held.quiet = true
 	}
 	for _, started := range start.Started {
