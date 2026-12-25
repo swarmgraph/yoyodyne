@@ -196,12 +196,11 @@ execution:
     labels: [cheaper-first-trial]
     priorities: [1, 2, 3, 4]
     trial_runs: 40
-  # The whole race check on main (main_checks below) runs once a day, not every
-  # four hours, at the operator's direction of 2026-11-24 ("Yes, please do all of
-  # those", to stretching it to once a day): GitHub's CI already runs build,
-  # test, race and vet on every push to main, so the local run mostly repeated it
-  # on this machine's CPU. It goes away once the harness reads GitHub's result for
-  # main's head instead.
+  # How often the checks on main (main_checks below) run here: once a day, not
+  # every four hours, at the operator's direction of 2026-11-24 ("Yes, please do
+  # all of those", to stretching it to once a day). The whole race check no
+  # longer runs on this machine: GitHub's race job, read through
+  # main_forge_checks, stands for it, and main_checks runs only make race-macos.
   main_check_interval: 24h
   repair_attempts_before_replan: 4
   # A promotion that loses a race -- to another run, or to whoever moved the
@@ -367,9 +366,10 @@ recurring_tasks:
       Third, audit the work closed since your last pass, which the pass
       carries with what landed for each, against every standing goal.
       Record each item in your block's audits: the goals you checked and
-      what you found. For an item that breaks one, admit a correction at
-      priority 0 naming the closed items it corrects in "corrects", or
-      widen the open correction the duplicate check names. At most three
+      what you found. For an item that breaks one, admit a correction
+      naming the closed items it corrects in "corrects", at the priority
+      the operating rules give the defect (1 unless it meets the rule for
+      priority 0), or widen the open correction the duplicate check names. At most three
       corrections a pass, taking the violation shared by the most closed
       items first; mark the rest deferred. Where a program manager whose
       lane is a standing goal already audited an item, the pass carries
@@ -520,9 +520,12 @@ failing_tests:
     group: '^FAIL\s+(?P<directory>\S+)'
     strip_prefix: github.com/mason-bryant/yoyodyne
 
-# The whole race check, run on main's head every execution.main_check_interval
-# (four hours by default) when main has moved, so the race check can come off
-# each merge-queue candidate (yoyodyne-ifd.429.142) without losing it. Decided by
+# The checks on main's head, so the race check can come off each merge-queue
+# candidate (yoyodyne-ifd.429.142) without losing it. GitHub's race job, read
+# through main_forge_checks, stands for the whole race check, so it no longer
+# runs on this machine; main_checks runs only make race-macos, the race check
+# over the code built only on macOS, which GitHub does not run, every execution.main_check_interval (once a day
+# here) when main has moved. Decided by
 # the Lead Product Manager on 2026-11-16 (report-e0f46040, for
 # yoyodyne-ifd.429.190), under the queue-speed fixes the operator agreed on
 # 2026-11-15. docs/guides/configuration/where-checks-run.md, "The checks run on
@@ -534,7 +537,8 @@ main_checks:
 # What the merge queue runs on a candidate: the checks above without the race
 # check, each whole on the candidate commit, and the race check told only the Go
 # packages the change touches, added where the approved head has no passing race
-# result. The whole race check runs on main instead (main_checks above). Decided
+# result. The whole race check runs on main instead: GitHub's race job stands
+# for it (main_forge_checks above), and main_checks runs only make race-macos. Decided
 # by the development manager on 2026-11-16 (yoyodyne-ifd.429.212).
 merge_queue_checks:
   - make fmtcheck
