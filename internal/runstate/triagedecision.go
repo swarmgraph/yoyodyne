@@ -263,6 +263,10 @@ type TriageDecision struct {
 	Answer *StopAnswer `json:"-"`
 }
 
+// RecordKey is the stopped run the decision is about, which the record holds
+// one decision for (recordjson.Keyed).
+func (d TriageDecision) RecordKey() string { return d.RunID }
+
 // What became of the re-run allowance a replaced re-run had spent.
 const (
 	// RerunAllowanceGivenBack is a re-run replaced by a decision that is not a

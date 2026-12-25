@@ -196,7 +196,7 @@ func TestARecordWrittenBeforeApprovalsWereRememberedStillDeduplicates(t *testing
 		t.Fatalf("Counters() error = %v", err)
 	}
 	aged.LastJudged = ""
-	if err := store.save("yoyodyne-ifd.7", aged); err != nil {
+	if err := store.save("yoyodyne-ifd.7", aged, nil); err != nil {
 		t.Fatalf("save() error = %v", err)
 	}
 
@@ -1178,7 +1178,7 @@ func TestARerunInPlaceOfARepairReleasesWhatTheRepairReserved(t *testing.T) {
 		// commitment, and nothing saying which stoppage it was about.
 		legacy := granted.Counters
 		legacy.Decisions = nil
-		if err := store.save(item, legacy); err != nil {
+		if err := store.save(item, legacy, nil); err != nil {
 			t.Fatalf("save() error = %v", err)
 		}
 		counters, err := store.RecordUnchargedVerdict(ctx, item, "run-a#0", time.Now())

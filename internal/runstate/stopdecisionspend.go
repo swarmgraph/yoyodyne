@@ -251,6 +251,9 @@ type TriageDecisionSpend struct {
 	Decision TriageDecision `json:"decision"`
 }
 
+// RecordKey is the decision the spend was taken for (recordjson.Keyed).
+func (spend TriageDecisionSpend) RecordKey() string { return spend.DecisionID }
+
 // sameDecision reports a decision asked for again that is this spend's: the
 // same word, reason, work waited on and conversation, about the same stop as
 // she saw it, asking the same attempts. Only the development manager records a
