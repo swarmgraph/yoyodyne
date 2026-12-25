@@ -187,6 +187,15 @@ execution:
       dedicated: true
     # Slot 3 prefers nothing, like slot 1.
     - {}
+  # The trial of developer runs starting on the cheaper model, turned on by the
+  # Lead Product Manager on 2026-11-23 and narrowed on 2026-12-24 to items the
+  # development manager marks with the cheaper-first-trial label
+  # (yoyodyne-ifd.435.97). An item without that label starts as it always did.
+  developer_cheaper_first:
+    enabled: true
+    labels: [cheaper-first-trial]
+    priorities: [1, 2, 3, 4]
+    trial_runs: 40
   # The whole race check on main (main_checks below) runs once a day, not every
   # four hours, at the operator's direction of 2026-11-24 ("Yes, please do all of
   # those", to stretching it to once a day): GitHub's CI already runs build,
