@@ -436,7 +436,7 @@ a run integrating is in flight and holds its epic until the promotion settles.
 That is one predicate, `runstate.Status.InFlight`, and it is the same one the
 store's listing of incomplete runs and the running line of `yoyo status` are
 built on, so a run the guard holds an item behind is a run that line lists — or,
-for a run paused on work its item waits on, the paused line beneath it: such a
+for a run paused on work its item waits on, the waiting line beneath it: such a
 run still holds its epic and its files, because its change is still in its
 worktree, and it holds no developer slot. A run waiting because its item is in
 none of the epics you named is the exception for files: nothing carries it on

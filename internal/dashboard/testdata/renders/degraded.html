@@ -242,7 +242,7 @@
         <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
           <div class="panel-head">
             <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each developer run and each conversation with a turn in flight, and each developer slot standing idle with what it prefers</p>
+            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
           </div>
           <div class="section-ready">
             <ul id="live-problems" class="degraded">
@@ -250,7 +250,7 @@
             </ul>
             <div id="cards-block" class="folded-list">
               <h3 id="cards-head" class="list-head">
-                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns in flight (3)</button>
+                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (2)</button>
               </h3>
               <ul id="cards" class="cards">
                 <li class="card card-run">
@@ -289,28 +289,9 @@
                   <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
                   <p class="card-id">started 14:02 UTC · run-49839de311bd6b4d06fbfb41f22abdf1</p>
                 </li>
-                <li class="card card-run card-run-no-process">
-                  <div class="card-head">
-                    <span class="card-kind">developer run</span>
-                    <span class="phase">no process behind it, recorded as running the checks</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.230">A deploy restart does not idle developer slots</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.230">yoyodyne-ifd.230</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">13 hours 50 minutes elapsed</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$12.50 so far</span>
-                  </p>
-                  <p class="problem">No process can be found behind this run: no process holds it, and nothing has been written to it since 2026-09-18 18:05 PDT; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.230` continues it before then.</p>
-                  <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 00:21 UTC · run-3b94404c192f030c7462c0c18cb042f7</p>
-                </li>
               </ul>
               <p id="cards-more" class="show-all-line" hidden>
-                <button class="show-all" type="button" data-show-all="cards">Show all 3</button>
+                <button class="show-all" type="button" data-show-all="cards">Show all 2</button>
               </p>
             </div>
             <div id="slots-idle-block" class="folded-list" hidden>
@@ -326,9 +307,45 @@
             <p id="live-list" class="footnote">
               <span>The developer runs by work item:</span>
               <span> </span>
-              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>
+              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 2 items</button>
             </p>
             <p id="live-note" class="footnote" hidden></p>
+          </div>
+        </section>
+        <section id="paused" class="panel paused" data-state="ready" aria-labelledby="paused-heading">
+          <div class="panel-head">
+            <h2 id="paused-heading">Waiting</h2>
+            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
+          </div>
+          <div class="section-ready">
+            <div id="paused-cards-block" class="folded-list">
+              <h3 id="paused-cards-head" class="list-head">
+                <button class="fold" type="button" data-fold="paused-cards" aria-expanded="true">Runs in flight not being worked on (1)</button>
+              </h3>
+              <ul id="paused-cards" class="cards">
+                <li class="card card-wait card-run-no-process">
+                  <div class="card-head">
+                    <span class="card-kind">developer run, waiting</span>
+                    <span class="phase">not being worked on</span>
+                  </div>
+                  <h3 class="card-title">
+                    <button class="item-open" type="button" data-item="yoyodyne-ifd.230">A deploy restart does not idle developer slots</button>
+                  </h3>
+                  <p class="card-meta">
+                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.230">yoyodyne-ifd.230</button>
+                    <span class="sep"> · </span>
+                    <span class="elapsed">13 hours 50 minutes since it started</span>
+                    <span class="sep"> · </span>
+                    <span class="spend">$12.50 so far</span>
+                  </p>
+                  <p class="card-waits">No process is working on it: no process holds it, and nothing has been written to it since 2026-09-18 18:05 PDT; recorded as checking; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.230` continues it before then.</p>
+                  <p class="card-id">run-3b94404c192f030c7462c0c18cb042f7</p>
+                </li>
+              </ul>
+              <p id="paused-cards-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="paused-cards">Show all 1</button>
+              </p>
+            </div>
           </div>
         </section>
         <section id="pipeline" class="panel pipeline" data-state="error" aria-labelledby="pipeline-heading">

@@ -505,6 +505,10 @@ const pages = [
   // with no phase recorded, and two runs waiting on GitHub's checks, one of
   // whose commits GitHub has already decided.
   { name: "running-figure", token: "t", standing: ok(fixture("standing-running-figure")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  // The mix of November 24, 2026 — one run in its checks, five waiting for
+  // GitHub's checks — with every other kind of wait beside it: Running now
+  // draws the one, and Waiting the rest, each with what it waits on.
+  { name: "waiting", token: "t", standing: ok(fixture("standing-waiting")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "slots-idle", token: "t", standing: ok(fixture("standing-slots-idle")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   // Epic mode with nothing in the named epics ready: the free slots are said
   // as free for that reason, with what each epic waits on, and no problem.
@@ -916,7 +920,7 @@ async function run(scenario, shared) {
   // A section the server left out of the page — the summary, where
   // services.dashboard.hide_summary is set — is absent from the matrix's
   // account of it and from the render.
-  const sections = ["yours", "summary", "live", "pipeline", "waiting", "factory", "spend", "throughput", "managers"].filter((id) => {
+  const sections = ["yours", "summary", "live", "paused", "pipeline", "waiting", "factory", "spend", "throughput", "managers"].filter((id) => {
     if (document.getElementById(id) === null) {
       matrix.sections[id] = "absent";
       return false;
@@ -1146,7 +1150,7 @@ async function main() {
       const hidden = scenario.name === "summary-hidden";
       const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
       const optional = ["epics", "reports", "queues", "interventions", "raised", "mcp", "intake"];
-      const expected = ["yours", "epics", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
+      const expected = ["yours", "epics", "summary", "live", "paused", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "raised", "mcp", "intake"]
         .filter((id) => !(hidden && id === "summary"))
         .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);

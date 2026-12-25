@@ -186,8 +186,8 @@ the tracker cannot be read each is marked as unreadable.
 [Reporting](reporting/names-and-wording.md#every-work-item-with-its-priority-labels-and-title)
 has the rule.
 
-- **Running** is the developer runs in flight, each with its item, the phase it
-  reached, how long it has been going, and what it has spent so far. A run whose
+- **Running** is the developer runs a process works on, each with its
+  item, the phase it reached, how long it has been going, and what it has spent so far. A run whose
   evidence cannot be priced says so; it is never reported as free. Its head
   counts the developers out of the configured developer slots — `2 of 3
   developer slots taken` — and so never counts more developers than there are
@@ -199,12 +199,8 @@ has the rule.
   holds no developer slot and no developer works on it, so the head counts it
   on its own, `; 1 document publication`, and it is listed under the runs on a
   line of its own, `Publishing documents (1 document publication, holding no
-  developer slot):`, by the document it publishes. A run waiting on GitHub's
-  checks holds no slot either and is not counted here: it is on the paused
-  line, said as `waiting on GitHub's checks, no developer working`, with the
-  commit and how long it has waited, and never as a run with no process behind
-  it; once GitHub has decided its commit and nothing has taken the run up, the
-  line under it opens on `problem:`. An approved change waiting in the merge
+  developer slot):`, by the document it publishes. A run nothing works on is on
+  the waiting line instead; the head still counts its slot. An approved change waiting in the merge
   queue holds no slot either, because its run ended when the queue took it;
   the head says how many there are apart from the slots, `; 3 approved
   changes waiting in the merge queue, holding no developer slot`, and says so
@@ -221,6 +217,12 @@ has the rule.
   derivation the scheduler fills the free slots from, so the slot this line
   calls free is the slot the scheduler will fill. Where no slot prefers a
   label the line reads exactly as above.
+
+  **Waiting, not being worked on** lists every other run in flight with what
+  it waits on and since when: GitHub's checks, other work, an epic, a provider
+  hold, GitHub, the shared remote, an install step or room to run a check; or
+  that no process works on it, or that its record does not say. The
+  dashboard's Waiting section matches.
 
   **A developer slot the scheduler left empty while ready work waits is said
   as a problem.** Each time a watching scheduler leaves a slot empty while
@@ -404,8 +406,8 @@ has the rule.
 
   **A run with no process behind it is named as one rather than as running.**
   Its record says `running` until something writes its ending, and a process
-  that dies writes nothing, so it stays on this line, but in place of the
-  phase the line says so, with what ends it, and the head counts it.
+  that dies writes nothing, so the head still counts it, but it is listed on
+  the waiting line, saying no process works on it and what ends it.
   A run parked on a wait that holds no developer slot — GitHub's checks, work
   its item depends on, a hold on its review, or GitHub being unreachable at
   its merge step — has no process behind it by design, so it is never said to
@@ -449,7 +451,8 @@ has the rule.
 
   ```text
   Running (1 of 2 developer slots taken: 1 developing, 1 with no process behind it, 1 holding no developer slot):
-    <item-id> (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run <item-id>` continues it before then, 20h02m elapsed, $41.20 so far
+  Waiting, not being worked on (1 run):
+    <item-id> (…) — no process is working on it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run <item-id>` continues it before then
   ```
 
   What ends it depends on what it was parked on, because the

@@ -260,13 +260,13 @@
         <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
           <div class="panel-head">
             <h2 id="live-heading">Running now</h2>
-            <p class="panel-note">each developer run and each conversation with a turn in flight, and each developer slot standing idle with what it prefers</p>
+            <p class="panel-note">each run a live process is working on — a developer writing, checks running here, or a review being made — each conversation with a turn in flight, and each developer slot standing idle with what it prefers; runs in flight that nothing is working on are in Waiting, below</p>
           </div>
           <div class="section-ready">
             <ul id="live-problems" class="degraded" hidden></ul>
             <div id="cards-block" class="folded-list">
               <h3 id="cards-head" class="list-head">
-                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns in flight (5)</button>
+                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns being worked on (4)</button>
               </h3>
               <ul id="cards" class="cards">
                 <li class="card card-run">
@@ -326,24 +326,6 @@
                   <p class="card-provenance">claude-code · claude-opus-5 · medium effort · account pool-b</p>
                   <p class="card-id">started 11:20 UTC · run-5035c832b1e04d7fa9c3e2b8d1f06a11</p>
                 </li>
-                <li class="card card-run">
-                  <div class="card-head">
-                    <span class="card-kind">developer run</span>
-                    <span class="phase">the install step "npm packages" failed on dependency files that have installed on this machine before, so the cause is most likely the network or the package registry; trying again at 07:05 PDT (try 1 of 3)</span>
-                  </div>
-                  <h3 class="card-title">
-                    <button class="item-open" type="button" data-item="yoyodyne-ifd.230">The sweep names the ref it preserved work on</button>
-                  </h3>
-                  <p class="card-meta">
-                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.230">yoyodyne-ifd.230</button>
-                    <span class="sep"> · </span>
-                    <span class="elapsed">55 minutes elapsed</span>
-                    <span class="sep"> · </span>
-                    <span class="spend">$5.10 so far</span>
-                  </p>
-                  <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 13:10 UTC · run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90</p>
-                </li>
                 <li class="card card-turn">
                   <div class="card-head">
                     <span class="card-kind">conversation</span>
@@ -359,7 +341,7 @@
                 </li>
               </ul>
               <p id="cards-more" class="show-all-line" hidden>
-                <button class="show-all" type="button" data-show-all="cards">Show all 5</button>
+                <button class="show-all" type="button" data-show-all="cards">Show all 4</button>
               </p>
             </div>
             <div id="slots-idle-block" class="folded-list" hidden>
@@ -375,9 +357,45 @@
             <p id="live-list" class="footnote">
               <span>The developer runs by work item:</span>
               <span> </span>
-              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 4 items</button>
+              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 3 items</button>
             </p>
             <p id="live-note" class="footnote" hidden></p>
+          </div>
+        </section>
+        <section id="paused" class="panel paused" data-state="ready" aria-labelledby="paused-heading">
+          <div class="panel-head">
+            <h2 id="paused-heading">Waiting</h2>
+            <p class="panel-note">each run in flight that nothing is working on now, with what it waits on and since when</p>
+          </div>
+          <div class="section-ready">
+            <div id="paused-cards-block" class="folded-list">
+              <h3 id="paused-cards-head" class="list-head">
+                <button class="fold" type="button" data-fold="paused-cards" aria-expanded="true">Runs in flight not being worked on (1)</button>
+              </h3>
+              <ul id="paused-cards" class="cards">
+                <li class="card card-wait">
+                  <div class="card-head">
+                    <span class="card-kind">developer run, waiting</span>
+                    <span class="phase">not being worked on</span>
+                  </div>
+                  <h3 class="card-title">
+                    <button class="item-open" type="button" data-item="yoyodyne-ifd.230">The sweep names the ref it preserved work on</button>
+                  </h3>
+                  <p class="card-meta">
+                    <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.230">yoyodyne-ifd.230</button>
+                    <span class="sep"> · </span>
+                    <span class="elapsed">55 minutes since it started</span>
+                    <span class="sep"> · </span>
+                    <span class="spend">$5.10 so far</span>
+                  </p>
+                  <p class="card-waits">Waiting to try an install step again: the install step "npm packages" failed on dependency files that have installed on this machine before, so the cause is most likely the network or the package registry; trying again at 07:05 PDT (try 1 of 3); its record does not say since when.</p>
+                  <p class="card-id">run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90</p>
+                </li>
+              </ul>
+              <p id="paused-cards-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="paused-cards">Show all 1</button>
+              </p>
+            </div>
           </div>
         </section>
         <section id="pipeline" class="panel pipeline" data-state="ready" aria-labelledby="pipeline-heading">

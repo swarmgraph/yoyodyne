@@ -100,6 +100,7 @@
     },
     {
       "run_id": "run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90",
+      "waiting": "waiting to try an install step again: the install step \"npm packages\" failed on dependency files that have installed on this machine before, so the cause is most likely the network or the package registry; trying again at 07:05 PDT (try 1 of 3); its record does not say since when",
       "work_item_id": "yoyodyne-ifd.230",
       "title": "The sweep names the ref it preserved work on",
       "backend": "claude-code",

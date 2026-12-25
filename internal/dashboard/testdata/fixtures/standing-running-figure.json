@@ -101,6 +101,7 @@
   "paused_runs": [
     {
       "run_id": "run-ci-old",
+      "waiting": "waiting on GitHub's checks (check) on commit 0123456789ab; since 2026-09-19 04:05 PDT",
       "work_item_id": "yoyodyne-ifd.420.1",
       "title": "Runs waiting on GitHub hold no slot",
       "phase": "checking",
@@ -115,6 +116,7 @@
     },
     {
       "run_id": "run-ci-decided",
+      "waiting": "waiting on GitHub's checks (check) on commit fedcba987654; since 2026-09-19 03:05 PDT",
       "work_item_id": "yoyodyne-ifd.420.2",
       "title": "A decided wait is continued ahead of new work",
       "phase": "checking",
