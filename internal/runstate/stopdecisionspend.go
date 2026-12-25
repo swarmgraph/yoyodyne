@@ -264,7 +264,7 @@ func (spend TriageDecisionSpend) sameDecision(decision TriageDecision, binding S
 		spend.Stop.Attempt == binding.Attempt &&
 		spend.Stop.StoppedAt.Equal(binding.StoppedAt) &&
 		spend.Stop.Status == binding.Status &&
-		spend.Stop.Step == binding.Step &&
+		BoundStep(spend.Stop.Step) == BoundStep(binding.Step) &&
 		spend.Requested == requested &&
 		spend.Decision.Decision == strings.TrimSpace(decision.Decision) &&
 		spend.Decision.Reason == strings.TrimSpace(decision.Reason) &&

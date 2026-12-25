@@ -806,13 +806,34 @@ func (m *Manager) ResolveCommitish(ctx context.Context, revision string) (string
 	return m.resolveCommit(ctx, revision+"^{commit}")
 }
 
+// RemoteBranchMoved is DeleteRemoteBranch's refusal of a branch that no longer
+// carries the commit the harness published, at a tip the target does not
+// contain: somebody pushed work onto it that nothing has landed, so it is left
+// alone. A caller tells it from a failure to reach the remote with errors.As,
+// because the two call for different things: this one is a decision about that
+// work, and trying again changes nothing until the branch changes.
+type RemoteBranchMoved struct {
+	Branch string
+	// At is the branch's tip on the remote, and Published the commit the
+	// harness last pushed there.
+	At, Published string
+	TargetBranch  string
+	Remote        string
+}
+
+func (e *RemoteBranchMoved) Error() string {
+	return fmt.Sprintf("remote branch %s is at %s, want the published commit %s; its tip is not contained in target %s on %s",
+		e.Branch, e.At, e.Published, e.TargetBranch, e.Remote)
+}
+
 // DeleteRemoteBranch removes a merged run branch from the remote it was pushed
 // to, which under a fork arrangement is the contributor's fork rather than the
 // repository the work was merged into. It is a compare-and-swap on the exact
 // published commit, like the local deletion: a remote branch that carries
 // anything else is left alone. If its tip is already contained in the remote
 // target, leaving it is successful cleanup: no unpublished work is outstanding.
-// A moved tip outside that target keeps the refusal. A branch a previous attempt
+// A moved tip outside that target keeps the refusal, as a *RemoteBranchMoved.
+// A branch a previous attempt
 // already deleted is reported as done rather than as a failure.
 func (m *Manager) DeleteRemoteBranch(ctx context.Context, worktree Worktree, commit string) error {
 	if !commitPattern.MatchString(commit) {
@@ -850,8 +871,7 @@ func (m *Manager) DeleteRemoteBranch(ctx context.Context, worktree Worktree, com
 				return nil
 			}
 		}
-		return fmt.Errorf("remote branch %s is at %s, want the published commit %s; its tip is not contained in target %s on %s",
-			worktree.Branch, published, commit, worktree.TargetBranch, m.remote)
+		return &RemoteBranchMoved{Branch: worktree.Branch, At: published, Published: commit, TargetBranch: worktree.TargetBranch, Remote: m.remote}
 	}
 	result, err := m.runRemote(ctx, "-C", m.repositoryRoot,
 		"-c", "core.hooksPath="+os.DevNull,

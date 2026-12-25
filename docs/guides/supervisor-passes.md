@@ -56,7 +56,7 @@ services:
       max_hold: 15s        # the longest one cleanup holds the store; 20s at most
 ```
 
-Each pass takes seventeen steps, in this order, and each is recorded:
+Each pass takes eighteen steps, in this order, and each is recorded:
 
 - **provider** — whether the provider is answering, read from the product's
   [outage record](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach). While it stands,
@@ -160,6 +160,8 @@ Each pass takes seventeen steps, in this order, and each is recorded:
   naming the process at the other end, counts no passes and is never
   reported; the first pass that finds nothing of that kind connected stops it
   and clears the line.
+- **`temporary-folders`** — what checks left in temporary folders
+  ([what goes](configuration/check-environment.md#what-a-check-leaves-in-its-temporary-folder)).
 - **`build-cache`** — the build cache folder the harness names for every run, held
   under `execution.build_cache_limit_gib`, 40 GiB by default
   ([the design](../designs/shared-build-cache-size.md)). Over the limit, files are

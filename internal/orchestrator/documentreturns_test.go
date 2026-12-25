@@ -32,6 +32,20 @@ type stoppedDocument struct {
 
 func stopDocument(t *testing.T) *stoppedDocument {
 	t.Helper()
+	stopped := returningDocument(t)
+	for i := 0; i <= runstate.MaxDocumentReturns; i++ {
+		stopped.send()
+	}
+	stopped.quiet = true
+	stopped.send()
+	return stopped
+}
+
+// returningDocument is a conversation whose every revision of one document is
+// returned by its review, each review saying something of its own, before any
+// message is sent.
+func returningDocument(t *testing.T) *stoppedDocument {
+	t.Helper()
 	_, provider, pipeline, runs, _ := contestedFixture(t)
 	stopped := &stoppedDocument{provider: provider, runs: runs}
 	var reviewed atomic.Int64
@@ -63,11 +77,6 @@ func stopDocument(t *testing.T) *stoppedDocument {
 			t.Fatalf("a held document was put to the operator: %+v", session.Writes())
 		}
 	}
-	for i := 0; i <= runstate.MaxDocumentReturns; i++ {
-		stopped.send()
-	}
-	stopped.quiet = true
-	stopped.send()
 	return stopped
 }
 
@@ -268,5 +277,69 @@ func decideMidTurn(decide func(context.Context) error) error {
 			return err
 		}
 		wait *= 2
+	}
+}
+
+// A document returned once keeps that run on the conversation's record, naming
+// the run and what its review found, and holds nothing.
+func TestADocumentReturnedOnceKeepsThatRunWithItsFindings(t *testing.T) {
+	t.Parallel()
+
+	returning := returningDocument(t)
+	returning.send()
+	returning.quiet = true
+	returning.send()
+	saved := conversationRecord(t, returning.store)
+	if got := saved.DocumentReturns[contestedDesign]; got != 1 {
+		t.Fatalf("returns = %d, want 1", got)
+	}
+	runs := saved.DocumentReturnedRuns[contestedDesign]
+	if len(runs) != 1 || runs[0].Run == "" || runs[0].Run != saved.DocumentLastReturn[contestedDesign] || !strings.Contains(runs[0].Findings, "(review 1)") {
+		t.Fatalf("returned runs = %+v, last = %q; want the one run, named, with what its review found", runs, saved.DocumentLastReturn[contestedDesign])
+	}
+	for _, write := range saved.PendingWrites {
+		if write.ReturnsHold != nil {
+			t.Fatalf("a document returned once was held: %+v", write)
+		}
+	}
+}
+
+// A conversation saved by a build that kept only the last returned run's
+// findings still reads: its held revision is listed with those findings. Once
+// the released run is returned too, the next held revision names that run with
+// what it found, and says the earlier runs' findings are not shown.
+func TestAHeldDocumentSavedByAnOlderBuildReadsAndKeepsLaterReturnedRuns(t *testing.T) {
+	t.Parallel()
+
+	stopped := stopDocument(t)
+	saved := conversationRecord(t, stopped.store)
+	saved.DocumentReturnedRuns = nil
+	for i := range saved.PendingWrites {
+		saved.PendingWrites[i].ReturnedRuns = nil
+	}
+	if err := stopped.store.Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	held := stopped.held(t)
+	rendered := readmodel.RenderHeldDocuments([]readmodel.DocumentReturnsWait{held})
+	if len(held.Runs) != 0 || !strings.Contains(held.Findings, "(review 3)") || !strings.Contains(rendered, "the earlier returned runs were not kept") {
+		t.Fatalf("held = %+v, want the last run's findings alone:\n%s", held, rendered)
+	}
+
+	stopped.decide(t, runstate.DocumentReturnsRelease, "it now states the missing decision")
+	stopped.send()
+	stopped.quiet = false
+	stopped.send()
+	stopped.quiet = true
+	stopped.send()
+	held = stopped.held(t)
+	rendered = readmodel.RenderHeldDocuments([]readmodel.DocumentReturnsWait{held})
+	if len(held.Runs) != 1 || held.Runs[0].Run == "" || !strings.Contains(held.Runs[0].Findings, "(review 4)") {
+		t.Fatalf("held runs = %+v, want the released run, named, with what its review found", held.Runs)
+	}
+	for _, want := range []string{"run " + held.Runs[0].Run, "(review 4)", "The 2 returned run(s) before these"} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("her list does not say %q:\n%s", want, rendered)
+		}
 	}
 }

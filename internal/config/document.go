@@ -173,6 +173,7 @@ type executionDocument struct {
 	// together (Resolved.NoLongerRead).
 	BuildMoveInterval                     *Duration `yaml:"build_move_interval"`
 	BuildCacheLimitGiB                    *int      `yaml:"build_cache_limit_gib"`
+	TempLeftoverAgeHours                  *int      `yaml:"temp_leftover_age_hours"`
 	FactoryStallAfter                     *Duration `yaml:"factory_stall_after"`
 	CouldNotRunBeforeStatus               *int      `yaml:"could_not_run_before_status"`
 	UsageWindowDegradedPercent            *int      `yaml:"usage_window_degraded_percent"`

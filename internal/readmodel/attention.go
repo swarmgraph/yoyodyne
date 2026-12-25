@@ -1548,6 +1548,8 @@ func reconcileFindingWhose(mover Mover, findings []runstate.ReconcileFinding) st
 		return mover.Possessive() + " — the next `yoyo reconcile` closes this pull request, saying the item was retired, and keeps its branch; to keep the change instead, reopen the item before then"
 	case strings.Contains(problem, ownership.PublicationKeptForDecision):
 		return mover.Possessive() + " — " + keptChangeClears + "; she can clear it sooner by recording \"retire-kept-change\" on this run, and to let the change land instead the item is reopened"
+	case strings.Contains(problem, ownership.PublicationBranchKeptForDecision):
+		return mover.Possessive() + " — decide whether the work on the kept branch is wanted, and if it is, have it landed through a run of its item; the harness never deletes the branch while its tip is not on the target, and each `yoyo reconcile` clears this once the branch is gone or its tip is on the target"
 	case strings.Contains(problem, ownership.PublicationNotClosed):
 		return mover.Possessive() + " — the next `yoyo reconcile` tries the close again; if the cause named persists, close the pull request on the forge by hand"
 	}

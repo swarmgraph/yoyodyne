@@ -34,10 +34,38 @@ type StopBinding struct {
 	Step   Phase  `json:"step"`
 }
 
+// StepBeforeFirst is the step a binding names for a run that stopped before it
+// reached any step, such as one that died while its worktree was being set up.
+// Its record saves no phase, and a binding never names a blank step, so the
+// binding names this instead. It is not a phase: no run is saved at it and
+// nothing continues a run at it, so it is declared without the Phase type and
+// is not among the phases every registered action is held to covering
+// (TestEveryRunPhaseHasARegisteredAction in internal/orchestrator).
+const StepBeforeFirst = "before-first-step"
+
+// BoundStep is the step a binding names for a run saved at that phase: the
+// phase itself, or StepBeforeFirst where none is saved. Every binding is built
+// and compared through it, so a binding copied from the list matches the run it
+// was copied from whether or not the run reached a step.
+func BoundStep(phase Phase) Phase {
+	if strings.TrimSpace(string(phase)) == "" {
+		return StepBeforeFirst
+	}
+	return phase
+}
+
+// stepSays is where a binding's step puts the run, in the words a person reads.
+func stepSays(step Phase) string {
+	if BoundStep(step) == StepBeforeFirst {
+		return "before its first step"
+	}
+	return fmt.Sprintf("at the %s step", step)
+}
+
 // Says is the binding in the words a refusal names it in.
 func (b StopBinding) Says() string {
-	return fmt.Sprintf("attempt %d stopped at %s, with the run %s at the %s step",
-		b.Attempt, b.StoppedAt.UTC().Format(time.RFC3339Nano), b.Status, b.Step)
+	return fmt.Sprintf("attempt %d stopped at %s, with the run %s %s",
+		b.Attempt, b.StoppedAt.UTC().Format(time.RFC3339Nano), b.Status, stepSays(b.Step))
 }
 
 // BindingOf is the binding that names the run's latest stop as the run stands
@@ -48,7 +76,7 @@ func BindingOf(state State) (StopBinding, bool) {
 	if !found {
 		return StopBinding{}, false
 	}
-	return StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt.UTC(), Status: state.Status, Step: state.Phase}, true
+	return StopBinding{Attempt: stop.Attempt, StoppedAt: stop.StoppedAt.UTC(), Status: state.Status, Step: BoundStep(state.Phase)}, true
 }
 
 // StateMovedError refuses a decision bound to a stop or a state the run is no
@@ -94,8 +122,8 @@ func (s State) CheckStopBinding(binding StopBinding) error {
 	if s.Status != binding.Status {
 		differs = append(differs, fmt.Sprintf("its status is %s, not %s", s.Status, binding.Status))
 	}
-	if s.Phase != binding.Step {
-		differs = append(differs, fmt.Sprintf("its step is %s, not %s", s.Phase, binding.Step))
+	if BoundStep(s.Phase) != BoundStep(binding.Step) {
+		differs = append(differs, fmt.Sprintf("its step is %s, not %s", BoundStep(s.Phase), BoundStep(binding.Step)))
 	}
 	if len(differs) > 0 {
 		return StateMovedError{RunID: s.RunID, Differs: differs}
@@ -482,8 +510,10 @@ func (b StopBinding) Validate() error {
 	if strings.TrimSpace(string(b.Status)) == "" {
 		problems = append(problems, errors.New("a stop names the run's status as the entry showed it, as \"status\""))
 	}
+	// A run that stopped before its first step is named by StepBeforeFirst, which
+	// the entry shows, so a blank step is still one nobody copied from it.
 	if strings.TrimSpace(string(b.Step)) == "" {
-		problems = append(problems, errors.New("a stop names the run's step as the entry showed it, as \"step\""))
+		problems = append(problems, fmt.Errorf("a stop names the run's step as the entry showed it, as \"step\", which is %q for a run that stopped before its first step", StepBeforeFirst))
 	}
 	return errors.Join(problems...)
 }

@@ -190,6 +190,29 @@ func (u PullRequestSuperseded) apply(state *State) (bool, error) {
 	return true, nil
 }
 
+// PullRequestBranchKept records what became of the branch of a superseded pull
+// request that was kept because it had moved (PullRequest.BranchKept): Kept is
+// the reason as it now stands, and empty once the branch is gone or its tip is
+// on the target. It changes nothing where the run's request is no longer
+// Number, was never retired as superseded, or already says the same.
+type PullRequestBranchKept struct {
+	Number int
+	Kept   string
+	At     time.Time
+}
+
+func (u PullRequestBranchKept) apply(state *State) (bool, error) {
+	published := state.PullRequest
+	if published == nil || published.Number != u.Number || strings.TrimSpace(published.Superseded) == "" || published.BranchKept == u.Kept {
+		return false, nil
+	}
+	kept := *published
+	kept.BranchKept = u.Kept
+	state.PullRequest = &kept
+	state.UpdatedAt = u.At
+	return true, nil
+}
+
 // MergeQueueAdmitted records the merge queue entry that holds the run's
 // change. Readmission is a transfer naming the entry the change moved to, which
 // is recorded only on a run that already records an admission.

@@ -136,6 +136,12 @@ func RenderHeldDocuments(held []DocumentReturnsWait) string {
 				}
 				fmt.Fprintf(&out, "  - %s, returned %s:\n%s", name, localMoment(run.At), quoted(run.Findings))
 			}
+			// The stop counts MaxDocumentReturns runs, and the record keeps as
+			// many as it counts, so fewer means the earlier ones were returned
+			// under a build that kept only the last run's findings.
+			if missing := runstate.MaxDocumentReturns - len(wait.Runs); missing > 0 {
+				fmt.Fprintf(&out, "  The %d returned run(s) before these were recorded before each run's findings were kept, so what they found is not shown.\n", missing)
+			}
 		} else if wait.Findings != "" {
 			out.WriteString("  What came back last time (the earlier returned runs were not kept):\n" + quoted(wait.Findings))
 		}

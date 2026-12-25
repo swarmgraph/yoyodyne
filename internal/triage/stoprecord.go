@@ -67,8 +67,13 @@ func (s StopRecord) Describe() string {
 	if s.Waited > 0 {
 		fmt.Fprintf(&said, " and has waited %s since", WaitedSays(s.Waited))
 	}
-	if s.Step != "" {
-		fmt.Fprintf(&said, " at the %s step", s.Step)
+	// A run that died before it reached any step, such as while its worktree was
+	// being set up, records no step, and is said to have stopped before its first
+	// rather than at a blank one.
+	if step := strings.TrimSpace(s.Step); step != "" {
+		fmt.Fprintf(&said, " at the %s step", step)
+	} else {
+		said.WriteString(" before its first step")
 	}
 	fmt.Fprintf(&said, "; cause %s", s.CauseSays)
 	if s.Unrecognised {

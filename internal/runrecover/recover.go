@@ -494,7 +494,9 @@ func expectationDiffers(state runstate.State, request Request) []string {
 	if state.Status != request.ExpectStatus {
 		differs = append(differs, fmt.Sprintf("its saved status is %q, not %q", state.Status, request.ExpectStatus))
 	}
-	if state.Phase != request.ExpectPhase {
+	// A run that stopped before its first step saves no phase, and the list
+	// names it as runstate.StepBeforeFirst, so either is that run's phase here.
+	if runstate.BoundStep(state.Phase) != runstate.BoundStep(request.ExpectPhase) {
 		differs = append(differs, fmt.Sprintf("its saved phase is %q, not %q", state.Phase, request.ExpectPhase))
 	}
 	if request.Stop != nil {

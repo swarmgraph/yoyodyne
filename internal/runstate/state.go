@@ -1794,6 +1794,14 @@ type PullRequest struct {
 	// already dealt with. Absent is every publication that merged, that is still
 	// pending, or that stopped for a reason somebody has to decide about.
 	Superseded string `json:"superseded,omitempty"`
+	// BranchKept says why the branch of a request retired as superseded was
+	// kept rather than deleted with it: somebody moved it after the harness
+	// published it, to a tip the target does not contain, so it may carry work
+	// nothing has landed. It is the development manager's to decide while it
+	// stands, and the reconciling sweep clears it once the branch is gone or its
+	// tip is on the target (orchestrator's supersession.go). Absent on every
+	// other publication.
+	BranchKept string `json:"branch_kept,omitempty"`
 	// Checks is the forge's check state for the request's head as the
 	// reconciling sweep last read it, written on every sweep that finds the merge
 	// still queued. It is what says whether a queued merge is going to land at
@@ -2974,6 +2982,7 @@ func (s *State) recordedTexts() []recordedText {
 	// A supersession names the vehicle the work landed by in one line.
 	if s.PullRequest != nil {
 		unstated("pull_request.superseded", "pull_request.superseded", &s.PullRequest.Superseded, MaxRecordedTextBytes)
+		unstated("pull_request.branch_kept", "pull_request.branch_kept", &s.PullRequest.BranchKept, MaxRecordedTextBytes)
 	}
 	own("publish_failure", &s.PublishFailure, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	// The drop's reason is the publication failure's sentence kept beside the
