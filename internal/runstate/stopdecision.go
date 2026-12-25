@@ -190,6 +190,10 @@ func DecisionsAccepted(state State) (accepted []string, refused map[string]strin
 	raised := state.Escalated()
 	for _, decision := range stopDecisions {
 		var why string
+		if why = ownItemRefusal(state, decision); why != "" {
+			refused[decision] = why
+			continue
+		}
 		switch decision {
 		case TriageDecisionRepair:
 			if raised {
@@ -234,6 +238,30 @@ func DecisionsAccepted(state State) (accepted []string, refused map[string]strin
 		accepted = append(accepted, decision)
 	}
 	return accepted, refused
+}
+
+// ownItemAnswers are the decisions that answer a stop of a run recorded under
+// itself as its item (State.NamesItselfAsItem): each asks nothing of a work
+// item, so it is kept on the run's own record alone.
+var ownItemAnswers = []string{TriageDecisionWait, TriageDecisionEscalate}
+
+// ownItemRefusal says why a decision does not answer a stop of a run recorded
+// under itself as its item, or nothing where it does or the run is not one.
+// Every other decision acts on a work item: a repair or a re-run starts the
+// item again, a re-scope splits a child of it, and clearing a kept change
+// waits for it to close. Such a run has no item to do that to, and the weekly
+// header landing it is is not made again within its week: the next week's
+// landing works its header moves out afresh (headerlanding.go).
+func ownItemRefusal(state State, decision string) string {
+	if !state.NamesItselfAsItem() || slices.Contains(ownItemAnswers, decision) {
+		return ""
+	}
+	kind, afresh := "run", ""
+	if state.Headers != nil {
+		kind, afresh = "weekly header landing", "; the next week's header landing works its moves out afresh"
+	}
+	return fmt.Sprintf("run %s is the harness's own %s, recorded under its own run identifier rather than a work item, so there is no item for %q to act on%s, and %q or %q answers this stop",
+		state.RunID, kind, decision, afresh, TriageDecisionWait, TriageDecisionEscalate)
 }
 
 // finishMergeRefusal says why a finish of the merge does not answer this run's
