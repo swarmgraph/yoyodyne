@@ -7,18 +7,18 @@ supports:
 built: partly built
 parent: supervisor
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-25T12:07:42.681115Z
-    reason: 'Reviewer report f704c3f4: section 3 still said the watch reads every factory every minute, against section 2''s five-minute reading with a one-minute second reading after a first sighting of a stop. This corrects that sentence and refers to the operator without a pronoun. Section 12''s ''that minute'' is revised next.'
+    at: 2026-12-25T12:57:18.140813Z
+    reason: 'Reviewer report f704c3f4: section 12 still spoke of the watch''s readings ''that minute'', against section 2''s five-minute reading. Harness report cff4cb99: the director epic quotes internal/director/director.go, which since revision 15 the design no longer named. This names it as the home of the read limits.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-25T12:07:42.681115Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7027, for document-7027.1 under the automatic approval policy
+    at: 2026-12-25T12:57:18.140813Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 7031, for document-7031.1 under the automatic approval policy
 ---
 # The director
 
@@ -246,15 +246,15 @@ A machine name in the record as a separate field was rejected for the kept files
 
 Piece 10 (yoyodyne-00q5b) moved this code out of the status reader into `Reach` and `Command` in `internal/director/reach.go`, and the status reader and the document tree view call it. Piece 6 calls it too and does not move it again. Piece 6 adds the name form, so until it lands the code takes a listed project as it does now.
 
-**How long each caller waits.** The code holds no time limit of its own; each caller gives one, and these are the limits. Section 2 and section 13 state the same limits and point here for the reason.
+**How long each caller waits.** The code holds no time limit of its own; each caller gives one, and these are the limits. Section 2 and section 13 state the same limits and point here for the reason. The two read limits are `ReadLimit` and `TreeReadLimit` in `internal/director/director.go`.
 
-- A status read, by the watch or by `yoyo director status`, `yoyo director waiting` or updating together: five minutes. A healthy factory's `yoyo status --json` was measured taking 60 and then 103 seconds (yoyodyne-3iqbz), so a shorter limit called working factories unreadable.
-- A document tree read: five minutes, for the same reason.
+- A status read, by the watch or by `yoyo director status`, `yoyo director waiting` or updating together: five minutes (`ReadLimit`). A healthy factory's `yoyo status --json` was measured taking 60 and then 103 seconds (yoyodyne-3iqbz), so a shorter limit called working factories unreadable.
+- A document tree read: five minutes (`TreeReadLimit`, set equal to `ReadLimit`), for the same reason.
 - The pick's `yoyo item live`: 30 seconds. A pick stands still while it waits, so its limit is the short one.
 
 **What a person sees while a read is slow.** A command a person runs, such as `yoyo director status`, prints on standard error, every 30 seconds while any factory is still being read, one line naming each such factory and how long its read has taken so far. Standard output is unchanged, so the `--json` form stays one answer.
 
-**What the watch does with a slow read.** The watch starts a factory's next read only once its previous read has finished, so a slow factory never has two reads at once and never holds up the other factories' readings that minute. While a read is in flight, that factory keeps the state it was last judged in for the alerting of section 3, and it is judged Not readable only when the read runs past its five minutes. No new state is added and nothing new is kept or shown: the watch shows nothing but its alerts, and `yoyo director status` reads every factory afresh, as section 2 says.
+**What the watch does with a slow read.** The watch starts a factory's next read only once its previous read has finished, so a slow factory never has two reads at once and never holds up the other factories' readings in the same round of readings. While a read is in flight, that factory keeps the state it was last judged in for the alerting of section 3, and it is judged Not readable only when the read runs past its five minutes. No new state is added and nothing new is kept or shown: the watch shows nothing but its alerts, and `yoyo director status` reads every factory afresh, as section 2 says.
 
 A watch state "Still being read", shown with the factory's last reading, was proposed and rejected. Section 2 already rejects keeping or showing what the watch last read, because a stored copy can disagree with the factory's own commands, and the watch has no surface of its own to show such a state on.
 
