@@ -91,9 +91,9 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
-	// The watch reads every factory each minute and keeps no copy of what it
-	// read beyond what it told the operator, so this command reads them
-	// itself either way, and says whether the watch is running.
+	// The watch reads each factory every five minutes and keeps no copy of
+	// what it read beyond what it told the operator, so this command reads
+	// them itself either way, and says whether the watch is running.
 	if pid, started, err := directorWatchHolder(report.Home); err == nil && pid != 0 {
 		report.WatchRunning = true
 		report.Watch = director.WatchRunning
@@ -329,11 +329,13 @@ The director shows every factory on this machine in one place: every project
                     turn; with no open change only your message wakes it.
                     `+"`yoyo director status`"+` shows what each turn spent and the total
 
-  start             start the director's watch, which reads every factory once
-                    a minute and tells you when one is Not readable, Stopped,
-                    Paused or Stuck for two readings in a row, and when it is
-                    Working or Idle again; on macOS its launch agent
-                    com.yoyodyne.director keeps it running, and the one
+  start             start the director's watch, which reads each factory five
+                    minutes after its last reading ended, and one minute after
+                    a reading that first finds it Not readable, Stopped,
+                    Paused or Stuck after Working or Idle, and tells you when
+                    one is in one of those states for two readings in a row,
+                    and when it is Working or Idle again; on macOS its launch
+                    agent com.yoyodyne.director keeps it running, and the one
                     dashboard's own, com.yoyodyne.director.dashboard, keeps
                     the one dashboard running from the same binary. One watch
                     runs per machine: a start while its launch agent runs it
