@@ -61,9 +61,9 @@ const (
 	// StopBaseFailing is a change whose failing tests are ones it did not touch,
 	// which failed again when run once more and also fail on the base commit the
 	// change was built on, so the target branch itself is failing
-	// (stopped-runs-design, section 3, as ruled on October 19). It is named
-	// here ahead of the build that runs those tests on the base commit, so that
-	// build records a cause the hold on new work already keeps out.
+	// (waiting-out-failures, section 2, as ruled on October 19). The run on the
+	// base commit records it (blockOnBaseFailing in internal/orchestrator), and
+	// the hold on new work keeps it out.
 	StopBaseFailing StopClass = "base-failing"
 	// StopForgeQueueRequired is a merge the forge refused because the target
 	// branch's protection requires the forge's own merge queue, which accepts no
