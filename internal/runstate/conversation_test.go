@@ -1479,6 +1479,10 @@ func TestHeldByNamesTheConversationsOneProcessHolds(t *testing.T) {
 // Documents held for sending are bounded apart from the ones waiting for a
 // decision or publication, so two held documents leave room for every one of
 // the others, and the held ones have their own bound.
+//
+// The record holds MaxRecordedWaitingDocuments rather than MaxPendingWrites,
+// because a document the merge queue hands back counts again and a role then
+// over the limit keeps all it has.
 func TestConversationBoundsHeldDocumentsApart(t *testing.T) {
 	t.Parallel()
 
@@ -1491,15 +1495,15 @@ func TestConversationBoundsHeldDocumentsApart(t *testing.T) {
 	}
 	conversation := testConversation(t)
 	conversation.PendingWrites = []PendingWrite{write("a", true), write("b", true)}
-	for index := 0; index < MaxPendingWrites; index++ {
+	for index := 0; index < MaxRecordedWaitingDocuments; index++ {
 		conversation.PendingWrites = append(conversation.PendingWrites, write(fmt.Sprintf("waiting-%d", index), false))
 	}
 	if err := conversation.Validate(); err != nil {
-		t.Fatalf("Validate() error = %v, want two held and %d waiting accepted", err, MaxPendingWrites)
+		t.Fatalf("Validate() error = %v, want two held and %d waiting accepted", err, MaxRecordedWaitingDocuments)
 	}
 	conversation.PendingWrites = append(conversation.PendingWrites, write("e", false))
-	if err := conversation.Validate(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d undecided documents", MaxPendingWrites+1)) {
-		t.Fatalf("Validate() error = %v, want the ninth waiting document refused", err)
+	if err := conversation.Validate(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d undecided documents", MaxRecordedWaitingDocuments+1)) {
+		t.Fatalf("Validate() error = %v, want the document past the record's bound refused", err)
 	}
 	conversation.PendingWrites = []PendingWrite{write("a", true), write("b", true), write("c", true), write("d", true), write("e", true)}
 	if err := conversation.Validate(); err == nil || !strings.Contains(err.Error(), "5 documents held for sending") {
@@ -1661,5 +1665,47 @@ func TestAHandoffToldToAConversationIsCounted(t *testing.T) {
 	}
 	if !strings.Contains(told.PendingTrackerResults, "handed back") || !strings.Contains(told.PendingTrackerResults, "revision 3") {
 		t.Fatalf("pending results = %q, want the agent's own results and the handoffs both", told.PendingTrackerResults)
+	}
+}
+
+// CountWaiting sorts waiting documents by what they wait on: a document whose
+// change only waits in a merge queue takes no place, one that only waits on
+// epic mode takes none from a document answering an open epic, and a document
+// with any other revision waiting is counted.
+func TestCountWaitingSortsDocumentsByWhatTheyWaitOn(t *testing.T) {
+	t.Parallel()
+
+	confirmed := func(id, artifactID string) PendingWrite {
+		return PendingWrite{ID: id, Artifact: artifactID, Publication: &DocumentPublication{WriteID: id}}
+	}
+	queued := confirmed("document-1.1", "queued")
+	queued.InMergeQueue = true
+	epic := confirmed("document-2.1", "epic")
+	epic.OnEpicMode = true
+	behindQueued := confirmed("document-3.1", "revised")
+	behindQueued.InMergeQueue = true
+	revision := PendingWrite{ID: "document-3.2", Artifact: "revised", WaitsBehind: "its earlier revision is in the merge queue"}
+	unconfirmed := PendingWrite{ID: "document-4.1", Artifact: "plain", OnEpicMode: true, InMergeQueue: true}
+	held := PendingWrite{ID: "document-5.1", Artifact: "held", WaitsForRoom: true}
+
+	count := CountWaiting([]PendingWrite{queued, epic, behindQueued, revision, unconfirmed, held})
+	if strings.Join(count.Counted, " ") != "revised plain" || strings.Join(count.InMergeQueue, " ") != "queued" || strings.Join(count.OnEpicMode, " ") != "epic" {
+		t.Fatalf("count = %+v", count)
+	}
+	if count.Toward(false) != 3 || count.Toward(true) != 2 || count.Recorded() != 4 || WaitingDocuments([]PendingWrite{queued, epic, behindQueued, revision, unconfirmed, held}) != 3 {
+		t.Fatalf("toward = %d, %d, recorded = %d", count.Toward(false), count.Toward(true), count.Recorded())
+	}
+	full := WaitingCount{Counted: make([]string, MaxPendingWrites-1), OnEpicMode: []string{"epic"}}
+	if full.HasRoom(false) || !full.HasRoom(true) {
+		t.Fatalf("room = %v, %v; want the epic document's place free only for a document answering an epic", full.HasRoom(false), full.HasRoom(true))
+	}
+	if over := (WaitingCount{InMergeQueue: make([]string, MaxRecordedWaitingDocuments)}); over.HasRoom(true) {
+		t.Fatal("a document was given a place past what the record keeps")
+	}
+	says := count.Says()
+	for _, want := range []string{"3 of 8 places for waiting documents are taken, by revised, plain, epic.", "Of those, epic waits only because epic mode will not publish it", "queued passed review and waits only in the merge queue, so it takes no place."} {
+		if !strings.Contains(says, want) {
+			t.Errorf("Says() = %q, want %q", says, want)
+		}
 	}
 }

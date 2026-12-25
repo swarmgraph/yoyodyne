@@ -306,7 +306,7 @@ func (s *Session) tellHeldForRoom(record *writeRecord) error {
 	if title == "" {
 		title = strings.TrimSpace(record.pending.Write.ID)
 	}
-	waiting := fmt.Sprintf("Document %s (%s) is finished and kept, ready to send, and held until %s closes. This conversation already has %d documents waiting for publication, so it stays held until one of them is settled, and is sent at the first message after that once its hold has lifted; it does not need writing again.\n", record.pending.ID, title, strings.TrimSpace(record.pending.Write.Hold.UntilClosed), runstate.MaxPendingWrites)
+	waiting := fmt.Sprintf("Document %s (%s) is finished and kept, ready to send, and held until %s closes. This conversation already has the %d documents that take a place waiting for publication, so it stays held until one of them is settled, and is sent at the first message after that once its hold has lifted; it does not need writing again.\n", record.pending.ID, title, strings.TrimSpace(record.pending.Write.Hold.UntilClosed), runstate.MaxPendingWrites)
 	if waiting == record.failure {
 		return nil
 	}
@@ -321,31 +321,61 @@ func (s *Session) tellHeldForRoom(record *writeRecord) error {
 // in this process still counts as held until its document is confirmed.
 //
 // Waiting documents are counted as documents rather than revisions: a document
-// whose run is going and a newer revision waiting behind it hold one place
-// (runstate.WaitingDocuments).
+// whose run is going and a newer revision waiting behind it hold one place, and
+// one that only waits in a merge queue holds none (runstate.WaitingDocuments).
 func (s *Session) waitingAndHeld() (waiting, held int) {
-	return s.waitingAndHeldWithout(nil)
+	count, held := s.waitingCount(nil)
+	return count.Toward(false), held
 }
 
-// waitingAndHeldWithout counts as waitingAndHeld does, leaving out the waiting
-// revisions a new revision is about to free.
-func (s *Session) waitingAndHeldWithout(frees func(*writeRecord) bool) (waiting, held int) {
-	documents := map[string]bool{}
+// waitingCount sorts this conversation's undecided documents by what they wait
+// on, as the record does (runstate.CountWaiting), leaving out the waiting
+// revisions a new revision is about to free, and counts the ones held for
+// sending or kept until there is room apart.
+func (s *Session) waitingCount(frees func(*writeRecord) bool) (runstate.WaitingCount, int) {
+	var writes []runstate.PendingWrite
+	held := 0
 	for _, record := range s.writes {
 		switch {
 		case record.decided || (frees != nil && frees(record)):
 		case record.heldApart():
 			held++
 		default:
-			documents[strings.TrimSpace(record.pending.Write.ID)] = true
+			writes = append(writes, record.pending.recorded())
 		}
 	}
-	return len(documents), held
+	return runstate.CountWaiting(writes), held
+}
+
+// readMergeQueue reads again, from the run store, which confirmed documents
+// have passed review and only wait in a merge queue, so a count or a list made
+// between offers for publication says what is true now. A run the publisher
+// cannot read is taken to be one that counts.
+func (s *Session) readMergeQueue() {
+	for _, record := range s.writes {
+		if record.decided || record.pending.Publication == nil {
+			continue
+		}
+		standing := s.standingOf(record)
+		record.pending.InMergeQueue = standing.Running() && standing.Delivery.Queued != ""
+	}
+}
+
+// roomFor reports whether a new document may take a place among the waiting
+// documents now (runstate.WaitingCount.HasRoom). answersEpic says it answers an
+// item of an open epic, so documents waiting only on epic mode do not keep it
+// back.
+func (s *Session) roomFor(answersEpic bool) bool {
+	count, _ := s.waitingCount(nil)
+	return count.HasRoom(answersEpic)
 }
 
 // refuseWriteCount refuses documents beyond what the conversation may keep:
-// runstate.MaxPendingWrites waiting for a decision or publication, and
-// runstate.MaxHeldWrites held for sending or kept until there is room.
+// runstate.MaxPendingWrites taking a place, waiting for a decision or
+// publication, and runstate.MaxHeldWrites held for sending or kept until there
+// is room. A document that has passed review and only waits in a merge queue
+// takes no place, and one that only waits on epic mode takes none from a
+// document that answers an item of an open epic (runstate.CountWaiting).
 //
 // A document written while the waiting places are full is not refused: it is
 // kept until one of them is settled (recordWritesWithoutToolAudit marks it, and
@@ -355,9 +385,11 @@ func (s *Session) waitingAndHeldWithout(frees func(*writeRecord) bool) (waiting,
 //
 // A new revision of a document already waiting takes no new place, and what it
 // frees — a revision whose run has not started or has ended — is counted as
-// given back.
+// given back. A revision written behind a run in the merge queue makes its
+// document count again, as any revision waiting to be sent does; a role it
+// takes over the limit keeps every document and is refused only a further new
+// one.
 func (s *Session) refuseWriteCount(writes []artifact.Write, places []revisionPlace) error {
-	waitingDocuments := map[string]bool{}
 	frees := func(record *writeRecord) bool {
 		for _, place := range places {
 			if place.frees(record) {
@@ -366,12 +398,15 @@ func (s *Session) refuseWriteCount(writes []artifact.Write, places []revisionPla
 		}
 		return false
 	}
-	_, held := s.waitingAndHeldWithout(frees)
-	for _, record := range s.writes {
-		if !record.decided && !frees(record) && !record.heldApart() {
-			waitingDocuments[strings.TrimSpace(record.pending.Write.ID)] = true
+	s.readMergeQueue()
+	count, held := s.waitingCount(frees)
+	waitingDocuments := map[string]bool{}
+	for _, ids := range [][]string{count.Counted, count.InMergeQueue, count.OnEpicMode} {
+		for _, id := range ids {
+			waitingDocuments[id] = true
 		}
 	}
+	adding := count
 	keptForRoom := 0
 	for _, write := range writes {
 		id := strings.TrimSpace(write.ID)
@@ -379,16 +414,17 @@ func (s *Session) refuseWriteCount(writes []artifact.Write, places []revisionPla
 		case write.Hold != nil:
 			held++
 		case waitingDocuments[id]:
-		case len(waitingDocuments) < runstate.MaxPendingWrites:
+		case adding.HasRoom(s.epicInside[id]):
 			waitingDocuments[id] = true
+			adding.Counted = append(adding.Counted, id)
 		default:
 			held++
 			keptForRoom++
 		}
 	}
 	if keptForRoom > 0 && held > runstate.MaxHeldWrites {
-		return fmt.Errorf("%d documents are already waiting for confirmation or publication, which is the limit of %d per role, and the %d places for documents kept until there is room or held for sending are full too. Wait for one to land or be handed back, write a new revision of one already waiting (it replaces the waiting revision if its run has not started), or withdraw one whose run has not started with \"withdraw\"; \"list\" shows each and where it stands",
-			len(waitingDocuments), runstate.MaxPendingWrites, runstate.MaxHeldWrites)
+		return fmt.Errorf("%s That is the limit of %d per role, and the %d places for documents kept until there is room or held for sending are full too. Wait for one to land or be handed back, write a new revision of one already waiting (it replaces the waiting revision if its run has not started), or withdraw one whose run has not started with \"withdraw\"; \"list\" shows each and where it stands",
+			count.Says(), runstate.MaxPendingWrites, runstate.MaxHeldWrites)
 	}
 	// A document confirmed for publication is stored twice, so a new one is
 	// counted at twice its length; held documents are stored once.
@@ -420,7 +456,7 @@ func (s *Session) refuseWriteCount(writes []artifact.Write, places []revisionPla
 // waiting places were full is still kept, and is sent once one of them is
 // settled.
 func (s *Session) tellKeptForRoom(record *writeRecord) error {
-	waiting := fmt.Sprintf("Document %s (%s) is finished and kept. This conversation already has %d documents waiting for publication, so it is sent at the first message after one of them is settled; it does not need writing again.\n", record.pending.ID, writeTitle(record), runstate.MaxPendingWrites)
+	waiting := fmt.Sprintf("Document %s (%s) is finished and kept. This conversation already has the %d documents that take a place waiting for publication, so it is sent at the first message after one of them is settled; it does not need writing again.\n", record.pending.ID, writeTitle(record), runstate.MaxPendingWrites)
 	if waiting == record.failure {
 		return nil
 	}

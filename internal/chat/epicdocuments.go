@@ -139,13 +139,14 @@ func (s *Session) forPersonsCommand(write artifact.Write) bool {
 // document covers, which recordWrites keeps on the write. The document a
 // person's own command asked for is never refused (ForPersonsCommand).
 func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Write) error {
-	s.epicCovering = nil
+	s.epicCovering, s.epicInside = nil, nil
 	scope, on := s.epicScope(ctx)
 	if !on {
 		return nil
 	}
 	var outside []string
 	covering := map[string][]string{}
+	insideEpics := map[string]bool{}
 	for _, write := range writes {
 		inside, holds := scope.Inside(writeAnswers(write), s.writeCovers(write))
 		if !holds {
@@ -154,6 +155,7 @@ func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Writ
 			}
 			continue
 		}
+		insideEpics[strings.TrimSpace(write.ID)] = true
 		if len(inside.Covered) > 0 {
 			// Bounded as what a document answers is, which its handoff is held to;
 			// one member is enough to place it inside.
@@ -163,8 +165,20 @@ func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Writ
 	if len(outside) > 0 {
 		return &OutsideEpicsError{Documents: outside, Scope: scope}
 	}
-	s.epicCovering = covering
+	s.epicCovering, s.epicInside = covering, insideEpics
 	return nil
+}
+
+// answersOpenEpic reads whether a waiting document answers an item of an open
+// epic, or covers code one changes, for a document kept until there is room
+// that is let in as places free. scope is read once by the caller, only when
+// the places are full; nil or off answers false.
+func (s *Session) answersOpenEpic(scope *maystart.Scope, record *writeRecord) bool {
+	if scope == nil || !scope.On {
+		return false
+	}
+	_, holds := scope.Inside(writeAnswers(record.pending.Write), s.writeCovers(record.pending.Write))
+	return holds
 }
 
 // coveringNotice tells the role which members a document is inside the epics

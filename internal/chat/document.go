@@ -134,6 +134,10 @@ type PendingWrite struct {
 	// ForPerson says a person's own command asked for this write; see
 	// runstate.PendingWrite.ForPerson.
 	ForPerson bool `json:"for_person,omitempty"`
+	// InMergeQueue and OnEpicMode are what the last offer for publication found
+	// the confirmed document waiting on; see runstate.PendingWrite.InMergeQueue.
+	InMergeQueue bool `json:"in_merge_queue,omitempty"`
+	OnEpicMode   bool `json:"on_epic_mode,omitempty"`
 }
 
 // writeRecord is one written document and whether confirmation and delivery finished
@@ -611,7 +615,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 		// A document written while every waiting place is taken is kept until one
 		// is settled, rather than refused (refuseWriteCount): one already waiting
 		// under this identifier holds its place for it.
-		if write.Hold == nil && !s.documentWaiting(strings.TrimSpace(write.ID)) && s.waitingWrites() >= runstate.MaxPendingWrites {
+		if write.Hold == nil && !s.documentWaiting(strings.TrimSpace(write.ID)) && !s.roomFor(s.epicInside[strings.TrimSpace(write.ID)]) {
 			record.pending.WaitsForRoom = true
 		}
 		if err := s.emit(execution.EventDocumentDrafted, record.pending); err != nil {
@@ -1237,6 +1241,8 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		ReturnedFindings: p.ReturnedFindings,
 		// Where a confirmed document waits for a person to put it.
 		AwaitsPlacement: p.AwaitsPlacement,
+		InMergeQueue:    p.InMergeQueue,
+		OnEpicMode:      p.OnEpicMode,
 	}.RecordRevisedPath(p.RevisedPath)
 }
 
@@ -1262,6 +1268,8 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 		ReturnedFindings: recorded.ReturnedFindings,
 		// Where a confirmed document waits for a person to put it.
 		AwaitsPlacement: recorded.AwaitsPlacement,
+		InMergeQueue:    recorded.InMergeQueue,
+		OnEpicMode:      recorded.OnEpicMode,
 		Write: artifact.Write{
 			Intent:    artifact.Intent(recorded.Intent),
 			Action:    artifact.WriteAction(recorded.Action),
@@ -1312,10 +1320,13 @@ func (s *Session) undecidedWrites() []runstate.PendingWrite {
 	}
 	// Waiting documents are counted as documents, so the latest revisions of the
 	// latest documents are kept: a document named among the newest
-	// runstate.MaxPendingWrites keeps every revision it has waiting.
+	// runstate.MaxRecordedWaitingDocuments keeps every revision it has waiting.
+	// That is the record's own bound rather than the limit a new document is
+	// held to, so a role over the limit, because the merge queue handed one back,
+	// keeps every document it has (refuseWriteCount keeps it within the bound).
 	keep := map[string]bool{}
 	for i := len(all) - 1; i >= 0; i-- {
-		if artifactID := all[i].Artifact; !all[i].Held() && len(keep) < runstate.MaxPendingWrites {
+		if artifactID := all[i].Artifact; !all[i].Held() && len(keep) < runstate.MaxRecordedWaitingDocuments {
 			keep[artifactID] = true
 		}
 	}

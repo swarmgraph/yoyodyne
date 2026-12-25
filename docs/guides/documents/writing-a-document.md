@@ -130,7 +130,8 @@ runs every check. A hold naming an item the tracker does not
 hold is refused, because nothing could lift it. A conversation keeps up to four
 held documents beside the eight that may wait for a decision or a run, so a role
 waiting on such a fix goes on finishing designs. A held document is let go only
-while fewer than eight are waiting: when several holds lift at once, the rest
+while fewer than eight places are taken (see below for the documents that take
+none): when several holds lift at once, the rest
 stay held, the role is told why, and they are sent as the waiting ones settle. A recurring pass's record says
 an item whose finished document is held is *held for sending*, not ruled; see
 [the status line for recurring passes](../reading-where-things-stand.md#recurring-passes-over-conversation-work).
@@ -170,7 +171,26 @@ documents. A ninth is not refused: the harness keeps it, counted with the held
 documents among the four it keeps apart, tells the role it is kept and does not
 need writing again, and sends it at the first message, or a watching
 session's first offer, after one of the eight is settled. Only a document beyond both limits is refused, with that reason, and
-nothing is recorded. A new
+nothing is recorded.
+
+Not every waiting document takes one of the eight places:
+
+- A document whose run passed its checks and the independent review, and whose
+  change only waits in the merge queue, takes no place. If the queue hands it
+  back to be built and checked again, it counts again. A role that is then over
+  eight keeps every document it has; only a further new document is kept until
+  it is back under the limit.
+- A document confirmed and waiting only because epic mode will not publish it
+  still takes a place from every new document except one that answers an item
+  of an open epic, or covers code one changes. That document is never kept back
+  behind them, and the role withdraws nothing to make room for it.
+- Whatever they wait on, a conversation's record keeps at most sixteen waiting
+  documents, so a document past that is kept until there is room even when it
+  would otherwise take no place.
+
+The list of waiting documents and the refusal both say how many places are
+taken and by which documents, which of those wait only on epic mode, and which
+documents wait only in the merge queue. A new
 revision of a document already waiting takes that document's place rather than
 another, and where it goes depends on the revision before it:
 
@@ -182,7 +202,8 @@ another, and where it goes depends on the revision before it:
   once that run ends. A run that passed the document and whose change waits in
   the merge queue counts as going: it is not handed back, and the role, the
   work item the run is recorded against, and `yoyo status` each say it waits in
-  the merge queue, naming the queue entry and the pull request.
+  the merge queue, naming the queue entry and the pull request. The new
+  revision makes its document take a place again while it waits.
 - If the process running that revision's run stopped before the run ended — at
   a move onto a new build, for instance — the harness's next reconcile sweep ends
   the run, says why on its work item, and the role's next message runs the same
@@ -359,8 +380,9 @@ memory writes continue. The role receives the refusal reason and the identifiers
 and names of any waiting documents in a further round of the same message. If
 that round submits another refused document, its refusal waits in the durable
 conversation for the role's next turn instead of starting another round. The
-limit remains eight waiting documents, with up to four more kept until there is
-room; a refusal confirms none of them.
+limit remains eight waiting documents, not counting those only in the merge
+queue, with up to four more kept until there is room; a refusal confirms none of
+them.
 
 A revision is the same action, carrying the document whole, which may be up to
 128 KiB, or carrying one section. A role reads a file longer than one read
