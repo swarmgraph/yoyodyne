@@ -253,6 +253,7 @@ func Diagnose(ctx context.Context, env Environment) Report {
 	report.Findings = append(report.Findings, diagnosis.checkTrackerRemote(ctx, resolved, repository)...)
 	report.Findings = append(report.Findings, diagnosis.checkStateRoot(repository))
 	report.Findings = append(report.Findings, diagnosis.checkDolt(repository))
+	report.Findings = append(report.Findings, diagnosis.checkBDScript(ctx, repository))
 	report.Findings = append(report.Findings, diagnosis.checkStoreHolders(ctx, repository)...)
 	report.Findings = append(report.Findings, diagnosis.checkKeptConfigurationBinding(resolved, repository)...)
 	report.Findings = append(report.Findings, diagnosis.checkChecks(resolved, repository)...)

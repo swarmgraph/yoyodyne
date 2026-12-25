@@ -520,7 +520,18 @@ func (p *product) supervise(ctx context.Context, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "start failed: %v\n", err)
 		return 1
 	}
-	supervisor.Residents = residents
+	// The bd script is written before any part of the product starts, so every
+	// part's launched processes find it first on their search path; a failure
+	// is said and starts the product all the same, with bd's hooks running as
+	// they did before (internal/hookbd).
+	script := &bdScript{
+		stateRoot:  p.stateRoot,
+		repository: doctor.RepositoryPath(config.ProjectDirectory(p.resolved.Path), p.resolved.Config.Product.Repository),
+		log:        log,
+		last:       p.now(),
+	}
+	script.ensure(ctx)
+	supervisor.Residents = append([]supervise.Resident{script}, residents...)
 	if pass != nil {
 		supervisor.Scheduled = []supervise.Scheduled{pass}
 	}

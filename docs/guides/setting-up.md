@@ -176,6 +176,26 @@ does not start `dolt` and does not look at one on your `PATH`. Until the copy is
 installed the tracker's store is opened directly, as it always was, and no run
 stops.
 
+### The bd script in front of bd's hooks
+
+This repository's Git hooks, in `.beads/hooks`, each run `bd hooks run` with
+the hook's name, so every commit, `git worktree add` and merge here would run bd
+outside the harness's turn at the tracker. The supervisor writes a small script
+named `bd` at `tools/path/bd` in the state directory as it starts, before any
+part of the product, and looks again every five minutes, writing it again if it
+differs. The script holds where the real bd is and the repository's shared Git
+folder. Run by one of bd's hooks in this repository it does nothing; any other
+call, and a hook in any other repository, goes to the real bd unchanged. Every
+process the harness launches has `tools/path` first on its `PATH`, and the
+harness's own calls to bd step past the script, including a `yoyo` started
+inside a hook such as `yoyo tracker export`.
+
+`yoyo doctor` reports under `bd-script`, as a warning, a script that is
+missing or that says something other than what the supervisor would write, with
+`yoyo start` as the remedy. Until it is there, bd's hooks run as they always
+did, and no run stops. A bd you run yourself in a shell is not affected: your
+shell's `PATH` does not have the folder.
+
 ### The tracker's server
 
 bd opens the tracker's store afresh for every command. The supervisor can

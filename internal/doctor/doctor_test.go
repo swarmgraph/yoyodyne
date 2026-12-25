@@ -21,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/hookbd"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
@@ -1444,6 +1445,12 @@ func newWorld(t *testing.T) *world {
 	// And the starting overview it writes beside them.
 	w.writeOverview()
 	dolttooltest.Install(t, w.stateRoot)
+	// And the bd script the supervisor writes as it starts, for the shared Git
+	// folder the repository answers with.
+	w.runner.reply("--git-common-dir", succeeded(healthySharedGit))
+	if _, err := hookbd.Ensure(w.stateRoot, hookbd.Want{RealBD: "/usr/local/bin/bd", SharedGit: healthySharedGit}); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		for _, held := range w.leases {
 			held.release()
@@ -1757,6 +1764,10 @@ func contains(values []string, want string) bool {
 	}
 	return false
 }
+
+// healthySharedGit is the shared Git folder a healthy world's repository
+// answers with. It is not on disk, so the script names it as Git said it.
+const healthySharedGit = "/nonexistent/doctor-world/.git"
 
 // scriptedRunner answers the tools a diagnosis asks about, keyed on any
 // substring of the command it would have run.

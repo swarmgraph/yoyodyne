@@ -111,7 +111,9 @@ func ExplicitEnvironment(parent []string, providerPrefixes ...string) []string {
 		}
 		kept = append(kept, entry)
 	}
-	return kept
+	// The tools folder goes first on the search path, so bd's Git hooks find
+	// the bd script before the real bd (toolsfirst.go).
+	return WithToolsFirst(kept)
 }
 
 // GitEnvironment returns the environment a Git command the harness runs itself
