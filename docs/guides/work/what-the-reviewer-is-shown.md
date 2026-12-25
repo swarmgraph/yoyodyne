@@ -5,32 +5,31 @@ title: What the reviewer is shown, and how its verdict is read
 covers:
     - internal/review
     - internal/shadow
-checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
+checked_at: 500b84f18bb3d5b98c16cc95115ea820b97c0638
 built: built
 parent: independent-review
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T14:52:19.637362Z
-    reason: 'yoyodyne-fq4h: places this guide under the independent review part in the document tree. The section text is copied from main at 74e89653 with one wording fix: ''a review that gated something'' becomes ''a review that decided whether a change landed'', under the operating rule against the word ''gate''. Both covered paths are restated.'
+    at: 2026-12-25T22:33:59.714149Z
+    reason: 'Brings the guide into line with independent-review and the review code: the reviewer is started with no tools of its own that change anything and only reads. It can open an omitted file only if its backend supplies read-only tools, as the review''s own text says; the guide had said it can read the worktree on both providers.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T14:52:19.637362Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5654, for document-5654.1 under the automatic approval policy
+    at: 2026-12-25T22:33:59.714149Z
+    reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 57, for document-57.1 under the automatic approval policy
 ---
 # What the reviewer is shown, and how its verdict is read
 
-Part of: independent-review
+Part of: overview > independent-review
 
 This guide is for an operator who wants to know what a change's independent reviewer judges and why a verdict came out as it did: the evidence it is handed beside the patch, how the patch is bounded and what it says about the files it leaves out, how its reply is read as a verdict, how a whole branch is reviewed with `yoyo review`, and how one reviewer is measured against another. What follows a verdict is in [how a run carries an approved item](running-an-item.md) and [landing an approved change](landing-a-change.md).
 
 An independent reviewer —
-its own provider invocation, able to read the worktree under review and to
-change nothing — judges the change against
+its own provider invocation, which only reads and changes nothing — judges the change against
 the work item, its design guidance and acceptance criteria, the goal it serves,
 the relevant goals recorded on the item, the standing goals stated in the
 delivered product intent, the invariants
@@ -218,10 +217,10 @@ told it is missing code, and a source or test file among the omissions means
 the change outgrew the bound before its test data was reached. Each omission
 is also delivered whole outside the patch, and the evidence says where: the
 run's worktree, and for a committed file the tip commit as `git show
-<tip>:<path>`. The reviewer can read the worktree, on Claude Code and on Codex
-alike, so it can open an omitted file there; the location is also for the
-person following the review, who can open the fixture the reviewer was not
-shown. The run's
+<tip>:<path>`. The reviewer is told it may open an omitted file only if its
+backend supplies read-only tools, so whether it did is not assumed: a person
+following the review can always open the fixture the reviewer was not shown,
+and a reviewer that cannot says what it could not verify. The run's
 `review.started` event names the omitted files too, so what a verdict could not
 have covered is read back from the record rather than reconstructed from the
 prompt.
