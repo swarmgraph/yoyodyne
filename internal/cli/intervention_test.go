@@ -64,7 +64,7 @@ func TestHandStepsAtTheCommandLineAreRecordedAndReadBack(t *testing.T) {
 	code, stdout, stderr := runYoyo(t, "intervention", "record",
 		"--kind", "restart", "--by", "Mason", "--subject", "the scheduler",
 		"--at", "2026-10-05T09:30:00-07:00",
-		"--unblocked", "part:scheduler", "--person-only", "no",
+		"--unblocked", "part:scheduler", "--person-only", "no", "--took", "15m",
 		"--config", configPath,
 		"restarted the scheduler by hand after it stopped pulling work")
 	if code != 0 {
@@ -98,6 +98,9 @@ func TestHandStepsAtTheCommandLineAreRecordedAndReadBack(t *testing.T) {
 		restart.PersonOnly == nil || *restart.PersonOnly {
 		t.Errorf("the restart was recorded as unblocking %+v, person-only %v; want the scheduler part, and not person-only", restart.Unblocked, restart.PersonOnly)
 	}
+	if restart.TookSeconds == nil || *restart.TookSeconds != 15*60 {
+		t.Errorf("the restart was recorded as taking %v seconds, want 900", restart.TookSeconds)
+	}
 	if want := time.Date(2026, 10, 5, 16, 30, 0, 0, time.UTC); !restart.At.Equal(want) {
 		t.Errorf("the restart was taken at %s, want %s", restart.At, want)
 	}
@@ -130,7 +133,7 @@ func TestNothingIsRecordedForAnAgentOrTheHarnessItself(t *testing.T) {
 	t.Setenv(execution.StartedByVariable, "")
 	t.Setenv(execution.AgentRoleVariable, string(domain.RoleDeveloper))
 	recordFromCommandLine(t, configPath, "a directive an agent's process records")
-	code, _, stderr := runYoyo(t, "intervention", "record", "--kind", "restart", "--by", "Mason", "--unblocked", "part:scheduler", "--person-only", "no", "--config", configPath, "restarted the scheduler")
+	code, _, stderr := runYoyo(t, "intervention", "record", "--kind", "restart", "--by", "Mason", "--unblocked", "part:scheduler", "--person-only", "no", "--took", "5m", "--config", configPath, "restarted the scheduler")
 	if code == 0 || !strings.Contains(stderr, "refused from a process the harness launched for the developer") {
 		t.Errorf("an agent recorded a person's step: exit %d, %s", code, stderr)
 	}
@@ -240,11 +243,19 @@ func TestRecordingAnOutsideStepAsksWhoTookIt(t *testing.T) {
 	if code == 0 || !strings.Contains(stderr, "say whether only a person could have taken the step") {
 		t.Errorf("a step that says nothing of whether a person had to take it was recorded: exit %d, %s", code, stderr)
 	}
-	code, _, stderr = runYoyo(t, "intervention", "record", "--kind", "reset", "--by", "Mason", "--unblocked", "none", "--person-only", "yes", "--at", "yesterday", "--config", configPath, "reset main by hand")
+	code, _, stderr = runYoyo(t, "intervention", "record", "--kind", "reset", "--by", "Mason", "--unblocked", "none", "--person-only", "yes", "--config", configPath, "reset main by hand")
+	if code == 0 || !strings.Contains(stderr, "say how long the step took") {
+		t.Errorf("a step that says nothing of how long it took was recorded: exit %d, %s", code, stderr)
+	}
+	code, _, stderr = runYoyo(t, "intervention", "record", "--kind", "reset", "--by", "Mason", "--unblocked", "none", "--person-only", "yes", "--took", "a while", "--config", configPath, "reset main by hand")
+	if code == 0 || !strings.Contains(stderr, "is not how long the step took") {
+		t.Errorf("a step that took no readable time was recorded: exit %d, %s", code, stderr)
+	}
+	code, _, stderr = runYoyo(t, "intervention", "record", "--kind", "reset", "--by", "Mason", "--unblocked", "none", "--person-only", "yes", "--took", "5m", "--at", "yesterday", "--config", configPath, "reset main by hand")
 	if code == 0 || !strings.Contains(stderr, "is not a time") {
 		t.Errorf("a step at no time was recorded: exit %d, %s", code, stderr)
 	}
-	code, _, stderr = runYoyo(t, "intervention", "record", "--kind", "rebooted", "--by", "Mason", "--unblocked", "none", "--person-only", "yes", "--config", configPath, "rebooted")
+	code, _, stderr = runYoyo(t, "intervention", "record", "--kind", "rebooted", "--by", "Mason", "--unblocked", "none", "--person-only", "yes", "--took", "5m", "--config", configPath, "rebooted")
 	if code == 0 || !strings.Contains(stderr, "the kinds are") {
 		t.Errorf("a step of no kind was recorded: exit %d, %s", code, stderr)
 	}
@@ -263,7 +274,7 @@ func TestARecordedHandStepIsCountedOverTheLastDayAndWeek(t *testing.T) {
 
 	code, _, stderr := runYoyo(t, "intervention", "record",
 		"--kind", "restart", "--by", "the operator's assistant", "--subject", "the dashboard",
-		"--unblocked", "part:dashboard", "--person-only", "no",
+		"--unblocked", "part:dashboard", "--person-only", "no", "--took", "10m",
 		"--config", configPath,
 		"restarted the dashboard by hand after it stopped answering")
 	if code != 0 {
@@ -274,15 +285,15 @@ func TestARecordedHandStepIsCountedOverTheLastDayAndWeek(t *testing.T) {
 		t.Fatalf("listed %+v, want the one step read back", listed.Interventions)
 	}
 	owner := listed.Owner
-	if owner == nil || !owner.Recorded() || owner.Day.HandSteps != 1 || owner.Week().HandSteps != 1 || owner.Week().NotPersonOnly != 1 {
+	if owner == nil || !owner.Recorded() || owner.Day.HandSteps != 1 || owner.Week().HandSteps != 1 || owner.Week().NotPersonOnly != 1 || owner.Week().TookSeconds != 600 {
 		t.Fatalf("the count of interventions = %+v, want one hand step today and this week, which the harness should have taken", owner)
 	}
 	if len(owner.Entries) != 1 || owner.Entries[0].Record != listed.Interventions[0].ID {
 		t.Errorf("the week's entries = %+v, want the one step", owner.Entries)
 	}
 	code, text, _ := runYoyo(t, "intervention", "list", "--config", configPath)
-	if code != 0 || !strings.Contains(text, "unblocked: the dashboard part of the product") ||
-		!strings.Contains(text, "last 7 days: 1 — 0 asks, 0 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 0 not said") {
+	if code != 0 || !strings.Contains(text, "unblocked: the dashboard part of the product") || !strings.Contains(text, "took: 10m") ||
+		!strings.Contains(text, "last 7 days: 1 — 0 asks, 0 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 0 not said; time taken 10m, recorded for 1 of 1") {
 		t.Errorf("the listing said %q, want the step with what it unblocked and the week's count", text)
 	}
 }
