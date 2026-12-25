@@ -579,9 +579,9 @@ other pass is given thirty seconds at the restart to end the step it is in,
 which ends it waiting, and is stopped only after that. A pass its session stops part-way through a step is
 recorded as waiting on the next pass, never as stopped: whatever the stopped
 step then failed on, such as reading where the target stands, says nothing about
-the queue. A move never stops a stage part-way, and a developer slot sitting
-empty with work for it does not end the wait on a queue check as it ends the
-wait on a run's check; but a session stopped by hand, or restarted by the
+the queue. A move never stops a stage part-way, and a free developer slot
+does not end the wait on a queue check: the old build fills it, as it does while
+a run's own check is waited for; but a session stopped by hand, or restarted by the
 supervisor once it is past its limit for winding down, can still stop one. A
 stage stopped part-way keeps the checks that had already passed, as long as the
 candidate's commit and its list of checks are unchanged, and the session that
