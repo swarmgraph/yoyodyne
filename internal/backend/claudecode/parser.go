@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
@@ -91,6 +92,12 @@ type streamParser struct {
 	// tools follows every tool call the stream shows, nested ones included,
 	// for the comparison with the session's tool policy (backend/toolcalls.go).
 	tools backend.ToolCallLog
+	// offered and offeredListed are the tools the init event says the session
+	// started with, and whether an init event carried that list at all. A call
+	// to an MCP tool missing from it is a name nothing served rather than a
+	// server that reached the session (tooluse.callMessage).
+	offered       []string
+	offeredListed bool
 	// recordReads says the session reads a checkout, so each call's start
 	// records what it read (backend.ReadTargetKey); no other session's does.
 	recordReads bool
@@ -522,6 +529,17 @@ func (p *streamParser) parseSystem(envelope streamEnvelope) error {
 		// rather than left buried in the event payload.
 		if !p.sawResult && envelope.Model != "" {
 			p.result.ResolvedModel = envelope.Model
+		}
+		// encoding/json leaves Tools nil only where the event has no list, so
+		// an init that lists no tools still counts as a list. Every init's
+		// tools are kept, since a session offered a tool in any of them held it.
+		if envelope.Tools != nil {
+			p.offeredListed = true
+			for _, tool := range envelope.Tools {
+				if !slices.Contains(p.offered, tool) {
+					p.offered = append(p.offered, tool)
+				}
+			}
 		}
 		payload := map[string]any{
 			"session_id":      envelope.SessionID,
@@ -1242,6 +1260,8 @@ func (p *streamParser) Result() backend.RunResult {
 	result.ToolCalls = p.tools.Calls()
 	result.ToolVisibility.Read = true
 	result.ToolVisibility.Gaps = p.tools.Gaps()
+	result.ToolVisibility.Offered = slices.Clone(p.offered)
+	result.ToolVisibility.OfferedListed = p.offeredListed
 	// The figure the meter prices against the session's last one is the first
 	// terminal's plus what every later terminal added. Where the provider's total
 	// only rose, which is every duplicate recorded so far, that is exactly the
