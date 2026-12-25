@@ -46,6 +46,11 @@ const ResentLabel = "Unexpected tool use, corrected by the role."
 // yet.
 const KeptLabel = "Unexpected tool use, kept until the role writes it."
 
+// UnservedLabel opens the report on a call to an MCP tool the session was
+// never given, which the provider refused as a tool that does not exist: a
+// warning, because no server reached the session and the call did nothing.
+const UnservedLabel = "Unexpected tool use, of a tool the session was never given."
+
 // GapLabel opens every report of tool use the harness could not fully see.
 const GapLabel = "Tool use not fully observed."
 
@@ -168,7 +173,11 @@ func (w Watch) observe(attribution spend.Attribution, request backend.RunRequest
 			continue
 		}
 		filed[key] = true
-		fresh = append(fresh, pending{key: key, severity: report.SeverityCritical, message: callMessage(request, result, call, invocation)})
+		severity := report.SeverityCritical
+		if unserved(result, call) {
+			severity = report.SeverityWarning
+		}
+		fresh = append(fresh, pending{key: key, severity: severity, message: callMessage(request, result, call, invocation)})
 	}
 	if len(fresh) > maxCallReports {
 		more := fresh[maxCallReports]
@@ -349,6 +358,16 @@ type pending struct {
 	message  string
 }
 
+// unserved says a call to an MCP tool was one nothing in the session served:
+// the provider listed the tools the session started with, this was not among
+// them, and the provider refused the call. A model can ask for a tool by a name
+// it made up, as the architect asked for "mcp__yoyodyne__noop" when no server
+// of that name was registered anywhere (docs/history/diagnoses/yoyodyne-n94q-unserved-mcp-tool.md),
+// and that is not a server reaching the session.
+func unserved(result backend.RunResult, call backend.ToolCall) bool {
+	return call.Kind == backend.ToolKindExternal && call.Outcome == backend.ToolDenied && result.ToolVisibility.NeverOffered(call.Tool)
+}
+
 // callMessage is the two sentences one unexpected call is reported in.
 func callMessage(request backend.RunRequest, result backend.RunResult, call backend.ToolCall, invocation string) string {
 	tool := call.Tool
@@ -365,7 +384,12 @@ func callMessage(request backend.RunRequest, result backend.RunResult, call back
 		identity += fmt.Sprintf(", made inside call %s", call.Parent)
 	}
 	consequence := "This is reported only: the invocation carried on and its outcome is unchanged, so somebody has to read its event log to see why the tool was used."
+	label := ErrorLabel
 	switch {
+	case unserved(result, call):
+		label = UnservedLabel
+		consequence = fmt.Sprintf("The provider listed the tools the session started with (%s), this was not one of them, and the provider refused the call as a tool that does not exist, so no MCP server reached the session: the %s asked for a tool by a name nothing serves. The invocation carried on and its outcome is unchanged.",
+			offeredWords(result.ToolVisibility.Offered), speakerWords(request))
 	case call.Kind == backend.ToolKindExternal:
 		// Every adapter launches every role with no MCP server or connector, and
 		// the harness's own MCP calls never appear in a provider's stream
@@ -378,7 +402,15 @@ func callMessage(request backend.RunRequest, result backend.RunResult, call back
 		consequence = "The call was refused, so the tool did nothing. This is reported only: the invocation carried on and its outcome is unchanged, so somebody has to read its event log to see why the tool was asked for."
 	}
 	return fmt.Sprintf("%s The %s %s %s (%s) on %s%s, though it was launched with %s. %s",
-		ErrorLabel, speakerWords(request), outcomeWords(call.Outcome), tool, kindWords(call.Kind), invocation, identity, policyWords(result, request), consequence)
+		label, speakerWords(request), outcomeWords(call.Outcome), tool, kindWords(call.Kind), invocation, identity, policyWords(result, request), consequence)
+}
+
+// offeredWords is the tools a session started with, in a list a person reads.
+func offeredWords(offered []string) string {
+	if len(offered) == 0 {
+		return "no tools at all"
+	}
+	return strings.Join(offered, ", ")
 }
 
 // gapMessage is the two sentences an invocation's unobserved tool use is

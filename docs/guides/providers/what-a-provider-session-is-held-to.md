@@ -509,6 +509,21 @@ report for one also says that a server reached the session and that somebody
 has to find out how it got there. A test sends such a call through each adapter
 for every role and checks that the report is filed.
 
+A model can also ask for an MCP tool by a name it made up, which no server
+serves. Claude Code lists the tools a session starts with, MCP servers' tools
+included, and the adapter keeps that list on the result. A call to an MCP tool
+that was not on the list, and that Claude Code refused as a tool that does not
+exist, is reported instead as a warning beginning
+`Unexpected tool use, of a tool the session was never given.`: it names the
+tools the session was given and says no server reached it. That is what the
+architect's calls to `mcp__yoyodyne__noop` on December 5 and 22, 2026 were
+([the diagnosis](../../history/diagnoses/yoyodyne-n94q-unserved-mcp-tool.md)).
+A call to an MCP tool the session did list, or one the provider ran, or one from
+a provider that lists nothing, such as Codex, is still the critical report. A
+test (`internal/backend/conformance/mcp_offered_test.go`) starts each
+conversation role and the reviewer with a server registered in the account's
+home and in the repository, and checks that the session lists none of its tools.
+
 A call to a tool named after one of the harness's own blocks — any name opening
 with `yoyodyne-`, such as `yoyodyne-artifact` or `yoyodyne-memory`, with hyphens
 or underscores — is not a tool at all: it is a role that meant to write that

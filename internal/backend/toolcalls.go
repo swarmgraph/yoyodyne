@@ -3,6 +3,7 @@ package backend
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -402,6 +403,19 @@ type ToolVisibility struct {
 	// Gaps say, in words a person reads, what the stream carried that the
 	// adapter could not read as a tool call, each once.
 	Gaps []string
+	// Offered is every tool the provider said the session started with, MCP
+	// servers' tools included, as Claude Code's init event lists them, and
+	// OfferedListed says the provider gave that list at all. A provider that
+	// lists nothing leaves both empty, and nothing is concluded from it.
+	Offered       []string
+	OfferedListed bool
+}
+
+// NeverOffered says the provider listed the tools the session started with and
+// tool is not one of them, so whatever the session asked for by that name was
+// not served by anything the session held.
+func (v ToolVisibility) NeverOffered(tool string) bool {
+	return v.OfferedListed && !slices.Contains(v.Offered, tool)
 }
 
 // ToolCallLog collects one invocation's calls as a stream reports them. A
