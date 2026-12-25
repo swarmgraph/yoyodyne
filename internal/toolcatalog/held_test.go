@@ -1,6 +1,8 @@
 package toolcatalog
 
 import (
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -76,3 +78,37 @@ func TestAnAgentsLoweredLimitIsHeldToTheToolsOwn(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// The two examples the guide on narrowing one agent's tools gives load as they
+// are written, so an operator who copies one gets a configuration that loads.
+func TestTheGuidesToolsExamplesLoad(t *testing.T) {
+	t.Parallel()
+
+	guide, err := os.ReadFile(filepath.Join("..", "..", "docs", "guides", "configuration", "configuration-roles.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	section := string(guide)
+	start := strings.Index(section, "## Narrowing one agent's tools")
+	if start < 0 {
+		t.Fatal("the guide has no section on narrowing one agent's tools")
+	}
+	section = section[start:]
+	if end := strings.Index(section[3:], "\n## "); end >= 0 {
+		section = section[:end+3]
+	}
+	examples := strings.Split(section, "```yaml\n")[1:]
+	if len(examples) != 2 {
+		t.Fatalf("the section has %d examples, want the list form and the mapping form", len(examples))
+	}
+	for _, example := range examples {
+		example = example[:strings.Index(example, "```")]
+		agent := strings.SplitN(strings.TrimPrefix(example, "agents:\n"), "\n", 2)
+		// The example's agent is added beside the fixture's own developer,
+		// because a configuration needs one.
+		document := heldProject("[report.file]") + agent[0] + "\n    backend: claude-code\n    model: opus\n" + agent[1]
+		if _, err := config.Decode(strings.NewReader(document)); err != nil {
+			t.Errorf("the guide's example does not load:\n%s\nerror: %v", example, err)
+		}
+	}
+}

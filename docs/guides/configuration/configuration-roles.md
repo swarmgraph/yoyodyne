@@ -168,7 +168,7 @@ It is written in one of two forms. A list is the tools the agent keeps:
 agents:
   quiet-reviewer:
     role: reviewer
-    tools: [repository.read, repository.list]   # no report.file
+    tools: [work-item.read, repository.read]   # no report.file
 ```
 
 A mapping says the same with `keep`, or names the tools taken away with
