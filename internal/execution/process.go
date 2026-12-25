@@ -214,6 +214,17 @@ type ProcessResult struct {
 	// A process ended at the bound after its reply is not a failed one: the
 	// ending was this runner's, and what the invocation said is its reply.
 	AfterReply *AfterReply `json:",omitempty"`
+	// Limit is the bound that ended a timed-out or stalled process: its total
+	// budget or its idle bound. It is zero where no bound of this runner ended
+	// it, such as a deadline on the caller's context.
+	Limit time.Duration `json:",omitempty"`
+	// Signal names the signal that killed the process, such as "killed" for
+	// SIGKILL, and is empty for a process that exited on its own. A killed
+	// process has no exit code, which is why ExitCode alone reads -1 for it.
+	Signal string `json:",omitempty"`
+	// CancelledBy is what cancelled a cancelled process, read from the cause
+	// its context was cancelled with, and empty where the context names none.
+	CancelledBy string `json:",omitempty"`
 }
 
 type OutputObserver func(Output)
@@ -336,10 +347,11 @@ func (r OSProcessRunner) Run(ctx context.Context, command Command, observer Outp
 			status = ProcessTimedOut
 		}
 		return ProcessResult{
-			Status:     status,
-			ExitCode:   -1,
-			StartedAt:  now,
-			FinishedAt: now,
+			Status:      status,
+			ExitCode:    -1,
+			StartedAt:   now,
+			FinishedAt:  now,
+			CancelledBy: cancelledBy(ctx),
 		}, nil
 	}
 
@@ -647,6 +659,7 @@ drain:
 	result.Stderr = stderrBuffer.String()
 	if process.ProcessState != nil {
 		result.ExitCode = process.ProcessState.ExitCode()
+		result.Signal = signalOf(process.ProcessState)
 	}
 
 	var readErrors []error
