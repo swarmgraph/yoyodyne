@@ -6,22 +6,22 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: 397739b3bfb5aa646df3f6f70ba959f3ec264713
+checked_at: bda0f4efca67c5143bcdb9687aab94b0040299e8
 built: built
 parent: documents
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-24T20:08:44.673793Z
-    reason: 'Amendment 4a7b0cae, approved this pass: the empty-goals-document fix (yoyodyne-450wt), landed at 4a94b9fc, refuses a goals document stating no goals when it is written, and stops reporting retired or superseded ones (internal/goal/goal.go, CheckDocument and Collect). This section described only the report. The third paragraph is unchanged.'
+    at: 2026-12-25T08:15:12.868854Z
+    reason: 'Amendment d49af0ba, approved this pass: once yoyodyne-hryg lands, a revision held after three returned runs keeps what each of those runs said, and the development manager is shown all of them. Point 5 said only the last. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-24T20:08:44.673793Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6869, for document-6869.1 under the automatic approval policy
+    at: 2026-12-25T08:15:12.868854Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6954, for document-6954.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -115,7 +115,7 @@ An earlier revision of this contract listed a `guidance` kind for advice that st
 4. **Landed through a run of its own.** A confirmed or approved document lands through a run that changes exactly that file and nothing else. The project's declared checks for documents run on it, or every configured check where it declares none, and an independent reviewer judges it before it is integrated the way any change is, through the pull request and the merge queue where those are enabled. No developer rewrites it.
 5. **Returned to its writer when the document fails.** The findings go back to the conversation that wrote the document when its run's checks fail, when its reviewer refuses it, or when its change conflicts with the target branch while it is being landed onto a target branch that has moved since the run began; a conflict names the conflicting paths. A document that would change a file a document run may not write is refused and returned the same way. Revising it there opens a fresh run. After three returned runs for one document in one conversation, automatic publication of it stops and the writer revises its plan. What the writer sends next is decided one of two ways:
    - A revision written against a newer copy of the document on the target branch than the last returned run used starts a fresh count, so a document whose publication stopped can be sent again once its writer has rewritten it from the copy there now.
-   - Any other revision is kept and not sent. It is held for the development manager, with what the last returned run said beside it. She releases it for exactly one reviewed run, which starts at the writer's next message, or declines it with a reason the writer is told; a declined revision gives its waiting place back. If the released run is returned, the writer's next revision is held again. A revision the writer sends while one is held takes the held one's place. Why a person is not asked, and what else was rejected, is in [the route for landing documents](document-landing-route.md#the-rules).
+   - Any other revision is kept and not sent. It is held for the development manager, with what each of the returned runs said beside it, each named by its run. She releases it for exactly one reviewed run, which starts at the writer's next message, or declines it with a reason the writer is told; a declined revision gives its waiting place back. If the released run is returned, the writer's next revision is held again. A revision the writer sends while one is held takes the held one's place. Why a person is not asked, and what else was rejected, is in [the route for landing documents](document-landing-route.md#the-rules).
 
    A run stopped by something outside the work, such as the machine being busy, is not a return: the same text is tried again, up to three runs in all, and if the last of those stops the same way it is held for the development manager to decide.
 6. **Held for the development manager when the target branch's copy changed before the run began.** When a run's checkout is cut from the target branch, the harness compares the document there with the copy its text was written against. If they differ, the run stops before anything is committed, the harness does not start it again on its own, and it is held for the development manager; its record names the document, the commit the text was written against, and the commit the target branch has now. She either retries it or retires it. A retry starts a fresh run of the same text and closes the earlier run's pull request; it is refused before any run starts when the target branch already carries a later confirmed revision of the same document, and the refusal names that revision and when it was confirmed. Retiring closes the run's pull request and lands nothing. Whatever the writer still has to say is a fresh revision written from the target branch's copy. Only this check holds a run in this way: a conflict found later, while the change is being landed, is a return under point 5.
