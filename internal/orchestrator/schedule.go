@@ -2279,14 +2279,18 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 			return
 		}
 		if runID, continuation := continuing[done.index]; continuation {
+			from := continuedFrom[done.index]
 			delete(continuing, done.index)
 			delete(continuedFrom, done.index)
 			record := *started
 			record.record(done)
 			// One that lost its slot, or was turned away by a checkout that was not
 			// ready, is attempted again at the next pull, ahead of new work, rather
-			// than paced (lostTheSlot, refusedForUnreadyCheckout).
-			if why, refused := continuationRefused(done, record); refused && !lostTheSlot(done) && !refusedForUnreadyCheckout(done) {
+			// than paced (lostTheSlot, refusedForUnreadyCheckout). So is one that
+			// went on and pushed again, and is now waiting for GitHub's checks on
+			// that push (pausedOnANewPush): it is taken up at the first pull after
+			// GitHub decides them.
+			if why, refused := continuationRefused(done, record); refused && !lostTheSlot(done) && !refusedForUnreadyCheckout(done) && !pausedOnANewPush(done, from) {
 				refusedContinuations[runID] = refusedContinuation{at: s.now(), why: why}
 			} else {
 				delete(refusedContinuations, runID)
@@ -3719,7 +3723,7 @@ pulling:
 			}
 			return landingRead
 		}
-		kept := keptChange(ctx, pull, s.now)
+		kept, stoppedRun := keptChange(ctx, pull, s.now)
 		outranked := func(task CarryOutTask) (outrankedCarryOut, bool) {
 			if task.Decision == DecisionContinueStall {
 				return outrankedCarryOut{}, false
@@ -3742,15 +3746,31 @@ pulling:
 		// carries the labels of a free slot that prefers them goes first, dedicated
 		// or not: a freed slot takes written work on its own labels before written
 		// work on any other (labelledForFreeSlot).
+		//
+		// The priority is the pull's own reading of the item where it has one, and
+		// otherwise the priority the stopped run recorded when it claimed the item
+		// (recordedPriority), exactly as a paused run falls back to its own record
+		// in continuationCandidates. Without it, a pull whose reading of the queue
+		// failed would know no priority for any written work, and the order would
+		// fall to the longest wait alone, putting a lower-priority decision that
+		// happened to be older ahead of a higher-priority paused run.
 		precedence := func(task CarryOutTask) (bool, bool, int) {
 			if !kept(task) {
 				return false, false, 0
 			}
-			priority, labelled := math.MaxInt, false
+			priority, labelled, known := math.MaxInt, false, false
 			if read := readEarly(); read != nil {
-				if item, known := read.items[task.WorkItemID]; known {
+				var item beads.WorkItem
+				if item, known = read.items[task.WorkItemID]; known {
 					priority = item.Priority
 					labelled = labelledForFreeSlot(pull.slotsOf(occupied, read.items).Free(), item.Labels)
+				}
+			}
+			if !known {
+				if run, found := stoppedRun(task.RunID); found {
+					if recorded, ok := recordedPriority(run); ok {
+						priority = recorded
+					}
 				}
 			}
 			return true, labelled, priority
@@ -7377,19 +7397,18 @@ func decidedRecovery(decision string) bool {
 // it cannot find, and a look that failed all answer no, which leaves the
 // decision where the order puts it rather than ahead of the queue on a change
 // nobody saw.
-func keptChange(ctx context.Context, pull Pull, now func() time.Time) func(CarryOutTask) bool {
+func keptChange(ctx context.Context, pull Pull, now func() time.Time) (func(CarryOutTask) bool, func(runID string) (runstate.State, bool)) {
 	var runs map[string]runstate.State
 	read := false
-	return func(task CarryOutTask) bool {
-		switch task.Decision {
-		case DecisionContinueChecks, DecisionContinueStall, DecisionFinishMerge, DecisionResumeIntegration:
-			return true
-		case runstate.TriageDecisionRepair, runstate.TriageDecisionRerun:
-		default:
-			return false
-		}
+	// stopped looks a stopped run up by its identifier in the harness's record
+	// of the work it stopped, read once, the first time it is asked, for the
+	// pull that asks it. It is handed back beside the answer so a pull that asks
+	// other things of the same runs (the priority a stopped run recorded, in
+	// Scheduler.Schedule's precedence) reads them once. A pull with no such
+	// record, or one that could not be read, knows no run.
+	stopped := func(runID string) (runstate.State, bool) {
 		if pull.Stoppages == nil {
-			return false
+			return runstate.State{}, false
 		}
 		if !read {
 			read = true
@@ -7400,7 +7419,18 @@ func keptChange(ctx context.Context, pull Pull, now func() time.Time) func(Carry
 				}
 			}
 		}
-		run, known := runs[task.RunID]
+		run, known := runs[runID]
+		return run, known
+	}
+	kept := func(task CarryOutTask) bool {
+		switch task.Decision {
+		case DecisionContinueChecks, DecisionContinueStall, DecisionFinishMerge, DecisionResumeIntegration:
+			return true
+		case runstate.TriageDecisionRepair, runstate.TriageDecisionRerun:
+		default:
+			return false
+		}
+		run, known := stopped(task.RunID)
 		if !known {
 			return false
 		}
@@ -7413,6 +7443,7 @@ func keptChange(ctx context.Context, pull Pull, now func() time.Time) func(Carry
 		}
 		return found.BranchThere || found.WorktreeThere
 	}
+	return kept, stopped
 }
 
 // keptForTheHoldReason is what a decided recovery of the hold's test run says

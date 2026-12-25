@@ -240,7 +240,7 @@ func TestAReRunOfAKeptChangeGoesAheadOfHigherPriorityWorkWhateverStoppedItsRun(t
 func TestEveryRecoveryThatGoesAheadOfFreshWorkIsBounded(t *testing.T) {
 	t.Parallel()
 
-	kept := keptChange(context.Background(), Pull{Stoppages: preservedStoppage("yoyodyne-xdj")}, time.Now)
+	kept, _ := keptChange(context.Background(), Pull{Stoppages: preservedStoppage("yoyodyne-xdj")}, time.Now)
 	for _, decision := range []string{DecisionContinueChecks, DecisionContinueStall, DecisionFinishMerge, runstate.TriageDecisionRepair, runstate.TriageDecisionRerun} {
 		task := decidedTask("yoyodyne-xdj")
 		task.Decision = decision

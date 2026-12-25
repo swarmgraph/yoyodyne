@@ -72,6 +72,17 @@ func (j ForgeTestJudgment) Untouched() bool {
 	return true
 }
 
+// TouchesChange reports a failure GitHub's log puts in the change's own reach:
+// at least one failing test is in a directory the change touches.
+func (j ForgeTestJudgment) TouchesChange() bool {
+	for _, test := range j.Tests {
+		if test.Touched {
+			return true
+		}
+	}
+	return false
+}
+
 // Describe says in plain words which tests failed and whether the change
 // touched them.
 func (j ForgeTestJudgment) Describe() string {

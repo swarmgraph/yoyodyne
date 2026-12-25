@@ -81,6 +81,25 @@ func refusedForUnreadyCheckout(done completed) bool {
 	return done.err != nil && errors.Is(done.err, gitworktree.ErrPrimaryNotReady)
 }
 
+// pausedOnANewPush reports a continuation that went on and came back waiting
+// for GitHub's checks on a push it made after it was taken up: a different
+// commit, or the same commit pushed again later than the wait it was continued
+// from. That is the run doing its work, not a continuation turned away, so it
+// is not paced: pacing it would keep the run waiting after GitHub has decided
+// its new checks. A run that comes back on the very wait it was continued from
+// went nowhere, and is still paced.
+func pausedOnANewPush(done completed, from runstate.State) bool {
+	wait := done.outcome.PausedByCIWait
+	if done.err != nil || wait == nil {
+		return false
+	}
+	before := from.CIWait
+	if before == nil {
+		return true
+	}
+	return wait.Commit != before.Commit || wait.PushedAt.After(before.PushedAt)
+}
+
 // refusedContinuation is what a session remembers of a continuation that did
 // not go on: when it came back, and what it said.
 type refusedContinuation struct {
@@ -128,6 +147,19 @@ type pausedContinuation struct {
 	// ready is when the forge's decision was first read for a run waiting on
 	// it, and zero for a run paused on its dependencies (waitingSince).
 	ready time.Time
+}
+
+// recordedPriority is the priority a run copied from its item when it claimed
+// it (runstate.State.WorkItemPriority), for ordering written work where the
+// pull's own reading of the tracker does not hold the item. A run that recorded
+// none is not given one here: it keeps its place after every run whose
+// priority is known, rather than being read as priority 0 and put ahead of
+// them.
+func recordedPriority(state runstate.State) (int, bool) {
+	if state.WorkItemPriority == nil {
+		return 0, false
+	}
+	return *state.WorkItemPriority, true
 }
 
 // waitingSince is when a paused run became ready to be taken up, which is
@@ -352,6 +384,13 @@ func (s Scheduler) continuationCandidates(ctx context.Context, pull Pull, occupi
 				found.labels = item.Labels
 			}
 			if title := strings.TrimSpace(item.Title); title != "" {
+				found.named = fmt.Sprintf("%s (%s)", title, state.WorkItemID)
+			}
+		} else if recorded, ok := recordedPriority(state); ok {
+			// The pull could not read the item, so the priority the run recorded
+			// when it claimed it stands in, as its labels already do.
+			found.priority = recorded
+			if title := strings.TrimSpace(state.WorkItemTitle); title != "" {
 				found.named = fmt.Sprintf("%s (%s)", title, state.WorkItemID)
 			}
 		}

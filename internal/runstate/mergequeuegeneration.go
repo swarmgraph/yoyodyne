@@ -543,9 +543,38 @@ func (b *MergeQueueBaseEvidence) Settled() bool {
 // target moves, so the entry steps aside for the entries behind it — one of
 // which may be the change that makes the target pass again — and is built
 // afresh once the target has moved.
+//
+// A required check the forge failed on the candidate, after every local check
+// passed, is read the same way where the forge failed it at the base too in no
+// test the change touches (MergeQueueCIEvidence.TargetFailsToo). Without that,
+// an entry whose forge check fails on the target as well would stay first in
+// the order on every pass, and nothing behind it, the fix included, could go.
 func (g MergeQueueGeneration) WaitsOnTarget() bool {
+	if g.Invalidated != nil {
+		return false
+	}
 	base := g.BaseCheck
-	return g.Invalidated == nil && base.Settled() && !base.Passed && base.Base == g.TargetBase && base.Binding == g.Binding()
+	if base.Settled() && !base.Passed && base.Base == g.TargetBase && base.Binding == g.Binding() {
+		return true
+	}
+	ci := g.CIChecks
+	return ci != nil && len(g.Checks.ForgeChecks) > 0 && ci.Binding == g.Binding() && ci.Commit == g.Candidate &&
+		ci.Base == g.TargetBase && g.quickChecksPassed() && ci.TargetFailsToo()
+}
+
+// quickChecksPassed reports every check this machine ran on the candidate
+// finished and passed, so what is left to judge it by is the forge's checks.
+func (g MergeQueueGeneration) quickChecksPassed() bool {
+	run := g.CheckRun
+	if run == nil || run.FinishedAt == nil || run.Problem != "" || run.Binding != g.Binding() || len(run.Results) != len(g.Checks.Commands) {
+		return false
+	}
+	for _, result := range run.Results {
+		if !result.Passed {
+			return false
+		}
+	}
+	return true
 }
 
 // MergeQueueCheckEvidence is one run of the configured checks over a
@@ -1652,6 +1681,29 @@ func (e *MergeQueueCIEvidence) ResultAtBase(name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// FailureTouchesChange reports a required check that failed on the candidate
+// in a test GitHub's log puts in a directory the change touches. Such a failure
+// is the change's to answer whatever the check did at the candidate's base: a
+// target that fails the same check elsewhere says nothing about a test the
+// change itself reaches.
+func (e *MergeQueueCIEvidence) FailureTouchesChange(name string) bool {
+	failure := e.FailureOf(name)
+	return failure != nil && failure.ForgeTests != nil && failure.ForgeTests.TouchesChange()
+}
+
+// TargetFailsToo reports a candidate whose first required check to fail on it
+// failed on the forge at the candidate's base as well, in no test the change
+// touches: the target's failure, which the entry waits out as it does a local
+// check its base fails (MergeQueueGeneration.WaitsOnTarget).
+func (e *MergeQueueCIEvidence) TargetFailsToo() bool {
+	failed := e.FailedOnForge()
+	if len(failed) == 0 {
+		return false
+	}
+	result, read := e.ResultAtBase(failed[0])
+	return read && result == "failed" && !e.FailureTouchesChange(failed[0])
 }
 
 // MergeQueueForgePush is a candidate pushed to the forge so its required

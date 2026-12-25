@@ -168,7 +168,7 @@ func TestAWithdrawnApprovedChangeIsResumedFromItsKeptCommitAndNeverPulledFresh(t
 	}
 
 	// It is taken up ahead of fresh work, as work on a kept change.
-	if !keptChange(context.Background(), Pull{}, time.Now)(CarryOutTask{Decision: DecisionResumeIntegration, RunID: stopped.RunID}) {
+	if kept, _ := keptChange(context.Background(), Pull{}, time.Now); !kept(CarryOutTask{Decision: DecisionResumeIntegration, RunID: stopped.RunID}) {
 		t.Fatal("the harness's resumption is not ranked as work on a kept change")
 	}
 	resumes := HarnessResumedIntegrations{Runs: harness.runs, Resumer: harness.resumer()}

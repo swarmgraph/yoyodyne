@@ -214,7 +214,12 @@ the run's own repair budget, or, with that spent, put to the development manager
 Where the base fails it too, the failure is the target's: the item a red landing
 files for that check on that branch is found or filed, nothing is charged to the
 change, and the entry steps aside for the entries behind it — one of which may
-be the fix — and is built afresh once the target moves. A head that will not
+be the fix — and is built afresh once the target moves. A required check
+GitHub runs is read the same way, from GitHub's result for it at the base, with
+one difference: where GitHub's log puts a failing test in a directory the
+candidate changes, the failure is the change's and it is handed back in that
+pass, whatever the check did at the base, because the target failing the same
+check in some other test does not explain a test the change reaches. A head that will not
 merge onto the target at all, because the target moved while it waited, is
 first given one of its run's three reconciliation attempts rather than a stop: the run is
 put back live at its developer attempt, the reconciling sweep hosts it, a
