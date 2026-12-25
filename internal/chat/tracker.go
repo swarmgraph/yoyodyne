@@ -1403,7 +1403,7 @@ func (a TrackerAction) actsOnExistingItem() bool {
 	if a.readsReport() || a.readsAmendment() {
 		return false
 	}
-	if a.decidesDocument() || a.decidesCleanup() {
+	if a.decidesDocument() || a.decidesCleanup() || a.decidesOwnItemRun() {
 		return false
 	}
 	switch a.Action {

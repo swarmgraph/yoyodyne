@@ -150,6 +150,18 @@ func (l HeaderLanding) Validate() error {
 	return nil
 }
 
+// NamesItselfAsItem reports a run of the harness's own recorded under its own
+// run identifier in place of a work item, which no item the tracker holds can
+// be, other than a document publication: the weekly header landing. Nothing
+// about such a run can be written to the tracker, so a decision about its stop
+// is kept on the run's own record alone, and only a wait or an escalation
+// answers it (DecisionsAccepted). A document publication is recorded the same
+// way and answered by its own two decisions (DocumentDecision).
+func (s State) NamesItselfAsItem() bool {
+	run := strings.TrimSpace(s.RunID)
+	return s.Document == nil && run != "" && strings.TrimSpace(s.WorkItemID) == run
+}
+
 // HoldsHeaderLanding reports a weekly header landing in flight. It holds one
 // of the document landings (HoldsDocumentLanding), never a developer slot.
 func (s State) HoldsHeaderLanding() bool {

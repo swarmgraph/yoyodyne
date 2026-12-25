@@ -60,7 +60,15 @@ and end are noted: its entry names the run, the document and its pull request, a
 `retry`, which lands the same confirmed text through a fresh run and closes the
 stopped run's pull request, or `retire`, which closes the pull request with her
 reason, each naming the run and no `id` — see [writing a document from a
-conversation](../documents/writing-a-document.md). A clean-up
+conversation](../documents/writing-a-document.md). A stopped weekly header
+landing, the harness's own run that brings document headers up to date, has no
+work item at all: its entry shows the run's identifier where an item's belongs,
+and she answers it with `wait` or `escalate`, naming the run as both `id` and
+`run`. Either is kept on the run's own record, which settles its entry on the
+list, and nothing is noted or blocked in the tracker. Every other decision is
+refused on it saying why, since there is no item to repair, run again or split,
+and the next week's landing works the header moves out afresh. A decision naming
+a run the harness has no record of is refused saying the run does not exist. A clean-up
 of a finished run that the maintenance pass handed her, after it failed the same
 way on three passes in a row, is decided on its run too: `retry-cleanup` has the
 next pass try it again rather than wait out its day, and `stop-cleanup` has the
