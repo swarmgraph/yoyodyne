@@ -9,6 +9,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
 // A pass woken to write the piece that corrects a check of the whole epic that
@@ -78,5 +79,22 @@ func TestACutEventNamesWhereTheRestIsForReportsAndSaysSoOtherwise(t *testing.T) 
 	alone := eventSays(epicwake.Kept{Event: epicwake.Event{Says: long}}, 100)
 	if !strings.HasSuffix(alone, "of its 499 bytes; the rest is not given here]") {
 		t.Errorf("a cut event of no epic says %q", alone)
+	}
+}
+
+// A step that waits on the Lead Product Manager's answer to a report is handed
+// that report whole under the reports, as a report that is an event is.
+func TestAStepWaitingOnAReportsAnswerIsHandedTheReport(t *testing.T) {
+	t.Parallel()
+	const id = "report-0123456789abcdef0123456789abcdef"
+	event := epicwake.Kept{Event: epicwake.Event{Key: "step:blocker", Role: domain.RoleProductManager, Report: id,
+		Namings: []epicprogress.Naming{{WorkItemID: "yoyodyne-ep"}},
+		Says:    "epic yoyodyne-ep: Other (yoyodyne-other) is open outside the epic and could block Two (yoyodyne-ep.2), so it waits on the Lead Product Manager's answer to report " + id}}
+	message := epicWakeMessage("product-sweep", []epicwake.Kept{event}, EpicWakeDue{
+		Epics:   map[string]EpicBrief{"yoyodyne-ep": {Description: "Build the dashboard."}},
+		Reports: map[string]report.Report{id: {ID: id, Severity: report.SeverityWarning, Role: report.HarnessReporter, For: domain.RoleProductManager, WorkItemID: "yoyodyne-other", Message: "A question about scope: whether to add yoyodyne-other."}},
+	})
+	if !strings.Contains(message, "## "+id+" (warning") || !strings.Contains(message, "A question about scope: whether to add yoyodyne-other.") {
+		t.Errorf("the pass is not handed the report its step waits on:\n%s", message)
 	}
 }
