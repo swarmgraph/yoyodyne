@@ -253,10 +253,14 @@ func (w MergeQueueWorker) pushBesideQuickChecks(ctx context.Context, lease *runs
 	if w.paused(runstate.MergeQueueStageChecks) != nil {
 		return generation, nil
 	}
-	pushed, err := w.pushForForge(ctx, lease, key, entry, generation)
+	// A push that could not reach GitHub here records no wait: it is left to
+	// reviewBesideForge, whose push after the quick checks is the one that
+	// waits, and a wait already recorded and not yet due asks GitHub nothing.
+	pushed, err := w.pushForGitHub(ctx, lease, key, entry, generation, false)
 	var wait mergeQueueWait
-	if errors.As(err, &wait) {
-		return generation, nil
+	var gitHub mergeQueueGitHubWaiting
+	if errors.As(err, &wait) || errors.As(err, &gitHub) {
+		return pushed, nil
 	}
 	return pushed, err
 }
@@ -266,18 +270,63 @@ func (w MergeQueueWorker) pushBesideQuickChecks(ctx context.Context, lease *runs
 // checks on exactly that commit. A candidate already pushed is not pushed
 // again. The promotion pushes the same commit to the same branch and finds the
 // same pull request, so neither is done twice.
+//
+// A step of it that cannot reach GitHub is waited out on the queue's paced
+// intervals, as the landing's steps are (mergequeuegithubwait.go): the wait is
+// recorded on the candidate (ForgePushWait) and returned as
+// mergeQueueGitHubWaiting, which ends the worker's call waiting, and a try not
+// yet due asks GitHub nothing.
+// A push the remote refuses is an answer about the change and is returned as
+// it always was.
 func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, generation runstate.MergeQueueGeneration) (runstate.MergeQueueGeneration, error) {
+	return w.pushForGitHub(ctx, lease, key, entry, generation, true)
+}
+
+// pushForGitHub is pushForForge, recording the wait for GitHub only where
+// waits is set. Without it, a try that could not reach GitHub leaves the
+// candidate's wait as it was and is returned as mergeQueueWait.
+func (w MergeQueueWorker) pushForGitHub(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, generation runstate.MergeQueueGeneration, waits bool) (runstate.MergeQueueGeneration, error) {
 	if push := generation.ForgePush; push != nil && push.Binding == generation.Binding() && push.PullRequest != 0 {
 		return generation, nil
 	}
 	if w.Publish == nil {
 		return generation, errors.New("the forge's required checks stand in for this candidate's full check, and the merge queue worker has no way to push the candidate to the forge")
 	}
+	prior := generation.ForgePushWait
+	if prior != nil && w.now().Before(prior.Wait.NextTryAt) {
+		return generation, mergeQueueGitHubWaiting{wait: *prior}
+	}
+	// The try goes ahead with the wait off the candidate, so every record it
+	// makes of the push says GitHub answered.
+	generation.ForgePushWait = nil
+	generation, err := w.pushForForgeOnce(ctx, lease, key, entry, generation)
+	var away queueGitHubAway
+	if errors.As(err, &away) && !waits {
+		generation.ForgePushWait = prior
+		return generation, mergeQueueWait{reason: away.Error()}
+	}
+	if errors.As(err, &away) {
+		return w.waitForGitHubToPush(lease, key, entry, generation, prior, away)
+	}
+	if err != nil && prior != nil {
+		// GitHub answered with a refusal before anything was recorded: the
+		// wait comes off all the same, and the refusal is what is returned.
+		if recordErr := w.Queue.RecordGeneration(lease, key, generation); recordErr != nil {
+			return generation, fmt.Errorf("%w; and the end of the wait for GitHub could not be recorded: %v", err, recordErr)
+		}
+	}
+	return generation, err
+}
+
+// pushForForgeOnce is one try of pushForForge, with each failure that could
+// not reach GitHub wrapped as queueGitHubAway.
+func (w MergeQueueWorker) pushForForgeOnce(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, generation runstate.MergeQueueGeneration) (runstate.MergeQueueGeneration, error) {
 	p := w.Pipeline
 	branch := runstate.MergeQueueCandidateBranch(entry.EntryID)
 	published, exists, err := w.Publish.QueueCandidateBranchCommit(ctx, branch)
 	if err != nil {
-		return generation, fmt.Errorf("read where %s stands before pushing the candidate for the forge's checks: %w", branch, err)
+		return generation, fmt.Errorf("read where %s stands before pushing the candidate for the forge's checks: %w", branch,
+			gitHubAway("reading where "+branch+" stands on GitHub, to push the candidate for GitHub's checks", err))
 	}
 	expected := ""
 	if exists {
@@ -291,11 +340,16 @@ func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Leas
 		}
 	}
 	err = w.Publish.PublishQueueCandidate(ctx, branch, generation.Candidate, expected)
-	if errors.Is(err, gitworktree.ErrRemotePushInterrupted) {
-		return generation, mergeQueueWait{reason: fmt.Sprintf("the push of candidate %s to %s for the forge's checks ended before the remote answered (%v); the next pass looks again", generation.Candidate, branch, err)}
-	}
-	if err != nil {
+	pushing := "pushing the candidate to " + branch + " for GitHub's checks"
+	switch {
+	case errors.Is(err, gitworktree.ErrRemotePushInterrupted):
+		// Whether the push arrived is not known; the next try reads the branch
+		// first and pushes over what it finds, as the landing's push does.
+		return generation, queueGitHubAway{step: pushing, cause: err}
+	case errors.Is(err, gitworktree.ErrRemotePushRejected):
 		return generation, fmt.Errorf("push candidate %s to %s for the forge's checks: %w", generation.Candidate, branch, err)
+	case err != nil:
+		return generation, fmt.Errorf("push candidate %s to %s for the forge's checks: %w", generation.Candidate, branch, gitHubAway(pushing, err))
 	}
 	pushedAt := w.now()
 	if push := generation.ForgePush; push != nil && push.Binding == generation.Binding() {
@@ -323,7 +377,8 @@ func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Leas
 		Mark: forgeMark(ctx, p.Factory, entry.ProductID, p.Config.Product.ID),
 	})
 	if err != nil {
-		return generation, fmt.Errorf("open the pull request that carries %s for the forge's checks: %w", branch, err)
+		return generation, fmt.Errorf("open the pull request that carries %s for the forge's checks: %w", branch,
+			gitHubAway("opening the pull request that carries "+branch+" for GitHub's checks", err))
 	}
 	generation.ForgePush.PullRequest, generation.ForgePush.URL = opened.Number, opened.URL
 	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {

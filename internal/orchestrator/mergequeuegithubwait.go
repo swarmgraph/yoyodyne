@@ -28,6 +28,18 @@ package orchestrator
 // record goes once the step is answered, whatever the answer, or once the entry
 // it was for is no longer the one being landed.
 //
+// The worker's push of a candidate for GitHub's checks while it verifies the
+// entry (pushForForge in mergequeuequick.go) — reading the candidate branch,
+// returning its pull request to draft, the push, and opening the pull request —
+// waits on the same intervals, but keeps its wait on the candidate's own
+// record (runstate.MergeQueueGeneration.ForgePushWait), saved with the
+// candidate as the worker saves everything else about it, rather than in the
+// record beside the queue that only the promoter writes. The worker records
+// the next try (waitForGitHubToPush), a try not yet due asks GitHub nothing,
+// and the call ends waiting with the wait (MergeQueueVerification.GitHubWait),
+// which the driver puts on the pass so the pass sleeps until the try is due.
+// A try GitHub answers, whatever the answer, takes the wait off the candidate.
+//
 // A refusal from GitHub about the change itself — a failing check, a conflict,
 // a push refused for its content, a merge GitHub will not make — is an answer:
 // it is not wrapped, and is handled as it always was.
@@ -43,6 +55,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -154,7 +167,7 @@ func (q *queuePromotion) settleGitHub(ctx context.Context, err error) error {
 	wait.Wait.Step = away.step
 	wait.Wait.Failure = singleLine(away.cause.Error(), runstate.MaxRetryFailureBytes)
 	wait.Wait.NextTryAt = now.Add(recovery.Interval(wait.Wait.Tries))
-	if wait.ReportedAt == nil && wait.Wait.Tries >= mergeQueueGitHubWaitReportAfter && q.reportGitHubWait(wait) {
+	if wait.ReportedAt == nil && wait.Wait.Tries >= mergeQueueGitHubWaitReportAfter && reportQueueGitHubWait(q.p.Pipeline, q.key, q.entry, wait, q.now()) {
 		wait.ReportedAt = &now
 	}
 	if q.p.GitHubWaits != nil {
@@ -170,22 +183,22 @@ func (q *queuePromotion) settleGitHub(ctx context.Context, err error) error {
 	return nil
 }
 
-// reportGitHubWait files the one warning a long wait for GitHub earns, for the
-// development manager, and reports whether it was kept.
-func (q *queuePromotion) reportGitHubWait(wait runstate.MergeQueueGitHubWait) bool {
-	p := q.p.Pipeline
-	if p.Reports == nil {
+// reportQueueGitHubWait files the one warning a long wait for GitHub earns, for
+// the development manager, and reports whether it was kept. The landing's wait
+// and the worker's wait for its push file the same warning.
+func reportQueueGitHubWait(p *Pipeline, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, wait runstate.MergeQueueGitHubWait, now time.Time) bool {
+	if p == nil || p.Reports == nil {
 		return false
 	}
 	message := fmt.Sprintf("The merge queue for %s has not reached GitHub for %d tries in a row since %s, while %s (%s), and keeps waiting. A network outage usually ends sooner: if GitHub is answering otherwise, look at what that step printed, such as GitHub refusing the harness's login.",
-		q.key.TargetBranch, wait.Wait.Tries, wait.Wait.Since.Local().Format("2006-01-02 15:04 MST"), wait.Wait.Step, oneline.Bound(wait.Wait.Failure, 400))
+		key.TargetBranch, wait.Wait.Tries, wait.Wait.Since.Local().Format("2006-01-02 15:04 MST"), wait.Wait.Step, oneline.Bound(wait.Wait.Failure, 400))
 	collected, err := report.Collect([]report.Entry{{
 		Severity: report.SeverityWarning, For: domain.RoleDevelopmentManager,
 		Message: oneline.Fold(message, report.MaxMessageBytes),
 	}}, report.Attribution{
-		Role: report.HarnessReporter, RunID: q.entry.RunID, WorkItemID: q.entry.WorkItemID, Build: p.Build,
+		Role: report.HarnessReporter, RunID: entry.RunID, WorkItemID: entry.WorkItemID, Build: p.Build,
 		ProductID: p.Config.Product.ID, RepositoryID: string(p.Config.Product.RepositoryID),
-	}, q.now())
+	}, now)
 	if err != nil {
 		return false
 	}
@@ -196,4 +209,38 @@ func (q *queuePromotion) reportGitHubWait(wait runstate.MergeQueueGitHubWait) bo
 		}
 	}
 	return kept
+}
+
+// mergeQueueGitHubWaiting is the worker's push of a candidate for GitHub's
+// checks waiting for GitHub (pushForForge): the wait as recorded, which ends
+// the worker's call waiting and is carried onto the pass, so the pass sleeps
+// until the next try is due (nextPassIn). It is not a failure, and nothing is
+// charged for it.
+type mergeQueueGitHubWaiting struct{ wait runstate.MergeQueueGitHubWait }
+
+func (e mergeQueueGitHubWaiting) Error() string { return e.wait.Says() }
+
+// waitForGitHubToPush records on the candidate the next try of a push for
+// GitHub's checks that could not reach GitHub, on the paced intervals the
+// landing waits on, carrying on from prior, the wait before it, where there
+// was one, and returns it as mergeQueueGitHubWaiting. The entry is neither
+// handed back nor refused.
+func (w MergeQueueWorker) waitForGitHubToPush(lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, generation runstate.MergeQueueGeneration, prior *runstate.MergeQueueGitHubWait, away queueGitHubAway) (runstate.MergeQueueGeneration, error) {
+	now := w.now()
+	wait := runstate.MergeQueueGitHubWait{EntryID: generation.EntryID, Wait: runstate.ForgeWait{Since: now}}
+	if prior != nil {
+		wait = *prior
+	}
+	wait.Wait.Tries++
+	wait.Wait.Step = away.step
+	wait.Wait.Failure = singleLine(away.cause.Error(), runstate.MaxRetryFailureBytes)
+	wait.Wait.NextTryAt = now.Add(recovery.Interval(wait.Wait.Tries))
+	if wait.ReportedAt == nil && wait.Wait.Tries >= mergeQueueGitHubWaitReportAfter && reportQueueGitHubWait(w.Pipeline, key, entry, wait, now) {
+		wait.ReportedAt = &now
+	}
+	generation.ForgePushWait = &wait
+	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
+		return generation, fmt.Errorf("record that generation %d's candidate waits for GitHub (%v): %w", generation.Number, away, err)
+	}
+	return generation, mergeQueueGitHubWaiting{wait: wait}
 }

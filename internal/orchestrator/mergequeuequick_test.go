@@ -35,6 +35,10 @@ type queueForge struct {
 	// started is when the forge says a check began running, and zero for every
 	// check where nil.
 	started func(commit, name string) time.Time
+	// pushFails is what each try of a candidate push meets, told which try it
+	// is from one, and nil where the push is made; tries counts them.
+	pushFails func(try int) error
+	tries     int
 }
 
 func (f *queueForge) PushBranch(context.Context, publish.PushRequest) error { return nil }
@@ -101,6 +105,12 @@ func (f *queueForge) QueueCandidateBranchCommit(context.Context, string) (string
 func (f *queueForge) PublishQueueCandidate(_ context.Context, branch, candidate, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.tries++
+	if f.pushFails != nil {
+		if err := f.pushFails(f.tries); err != nil {
+			return err
+		}
+	}
 	f.pushes = append(f.pushes, branch+"@"+candidate)
 	return nil
 }
