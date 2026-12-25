@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v yoyo >/dev/null 2>&1 && exec yoyo goals guard; exec \"$CLAUDE_PROJECT_DIR\"/bin/yoyo goals guard"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/goals-guard-hook.sh"
           }
         ]
       }
