@@ -1160,6 +1160,9 @@ type Detail struct {
 	Cap       int    `json:"cap,omitempty"`
 	Crossing  int    `json:"crossing,omitempty"`
 	Crossings int    `json:"crossings,omitempty"`
+	// Raises is how many raises one grant of several attempts recorded, of which
+	// Crossing is the last. It is zero for a single raise.
+	Raises int `json:"raises,omitempty"`
 	// CostSoFar is what the item had cost when the Lead Product Manager granted a
 	// raise, already worded from the grant's own record, read by KindCapGranted.
 	// The ruling asks each grant to carry the item's cost so far, and the

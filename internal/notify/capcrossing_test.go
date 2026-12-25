@@ -177,3 +177,36 @@ func TestALeadProductManagersGrantReachesTheOperatorAfterwards(t *testing.T) {
 		}
 	}
 }
+
+// A grant of several attempts is told to the operator as the attempts it gave
+// and the run of her grants it took, rather than as one more raise.
+func TestAGrantOfSeveralAttemptsIsToldAsTheAttemptsItGave(t *testing.T) {
+	conversation := conversationWith(domain.RoleProductManager)
+	events := []execution.Event{recorded(t, 1, execution.EventTrackerActionApplied, map[string]any{
+		"action_id": "t1.1",
+		"turn":      1,
+		"action": map[string]any{
+			"action":   "grant",
+			"id":       "yoyodyne-ifd.143",
+			"budget":   "re-run",
+			"attempts": 3,
+			"reason":   "the base it ran on has landed",
+		},
+		"work_item_id":    "yoyodyne-ifd.143",
+		"work_item_title": "Unmeetable items do not dispatch",
+		"crossing": map[string]any{
+			"budget":      "re-run",
+			"cap":         4,
+			"crossing":    3,
+			"crossings":   5,
+			"raises":      3,
+			"cost_so_far": map[string]any{"total_usd": 12.5, "runs": 2},
+		},
+		"summary": "the harness's own account of it",
+	})}
+
+	_, message := said(t, conversation, events, 0)
+	if want := "3 more attempts, grants 1 to 3 of 5 past the development manager's own"; !strings.Contains(message.Body, want) {
+		t.Fatalf("the grant message is missing %q:\n%s", want, message.Body)
+	}
+}

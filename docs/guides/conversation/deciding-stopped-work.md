@@ -205,8 +205,12 @@ override sittings minutes apart on each of two items. **Past her five, a raise i
 the Lead Product Manager's to grant**, as the architect ruled: the refusal sends
 the development manager to escalate the item to her, and she records up to five
 more raises for it with the `grant` action, each the same size as one crossing
-and each with her reason. The harness carries a grant out as she records it and
-tells you afterwards in the channel, stating what the item has cost so far, which
+and each with her reason. One grant may state several attempts, each counted as
+one of her five, and one asking for more than she has left is refused whole. An
+allowance written only in a note records nothing; once a grant is recorded, the
+development manager's repair or re-run starts without a crossing of hers. The
+harness carries a grant out as she records it and tells you afterwards in the
+channel, stating what the item has cost so far, which
 the grant records beside her reason; you are never asked. No role raises an item
 past ten in all, and the refusal says so: such an item is rewritten or split, or
 closed. **A merge
