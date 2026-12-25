@@ -89,11 +89,17 @@ type Event struct {
 	Namings []epicprogress.Naming `json:"namings,omitempty"`
 	Says    string                `json:"says"`
 	// Items are the work items of the epic the event concerns, and Report the
-	// report that is the event, where it is one: what the pass it wakes is given
-	// beside the event (docs/designs/epic-mode-design.md, section 9, piece 14).
+	// report that is the event, or that the step it is waits on the role's
+	// answer to, where there is one: what the pass it wakes is given beside the
+	// event (docs/designs/epic-mode-design.md, section 9, piece 14).
 	Items  []string `json:"items,omitempty"`
 	Report string   `json:"report,omitempty"`
 }
+
+// MaxSaysBytes is the most of what one event says that the pass it wakes is
+// given on its line. Whoever writes an event shortens the titles in it first, so
+// its identifiers and what the role has to do fit within it.
+const MaxSaysBytes = 2 << 10
 
 // Kept is an event as the file keeps it. Role is who it is with now, which is
 // the role it was owed to until it moved up, and From that earlier role.

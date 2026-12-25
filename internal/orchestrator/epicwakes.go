@@ -73,11 +73,12 @@ const epicWakeSource = "epic-events"
 // maxEpicEventBytes a title or a reason given beside an event, and
 // maxEpicEventSaysBytes what one event says, which for a correction a check of
 // the whole epic owes carries the whole of what the check found missing or the
-// evidence it lacked.
+// evidence it lacked. The read model shortens an event's titles to fit it
+// (readmodel.EpicWakeEvents).
 const (
 	maxEpicEventsListed   = 20
 	maxEpicEventBytes     = 400
-	maxEpicEventSaysBytes = 2 << 10
+	maxEpicEventSaysBytes = epicwake.MaxSaysBytes
 )
 
 // epicWakeCandidates is a firing for each role an event owes a pass, and whether

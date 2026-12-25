@@ -82,6 +82,24 @@ type EpicWait struct {
 	// link marks a wait that is only a blocking link to other work, which is
 	// what the parked hold reads through (epicparked.go).
 	link bool
+	// report is the report the step waits on the owning role's answer to, where
+	// it waits on one, and titled each item its words name with its title, as
+	// "TITLE (ID)". The event the step is gives the report, so the pass it wakes
+	// is handed it whole, and shortens those titles first where its words are
+	// too long (EpicWakeEvents).
+	report string
+	titled []titledItem
+}
+
+// titledItem is an item a wait's words name as "TITLE (ID)".
+type titledItem struct{ id, title string }
+
+// titledName is name, "TITLE (ID)", recorded in titled so the title can be
+// shortened later without touching the identifier.
+func (s *epicStandings) titledName(id string, titled *[]titledItem) string {
+	title := s.title(id, "")
+	*titled = append(*titled, titledItem{id: id, title: title})
+	return title + " (" + id + ")"
 }
 
 // CheckDue reports an epic whose check of the whole epic the harness owes: one
@@ -1169,7 +1187,7 @@ func evidenceAsked(check epicprogress.Check) *EpicWait {
 		answer := resolved(Attention{Kind: AttentionOperatorAction, OperatorAction: &OperatorAction{Needs: asked.Says, Reason: asked.Operator, ReportID: asked.Report}}).Ownership
 		return &EpicWait{Owner: answer.Owner, Says: fmt.Sprintf("the check %s of the whole epic could not tell, and the answer to %s says only the operator can act (%s): %s", check.ID, asked.Report, asked.Operator, singleLine(asked.Says, maxEpicReasonBytes))}
 	}
-	return &EpicWait{Owner: MoverProductManager, Says: fmt.Sprintf("say what evidence the check of the whole epic lacked, for the development manager to have written, by handling report %s", asked.Report)}
+	return &EpicWait{Owner: MoverProductManager, report: asked.Report, Says: fmt.Sprintf("say what evidence the check of the whole epic lacked, for the development manager to have written, by handling report %s", asked.Report)}
 }
 
 // correctionOwed is who owes the next step of the correction a check owes: the
@@ -1670,23 +1688,29 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 				if answer, judged := piece.JudgedAs(epicprogress.TextDigest(item)); judged && answer.Asks() {
 					owner = MoverProductManager
 				}
-				says := "starts no developer: " + why
-				if answered, said, ok := s.scopeStep(epic, piece, true); ok {
-					owner, says = answered, "starts no developer: it "+said
+				// The question about scope names its report in why
+				// (epicprogress.View.TextWait); the event gives that report too.
+				says, asking := "starts no developer: "+why, ""
+				if owner == MoverProductManager {
+					asking = piece.Question
 				}
-				waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, Says: fmt.Sprintf("%s, made from %s, %s", s.name(id, ""), s.name(piece.From, ""), says)})
+				if answered, said, ok := s.scopeStep(epic, piece, true); ok {
+					owner, says, asking = answered, "starts no developer: it "+said, ""
+				}
+				var titled []titledItem
+				waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, report: asking, Says: fmt.Sprintf("%s, made from %s, %s", s.titledName(id, &titled), s.titledName(piece.From, &titled), says), titled: titled})
 			}
 		}
 		if s.inside(id) {
 			continue
 		}
-		owner, says, step := MoverOf(domain.RoleReviewer), "has not been judged yet", ""
+		owner, says, step, asking := MoverOf(domain.RoleReviewer), "has not been judged yet", "", ""
 		reserved, _ := entry.Reservation(piece.Judgment)
 		switch {
 		case piece.Outcome != nil:
-			owner, says = MoverProductManager, "is a question about scope and does not start: "+scopeQuestion(*piece.Outcome)
+			owner, says, asking = MoverProductManager, "is a question about scope and does not start: "+scopeQuestion(*piece.Outcome)+askedIn(piece.Question), piece.Question
 			if answered, said, ok := s.scopeStep(epic, piece, entry.Has(id)); ok {
-				owner, says = answered, "does not start: it "+said
+				owner, says, asking = answered, "does not start: it "+said, ""
 			}
 		case reserved.Result != nil && reserved.Result.Unknown:
 			// Whose step it is, and the report to handle, as for every paid call
@@ -1696,13 +1720,26 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 			says = "was sent to be judged and has no known answer (" + singleLine(reserved.Result.Says, maxEpicReasonBytes) + "): " + said
 			step = "unknown:" + reserved.ID
 		}
-		from := s.name(piece.From, "")
+		var titled []titledItem
+		name := s.titledName(id, &titled)
+		var from string
 		if check, correcting := entry.Correcting(id); correcting && piece.From == epicprogress.FromCheck(check.ID) {
 			from = piece.From + " of the whole epic"
+		} else {
+			from = s.titledName(piece.From, &titled)
 		}
-		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, Says: fmt.Sprintf("%s, made from %s, %s", s.name(id, ""), from, says)})
+		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, report: asking, Says: fmt.Sprintf("%s, made from %s, %s", name, from, says), titled: titled})
 	}
 	return waits
+}
+
+// askedIn names the report that puts a question about scope to the Lead Product
+// Manager, which her handling answers, and is empty where none was filed.
+func askedIn(question string) string {
+	if question == "" {
+		return ""
+	}
+	return fmt.Sprintf("; report %s asks it, and handling that report is the answer", question)
 }
 
 // commentsUnknown is each review comment whose judgment was sent and has no known
@@ -2024,9 +2061,10 @@ func (s *epicStandings) blockersAsked(epic epicscope.Epic, entry epicprogress.En
 		if s.done(id) || s.gone(id) || slices.ContainsFunc(s.view.Holders(id), func(holder epicscope.Epic) bool { return holder.WorkItemID == epic.WorkItemID }) {
 			continue
 		}
-		waits = append(waits, EpicWait{WorkItemID: blocker.Member, Owner: MoverProductManager, Says: fmt.Sprintf(
+		var titled []titledItem
+		waits = append(waits, EpicWait{WorkItemID: blocker.Member, Owner: MoverProductManager, report: blocker.Report, Says: fmt.Sprintf(
 			"%s is open outside the epic and could block %s (%s), so it waits on the Lead Product Manager's answer to report %s; it starts nothing, and `yoyo epic add %s %s` adds it",
-			s.name(id, ""), s.name(blocker.Member, ""), blocker.Link, blocker.Report, epic.WorkItemID, id)})
+			s.titledName(id, &titled), s.titledName(blocker.Member, &titled), blocker.Link, blocker.Report, epic.WorkItemID, id), titled: titled})
 	}
 	return waits
 }

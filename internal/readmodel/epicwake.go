@@ -85,7 +85,8 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			step := epicwake.Event{
 				Key:  stepEventKey(naming, role, wait),
 				Role: role, Namings: []epicprogress.Naming{naming},
-				Says: fmt.Sprintf("epic %s: %s", epic.WorkItemID, wait.Says),
+				Says:   fitTitles(fmt.Sprintf("epic %s: %s", epic.WorkItemID, wait.Says), wait.titled, epicwake.MaxSaysBytes),
+				Report: wait.report,
 			}
 			if wait.WorkItemID != "" && wait.WorkItemID != epic.WorkItemID {
 				step.Items = []string{wait.WorkItemID}
@@ -162,6 +163,32 @@ func reportSays(reported report.Report) string {
 		return said
 	}
 	return fmt.Sprintf("%s… [cut here; report %s keeps the whole of it]", said, reported.ID)
+}
+
+// minFittedTitleBytes is the shortest fitTitles cuts a title to.
+const minFittedTitleBytes = 40
+
+// fitTitles is says, folded to one line, with the titles of the items it names
+// shortened until it fits in limit bytes, the longest first and none below
+// minFittedTitleBytes. Only a title is cut: each item's identifier, and every
+// other word, is left whole, so where says still does not fit, what is cut later
+// is the end of the line and never an identifier a title pushed past the limit.
+func fitTitles(says string, titled []titledItem, limit int) string {
+	folded := strings.Join(strings.Fields(says), " ")
+	longest := 0
+	for _, item := range titled {
+		longest = max(longest, len(item.title))
+	}
+	for bound := longest - 1; len(folded) > limit && bound >= minFittedTitleBytes; bound-- {
+		folded = strings.Join(strings.Fields(says), " ")
+		for _, item := range titled {
+			if len(item.title) > bound {
+				suffix := " (" + item.id + ")"
+				folded = strings.ReplaceAll(folded, item.title+suffix, singleLine(item.title, bound)+suffix)
+			}
+		}
+	}
+	return folded
 }
 
 // stepEventKey is the key of the event a step an open epic waits on is. A
