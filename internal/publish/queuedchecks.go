@@ -63,8 +63,8 @@ func (g GitHub) QueuedMergeChecks(ctx context.Context, number int) (QueuedMergeC
 		return QueuedMergeChecks{}, fmt.Errorf("ask the forge for its merge queue's runs for pull request %d: %w", number, err)
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return QueuedMergeChecks{}, fmt.Errorf("ask the forge for its merge queue's runs for pull request %d: exit code %d: %s",
-			number, listed.ExitCode, g.redact(firstLine(strings.TrimSpace(listed.Stderr))))
+		return QueuedMergeChecks{}, fmt.Errorf("ask the forge for its merge queue's runs for pull request %d: %s",
+			number, execution.DescribeEnding(listed, nil, g.redact(firstLine(strings.TrimSpace(listed.Stderr)))))
 	}
 	if listed.OutputTruncation != "" {
 		return QueuedMergeChecks{}, fmt.Errorf("the forge's list of its merge queue's runs was cut and is not read: %s", listed.OutputTruncation)

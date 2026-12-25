@@ -236,7 +236,8 @@ health](conversation/program-managers.md#observing-the-factorys-health)) and put
 of the message: the runs in flight with no process behind them, the work held
 after a stopped run, the factory problems, each service's running copies with
 their builds, search paths, provider commands and configuration files, the
-maintenance failures no finding has carried yet, every merge queue entry with
+maintenance failures no finding has carried yet, each pass somebody asked for
+that failed, from its first failure, with the instance, when and why, every merge queue entry with
 its place, its step and the time that step began, the legitimate waits, and the
 finished runs whose checkout was kept (which ask nothing of anybody), with
 every source named and whether it was read whole. It is taken whatever the

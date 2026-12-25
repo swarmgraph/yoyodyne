@@ -239,7 +239,7 @@ func (m *Manager) MergeTree(ctx context.Context, base, head string) (string, err
 		paths, stages := unmergedFiles(merged.Stdout)
 		return "", &QueueCandidateConflict{BaseCommit: base, Head: head, Paths: paths, Lines: m.countConflictLines(ctx, m.repositoryRoot, paths, stages), Err: fmt.Errorf("merge %s onto %s conflicts", head, base)}
 	case merged.Status != execution.ProcessSucceeded:
-		return "", fmt.Errorf("merge %s onto %s in memory failed with exit code %d: %s", head, base, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+		return "", fmt.Errorf("merge %s onto %s in memory %s", head, base, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 	}
 	tree := strings.TrimRight(merged.Stdout, "\x00\n")
 	if !commitPattern.MatchString(tree) {
@@ -457,7 +457,7 @@ func (m *Manager) cutCheckout(ctx context.Context, name, commit string) (string,
 		stopped.Written, stopped.Total, _ = checkoutProgress(result.Stderr)
 		failed = stopped
 	} else {
-		failed = fmt.Errorf("%w: create candidate checkout failed with exit code %d: %s", ErrQueueCheckoutNotMade, result.ExitCode, strings.TrimSpace(result.Stderr))
+		failed = fmt.Errorf("%w: create candidate checkout %s", ErrQueueCheckoutNotMade, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	if err := m.removeCheckout(ctx, path); err != nil {
 		return "", errors.Join(failed, fmt.Errorf("remove the half-made checkout at %s: %w", path, err))
@@ -485,7 +485,7 @@ func (m *Manager) mergeHeads(ctx context.Context, path string, request QueueCand
 			return QueueCandidate{}, err
 		}
 		if merged.Status != execution.ProcessSucceeded {
-			failed := fmt.Errorf("merge %s onto %s failed with exit code %d: %s", head, base, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+			failed := fmt.Errorf("merge %s onto %s %s", head, base, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 			conflicted, _ := m.conflictedPaths(ctx, path)
 			if len(conflicted) == 0 {
 				return QueueCandidate{}, failed
@@ -503,7 +503,7 @@ func (m *Manager) mergeHeads(ctx context.Context, path string, request QueueCand
 	}
 	content := strings.TrimSpace(tree.Stdout)
 	if tree.Status != execution.ProcessSucceeded || !commitPattern.MatchString(content) {
-		return QueueCandidate{}, fmt.Errorf("read the candidate's tree failed with exit code %d: %s", tree.ExitCode, strings.TrimSpace(tree.Stderr))
+		return QueueCandidate{}, fmt.Errorf("read the candidate's tree %s", execution.DescribeEnding(tree, nil, strings.TrimSpace(tree.Stderr)))
 	}
 	return QueueCandidate{
 		Path: path, TargetBranch: request.TargetBranch, BaseCommit: base,

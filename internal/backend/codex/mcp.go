@@ -127,7 +127,7 @@ func (b Backend) withMCPServersOff(ctx context.Context, args []string, directory
 		// credentials, so it is redacted by shape before it is recorded.
 		detail := strings.TrimSpace(execution.NewRedactor().WithSecretShapes().Redact(result.Stderr))
 		if detail == "" {
-			detail = fmt.Sprintf("exit status %d", result.ExitCode)
+			detail = "it " + execution.DescribeEnding(result, nil, "")
 		}
 		return nil, fmt.Errorf("ask Codex which MCP servers a developer would start: %s", detail)
 	}

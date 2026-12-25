@@ -30,7 +30,7 @@ func (m *Manager) FirstAdded(ctx context.Context, commit, path string) (string, 
 		return "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("find the commit that added %s from %s failed with exit code %d: %s", path, commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return "", fmt.Errorf("find the commit that added %s from %s %s", path, commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	added := strings.Fields(result.Stdout)
 	if len(added) == 0 {

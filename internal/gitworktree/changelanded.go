@@ -106,7 +106,7 @@ func (m *Manager) ChangeLanded(ctx context.Context, targetBranch, head string) (
 		return landing, err
 	}
 	if subject.Status != execution.ProcessSucceeded {
-		return landing, fmt.Errorf("read the subject of %s failed with exit code %d: %s", commit, subject.ExitCode, strings.TrimSpace(subject.Stderr))
+		return landing, fmt.Errorf("read the subject of %s %s", commit, execution.DescribeEnding(subject, nil, strings.TrimSpace(subject.Stderr)))
 	}
 	landing.Subject = strings.TrimSpace(subject.Stdout)
 	landing.Number = PullRequestNamed(landing.Subject)
@@ -159,7 +159,7 @@ func (m *Manager) carriesChange(ctx context.Context, commit, head string) (chang
 	case merged.ExitCode == 1:
 		return changeCarried{}, nil
 	case merged.Status != execution.ProcessSucceeded:
-		return changeCarried{}, fmt.Errorf("merge %s into %s in memory failed with exit code %d: %s", head, commit, merged.ExitCode, strings.TrimSpace(merged.Stderr))
+		return changeCarried{}, fmt.Errorf("merge %s into %s in memory %s", head, commit, execution.DescribeEnding(merged, nil, strings.TrimSpace(merged.Stderr)))
 	}
 	lines := strings.Fields(merged.Stdout)
 	if len(lines) == 0 || !commitPattern.MatchString(lines[0]) {
@@ -182,7 +182,7 @@ func (m *Manager) earliestCarrying(ctx context.Context, tip, head string) (strin
 		return "", err
 	}
 	if listed.Status != execution.ProcessSucceeded {
-		return "", fmt.Errorf("list the history of %s failed with exit code %d: %s", tip, listed.ExitCode, strings.TrimSpace(listed.Stderr))
+		return "", fmt.Errorf("list the history of %s %s", tip, execution.DescribeEnding(listed, nil, strings.TrimSpace(listed.Stderr)))
 	}
 	line := strings.Fields(listed.Stdout)
 	if len(line) == 0 {

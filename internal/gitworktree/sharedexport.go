@@ -48,7 +48,7 @@ func (m *Manager) SharedFile(ctx context.Context, targetBranch, path string) (co
 		return nil, false, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, false, fmt.Errorf("read %s at %s failed with exit code %d: %s", path, commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, false, fmt.Errorf("read %s at %s %s", path, commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	return output.Bytes(), true, nil
 }

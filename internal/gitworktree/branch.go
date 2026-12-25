@@ -113,7 +113,7 @@ func (m *Manager) BranchChanges(ctx context.Context, request BranchRequest, limi
 		return BranchChange{}, err
 	}
 	if baseResult.Status != execution.ProcessSucceeded {
-		return BranchChange{}, fmt.Errorf("resolve base ref %s failed with exit code %d: %s", request.BaseRef, baseResult.ExitCode, strings.TrimSpace(baseResult.Stderr))
+		return BranchChange{}, fmt.Errorf("resolve base ref %s %s", request.BaseRef, execution.DescribeEnding(baseResult, nil, strings.TrimSpace(baseResult.Stderr)))
 	}
 	baseCommit := strings.TrimSpace(baseResult.Stdout)
 	if !commitPattern.MatchString(baseCommit) {
@@ -173,7 +173,7 @@ func (m *Manager) countCommits(ctx context.Context, baseCommit, headCommit strin
 		return 0, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return 0, fmt.Errorf("count accumulated commits failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return 0, fmt.Errorf("count accumulated commits %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	count, err := strconv.Atoi(strings.TrimSpace(result.Stdout))
 	if err != nil {
@@ -196,7 +196,7 @@ func (m *Manager) describeCommits(ctx context.Context, baseCommit, headCommit st
 		return nil, err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return nil, fmt.Errorf("describe accumulated commits failed with exit code %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
+		return nil, fmt.Errorf("describe accumulated commits %s", execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	var commits []Commit
 	for _, line := range strings.Split(strings.TrimSuffix(result.Stdout, "\n"), "\n") {
@@ -220,14 +220,14 @@ func (m *Manager) rangeDiff(ctx context.Context, baseCommit, headCommit string, 
 		return ChangeDiff{}, err
 	}
 	if names.Status != execution.ProcessSucceeded {
-		return ChangeDiff{}, fmt.Errorf("summarize accumulated status failed with exit code %d: %s", names.ExitCode, strings.TrimSpace(names.Stderr))
+		return ChangeDiff{}, fmt.Errorf("summarize accumulated status %s", execution.DescribeEnding(names, nil, strings.TrimSpace(names.Stderr)))
 	}
 	diffStat, err := m.run(ctx, "-C", m.repositoryRoot, "diff", "--stat", "--no-ext-diff", baseCommit, headCommit, "--")
 	if err != nil {
 		return ChangeDiff{}, err
 	}
 	if diffStat.Status != execution.ProcessSucceeded {
-		return ChangeDiff{}, fmt.Errorf("summarize accumulated diff failed with exit code %d: %s", diffStat.ExitCode, strings.TrimSpace(diffStat.Stderr))
+		return ChangeDiff{}, fmt.Errorf("summarize accumulated diff %s", execution.DescribeEnding(diffStat, nil, strings.TrimSpace(diffStat.Stderr)))
 	}
 	sections, err := m.trackedSections(ctx, m.repositoryRoot, baseCommit, headCommit)
 	if err != nil {
@@ -360,7 +360,7 @@ func (m *Manager) blobEntry(ctx context.Context, commit, path string) (int64, st
 		return 0, "", err
 	}
 	if result.Status != execution.ProcessSucceeded {
-		return 0, "", fmt.Errorf("measure %s at %s failed with exit code %d: %s", path, commit, result.ExitCode, strings.TrimSpace(result.Stderr))
+		return 0, "", fmt.Errorf("measure %s at %s %s", path, commit, execution.DescribeEnding(result, nil, strings.TrimSpace(result.Stderr)))
 	}
 	entry, _, _ := strings.Cut(result.Stdout, "\x00")
 	if entry == "" {

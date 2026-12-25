@@ -133,7 +133,7 @@ func TestAMoveOntoTheTargetThatFailsSaysHowItsGitStepEnded(t *testing.T) {
 		if err == nil {
 			t.Fatal("ReplayForRepair() cut off succeeded")
 		}
-		for _, want := range []string{"exit code -1", "writing nothing to its error output", "cut off before it finished: the watch session restarted into a new build"} {
+		for _, want := range []string{"was cancelled by the watch session restarted into a new build", "printed nothing"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Fatalf("ReplayForRepair() error = %v, want it to say %q", err, want)
 			}
@@ -147,7 +147,7 @@ func TestAMoveOntoTheTargetThatFailsSaysHowItsGitStepEnded(t *testing.T) {
 		runner.result = execution.ProcessResult{Status: execution.ProcessTimedOut, ExitCode: -1}
 		runner.before = func() {}
 		_, err := manager.ReplayForRepair(context.Background(), worktree, "")
-		if err == nil || !strings.Contains(err.Error(), "the harness ended it because it was still running at its time limit of") {
+		if err == nil || !strings.Contains(err.Error(), "timed out after its limit of") {
 			t.Fatalf("ReplayForRepair() error = %v, want the time limit named", err)
 		}
 	})

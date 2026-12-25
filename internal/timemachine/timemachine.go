@@ -206,7 +206,7 @@ func (t Tool) run(ctx context.Context, args ...string) (string, error) {
 			said = firstLine(strings.TrimSpace(result.Stdout))
 		}
 		if said == "" {
-			said = fmt.Sprintf("it ended %s with exit code %d", result.Status, result.ExitCode)
+			said = "it " + execution.DescribeEnding(result, nil, "")
 		}
 		return "", fmt.Errorf("tmutil %s refused: %s", args[0], said)
 	}
