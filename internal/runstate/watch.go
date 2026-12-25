@@ -683,12 +683,17 @@ type WatchDrain struct {
 	// stopped. It is on the drain so a reader of the idle line it was said on
 	// knows the seat was left on purpose rather than for want of work.
 	PullSkipped bool `json:"pull_skipped,omitempty"`
-	// PausedSince is the first moment the session held anything back for the
-	// move: a pull into a free seat it declined, a recurring pass or merge queue
-	// pass it did not start, or a run it stopped. From then until the session
-	// that comes back writes its first line is the time the move cost, which is
-	// what BuildMoves reads. Zero is a drain that has held nothing back yet.
+	// PausedSince is when the hold that leads to the restart began: a pull
+	// into a free seat it declined, a recurring pass or merge queue pass it did
+	// not start, or a run it stopped. A later pull that fills a free seat or
+	// finds every seat taken ends a hold begun by a declined start or a pass,
+	// and the next hold is dated afresh; a run stopped for the move stays held
+	// until the session that comes back continues it, so nothing ends that
+	// hold. From then until the session that comes back writes its first line
+	// is the time the move cost, which is what BuildMoves reads. Zero is a
+	// drain that has held nothing back yet. PausedBy is what began that hold.
 	PausedSince time.Time `json:"paused_since,omitzero"`
+	PausedBy    DrainHold `json:"paused_by,omitempty"`
 	// KeptGoing is how many of the runs the session hosts it left working past
 	// the bound, rather than stopping them, because a check it is waiting for
 	// was still running: stopped then, each would only have sat idle until the
@@ -748,6 +753,38 @@ func (w WatchCheckWait) validate() error {
 		problems = append(problems, errors.New("a wait on a running check names no moment it ends"))
 	}
 	return errors.Join(problems...)
+}
+
+// DrainHold is what began a move's hold on work: what the session winding down
+// for the move held back first.
+type DrainHold string
+
+const (
+	// DrainHoldDeclinedStart is a pull that declined to start ready work into a
+	// free seat.
+	DrainHoldDeclinedStart DrainHold = "declined-start"
+	// DrainHoldPassNotStarted is a recurring pass or a merge queue pass that was
+	// due and not started.
+	DrainHoldPassNotStarted DrainHold = "pass-not-started"
+	// DrainHoldRunStopped is a run stopped for the move, held until the session
+	// on the new build continues it.
+	DrainHoldRunStopped DrainHold = "run-stopped"
+)
+
+// Says is the hold's beginning in plain words, as a move's line names it. A
+// hold recorded before sessions said what began it says so.
+func (h DrainHold) Says() string {
+	switch h {
+	case DrainHoldDeclinedStart:
+		return "a start into a free seat was declined"
+	case DrainHoldPassNotStarted:
+		return "a recurring pass or merge queue pass that was due was not started"
+	case DrainHoldRunStopped:
+		return "a run was stopped for the restart"
+	case "":
+		return "the record does not say what began the hold"
+	}
+	return fmt.Sprintf("the record names %q, which this build does not know, as what began the hold", string(h))
 }
 
 // Bound is how long the session waits before it restarts anyway.

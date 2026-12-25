@@ -2190,7 +2190,7 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 			return false
 		}
 		if running == 0 {
-			drain.paused(s.now())
+			drain.paused(s.now(), runstate.DrainHoldPassNotStarted)
 			return true
 		}
 		boundIn, declined := drain.declinesPasses(pullPoll, s.now())
@@ -2890,7 +2890,7 @@ pulling:
 				publications.close()
 			}
 			if running == 0 && drain.expired(s.now()) && publications.active() == 0 {
-				drain.paused(s.now())
+				drain.paused(s.now(), runstate.DrainHoldPassNotStarted)
 				stopPassesForRestart(&schedule, firings, RedeployDrain{At: s.now(), Bound: drain.limit, Since: drain.since, SessionID: s.SessionID})
 				// A merge queue pass in its candidate's checks is let finish them
 				// rather than having every check in the stage run again on the new
@@ -3079,7 +3079,7 @@ pulling:
 			// queue with work and no pass going that it turns away is work held
 			// back for the move like any other.
 			if s.startQueuePasses(&schedule, pull.MergeQueues, queuePasses) {
-				drain.paused(s.now())
+				drain.paused(s.now(), runstate.DrainHoldPassNotStarted)
 			}
 		}
 		// The intake queries are run here for the same reason: a query run
@@ -4236,6 +4236,10 @@ pulling:
 					continue
 				}
 			}
+			// A pull that finds every seat taken holds nothing back for a move, as
+			// one that fills a free seat does not, so it ends a hold a declined
+			// start or a pass not started began (redeployDrain.pulling).
+			drain.pulling()
 			// Every slot is counted as taken, which is an empty slot only where one
 			// is counted for a start of this session that has no run on record.
 			counted := countedAccount(withoutItems(occupied, uncounted), uncounted, mine, schedule.Started, s.now())
@@ -4306,7 +4310,7 @@ pulling:
 			drain.pulling()
 		}
 		if remaining := boundIn; declined {
-			drain.paused(s.now())
+			drain.paused(s.now(), runstate.DrainHoldDeclinedStart)
 			pullSlots.say(pullSlots.ruleAccount("the session is restarting onto a newly deployed build, so it starts nothing new into a free slot and the session that comes back fills it"))
 			schedule.Drain.Skipped++
 			skipped := drain.record(running)
@@ -4655,6 +4659,11 @@ pulling:
 		// asking each entry whether it may start both read the harness, and the
 		// bound can run out while they do.
 		stoppedForMove := false
+		// declinedReady is the walk having stopped for the move at a free seat
+		// with work it could have started there: an entry of the queue not yet
+		// asked, or a decision the order held back. Only that holds work back for
+		// the move; a seat whose walk had found nothing to start holds nothing.
+		declinedReady := false
 		fill := func(slot developerslot.Slot, labelled bool) (walk, error) {
 			var past []walkedPast
 			for _, entry := range queue.Entries {
@@ -4662,7 +4671,7 @@ pulling:
 					continue
 				}
 				if drainDeclinesNow() {
-					stoppedForMove = true
+					stoppedForMove, declinedReady = true, true
 					return walkStopped, nil
 				}
 				preferred := slot.Prefers(read.items[entry.ID].Labels)
@@ -4737,6 +4746,7 @@ pulling:
 			if !labelled {
 				if drainDeclinesNow() {
 					stoppedForMove = true
+					declinedReady = declinedReady || len(pendingCarryOuts) > 0
 					return walkStopped, nil
 				}
 				if _, fired := firePending(0, true); fired {
@@ -4791,7 +4801,9 @@ pulling:
 				schedule.waitCarryOut(pending.task, drain.stepDownSays())
 			}
 			pendingCarryOuts = nil
-			drain.paused(s.now())
+			if declinedReady {
+				drain.paused(s.now(), runstate.DrainHoldDeclinedStart)
+			}
 			if started == 0 && firedInWalk == 0 && !carrying && startedDocuments == 0 {
 				pullSlots.say(pullSlots.ruleAccount("the session is restarting onto a newly deployed build, so it starts nothing new into a free slot and the session that comes back fills it"))
 				schedule.Drain.Skipped++
@@ -8355,11 +8367,14 @@ type redeployDrain struct {
 	checkWaits []runstate.WatchCheckWait
 	publishing int
 	// keptGoing is how many hosted runs the last look past the bound left
-	// working because a check it waits for was still running (stopHosted), and
-	// pausedSince the first moment the session held anything back for the move
-	// (paused).
-	keptGoing   int
-	pausedSince time.Time
+	// working because a check it waits for was still running (stopHosted).
+	// pausedSince and pausedBy are when the hold a later pull can end began and
+	// what began it, and stoppedSince the first run the session stopped for the
+	// move, which no pull ends (paused, pulling).
+	keptGoing    int
+	pausedSince  time.Time
+	pausedBy     runstate.DrainHold
+	stoppedSince time.Time
 	// unstoppable is how many promotions and document landings the last look
 	// past the bound left the restart waiting on, which nothing the session can
 	// stop shortens; developing is how many runs at their developer attempt
@@ -8445,23 +8460,51 @@ func (d redeployDrain) checksCeiling() time.Time {
 // reached marks the bound as having run out, however that was found.
 func (d *redeployDrain) reached() { d.boundReached = true }
 
-// paused marks the moment the restart began holding work back for the move:
-// a pull into a free seat it declined, a recurring pass or merge queue pass it
-// did not start, or a run it stopped. What the move held is reckoned from it
-// (runstate.BuildMoves), so later moments of the same hold leave it as it is.
-func (d *redeployDrain) paused(now time.Time) {
-	if d.active && d.pausedSince.IsZero() {
-		d.pausedSince = now
+// paused marks the moment the restart began holding work back for the move,
+// and what held it: a start into a free seat it declined, a recurring pass or
+// merge queue pass that was due and that it did not start, or a run it
+// stopped. What the move held is reckoned from it (runstate.BuildMoves), so
+// later moments of the same hold leave it as it is. A run stopped for the move
+// is held until the session on the new build continues it, so its moment is
+// kept apart, where no pull ends it.
+func (d *redeployDrain) paused(now time.Time, by runstate.DrainHold) {
+	if !d.active {
+		return
+	}
+	if by == runstate.DrainHoldRunStopped {
+		if d.stoppedSince.IsZero() {
+			d.stoppedSince = now
+		}
+		return
+	}
+	if d.pausedSince.IsZero() {
+		d.pausedSince, d.pausedBy = now, by
 	}
 }
 
-// pulling is the session going on pulling into a free seat while it drains,
-// which ends any hold paused marked: starts are not held, so the move is not
-// holding work back, and the hold that leads to the restart is counted from
-// when it begins again rather than from a hold that ended. A seat left empty a
-// poll before the bound and then filled again while the move waits for a
-// merge queue check is the case this keeps out of the count.
-func (d *redeployDrain) pulling() { d.pausedSince = time.Time{} }
+// pulling is a pull while the session drains that fills a free seat, or that
+// finds every seat taken, which ends a hold begun by a declined start or a
+// pass not started: nothing waits on a free seat, so the move is not holding
+// that work back, and the hold that leads to the restart is counted from when
+// it begins again rather than from a hold that ended. A busy factory whose
+// pulls find every seat taken all the time it winds down is the case this
+// keeps to its restart; a seat left empty a poll before the bound and then
+// filled again while the move waits for a merge queue check is another. A run
+// already stopped for the move stays held (paused).
+func (d *redeployDrain) pulling() { d.pausedSince, d.pausedBy = time.Time{}, "" }
+
+// held is when the hold that leads to the restart began and what began it:
+// the earlier of the hold a pull can end and the first run stopped for the
+// move. Zero is a drain that holds nothing back.
+func (d redeployDrain) held() (time.Time, runstate.DrainHold) {
+	switch {
+	case d.stoppedSince.IsZero():
+		return d.pausedSince, d.pausedBy
+	case d.pausedSince.IsZero() || d.stoppedSince.Before(d.pausedSince):
+		return d.stoppedSince, runstate.DrainHoldRunStopped
+	}
+	return d.pausedSince, d.pausedBy
+}
 
 // waitingOnQueue reports the restart, past the bound, waiting for a merge
 // queue candidate's check to finish. The restart cannot come before that
@@ -8651,7 +8694,7 @@ func (d redeployDrain) record(hosting int) *runstate.WatchDrain {
 		recorded.Unready = d.unready
 		recorded.Stopping = d.stopping
 	}
-	recorded.PausedSince = d.pausedSince
+	recorded.PausedSince, recorded.PausedBy = d.held()
 	return recorded
 }
 
@@ -8915,7 +8958,7 @@ func (s Scheduler) stopHosted(schedule *Schedule, drain *redeployDrain, hosted m
 		stopping = nil
 	}
 	for _, run := range stopping {
-		drain.paused(now)
+		drain.paused(now, runstate.DrainHoldRunStopped)
 		run.cancel(stop)
 		delete(hosted, run.index)
 		schedule.Drain.Stopped = append(schedule.Drain.Stopped, run.id)
@@ -8984,7 +9027,7 @@ func (s Scheduler) stopUnworked(schedule *Schedule, drain *redeployDrain, hosted
 		if began.IsZero() || now.Sub(began) < countedGrace {
 			continue
 		}
-		drain.paused(now)
+		drain.paused(now, runstate.DrainHoldRunStopped)
 		cancel(stop)
 		delete(hosted, index)
 		unworked = append(unworked, id)
