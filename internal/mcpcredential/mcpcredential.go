@@ -30,7 +30,9 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
 // KeychainAccount is the keychain account every credential is stored under,
@@ -38,7 +40,9 @@ import (
 const KeychainAccount = "yoyo"
 
 // DirectoryName is the directory under the product's state directory that
-// holds every server's credential file and every local server's own folder.
+// holds every server's credential file. Earlier builds kept every local
+// server's own folder there too; it is now under the services folder
+// (ServerDirectoryWithin).
 const DirectoryName = "mcp"
 
 // KeychainItem names one server's credential in the macOS keychain. It carries
@@ -60,16 +64,113 @@ func File(stateRoot string, productID domain.ProductID, server string) string {
 	return filepath.Join(Directory(stateRoot, productID), server+".token")
 }
 
+// serverFoldersPrefix names the folder under the harness's services folder that
+// holds every local server's own folder for one product, with the product after
+// it, so two harnesses on one machine keep their servers' logins apart.
+const serverFoldersPrefix = "mcp-"
+
+// ServerFoldersWithin is the folder under the services folder holding the
+// product's local servers' own folders, relative to the state root.
+func ServerFoldersWithin(productID domain.ProductID) string {
+	return filepath.ToSlash(filepath.Join(execution.ServicesDirectoryName, serverFoldersPrefix+string(productID)))
+}
+
 // ServerDirectoryWithin is a local server's own folder, relative to the state
-// root: its working directory and its home, so its login files are kept there
-// and nowhere an agent can read them.
-func ServerDirectoryWithin(stateRoot string, productID domain.ProductID, server string) string {
-	return filepath.ToSlash(filepath.Join(filepath.FromSlash(home.ProductDirectoryWithin(stateRoot, string(productID))), DirectoryName, server))
+// root: its working directory and its home, where its login writes the secrets
+// it signs in with. It is under the harness's services folder, which every
+// session the harness starts is refused, so no agent can read those secrets
+// (docs/decisions/developer-runs-and-local-services.md, point 1).
+func ServerDirectoryWithin(productID domain.ProductID, server string) string {
+	return filepath.ToSlash(filepath.Join(filepath.FromSlash(ServerFoldersWithin(productID)), server))
 }
 
 // ServerDirectory is that folder as an absolute path.
 func ServerDirectory(stateRoot string, productID domain.ProductID, server string) string {
+	return filepath.Join(filepath.Clean(stateRoot), filepath.FromSlash(ServerDirectoryWithin(productID, server)))
+}
+
+// LegacyServerDirectoryWithin is where earlier builds kept a local server's own
+// folder, relative to the state root: `mcp/<server>/` in the product's state
+// directory, which every session the harness starts can read.
+func LegacyServerDirectoryWithin(stateRoot string, productID domain.ProductID, server string) string {
+	return filepath.ToSlash(filepath.Join(filepath.FromSlash(home.ProductDirectoryWithin(stateRoot, string(productID))), DirectoryName, server))
+}
+
+// LegacyServerDirectory is that earlier folder as an absolute path.
+func LegacyServerDirectory(stateRoot string, productID domain.ProductID, server string) string {
 	return filepath.Join(Directory(stateRoot, productID), server)
+}
+
+// PrepareServerDirectory makes a local server's own folder under the services
+// folder, readable by its owner alone, and returns where it is. It is what both
+// the login and every start of the server call, so the folder a login writes to
+// is the one the server is started in.
+//
+// A folder an earlier build left at the old place is moved into the services
+// folder first, so a server logged in before keeps its login and nothing is
+// left where every session can read it. Where the services folder already holds
+// one, that is the one used, and the old one is removed. Something at the old
+// place that is a link or not a folder is refused and left as it is, because
+// moving it would move the link rather than what it names.
+func PrepareServerDirectory(stateRoot string, productID domain.ProductID, server string) (string, error) {
+	if err := domain.ValidateIdentifier("mcp server name", server); err != nil {
+		return "", err
+	}
+	if _, err := execution.PrepareServicesDirectory(stateRoot); err != nil {
+		return "", err
+	}
+	root, err := repowrite.NewRoot(stateRoot)
+	if err != nil {
+		return "", fmt.Errorf("the state directory %s: %w", stateRoot, err)
+	}
+	folders := ServerFoldersWithin(productID)
+	if _, err := root.MakeDirectory(folders, 0o700); err != nil {
+		return "", fmt.Errorf("the folder for the product's MCP servers could not be made: %w", err)
+	}
+	if err := ownerOnlyFolder(filepath.Join(root.Path(), filepath.FromSlash(folders))); err != nil {
+		return "", err
+	}
+	within := ServerDirectoryWithin(productID, server)
+	target := filepath.Join(root.Path(), filepath.FromSlash(within))
+	legacyWithin := LegacyServerDirectoryWithin(stateRoot, productID, server)
+	legacy := filepath.Join(root.Path(), filepath.FromSlash(legacyWithin))
+	if info, err := os.Lstat(legacy); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return "", fmt.Errorf("%s, where an earlier build kept the folder of mcp server %q, is not a folder, so it is not moved into %s; remove it by hand", legacy, server, target)
+		}
+		if _, err := os.Lstat(target); errors.Is(err, fs.ErrNotExist) {
+			if _, err := root.RenameDirectory(legacyWithin, within); err != nil {
+				return "", fmt.Errorf("move the folder of mcp server %q into the services folder: %w", server, err)
+			}
+		} else if err != nil {
+			return "", fmt.Errorf("look at %s: %w", target, err)
+		} else if _, err := root.RemoveDirectory(legacyWithin); err != nil {
+			return "", fmt.Errorf("remove %s, the earlier folder of mcp server %q, which %s replaces: %w", legacy, server, target, err)
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("look at %s: %w", legacy, err)
+	}
+	made, err := root.MakeDirectory(within, 0o700)
+	if err != nil {
+		return "", fmt.Errorf("the folder for mcp server %q could not be made: %w", server, err)
+	}
+	if err := ownerOnlyFolder(made); err != nil {
+		return "", err
+	}
+	return made, nil
+}
+
+// ownerOnlyFolder refuses a folder that is a link, is not a folder, or that
+// anybody but its owner may open.
+func ownerOnlyFolder(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("look at %s: %w", path, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
+		return fmt.Errorf("%s is not a folder only its owner can open (it is %s); chmod 700 %s makes it one", path, info.Mode(), shellQuote(path))
+	}
+	return nil
 }
 
 // KeychainStoreCommand stores one server's credential in the keychain. `-w`

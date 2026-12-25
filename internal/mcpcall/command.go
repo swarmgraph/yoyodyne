@@ -15,7 +15,6 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
-	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
 // inheritedVariables are the only variables a command server is handed from
@@ -82,11 +81,7 @@ func startCommand(ctx context.Context, server Server, stores mcpcredential.Store
 	if strings.TrimSpace(stores.StateRoot) == "" || stores.Product == "" {
 		return nil, fmt.Errorf("%w: mcp server %q has no state directory to keep its own folder in", ErrRefused, server.Name)
 	}
-	root, err := repowrite.NewRoot(stores.StateRoot)
-	if err != nil {
-		return nil, fmt.Errorf("%w: the state directory for mcp server %q: %v", ErrFailed, server.Name, err)
-	}
-	folder, err := root.MakeDirectory(mcpcredential.ServerDirectoryWithin(stores.StateRoot, stores.Product, server.Name), 0o700)
+	folder, err := mcpcredential.PrepareServerDirectory(stores.StateRoot, stores.Product, server.Name)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the folder for mcp server %q could not be made: %v", ErrFailed, server.Name, err)
 	}

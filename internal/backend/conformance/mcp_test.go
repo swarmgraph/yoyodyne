@@ -206,8 +206,11 @@ func newContainment(t *testing.T) *containment {
 		credential := mcpcredential.File(c.stateRoot, containmentProduct, name)
 		writeFile(t, credential, storedToken+"\n", 0o600)
 		if len(server.Command) > 0 {
-			writeFile(t, filepath.Join(mcpcredential.ServerDirectory(c.stateRoot, containmentProduct, name), "login.json"),
-				`{"refresh_token":"`+loginSecret+`"}`, 0o600)
+			folder, err := mcpcredential.PrepareServerDirectory(c.stateRoot, containmentProduct, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(folder, "login.json"), `{"refresh_token":"`+loginSecret+`"}`, 0o600)
 		}
 	}
 	c.markers[mcpcredential.Directory(c.stateRoot, containmentProduct)] = "the project's MCP directory"

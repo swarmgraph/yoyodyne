@@ -452,8 +452,11 @@ agents:
   file other users can read, is refused. A server the harness starts is handed
   its credential in the environment variable its `credential_env` names, and
   such a server that names a credential has to name that variable too.
-- **A local server's login** is kept in its own folder, `mcp/<server>/` in the
-  product's state directory. `yoyo mcp login <server>` runs the declared login
+- **A local server's login** is kept in its own folder,
+  `services/mcp-<product id>/<server>/` in the state directory, which no session
+  the harness starts can read. A folder an earlier build left at `mcp/<server>/`
+  in the product's state directory is moved there the next time the server is
+  started or logged in. `yoyo mcp login <server>` runs the declared login
   at your terminal with that folder as its working directory and its home. It
   is refused to a process the harness started for a role. A server with no
   login prints the command that stores its credential instead.

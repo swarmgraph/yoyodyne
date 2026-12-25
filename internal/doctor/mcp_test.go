@@ -127,3 +127,19 @@ func TestAProjectWithNoReviewThreadsSectionIsToldNothingAboutIt(t *testing.T) {
 		t.Fatal("a project with no review_threads section was reported one")
 	}
 }
+
+// A server logged in by an earlier build, whose folder is still at the old
+// place, is reported as logged in, saying its login is moved into the services
+// folder the next time it is started.
+func TestAnMCPLoginStillAtTheOldPlaceIsReportedAsLoggedIn(t *testing.T) {
+	t.Parallel()
+	world := newWorld(t)
+	world.configuration = mcpConfig
+	if err := os.MkdirAll(mcpcredential.LegacyServerDirectory(world.stateRoot, "yoyodyne", "mail"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	finding, _ := findingFor(world.diagnose(), "mcp:mail")
+	if finding.Status != StatusOK || !strings.Contains(finding.Summary, "moved into the services folder") {
+		t.Fatalf("mcp:mail = %s %q, want it reported as logged in and to be moved", finding.Status, finding.Summary)
+	}
+}

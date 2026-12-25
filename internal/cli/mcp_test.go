@@ -76,7 +76,9 @@ func TestMCPLoginIsRefusedToAnAgentsShell(t *testing.T) {
 }
 
 // At the operator's terminal it runs the declared login in the server's own
-// folder under the state directory, with that folder as its home.
+// folder under the harness's services folder, with that folder as its home. A
+// folder an earlier build left in the product's state directory is moved there
+// first, with the login it holds, and nothing is left where it was.
 func TestMCPLoginRunsTheDeclaredLoginInTheServersOwnFolder(t *testing.T) {
 	stateRoot := t.TempDir()
 	t.Setenv("YOYODYNE_STATE_HOME", stateRoot)
@@ -84,6 +86,13 @@ func TestMCPLoginRunsTheDeclaredLoginInTheServersOwnFolder(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "/somewhere/else")
 	recorded := stubMCPLogin(t)
 	configPath := writeConfig(t, mcpCLIConfig)
+	legacy := mcpcredential.LegacyServerDirectory(stateRoot, "yoyodyne", "mail")
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "login.json"), []byte("earlier-login"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	stdout, stderr, code := runCLI(t, "mcp", "login", "mail", "--config", configPath)
 	if code != 0 {
@@ -107,6 +116,15 @@ func TestMCPLoginRunsTheDeclaredLoginInTheServersOwnFolder(t *testing.T) {
 	info, err := os.Stat(want)
 	if err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
 		t.Fatalf("the server's folder = %v, %v; want a directory only its owner reads", info, err)
+	}
+	if !strings.HasPrefix(want, filepath.Join(resolvedRoot, execution.ServicesDirectoryName)+string(filepath.Separator)) {
+		t.Fatalf("the server's folder %s is not under the services folder", want)
+	}
+	if data, err := os.ReadFile(filepath.Join(want, "login.json")); err != nil || string(data) != "earlier-login" {
+		t.Fatalf("the earlier login = %q, %v; want it moved into the server's folder", data, err)
+	}
+	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("something is left at %s: %v", legacy, err)
 	}
 	homes := 0
 	for _, entry := range login.environment {

@@ -13,9 +13,9 @@
 // it, runs the calls it is given, and ends it before returning, so nothing is
 // left running to supervise or move onto a new build. A command server runs in
 // a process group of its own, with an environment built from a list rather than
-// inherited, and with its own folder under the state directory as both its
-// working directory and its home — mcpcredential.ServerDirectoryWithin, the
-// folder its login was kept in — and the group is ended afterwards however
+// inherited, and with its own folder under the harness's services folder as
+// both its working directory and its home — mcpcredential.PrepareServerDirectory,
+// the folder its login was kept in — and the group is ended afterwards however
 // the batch ended. A remote server's redirects are decided by
 // mcpcredential.CheckRedirect, so a credential never leaves its host.
 //

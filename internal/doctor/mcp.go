@@ -93,6 +93,16 @@ func (d *diagnosis) checkMCPServer(ctx context.Context, resolved config.Resolved
 	}
 	if len(declared.Login) > 0 {
 		directory := mcpcredential.ServerDirectory(stateRoot, productID, name)
+		if info, err := os.Lstat(mcpcredential.LegacyServerDirectory(stateRoot, productID, name)); err == nil && info.IsDir() {
+			if _, err := os.Lstat(directory); err != nil {
+				return Finding{
+					Check:   check,
+					Status:  StatusOK,
+					Summary: fmt.Sprintf("MCP server %s has been logged in on this machine; its login is moved into the services folder the next time it is started", name),
+					Detail:  mcpcredential.LegacyServerDirectory(stateRoot, productID, name),
+				}
+			}
+		}
 		if info, err := os.Lstat(directory); err != nil || !info.IsDir() {
 			return Finding{
 				Check:   check,

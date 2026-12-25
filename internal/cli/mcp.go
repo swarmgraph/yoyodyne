@@ -16,7 +16,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcall"
 	"github.com/mason-bryant/yoyodyne/internal/mcpcredential"
-	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
 // runMCP is `yoyo mcp`: logging a declared MCP server in on this machine, and
@@ -51,9 +50,9 @@ var mcpLoginRunner = func(ctx context.Context, directory string, environment, co
 }
 
 // loginMCPServer runs one server's declared login at the operator's terminal,
-// in the server's own folder under the state directory, which is its working
-// directory and its home: the login's files land there, where the server will
-// find them and no agent can read them. It is a person's act, so a process the
+// in the server's own folder under the harness's services folder, which is its
+// working directory and its home: the login's files land there, where the
+// server will find them and no session the harness starts can read them. It is a person's act, so a process the
 // harness launched for a role is refused it before anything else is read.
 func loginMCPServer(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("mcp login", flag.ContinueOnError)
@@ -100,12 +99,7 @@ func loginMCPServer(ctx context.Context, args []string, stdin io.Reader, stdout,
 		return 1
 	}
 
-	root, err := repowrite.NewRoot(stateRoot)
-	if err != nil {
-		fmt.Fprintf(stderr, "the state directory %s could not be opened: %v\n", stateRoot, err)
-		return 1
-	}
-	directory, err := root.MakeDirectory(mcpcredential.ServerDirectoryWithin(stateRoot, productID, server), 0o700)
+	directory, err := mcpcredential.PrepareServerDirectory(stateRoot, productID, server)
 	if err != nil {
 		fmt.Fprintf(stderr, "the folder for MCP server %q could not be made: %v\n", server, err)
 		return 1
@@ -176,11 +170,12 @@ Commands:
 yoyo mcp login <server> [--config <path>]
 
   Runs the login command the server's entry in the configuration declares, at
-  your terminal, with the server's own folder under the state directory as its
-  working directory and its home, so the files it writes stay where the server
-  finds them and no agent can read them. It is refused to a process the
-  harness started for a role. A server whose credential is stored by hand
-  declares no login, and this prints the command that stores it instead.
+  your terminal, with the server's own folder under the harness's services
+  folder as its working directory and its home, so the files it writes stay
+  where the server finds them and no agent can read them. It is refused to a
+  process the harness started for a role. A server whose credential is stored
+  by hand declares no login, and this prints the command that stores it
+  instead.
 
 yoyo mcp calls [--since <duration>] [--tool <server.tool>] [--unknown]
                [--entry <id>] [--json] [--config <path>]
