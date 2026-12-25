@@ -757,8 +757,11 @@ type HeavyCheckGrant struct {
 	registered bool
 	finished   bool
 	read       func() HeavyCheckReading
-	outcome    HeavyCheckOutcome
-	budget     time.Duration
+	// stop is the context Acquire was given, the run's own, which ends
+	// Register's wait for the record's lock.
+	stop    context.Context
+	outcome HeavyCheckOutcome
+	budget  time.Duration
 	// MeasureProblem is why this launch's measurement could not be written,
 	// where it could not after every try, in words a person reads: the run
 	// reports it in its own record. The check ran, and its place is given
@@ -897,7 +900,7 @@ func (s *HeavyCheckStore) Acquire(ctx context.Context, ask HeavyCheckAsk, waitin
 				return nil, err
 			}
 			session.close()
-			return &HeavyCheckGrant{store: s, Permit: granted, hold: hold, Waited: granted.Waited(now), read: ask.Read}, nil
+			return &HeavyCheckGrant{store: s, Permit: granted, hold: hold, Waited: granted.Waited(now), read: ask.Read, stop: ctx}, nil
 		}
 		waitingOn := permit
 		reported := *waitingOn
@@ -992,18 +995,22 @@ func (s *HeavyCheckStore) held(root *repowrite.PinnedRoot, permit HeavyCheckPerm
 // and before it does any work. A failure leaves the gate shut, so a check that
 // could not be written down never ran.
 //
-// It waits for the record's lock for as long as the lock takes, with no time
-// limit, and so does Finish. A limit here turned a busy machine into a check
-// that failed to start, which spent a repair attempt on work that never ran.
-// Whoever holds the lock reads and writes one small record and lets go, and a
-// holder that dies lets go with it, because the kernel drops a dead process's
-// locks, so the wait ends once the machine gets round to it.
+// It waits for the record's lock with no time limit (lockWithoutLimit), and so
+// does Finish. A limit here turned a busy machine into a check that failed to
+// start, which spent a repair attempt on work that never ran. The wait ends
+// when the context Acquire was given ends, so a run that is stopped stops
+// waiting; the check then never ran. Finish waits whatever that context says,
+// because the place it gives back is owed even by a run that was stopped.
 func (g *HeavyCheckGrant) Register(process execution.StartedProcess) error {
 	var reading HeavyCheckReading
 	if g.read != nil {
 		reading = g.read()
 	}
-	session, err := g.store.open(context.Background())
+	stop := g.stop
+	if stop == nil {
+		stop = context.Background()
+	}
+	session, err := g.store.open(stop)
 	if err != nil {
 		return err
 	}
@@ -1046,7 +1053,8 @@ func (g *HeavyCheckGrant) Finish(result string) (HeavyCheckPermit, error) {
 	// unlocked: the lock belongs to the open file the check's processes share
 	// with this copy, so unlocking it would let go of theirs too.
 	_ = g.hold.Close()
-	// The record's lock is waited for without a time limit, as Register says.
+	// The record's lock is waited for without a time limit, and whether or not
+	// the run was stopped, as Register says.
 	ctx := context.Background()
 	wait := g.store.cleanupWait
 	if wait <= 0 {

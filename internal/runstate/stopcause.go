@@ -55,7 +55,6 @@ const DefaultStopCauseRecurrence = 3
 const (
 	stopCauseFile             = "stop-causes.jsonl"
 	maxEncodedStopCauseBytes  = 16 << 10
-	stopCauseLockWait         = 30 * time.Second
 	MaxStopCauseTextBytes     = 1 << 10
 	unrecordedStep            = Phase("unrecorded")
 	maxStopCauseRunsDescribed = 10
@@ -1050,12 +1049,10 @@ func (s *StopCauseStore) lock(ctx context.Context, agent string) (func(), error)
 	if err != nil {
 		return nil, fmt.Errorf("open the stop cause lock of %s: %w", agent, err)
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(ctx, stopCauseLockWait)
-	defer cancel()
-	if err := lockStateFile(ctx, file); err != nil {
+	// A pass whose count the record could not take counts nothing that turn, so
+	// the lock is waited for until the pass's own context ends and for no limit
+	// of its own (lockWithoutLimit).
+	if err := lockWithoutLimit(ctx, file); err != nil {
 		file.Close()
 		return nil, fmt.Errorf("lock the stop causes of %s: %w", agent, err)
 	}
