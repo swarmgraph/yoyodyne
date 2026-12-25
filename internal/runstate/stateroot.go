@@ -248,13 +248,18 @@ func (e *SplitRootError) Error() string {
 // AgreeRoot records the root this process resolved in the checkout's marker,
 // or refuses with a SplitRootError where the marker already names a different
 // one. It is called by every process that opens the state root for a product,
-// before it opens anything under it. A checkout that is not a Git repository
+// before it opens anything under it, and so it is also where a process that
+// finds a move of the home not finished refuses to start, recording nothing
+// (refuseDuringHomeMove). A checkout that is not a Git repository
 // has nowhere to keep the marker and is let through.
 //
 // The marker is created rather than replaced, so of two processes starting at
 // once on two roots exactly one records its root and the other reads it back
 // and refuses. The one that created it then writes who it is beside it.
 func AgreeRoot(checkout string, resolved ResolvedRoot) error {
+	if err := refuseDuringHomeMove(resolved.Path); err != nil {
+		return err
+	}
 	marker, gitDirectory, err := RootMarkerPath(checkout)
 	if err != nil || marker == "" {
 		return err

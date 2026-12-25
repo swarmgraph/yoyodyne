@@ -195,6 +195,47 @@ func joinNamed(named []string) string {
 // repeat as the moves: a second migration rewrites only what the first did not.
 // It returns each rewrite as a move of the recorded path.
 func RewriteMigratedWorktrees(from, to string, products []string, now time.Time, by string) ([]home.Moved, []home.LeftBehind, error) {
+	return rewriteMigratedRuns(from, to, products, func(state *State) (string, bool) {
+		moved, ok := home.MigratedWorktreePath(from, to, string(state.ProductID), state.WorktreePath)
+		if !ok {
+			return "", false
+		}
+		if _, err := os.Lstat(moved); err != nil {
+			return "", false
+		}
+		// The path is recorded resolved, as the worktree manager records the
+		// paths it cuts and compares them: a home reached through a symlink
+		// would otherwise name a worktree its own manager calls another.
+		if resolved, err := filepath.EvalSymlinks(moved); err == nil {
+			moved = resolved
+		}
+		state.HomeMigration = &HomeMigration{At: now.UTC(), FromWorktreePath: state.WorktreePath, By: by}
+		return moved, true
+	})
+}
+
+// UndoMigratedWorktrees takes RewriteMigratedWorktrees back for a move of the
+// home that gave up: every run record of the products under to whose
+// HomeMigration a move started at startedAt wrote has WorktreePath restored to
+// the path it had and gains a second note, HomeMigrationUndone, keeping the path
+// it is moved back from. The first note stays. The undo takes this step back
+// before the worktrees', so the worktree is moved back to that path straight
+// after. It is as safe to repeat as the rewrite.
+func UndoMigratedWorktrees(from, to string, products []string, startedAt, now time.Time, by string) ([]home.Moved, []home.LeftBehind, error) {
+	return rewriteMigratedRuns(from, to, products, func(state *State) (string, bool) {
+		note := state.HomeMigration
+		if note == nil || note.At.Before(startedAt.Add(-time.Second)) || state.WorktreePath == note.FromWorktreePath {
+			return "", false
+		}
+		state.HomeMigrationUndone = &HomeMigration{At: now.UTC(), FromWorktreePath: state.WorktreePath, By: by}
+		return note.FromWorktreePath, true
+	})
+}
+
+// rewriteMigratedRuns is the one walk over every run record a move of the home
+// makes: change says, for each record, the worktree path it now has, and may
+// add the note saying why.
+func rewriteMigratedRuns(from, to string, products []string, change func(*State) (string, bool)) ([]home.Moved, []home.LeftBehind, error) {
 	var rewritten []home.Moved
 	var left []home.LeftBehind
 	for _, id := range products {
@@ -211,32 +252,28 @@ func RewriteMigratedWorktrees(from, to string, products []string, now time.Time,
 				Why: "it could not be read, so its recorded worktree path was not rewritten: " + skipped.Err.Error(), Failed: true})
 		}
 		for _, recorded := range runs {
-			moved, ok := home.MigratedWorktreePath(from, to, id, recorded.WorktreePath)
-			if !ok {
+			probe := recorded
+			probe.ProductID = domain.ProductID(id)
+			if _, ok := change(&probe); !ok {
 				continue
-			}
-			if _, err := os.Lstat(moved); err != nil {
-				continue
-			}
-			// The path is recorded resolved, as the worktree manager records the
-			// paths it cuts and compares them: a home reached through a symlink
-			// would otherwise name a worktree its own manager calls another.
-			if resolved, err := filepath.EvalSymlinks(moved); err == nil {
-				moved = resolved
 			}
 			state, err := store.Load(recorded.RunID)
 			if err != nil {
 				left = append(left, home.LeftBehind{What: "the recorded worktree path of run " + recorded.RunID, Path: recorded.WorktreePath, Why: err.Error(), Failed: true})
 				continue
 			}
+			state.ProductID = domain.ProductID(id)
 			before := state.WorktreePath
-			state.WorktreePath = moved
-			state.HomeMigration = &HomeMigration{At: now.UTC(), FromWorktreePath: before, By: by}
+			after, ok := change(&state)
+			if !ok {
+				continue
+			}
+			state.WorktreePath = after
 			if err := store.Save(state); err != nil {
 				left = append(left, home.LeftBehind{What: "the recorded worktree path of run " + recorded.RunID, Path: before, Why: err.Error(), Failed: true})
 				continue
 			}
-			rewritten = append(rewritten, home.Moved{What: fmt.Sprintf("the recorded worktree path of run %s (%s)", state.RunID, state.WorkItemID), From: before, To: moved})
+			rewritten = append(rewritten, home.Moved{What: fmt.Sprintf("the recorded worktree path of run %s (%s)", state.RunID, state.WorkItemID), From: before, To: after})
 		}
 	}
 	return rewritten, left, nil
