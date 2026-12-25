@@ -12,22 +12,22 @@ covers:
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
     - internal/maystart/inside.go
-checked_at: f46c50d8d928b36dcd5c80aa8e0c4322e3b716be
+checked_at: 51f300d7207395a8056488e1ed9b4cf6eeaaabac
 built: partly built
 parent: dashboard
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-23T22:52:17.793221Z
-    reason: 'Amendment 06b646e9, approved December 23: once the epic cards (yoyodyne-ihw7y) land, the sentence saying they are not built yet, and the header lines and foot-of-page block it describes as the stopgap, no longer describe the page. This drops that one paragraph; the rest of the section is unchanged.'
+    at: 2026-12-25T06:45:53.441569Z
+    reason: The reviewer of the Running now change (yoyodyne-ifd.432.63, report report-1aadb698) found the page now has a Waiting section between Running now and Where the work stands, recorded in internal/dashboard/browser/sections.json at main 51f300d7. The list now names it, inside entry 4 so the section numbers the rules for the page cite stay right.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-23T22:52:17.793221Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6835, for document-6835.1 under the automatic approval policy
+    at: 2026-12-25T06:45:53.441569Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6962, for document-6962.1 under the automatic approval policy
 ---
 # The dashboard
 
@@ -101,7 +101,7 @@ On December 3, 2026, at about 18:40 PST, the operator wrote that the dashboard w
 1. **Waiting on you.** Group 1 of the Blocked list, open when the page loads. Each entry shows its step and, where the page can take the decision, Approve, Decline and Ask about it first. The heading carries the count. When the list is empty it says `Nothing waits on you` on one line.
 2. **Open epics,** only while epic mode is on: one card for each open epic, in the order the read model lists them, as the rules on epic cards below say. While no epic is open it says, on one line, the words the read model gives for that. In goal mode the section is not shown.
 3. **Summary,** for today or the last 7 days, without its fourth answer, because section 1 is that answer.
-4. **Running now:** the team at work.
+4. **Running now:** the team at work. Directly below it, under its own heading **Waiting**, comes each run in flight that nothing is working on now, with what it waits on and since when. It is part of section 4 for the numbering in this design, because both list runs in progress; the page shows it as a heading of its own, and `sections.json` lists it as one.
 5. **Where the work stands:** Admitted, Held back by what each waits on, and Startable. Running and landed work are in their own sections.
 6. **Waiting on a decision:** groups 2 to 8 of the Blocked list.
 7. **Problems:** Not working, Stalled, Slowed, and Cleanup after finished work. The factory flow program manager's remedy is shown where its report cites an entry, and its lane report summary heads the section. A provider running slow or limited appears here as entries; it has no section of its own.
