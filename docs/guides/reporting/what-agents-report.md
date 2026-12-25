@@ -439,8 +439,10 @@ does not cover lapses silently. So such a handling lists the report's
 requests in `requests`, and gives each exactly one answer: `covered_by` names the
 item that already covers it, `admitted` names a creation earlier in the same
 block that admits it, and `declined` says why nothing is being done. A request
-with no answer refuses the whole block, and the refusal quotes the request; so
-does a reason that says "covered by" an item with no mapping beside it. An
+with no answer refuses that handling, and the refusal quotes the request; so
+does a reason that says "covered by" an item with no mapping beside it, and an
+`admitted` naming a title no earlier creation in the block carries. The rest of
+the block is carried out. An
 admission the block asked for that did not happen fails the handling, and the
 report stays in the pile. The harness notes on every item that answers a request
 which of the report's requests it answers, and records the mapping on the

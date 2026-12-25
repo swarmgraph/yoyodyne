@@ -355,7 +355,9 @@ project that schedules nothing has none of this and its passes are unchanged.
 
 **A pass also wakes a role whose block of tracker actions the harness refused.**
 A tracker block it cannot read is refused whole, so nothing in it happens,
-while the rest of the reply is carried out. Most refusals
+while the rest of the reply is carried out. One wrong action in a block it can
+read is refused on its own, the rest of the block is carried out, and nothing
+wakes the role for it, because its results already told the role. Most refusals
 never reach a pass: the refusal is
 [handed back inside the message that earned it](../conversation/the-conversation.md#the-conversation),
 and the role reissues the block before its reply ends. What reaches a pass is a

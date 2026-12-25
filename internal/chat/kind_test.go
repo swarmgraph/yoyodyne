@@ -70,9 +70,9 @@ func TestAnAdmissionWithNoKindIsRefusedNamingTheKind(t *testing.T) {
 	if len(tracker.created) != 0 {
 		t.Fatalf("created = %#v, want nothing created", tracker.created)
 	}
-	// The block is refused whole and handed back to the role to correct.
-	if len(reply.HandedBack) != 1 || !strings.Contains(reply.HandedBack[0], "kind is missing") {
-		t.Fatalf("handed back = %#v, want a refusal naming the kind", reply.HandedBack)
+	// The creation is refused on its own and handed back to the role to correct.
+	if len(reply.Actions) != 1 || !reply.Actions[0].Refused || !strings.Contains(reply.Actions[0].Failure, "kind is missing") {
+		t.Fatalf("actions = %#v, want the creation refused naming the kind", reply.Actions)
 	}
 }
 

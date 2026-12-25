@@ -94,8 +94,12 @@ func (a TrackerAction) requestProblems() []error {
 // because the handling records the identifier it was assigned, and it has to be
 // in the same block because "admitted" is a claim about this reply rather than a
 // promise about a later one — a promise is how a request lapses.
-func admissionsInBlockProblems(actions []TrackerAction) []error {
-	var problems []error
+//
+// What it finds is keyed by the handling's index in the block, because it
+// refuses that handling and no other action
+// (docs/designs/one-wrong-tracker-action.md).
+func admissionsInBlockProblems(actions []TrackerAction) map[int]error {
+	problems := map[int]error{}
 	created := map[string]bool{}
 	for i, action := range actions {
 		switch action.Action {
@@ -107,7 +111,7 @@ func admissionsInBlockProblems(actions []TrackerAction) []error {
 				if title == "" || created[title] {
 					continue
 				}
-				problems = append(problems, fmt.Errorf("actions[%d]: request %q is admitted by a creation titled %q, and no \"create\" before this handle in the same block carries that title", i, strings.TrimSpace(request.Request), title))
+				problems[i] = errors.Join(problems[i], fmt.Errorf("request %q is admitted by a creation titled %q, and no \"create\" before this handle in the same block carries that title", strings.TrimSpace(request.Request), title))
 			}
 		}
 	}

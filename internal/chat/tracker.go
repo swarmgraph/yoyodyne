@@ -823,6 +823,21 @@ type TrackerAction struct {
 	// changes something: the operator reads the queue afterwards and is owed the
 	// reasoning, not only the edit.
 	Reason string `json:"reason,omitempty"`
+	// position is where the action stood in the block it came from, counted
+	// from one, and zero for an action no block carried. It travels with the
+	// action, rather than being read off its index, because an action can be
+	// taken out of the list before the rest run and a refused action is never
+	// in it; its outcome is still numbered by where the role wrote it.
+	position int
+}
+
+// refusedTrackerAction is one action of a readable block that the harness
+// would not carry out, refused on its own while the rest of the block runs
+// (docs/designs/one-wrong-tracker-action.md). Action is what could be read of
+// it, which may be nothing more than its name, and Err is why.
+type refusedTrackerAction struct {
+	Action TrackerAction
+	Err    error
 }
 
 // CapCrossing is what a delegated cap crossing came to, as the record of the
@@ -859,6 +874,11 @@ type TrackerOutcome struct {
 	Turn    int           `json:"turn"`
 	Action  TrackerAction `json:"action"`
 	Applied bool          `json:"applied"`
+	// Refused says the harness would not carry the action out because of what
+	// the action itself said, so nothing was tried and nothing was sent to the
+	// tracker; Failure says why. It is apart from a failure, which is an action
+	// that was tried.
+	Refused bool `json:"refused,omitempty"`
 	// WorkItemID names the item the action affected, including the identifier a
 	// creation was assigned.
 	WorkItemID string `json:"work_item_id,omitempty"`
@@ -944,8 +964,12 @@ func (o TrackerOutcome) PartlyLanded() bool {
 
 // trackerDocument is the payload shape of the fenced block. It always carries a
 // list, so asking for one operation and asking for three are the same protocol.
+//
+// Each action is kept as its own JSON object until the block as a whole has
+// been read, so that one action the harness cannot decode is refused on its
+// own rather than taking the list with it.
 type trackerDocument struct {
-	Actions []TrackerAction `json:"actions"`
+	Actions []json.RawMessage `json:"actions"`
 }
 
 // TrackerError reports that a turn carried a tracker block the harness could not
@@ -959,8 +983,8 @@ type TrackerError struct {
 	// as the unattributed "agent" rather than as the product manager.
 	Role domain.AgentRole
 	// Actions is how many the refused block asked for, and is zero where the
-	// harness could not count them — a fence it could not split, or a payload it
-	// could not decode, says nothing about how much was in it. It is kept because
+	// harness could not count them — a fence it could not split, or a payload
+	// that is not valid JSON, says nothing about how much was in it. It is kept because
 	// it is the size of what was lost: a block refused for asking eleven things is
 	// eleven things somebody has to ask for again, and a count nobody recorded is
 	// a loss nobody can measure afterwards.
@@ -1186,76 +1210,113 @@ func renderHandedBackTrackerBlock(refused *TrackerError, roundsLeft int, results
 	return rendered.String()
 }
 
-// extractTrackerActions splits a reply into the prose the operator reads and the
+// extractTrackerBlock splits a reply into the prose the operator reads and the
 // tracker actions the turn asked for. Actions come only from the fenced block:
-// prose describing an edit is not an edit, and a block the contract does not
-// accept is refused whole rather than partly applied.
+// prose describing an edit is not an edit.
 //
-// The count it returns beside them is how many actions the block asked for, which
-// is the one thing a refusal needs that the refusal itself does not always say. It
-// is zero where nothing could be counted — no block at all, or a payload that did
-// not decode — and it is the requested count rather than the accepted one, so a
-// block refused for asking too much still reports its size.
-func extractTrackerActions(reply string) (string, []TrackerAction, int, error) {
+// Two kinds of refusal come out of it. A block the harness cannot read as a
+// whole is the returned error, and nothing in it is carried out. One action
+// the harness cannot accept is returned among the refused, in the block's own
+// order, and every other action is returned to be carried out
+// (docs/designs/one-wrong-tracker-action.md).
+//
+// The count it returns beside them is how many actions the block asked for,
+// refused ones included, which is the one thing a whole refusal needs that the
+// refusal itself does not always say. It is zero where nothing could be
+// counted — no block at all, or a payload that did not decode — and it is the
+// requested count rather than the accepted one, so a block refused for asking
+// too much still reports its size.
+func extractTrackerBlock(reply string) (string, []TrackerAction, []refusedTrackerAction, int, error) {
 	prose, payload, found, err := splitFencedBlock(reply, trackerFence, "tracker")
 	if err != nil {
-		return "", nil, 0, err
+		return "", nil, nil, 0, err
 	}
 	if !found {
-		return strings.TrimSpace(reply), nil, 0, nil
+		return strings.TrimSpace(reply), nil, nil, 0, nil
 	}
-	actions, requested, err := decodeTrackerActions(payload)
+	actions, refused, requested, err := decodeTrackerBlock(payload)
 	if err != nil {
-		return "", nil, requested, err
+		return "", nil, nil, requested, err
 	}
-	return prose, actions, requested, nil
+	return prose, actions, refused, requested, nil
 }
 
-// decodeTrackerActions strictly decodes the block payload. Unknown fields,
-// trailing content, and oversized input are refused rather than tolerated: what
-// the harness runs against the tracker has to be exactly what was asked for.
-//
-// It returns how many actions the block asked for alongside them, including on
-// every refusal that got far enough to count: the bound and the per-action
-// contract are both refused after the list is in hand, and those are the refusals
-// whose size somebody afterwards has to know.
-func decodeTrackerActions(payload string) ([]TrackerAction, int, error) {
+// decodeTrackerBlock strictly decodes the block payload. What it refuses whole
+// is only what leaves the harness unable to tell what was asked for, or unable
+// to choose which actions to keep: an empty or oversized payload, one that is
+// not the document, content after it, and a list with no actions or more than
+// one reply may ask for. Everything else is said of one action and refuses
+// that action alone: an unknown field, a wrong type, or a missing name inside
+// its object, anything Validate finds, and a handling that names a creation no
+// earlier action carries. What the harness runs against the tracker is still
+// exactly what was asked for, because a refused action is never run.
+func decodeTrackerBlock(payload string) ([]TrackerAction, []refusedTrackerAction, int, error) {
 	trimmed := strings.TrimSpace(payload)
 	if trimmed == "" {
-		return nil, 0, errors.New("decode tracker actions: the tracker block is empty")
+		return nil, nil, 0, errors.New("decode tracker actions: the tracker block is empty")
 	}
 	if len(trimmed) > MaxTrackerBlockBytes {
-		return nil, 0, fmt.Errorf("decode tracker actions: block is %d bytes, limit is %d", len(trimmed), MaxTrackerBlockBytes)
+		return nil, nil, 0, fmt.Errorf("decode tracker actions: block is %d bytes, limit is %d", len(trimmed), MaxTrackerBlockBytes)
 	}
 	decoder := json.NewDecoder(bytes.NewReader([]byte(trimmed)))
 	decoder.DisallowUnknownFields()
 	var document trackerDocument
 	if err := decoder.Decode(&document); err != nil {
-		return nil, 0, fmt.Errorf("decode tracker actions: %w", err)
+		// A document refused only for a field no block carries has had its list
+		// read, so its size is known; one that is not valid JSON has none.
+		return nil, nil, len(document.Actions), fmt.Errorf("decode tracker actions: %w", err)
 	}
 	requested := len(document.Actions)
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return nil, requested, errors.New("decode tracker actions: unexpected trailing content after the actions")
+		return nil, nil, requested, errors.New("decode tracker actions: unexpected trailing content after the actions")
 	}
 	if requested == 0 {
-		return nil, 0, errors.New("decode tracker actions: a tracker block must ask for at least one action")
+		return nil, nil, 0, errors.New("decode tracker actions: a tracker block must ask for at least one action")
 	}
 	if requested > MaxTrackerActionsPerTurn {
-		return nil, requested, fmt.Errorf("decode tracker actions: %d actions in one reply, limit is %d", requested, MaxTrackerActionsPerTurn)
+		return nil, nil, requested, fmt.Errorf("decode tracker actions: %d actions in one reply, limit is %d", requested, MaxTrackerActionsPerTurn)
 	}
-	var problems []error
-	for i, action := range document.Actions {
-		if err := action.Validate(); err != nil {
-			problems = append(problems, fmt.Errorf("actions[%d]: %w", i, err))
+	decoded := make([]TrackerAction, requested)
+	problems := make([]error, requested)
+	for i, raw := range document.Actions {
+		decoded[i], problems[i] = decodeOneTrackerAction(raw)
+		decoded[i].position = i + 1
+		if problems[i] == nil {
+			problems[i] = decoded[i].Validate()
 		}
 	}
 	// A handling that says a request is admitted says so of a creation in this
-	// same block, which only the block as a whole can check.
-	problems = append(problems, admissionsInBlockProblems(document.Actions)...)
-	if len(problems) > 0 {
-		return nil, requested, fmt.Errorf("invalid tracker actions: %w", errors.Join(problems...))
+	// same block, so it is judged against every action the block carries, a
+	// refused creation included: that handling then fails when it runs, alone,
+	// because the creation it rests on did not happen.
+	for i, problem := range admissionsInBlockProblems(decoded) {
+		problems[i] = errors.Join(problems[i], problem)
 	}
-	return document.Actions, requested, nil
+	var actions []TrackerAction
+	var refused []refusedTrackerAction
+	for i, action := range decoded {
+		if problems[i] != nil {
+			refused = append(refused, refusedTrackerAction{Action: action, Err: problems[i]})
+			continue
+		}
+		actions = append(actions, action)
+	}
+	return actions, refused, requested, nil
+}
+
+// decodeOneTrackerAction decodes one action's object strictly. Where that
+// fails, what an ordinary decode could still read of it is returned beside the
+// error, so the refusal can say which action it was.
+func decodeOneTrackerAction(raw json.RawMessage) (TrackerAction, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	var action TrackerAction
+	if err := decoder.Decode(&action); err != nil {
+		var partial TrackerAction
+		_ = json.Unmarshal(raw, &partial)
+		return partial, fmt.Errorf("the harness could not read it: %w", err)
+	}
+	return action, nil
 }
 
 // Validate reports every contract violation in the action at once.
@@ -1995,13 +2056,41 @@ func boundTrackerText(field, value string, limit int, required bool) error {
 // it is over, so the durable record never shows an intention as an
 // accomplishment. The returned error is a recording failure only: what the
 // tracker itself refused travels with the outcome it belongs to.
-func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAction) ([]TrackerOutcome, error) {
-	outcomes := make([]TrackerOutcome, 0, len(actions))
+//
+// The refused are the block's actions the harness would not accept. Each is
+// given an outcome in its own place in the block, recorded as refused rather
+// than as requested and then failed, because nothing was tried; the others run
+// in the block's order as they would have without it.
+func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAction, refused []refusedTrackerAction) ([]TrackerOutcome, error) {
+	outcomes := make([]TrackerOutcome, 0, len(actions)+len(refused))
 	var problems []error
+	for _, one := range refused {
+		outcome := TrackerOutcome{
+			ID:      fmt.Sprintf("t%d.%d", s.state.Turns, one.Action.position),
+			Turn:    s.state.Turns,
+			Action:  one.Action,
+			Refused: true,
+			Failure: refusedActionReason(one.Err),
+		}
+		if err := s.emit(execution.EventTrackerActionRefused, map[string]any{
+			"action_id": outcome.ID,
+			"turn":      outcome.Turn,
+			"position":  one.Action.position,
+			"action":    one.Action,
+			"reason":    outcome.Failure,
+		}); err != nil {
+			problems = append(problems, fmt.Errorf("record refused tracker action %s: %w", outcome.ID, err))
+		}
+		outcomes = append(outcomes, outcome)
+	}
 	admitted := map[string]string{}
 	for i, action := range actions {
+		position := action.position
+		if position == 0 {
+			position = i + 1
+		}
 		outcome := TrackerOutcome{
-			ID:              fmt.Sprintf("t%d.%d", s.state.Turns, i+1),
+			ID:              fmt.Sprintf("t%d.%d", s.state.Turns, position),
 			Turn:            s.state.Turns,
 			Action:          action,
 			admittedInBlock: admitted,
@@ -2102,7 +2191,53 @@ func (s *Session) performTrackerActions(ctx context.Context, actions []TrackerAc
 		}
 		outcomes = append(outcomes, outcome)
 	}
+	// Outcomes are listed in the block's order, so a refused action is read in
+	// the place its role wrote it.
+	slices.SortStableFunc(outcomes, func(a, b TrackerOutcome) int {
+		return a.Action.position - b.Action.position
+	})
 	return outcomes, errors.Join(problems...)
+}
+
+// refusedActionReason is why one action was refused, in the harness's words,
+// without the prefix Validate puts on every problem: the line it goes in
+// already says the action was not carried out.
+func refusedActionReason(err error) string {
+	if err == nil {
+		return "the harness gave no reason"
+	}
+	reason := strings.TrimPrefix(err.Error(), "invalid tracker action: ")
+	return strings.TrimSpace(strings.ReplaceAll(reason, "\n", "; "))
+}
+
+// refusedLine is the one line a role is given back for an action refused on
+// its own: which action it was, that it was not carried out, and why.
+func (o TrackerOutcome) refusedLine() string {
+	position := o.Action.position
+	described := "an action with no name the harness could read"
+	if name := strings.TrimSpace(o.Action.Action); name != "" {
+		described = singleLine(name, maxTrackerFailureBytes)
+	}
+	if subject := o.Action.refusedSubject(); subject != "" {
+		described += " on " + subject
+	}
+	return fmt.Sprintf("Action %d (%s) was not carried out: %s. Nothing about it changed; issue it again corrected if you still want it.",
+		position, described, strings.TrimSuffix(o.failureText(), "."))
+}
+
+// refusedSubject names what a refused action was about, as far as it could be
+// read: the run a decision named, the item, the report, the proposed change,
+// or the title a creation asked for. It is empty where it named none of them.
+func (a TrackerAction) refusedSubject() string {
+	for _, named := range []string{a.Run, a.ID, a.Report, a.Amendment} {
+		if named = strings.TrimSpace(named); named != "" {
+			return singleLine(named, maxTrackerFailureBytes)
+		}
+	}
+	if title := strings.TrimSpace(a.Title); title != "" {
+		return strconv.Quote(singleLine(title, maxTrackerFailureBytes))
+	}
+	return ""
 }
 
 // applyTrackerAction runs one action against the tracker and writes down what
@@ -3259,6 +3394,8 @@ func (o TrackerOutcome) Render() string {
 	var rendered strings.Builder
 	if o.Applied {
 		fmt.Fprintf(&rendered, "  [%s] %s\n", o.ID, o.Summary)
+	} else if o.Refused {
+		fmt.Fprintf(&rendered, "  [%s] %s\n", o.ID, o.refusedLine())
 	} else {
 		fmt.Fprintf(&rendered, "  [%s] %s: %s\n", o.ID, o.failureHeadline(), o.failureText())
 		rendered.WriteString(o.settlement("      "))
@@ -3352,6 +3489,10 @@ func renderTrackerResults(outcomes []TrackerOutcome) string {
 	for _, outcome := range outcomes {
 		if outcome.Applied {
 			fmt.Fprintf(&rendered, "- %s: %s\n", outcome.ID, outcome.Summary)
+			continue
+		}
+		if outcome.Refused {
+			fmt.Fprintf(&rendered, "- %s: %s\n", outcome.ID, outcome.refusedLine())
 			continue
 		}
 		fmt.Fprintf(&rendered, "- %s: %s: %s\n", outcome.ID, outcome.failureHeadline(), outcome.failureText())

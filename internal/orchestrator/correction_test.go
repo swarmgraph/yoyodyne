@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -517,15 +519,15 @@ func TestACorrectorWiredWithoutItsRecordsRefuses(t *testing.T) {
 	}
 }
 
-// The two incidents replayed, end to end and with no human in between.
+// A block refused whole is corrected end to end, with no human in between.
 //
-// On 2026-09-05 a park reason ran past what the tracker can hold and the block
-// carrying it was refused whole; on 2026-09-06 a handle action named something
-// that is not a report identifier and the same thing happened. Both times the
-// refusal was recorded, both times it was waiting at the top of the product
-// manager's next turn, and both times nothing started that turn — so the
-// operator's assistant had to prompt the re-issue of actions the product manager
-// could have corrected herself.
+// On 2026-09-05 and 2026-09-06 a block was refused whole, the refusal was
+// recorded and waiting at the top of the product manager's next turn, and
+// nothing started that turn — so the operator's assistant had to prompt the
+// re-issue of actions the product manager could have corrected herself. Those
+// two blocks were refused for one wrong action each, which now refuses only
+// that action (docs/designs/one-wrong-tracker-action.md); a block the harness
+// cannot read at all is still refused whole, and is what this replays.
 //
 // This is the same sequence with nobody prompting it: the conversation refuses
 // the block, the harness's own pass finds the refusal and wakes the conversation,
@@ -533,6 +535,7 @@ func TestACorrectorWiredWithoutItsRecordsRefuses(t *testing.T) {
 func TestARefusalIsCorrectedWithNoHumanInBetween(t *testing.T) {
 	t.Parallel()
 
+	park := `{"action":"park","id":"yoyodyne-ifd.311","reason":"waiting on the design it derives from"}`
 	for _, incident := range []struct {
 		name    string
 		refused string
@@ -540,16 +543,16 @@ func TestARefusalIsCorrectedWithNoHumanInBetween(t *testing.T) {
 		refusal string
 	}{
 		{
-			name:    "the oversized park reason of 2026-09-05",
-			refused: `{"action":"park","id":"yoyodyne-ifd.311","reason":"` + strings.Repeat("y", domain.MaxWorkItemParkingBytes+1) + `"}`,
-			fixed:   `{"action":"park","id":"yoyodyne-ifd.311","reason":"waiting on the design it derives from"}`,
-			refusal: "parking reason",
+			name:    "a field no tracker block carries",
+			refused: "Parking it.\n\n```yoyodyne-tracker\n{\"actions\":[" + park + "],\"until\":\"tomorrow\"}\n```\n",
+			fixed:   park,
+			refusal: `unknown field "until"`,
 		},
 		{
-			name:    "the malformed handle id of 2026-09-06",
-			refused: `{"action":"handle","report":"the-third-one","reason":"already fixed by ifd.314"}`,
-			fixed:   `{"action":"park","id":"yoyodyne-ifd.311","reason":"waiting on the design it derives from"}`,
-			refusal: "not a report identifier",
+			name:    "more actions than one reply may ask for",
+			refused: trackerBlock("Parking it.", slices.Repeat([]string{park}, chat.MaxTrackerActionsPerTurn+1)...),
+			fixed:   park,
+			refusal: "limit is " + strconv.Itoa(chat.MaxTrackerActionsPerTurn),
 		},
 	} {
 		t.Run(incident.name, func(t *testing.T) {
@@ -560,7 +563,7 @@ func TestARefusalIsCorrectedWithNoHumanInBetween(t *testing.T) {
 			tracker := &orchestratortest.ParkingTracker{}
 
 			// The turn that loses the batch. Nobody is told but the record.
-			losing, _ := correctionChat(t, store, tracker, trackerBlock("Parking it.", incident.refused))
+			losing, _ := correctionChat(t, store, tracker, incident.refused)
 			if _, err := losing.Send(context.Background(), "park ifd.311"); err == nil {
 				t.Fatalf("Send() error = nil, want the block refused")
 			}

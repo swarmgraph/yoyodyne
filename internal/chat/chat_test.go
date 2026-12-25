@@ -1230,7 +1230,8 @@ func TestConverseReportsEveryTrackerActionToTheOperator(t *testing.T) {
 		{SessionID: "session-1", FinalText: "The dependency is gone; ifd.404 does not exist."},
 		// A block the harness cannot read changes nothing, and the conversation
 		// carries on rather than ending.
-		{SessionID: "session-1", FinalText: "And this one.\n\n" + trackerFence + "\n{\"actions\":[{\"action\":\"close\",\"id\":\"yoyodyne-ifd.22\"}]}\n```\n"},
+		{SessionID: "session-1", FinalText: unreadableTrackerReply("And this one.", "also",
+			`{"action":"close","id":"yoyodyne-ifd.22","reason":"done"}`)},
 		// It is handed back within the same message, and the role leaves it.
 		{SessionID: "session-1", FinalText: "I will leave the close until you confirm it."},
 	}})
@@ -1248,7 +1249,7 @@ func TestConverseReportsEveryTrackerActionToTheOperator(t *testing.T) {
 		"why: ifd.4 landed",
 		"failed, and changed nothing",
 		"cannot read",
-		"reason is required",
+		`unknown field "also"`,
 		"Nothing in that block was carried out",
 	} {
 		if !strings.Contains(transcript, required) {
@@ -1325,6 +1326,17 @@ func proposalReply(prose string, items ...string) string {
 // the contract asks for them.
 func trackerReply(prose string, actions ...string) string {
 	return prose + "\n\n" + trackerFence + "\n{\"actions\":[" + strings.Join(actions, ",") + "]}\n```\n"
+}
+
+// unreadableTrackerReply is a reply whose tracker block the harness refuses
+// whole: beside its well-formed actions, one read where none is given, the
+// document carries a field named marker, which no block may carry, so the
+// refusal names marker and a test can tell one refused block from another by it.
+func unreadableTrackerReply(prose, marker string, actions ...string) string {
+	if len(actions) == 0 {
+		actions = []string{`{"action":"read","id":"yoyodyne-1"}`}
+	}
+	return prose + "\n\n" + trackerFence + "\n{\"actions\":[" + strings.Join(actions, ",") + "],\"" + marker + "\":true}\n```\n"
 }
 
 // onlyEventPayload returns the payload of the one event of a type the

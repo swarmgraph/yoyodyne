@@ -1060,9 +1060,10 @@ func TestAReportHandledAsCoveredMapsEveryRequestToWhatAnswersIt(t *testing.T) {
 	refusedOptions.Tracker = tracker
 	_, _ = openTestSession(t, refusedOptions).Send(context.Background(), "handle the docket report")
 	if len(refusedProvider.requests) < 2 {
-		t.Fatalf("the refused block was not handed back: %d provider call(s)", len(refusedProvider.requests))
+		t.Fatalf("the refused handling was not handed back: %d provider call(s)", len(refusedProvider.requests))
 	}
-	if handedBack := refusedProvider.requests[1].Prompt; !strings.Contains(handedBack, "was refused") ||
+	// The handling is refused on its own, and its line in the results says so.
+	if handedBack := refusedProvider.requests[1].Prompt; !strings.Contains(handedBack, "was not carried out") ||
 		!strings.Contains(handedBack, `request \"`+closed+`\" is covered by no item`) &&
 			!strings.Contains(handedBack, `request "`+closed+`" is covered by no item`) {
 		t.Fatalf("the refusal does not quote the request nothing covers:\n%s", handedBack)
