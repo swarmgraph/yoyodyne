@@ -162,7 +162,8 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     changed nothing), a failure handed back as a `checkFailure`,
     `environmentTestsBeforeReview`, which `checkRound` asks last so no review
     starts while a result is owed, and the reviewer's account of each result
-    with its command, `describeEnvironmentEvidence`; the checks before
+    with its command, followed by each check before the developer's turn
+    with the end of what it printed, `describeEnvironmentEvidence`; the checks before
     the developer's turn and `runEnvironmentCommand`, which both run through,
     are `environments.go`), `integrationEarned` (reads the record, compares
     `ContentIdentity`), `closeCheckStage`, `scaleCheckStage`,
