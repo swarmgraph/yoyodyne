@@ -869,10 +869,15 @@ reviewed with that check's result. Each result is recorded on the run under
 on, and each round replaces the last. A test that fails, or does not finish
 within its `time_limit`, goes back to the developer as a failed check with the
 test's output, and spends one repair round, as any failed check does. The
-reviewer is given each test's result recorded on the commit under review, with
-that commit and where the test ran, and the list of environments still to be
-checked; a result recorded on any other commit is never shown to it. The merge
-candidate's checks do not run the tests again.
+review does not start until every such test has finished and its result is
+recorded. The reviewer is given each test's result recorded on the commit under
+review, with that commit, the command, where the test ran and the end of what it
+printed, then the list of environments still to be checked, then each
+environment's check from before the developer's turn with the end of what it
+printed, so a check that tries the environment more than once, such as a
+browser check loading two pages, shows how each try ended. A test result
+recorded on any other commit is never shown to it. The merge candidate's checks
+do not run the tests again.
 
 ### What a check or a test may change
 

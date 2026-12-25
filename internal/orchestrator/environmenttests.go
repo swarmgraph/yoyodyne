@@ -27,8 +27,10 @@ package orchestrator
 // what the test printed, which is where a project's test runner says how many
 // tests passed, failed or were marked as expected to fail; the harness reads no
 // test runner's format itself. It is also given the environments still to be
-// checked. A result recorded on any other commit is never shown to it
-// (runstate.State.EnvironmentTestsAt).
+// checked, and each environment's check before the developer's turn with the
+// end of what it printed, so a check that samples the environment more than
+// once shows how each sample ended. A test result recorded on any other commit
+// is never shown to it (runstate.State.EnvironmentTestsAt).
 
 import (
 	"context"
@@ -183,9 +185,10 @@ func environmentsBeforeTurnSection(state runstate.State) string {
 // describeEnvironmentEvidence is what the reviewer is given about the
 // environments the item names: each test result recorded on the commit under
 // review, the submitted head, with that commit, the command that ran, where it
-// ran, and the end of its output, and each environment still to be checked. A
-// result recorded on any other commit is left out. It is empty for a run whose
-// item names none.
+// ran, and the end of its output, each environment still to be checked, and
+// each environment's check before the developer's turn with the end of what it
+// printed. A test result recorded on any other commit is left out. It is empty
+// for a run whose item names none.
 func describeEnvironmentEvidence(state runstate.State) string {
 	if len(state.Environments) == 0 && len(state.EnvironmentTests) == 0 {
 		return ""
@@ -219,5 +222,28 @@ func describeEnvironmentEvidence(state runstate.State) string {
 		said.WriteString(strings.Join(pending, "\n"))
 		said.WriteString("\n")
 	}
+	// Each environment's check before the developer's turn, with the end of what
+	// it printed, which is where a check that samples the environment more than
+	// once, such as a browser readiness check running two pages, says how each
+	// sample ended. It comes after the list above so the cut the review makes at
+	// its evidence limit takes this first.
+	if len(state.Environments) > 0 {
+		said.WriteString("\nChecks before the developer's turn:\n")
+		for _, check := range state.Environments {
+			said.WriteString("- " + check.Describe() + ".\n")
+			if output := strings.TrimSpace(check.Output); output != "" {
+				said.WriteString("  It ended on:\n")
+				for _, line := range strings.Split(lastLines(output, environmentCheckEvidenceLines), "\n") {
+					said.WriteString("    " + line + "\n")
+				}
+			}
+		}
+	}
 	return said.String()
 }
+
+// environmentCheckEvidenceLines is how many of the last lines an
+// environment's check printed the reviewer is shown: fewer than a test's, so
+// the account of the tests on the commit under review keeps the room the
+// review's evidence limit leaves (review.MaxEnvironmentEvidenceBytes).
+const environmentCheckEvidenceLines = 12

@@ -94,3 +94,45 @@ func TestAFindingTheOperatorKeepsOutLeavesEveryList(t *testing.T) {
 		t.Errorf("after his no the question is still listed:\n%s%s", standing.RenderLines(), standing.RenderBlocked(true))
 	}
 }
+
+// Status shows a build piece of a member's landed design that joined among the
+// items joined without the operator, with its member, document and build piece;
+// and one that did not join as his own decision, naming the same.
+func TestStatusShowsABuildPieceThatJoinedAndOneItAsksTheOperatorAbout(t *testing.T) {
+	t.Parallel()
+	const (
+		question = "report-0000000000000000000000000000000b"
+		commit   = "4a94b9fc33c7979a152b0f4f811a79a53115bd65"
+	)
+	built := func(name string) *epicprogress.BuildPiece {
+		return &epicprogress.BuildPiece{Member: stateOne, Document: "retry-design", Path: "docs/designs/retry-design.md", Commit: commit, Name: name}
+	}
+	b := newStateBench(t)
+	b.status(statePiece, "open")
+	b.status(stateOther, "open")
+	b.entry.Joined = []epicprogress.Joined{
+		{WorkItemID: statePiece, From: stateOne, Judgment: "judgment-1: the member asks for bounded retries", Session: "session-1", At: hours(1)},
+	}
+	b.entry.Pieces = []epicprogress.Piece{
+		{WorkItemID: statePiece, From: stateOne, Build: built("Bound the retry loop"), Judgment: "judgment-1", At: hours(1), WithSource: true,
+			Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerInside, Why: "the member asks for bounded retries", Session: "session-1"}},
+		{WorkItemID: stateOther, From: stateOne, Build: built("Add a retry dashboard"), Judgment: "judgment-2", At: hours(1), WithSource: true, Question: question,
+			Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerOutside, Why: "nothing the operator named asks for a dashboard", Session: "session-2"}},
+	}
+	standing := b.standing()
+	epic := standing.Epics.Open[0].EpicStanding
+	wantSaid(t, epic.render(),
+		"Joined without you: 1 of the 12 that may",
+		statePiece+`, the build piece "Bound the retry loop" of retry-design, for member `+stateOne+", read at commit 4a94b9fc33c7, that the Lead Product Manager admitted",
+		"the member asks for bounded retries",
+		"Asked you in "+question+": "+stateOther+`, admitted to carry out the build piece "Add a retry dashboard" of retry-design, for member `+stateOne+", did not join",
+		"a reviewer that wrote neither it nor the document judged that the epic does not ask for it",
+		"`yoyo epic add "+stateEpic+" "+stateOther+"` puts it in")
+	if slices.ContainsFunc(epic.Waits, func(wait EpicWait) bool { return wait.WorkItemID == stateOther }) {
+		t.Errorf("the epic waits on the build piece that did not join: %+v", epic.Waits)
+	}
+	at := slices.IndexFunc(standing.NeedsHuman, func(waiting Attention) bool { return waiting.WorkItemID == stateOther })
+	if at < 0 || !standing.NeedsHuman[at].Mover.IsOperator() || !strings.Contains(standing.NeedsHuman[at].OperatorAction.FoundBy, "build piece") {
+		t.Fatalf("what needs the operator is %+v", standing.NeedsHuman)
+	}
+}

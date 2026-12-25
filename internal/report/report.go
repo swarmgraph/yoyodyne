@@ -358,9 +358,10 @@ const ScopeQuestionRun = "epic-join:"
 const ScopeOperatorQuestionRun = "epic-operator-question:"
 
 // FindingOperatorQuestionRun opens the run identifier of the one question the
-// harness puts to the operator about a finding the Lead Product Manager admitted
-// naming an open epic, where it did not join (docs/designs/epic-mode-design.md,
-// section 5, "A finding admitted while epic mode is on"). Nothing waits on his
+// harness puts to the operator about a finding, or a build piece of a member's
+// design, the Lead Product Manager admitted naming an open epic, where it did not
+// join (docs/designs/epic-mode-design.md, section 5, "A finding admitted while
+// epic mode is on" and "A build piece a member's design names"). Nothing waits on his
 // answer, so it is said in its item's thread and not to the operators directly
 // (internal/slack/epicanswers.go).
 const FindingOperatorQuestionRun = "epic-finding-question:"

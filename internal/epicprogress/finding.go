@@ -23,22 +23,23 @@ import (
 // admitted from.
 func FromFinding(reportID string) string { return "the finding admitted from " + reportID }
 
-// AsksOperator reports a finding judged not to join, by its first judgment: the
-// harness asks the operator about it rather than the Lead Product Manager. A
-// finding that joined is a joined piece like any other, and a later judgment of
-// it is a question about scope for her.
+// AsksOperator reports a finding or a build piece judged not to join, by its
+// first judgment: the harness asks the operator about it rather than the Lead
+// Product Manager. One that joined is a joined piece like any other, and a later
+// judgment of it is a question about scope for her.
 func (e Entry) AsksOperator(piece Piece) bool {
-	return piece.Finding != "" && piece.Outcome != nil && piece.Outcome.Answer != AnswerInside && !e.Has(piece.WorkItemID)
+	return piece.Admitted() && piece.Outcome != nil && piece.Outcome.Answer != AnswerInside && !e.Has(piece.WorkItemID)
 }
 
 // asksQuestion reports an outcome that files a question: one of outside or cannot
-// tell, and for a finding also the limit or a blocking item.
+// tell, and for a finding or a build piece also the limit or a blocking item.
 func (p Piece) asksQuestion() bool {
-	return p.Outcome != nil && (p.Outcome.Answer.Asks() || p.Finding != "" && p.Outcome.Answer != AnswerInside)
+	return p.Outcome != nil && (p.Outcome.Answer.Asks() || p.Admitted() && p.Outcome.Answer != AnswerInside)
 }
 
-// AddCommand is the command that puts a finding judged not to join in the epic,
-// with every open item outside it that kept it out, built from the identifiers.
+// AddCommand is the command that puts a finding or a build piece judged not to
+// join in the epic, with every open item outside it that kept it out, built from
+// the identifiers.
 func (p Piece) AddCommand(epic string) string {
 	items := []string{p.WorkItemID}
 	if p.Outcome != nil {
@@ -50,6 +51,11 @@ func (p Piece) AddCommand(epic string) string {
 // FindingWhy is why a finding did not join, in the words the operator is asked in
 // and status shows.
 func (o Outcome) FindingWhy() string {
+	return o.why("a reviewer that did not find it or write it")
+}
+
+// why is why an admitted piece did not join, naming the reviewer as who.
+func (o Outcome) why(who string) string {
 	why := strings.Join(strings.Fields(o.Why), " ")
 	switch {
 	case len(o.Blocking) > 0:
@@ -57,9 +63,9 @@ func (o Outcome) FindingWhy() string {
 	case o.Answer == AnswerLimit:
 		return fmt.Sprintf("%d pieces have already joined the epic without the operator, which is the most that may", MaxJoined)
 	case o.Answer == AnswerCannotTell:
-		return "a reviewer that did not find it or write it could not tell whether the epic asks for it: " + why
+		return who + " could not tell whether the epic asks for it: " + why
 	case o.Answer == AnswerOutside:
-		return "a reviewer that did not find it or write it judged that the epic does not ask for it: " + why
+		return who + " judged that the epic does not ask for it: " + why
 	}
 	return why
 }

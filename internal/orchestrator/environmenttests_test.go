@@ -312,6 +312,170 @@ func TestAReviewWaitsForAnEnvironmentsResultThatHasNotArrived(t *testing.T) {
 	}
 }
 
+// A run naming a harness environment whose test is still running when the
+// developer's turn ends is reviewed only once that test has finished: when the
+// reviewer is asked, the run's record holds the test's result on the commit
+// under review, and the reviewer's input carries that result and each sample
+// the readiness check took before the turn, and never says the environment is
+// still to be checked.
+func TestAReviewStartsOnlyAfterAnEnvironmentsLateTestAndCarriesEachReadinessSample(t *testing.T) {
+	t.Parallel()
+
+	tracker := environmentItem("environment-tests-late", "Environments: dashboard browser (criteria 1, 2)")
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "src", "farewell.ts"), []byte(nonGoSource("  ")), 0o600)
+	}, approveVerdict)
+	const (
+		firstSample  = "ok 1 [desktop] the page says it is ready @ready"
+		secondSample = "ok 2 [desktop] the page answers its first request @ready"
+		readiness    = "2 passed"
+		counts       = "98 passed"
+	)
+	check := "echo '" + firstSample + "'; echo '" + secondSample + "'; echo '" + readiness + "'"
+	// The test takes longer than the developer's turn, which ends at once.
+	test := "sleep 2; echo '" + counts + "'"
+	pipeline, store, _ := environmentPipeline(t, tracker, provider, []config.Environment{
+		{Name: "dashboard browser", Machine: true, Where: config.EnvironmentInHarness, Check: check, Test: test, TimeLimit: config.Duration(time.Minute)},
+	})
+	respond := provider.Respond
+	var (
+		turnEnded     time.Time
+		reviewerAsked time.Time
+		atReview      []runstate.EnvironmentCheck
+	)
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		result, err := respond(request)
+		switch request.Role {
+		case domain.RoleDeveloper:
+			turnEnded = time.Now()
+		case domain.RoleReviewer:
+			if reviewerAsked.IsZero() {
+				reviewerAsked = time.Now()
+				if stored, loadErr := store.Load(request.RunID); loadErr == nil {
+					atReview = stored.EnvironmentTestsAt(stored.SubmittedHead())
+				}
+			}
+		}
+		return result, err
+	}
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if reviewerAsked.IsZero() {
+		t.Fatal("the change was never reviewed")
+	}
+	if waited := reviewerAsked.Sub(turnEnded); waited < 2*time.Second {
+		t.Fatalf("the reviewer was asked %s after the developer's turn ended, before the two-second test could finish", waited)
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.HarnessCommit == "" {
+		t.Fatal("the run recorded no harness commit")
+	}
+	if len(atReview) != 1 || !atReview[0].Passed() || atReview[0].Commit != state.HarnessCommit || !strings.Contains(atReview[0].Output, counts) {
+		t.Fatalf("results on the run's record when the reviewer was asked = %#v, want the passing test at %s", atReview, state.HarnessCommit)
+	}
+	reviews := provider.RequestsForRole(domain.RoleReviewer)
+	reviewed := reviews[0].Prompt
+	for _, want := range []string{
+		"## Environments the work item names",
+		`the test of the environment "dashboard browser", for criteria 1, 2, passed at commit ` + state.HarnessCommit,
+		"Command: " + test,
+		counts,
+		"Checks before the developer's turn:",
+		`the check of the environment "dashboard browser", for criteria 1, 2, passed where the declared checks run`,
+		firstSample,
+		secondSample,
+		readiness,
+	} {
+		if !strings.Contains(reviewed, want) {
+			t.Errorf("review prompt does not say %q", want)
+		}
+	}
+	for _, refused := range []string{"Still to be checked", "still to be checked:", "no result of its test is recorded on the commit under review"} {
+		if strings.Contains(reviewed, refused) {
+			t.Errorf("review prompt says %q of an environment whose test passed", refused)
+		}
+	}
+}
+
+// The reviewer is shown each environment's check before the developer's turn
+// with the end of what it printed, after the tests and the environments still
+// to be checked, and an environment whose check failed is shown both as still
+// to be checked and with what its check printed.
+func TestTheReviewerIsShownEachEnvironmentsCheckWithWhatItPrinted(t *testing.T) {
+	t.Parallel()
+
+	head := strings.Repeat("d", 40)
+	ready := runstate.EnvironmentCheck{Name: "web ui", Result: runstate.EnvironmentPassed, Where: "harness", Criteria: []int{1}, Output: "sample 1 passed\nsample 2 passed"}
+	tested := ready
+	tested.Commit, tested.Output = head, "the page loaded"
+	missing := runstate.EnvironmentCheck{Name: "ios client", Result: runstate.EnvironmentFailed, Where: "harness", Criteria: []int{2}, ExitCode: 3, Output: "no simulator runtime"}
+	said := describeEnvironmentEvidence(runstate.State{HarnessCommit: head, Environments: []runstate.EnvironmentCheck{ready, missing}, EnvironmentTests: []runstate.EnvironmentCheck{tested}})
+
+	tests, pending, before := strings.Index(said, "passed at commit "+head), strings.Index(said, "Still to be checked:"), strings.Index(said, "Checks before the developer's turn:")
+	if tests < 0 || pending < tests || before < pending {
+		t.Fatalf("want the tests, then the environments still to be checked, then the checks before the turn:\n%s", said)
+	}
+	for _, want := range []string{
+		`the check of the environment "web ui", for criterion 1, passed where the declared checks run`,
+		"    sample 1 passed\n    sample 2 passed\n",
+		`the check of the environment "ios client", for criterion 2, failed with exit status 3`,
+		"    no simulator runtime\n",
+	} {
+		if !strings.Contains(said[before:], want) {
+			t.Errorf("checks before the turn do not say %q:\n%s", want, said[before:])
+		}
+	}
+}
+
+// A run whose item names no environment is reviewed as before, though the
+// project declares one: no environment's check or test runs, and the
+// reviewer's input carries no account of environments.
+func TestARunNamingNoEnvironmentIsReviewedAsBefore(t *testing.T) {
+	t.Parallel()
+
+	tracker := npmProjectItem("environment-tests-none")
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "src", "farewell.ts"), []byte(nonGoSource("  ")), 0o600)
+	}, approveVerdict)
+	pipeline, store, recorded := environmentPipeline(t, tracker, provider, []config.Environment{
+		{Name: "dashboard browser", Where: config.EnvironmentInHarness, Check: "exit 7", Test: "exit 7", TimeLimit: config.Duration(time.Minute)},
+	})
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state.Environments) != 0 || len(state.EnvironmentTests) != 0 {
+		t.Fatalf("environments %#v, tests %#v; want none on a run naming none", state.Environments, state.EnvironmentTests)
+	}
+	for _, request := range recorded.requests {
+		for _, variable := range request.Env {
+			if strings.HasPrefix(variable, checks.TestScratchVariable+"=") {
+				t.Fatalf("an environment's command ran for a run naming none: %#v", request)
+			}
+		}
+	}
+	reviews := provider.RequestsForRole(domain.RoleReviewer)
+	if len(reviews) == 0 {
+		t.Fatal("the change was never reviewed")
+	}
+	for _, review := range reviews {
+		if strings.Contains(review.Prompt, "## Environments the work item names") || strings.Contains(review.Prompt, "Checks before the developer's turn") {
+			t.Fatalf("the reviewer of a run naming no environment was given an account of environments:\n%s", review.Prompt)
+		}
+	}
+}
+
 // A run whose item names no environment owes no result and runs nothing before
 // its review.
 func TestAReviewOfAnItemNamingNoEnvironmentWaitsForNothing(t *testing.T) {

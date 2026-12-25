@@ -125,9 +125,10 @@ type EpicStanding struct {
 	// reason. It starts nothing; the Lead Product
 	// Manager asks the operator whether to add it.
 	Feedback []EpicFeedback `json:"feedback,omitempty"`
-	// Joined is each item that joined without the operator, by any of the four
+	// Joined is each item that joined without the operator, by any of the five
 	// acts, counted against the twelve that may (epicjoined.go). Findings is each
-	// finding admitted naming the epic that did not join, which he was asked about.
+	// finding or build piece admitted naming the epic that did not join, which he
+	// was asked about.
 	Joined   []EpicJoined          `json:"joined,omitempty"`
 	Findings []EpicFindingQuestion `json:"findings,omitempty"`
 	// Landed is each closed member counted done because a commit recorded for

@@ -1066,6 +1066,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// Where a finding the Lead Product Manager admits naming an open epic is
 		// recorded for its judgment.
 		EpicFindings: conversationEpicFindings(parts),
+		// And where a build piece of a member's landed design she admits naming
+		// the epic is, beside the document read from the target branch.
+		EpicBuildPieces: conversationEpicBuildPieces(parts),
 		// Where a close naming the item that delivered a member checks that item's
 		// own landed change, as epic status reads it, and records the tie.
 		EpicTies:     conversationEpicTies(parts),
@@ -2276,6 +2279,17 @@ func trackerEnded(tracker chat.Tracker, id string) (bool, error) {
 // an open epic is recorded, or nil where it cannot be opened, which refuses such a
 // finding.
 func conversationEpicFindings(parts components) chat.EpicFindings {
+	store, err := parts.epicProgress()
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// conversationEpicBuildPieces is the epics' progress, where a build piece of a
+// member's landed design admitted naming an open epic is recorded, or nil where it
+// cannot be opened, which refuses such a build piece.
+func conversationEpicBuildPieces(parts components) chat.EpicBuildPieces {
 	store, err := parts.epicProgress()
 	if err != nil {
 		return nil

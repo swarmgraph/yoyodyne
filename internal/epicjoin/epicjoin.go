@@ -14,7 +14,9 @@
 // read only from the owed correction in the epic's progress that names the piece.
 // A correction a review comment owes is read the same way, and a finding the Lead
 // Product Manager admitted naming the epic from the record its admission wrote
-// (finding.go), whose question, where it does not join, is the operator's.
+// (finding.go), whose question, where it does not join, is the operator's. A
+// build piece of a member's landed design she admitted is read and asked about in
+// the same way (buildpiece.go).
 //
 // A change request on a member's open pull request is judged by the same kind
 // of session before the existing repair from pull request feedback answers it
@@ -122,6 +124,11 @@ type Joiner struct {
 	Judge func(ctx context.Context, request Request) (backend.RunResult, error)
 	// MayStart asks the one decision on what may start (internal/maystart).
 	MayStart func(maystart.Start) maystart.Decision
+	// Document reads a document at a commit of the repository its documents are
+	// kept in. A build piece's judgment is given its member's document as the
+	// commit its admission recorded holds it (buildpiece.go). Without it the
+	// judgment is told the document is not given.
+	Document func(ctx context.Context, commit, path string) (string, error)
 	// Paused is whether the operator has paused what the harness spends, read before
 	// each call. One that cannot be read is an error and makes no call.
 	Paused func() (bool, error)
@@ -386,9 +393,10 @@ func (j Joiner) next(entry epicprogress.Entry, piece epicprogress.Piece, item be
 	if piece.Outcome == nil {
 		return judgeIt, j.due(entry, piece), nil
 	}
-	// A finding that did not join owes only the operator's question, and is never
-	// judged again: only the act that admitted it named the epic.
-	if piece.Finding != "" && !entry.Has(piece.WorkItemID) {
+	// A finding or a build piece that did not join owes only the operator's
+	// question, and is never judged again: only the act that admitted it named the
+	// epic.
+	if piece.Admitted() && !entry.Has(piece.WorkItemID) {
 		if !entry.AsksOperator(piece) {
 			return 0, false, nil
 		}
@@ -612,19 +620,22 @@ func (j Joiner) judge(ctx context.Context, one owed, items map[string]beads.Work
 		return settle(epicprogress.Outcome{Answer: epicprogress.AnswerLimit, Why: full})
 	}
 	asks, members := system, ""
-	if piece.Finding != "" && !entry.Has(piece.WorkItemID) {
+	if piece.Admitted() && !entry.Has(piece.WorkItemID) {
 		if blocking := findingBlockers(view, epic, piece, items); len(blocking) > 0 {
 			return settle(epicprogress.Outcome{Answer: epicprogress.AnswerOutside, Blocking: blocking,
 				Why: strings.Join(blocking, ", ") + ", open and outside the epic, could block it, so it cannot join"})
 		}
 	}
-	if piece.Finding != "" {
+	if piece.Admitted() {
 		asks = findingSystem
+		if piece.Build != nil {
+			asks = buildPieceSystem
+		}
 		if members, err = j.membersText(naming, epic, entry, items); err != nil {
 			return err
 		}
 	}
-	came, err := j.cameFrom(naming, epic, entry, piece, items)
+	came, err := j.cameFrom(ctx, naming, epic, entry, piece, items)
 	if err != nil {
 		return err
 	}
@@ -660,7 +671,7 @@ func (j Joiner) askScope(naming epicprogress.Naming, item string) error {
 	if asked && entry.AsksOperator(piece) {
 		return j.askFindingOperator(naming, piece)
 	}
-	if !asked || piece.Outcome == nil || !piece.Outcome.Answer.Asks() || piece.Finding != "" && !entry.Has(item) {
+	if !asked || piece.Outcome == nil || !piece.Outcome.Answer.Asks() || piece.Admitted() && !entry.Has(item) {
 		return nil
 	}
 	pile := &pile{reports: j.Evidence.Reports}
@@ -882,12 +893,15 @@ type came struct {
 // harness copied it late the first time a piece of it is judged; a joined piece's
 // text where it reads as a judgment judged it inside; or, for a correction, what
 // the check found missing. A member the operator took out gives nothing.
-func (j Joiner) cameFrom(naming epicprogress.Naming, epic epicscope.Epic, entry epicprogress.Entry, piece epicprogress.Piece, items map[string]beads.WorkItem) (came, error) {
+func (j Joiner) cameFrom(ctx context.Context, naming epicprogress.Naming, epic epicscope.Epic, entry epicprogress.Entry, piece epicprogress.Piece, items map[string]beads.WorkItem) (came, error) {
 	if check, correcting := entry.Correcting(piece.WorkItemID); correcting && check.Owed != nil {
 		return came{fmt.Sprintf("What the check of the whole epic, %s, found missing, which this piece is written to give", check.ID), check.Owed.Missing}, nil
 	}
 	if piece.Finding != "" {
 		return j.findingSource(piece)
+	}
+	if piece.Build != nil {
+		return j.buildPieceSource(ctx, *piece.Build)
 	}
 	from := piece.From
 	switch {
