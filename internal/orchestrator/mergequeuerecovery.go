@@ -146,6 +146,9 @@ type MergeQueueFailure struct {
 	// tests and the end of its output, where one is what failed and its record
 	// keeps them.
 	FailedCheck *runstate.MergeQueueFailedCheck
+	// BasePassed is a check failure on the candidate whose check passed on the
+	// target at the candidate's base (runstate.MergeQueueHandback.BasePassed).
+	BasePassed bool
 	// RefusedEntries are the entries of a candidate of several that its review
 	// refused by name, which are handed back and no other
 	// (mergequeuerefusedentries.go). It is empty for every other failure.
@@ -272,6 +275,7 @@ func ClassifyMergeQueueFailure(evidence MergeQueueFailureEvidence) (MergeQueueFa
 		}
 		failure.Reason = fmt.Sprintf("%s failed on generation %d's candidate, %s at %s with %s merged onto it, and passes on %s at that base",
 			result.Command, generation.Number, generation.TargetBranch, generation.TargetBase, strings.Join(generation.Heads, ", "), generation.TargetBranch)
+		failure.BasePassed = true
 		// The failing tests the project's reading named go with it, each with
 		// its directory and whether the change touches it, so whoever the change
 		// is handed back to is told which tests failed rather than only which
@@ -925,7 +929,7 @@ func (p MergeQueuePromoter) targetRed(ctx context.Context, target string) func(s
 func (q *queuePromotion) decide(failure MergeQueueFailure) *runstate.MergeQueueHandback {
 	generation := failure.Generation
 	handback := &runstate.MergeQueueHandback{
-		At: q.now(), Class: failure.Class, Reason: handbackReason(failure, queueReviewReadAt(q.entry.WorkItemID, q.entry.RunID), ""), Review: failure.Review, FailedCheck: failure.FailedCheck,
+		At: q.now(), Class: failure.Class, Reason: handbackReason(failure, queueReviewReadAt(q.entry.WorkItemID, q.entry.RunID), ""), Review: failure.Review, FailedCheck: failure.FailedCheck, BasePassed: failure.BasePassed,
 		Generation: generation.Number, Binding: generation.Binding(), TargetBase: generation.TargetBase,
 		Heads: append([]string(nil), generation.Heads...), Candidate: generation.Candidate,
 		ApprovedHead: q.entry.ApprovedHead, ResolvedHead: q.entry.ResolvedHead,
@@ -1326,7 +1330,14 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 	var notCaught string
 	if !h.handedBack(state, marker) {
 		var caught bool
-		caught, notCaught, err = h.catchUp(ctx, entry, handback, state, marker)
+		if handback.Conflict == nil && handback.BasePassed {
+			// A check that failed only on the target with the change merged onto
+			// it gets the run's one attempt to catch up too
+			// (mergequeuecheckcatchup.go).
+			caught, notCaught, err = h.catchUpFailedCheck(ctx, entry, handback, state, marker)
+		} else {
+			caught, notCaught, err = h.catchUp(ctx, entry, handback, state, marker)
+		}
 		if caught || err != nil {
 			return err
 		}
@@ -1425,22 +1436,8 @@ func (h MergeQueueRunHandback) HandBack(ctx context.Context, entry runstate.Merg
 		// it was queued no longer are: a run's record never says both, and a
 		// repair earns its checks again, as a red queued merge's does
 		// (handBackRedMergeWithCheck).
-		state.CheckFailure = &runstate.CheckFailure{Command: command, ExitCode: 1, Output: boundedTail(marker+"\n"+handback.Reason, runstate.MaxCheckOutputBytes), QueueReview: handback.Review}
-		if failed := handback.FailedCheck; failed != nil {
-			// The check that failed on the candidate is recorded as a run's own
-			// failed check is: its failing tests, each judged against the
-			// change, and the end of what it printed, after the marker and the
-			// reason the hand-back is found by.
-			// A required check GitHub ran keeps the command the reason names it
-			// by, which says it ran on the forge.
-			if failed.ForgeTests == nil && failed.Unread == "" {
-				state.CheckFailure.Command = failed.Command
-			}
-			state.CheckFailure.FailingTests, state.CheckFailure.TouchedTests = failed.Tests, failed.Touched
-			if failed.Output != "" {
-				state.CheckFailure.Output = marker + "\n" + handback.Reason + "\n" + failedCheckOutputTitle + boundedTail(failed.Output, runstate.MaxCheckOutputBytes-len(marker)-len(handback.Reason)-len(failedCheckOutputTitle)-2)
-			}
-		}
+		failure := handbackCheckFailure(handback, marker, command)
+		state.CheckFailure = &failure
 		state.ChecksPassed = nil
 		// A resolution admitted on the approval of the head it resolves had the
 		// candidate's review as its only one; where that review refused it, every
@@ -1673,6 +1670,29 @@ func (h MergeQueueRunHandback) now() time.Time {
 		return h.Now()
 	}
 	return time.Now()
+}
+
+// handbackCheckFailure is the run's failed check a hand-back records, with
+// command the check its reason names: the marker and the reason the hand-back
+// is found by, and where the queue kept the check that failed, its failing
+// tests, each judged against the change, and the end of what it printed, as a
+// run's own failed check is recorded.
+func handbackCheckFailure(handback runstate.MergeQueueHandback, marker, command string) runstate.CheckFailure {
+	failure := runstate.CheckFailure{Command: command, ExitCode: 1, Output: boundedTail(marker+"\n"+handback.Reason, runstate.MaxCheckOutputBytes), QueueReview: handback.Review}
+	failed := handback.FailedCheck
+	if failed == nil {
+		return failure
+	}
+	// A required check GitHub ran keeps the command the reason names it by,
+	// which says it ran on the forge.
+	if failed.ForgeTests == nil && failed.Unread == "" {
+		failure.Command = failed.Command
+	}
+	failure.FailingTests, failure.TouchedTests = failed.Tests, failed.Touched
+	if failed.Output != "" {
+		failure.Output = marker + "\n" + handback.Reason + "\n" + failedCheckOutputTitle + boundedTail(failed.Output, runstate.MaxCheckOutputBytes-len(marker)-len(handback.Reason)-len(failedCheckOutputTitle)-2)
+	}
+	return failure
 }
 
 // handbackCheck is the configured check a handback's reason names as failing,

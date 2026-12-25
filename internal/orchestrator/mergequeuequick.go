@@ -555,6 +555,7 @@ func forgeFailure(failure MergeQueueFailure, generation runstate.MergeQueueGener
 	}
 	failure.Reason = fmt.Sprintf("the forge's required check %s failed on generation %d's candidate %s, %s at %s with %s merged onto it, and passes on %s at that base; the review was stopped when it failed",
 		check, generation.Number, generation.Candidate, generation.TargetBranch, generation.TargetBase, strings.Join(generation.Heads, ", "), generation.TargetBranch)
+	failure.BasePassed = true
 	// What GitHub's log of the failed job says goes with it, as a local check's
 	// failing tests do (ClassifyMergeQueueFailure): the tests, each with its
 	// package and whether the change touches it, or why the log was not read.

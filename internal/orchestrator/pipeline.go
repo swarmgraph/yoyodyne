@@ -2711,6 +2711,15 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		}
 		state = run.state
 	}
+	// A run the merge queue put back because a check failed only with the
+	// change merged onto its target is moved onto that target before its
+	// attempt, for the same reason, and once (mergequeuecheckcatchup.go).
+	if state.Phase == runstate.PhaseDeveloping && run.state.MakingQueueCheckCatchUp() && !run.state.QueueCheckCatchUp.Moved {
+		if err := run.moveOntoTargetForRepair(ctx); err != nil && !errors.Is(err, gitworktree.ErrNoChanges) {
+			return run.stop(ctx, err)
+		}
+		state = run.state
+	}
 	if err := run.verifyHandback(ctx); err != nil {
 		return run.stop(ctx, err)
 	}
@@ -2834,6 +2843,8 @@ func resumedDeveloperPrompt(state runstate.State, persona, invariants, bundle, s
 		return upToDateConflictPrompt(invariants, scratchDirectory, checks, limits, *state.ReplayConflict, state.UpToDateConflicts), nil
 	case state.ReplayConflict != nil:
 		return replayConflictRepairPrompt(invariants, scratchDirectory, checks, limits, *state.ReplayConflict, state.RepairAttempts, limit), nil
+	case state.MakingQueueCheckCatchUp() && state.CheckFailure != nil:
+		return queueCheckCatchUpPrompt(invariants, scratchDirectory, checks, limits, *state.CheckFailure, *state.QueueCheckCatchUp), nil
 	case state.PathRefusal != nil:
 		return pathRefusalRepairPrompt(invariants, scratchDirectory, checks, limits, *state.PathRefusal, protected, state.RepairAttempts, limit), nil
 	case state.ReviewBoundRefusal != nil:
@@ -4195,6 +4206,10 @@ func (a *activeRun) reconcile(ctx context.Context) error {
 // and the attempt after it both change what it described. A standing approval
 // for a diff nobody has seen is what the gate exists to rule out.
 //
+// A run the merge queue put back because a check failed only with its change
+// merged onto the target is moved the same way before its attempt, with no
+// conflict recorded (noteCheckCatchUpMoved in mergequeuecheckcatchup.go).
+//
 // It is also what a continued run calls when it finds a recorded conflict whose
 // move never happened — a process that died between the two, or a run whose own
 // budget was spent and that triage granted a repair — so it is safe to reach
@@ -4226,7 +4241,11 @@ func (a *activeRun) moveOntoTargetForRepair(ctx context.Context) error {
 		}
 		a.recordHarnessCommit(harnessCommit)
 	}
-	a.noteMoved(rebase)
+	if a.state.ReplayConflict != nil {
+		a.noteMoved(rebase)
+	} else if a.state.QueueCheckCatchUp != nil {
+		a.noteCheckCatchUpMoved(rebase)
+	}
 	a.state.UpdatedAt = a.pipeline.clock().Now()
 	if err := a.pipeline.Store.Save(a.state); err != nil {
 		return fmt.Errorf("save the change moved onto the target: %w", err)
@@ -4245,7 +4264,13 @@ func (a *activeRun) reconcilingPublishedBranch() bool {
 	if a.replacingConflictedHead() {
 		return true
 	}
-	return a.state.ReplayConflict != nil && a.state.ReplayConflict.Moved && a.outcome.PullRequest != nil && a.state.HarnessCommit != ""
+	if a.state.ReplayConflict != nil && a.state.ReplayConflict.Moved && a.outcome.PullRequest != nil && a.state.HarnessCommit != "" {
+		return true
+	}
+	// So is a change moved onto the target for its attempt to catch up after a
+	// check failed on its merge queue candidate, for that attempt.
+	catchUp := a.state.QueueCheckCatchUp
+	return a.state.MakingQueueCheckCatchUp() && catchUp.Moved && a.outcome.PullRequest != nil && a.state.HarnessCommit != ""
 }
 
 // recordReplayConflict makes the refused replay the run's outstanding repair

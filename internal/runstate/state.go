@@ -2819,6 +2819,13 @@ func (s *State) recordedTexts() []recordedText {
 			unstated("conflict_resolution.comparison.resolutions", "conflict_resolution.comparison.resolutions", &c.Resolutions, MaxResolutionDiffBytes)
 		}
 	}
+	if c := s.QueueCheckCatchUp; c != nil {
+		nested("queue_check_catch_up.entry_id", "queue_check_catch_up.entry_id", &c.EntryID, MaxMergeQueueTextBytes)
+		nested("queue_check_catch_up.check", "queue_check_catch_up.check", &c.Check, MaxMergeQueueTextBytes)
+		for index := range c.Tests {
+			nested("queue_check_catch_up.tests[]", fmt.Sprintf("queue_check_catch_up.tests[%d]", index), &c.Tests[index], maxQueueCheckCatchUpTestBytes)
+		}
+	}
 	if s.ReplayConflict != nil {
 		nested("replay_conflict.detail", "replay_conflict.detail", &s.ReplayConflict.Detail, MaxConflictDetailBytes)
 		if s.ReplayConflict.Approved != nil {
@@ -4821,6 +4828,11 @@ type State struct {
 	// Absent is every run whose replay did not conflict, which is nearly all of
 	// them. See integrationresume.go.
 	ReplayConflict *ReplayConflict `json:"replay_conflict,omitempty"`
+	// QueueCheckCatchUp is the one attempt this run had to bring its change up
+	// to date after a check failed on its merge queue candidate while the target
+	// passed it. Absent is every run that has not had it. See
+	// queuecheckcatchup.go.
+	QueueCheckCatchUp *QueueCheckCatchUp `json:"queue_check_catch_up,omitempty"`
 	// ConflictResolution is the approved change's conflict, resolved in a new
 	// session, as it stood when the resolution passed its checks, and the
 	// harness's comparison of it with Git's own merge once that is made. It

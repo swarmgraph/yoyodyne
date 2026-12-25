@@ -139,10 +139,17 @@ func reconciliationWhen(used *runstate.Reconciliation) string {
 
 // catchUpNotTakenUp reports a run the merge queue put back for an attempt
 // to catch up with its target that no process has taken up yet: the conflict
-// is recorded as its reconciliation and not yet moved onto the target.
+// is recorded as its reconciliation, or the failed check as its attempt, and
+// the change is not yet moved onto the target.
 func catchUpNotTakenUp(state runstate.State) bool {
 	if state.Status != runstate.StatusRunning || state.Phase != runstate.PhaseDeveloping || !state.CatchingUpWithMergeQueueTarget() {
 		return false
+	}
+	// One put back because a check failed with its change merged onto the
+	// target is not yet taken up while its change is not yet moved
+	// (mergequeuecheckcatchup.go).
+	if state.MakingQueueCheckCatchUp() {
+		return !state.QueueCheckCatchUp.Moved
 	}
 	return state.ReplayConflict != nil && state.ReplayConflict.Reconciliation && !state.ReplayConflict.Moved
 }

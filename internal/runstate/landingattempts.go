@@ -331,6 +331,11 @@ func (s State) validateLandingAttempts() []error {
 			problems = append(problems, fmt.Errorf("reconciliation: %w", err))
 		}
 	}
+	if s.QueueCheckCatchUp != nil {
+		if err := s.QueueCheckCatchUp.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("queue_check_catch_up: %w", err))
+		}
+	}
 	if len(s.EarlierReconciliations) > 0 && s.Reconciliation == nil {
 		problems = append(problems, errors.New("earlier_reconciliations is recorded without a latest reconciliation"))
 	}
