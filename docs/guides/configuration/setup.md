@@ -538,6 +538,7 @@ Up to three layers produce the effective configuration, later ones winning:
    `execution.landing_check_timeout` (`2h`),
    `execution.redeploy_drain_limit` (`15m`),
    `execution.build_cache_limit_gib` (40),
+   `execution.temp_leftover_age_hours` (24),
    `execution.factory_stall_after` (`2h`),
    `execution.could_not_run_before_status` (3),
    `execution.usage_window_degraded_percent` (90),
@@ -672,6 +673,12 @@ These are all errors, reported before any work is claimed:
 - an `execution.disk_hold_free_gib` under 2 or over 500, or an
   `execution.disk_low_free_gib` over 2000 or less than 5 more than the hold
   level (40 and 20 where left out);
+- an `execution.temp_leftover_age_hours` under 6, or under twice the longest
+  of `execution.check_timeout`, `execution.check_stage_timeout`,
+  `execution.landing_check_timeout` and every environment's `time_limit`,
+  because a test binary changes nothing in the Go build folder it runs from
+  for as long as the test runs; zero reads the default, raised to that bound
+  where the bound is longer;
 - an `execution.factory_stall_after` that is negative, which describes no
   limit anybody could mean; zero reads the two-hour default;
 - an `execution.merge_queue_step_overdue_after` that is negative, which

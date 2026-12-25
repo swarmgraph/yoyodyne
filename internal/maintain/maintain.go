@@ -394,6 +394,9 @@ type Pass struct {
 	Disk             DiskMeasurements
 	DiskFolders      []diskspace.Place
 	DiskMeasureLimit time.Duration
+	// TemporaryFolders clears what checks left in the harness's temporary
+	// folders (checktemp.go); where it is nil the step says so.
+	TemporaryFolders *TemporaryFolders
 
 	Now func() time.Time
 	Log func(format string, args ...any)
@@ -455,6 +458,7 @@ type offGoroutine struct {
 	reconciled runstate.SweepStep
 	oldScratch runstate.SweepStep
 	leftovers  runstate.SweepStep
+	temporary  runstate.SweepStep
 	buildCache runstate.SweepStep
 	disk       runstate.SweepStep
 	cleaned    cleanedTracker
@@ -555,6 +559,7 @@ func (p *Pass) Look(ctx context.Context, now time.Time) {
 		work.reconciled = p.reconcile(ctx)
 		work.oldScratch = p.clearOldScratch(ctx)
 		work.leftovers = p.stopLeftovers(ctx)
+		work.temporary = p.clearTemporaryFolders(ctx)
 		work.buildCache = p.trimBuildCache(ctx)
 		work.disk = p.measureDisk(ctx)
 		work.cleaned = p.cleanUpTracker(ctx)
@@ -633,6 +638,7 @@ func (p *Pass) finish(ctx context.Context, done offGoroutine) {
 	recorded.Steps = append(recorded.Steps, done.reconciled)
 	recorded.Steps = append(recorded.Steps, done.oldScratch)
 	recorded.Steps = append(recorded.Steps, done.leftovers)
+	recorded.Steps = append(recorded.Steps, done.temporary)
 	recorded.Steps = append(recorded.Steps, done.buildCache)
 	recorded.Steps = append(recorded.Steps, done.disk)
 	recorded.Steps = append(recorded.Steps, done.cleaned.step)
