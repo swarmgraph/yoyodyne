@@ -106,6 +106,20 @@ credential, or the project's MCP folder. A server the provider's own files list
 may be named only where the adapter turns it off. The test also checks that the
 check itself fails on each way a server could get in.
 
+A second test holds the same launches, and the message reader where the
+provider can start one, to the rule that only the Slack sink holds a Slack
+token (`internal/backend/conformance/slacktokens_test.go`). The two tokens are
+in the harness's own environment, under their own names and under another, and
+in the sink's token file in the home. The test reads every command the adapter
+makes: its environment may carry no `SLACK_` variable, and neither the
+environment, the arguments, the prompt, nor any file in the folders the
+command starts in, names, or the harness keeps for the session may carry
+either token or anything shaped like a Slack token. The sink's own token file
+is the one file left out, because the operator writes it and the harness
+does not. A provider this build ships that the test cannot launch fails a
+check naming that provider. The test also checks that the check itself fails
+on each way a token could get in.
+
 An agent filling a [role definition](../configuration/configuration-roles.md#protected-role-definitions)
 is checked against the access its definition holds it to. That is its shipped
 role's, except that a developer whose definition removed `worktree.mutate` is

@@ -108,7 +108,7 @@ The model failover folder, `internal/modelfailover`, is not yet covered either. 
 
 ## How to test it
 
-Run the project's Go tests for the backend folder and every folder under it. A change to the answers an invocation can end in needs a test that the answers which must never be set together are not. A change to an adapter must still pass the shared tests every adapter is held to. A change to the tools a session is launched with needs the tests that ask which tools the reviewer, and an architect reading her checkout, hold (`reviewerreads_test.go`, `checkoutreads_test.go`).
+Run the project's Go tests for the backend folder and every folder under it. A change to the answers an invocation can end in needs a test that the answers which must never be set together are not. A change to an adapter must still pass the shared tests every adapter is held to. These include the test that no launch on any provider carries a Slack token in its environment, arguments, prompt or the files written for it (`internal/backend/conformance/slacktokens_test.go`); a new provider is added to it by giving it the stream it answers a turn with, and fails a check naming it until it is. A change to the tools a session is launched with needs the tests that ask which tools the reviewer, and an architect reading her checkout, hold (`reviewerreads_test.go`, `checkoutreads_test.go`).
 
 ## Known traps
 
