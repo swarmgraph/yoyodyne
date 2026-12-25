@@ -20,13 +20,20 @@ const maxAnswerBytes = 64 << 20
 
 // RunCommand runs one command through the harness's process runner, which
 // leads a process group of its own and ends the whole group when the time
-// limit passes, and answers its standard output byte for byte.
+// limit passes, and answers its standard output byte for byte. It carries this
+// process's environment, with OnBehalfOfVariable set where Command named who
+// the command is for.
 func RunCommand(ctx context.Context, name string, args []string, dir string, limit time.Duration) ([]byte, error) {
 	out := &boundedBuffer{limit: maxAnswerBytes}
+	var environment []string
+	if words := OnBehalfOfIn(ctx); words != "" {
+		environment = append(os.Environ(), OnBehalfOfVariable+"="+words)
+	}
 	result, err := execution.OSProcessRunner{}.Run(ctx, execution.Command{
 		Name:      name,
 		Args:      args,
 		Dir:       dir,
+		Env:       environment,
 		Timeout:   limit,
 		RawStdout: out,
 	}, nil)

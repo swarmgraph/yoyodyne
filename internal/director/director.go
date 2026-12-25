@@ -240,6 +240,10 @@ type Reader struct {
 	Run    Run
 	Locate Locate
 	Now    func() time.Time
+	// OnBehalfOf names who this reader's factory commands are for, such as
+	// WatchCaller or "yoyo director status", and is handed to each factory
+	// command in OnBehalfOfVariable by Command. Empty, nothing is handed.
+	OnBehalfOf string
 	// Limit, TreeLimit and AtOnce are ReadLimit, TreeReadLimit and
 	// ReadsAtOnce where left zero.
 	Limit     time.Duration

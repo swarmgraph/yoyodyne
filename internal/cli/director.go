@@ -28,6 +28,15 @@ var newDirectorReader = func() (director.Reader, error) {
 	return reader, nil
 }
 
+// directorReaderFor is the reader for one director command, naming the command
+// to every factory command it runs, so a factory's `yoyo status` records its
+// tracker calls as made for that command (director.OnBehalfOfVariable).
+func directorReaderFor(command string) (director.Reader, error) {
+	reader, err := newDirectorReader()
+	reader.OnBehalfOf = command
+	return reader, err
+}
+
 func runDirector(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		printDirectorUsage(stdout)
@@ -73,7 +82,7 @@ func directorStatus(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "director status does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director status")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -128,7 +137,7 @@ func directorWaiting(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "director waiting does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director waiting")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -160,7 +169,7 @@ func directorDocuments(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, "director documents does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director documents")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -203,7 +212,7 @@ func directorUpdate(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "director update: --follow must be longer than nothing")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director update")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}

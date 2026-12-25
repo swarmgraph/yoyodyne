@@ -59,17 +59,27 @@ any other way, such as `--foreground` in a terminal, or any watch where there
 is no launchd, is refused naming its process. `yoyo director stop` stops it
 and removes its launch agent, so it does not start again at the next login,
 and says that nothing starts it again until `yoyo director start` is run,
-which installs the launch agent again. Each minute it
-reads every factory, waiting 30 seconds for their answers, and goes on
-without a factory whose read is still running. That read goes on, up to its
-five minutes, and no second read of the factory starts while it runs. The
-factory keeps the state it was last judged in, so you are told nothing about
-it until it answers, and it is Not readable only once its five minutes run
-out. The watch tells you in one line, such as
+which installs the launch agent again. The watch reads each factory five
+minutes after its last reading ended, so each factory's own tracker is not
+kept busy answering it; where a reading first finds a factory Not readable,
+Stopped, Paused or Stuck after Working or Idle, it reads it again one minute
+later instead. A reading waits 30 seconds for the factories' answers and goes
+on without a factory whose read is still running. That read goes on, up to
+its five minutes, and no second read of the factory starts while it runs.
+Until a factory is read again it keeps the state it was last judged in, so
+you are told nothing about it meanwhile, and it is Not readable only once a
+read's five minutes run out. The watch tells you in one line, such as
 `calc is Stopped since 2026-12-21 06:03 PST. More: yoyo director status`,
 when one is Not readable, Stopped, Paused or Stuck for two readings in a row,
-again when it is Working or Idle, and every four hours at most while it stays
-that way. Factories paused on their provider together share one message. A
+so about a minute after it is first seen that way, again when it is Working
+or Idle, and every four hours at most while it stays that way. A factory
+that stops can go up to five minutes before the watch first sees it.
+`yoyo director status` and the other commands you run still read every
+factory afresh. Each factory's `yoyo status` records its tracker calls as
+made for whoever asked: the director sets `YOYO_ON_BEHALF_OF` to "the
+director's watch" for the watch, or to the command's name, such as
+"yoyo director status", and a `yoyo status` run with nothing set records
+them as "yoyo status, with no caller named". Factories paused on their provider together share one message. A
 factory shown as Kept in the earlier home is told once, never reminded. It
 is a desktop notification, also posted to the Slack webhook
 `slack_webhook:` gives, which is never shown. Reading the factories and

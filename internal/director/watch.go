@@ -8,8 +8,28 @@ import (
 	"time"
 )
 
-// Interval is how often the watch reads every factory.
+// Interval is the longest the watch's loop sleeps between readings. A reading
+// reads only the factories that are due (ReadEvery, ReadAgainAfter) and takes
+// the answer of any read still running, so waking this often costs a factory
+// nothing.
 const Interval = time.Minute
+
+// ReadEvery is how long after a factory's reading ended the watch reads it
+// again. A healthy factory's `yoyo status --json` costs its tracker store a few
+// seconds of work, so reading it once a minute slowed the factory's own
+// listings; the interval is fixed in code because it is set by that cost, which
+// is the same for every factory (docs/designs/director.md, section 2).
+const ReadEvery = 5 * time.Minute
+
+// ReadAgainAfter is how long after a reading that first finds a factory out of
+// Working or Idle the watch reads it again: that is the second of the two
+// readings in a row (Readings) it takes before telling the operator, so a stop
+// is still told about a minute after it is first seen.
+const ReadAgainAfter = time.Minute
+
+// WatchCaller is the words the watch hands a factory's `yoyo status`, through
+// OnBehalfOfVariable, for its tracker call record.
+const WatchCaller = "the director's watch"
 
 // LeaseFile is the watch's lease, under DirectoryName: one watch per machine.
 const LeaseFile = "watch.lease"
@@ -38,6 +58,10 @@ type Watch struct {
 	Log    io.Writer
 	// Wait is PassWait where left zero.
 	Wait time.Duration
+	// Every and Again are ReadEvery and ReadAgainAfter where left zero, which
+	// is everywhere but a test of the watch's own loop: the interval is fixed
+	// in code and no configuration reaches it.
+	Every, Again time.Duration
 	// Wake, where set, notices after each reading what the AI director is
 	// woken for, and starts its turns (aiwake.go). Nothing in a reading waits
 	// on it.
@@ -46,6 +70,11 @@ type Watch struct {
 	// for a factory's read to finish however long it takes, so what the test
 	// checks does not depend on how busy the machine is.
 	waitsWhole func(id string) bool
+
+	// due is when each factory is next to be read, set from when its latest
+	// reading ended. Like reads it is held in this process only: a restarted
+	// watch reads every factory on its first reading.
+	due map[string]time.Time
 
 	// reads is each factory's read still running. It is held in this process
 	// only, so that no factory has two reads at once, and is never written
@@ -88,16 +117,18 @@ func (w *Watch) Pass(ctx context.Context) error {
 		return err
 	}
 	covered, _ := Cover(listing, config)
-	factories, stillRunning := w.read(ctx, covered)
+	factories, unread := w.read(ctx, covered)
 	next, messages := before.Plan(factories, w.Reader.now(), w.zone())
-	// A factory whose read is still running is in no reading this minute, so
-	// its entry is carried forward as it was: it keeps the state it was last
-	// judged in, and nothing is told about it.
-	for _, id := range stillRunning {
+	// A factory whose read is still running, or that is not due to be read
+	// yet, is in no reading this time, so its entry is carried forward as it
+	// was: it keeps the state it was last judged in, and nothing is told about
+	// it.
+	for _, id := range unread {
 		if entry, ok := before.Factories[id]; ok {
 			next.Factories[id] = entry
 		}
 	}
+	w.schedule(before, factories)
 	for _, message := range messages {
 		told, problems := w.Tell(ctx, config, message.Line)
 		for _, problem := range problems {
@@ -119,11 +150,44 @@ func (w *Watch) Pass(ctx context.Context) error {
 	return nil
 }
 
-// read starts a read for every covered factory not already being read, waits
-// up to Wait for them all, and answers each finished reading, in the order
-// given, and the ids of the factories whose read is still running. At most
-// AtOnce factories are read at once, across readings.
-func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []string) {
+// schedule sets when each factory just read is next due: ReadAgainAfter after
+// its reading ended where that reading put it in a state worth telling and the
+// reading before did not (or there was none), and ReadEvery otherwise.
+func (w *Watch) schedule(before Alerts, factories []Factory) {
+	if w.due == nil {
+		w.due = map[string]time.Time{}
+	}
+	for _, factory := range factories {
+		after := orDefault(w.Every, ReadEvery)
+		if previous := before.Factories[factory.ID].Seen; alerting(factory.State) && !alerting(previous) && previous != EarlierHome {
+			after = orDefault(w.Again, ReadAgainAfter)
+		}
+		w.due[factory.ID] = factory.ReadAt.Add(after)
+	}
+}
+
+// Next is how long the watch's loop waits before its next reading: until the
+// earliest factory is due, and never longer than Interval, so a read still
+// running and a factory newly listed are taken up within a minute.
+func (w *Watch) Next() time.Duration {
+	wait := Interval
+	now := w.Reader.now()
+	for _, at := range w.due {
+		// A time already past is a factory this reading started, whose
+		// answer is taken up within Interval.
+		if until := at.Sub(now); until > 0 && until < wait {
+			wait = until
+		}
+	}
+	return max(wait, time.Second)
+}
+
+// read starts a read for every covered factory that is due and not already
+// being read, waits up to Wait for those and any still running, and answers
+// each finished reading, in the order given, and the ids of the factories in
+// no reading this time: those whose read is still running and those not due
+// yet. At most AtOnce factories are read at once, across readings.
+func (w *Watch) read(ctx context.Context, all []Project) ([]Factory, []string) {
 	if w.reads == nil {
 		readCtx, cancel := context.WithCancel(ctx)
 		w.reads = &watchReads{
@@ -133,8 +197,26 @@ func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []stri
 		}
 	}
 	reads := w.reads
-	pending := make([]*watchRead, len(projects))
+	now := w.Reader.now()
+	var projects []Project
+	var unread []string
+	covered := map[string]bool{}
 	reads.mu.Lock()
+	for _, project := range all {
+		covered[project.ID] = true
+		_, running := reads.running[project.ID]
+		if due, scheduled := w.due[project.ID]; !running && scheduled && now.Before(due) {
+			unread = append(unread, project.ID)
+			continue
+		}
+		projects = append(projects, project)
+	}
+	for id := range w.due {
+		if !covered[id] {
+			delete(w.due, id)
+		}
+	}
+	pending := make([]*watchRead, len(projects))
 	for index, project := range projects {
 		read := reads.running[project.ID]
 		if read == nil {
@@ -180,7 +262,6 @@ func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []stri
 		}
 	}
 	var factories []Factory
-	var stillRunning []string
 	reads.mu.Lock()
 	defer reads.mu.Unlock()
 	for index, read := range pending {
@@ -190,10 +271,10 @@ func (w *Watch) read(ctx context.Context, projects []Project) ([]Factory, []stri
 			delete(reads.running, id)
 			factories = append(factories, read.factory)
 		default:
-			stillRunning = append(stillRunning, id)
+			unread = append(unread, id)
 		}
 	}
-	return factories, stillRunning
+	return factories, unread
 }
 
 // Stop ends every read still running and waits for each to finish, so a watch
@@ -209,11 +290,13 @@ func (w *Watch) Stop() {
 	w.reads.group.Wait()
 }
 
-func (w *Watch) wait() time.Duration {
-	if w.Wait > 0 {
-		return w.Wait
+func (w *Watch) wait() time.Duration { return orDefault(w.Wait, PassWait) }
+
+func orDefault(set, otherwise time.Duration) time.Duration {
+	if set > 0 {
+		return set
 	}
-	return PassWait
+	return otherwise
 }
 
 func (w *Watch) zone() *time.Location {

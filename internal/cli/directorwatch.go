@@ -48,14 +48,19 @@ var directorLeaseWait = 3 * time.Second
 // timer a busy machine could outrun.
 var directorLeaseRefused func()
 
-// Variables so a test can put its own in place: how often the watch reads,
-// the binary it re-executes into a new build from, how it tells the operator,
+// Variables so a test can put its own in place: the longest the watch sleeps
+// between readings, the binary it re-executes into a new build from, how it
+// tells the operator,
 // the launch agent it is kept running by (nil where there is no launchd), and
 // how it is started detached where there is no launch agent.
 var (
 	directorInterval = director.Interval
-	directorRunning  = redeploy.Running
-	directorTeller   = func() director.Teller {
+	// directorReadEvery is director.ReadEvery, and directorReadAgain
+	// director.ReadAgainAfter, where left zero: a test of the watch's loop sets
+	// them, and nothing else does.
+	directorReadEvery, directorReadAgain time.Duration
+	directorRunning                      = redeploy.Running
+	directorTeller                       = func() director.Teller {
 		return director.Teller{Desktop: runtime.GOOS == "darwin", Run: director.RunCommand}
 	}
 	directorAgent = func() *launchd.Agent {
@@ -146,7 +151,7 @@ func directorStart(ctx context.Context, args []string, stdout, stderr io.Writer)
 		fmt.Fprintln(stderr, "director start does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director start")
 	if err != nil {
 		fmt.Fprintf(stderr, "director start failed: %v\n", err)
 		return 1
@@ -277,8 +282,9 @@ func startedAs(ctx context.Context, home string, previous int) string {
 	return ""
 }
 
-// runDirectorWatch is the watch itself: it holds the lease, reads every
-// factory once a minute, and moves onto a new build the way the supervisor
+// runDirectorWatch is the watch itself: it holds the lease, reads each factory
+// five minutes after its last reading ended, or one minute after one that first
+// found it stopped (director.ReadEvery, director.ReadAgainAfter), and moves onto a new build the way the supervisor
 // does, by letting its lease go and re-executing into the binary written over
 // it.
 func runDirectorWatch(ctx context.Context, reader director.Reader, home string, stdout, stderr io.Writer) int {
@@ -292,15 +298,18 @@ func runDirectorWatch(ctx context.Context, reader director.Reader, home string, 
 		return refusedSecondWatch(stdout, pid)
 	}
 	defer lease.Release()
+	// Every factory command the watch runs names the watch, whichever command
+	// started it.
+	reader.OnBehalfOf = director.WatchCaller
 	self, selfErr := directorRunning()
-	watch := &director.Watch{Reader: reader, Load: director.LoadConfig, Tell: directorTeller().Tell, Zone: time.Local, Log: stderr, Wake: directorWaker(reader, home, stderr)}
+	watch := &director.Watch{Reader: reader, Load: director.LoadConfig, Tell: directorTeller().Tell, Zone: time.Local, Log: stderr, Wake: directorWaker(reader, home, stderr), Every: directorReadEvery, Again: directorReadAgain}
 	// A slow factory's read runs on past a reading, so the watch ends those
 	// still running whenever it stops, leaving no factory command behind.
 	defer watch.Stop()
-	fmt.Fprintf(stderr, "director watch: running as pid %d, reading every factory every %s\n", os.Getpid(), directorInterval)
+	fmt.Fprintf(stderr, "director watch: running as pid %d, reading each factory %s after its last reading ended, or %s after one that first finds it stopped\n", os.Getpid(), director.ReadEvery, director.ReadAgainAfter)
 	for {
 		if err := watch.Pass(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(stderr, "director watch: this reading failed, and the next one is in %s: %v\n", directorInterval, err)
+			fmt.Fprintf(stderr, "director watch: this reading failed, and the next one is in %s: %v\n", watch.Next(), err)
 		}
 		if self != nil {
 			if replaced, err := self.Replaced(); err == nil && replaced {
@@ -318,7 +327,7 @@ func runDirectorWatch(ctx context.Context, reader director.Reader, home string, 
 			fmt.Fprintf(stderr, "director watch: which binary this is could not be read, so it will not move onto a new build by itself: %v\n", selfErr)
 			selfErr = nil
 		}
-		timer := time.NewTimer(directorInterval)
+		timer := time.NewTimer(min(watch.Next(), directorInterval))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -344,7 +353,7 @@ func directorStop(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "director stop does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director stop")
 	if err != nil {
 		fmt.Fprintf(stderr, "director stop failed: %v\n", err)
 		return 1

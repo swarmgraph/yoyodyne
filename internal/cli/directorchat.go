@@ -65,7 +65,7 @@ func directorChat(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "director chat needs something to say: yoyo director chat --message \"...\"")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director chat")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}

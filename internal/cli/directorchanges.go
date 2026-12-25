@@ -33,7 +33,7 @@ func directorChanges(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, "director changes does not accept positional arguments")
 		return 2
 	}
-	reader, err := newDirectorReader()
+	reader, err := directorReaderFor("yoyo director changes")
 	if err != nil {
 		return commandFailure(stdout, stderr, *jsonOutput, err)
 	}
