@@ -74,6 +74,7 @@ const (
 	stepSlackSecrets    = "slack-secrets"
 	stepDolt            = "dolt"
 	stepLaunchAgent     = "launch-agent"
+	stepTimeMachine     = "time-machine"
 )
 
 // setupStatus is what became of one step. Four values rather than two, because
@@ -234,6 +235,10 @@ type setup struct {
 	executable func() (string, error)
 	environ    []string
 	getuid     func() int
+	// temporaryDirectory is the system temporary folder, under which the
+	// harness keeps its own folder for the checks it runs; nil asks the
+	// operating system.
+	temporaryDirectory func() string
 
 	// dolt installs the dolt the tracker's server mode needs. A walk assembled
 	// without one offers none.
@@ -305,6 +310,9 @@ func (s *setup) converge(ctx context.Context) setupReport {
 		if reloaded, err := s.load(); err == nil {
 			s.record(s.ensureDolt(ctx, reloaded))
 		}
+		if reloaded, err := s.load(); err == nil {
+			s.record(s.ensureTimeMachineExclusions(ctx, reloaded))
+		}
 		// Last, because it starts the product: the agent it installs runs the
 		// supervisor, which starts every part the section above enables from
 		// whatever the steps above stored.
@@ -371,6 +379,9 @@ func (s *setup) diagnose(ctx context.Context) doctor.Report {
 		Version:     s.version,
 		Load:        s.load,
 		Locate:      func() (string, error) { return s.configPath(), nil },
+		// The same temporary folder this walk excluded, so the diagnosis asks
+		// about the folder the walk marked.
+		TemporaryDirectory: s.temporaryDirectory,
 	})
 }
 

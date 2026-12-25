@@ -193,11 +193,12 @@ its digest here too, for the same reason: it stands for messages that were going
 to appear at this level, and one line saying how many is what both you and the
 workspace want out of four hundred.
 
-A question the harness sends you directly that names no work item, such as
-whether a document epic mode keeps waiting should land now, opens a thread of
-its own, headed *A question for the operator* and what it is about. The question
-is shown at the top of the channel as well, because it waits on you, and once
-you answer it the answer is said in that thread as a note.
+A report the harness sends you directly that names no work item, such as the
+question whether a document epic mode keeps waiting should land now, opens a
+thread of its own, headed *A question for the operator* and what it is about.
+It is shown at the top of the channel as well, because it waits on you, and the
+direct message goes with that post, once: a restart says neither again. Once you
+answer it the answer, and who gave it, is said in that thread as a note.
 
 Two things look like they belong in that list and do not, and both are the same
 case: no item, so no thread, so saying them at all would mean saying them at the

@@ -195,6 +195,10 @@ type Environment struct {
 	// which is how a running part of the product is told from one that exited.
 	// Nil asks the operating system.
 	ProcessRunning func(pid int) (bool, error)
+	// TemporaryDirectory is the system temporary folder, under which the
+	// harness keeps its own folder for the checks it runs. Nil asks the
+	// operating system.
+	TemporaryDirectory func() string
 }
 
 // defaultTimeout is what each probe gets when nothing says. It is generous for
@@ -281,6 +285,7 @@ func Diagnose(ctx context.Context, env Environment) Report {
 	report.Findings = append(report.Findings, diagnosis.checkChangedSettings(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkDashboardAccess(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkMaintenanceJob(ctx)...)
+	report.Findings = append(report.Findings, diagnosis.checkTimeMachine(ctx, resolved)...)
 
 	report.Status = worst(report.Findings)
 	return report
@@ -581,6 +586,17 @@ func trackerUnread(ctx context.Context, client beads.Client, repository string, 
 // what makes "missing" not a failure. Where it disagrees nothing is created: the
 // directory this shell resolved is not where the product's state is, and an
 // empty one left there would be a second root nobody meant.
+// reportedStateRoot is the state root this shell resolves, for a check that
+// only reports on folders under it, or empty where none resolves. Whether it
+// agrees with the checkout's marker is the state finding's to say.
+func (d *diagnosis) reportedStateRoot() string {
+	resolved, err := runstate.ResolveRoot(d.getenv, d.homeDir, d.env.GOOS)
+	if err != nil {
+		return ""
+	}
+	return resolved.Path
+}
+
 func (d *diagnosis) checkStateRoot(repository string) Finding {
 	resolved, err := runstate.ResolveRoot(d.getenv, d.homeDir, d.env.GOOS)
 	if err != nil {

@@ -1123,6 +1123,11 @@ type setupWorld struct {
 	// configuration is ignored, in its own `<file>:<line>:<pattern>` form, and
 	// empty for a configuration no rule reaches.
 	ignoreRule string
+	// tmutil is this machine having Time Machine's tool, excluded the folders
+	// it keeps out, and temporary the system temporary folder the walk is given.
+	tmutil    bool
+	excluded  map[string]bool
+	temporary string
 }
 
 func newSetupWorld(t *testing.T) *setupWorld {
@@ -1149,6 +1154,8 @@ func newSetupWorld(t *testing.T) *setupWorld {
 		trackerReady:  true,
 		trackerRemote: "file:///origin.git",
 		gitRemote:     "file:///origin.git",
+		excluded:      map[string]bool{},
+		temporary:     filepath.Join(root, "tmp"),
 	}
 	world.runner = &setupRunner{world: world, keychain: map[string]bool{}, refusals: map[string]bool{}}
 	return world
@@ -1173,6 +1180,9 @@ func (w *setupWorld) walk() setupReport {
 		unattended:   w.unattended,
 		dolt:         w.dolt,
 		ask:          &questioner{reader: bufio.NewReader(strings.NewReader(w.answers)), out: &w.out, defaults: w.defaults, closed: w.closed},
+	}
+	if w.temporary != "" {
+		walk.temporaryDirectory = func() string { return w.temporary }
 	}
 	if w.executable != "" {
 		walk.executable = func() (string, error) { return w.executable, nil }
@@ -1228,6 +1238,7 @@ func (w *setupWorld) secretsFile(contents string) string {
 // missing tool is a state a test arranges by naming it.
 func (w *setupWorld) lookPath(program string) (string, error) {
 	installed := map[string]bool{"yoyo": true, "git": true, "bd": true, "claude": true, "gh": true, "make": true, "security": true}
+	installed["tmutil"] = w.tmutil
 	if !installed[program] || w.missing[program] {
 		return "", errors.New(`exec: "` + program + `": executable file not found in $PATH`)
 	}
@@ -1323,6 +1334,16 @@ func (r *setupRunner) Run(_ context.Context, command execution.Command, _ execut
 		}
 	case strings.HasPrefix(joined, "security add-generic-password"):
 		r.keychain[secretNameOf(command.Args)] = true
+	case strings.HasPrefix(joined, "tmutil isexcluded"):
+		folder := invocation[len(invocation)-1]
+		if r.world.excluded[folder] {
+			return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "[Excluded]    " + folder + "\n"}, nil
+		}
+		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "[Included]    " + folder + "\n"}, nil
+	case strings.HasPrefix(joined, "tmutil addexclusion"):
+		r.world.excluded[invocation[len(invocation)-1]] = true
+	case strings.HasPrefix(joined, "tmutil listlocalsnapshotdates"):
+		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "Snapshot dates for disk /:\n2026-12-24-090000\n2026-12-25-080000\n"}, nil
 	}
 	return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
 }

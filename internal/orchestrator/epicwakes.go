@@ -147,6 +147,12 @@ func (t Trigger) taskOf(role domain.AgentRole) (string, config.RecurringTask, bo
 // each epic's description, the members they concern and the reports that are
 // the events, and the firing is marked so that nothing else is added to it here
 // (Trigger.run) or in the role's session (chat's ForEventPass).
+//
+// The one addition is the changes proposed to the role's own documents that wait
+// on its decision, read and bounded exactly as its recurring pass reads them
+// (Trigger.amendmentBatch). While epic mode is on an event's pass is the only
+// pass the role gets, and a proposal no pass puts to its owner is left
+// undecided, which leaves it to the operator.
 func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.RecurringTask, due epicwake.Due, owed EpicWakeDue) (claimedFiring, bool, error) {
 	claimed, err := t.Claims.Summon(ctx, name, t.now())
 	if err != nil {
@@ -157,9 +163,11 @@ func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.Recu
 		return claimedFiring{}, false, fmt.Errorf("the pass of %s for an event of a named epic was not started, because it could not be written down first: %w", name, err)
 	}
 	return claimedFiring{take: func(ctx context.Context) Fired {
+		batch := t.amendmentBatch(task)
 		fired := t.run(ctx, firing{
 			name: name, pass: pass, task: task, trigger: runstate.PassTriggerSummons,
-			message:    epicWakeMessage(name, due.Events, owed),
+			message:    epicWakeMessage(name, due.Events, owed, task.Role, batch),
+			batch:      batch,
 			summoned:   boundedProblem([]string{fmt.Sprintf("%d event(s) of a named epic, first %s", len(due.Events), due.Events[0].Key)}),
 			due:        due.At,
 			epicEvents: true,
@@ -174,13 +182,14 @@ func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.Recu
 
 // epicWakeMessage is what a pass an event started is told: which events, that it
 // is not on a schedule, each epic's description, the members the events concern,
-// and the reports that are the events. The role's recurring task's own prompt
-// is not part of it, because that asks for a pass over the whole queue.
-func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) string {
+// the reports that are the events, and the changes proposed to the role's own
+// documents that wait on it (epicProposalLines). The role's recurring task's own
+// prompt is not part of it, because that asks for a pass over the whole queue.
+func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue, role domain.AgentRole, batch amendmentBatch) string {
 	lines := []string{
 		fmt.Sprintf("The harness woke you for the recurring task %q because something in an epic the operator named waits on your role. While epic mode is on your passes start this way and not by the clock. Nobody is waiting at a terminal for this: what you produce is recorded and read later.", name),
 		"Your authority here is exactly the authority your role already holds — this turn grants you nothing extra.",
-		"This pass is about the events below and nothing else: it is not given the rest of the queue, the triage docket or the list of shipped documentation, and reads any of them by name where it needs one.",
+		"This pass is about the events below and the changes proposed to your own documents, and nothing else: it is not given the rest of the queue, the triage docket or the list of shipped documentation, and reads any of them by name where it needs one.",
 		"",
 		"What waits on you:",
 	}
@@ -251,8 +260,26 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 		lines = append(lines, epicBriefLines(epic, owed.Epics[epic], items[epic])...)
 	}
 	lines = append(lines, eventReportLines(reports, owed.Reports)...)
-	lines = append(lines, "", sweep.Contract())
+	lines = append(lines, epicProposalLines(role, batch)...)
+	lines = append(lines, "", sweep.Contract()+batch.contract())
 	return strings.Join(lines, "\n")
+}
+
+// epicProposalLines is what an event's pass is told of the changes proposed to
+// the role's own documents: the ones its recurring pass would be put, in the
+// same words, or one line saying none wait on it. A log that could not be read
+// says so instead, because "none" would then be a guess.
+func epicProposalLines(role domain.AgentRole, batch amendmentBatch) []string {
+	if section := strings.TrimSpace(batch.section(role)); section != "" {
+		return []string{"", section}
+	}
+	if batch.problem != "" {
+		return []string{"", "The changes proposed to documents you own could not be read, so this pass does not say whether any wait on your decision."}
+	}
+	if batch.read {
+		return []string{"", "No change proposed to a document you own is waiting on your decision."}
+	}
+	return nil
 }
 
 // eventSays is what one event says, folded to one line of at most bytes. A line

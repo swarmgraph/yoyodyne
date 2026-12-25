@@ -198,8 +198,9 @@ type Delivery struct {
 	// class of message that is about the harness itself being degraded rather than
 	// about any work, because a channel is a place somebody chooses to look and a
 	// degraded harness is exactly what they will not think to look for. It is also
-	// set on a question about an epic's scope that a step waits on his answer to
-	// (waitsOnTheOperator), and never on one that starts nothing and holds nothing
+	// set on every report the harness marks to be sent to them directly
+	// (sentDirectly), which is then posted whether or not it names a work item,
+	// and never on a question about scope that starts nothing and holds nothing
 	// up.
 	//
 	// It names nobody. Who the operators are is the surface's — the same member
@@ -553,27 +554,25 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	if err != nil {
 		return Batch{}, fmt.Errorf("read the collected reports: %w", err)
 	}
-	reported, err := f.logDeliveries(reportStream, "reports", cursors.Streams[reportStream], len(filed), tornReports, since,
-		func(index int) (time.Time, notify.Notification, error) {
-			// A question a step waits on the operator's answer to is posted in a
-			// thread of its own where it names no work item (epicanswers.go).
-			if waitsOnTheOperator(filed[index].RunID) {
+	// A report marked to be sent to the operators directly (sentDirectly) is
+	// posted in the channel whatever it names: one that names a work item in that
+	// item's thread, and one that names none in a thread of its own
+	// (notify.FromQuestionReport), so the direct message always has a post to go
+	// with and never waits on a report kept to the record. The one decision says
+	// both where it is posted and that it is sent directly, so the two cannot
+	// come apart (docs/designs/design-document-upkeep.md, section 7, "Where the
+	// question appears").
+	reported, err := f.markedLogDeliveries(reportStream, "reports", cursors.Streams[reportStream], len(filed), tornReports, since,
+		func(index int) (time.Time, notify.Notification, bool, error) {
+			if sentDirectly(filed[index]) {
 				notification, err := notify.FromQuestionReport(filed[index], questionTitle(filed[index]))
-				return filed[index].RecordedAt, notification, err
+				return filed[index].RecordedAt, notification, true, err
 			}
 			notification, err := notify.FromReport(filed[index])
-			return filed[index].RecordedAt, notification, err
+			return filed[index].RecordedAt, notification, false, err
 		})
 	if err != nil {
 		return Batch{}, err
-	}
-	// A question about an epic's scope reaches the operators directly only where
-	// a step waits on his answer (waitsOnTheOperator); the rest stay in their
-	// thread and on the lists his assistant reads.
-	for at := range reported {
-		if waitsOnTheOperator(reported[at].Notification.Event.Refs.RunID) {
-			reported[at].Direct = true
-		}
 	}
 	batch.Deliveries = append(batch.Deliveries, reported...)
 
@@ -1354,6 +1353,19 @@ func (f *HarnessFeed) conversationDeliveries(ctx context.Context, cursors Cursor
 // past on age, because a line that will not decode names no moment, and absence
 // of a date is not evidence of age.
 func (f *HarnessFeed) logDeliveries(stream, log string, cursor Cursor, records int, skipped []runstate.SkippedLine, since time.Time, at func(int) (time.Time, notify.Notification, error)) ([]Delivery, error) {
+	return f.markedLogDeliveries(stream, log, cursor, records, skipped, since, func(index int) (time.Time, notify.Notification, bool, error) {
+		recordedAt, notification, err := at(index)
+		return recordedAt, notification, false, err
+	})
+}
+
+// markedLogDeliveries is logDeliveries for a log some of whose records are
+// also said to the operators directly: at says, for each record, whether it is.
+// The direct message goes with the post, so the caller addresses a record so
+// marked where it posts; one whose notification still reaches only the record
+// would take its direct message with it, and is said in the sink's log as the
+// defect it is and read past, so it cannot hold up the records behind it.
+func (f *HarnessFeed) markedLogDeliveries(stream, log string, cursor Cursor, records int, skipped []runstate.SkippedLine, since time.Time, at func(int) (time.Time, notify.Notification, bool, error)) ([]Delivery, error) {
 	var deliveries []Delivery
 	readPast := cursor.Position
 	// The skipped lines before the cursor were said on an earlier pass, and they
@@ -1376,7 +1388,7 @@ func (f *HarnessFeed) logDeliveries(stream, log string, cursor Cursor, records i
 			})
 			continue
 		}
-		recordedAt, notification, err := at(index - torn)
+		recordedAt, notification, direct, err := at(index - torn)
 		if err != nil {
 			// One record nobody can address must not hold up every record behind
 			// it for as long as the process runs, so it is said once and read
@@ -1389,6 +1401,9 @@ func (f *HarnessFeed) logDeliveries(stream, log string, cursor Cursor, records i
 		// nothing to say about, and for the same reason: the position still has to
 		// move. It is what keeps a watch log of a thousand polls from being one
 		// cursor write per poll for the life of the sink.
+		if direct && !notification.Silent() && !notification.Posts() {
+			f.say("a record on the %s log marked to be sent to the operators directly would have been posted nowhere, so it was not said to them either; its address is %s", stream, notification.Topic.Key())
+		}
 		if !notification.Posts() || predates(since, recordedAt) {
 			readPast = position
 			continue
@@ -1396,6 +1411,7 @@ func (f *HarnessFeed) logDeliveries(stream, log string, cursor Cursor, records i
 		deliveries = append(deliveries, Delivery{
 			Stream:       stream,
 			Cursor:       Cursor{Position: position},
+			Direct:       direct,
 			Notification: notification,
 		})
 	}

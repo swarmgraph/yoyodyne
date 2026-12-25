@@ -202,7 +202,9 @@ which does not start until you answer, and a document epic mode keeps from
 landing. The question about a document is about no work item, so it is posted at
 the top of the channel in a thread of its own, headed *A question for the
 operator* and the document it is about, and sent to you directly once; the same
-holds for any question the harness sends you directly that names no work item.
+holds for any report the harness sends you directly that names no work item, so
+none of them is kept to the record for naming no item, and a restart of the
+Slack app neither posts it nor sends it to you again.
 A question that starts nothing and holds nothing up is not sent to you: whether a
 finding the Lead Product Manager admitted belongs in an epic, which the epic
 carries on without, and an item outside an epic that could hold up a member,
